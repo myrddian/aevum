@@ -47,14 +47,14 @@ static void text_command(GfxJob *job, uint32_t fg, uint32_t bg)
     job->command.operation = CONS32_BLIT_EXPAND;
 }
 
-Cons32DeviceStatus gfx_text_begin(int32_t x, int32_t y, uint32_t length, uint32_t color,
-                                  uint32_t background)
+static Cons32DeviceStatus begin_text(int32_t x, int32_t y, uint32_t length, uint32_t color,
+                                     uint32_t background, bool sleeps)
 {
     if (!gfx_coordinates(x, y) || length > GFX_GLYPH_LIMIT || color > 255u ||
         background > CONS32_GFX_TRANSPARENT) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
+    Cons32DeviceStatus status = gfx_admit(sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -80,6 +80,12 @@ Cons32DeviceStatus gfx_text_begin(int32_t x, int32_t y, uint32_t length, uint32_
     job->length = length;
     text_command(job, color, fill ? CONS32_GFX_TRANSPARENT : background);
     return CONS32_DEVICE_PENDING;
+}
+
+Cons32DeviceStatus gfx_text_begin(int32_t x, int32_t y, uint32_t length, uint32_t color,
+                                  uint32_t background)
+{
+    return begin_text(x, y, length, color, background, false);
 }
 
 /* Copies `glyph`'s rows into scratch on its first use, four word stores. The Blitter refuses CPU
@@ -273,7 +279,7 @@ Cons32DeviceStatus gfx_text(int32_t x, int32_t y, const uint8_t *glyphs, uint32_
     if (!gfx_input_pointer(glyphs, length)) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_text_begin(x, y, length, color, background);
+    Cons32DeviceStatus status = begin_text(x, y, length, color, background, true);
     if (status != CONS32_DEVICE_PENDING) {
         return status;
     }

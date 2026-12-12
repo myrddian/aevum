@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #include <string.h>
 
@@ -39,16 +39,32 @@ Cons32DeviceStatus gfx_access(void)
  * bitmaps or Blitter, so every call that asks this is refused there. */
 Cons32DeviceStatus gfx_idle(void)
 {
-    if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened) {
+    if (!gfx_state.opened || gfx_state.owner != TaskId()) {
         return CONS32_DEVICE_INVALID;
     }
     if (gfx_state.scene) {
         return CONS32_GFX_REFUSED;
     }
+    if (GFX_V2() && gfx_state.job.kind == GFX_NONE) {
+        return gfx2_recover(true);
+    }
     if (gfx_state.queue_job != 0 && !gfx_blitter_busy()) {
         gfx_queue_close_seq();
     }
     return gfx_state.job.kind == GFX_NONE ? CONS32_DEVICE_OK : CONS32_DEVICE_BUSY;
+}
+
+/* A step admission cannot run a replay. Keep the ordinary idle path for synchronous
+ * calls and for sessions that have no persistent device state to rebuild. */
+Cons32DeviceStatus gfx_admit(bool sleeps)
+{
+    if (sleeps || !GFX_V2() || gfx_state.scene) {
+        return gfx_idle();
+    }
+    if (!gfx_state.opened || gfx_state.owner != TaskId()) {
+        return CONS32_DEVICE_INVALID;
+    }
+    return gfx_state.job.kind == GFX_NONE ? gfx2_recover(false) : CONS32_DEVICE_BUSY;
 }
 
 void gfx_job_begin(uint32_t kind)
@@ -111,12 +127,12 @@ static Cons32DeviceStatus advance(const uint8_t *slice)
 
 Cons32DeviceStatus gfx_step(const uint8_t *slice, uint32_t length, uint32_t *result)
 {
-    if (gfx_access() != CONS32_DEVICE_OK || (result && !gfx_word_pointer(result)) ||
-        gfx_state.job.kind == GFX_NONE) {
+    if (gfx_state.job.kind == GFX_NONE || gfx_state.owner != TaskId() ||
+        (result && !gfx_word_pointer(result))) {
         return CONS32_DEVICE_INVALID;
     }
     Cons32GfxProgress next = progress();
-    if (length != next.length || !gfx_input_pointer(slice, length)) {
+    if (length != next.length || (length && !gfx_input_pointer(slice, length))) {
         return CONS32_DEVICE_INVALID;
     }
 

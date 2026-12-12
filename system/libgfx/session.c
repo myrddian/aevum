@@ -182,7 +182,7 @@ Cons32DeviceStatus gfx_close_begin(void)
     if (gfx_access() != CONS32_DEVICE_OK) {
         return CONS32_DEVICE_INVALID;
     }
-    if (gfx_state.job.kind == GFX_CLOSE) {
+    if (gfx_state.job.kind == GFX_CLOSE || (GFX_V2() && __builtin_rdctx(7) == 0)) {
         return CONS32_DEVICE_BUSY;
     }
 

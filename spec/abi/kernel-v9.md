@@ -231,9 +231,9 @@ failed bind frame, so the kernel never waits without bound.
 
 **GFX_CONTROL after a handover** reads `3`, STOP | ONCE: the bind frame's start sets STOP and
 keeps ONCE. Every handover that publishes a bind frame (a hold, a borrower's return, a resume)
-and a failed resume leave it so. The LIBGFX compatibility driver relies on ONCE being set: a
-session whose ONCE, RASTER and MODE are its own and whose frame-descriptor word 5 is zero has had
-its screen handed back, and rebinds its working set ([the callers](#the-callers)).
+and a failed resume leave it so. The LIBGFX compatibility driver checks ownership and the
+graphics epoch. On a new epoch it checks ONCE, RASTER and MODE before binding its working
+set again ([the callers](#the-callers)).
 
 **The cost**, by [the command-list ISA](../graphics/command-list-v1.md#frame-cost): a `FILL` of
 W × H at even offsets has `T` = H × W / 2 transfers and costs `c = 1 + 32 + 8 × H + 2 × T`, and
@@ -415,14 +415,14 @@ the Stage 7 compatibility driver, and moves one demo to `LIBG2`. So on a V2 mach
 
 - a `LIBG2` program calls `GraphicsRestores(1)` at its open, is held by the hold key, and
   reports `LOST` after the epoch changes;
-- a LIBGFX program does not call it, so as a borrower it is ended by the hold key with
-  `0901xx03`, until the V1 stream gives LIBGFX a restore;
-- a LIBGFX lender, such as the GUI, redraws after `0900xx02` and `0900xx03` as kernel v6 already
-  requires, and finds its working set zero (Stage 8 ruling K12). The Stage 7 compatibility driver
-  rebinds itself after an epoch change (owner's answer (a) to question Q2, 2026-12-12): when it
-  finds frame-descriptor word 5 zero (K12) it runs `gfx2_set_init` again, rewrites its programs and
-  drops the open batch, so the GUI keeps working after a hold or a return without reopening. That
-  was built in Task 13 of the V2 library plan.
+- a LIBGFX hardware owner also declares `GraphicsRestores(1)` on open and withdraws it on close.
+  A held borrower resumes with its RAM intact. The [compatibility driver](libgfx-v3.md#holds-on-v2)
+  rebinds the working set, invalidates residency and replays the owner's retained drawing and
+  uploads. It reports `LOST` if restoration fails.
+- a LIBGFX lender sees the same change of epoch after a hold or a return. It may close without
+  replaying, or continue in the same session. The GUI still handles `0900xx02` and `0900xx03`
+  and redraws as required by kernel v6. A borrower without a declaration still ends with
+  `0901xx03` on the hold key.
 
 The interim ownership rule of LIBG2 v1 before these exports (plan ruling N6: a session had lost
 the screen when ONCE was clear or RASTER or MODE was not its own) ended when the library came to

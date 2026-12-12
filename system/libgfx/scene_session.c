@@ -109,6 +109,15 @@ Cons32DeviceStatus gfx_copper_idle(uint32_t domain)
     return domain == CONS32_GFX_COPPER_SCENE ? gfx_scene_idle() : gfx_hardware_idle();
 }
 
+Cons32DeviceStatus gfx_copper_begin_idle(uint32_t domain)
+{
+    if (!GFX_V2() || gfx_state.scene) {
+        return gfx_copper_idle(domain);
+    }
+    Cons32DeviceStatus status = gfx_admit(false);
+    return status == CONS32_DEVICE_OK && domain == CONS32_GFX_COPPER_SCENE ? gfx_scene_owned() : status;
+}
+
 /* GRAPHICS_RELEASE for the owner's own session as it opens and closes. The write clears both
  * working Copper selects (peripherals v5), and while a lease is held the scene select is the
  * lessee's: it is written back at once, so the lessee's scene Copper stays selected for its next

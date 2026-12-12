@@ -131,9 +131,10 @@ Cons32DeviceStatus gfx_bitmap_free(uint32_t handle)
     return busy ? CONS32_DEVICE_BUSY : CONS32_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_bitmap_upload_begin(uint32_t handle, uint32_t length, uint32_t stride)
+static Cons32DeviceStatus begin_bitmap_upload(uint32_t handle, uint32_t length, uint32_t stride,
+                                              bool sleeps)
 {
-    Cons32DeviceStatus status = gfx_idle();
+    Cons32DeviceStatus status = gfx_admit(sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -146,6 +147,11 @@ Cons32DeviceStatus gfx_bitmap_upload_begin(uint32_t handle, uint32_t length, uin
     gfx_surface(handle, &gfx_state.job.destination);
     gfx_state.job.stride = stride;
     return CONS32_DEVICE_PENDING;
+}
+
+Cons32DeviceStatus gfx_bitmap_upload_begin(uint32_t handle, uint32_t length, uint32_t stride)
+{
+    return begin_bitmap_upload(handle, length, stride, false);
 }
 
 uint32_t gfx_upload_length(void)
@@ -220,7 +226,7 @@ Cons32DeviceStatus gfx_bitmap_upload(uint32_t handle, const uint8_t *bytes,
     if (!gfx_input_pointer(bytes, length)) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_bitmap_upload_begin(handle, length, stride);
+    Cons32DeviceStatus status = begin_bitmap_upload(handle, length, stride, true);
     if (status != CONS32_DEVICE_PENDING) {
         return status;
     }

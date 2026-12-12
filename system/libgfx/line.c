@@ -48,12 +48,13 @@ GfxCommand gfx_line_command(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint
     return command;
 }
 
-Cons32DeviceStatus gfx_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
+static Cons32DeviceStatus begin_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+                                     uint32_t color, bool sleeps)
 {
     if (!gfx_coordinates(x0, y0) || !gfx_coordinates(x1, y1) || color > 255u) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
+    Cons32DeviceStatus status = gfx_admit(sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -69,6 +70,11 @@ Cons32DeviceStatus gfx_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1
     gfx_line_setup(&gfx_state.job, x0, y0, x1, y1, color);
     gfx_state.job.phase = gfx_line_hardware(x0, y0, x1, y1) ? 1u : 0u;
     return CONS32_DEVICE_PENDING;
+}
+
+Cons32DeviceStatus gfx_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
+{
+    return begin_line(x0, y0, x1, y1, color, false);
 }
 
 /* Sets up the stepper for a line from (x0, y0) to (x1, y1) in job, on the CPU path (phase 0). */
@@ -155,7 +161,7 @@ Cons32DeviceStatus gfx_line_step(void)
 
 Cons32DeviceStatus gfx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t color)
 {
-    Cons32DeviceStatus status = gfx_line_begin(x0, y0, x1, y1, color);
+    Cons32DeviceStatus status = begin_line(x0, y0, x1, y1, color, true);
     return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 

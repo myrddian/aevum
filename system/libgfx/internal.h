@@ -209,6 +209,9 @@ typedef struct {
     /* The driver a hardware or scene session bound at open (spec/abi/libgfx-v3.md#the-driver-layer):
      * CONS32_GFX_DRIVER_V1 or _V2, and 0 while closed and in a pane session. */
     uint32_t driver;
+    /* Only the V2 hardware owner retains uploads. LIBG2 shares the upload transport. */
+    bool (*epoch_current)(void);
+    void (*retain)(uint32_t address, const uint32_t *words, uint32_t bytes);
 } GfxState;
 
 extern GfxState gfx_state;
@@ -227,6 +230,7 @@ bool gfx_word_pointer(const void *pointer);
 bool gfx_word_buffer(const void *pointer, uint32_t length);
 bool gfx_input_pointer(const uint8_t *pointer, uint32_t length);
 Cons32DeviceStatus gfx_access(void);
+Cons32DeviceStatus gfx_admit(bool sleeps);
 Cons32DeviceStatus gfx_idle(void);
 void gfx_job_begin(uint32_t kind);
 Cons32DeviceStatus gfx_run(const uint8_t *bytes, uint32_t *result);
@@ -314,6 +318,7 @@ Cons32DeviceStatus gfx_scene_open(uint32_t mode);
 Cons32DeviceStatus gfx_scene_close(void);
 Cons32DeviceStatus gfx_scene_wait_frame(uint32_t *frame);
 Cons32DeviceStatus gfx_copper_idle(uint32_t domain);
+Cons32DeviceStatus gfx_copper_begin_idle(uint32_t domain);
 void gfx_release_keeping_scene(void);
 
 bool gfx_coordinates(int32_t x, int32_t y);

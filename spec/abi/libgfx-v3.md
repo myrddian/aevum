@@ -521,11 +521,45 @@ never runs a list freely (*ruling G2*) and allocates nothing from the asset heap
   `gfx_scene_submit` commits a frame that carries its scene and whatever the owner has flushed
   and not yet started. A V2 scene session uses `gfx_tile_upload` for tiles. The V1 tile RAM
   address is unavailable on V2.
-- **Lending the screen and task end.** The kernel writes GRAPHICS_RELEASE, which stops the device
-  and discards a commit that has not started. The session's later calls return
-  `CONS32_DEVICE_CONFLICT`, as when a V1 route changes.
+- **Lending the screen and task end.** GRAPHICS_RELEASE stops the device and discards a
+  commit that has not started. The owner receives `CONS32_DEVICE_CONFLICT` while another task
+  owns the display. A handover on V2 follows the recovery rules below.
+
+## Holds on V2
+
+A hardware session declares `GraphicsRestores(1)` when it opens. After a hold and resume, or
+when a lender gets the screen back, [kernel v9](kernel-v9.md#the-callers) has bound cleared
+pages and advanced `GraphicsEpoch`. The first synchronous drawing or presentation call with
+interrupts enabled rebuilds the working set and restores the picture before continuing. A
+stepped program can call `gfx_wait_frame` once to do this. Recovery can take several frames.
+
+- While recovery is pending, a drawing or presentation `_begin`, `gfx_frame_status` or a
+  call with interrupts masked returns `CONS32_DEVICE_BUSY`. Waiting on a pre-handover frame
+  fence during recovery returns `CONS32_DEVICE_CONFLICT`. After rebind, use the new session
+  fences. A step interrupted by a handover can report conflict.
+- The driver replays the owner's raster transfers in order, including direct page syncs,
+  copies from staging, bitmap uploads and flips. It rewrites an open batch without flushing it.
+  It also restores palette entries written through LIBGFX, tile and map uploads, and the last
+  submitted owner scene with its scene Copper moves. Later edits stay available to the next
+  submit. TRAM residency starts empty.
+- The [restore log](../../docs/superpowers/specs/2026-12-13-libgfx-hold-restore.md) grows in
+  64 KiB pool runs to 2 MiB. Two successive full replacements and flips retire earlier raster
+  work. Runs with bitmap uploads stay in order, and drawing into a bitmap prevents further
+  retirement. Tile and map copies use up to 320 KiB, with up to another 320 KiB for edits
+  since the last scene submit. A submitted scene and its Copper list use five pool pages.
+- If a run cannot be acquired, including when growth would need interrupts enabled, drawing
+  can continue in the same epoch. A later handover with incomplete history, or failed replay,
+  gives `CONS32_DEVICE_LOST` until close. Close with interrupts enabled to discard the history
+  without replay. Reopen and rebuild the picture.
+- The log covers the owner's LIBGFX calls. It excludes inherited contents, raw MMIO writes,
+  display Copper, glyph and region state, and the private drawing of another task's scene
+  session. The V1 device and pane sessions keep their existing behavior.
 
 ## Verification
+
+`make test-libgfx-hold` holds a borrower with Ctrl+Alt+F12, overwrites its data from the lender
+and checks the composed picture after `GraphicsResume`. It also exercises direct-mode
+compaction, nonblocking admission, exhausted storage and reopening.
 
 `make test-scene-lease` and `make test-scene-lease-v2` exercise a leased scene in a pane
 on V1 and V2. `make test-libgfx-identity` compares the composed frames of separate owner and

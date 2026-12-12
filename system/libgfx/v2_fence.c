@@ -78,7 +78,7 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
     }
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
     for (;;) {
-        if (gfx_state.scene && !gfx2_route_current()) {
+        if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
             return CONS32_DEVICE_CONFLICT;
         }
         /* A commit made without sleeping still needs its PENDING span before a frame starts. */

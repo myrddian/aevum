@@ -172,7 +172,7 @@ bool gfx_queue_rectangles_valid(const Cons32GfxBlit *blit, uint32_t op)
 
 Cons32DeviceStatus gfx_queue_begin(void)
 {
-    Cons32DeviceStatus status = gfx_hardware_idle();
+    Cons32DeviceStatus status = GFX_V2() ? gfx_admit(false) : gfx_hardware_idle();
     if (status != CONS32_DEVICE_OK) {
         return status;
     }

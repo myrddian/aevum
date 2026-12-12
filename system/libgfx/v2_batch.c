@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -20,23 +20,23 @@
 #define FRAME_FIXED (64u + 4096u + 8u)
 
 typedef struct {
-    uint32_t base, size, stride, word3;
-} SurfaceKey;
-
-typedef struct {
     bool open; /* the earlier flush has started and the owner part is this batch's */
     uint32_t id; /* counts the batches from 1, so that staging and bitmaps tell them apart */
     uint32_t count; /* transfers recorded */
     uint32_t cost; /* an upper bound of the frame's edges so far */
     uint32_t surfaces; /* slots 3 to 2 + surfaces are assigned */
-    SurfaceKey keys[GFX2_OWNER_SURFACES];
+    Gfx2SurfaceKey keys[GFX2_OWNER_SURFACES];
+    Gfx2Transfer commands[GFX2_OWNER_SLOTS + GFX2_SCENE_SLOTS];
 } Batch;
 
 static Batch batch;
 
 void gfx2_batch_reset(void)
 {
-    memset(&batch, 0, sizeof(batch));
+    batch.open = false;
+    batch.id = 0;
+    batch.surfaces = 0;
+    batch.count = 0;
     gfx2_flight_reset();
 }
 
@@ -87,7 +87,7 @@ static bool raster_box(const Gfx2Transfer *t, GfxBox *box)
 
     if (t->destination != GFX2_SLOT_RASTER) {
         uint32_t index = t->destination - GFX2_SLOT_OWNER_SURFACES;
-        const SurfaceKey *key = &batch.keys[index];
+        const Gfx2SurfaceKey *key = &batch.keys[index];
         if (index >= batch.surfaces ||
             key->word3 != GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_BACK)) {
             return false;
@@ -108,39 +108,24 @@ static bool raster_box(const Gfx2Transfer *t, GfxBox *box)
     return !gfx_empty(box);
 }
 
-/* The transfer slot of the batch's n-th command: the owner's own range first. */
-static uint32_t transfer_slot(uint32_t n)
-{
-    return n < GFX2_OWNER_SLOTS ? GFX2_SLOT_OWNER_TRANSFERS + n
-                                : GFX2_SLOT_SPRITES + (n - GFX2_OWNER_SLOTS);
-}
-
 static void append(const Gfx2Transfer *t, bool drawing)
 {
-    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {t->source, t->destination, t->src_xy, t->dst_xy, 0,
-                                              0, t->size, t->color, t->mode, t->end_xy};
-    uint32_t slot = transfer_slot(batch.count);
     GfxBox box;
 
-    if (slot == GFX2_SLOT_SPRITES) {
-        /* The previous owner part has started. Retire its gate before marking this batch
-         * wide, so disarming the old part cannot clear the new reservation. */
-        uint32_t enabled = gfx_irq_save();
-        gfx2_gate_disarm(GFX2_PART_OWNER);
-        CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_OWNER_WIDE] = 1;
-        gfx_irq_restore(enabled);
-    }
-    gfx2_slot_write(slot, words);
-    if (slot >= GFX2_SLOT_PROGRAMS && slot <= GFX2_SLOT_UNIFORMS) {
-        gfx2_state.programs_stale = true;
-    } else if (slot == GFX2_SLOT_SPRITES) {
-        gfx2_state.sprites_stale = true;
-    }
-    CONS32_GFX2_LIST[GFX2_OWNER_FIRST + batch.count] = (t->op << 24) | slot;
+    batch.commands[batch.count] = *t;
+    gfx2_write_transfer(batch.count, t);
     batch.count++;
     batch.cost += gfx2_charge(t);
     if (drawing && gfx_state.route == 0 && raster_box(t, &box)) {
         gfx2_sync_drawn(&box);
+    }
+}
+
+/* Put back the interrupted batch without advancing damage, staging, the queue or page sync. */
+void gfx2_batch_rewrite(void)
+{
+    if (batch.open) {
+        gfx2_write_batch(batch.keys, batch.surfaces, batch.commands, batch.count);
     }
 }
 
@@ -217,8 +202,8 @@ static void flipped(void)
 }
 
 /* Closes the part and commits it, alone or with the scene part, whose flip is bit 1 of `flip`.
- * BUSY changes nothing and the batch stays. Any other result ends the batch: its frame is
- * committed, or the device refused the list and it is discarded. */
+ * Keep the batch on BUSY or an interrupted handover. Otherwise its frame is committed
+ * or the device refused the list and it is discarded. */
 Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, uint32_t *stamp)
 {
     bool raster = (flip & 1u) != 0;
@@ -226,8 +211,11 @@ Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, ui
     CONS32_GFX2_LIST[GFX2_OWNER_FIRST + batch.count] = GFX2_JUMP(GFX2_SCENE_GATE);
     Cons32DeviceStatus status = step ? gfx2_commit_start(part, flip, stamp)
                                      : gfx2_commit(part, flip, stamp);
-    if (status == CONS32_DEVICE_BUSY) {
+    if (status == CONS32_DEVICE_BUSY || (status == CONS32_DEVICE_CONFLICT && !gfx2_epoch_current())) {
         return status;
+    }
+    if (status == CONS32_DEVICE_OK) {
+        gfx2_history_frame(batch.keys, batch.surfaces, batch.commands, batch.count, raster);
     }
     gfx2_batch_close();
     if (status == CONS32_DEVICE_OK) {
@@ -332,7 +320,7 @@ Cons32DeviceStatus gfx2_reserve(uint32_t transfers, uint32_t cost, bool sleeps)
 uint32_t gfx2_surface(const GfxSurface *surface, uint32_t format)
 {
     uint32_t role = surface->raster ? GFX2_ROLE_RASTER_BACK : 0u;
-    SurfaceKey key = {surface->base, surface->width | surface->height << 16, surface->stride,
+    Gfx2SurfaceKey key = {surface->base, surface->width | surface->height << 16, surface->stride,
                       GFX2_SURFACE_WORD3(format, role)};
     uint32_t words[CONS32_GFX2_SLOT_WORDS] = {key.base, key.size, key.stride, key.word3};
 

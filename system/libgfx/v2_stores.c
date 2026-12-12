@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -114,8 +114,12 @@ static Cons32DeviceStatus stage(uint32_t head, const uint8_t *bytes, uint32_t ta
         staged[a] = old;
         values[a] = before_a;
         values[b] = before_b;
-    } else if (tail != 0) {
-        staged[b] = tail;
+    } else {
+        gfx2_hold_map(head, values[a]);
+        if (tail != 0) {
+            staged[b] = tail;
+            gfx2_hold_map(tail, values[b]);
+        }
     }
     return status;
 }

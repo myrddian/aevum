@@ -5,7 +5,7 @@
  * redistribution.
  */
 
-#include "copper.h"
+#include "v2_hold.h"
 
 #include <cons32_gfx2.h>
 #include <stdlib.h>
@@ -19,16 +19,26 @@
 #define MOVE_ROW(code) ((code) & 1023u)
 #define MOVE_TARGET(code) (((code) >> 10) & 1023u)
 
-typedef struct {
-    uint32_t moves[COPPER_WORDS];
-    uint32_t count;
-    uint32_t height, widths[3];
-    uint32_t initial[3][8];
-    uint32_t chunk[CONS32_GFX2_UPLOAD_CHUNK / 4u];
-} SceneCopper;
-
 static SceneCopper *list;
 static Gfx2RowTable tables[3];
+
+/* Only the moves belong to the submitted scene. Rebuild all expanded tables on replay. */
+void gfx2_copy_copper(SceneCopper *copy)
+{
+    copy->count = list ? list->count : 0;
+    copy->height = 0;
+    if (copy->count) {
+        (void)__builtin_movew(copy->moves, list->moves, 2u * list->count);
+    }
+}
+
+SceneCopper *gfx2_exchange_copper(SceneCopper *replacement)
+{
+    SceneCopper *before = list;
+    list = replacement;
+    gfx2_rowtabs_forget();
+    return before;
+}
 
 /* The Display Copper selection can still be pending between frame completion and the blank
  * that publishes it. The caller checks that the request itself still stands. */

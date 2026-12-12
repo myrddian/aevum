@@ -47,7 +47,7 @@ Cons32DeviceStatus gfx_copper_begin(uint32_t domain)
     if (domain > CONS32_GFX_COPPER_DISPLAY) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_copper_idle(domain);
+    Cons32DeviceStatus status = gfx_copper_begin_idle(domain);
     if (status == CONS32_DEVICE_OK) {
         gfx_copper_draft.domain = domain;
         gfx_copper_draft.count = 0;

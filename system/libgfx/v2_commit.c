@@ -54,7 +54,9 @@ Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *sta
     uint32_t enabled = gfx_irq_save();
     Cons32DeviceStatus status = part_owned(part);
 
-    if (gfx_state.scene && (*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) == 0) {
+    /* The first commit sets ONCE. Even before that, ownership and epoch must agree. */
+    if ((gfx_state.epoch_current && !gfx_state.epoch_current()) ||
+        (gfx_state.scene && (*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) == 0)) {
         status = CONS32_DEVICE_CONFLICT;
     }
     if (status == CONS32_DEVICE_OK &&
@@ -107,7 +109,7 @@ Cons32DeviceStatus gfx2_commit_settle(void)
         return status;
     }
     uint32_t enabled = gfx_irq_save();
-    if (gfx_state.scene && !gfx2_route_current()) {
+    if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
         gfx2_state.settling = false;
         gfx_irq_restore(enabled);
         return CONS32_DEVICE_CONFLICT;

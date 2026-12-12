@@ -41,7 +41,7 @@ bool gfx_blit_clip(const Cons32GfxBlit *request, GfxSurface *source, GfxSurface 
     return true;
 }
 
-Cons32DeviceStatus gfx_blit_begin(const Cons32GfxBlit *request, uint32_t keyed)
+static Cons32DeviceStatus begin_blit(const Cons32GfxBlit *request, uint32_t keyed, bool sleeps)
 {
     if (!gfx_word_buffer(request, sizeof(*request)) || keyed > 1u ||
         !gfx_coordinates(request->source_x, request->source_y) ||
@@ -49,7 +49,7 @@ Cons32DeviceStatus gfx_blit_begin(const Cons32GfxBlit *request, uint32_t keyed)
                         request->height) || (keyed && request->key > 255u)) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
+    Cons32DeviceStatus status = gfx_admit(sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -80,6 +80,11 @@ Cons32DeviceStatus gfx_blit_begin(const Cons32GfxBlit *request, uint32_t keyed)
     job->reverse = source.base == destination.base &&
                    (box.top > job->source_y || (box.top == job->source_y && box.left > job->source_x));
     return CONS32_DEVICE_PENDING;
+}
+
+Cons32DeviceStatus gfx_blit_begin(const Cons32GfxBlit *request, uint32_t keyed)
+{
+    return begin_blit(request, keyed, false);
 }
 
 static uint32_t address(const GfxSurface *surface, int32_t x, int32_t y)
@@ -178,13 +183,13 @@ Cons32DeviceStatus gfx_blit_step(void)
 
 Cons32DeviceStatus gfx_blit(const Cons32GfxBlit *request)
 {
-    Cons32DeviceStatus status = gfx_blit_begin(request, 0);
+    Cons32DeviceStatus status = begin_blit(request, 0, true);
     return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 
 Cons32DeviceStatus gfx_blit_key(const Cons32GfxBlit *request)
 {
-    Cons32DeviceStatus status = gfx_blit_begin(request, 1);
+    Cons32DeviceStatus status = begin_blit(request, 1, true);
     return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 

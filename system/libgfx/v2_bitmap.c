@@ -12,13 +12,12 @@
  * its free, must not overtake the transfers recorded before: the batch is flushed first, and the
  * device then locks the bitmap's pages until that frame is published. */
 
-#define HEAP_BASE 0x500000u
 #define HEAP_BYTES 0x100000u
 #define NO_LIMIT 0xffffffffu
 
 uint32_t gfx2_heap_base(void)
 {
-    return HEAP_BASE;
+    return GFX2_BITMAP_BASE;
 }
 
 uint32_t gfx2_heap_bytes(void)

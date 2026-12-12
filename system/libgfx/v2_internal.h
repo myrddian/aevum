@@ -11,6 +11,9 @@
  * the layout of the working set, the commit span and the fences. Only the v2_*.c files reach the
  * device, through <cons32_gfx2.h>. */
 
+#define GFX2_RASTER_STAGING 0x400000u
+#define GFX2_BITMAP_BASE 0x500000u
+
 /* The list bank: a one-word gate before each part, and END in the last word. */
 #define GFX2_OWNER_GATE 0u
 #define GFX2_OWNER_FIRST 1u

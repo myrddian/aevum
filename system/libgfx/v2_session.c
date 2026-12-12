@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -19,14 +19,8 @@ static bool direct(void)
     return gfx_state.route == 0;
 }
 
-static void rebind(void);
-
-/* The session's first commit sets ONCE, every later one keeps it, and only GRAPHICS_RELEASE
- * clears it: by the kernel when the screen is lent or held, or by another owner. Under kernel
- * ABI v9 the kernel gives a lender its screen back after a hold or a borrower's return with its
- * own bind frame, which leaves ONCE set and the working set zero (ruling K12), so a frame
- * descriptor whose word 5 is zero marks a screen handed back: the session rebinds its working set
- * once and goes on (owner decision Q2 (a), 2026-12-12). */
+/* A release clears ONCE. A kernel bind frame sets it again, but belongs to another
+ * graphics epoch. Only a fresh call with interrupts enabled may rebuild the session. */
 bool gfx2_route_current(void)
 {
     if (gfx_state.scene) {
@@ -37,10 +31,7 @@ bool gfx2_route_current(void)
         *CONS32_VIDEO_RASTER != gfx_state.raster || *CONS32_MODE != gfx_state.mode) {
         return false;
     }
-    if (CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[5] == 0 && gfx_state.opened) {
-        rebind();
-    }
-    return true;
+    return !gfx_state.opened || gfx2_epoch_current();
 }
 
 static Cons32DeviceStatus waiting(void)
@@ -105,23 +96,17 @@ static void bind_display(uint32_t mode)
     bind_set(mode == CONS32_GFX_BUFFERED_1024 || mode == CONS32_GFX_DIRECT_1024);
 }
 
-/* The working set again, after the kernel handed the screen back with it zero. What the batch,
- * the staging, the queue, the scenes and the residency held is gone with it; the display
- * registers, the presentation controls and the glyph plane are the program's to set again. The
- * bind frame filled both raster pages, so nothing is owed to the other page. */
-static void rebind(void)
+/* Kernel bind frames leave both banks zero. Keep the RAM batch, queue, page sync,
+ * scene record and Copper moves. Device residency and every old fence are stale. */
+void gfx2_rebind(void)
 {
-    uint32_t enabled = gfx_irq_save();
-
-    gfx2_batch_reset();
-    gfx2_stage_reset();
-    gfx2_queue_reset();
-    gfx2_scene_reset();
-    gfx2_sync_reset();
+    gfx2_flight_reset();
+    gfx2_residency_reset();
+    gfx2_scene_surfaces_reset();
+    gfx2_stores_reset();
+    gfx2_rowtabs_forget();
     bind_set(gfx_state.width == 1024u);
-    gfx_state.front = CONS32_GFX2_RASTER_FRONT(*CONS32_GFX2_STATUS);
-    gfx_damage_reset();
-    gfx_irq_restore(enabled);
+    gfx2_state.sprites_stale = true;
 }
 
 static void session_opened(void)
@@ -137,6 +122,7 @@ static void session_opened(void)
     gfx_state.queue_open = false;
     gfx_state.queue_handle = 0;
     gfx_state.opened = true;
+    gfx2_hold_open();
 }
 
 /* GRAPHICS_RELEASE stops the device and discards a commit that has not started, an earlier
@@ -180,6 +166,10 @@ static Cons32DeviceStatus open_step(GfxJob *job)
     }
     status = await(job->epoch, CONS32_GFX_FRAME_PUBLISHED);
     if (status == CONS32_DEVICE_OK) {
+        /* The GraphicsRestores and PagesGive kernel calls return with interrupts on. */
+        if (__builtin_rdctx(7) == 0) {
+            return gfx_waiting(CONS32_GFX_WAIT_NONE);
+        }
         session_opened();
     }
     return status;
@@ -189,10 +179,11 @@ static void release(void)
 {
     uint32_t enabled = gfx_irq_save();
 
-    *CONS32_GRAPHICS_RELEASE = 1;
-    gfx_controls_restore();
+    if (GraphicsOwned()) {
+        *CONS32_GRAPHICS_RELEASE = 1;
+        gfx_controls_restore();
+    }
     gfx_irq_restore(enabled);
-    gfx_state.owner = 0;
     gfx_state.driver = 0;
     gfx_state.detached = false;
 }
@@ -200,6 +191,9 @@ static void release(void)
 Cons32DeviceStatus gfx2_close(void)
 {
     gfx_job_begin(GFX_CLOSE);
+    if (!gfx2_epoch_current()) {
+        gfx_state.job.phase = 4;
+    }
     return gfx_waiting(CONS32_GFX_WAIT_NONE);
 }
 
@@ -238,12 +232,17 @@ static Cons32DeviceStatus close_step(GfxJob *job)
         }
     }
 
+    if (__builtin_rdctx(7) == 0) {
+        return gfx_waiting(CONS32_GFX_WAIT_NONE);
+    }
     release();
+    gfx2_hold_close();
     gfx2_queue_reset();
     gfx2_scene_reset();
     memset(gfx_state.bitmaps, 0, sizeof(gfx_state.bitmaps));
     gfx_atlas_reset();
     gfx_state.opened = false;
+    gfx_state.owner = 0;
     return CONS32_DEVICE_OK;
 }
 
@@ -335,6 +334,7 @@ Cons32DeviceStatus gfx2_session_step(void)
         status = open_step(job);
         if (status < 0) {
             release();
+            gfx_state.owner = 0;
         }
         return status;
     case GFX_CLOSE:

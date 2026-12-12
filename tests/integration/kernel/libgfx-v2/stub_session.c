@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 /* Linked into build/libgfx-core.o only, never into /SYS/LIB/LIBGFX.O. The loader exports
  * functions and no data, so the core probe cannot reach gfx_state itself. This takes the
@@ -25,6 +25,7 @@ int32_t gfx2_stub_session(void)
     gfx_state.raster = *CONS32_VIDEO_RASTER;
     gfx_state.mode = *CONS32_MODE;
     gfx_state.opened = true;
+    gfx2_hold_open();
     return 0;
 }
 

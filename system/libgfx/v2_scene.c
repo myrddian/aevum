@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #include <cons32_gfx2.h>
 
@@ -23,6 +23,7 @@ typedef struct {
 } Scenes;
 
 static Scenes scenes;
+static bool replaying;
 
 void gfx2_scene_reset(void)
 {
@@ -57,7 +58,7 @@ bool gfx2_layer_needs(const Gfx2Scene *scene, uint32_t layer)
  * frame. */
 static Cons32DeviceStatus batch_ready(void)
 {
-    if (gfx2_batch_count() <= GFX2_OWNER_SLOTS) {
+    if (replaying || gfx2_batch_count() <= GFX2_OWNER_SLOTS) {
         return CONS32_DEVICE_OK;
     }
     Cons32DeviceStatus status = gfx2_flush_full(false);
@@ -103,6 +104,9 @@ static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
  * A step commits without the wait for the copy window, which its later steps see through. */
 static Cons32DeviceStatus commit(uint32_t scene_flip, bool step, uint32_t *stamp)
 {
+    if (replaying) {
+        return gfx2_commit(GFX2_PART_SCENE, scene_flip != 0, stamp);
+    }
     if (gfx2_batch_count() == 0) {
         Cons32DeviceStatus status =
             step ? gfx2_commit_start(GFX2_PART_SCENE, scene_flip != 0, stamp)
@@ -217,16 +221,12 @@ static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *re
 
 /* A resident plan's loads are in TRAM once its frame is committed. A streamed frame's bands
  * write over TRAM, so after it only what the frame itself left in place is resident. */
-Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
+static Cons32DeviceStatus submit(Gfx2Scene *scene, uint32_t *fence)
 {
     Gfx2Plan plan;
     uint32_t result, stamp;
-    Gfx2Scene *scene;
-    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+    Cons32DeviceStatus status = planned(scene, &plan, &result);
 
-    if (status == CONS32_DEVICE_OK) {
-        status = planned(scene, &plan, &result);
-    }
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -255,6 +255,34 @@ Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
     scenes.live = true;
     *fence = stamp;
     return CONS32_DEVICE_OK;
+}
+
+Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
+{
+    Gfx2Scene *scene;
+    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+
+    if (status == CONS32_DEVICE_OK) {
+        status = submit(scene, fence);
+    }
+    if (status == CONS32_DEVICE_OK && !gfx_state.scene) {
+        gfx2_hold_scene(scene);
+    }
+    return status;
+}
+
+/* Rebuild only the published scene. The owner's next batch and its next scene are
+ * independent drafts. Neither may be committed by a hold. */
+Cons32DeviceStatus gfx2_replay_scene(Gfx2Scene *scene)
+{
+    uint32_t stamp;
+    replaying = true;
+    Cons32DeviceStatus status = submit(scene, &stamp);
+    replaying = false;
+    scenes.live = false;
+    gfx2_state.sprites_stale = true;
+    return status == CONS32_DEVICE_OK ? gfx2_wait(stamp, CONS32_GFX_FRAME_PUBLISHED, NO_LIMIT)
+                                      : status;
 }
 
 /* Only the last submitted scene's fence is live, as under V1. */

@@ -38,7 +38,7 @@ static uint32_t chunk(uint32_t vram, const uint32_t *words, uint32_t bytes)
 {
     uint32_t enabled = gfx_irq_save();
 
-    if (gfx_state.scene && !gfx2_route_current()) {
+    if (GFX_V2() && !gfx2_route_current()) {
         gfx_irq_restore(enabled);
         return SESSION_LOST;
     }
@@ -97,6 +97,9 @@ static Cons32DeviceStatus send(uint32_t vram, const uint32_t *words, uint32_t by
     for (;;) {
         uint32_t result = chunk(vram, words, bytes);
         if (result == 0) {
+            if (gfx_state.retain) {
+                gfx_state.retain(vram, words, bytes);
+            }
             return CONS32_DEVICE_OK;
         }
         if (result == SESSION_LOST) {
