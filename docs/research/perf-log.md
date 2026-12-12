@@ -3000,6 +3000,232 @@ Measured at 68ac5b3b on the owner's Mac. Two kinds of number: guest cost (edges 
 
 The V2 machine emulates about 12% slower on the host for the same guest workload: the command processor, pixel processors and TRAM model run per frame. On V2 the duel's scene count is not printed (the bench checks only that frames publish). `bench-emulator-v2` exits 2 until the panel workload is moved to V2 or skipped there (V1 stream).
 
+## Graphics V1 against V2 benchmarks
+
+Measured 12 December 2026 at `816ab5b460886b4829b6e626f81dbc6b75ca46ae`, based on PR #63
+(`7d0e98d0`). Apple M5 Max, macOS 26.6.2 arm64, Apple Clang 21.0.0, Odin
+`dev-2026-06:285f6d87b`, default PGO build. Run each target below from the repository root
+with `PATH="/usr/bin:$PATH" make TARGET`. These are measurements with no speed thresholds.
+
+Both guests run the same kernel at 16 MHz with 16 MiB RAM and 60 blanks/s. V2 uses
+`--graphics v2 --tram-input-kib 512 --tram-map-kib 64` with 32 KiB per output band and
+16 MiB VRAM. Guest call times are elapsed CPU clock edges from `TimeEdges`, including
+interrupts, scheduling and any blocking inside the call. Device costs overlap those times.
+A blank interval is about 266,667 edges. A dash means the machine lacks that operation
+or the baseline does not measure it.
+
+### Same LIBGFX frame · `bench-libgfx`
+
+One linked binary on both machines, buffered 1024 × 768. After one warm-up, take all
+values from the shortest of five complete frames. The frame includes the timing probes.
+The queue uses `CONS32_GFX_AT_VBLANK`. V1 waits for the queue before flipping. V2 records
+the queue into the current batch and commits at present.
+
+| Guest edges unless specified | V1 | V2 compatibility |
+| --- | ---: | ---: |
+| Fill 64 × 64 | 10,111 | 5,796 |
+| Bitmap copy 64 × 64 | 19,501 | 9,939 |
+| Opaque expand 64 × 64 | 10,804 | 6,964 |
+| Diagonal line, 64 pixels | 7,261 | 6,395 |
+| Transparent text, 40 glyphs | 32,748 | 38,786 |
+| Queue begin | 858 | 555 |
+| Queue add, mean of eight 16 × 16 copies | 5,932 | 5,930 |
+| Queue submit | 960 | 45,137 |
+| Start through submit, before present | 131,146 | 162,405 |
+| Present including wait | 400,528 | 368,438 |
+| **Start through present** | **531,674** | **530,843** |
+| Vertical blanks crossed | 2 | 2 |
+| Device work | 39,168 | 37,513 |
+
+V1 device work sums `BLIT_EDGES` for the single-band operations and counts the last
+entry once per identical aligned glyph or icon, including queue fetch. V2 reads
+`FRAME_COST` through `gfx_frame_status` after publication. The 831-edge difference in
+elapsed time buys no extra frames. V2 spends 24% more edges getting to present.
+The first place to profile is `gfx2_queue_feed`. V2 checks each add, then unpacks
+and records each entry again at submit. V1 already has the descriptors in scratch.
+
+### Transfer and band costs · `bench-video-v2` and `bench-video`
+
+Each cell gives **device edges (pixels/edge)**. V1 times one buffered Blitter START
+through retirement with `cons32-videobench --transfers`. V2 publishes a one-transfer
+LIBG2 raw list, pauses the guest, and pairs `FRAME_COST` with MCP `gfx_timeline`.
+Each V2 cell includes 64 base edges, the command, END and memory. The command alone
+takes one edge more than the corresponding V1 operation. A line connects opposite
+corners, including both endpoints. The three TRAM transfers move one byte per pixel.
+
+| Operation | Size | V1 | V2 |
+| --- | --- | ---: | ---: |
+| FILL | 16 × 16 | 416 (0.6154) | 4,610 (0.0555) |
+| FILL | 64 × 64 | 4,640 (0.8828) | 9,314 (0.4398) |
+| FILL | 320 × 240 | 78,752 (0.9752) | 92,514 (0.8301) |
+| COPY | 16 × 16 | 672 (0.3810) | 4,898 (0.0523) |
+| COPY | 64 × 64 | 8,736 (0.4689) | 13,922 (0.2942) |
+| COPY | 320 × 240 | 155,552 (0.4937) | 178,914 (0.4293) |
+| KEY | 16 × 16 | 672 (0.3810) | 4,898 (0.0523) |
+| KEY | 64 × 64 | 8,736 (0.4689) | 13,922 (0.2942) |
+| KEY | 320 × 240 | 155,552 (0.4937) | 178,914 (0.4293) |
+| EXPAND | 16 × 16 | 448 (0.5714) | 4,646 (0.0551) |
+| EXPAND | 64 × 64 | 5,152 (0.7950) | 9,890 (0.4142) |
+| EXPAND | 320 × 240 | 88,352 (0.8692) | 103,314 (0.7434) |
+| LINE | 16 × 16 | 64 (0.2500) | 4,228 (0.0038) |
+| LINE | 64 × 64 | 160 (0.4000) | 4,330 (0.0148) |
+| LINE | 320 × 240 | 672 (0.4762) | 4,874 (0.0657) |
+| LOAD | 16 × 16 | — | 4,866 (0.0526) |
+| LOAD | 64 × 64 | — | 13,410 (0.3054) |
+| LOAD | 320 × 240 | — | 169,314 (0.4536) |
+| STORE | 16 × 16 | — | 4,866 (0.0526) |
+| STORE | 64 × 64 | — | 13,410 (0.3054) |
+| STORE | 320 × 240 | — | 169,314 (0.4536) |
+| MOVE | 16 × 16 | — | 4,834 (0.0530) |
+| MOVE | 64 × 64 | — | 12,898 (0.3176) |
+| MOVE | 320 × 240 | — | 159,714 (0.4809) |
+| PP backdrop | 640 × 480, 16-row bands | — | 86,872 (3.5362) |
+| PP backdrop | 640 × 480, 48-row bands | — | 86,132 (3.5666) |
+
+For the 640 × 480 backdrop, each band runs the same two-instruction pixel program
+(`LDI`, `OUT`). The first GROUP in `gfx_timeline_detail` takes two quarter edges.
+Across 160 groups per row this gives 38,400 edges of PP execution, included in DRAW.
+At 16 rows, 30 bands each use 1,316 DRAW and 160 ENDB edges. At 48 rows, ten bands each
+use 3,940 and 416. Both pay 42,496 memory edges. The taller bands save 740 edges.
+V1's `bench-video` base scene costs 175,616 edges with its full scene and sprite budgets.
+It draws a more complex picture, so it is only a reference.
+
+### Upload throughput · `bench-upload-v2`
+
+Bytes per elapsed edge, word-aligned RAM source and source +1 byte. V1 calls
+`gfx_bitmap_upload` into mapped scratch, reusing a 64 KiB bitmap 16 times for 1 MiB.
+V2 calls `g2_asset_upload` once per size. It sends at most 1,024 bytes per guarded
+span through the 64 KiB window. Allocation is outside the clock. For locked samples
+a 64 × 64 copy names the first asset page just after a blank. Timing starts on return
+from submit. Every locked sample saw two refused OPENs and retried through publication.
+
+| Bytes | V1 aligned | V2 aligned | V1 +1 | V2 +1 | V2 locked aligned | V2 locked +1 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 0.0011123 | 0.0017391 | 0.0011041 | 0.0016800 | 0.0000078 | 0.0000077 |
+| 64 | 0.0115753 | 0.0261118 | 0.0106613 | 0.0209424 | 0.0001233 | 0.0001234 |
+| 1,024 | 0.0166724 | 0.1971506 | 0.0144975 | 0.0690539 | 0.0019630 | 0.0019635 |
+| 4,096 | 0.0168169 | 0.2220656 | 0.0150108 | 0.0698726 | 0.0076575 | 0.0072665 |
+| 65,536 | 0.0169543 | 0.2280846 | 0.0150419 | 0.0718777 | 0.0815346 | 0.0462556 |
+| 1,048,576 | 0.0169525 | 0.2288823 | 0.0150407 | 0.0719581 | 0.2057599 | 0.0695400 |
+
+The aligned 1 MiB upload takes 4,581,289 edges on V2 versus 61,853,849 on V1.
+Packing an unaligned source costs V2 about 3.2× at that size. The lock stretches
+a four-byte aligned upload from 2,300 to 513,552 edges. Alternating page-aligned
+assets avoids that wait.
+
+### Borrow, hold and resume · `bench-lend` and `bench-lend-v2`
+
+V1's LENDER measures from the borrower's last progress stamp to the held event and
+around `GraphicsResume`. V2 runs two LIBG2 tasks at 1024 × 768. The lender resumes
+immediately after restoring its session. The borrower sees LOST, restores, uploads a
+1 KiB icon, fills the screen and copies eight icons. The final fence is published and
+MCP reads back the icon pixels. The hold starts at the MCP clock before Ctrl+Alt+F12.
+
+| Elapsed edges | V1 buffered | V2 |
+| --- | ---: | ---: |
+| Lend through lent event, including child launch | — | 3,600,140 |
+| Borrower's open | — | 526,461 |
+| Lend through first picture | — | 5,333,550 |
+| Hold through held event | 7,853,162 | 1,513,567 |
+| Lender restore before resume | — | 489,240 |
+| GraphicsResume | 7,769,496 | 1,667,556 |
+| Borrower's g2_restore | — | 477,980 |
+| Re-upload and redraw through publication | — | 1,334,953 |
+| Resume through restored picture | 7,769,496 | 3,468,513 |
+| **Hold and recovery** | **15,622,658** | **5,471,320** |
+
+V1's total adds save and restore, excluding the deliberate pause. Direct V1 measured
+5,109,833 + 5,011,998. V2's total is continuous, including scheduling. The kernel
+bind frame costs 1,244,547 device edges and the redraw 915,821. Recovery depends on
+the borrower's assets. A larger re-upload can consume the saving.
+
+### Raster text · `bench-gfx-text-v2` and `bench-gfx-text`
+
+Transparent text, cached A and B glyphs, one edit at the middle. Warm both LIBG2 atlas
+copies with A before measuring unchanged, then change one A to B. The V1 column times
+the synchronous `gfx_text`. V2 times release `g2_submit` with flip, waiting separately
+for publication before reading frame cost. The original 40-glyph V1 transparent case
+in `bench-gfx-text` took 32,771 edges.
+
+| Glyphs | Edit | V1 call | V2 submit | V1 blit work | V2 frame | V2 bytes uploaded |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | None | 6,137 | 17,812 | 368 | 4,503 | 0 |
+| 1 | One | 6,143 | 46,795 | 368 | 4,503 | 64 |
+| 40 | None | 32,757 | 19,485 | 14,720 | 10,805 | 0 |
+| 40 | One | 32,749 | 79,825 | 14,720 | 10,805 | 640 |
+| 128 | None | 90,568 | 23,274 | 47,104 | 25,061 | 0 |
+| 128 | One | 90,572 | 159,561 | 47,104 | 25,061 | 2,048 |
+
+V2 wins on long unchanged strings. One edit invalidates the whole string in both atlas
+copies. The table covers the first upload. The second copy will need its own refresh on
+the next submit. Inspect the 16 row uploads in `system/libg2/atlas_upload.c` for a
+possible reduction in small transfers.
+
+### GUI · `bench-gui` and `bench-gui-v2`
+
+Same GUI image, BENCH settings and MCP input. Mean edges (maximum) over the last two
+logged seconds or four keys. The GUI times drawing after the frame wait. The pixel
+measurement covers taking damage and copying the surface, excluding the present wait.
+
+| Work | V1 | V2 compatibility |
+| --- | ---: | ---: |
+| Idle frame | 2,882 (5,002) | 2,882 (5,005) |
+| Scroll one line, 80 × 30 pane | 56,286 (83,633) | 56,208 (83,651) |
+| Repaint 128 × 48 cells | 149,368 (149,369) | 149,379 (149,379) |
+| Key injection through delivery | 72,883 (139,197) | 73,078 (139,392) |
+| 320 × 240 pixel pane, 76,800 bytes per copy | 230,004 (233,724) | 275,555 (278,056) |
+| Pixel copies in sample | 116 | 40 |
+
+Text work scarcely changes. The V2 pixel copy alone crosses the one-blank budget.
+The V2 driver uploads to staging, then schedules a copy at present. The lower copy
+count includes that surrounding frame cadence.
+
+### Emulator · `test-emulator-performance` and `bench-emulator-v2`
+
+Median of three runs per host metric, no debugger. After 360 warm-up blanks, measure
+120 one-blank steps (32,000,000 guest edges). Read the V1 scene counter or count V2
+scene front-index changes once per blank outside the host timer. V2 skips GFXPANEL,
+which still targets V1.
+
+| Metric | V1 | V2 |
+| --- | ---: | ---: |
+| Duel guest MHz on host | 88.67 | 77.18 |
+| Duel p99 host ms per blank | 3.27 | 4.22 |
+| Duel scenes in 120 blanks | 115 | 56 |
+| Duel scenes/s | 57.5 | 28 |
+| Total FRAME_PUBLISHED delta | — | 60 |
+| Panel MHz (p99 ms) | 90.41 (3.10) | Skipped |
+
+The host emulates V2 about 13% slower. The guest loses more than half its scene rate.
+A separate MCP `video_inspect` at every blank from 360 through 480 found 60 starts
+alternating with 60 publications, including four raster-only flips. Scene costs
+ranged from 25,799 to 84,828 edges. `soccer_pitch_draw` in
+`examples/lisp/robo-soccer/pitch.c` waits for publication immediately after submitting.
+V2 then needs another blank to start the next list. This serialization is the first
+thing to investigate for the duel. Even the most expensive sampled scene fits one blank.
+
+### Main bus · `bench-bus-idle` and `bench-bus-idle-v2`
+
+The same duel, first the 32 million-edge measurement, then a separate 8 million-edge
+trace. Parked edges break runs. The slot counts fit whole transactions inside idle
+runs and are upper bounds. See [bus-idle method](bus-idle-2026-11-29.md).
+
+| Metric | V1 | V2 |
+| --- | ---: | ---: |
+| Duel idle, 120 blanks | 18.45% | 20.18% |
+| Of all edges, prefetch / empty | 9.44% / 9.01% | 9.57% / 10.62% |
+| Trace idle / parked | 15.56% / 0.00% | 19.82% / 4.33% |
+| Idle runs, median / longest edges | 820,680, 1 / 287 | 816,115, 1 / 287 |
+| Two-edge slots | 285,822 | 290,210 |
+| Three-edge slots | 112,143 | 103,311 |
+| Panel idle, 120 blanks | 16.40% | Skipped |
+
+V2's higher idle percentage coexists with fewer three-edge opportunities and fewer
+published scenes. These counters describe the CPU bus only. V2 charges a fixed memory
+term plus a byte count, and the upload FIFO drains at an idealized rate. There is no
+realistic pool contention or SDRAM burst timing here. In particular the upload,
+band-store, full-screen bind and redraw figures may be optimistic for hardware.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
