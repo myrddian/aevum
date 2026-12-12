@@ -15,7 +15,6 @@
 examples/graphics/guest/prepared.c
 examples/lisp/avdemo.lsp
 examples/lisp/maze-3d.lsp
-examples/lisp/maze-cute.lsp
 examples/lisp/robo-maze/display.c
 examples/lisp/robo-maze/title-art.c
 examples/lisp/robo-soccer/display.c
