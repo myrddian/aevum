@@ -17,7 +17,8 @@ import "cons32:simulator/machine"
 // machine is the oracle. Exit 0 when every checkpoint matches, 1 at the first difference or
 // missed checkpoint, 2 on a usage or setup error.
 
-USAGE :: "Usage: cons32-gfxdiff [--minimum] [--self] [--skew-second] KERNEL.c32n DISK.img COUNT"
+USAGE :: "Usage: cons32-gfxdiff [--minimum] [--self] [--skew-second] " +
+         "[--gfx-profile FILE [--tram-trace FILE]] KERNEL.c32n DISK.img COUNT"
 CHECKPOINT_BASE :: u32(0x4758_0000)
 CHECKPOINT_END :: u32(0x4758_FFFF)
 CHECKPOINT_LIMIT :: 0x7FFE
@@ -32,7 +33,7 @@ SETTLE_LIMIT :: 600
 
 Options :: struct {
 	minimum, self, skew: bool,
-	kernel, disk:        string,
+	kernel, disk, profile, trace: string,
 	count:               int,
 }
 
@@ -53,7 +54,22 @@ main :: proc() {
 		os.exit(2)
 	}
 	defer stop_pair(&pair)
+	if options.profile != "" && !machine.gfx_profile_start(&pair.second) {
+		fmt.eprintln("Could not start Graphics V2 profile")
+		os.exit(2)
+	}
+	trace, started := machine.tram_trace_start(&pair.second, options.trace)
+	if !started {
+		os.exit(2)
+	}
+	defer machine.tram_trace_stop(&pair.second, trace)
 	if !run_checkpoints(&pair, options.count) {
+		os.exit(1)
+	}
+	if options.profile != "" && !machine.gfx_profile_export(&pair.second, options.profile) {
+		os.exit(1)
+	}
+	if !machine.tram_trace_export(trace, options.trace) {
 		os.exit(1)
 	}
 	second := "a second V1 machine" if options.self else machine.config_text(pair.second.config)
@@ -63,8 +79,16 @@ main :: proc() {
 parse_options :: proc(args: []string) -> (options: Options, ok: bool) {
 	positional: [dynamic]string
 	defer delete(positional)
-	for arg in args {
+	for i := 0; i < len(args); i += 1 {
+		arg := args[i]
 		switch arg {
+		case "--gfx-profile", "--tram-trace":
+			slot := &options.profile if arg == "--gfx-profile" else &options.trace
+			i += 1
+			if i == len(args) || slot^ != "" || args[i] == "" {
+				return {}, false
+			}
+			slot^ = args[i]
 		case "--minimum":
 			options.minimum = true
 		case "--self":
@@ -75,7 +99,10 @@ parse_options :: proc(args: []string) -> (options: Options, ok: bool) {
 			append(&positional, arg)
 		}
 	}
-	if len(positional) != 3 || (options.minimum && options.self) {
+	if len(positional) != 3 || (options.self && (options.minimum || options.profile != "")) {
+		return {}, false
+	}
+	if options.trace != "" && (options.profile == "" || options.trace == options.profile) {
 		return {}, false
 	}
 	options.kernel, options.disk = positional[0], positional[1]
@@ -140,6 +167,10 @@ run_checkpoints :: proc(pair: ^Pair, count: int) -> bool {
 		uniform_allowed := posted != word
 		if !compare_checkpoint(name, &pair.first, &pair.second, &pair.a, &pair.b, uniform_allowed) {
 			return false
+		}
+		if pair.second.gfx_profile != nil {
+			frame, _ := machine.inspect_gfx2(&pair.second)
+			fmt.printfln("checkpoint %d frame %d", n, frame.frame_published)
 		}
 		answer(pair, posted)
 	}

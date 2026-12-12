@@ -97,7 +97,8 @@ static void timeline_batched_equals_stepwise(void)
     memcpy(batched, stepped, GFX2_MIN_BYTES);
 
     uint32_t vblank = gfx2_edges_to_vblank(stepped);
-    const uint32_t points[] = {1, 5121, vblank - 1, vblank, vblank + 1000, vblank + 86200};
+    const uint32_t points[] = {1,          5120,   5121,          5121 + 86200,
+                               vblank - 1, vblank, vblank + 1000, vblank + 86200};
     uint32_t done = 0;
     for (uint32_t i = 0; i < sizeof points / sizeof points[0]; i++) {
         gfx2_ticks(stepped, points[i] - done);
@@ -106,7 +107,7 @@ static void timeline_batched_equals_stepwise(void)
         assert(memcmp(stepped, batched, GFX2_MIN_BYTES) == 0);
         same_timelines(stepped, batched);
     }
-    assert(gfx2_frame_state(stepped) == 2);
+    assert(gfx2_frame_state(stepped) == 0 && gfx2_reg(stepped, 0x324) == 1);
     free(batched);
     gfx2_free(stepped);
 }

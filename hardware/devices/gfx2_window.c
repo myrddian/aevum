@@ -107,6 +107,9 @@ uint64_t gfx2_window_access(uint8_t *state, uint32_t command, uint32_t address, 
     if (bytes == NULL) {
         return BUS_FAILURE;
     }
+    if (write && working_bank(address) && gfx2_slot_frozen(state)) {
+        return BUS_REFUSAL(BUSY);
+    }
     return device_transfer_bytes(bytes, write, data, lanes);
 }
 

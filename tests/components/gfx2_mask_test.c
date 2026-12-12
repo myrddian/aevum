@@ -60,6 +60,10 @@ static void mask_live_states(void)
     put_frame(gfx2_set(state, GFX2_ACTIVE), 3);
     assert(!gfx2_live_touches(state, 0, 4));
 
+    put_frame(gfx2_set(state, GFX2_PRESENTATION), 3);
+    gfx2_word_write(state, GFX2_READY, 1);
+    assert(gfx2_live_touches(state, 0, 4));
+    gfx2_word_write(state, GFX2_READY, 0);
     gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_PENDING);
     assert(gfx2_live_touches(state, 0, 4));
     gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_VALIDATING);

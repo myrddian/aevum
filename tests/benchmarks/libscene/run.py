@@ -85,7 +85,8 @@ def measure(image, width, height, path, check):
         raise RuntimeError(rows)
     costs = []
     for moving, frames, mean, peak, cost, blanks in samples:
-        if frames != (4 if check else 120) or not 0 < mean <= peak or not cost or blanks != frames:
+        # STARTED can lead publication by one additional frame at either endpoint.
+        if frames != (4 if check else 120) or not 0 < mean <= peak or not cost or abs(blanks - frames) > 1:
             raise RuntimeError(rows)
         print(f"{width:4}x{height} {path:5} {setup:8} {moving:6} {mean:8} {peak:8} "
               f"{cost:8} {frames:6} {blanks:6}", flush=True)

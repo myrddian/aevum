@@ -66,6 +66,9 @@ every command is a surface descriptor, so the mask covers every byte a list can 
 - **The active mask** is the mask of the active set while the machine is not
   [stopped](mmio-v14.md#status). It is empty while stopped.
 
+- **The presentation mask** covers the valid display pairs in the saved result.
+  It survives the next dispatch until the result is consumed.
+
 ## Open
 
 A write of 1 to UPLOAD_CONTROL always returns READY and reports a result in UPLOAD_STATUS bits
@@ -76,7 +79,7 @@ A write of 1 to UPLOAD_CONTROL always returns READY and reports a result in UPLO
 | 1 | An upload is OPEN or DRAINING |
 | 2 | The commit state is VALIDATING, so the pending mask is not settled |
 | 3 | Bad range: UPLOAD_DEST or UPLOAD_LENGTH is not a multiple of 4, the length is zero, or the range passes `VRAM_SIZE` |
-| 4 | Locked: the range touches a page of the pending mask or of the active mask |
+| 4 | Locked: the range touches a page of the pending, active or presentation mask |
 | 0 | Accepted |
 
 - **A refusal is immediate.** Results 1 to 4 change nothing except the result field and increment
@@ -153,11 +156,9 @@ Uploaded bytes are visible to a frame when both of these hold:
 
 The device enforces the first condition instead of trusting software (*ruling U4*). An upload can
 be open only where no live set references it, but a later COMMIT may reference its destination
-while it is still unfinished. Step 6 of the [vertical-blank steps](mmio-v14.md#vertical-blank-steps)
-therefore tests the set S it is about to start. If the reference mask of S touches a page of an
-unfinished upload's recorded range, the vertical blank activates nothing and starts nothing, and
-sets DEFERRED. The start is tried again at every later vertical blank. The drain-completion edge
-is architectural, so the vertical blank that finally starts the frame is exact.
+while it is still unfinished. Step 6 of the [tick](mmio-v14.md#per-edge-steps) checks the reference mask.
+An overlap sets DEFERRED. A queued set becomes eligible on the actual drain or abort
+edge, even between blanks. An implicit replay still waits for its scheduled blank.
 
 An upload that software leaves OPEN defers such a start until it is completed or aborted.
 
@@ -199,7 +200,7 @@ Reset clears the registers, empties the FIFO and sets the state to IDLE.
 | U1 | The drain rate is one word every 2 edges. The architectural FIFO holds 16 words. Both are provisional |
 | U2 | Locks are tested on 64 KiB pages, and a set's references are taken from its descriptor bank alone: the frame descriptor and the VRAM surfaces in slots 1 to 31. The test is conservative and takes one edge |
 | U3 | An upload is a linear byte range with word pushes. Lengths are multiples of 4, and the window ignores its address bits. There is no rectangle form: software uploads packed rows and places them with a `COPY` |
-| U4 | A frame start that would read an unfinished upload is deferred to a later vertical blank instead of being refused or left to software |
+| U4 | An unfinished upload defers dispatch until the conflict clears or left to software |
 | U5 | OPEN reports a result and always returns READY. Upload completion is polled and raises no interrupt |
 | U6 | ABORT keeps the words already pushed |
 

@@ -69,6 +69,29 @@ bool gfx2_set_touches(const uint8_t *state, const uint8_t *set, uint32_t first, 
     return false;
 }
 
+/* A following list can run against unrelated storage. With a flip pending, defer the
+ * atomic effect walk for any reference to that pair until its front index changes. */
+bool gfx2_page_wait(const uint8_t *state, const uint8_t *set)
+{
+    const uint8_t *ready = gfx2_set_const(state, GFX2_PRESENTATION);
+    uint32_t flags = gfx2_slot_word(ready, 0, 5);
+    for (uint32_t pair = 0; pair < 2; pair++) {
+        if (!(flags & (GFX2_RASTER_FLIP << pair))) {
+            continue;
+        }
+        if (gfx2_slot_word(set, 0, 5) & (GFX2_RASTER_VALID << pair)) {
+            return true;
+        }
+        uint32_t bytes = pair == 0 ? GFX2_RASTER_PAGE_BYTES : GFX2_SCENE_PAGE_BYTES;
+        for (uint32_t page = 0; page < 2; page++) {
+            if (gfx2_set_touches(state, set, gfx2_slot_word(ready, 0, 2 * pair + page), bytes)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /* The machine is stopped when STOP is set and no frame is in flight. */
 static bool machine_stopped(const uint8_t *state)
 {
@@ -78,6 +101,10 @@ static bool machine_stopped(const uint8_t *state)
 
 bool gfx2_live_touches(const uint8_t *state, uint32_t first, uint32_t bytes)
 {
+    if (gfx2_word(state, GFX2_READY) &&
+        gfx2_set_touches(state, gfx2_set_const(state, GFX2_PRESENTATION), first, bytes)) {
+        return true;
+    }
     if (gfx2_word(state, GFX2_COMMIT_STATE) == GFX2_COMMIT_PENDING &&
         gfx2_set_touches(state, gfx2_set_const(state, GFX2_PENDING), first, bytes)) {
         return true;

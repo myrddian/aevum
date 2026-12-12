@@ -149,6 +149,9 @@ static Cons32DeviceStatus open_step(GfxJob *job)
     Cons32DeviceStatus status;
 
     if (job->phase == 0) {
+        if (gfx2_slot_busy()) {
+            return gfx_waiting(CONS32_GFX_WAIT_NONE);
+        }
         if (CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_FRAME_IDLE) {
             return gfx_waiting(CONS32_GFX_WAIT_FRAME);
         }

@@ -43,7 +43,7 @@ static uint32_t list_cost(const uint32_t *list, uint32_t words)
 static void zero_commit(void)
 {
     uint8_t *state = gfx2_machine();
-    const uint8_t *pending = state + CONS32_V2_BANK_SETS_OFFSET + CONS32_V2_SET_BYTES;
+    const uint8_t *pending = state + CONS32_V2_BANK_SETS_OFFSET;
     gfx2_put_list(state, 0, 0x01000002);
     assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
     assert(gfx2_reg(state, 0x310) == 1);
@@ -53,8 +53,8 @@ static void zero_commit(void)
     /* The pending set is frozen at the COMMIT: later working writes do not reach it. */
     cons32_devices_tick(state);
     assert(gfx2_le(gfx2_gfx_word(state, 16)) == GFX2_COPY_EDGES);
-    gfx2_put_list(state, 0, 0xff000000);
-    gfx2_put_list(state, 2, 0xff000000);
+    assert(cons32_video_bus_profile(state, CONS32_BUS_WRITE, GFX2_LIST_BANK, 0xff000000, 15, 2,
+                                    CONS32_BUS_PROFILE_V5_1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
     gfx2_ticks(state, GFX2_COPY_EDGES - 1);
     assert(gfx2_commit_state(state) == 1);
     assert(gfx2_le(gfx2_gfx_word(state, 16)) == 1);
@@ -77,12 +77,12 @@ static void zero_commit(void)
     assert(gfx2_reg(state, 0x310) == 2 && gfx2_reg(state, 0x314) == 0);
     assert(gfx2_reg(state, 0x318) == ZERO_COST);
 
-    /* A refused commit keeps COMMIT_COST and discards its pending set. */
+    /* A refused commit keeps COMMIT_COST and returns the rejected bytes for repair. */
     gfx2_put_list(state, 0, 0x01000001);
     gfx2_put_list(state, 1, 0x20000000);
     assert(gfx2_commit(state) == RESULT(ENCODING, 1));
     assert(gfx2_commit_state(state) == 3 && gfx2_reg(state, 0x330) == 1);
-    assert(gfx2_reg(state, 0x318) == ZERO_COST && gfx2_le(pending) == 0);
+    assert(gfx2_reg(state, 0x318) == ZERO_COST && gfx2_le(pending) == 0x01000001);
     assert(cons32_devices_valid(state) == 1);
     gfx2_free(state);
 }
@@ -98,9 +98,10 @@ static void commit_busy(void)
     assert(gfx2_reg(state, 0x310) == 1);
     cons32_devices_tick(state);
 
-    /* A COMMIT while PENDING is accepted and replaces the pending set. */
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
-    assert(gfx2_reg(state, 0x310) == 2 && gfx2_commit_state(state) == 1);
+    /* A pending list occupies the producer slot until dispatch or release. */
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    assert(gfx2_write(state, GFX2_DESCRIPTOR_BANK, 1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    assert(gfx2_reg(state, 0x310) == 1 && gfx2_commit_state(state) == 2);
     gfx2_free(state);
 }
 
@@ -137,12 +138,13 @@ static void window_wait(void)
     cons32_devices_tick(state);
     assert(gfx2_commit_state(state) == 2);
     assert(bank_read(state, banks[0], 1) == 0);
-    assert(cons32_video_bus(state, CONS32_BUS_WRITE, banks[0], 7, 15, 2) == CONS32_BUS_READY);
+    assert(cons32_video_bus_profile(state, CONS32_BUS_WRITE, banks[0], 7, 15, 2,
+                                    CONS32_BUS_PROFILE_V5_1) == gfx2_refusal(CONS32_REFUSAL_BUSY));
     assert(gfx2_le(gfx2_gfx_word(state, 18)) == 0);
 
     /* After the window one wait edge again. */
     assert(bank_read(state, banks[0], 0) == 0);
-    assert(bank_read(state, banks[0], 1) == (CONS32_BUS_READY | 7));
+    assert(bank_read(state, banks[0], 1) == (CONS32_BUS_READY | 0x1234));
     gfx2_free(state);
 }
 

@@ -73,9 +73,8 @@ static int32_t one_frame(void)
     OK(g2_slot_wait(true));
     uint32_t published = *FRAME_PUBLISHED;
     OK(part(1u, 64u, 64u, &fence));
-    CHECK(fence == *COMMIT_SEQ && (*GFX_CONTROL & 3u) == 2u && span_closed());
-    CHECK(g2_frame_wait(fence, CONS32_G2_STARTED, 0) == CONS32_DEVICE_PENDING);
-    WaitFrame();
+    CHECK(fence == *COMMIT_SEQ && (*GFX_CONTROL & 3u) == 3u && span_closed());
+    CHECK(*FRAME_PUBLISHED == published);
     OK(g2_frame_wait(fence, CONS32_G2_STARTED, 0));
     CHECK((*GFX_CONTROL & 3u) == 3u);
     OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
@@ -125,18 +124,51 @@ static int32_t prior_publication(void)
     Cons32G2Frame frame;
     uint32_t a, b;
 
+    WaitFrame();
     OK(part(1u, 16u, 16u, &a));
     OK(g2_frame_wait(a, CONS32_G2_STARTED, FOREVER));
     uint32_t started = *FRAME_STARTED;
     OK(long_part(&b));
     OK(g2_frame_wait(b, CONS32_G2_STARTED, FOREVER));
-    CHECK(*FRAME_PUBLISHED == started && *FRAME_COMMIT == b);
+    CHECK(*FRAME_PUBLISHED + 1u == started && *FRAME_COMMIT == b);
+    CHECK(g2_frame_wait(a, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
+    OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(*FRAME_PUBLISHED == started);
     OK(g2_frame_status(&frame));
     CHECK(frame.published == a && frame.started == b);
     OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, 0));
     OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, FOREVER));
     CHECK(g2_frame_wait(b, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
     OK(g2_frame_wait(b, CONS32_G2_PUBLISHED, FOREVER));
+    return 0;
+}
+
+/* The first publication frees the latch while B is still running. C must
+ * time out at the first blank, then start between blanks before B publishes. */
+static int32_t full_latch(void)
+{
+    uint32_t a, b, c;
+
+    WaitFrame();
+    uint32_t published = *FRAME_PUBLISHED;
+    OK(part(1u, 16u, 16u, &a));
+    OK(g2_frame_wait(a, CONS32_G2_STARTED, FOREVER));
+    OK(long_part(&b));
+    OK(g2_frame_wait(b, CONS32_G2_STARTED, FOREVER));
+    OK(part(1u, 16u, 16u, &c));
+    CHECK(*FRAME_STARTED - published == 2u && *FRAME_PUBLISHED == published);
+    CHECK(g2_frame_wait(c, CONS32_G2_STARTED, 0) == CONS32_DEVICE_PENDING);
+    __builtin_di();
+    Cons32DeviceStatus masked = g2_frame_wait(c, CONS32_G2_STARTED, FOREVER);
+    __builtin_ei();
+    CHECK(masked == CONS32_DEVICE_BUSY && *FRAME_PUBLISHED == published);
+    uint32_t blank = *CONS32_VIDEO_FRAME;
+    CHECK(g2_frame_wait(c, CONS32_G2_STARTED, 1u) == CONS32_DEVICE_PENDING);
+    CHECK(*CONS32_VIDEO_FRAME == blank + 1u && *FRAME_PUBLISHED == published + 1u);
+    OK(g2_frame_wait(c, CONS32_G2_STARTED, FOREVER));
+    CHECK(*FRAME_COMMIT == c && *FRAME_PUBLISHED == published + 1u);
+    CHECK(g2_frame_wait(b, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
+    OK(g2_frame_wait(c, CONS32_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -228,11 +260,8 @@ static int32_t lease_refused(void)
     return 0;
 }
 
-/* refused_reused: a part refused while the commit before it is still pending reuses that
- * commit's stamp and discards its set (mmio-v14.md, COMMIT step 2). Neither stamp then starts,
- * so the last issued is the running frame's again, the next slot wait is not CONFLICT and the
- * next part is published. */
-static int32_t refused_reused(void)
+/* A queued part survives until dispatch. A later refused list leaves its fence intact. */
+static int32_t refused_after_dispatch(void)
 {
     ProbeTransfer bad = fill(8u, 8u);
     uint32_t running = 0, pending = 0, refused = 0, fence = 0;
@@ -242,11 +271,14 @@ static int32_t refused_reused(void)
     OK(long_part(&running));
     OK(g2_slot_wait(true));
     OK(part(1u, 8u, 8u, &pending));
+    CHECK(g2_slot_wait(false) == CONS32_DEVICE_BUSY);
+    OK(g2_slot_wait(true));
+    CHECK(*FRAME_COMMIT == pending);
     g2_part_open();
     g2_part_add(&bad);
-    CHECK(g2_part_commit(1u, &refused) == CONS32_DEVICE_REFUSED && refused == pending);
+    CHECK(g2_part_commit(1u, &refused) == CONS32_DEVICE_REFUSED && refused == pending + 1u);
     OK(g2_frame_status(&frame));
-    CHECK(frame.issued == running);
+    CHECK(frame.issued == pending && pending == running + 1u);
     OK(g2_slot_wait(true));
     OK(part(1u, 8u, 8u, &fence));
     OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
@@ -279,11 +311,12 @@ static int32_t frames(void)
     CHECK(one_frame() == 0);
     CHECK(pipeline_60hz() == 0);
     CHECK(prior_publication() == 0);
+    CHECK(full_latch() == 0);
     CHECK(status_words() == 0);
     CHECK(wait_results() == 0);
     CHECK(slot_wait_busy() == 0);
     CHECK(lease_refused() == 0);
-    CHECK(refused_reused() == 0);
+    CHECK(refused_after_dispatch() == 0);
     return release_conflict();
 }
 

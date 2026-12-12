@@ -84,6 +84,7 @@ enum gfx2_aop {
  * reference that is not bound as its fetch needs, else 0. */
 Gfx2PpWord gfx2_program_word(const uint8_t *set, uint32_t first, uint32_t j);
 uint32_t gfx2_program_check(const uint8_t *set, uint32_t first, uint32_t count);
+uint32_t gfx2_fetch_charge(uint32_t word);
 uint32_t gfx2_program_charge(const uint8_t *set, uint32_t first, uint32_t count);
 uint32_t gfx2_program_bound(const Gfx2Cp *cp);
 

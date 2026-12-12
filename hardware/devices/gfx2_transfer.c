@@ -5,6 +5,7 @@
  */
 
 #include "gfx2_transfer.h"
+#include "gfx2_profile.h"
 
 #include <stddef.h>
 
@@ -274,6 +275,9 @@ uint32_t gfx2_cp_transfer(Gfx2Cp *cp, const uint8_t *state, uint32_t header, con
     }
     gfx2_cp_charge(cp, 1 + video_blit_cost(&transfer.blit), vram_bytes(&transfer));
     if (cp->memory != NULL) {
+        if (cp->profile != NULL) {
+            gfx2_profile_transfer(cp, GFX2_OPCODE(header), &transfer);
+        }
         gfx2_transfer_run(cp, &transfer);
     }
     return GFX2_VALID;

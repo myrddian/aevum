@@ -168,7 +168,7 @@ static void valid_commit(void)
 
     state = pending_machine();
     assert(!valid_with(state, 17, 1));
-    assert(!valid_with_field(state, set_bytes(state, 1), INVALID_COMMAND));
+    assert(!valid_with_field(state, set_bytes(state, 0), INVALID_COMMAND));
     assert(!valid_with(state, 7, 1));
     assert(!valid_with(state, 8, ZERO_COST + 1));
     assert(!valid_with(state, 8, ZERO_COST - 1));
@@ -206,7 +206,7 @@ static void valid_retired_zero(void)
         assert(!valid_with_field(state, gfx2_extension_word(state, extension[i]), 1));
     }
     assert(!valid_with_field(state, state + CONS32_V2_SEQ_DEVICE_OFFSET + 4 * 264, 1));
-    const uint32_t reserved[] = {19, 25, 42, 64};
+    const uint32_t reserved[] = {19, 25, 42, 71};
     for (uint32_t i = 0; i < 4; i++) {
         assert(!valid_with(state, reserved[i], 1));
     }

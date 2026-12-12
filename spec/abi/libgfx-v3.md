@@ -81,10 +81,10 @@ therefore works in *batches* (*ruling G2*).
   needs the batch's result or its memory: `gfx_bitmap_free` of a bitmap the batch names, or an
   upload to one, which must not overtake the blits recorded before it.
 - **One frame at a time.** A flush closes the batch. The next drawing call waits until that frame
-  has started, which is at the next vertical blank unless an earlier frame is still running.
+  has started, which can occur between vertical blanks.
 - **Drawing lands on the draw page.** A batch names "the raster", not a page. The list resolves it
-  to the back page when its frame starts, so a batch recorded while an earlier frame is in flight
-  draws on the page that frame's flip frees, as a V1 buffered session does.
+  to the back page when memory effects run. If an earlier flip is waiting, the batch can start
+  immediately and draw on the page that flip frees, as a V1 buffered session does.
 
 A program that draws and then presents sees the V1 result. The model changes when the work is
 done, not what it does.
@@ -173,11 +173,9 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
    raster. Under V1 a direct pixel is visible as soon as it is written. Under V2 it is visible
    at the publication after the next `gfx_present`, `gfx_flush`, `gfx_wait_frame` or `gfx_close`.
    A direct program must call one of them before it waits for input (*ruling G3*).
-3. **Presenting takes longer.** `gfx_present` returns after its frame is published. A frame
-   starts at a vertical blank and is published at the first vertical blank after it completes, so
-   a present takes at least one frame interval and usually two blanks from the call. A loop of
-   draw and `gfx_present` runs at up to 30 Hz. A loop of draw, `gfx_flush` with the flip flag and
-   `gfx_frame_wait` for the start runs at up to 60 Hz.
+3. **Presentation.** `gfx_present` returns after publication. A short submission can
+   dispatch and finish before the next blank. An explicit successor can start as soon as
+   its predecessor completes. Only publication is tied to the refresh interval.
 4. **Fences.** In a buffered session `gfx_present` returns the session's count of raster
    publications, from 1, where V1 returns the hardware's flip count. In a direct session it
    returns the FRAME count at publication, and at least one vertical blank after the call, as
@@ -210,7 +208,7 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
    streamed ([residency and capacity](#residency-and-capacity)).
    - **A submit may take more than one frame.** A scene that must load more than 26 extents at
      once, as one with thirty sprite sheets that were never shown, first runs frames that only
-     load, each about two vertical blanks, and `gfx_scene_submit` waits for them. With
+     load. `gfx_scene_submit` waits for each such publication. With
      interrupts off it cannot wait: it commits the first such frame and returns
      `CONS32_DEVICE_BUSY`, and a submit after that frame's publication goes on, so a caller
      that retries always gets its scene (*ruling G22*).
@@ -472,10 +470,13 @@ reports 262,144, 65,536, 0, 0 and 0: its tile RAM and maps, and no output buffer
 
 **`gfx_frame_wait`.**
 
-- **Started** means the commit was latched: a frame that runs the batch has begun. The device
-  raises its start interrupt then, and the driver observes it through FRAME_COMMIT at each
-  vertical blank. The batch's memory may be reused, and the next batch may be flushed.
-- **Published** means the frame's result is on screen.
+- **Started** means the renderer has selected the batch. The V2 driver checks FRAME_COMMIT
+  and yields between polls when a start can occur before publication. With both the
+  renderer and the presentation latch occupied, a blocking wait can sleep on
+  [publication](libgfx-v3-frames.md) and poll again. The producer may reuse the
+  released slot immediately.
+- **Published** means the display has consumed the result at a blank. The V2 driver checks
+  PUBLISHED_COMMIT. A pass without a flip also publishes and leaves the picture unchanged.
 - The timeout is that of `gfx_prepared_wait`: 0 polls, 1 to `0x7fffffff` milliseconds, or
   `0xffffffff` for no limit. The call returns OK when the event has happened,
   `CONS32_DEVICE_PENDING` on a timeout or an unsatisfied poll, `CONS32_DEVICE_CONFLICT` when a
@@ -489,6 +490,8 @@ fence issued, the last fence started, the last fence published, the cost in edge
 flight or last started, the edges remaining, a deferred flag, the last scene's sprites drawn,
 sprites dropped and accepted samples, whether that scene was streamed, and one reserved word. The
 V1 driver fills the scene words from the V1 registers and zeroes the cost words.
+[Completion-driven V2 RTL](../devices/mmio-v14.md#frame-timing-profiles) also returns zero
+in both cost words. Use the published fence for a wait. Frame state 2 can be transient.
 
 ### Uploads: refusal and retry
 
@@ -605,7 +608,7 @@ and upload rates. See the [measurements](../../docs/research/perf-log.md#stage-7
 | G9 | The new portable calls are `gfx_caps`, `gfx_flush`, `gfx_frame_wait` and `gfx_frame_status`. The assets and raw lists this ruling once gave LIBGFX are withdrawn (owner, 2026-12-12): they are LIBG2's ([LIBG2 v1](libg2-v1.md)) |
 | G10 | The sprite budget is applied by the V2 driver at submit and reported through `gfx_frame_status` |
 | G11 | Pane sessions bind no driver. Scene sessions share the working set with the owner under the V2 driver |
-| G12 | The driver paces on the vertical blank and the frame counters, because frames start and publish only at vertical blanks. It needs no kernel service for interrupt source 9 |
+| G12 | On V2, yield for a writable slot or possible start. A start blocked by a full presentation latch can wait on source 10. Wait for a blank when publication is required. No kernel service for source 9 is needed |
 | G13 | Under the V2 driver a `_begin` form never sleeps: a drawing call is recorded at once or becomes an operation that `gfx_step` retries, and open, close, present and wait_frame are stepped operations. `gfx_line_begin` of a stepped line with interrupts off is the exception of ruling G14 |
 | G14 | A drawing call records all its transfers in one batch or none. With interrupts off `gfx_buffered_bands` reserves every span first and is busy, recording nothing, when they do not fit, and so does a line that the driver steps, through `gfx_line` and through `gfx_line_begin` alike: it counts its runs first and never polls, and `gfx_line_begin` then returns `CONS32_DEVICE_BUSY` where ruling G13 would have it pending (owner, 2026-12-11). The V2 hardware does not guarantee when a frame finishes, so with interrupts off a call that cannot be recorded whole is busy and does not promise to complete later. With interrupts on, a stepped line resumes where a full batch stopped it, and the bands are recorded span by span |
 | G15 | An upload to a locked destination is tried again after each vertical blank, not only once the frame in flight is published: a lock held by the set before the pending one ends when the pending frame starts |

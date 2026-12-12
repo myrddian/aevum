@@ -9,9 +9,8 @@
 #include <string.h>
 
 /* What raw lists name, for g2_asset_free (spec/abi/libg2-v1.md#raw-list-mode): the VRAM surfaces
- * of slots 1 to 31, the slots whose surfaces a set's upload locks take (upload ruling U2). Two
- * lists can still touch memory, as two frames can (v2_flight.c): the newest accepted one and the
- * one it replaced, which stays in force until the newest starts and whose frame may still run. */
+ * of slots 1 to 31, the slots whose surfaces a set's upload locks take (upload ruling U2). Track
+ * a saved result, a running list and a queued list until their publication fences. */
 
 #define WORD3_VALID 0x80000000u
 #define WORD3_SPACE_ROLE 0x7070u /* the space, VRAM when 0, and the display role, none when 0 */
@@ -27,14 +26,15 @@ typedef struct {
 } RawSet;
 
 static RawSurface written[G2_RAW_NAMING_SLOTS + 1u];
-static RawSurface snapshots[2][G2_RAW_NAMING_SLOTS + 1u];
-static RawSet newest, prior;
+static RawSurface snapshots[3][G2_RAW_NAMING_SLOTS + 1u];
+static RawSet newest, prior, oldest;
 static bool changed;
 
 void g2_raw_named_reset(void)
 {
     newest.surfaces = NULL;
     prior.surfaces = NULL;
+    oldest.surfaces = NULL;
     memset(written, 0, sizeof(written));
     changed = true;
 }
@@ -48,13 +48,20 @@ void g2_raw_named_write(uint32_t slot, const uint32_t *words)
     }
 }
 
-/* Only acceptance rotates the two stamps. They can share a snapshot until
- * a surface slot changes. Then copy once, leaving the prior set intact. */
+/* Only acceptance rotates the three stamps. Copy changed surfaces into a
+ * snapshot referenced by neither of the two surviving submissions. */
 void g2_raw_named_commit(uint32_t stamp, bool repeat)
 {
+    oldest = prior;
     prior = newest;
     if (changed) {
-        RawSurface *next = prior.surfaces == snapshots[0] ? snapshots[1] : snapshots[0];
+        RawSurface *next = snapshots[0];
+        for (uint32_t i = 0; i < 3; i++) {
+            if (snapshots[i] != prior.surfaces && snapshots[i] != oldest.surfaces) {
+                next = snapshots[i];
+                break;
+            }
+        }
         memcpy(next, written, sizeof(written));
         newest.surfaces = next;
         changed = false;
@@ -92,7 +99,7 @@ static bool set_names(const RawSet *set, uint32_t vram, uint32_t bytes)
 
 /* The newest list counts while it runs freely or its frame is unpublished. The one it replaced
  * counts while its own frame is unpublished, or, if it ran freely, until the newest has started:
- * the start of the newest is the blank that published the old list's last frame. */
+ * the old list cannot issue further reads once its successor starts. */
 bool g2_raw_names(uint32_t vram, uint32_t bytes)
 {
     if (!g2_state.raw || newest.surfaces == NULL) {
@@ -102,7 +109,9 @@ bool g2_raw_names(uint32_t vram, uint32_t bytes)
     bool prior_counts = prior.surfaces != NULL && (!gfx2_published(prior.stamp) ||
                                                    (prior.repeat && !gfx2_started(newest.stamp)));
     return (newest_counts && set_names(&newest, vram, bytes)) ||
-           (prior_counts && set_names(&prior, vram, bytes));
+           (prior_counts && set_names(&prior, vram, bytes)) ||
+           (oldest.surfaces != NULL && !gfx2_published(oldest.stamp) &&
+            set_names(&oldest, vram, bytes));
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -68,12 +68,11 @@ static void frame_is_atomic(void)
     assert(gfx2_commit(state) == 0);
     uint32_t cost = gfx2_reg(state, COMMIT_COST);
 
-    /* COMMIT and the edges before the vertical blank move nothing. */
+    /* No effect before dispatch. */
     assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state) - 1);
     assert(gfx2_vram(state)[BASE_B] == 0 && gfx2_tram_input(state)[0] == 0);
 
-    /* The tick of the starting vertical blank does the whole frame, C edges before COMPLETE. */
+    /* The dispatch tick does the whole frame, C edges before COMPLETE. */
     gfx2_ticks(state, 1);
     assert(memcmp(gfx2_vram(state) + BASE_B, gfx2_vram(state) + BASE_A, 4096) == 0);
     assert(memcmp(gfx2_tram_input(state), gfx2_vram(state) + BASE_A, 4096) == 0);
@@ -126,7 +125,7 @@ static void back_page_and_flip(void)
     put_transfer(state, &fill);
     assert(gfx2_commit(state) == 0);
     assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == CONS32_BUS_READY);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    cons32_devices_tick(state);
     assert(vram[PAGE1] == 0xff && vram[PAGE1 + 63 * 64 + 63] == 0xff && vram[PAGE1 + 64 * 64] == 0);
     assert(vram[0] == 0 && vram[63 * 64 + 63] == 0);
     assert(gfx2_le(gfx2_gfx_word(state, 4)) == 0);
@@ -200,7 +199,7 @@ static void once_runs_once(void)
     put_transfer(state, &fill);
     assert(gfx2_commit(state) == 0);
     assert(gfx2_write(state, GFX2_PAGE + CONTROL, 0) == CONS32_BUS_READY);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    cons32_devices_tick(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 1 && gfx2_vram(state)[BASE_A] == 0xaa);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, FRAME_STARTED) == 2);
@@ -273,8 +272,53 @@ static void edge_of_memory(void)
     gfx2_free(state);
 }
 
+/* A is a long raster fill. B starts on its completion edge, before either
+ * picture has published. The CPU immediately edits the returned slot. */
+static void handoff(uint32_t phase)
+{
+    uint8_t *state = frame_machine(0x11);
+    uint8_t *vram = gfx2_vram(state);
+    Transfer fill = {FILL, 0, RASTER_BACK, 0, 0, SIZE(64, 64), 0x55, 0};
+    gfx2_put_list(state, 0, 0x04000004); /* LOOP 4 */
+    put_transfer_at(state, 1, 32, &fill);
+    gfx2_put_list(state, 2, 0x05000000);
+    gfx2_put_list(state, 3, 0);
+    assert(gfx2_commit(state) == 0);
+    gfx2_le_put(gfx2_video_word(state, 25), phase);
+    gfx2_run_frame(state);
+    uint32_t cost = gfx2_reg(state, FRAME_COST);
+    assert(cost > GFX2_COPY_EDGES + 1);
+    fill.color = 0xaa;
+    put_transfer(state, &fill);
+    gfx2_put_list(state, 1, 0);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
+    assert(gfx2_commit(state) == 0 && gfx2_commit_state(state) == 2);
+    gfx2_ticks(state, cost - GFX2_COPY_EDGES - 2);
+    assert(gfx2_reg(state, FRAME_REMAINING) == 1);
+    assert(gfx2_write(state, GFX2_LIST_BANK, 0) == gfx2_refusal(CONS32_REFUSAL_BUSY));
+    cons32_devices_tick(state);
+    assert(gfx2_reg(state, FRAME_STARTED) == 2 && gfx2_reg(state, FRAME_PUBLISHED) == 0);
+    assert(gfx2_reg(state, 0x31c) == 2 && gfx2_reg(state, 0x33c) == 0);
+    assert(gfx2_commit_state(state) == 0 && gfx2_frame_state(state) == RUNNING);
+    assert(gfx2_write(state, GFX2_DESCRIPTOR_BANK + 20, 0) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_LIST_BANK, 0xff000000) == CONS32_BUS_READY);
+    gfx2_ticks(state, gfx2_reg(state, FRAME_COST));
+    assert(vram[0] == 0 && vram[PAGE1] == 0x55);
+    assert(gfx2_reg(state, FRAME_REMAINING) == 0 && cons32_devices_valid(state));
+    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    assert(gfx2_reg(state, FRAME_PUBLISHED) == 1 && gfx2_reg(state, 0x33c) == 1);
+    assert(gfx2_le(gfx2_gfx_word(state, 4)) == 1);
+    assert(vram[0] == 0xaa && vram[PAGE1] == 0x55);
+    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    assert(gfx2_reg(state, FRAME_PUBLISHED) == 2 && gfx2_reg(state, 0x33c) == 2);
+    assert(gfx2_le(gfx2_gfx_word(state, 4)) == 0 && gfx2_frame_state(state) == 0);
+    gfx2_free(state);
+}
+
 void test_gfx2_transfer_frame(void)
 {
+    handoff(0);
+    handoff(8000000);
     frame_is_atomic();
     refused_list_does_nothing();
     back_page_and_flip();

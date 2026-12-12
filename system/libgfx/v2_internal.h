@@ -91,9 +91,7 @@ typedef struct {
     uint32_t started; /* the last fence seen started, */
     uint32_t published; /* and the last seen published */
     uint32_t commit_seq; /* COMMIT_SEQ after the session's last COMMIT */
-    uint32_t seen_commit; /* the last FRAME_COMMIT value read, */
-    uint32_t seen_frame; /* and FRAME_STARTED as read on seeing it change */
-    uint32_t retired_commit; /* last observed active set superseded by a later start */
+    uint32_t oldest;     /* the third newest stamp */
     uint32_t scene_size; /* SCENE_SIZE for the frame descriptor, written with a scene commit */
     uint32_t part; /* the part of a commit whose window has not been seen to end, */
     bool settling; /* while there is one */
@@ -119,6 +117,7 @@ void gfx2_lease_open(void);
 void gfx2_lease_close(void);
 void gfx2_reclaim_scene(void);
 bool gfx2_lease_busy(void);
+Cons32DeviceStatus gfx2_owner_slot(bool sleeps);
 void gfx2_rowtabs_forget(void);
 void gfx2_slot_write(uint32_t slot, const uint32_t *words);
 bool gfx2_gate_armed(uint32_t part, uint32_t *stamp);
@@ -137,6 +136,8 @@ Cons32DeviceStatus gfx2_commit_settle(void);
 
 /* v2_fence.c: whether the frame that runs a stamp has started or is published, the waits, and
  * the frame calls under the V2 driver. */
+bool gfx2_slot_busy(void);
+bool gfx2_start_blocked(uint32_t published);
 bool gfx2_started(uint32_t stamp);
 bool gfx2_published(uint32_t stamp);
 void gfx2_fences_note(void);
@@ -144,8 +145,10 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
 Cons32DeviceStatus gfx2_idle(void);
 void gfx2_frame_status(Cons32GfxFrame *out);
 
-/* The wait of a pending step: a yield inside a commit's copy window, else a frame. */
-#define GFX2_WAIT_HINT() (gfx2_state.settling ? CONS32_GFX_WAIT_NONE : CONS32_GFX_WAIT_FRAME)
+/* Yield for a slot when scheduling is possible. Preserve the masked caller's BUSY path. */
+#define GFX2_WAIT_HINT()                                                                           \
+    (gfx2_state.settling || (__builtin_rdctx(7) != 0 && gfx2_slot_busy()) ? CONS32_GFX_WAIT_NONE   \
+                                                                          : CONS32_GFX_WAIT_FRAME)
 
 /* v2_session.c: sessions under the V2 driver. gfx2_open and gfx2_close begin the operation that
  * gfx_step finishes, as gfx_open_begin and gfx_close_begin do, and gfx2_present_begin and
@@ -305,6 +308,7 @@ Cons32DeviceStatus gfx2_queue_begin(void);
 Cons32DeviceStatus gfx2_queue_add(const Cons32GfxBlit *blit, uint32_t op);
 Cons32DeviceStatus gfx2_queue_submit(uint32_t flags);
 Cons32DeviceStatus gfx2_queue_feed(void);
+bool gfx2_queue_feeding(void);
 void gfx2_queue_pump(void);
 Cons32DeviceStatus gfx2_queue_drain(bool sleeps);
 Cons32DeviceStatus gfx2_queue_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms);

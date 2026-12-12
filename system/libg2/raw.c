@@ -87,7 +87,9 @@ Cons32DeviceStatus g2_raw_words(uint32_t first, const uint32_t *words, uint32_t 
         (count != 0 && !g2_word_buffer(words, count * 4u))) {
         return CONS32_DEVICE_INVALID;
     }
-    return g2_copy_words(CONS32_GFX2_LIST + first, words, count);
+    status = g2_slot_wait(true);
+    return status == CONS32_DEVICE_OK ? g2_copy_words(CONS32_GFX2_LIST + first, words, count)
+                                      : status;
 }
 
 Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words)
@@ -101,7 +103,10 @@ Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words)
         !g2_word_buffer(words, CONS32_GFX2_SLOT_WORDS * sizeof(uint32_t))) {
         return CONS32_DEVICE_INVALID;
     }
-    status = g2_copy_words(CONS32_GFX2_SLOT(slot), words, CONS32_GFX2_SLOT_WORDS);
+    status = g2_slot_wait(true);
+    if (status == CONS32_DEVICE_OK) {
+        status = g2_copy_words(CONS32_GFX2_SLOT(slot), words, CONS32_GFX2_SLOT_WORDS);
+    }
     if (status == CONS32_DEVICE_OK) {
         g2_raw_named_write(slot, words);
     }
@@ -127,6 +132,7 @@ Cons32DeviceStatus g2_raw_patch(const Cons32G2Patch *patches, uint32_t count)
             return CONS32_DEVICE_INVALID;
         }
     }
+    status = g2_slot_wait(true);
     while (count && status == CONS32_DEVICE_OK) {
         uint32_t run = count < RUN_WORDS ? count : RUN_WORDS;
         count -= run;
@@ -149,8 +155,7 @@ static Cons32DeviceStatus commit_start(uint32_t flags, bool *was_free)
     Cons32DeviceStatus status;
     uint32_t enabled = g2_guard_begin(&status);
 
-    if (status == CONS32_DEVICE_OK &&
-        CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
+    if (status == CONS32_DEVICE_OK && gfx2_slot_busy()) {
         status = CONS32_DEVICE_BUSY;
     }
     if (status == CONS32_DEVICE_OK) {
@@ -226,6 +231,7 @@ static Cons32DeviceStatus commit_settle(uint32_t flags, bool was_free, bool slee
 static void committed(uint32_t stamp, uint32_t flags)
 {
     gfx2_fences_note();
+    gfx2_state.oldest = gfx2_state.prior;
     gfx2_state.prior = gfx2_state.issued;
     gfx2_state.issued = stamp;
     g2_raw_named_commit(stamp, (flags & CONS32_G2_RAW_REPEAT) != 0);

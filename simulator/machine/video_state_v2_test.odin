@@ -59,6 +59,7 @@ gfx2_state_after_fixture :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.commit_seq, 1)
 	testing.expect_value(t, state.commit_result, 0)
 	testing.expect_value(t, state.frame_commit, 1)
+	testing.expect_value(t, state.published_commit, 1)
 	testing.expect_value(t, state.frame_started, 1)
 	testing.expect_value(t, state.frame_published, 1)
 	testing.expect_value(t, state.commit_refusals, 0)

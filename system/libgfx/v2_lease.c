@@ -63,6 +63,53 @@ bool gfx2_lease_busy(void)
            !GFX2_REACHED(*CONS32_GFX2_FRAME_COMMIT, stamp);
 }
 
+/* A queued scene freezes the whole producer slot. Stop dispatch before the
+ * final check so a departed lessee's pending flip can be withdrawn safely.
+ * GRAPHICS_RELEASE also clears the Display Copper selector and ONCE. */
+static void discard_departed(void)
+{
+    uint32_t enabled = gfx_irq_save();
+    uint32_t stamp;
+    uint32_t author = CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_SCENE_AUTHOR];
+
+    if (author != 0 && author != (uint32_t)SceneLessee() && gfx2_route_current() &&
+        gfx2_gate_armed(GFX2_PART_SCENE, &stamp) && stamp == *CONS32_GFX2_COMMIT_SEQ &&
+        CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_PENDING) {
+        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+        if (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_PENDING) {
+            uint32_t copper = *CONS32_DISPLAY_COPPER;
+            *CONS32_GRAPHICS_RELEASE = 1;
+            *CONS32_DISPLAY_COPPER = copper;
+            *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+            gfx2_gate_disarm(GFX2_PART_SCENE);
+        }
+    }
+    gfx_irq_restore(enabled);
+}
+
+/* Even an open owner batch can find the slot frozen by a scene commit. */
+Cons32DeviceStatus gfx2_owner_slot(bool sleeps)
+{
+    while (gfx2_slot_busy()) {
+        Cons32DeviceStatus status = gfx2_commit_settle();
+        if (status != CONS32_DEVICE_OK && status != CONS32_DEVICE_PENDING) {
+            return status;
+        }
+        if (!gfx2_route_current()) {
+            return CONS32_DEVICE_CONFLICT;
+        }
+        discard_departed();
+        if (!gfx2_slot_busy()) {
+            break;
+        }
+        if (!sleeps) {
+            return CONS32_DEVICE_BUSY;
+        }
+        gfx_wait(CONS32_GFX_WAIT_NONE);
+    }
+    return CONS32_DEVICE_OK;
+}
+
 /* A lease can come and go without a single call by the owner. The scene writer in the gate
  * record lets the next owner call detect even that case. Do not discard the program's scene
  * record or its Copper moves when the banks and TRAM have changed hands. */

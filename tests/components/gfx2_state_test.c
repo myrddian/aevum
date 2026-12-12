@@ -64,7 +64,7 @@ static void invalid_sets(void)
     gfx2_le_put(gfx2_gfx_word(state, 2), 2);
     gfx2_le_put(gfx2_gfx_word(state, 8), ZERO_COST);
     assert(cons32_devices_valid(state) == 1);
-    gfx2_le_put(set_bytes(state, 1), 0x04000000);
+    gfx2_le_put(set_bytes(state, 0), 0x04000000);
     assert(cons32_devices_valid(state) == 0);
     assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));

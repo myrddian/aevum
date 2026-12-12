@@ -71,7 +71,7 @@ static int32_t long_list(uint32_t asset)
 }
 
 /* A list naming `first` committed with `flags` and started, then one naming `second` committed
- * while the first's frame runs. The second start retires the first list's last use. */
+ * while the first's frame runs. The first publication retires its asset after the handoff. */
 static int32_t replaced(uint32_t flags)
 {
     uint32_t first = 0, second = 0, fence = 0;
@@ -90,11 +90,13 @@ static int32_t replaced(uint32_t flags)
         OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
         CHECK(g2_asset_free(first) == CONS32_DEVICE_BUSY);
     }
+    uint32_t prior = fence;
     CHECK(long_list(second) == 0);
     OK(g2_raw_commit(0, &fence));
     CHECK(g2_asset_free(first) == CONS32_DEVICE_BUSY);
     CHECK(g2_asset_free(second) == CONS32_DEVICE_BUSY);
     OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+    OK(g2_frame_wait(prior, CONS32_G2_PUBLISHED, FOREVER));
     OK(g2_asset_free(first));
     CHECK(g2_asset_free(second) == CONS32_DEVICE_BUSY);
     OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));

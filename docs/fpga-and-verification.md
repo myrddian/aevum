@@ -211,6 +211,62 @@ Use SystemC for a clocked reference integration model if it adds value during bu
 
 Use expected vectors derived from the specification. Add seeded random streams and preserve failing seeds and stimulus. Export VCD from RTL for first-divergence diagnosis. A generic waveform dump is a later monitor feature. Version any image shared with an FPGA and compare its digest on both backends before starting. [Verilator tracing](https://verilator.org/guide/latest/exe_verilator.html)
 
+### Graphics V2 frame timing
+
+[ADR 0038 §12](adr/0038-graphics-v2-contract.md) makes frame duration a measurement on
+hardware. Reuse the [existing state transitions](../spec/devices/mmio-v14.md#frame-timing-profiles)
+as observation points. For each frame, capture FRAME_STARTED, FRAME_COMMIT and timestamps
+for start, render completion and publication. A commit can run more than once. Record both
+identifiers. Use one free-running debug clock with documented frequency and wrap handling.
+Sample completion when the controller accepts the final successful drain, even if it also
+publishes and restarts on that edge. Polling status after the edge can miss this transition.
+
+| Quantity | Derivation | What it tests |
+| --- | --- | --- |
+| Render duration | Completion minus start | Compare with simulated C converted from 16 MHz edges |
+| Wait for display | Publication minus completion | Separates vblank alignment from renderer latency |
+| Total frame time | Publication minus start | Count actual display intervals consumed |
+
+For example, if rendering completes 5 ms after start, publication at 16.67 ms adds
+11.67 ms of waiting. Timing only IRQ 10 would incorrectly attribute that wait to rendering.
+Capture event timestamps independently of guest software and debugger polling latency.
+Keep host instrumentation outside the control path. Report its incremental resource cost.
+
+Exercise [two-slot dispatch](../spec/devices/mmio-v14.md#dispatch-and-presentation)
+with two list slots and the existing front and back pages. Start list A at time zero,
+commit B while A runs and make B's first operation independent of the display pages.
+Have A finish at 20 ms. The renderer should consume B before the second blank.
+
+| Guest time | List controller | Display |
+| --- | --- | --- |
+| 0 ms | Execute A, CPU can fill B | Current front |
+| 16.67 ms | A still executing, B queued | Repeat current front, IRQ 6 |
+| 20 ms | COMPLETE A, select B, release A to the CPU | Hold A's completed result, no flip |
+| 21 ms | CPU rewrites A while B runs | Saved presentation information remains intact |
+| 33.33 ms | B still executing | Flip to the saved result of A, IRQs 10 and 6 |
+
+Move the blank relative to COMPLETE, keeping B's operations independent. The slot
+handoff must stay at 20 ms. Then make B write the same layer. Check that protected
+pixels remain intact, even when B must wait for a writable target. The CPU must still
+be able to fill A at 21 ms. Measure stalls at the memory operation separately.
+Two list slots alone imply no particular presentation rate.
+
+Report refreshes, starts, publications and flips per pair separately. A multi-pass submit can
+publish intermediate work without flipping. A flip also need not change any pixels.
+
+Replay a fixed input and command sequence from the same initial state. Compare memory
+effects, pixels, fence order and interrupt order on corresponding frames. Compare exact
+edges for rules common to both profiles. With variable completion, subsequent CPU traces
+can diverge after a different interrupt edge. For an edge-by-edge diagnostic, inject the
+recorded completion events into a test harness. Keep the ordinary simulator deterministic.
+
+Run the [Phase 1 cases](research/perf-log.md#graphics-v2-pixel-processor-profile) that fit
+the board. Record bitstream, clocks, TRAM sizes, workload, memory load and frame ranges.
+Report median, p95 and worst render durations alongside simulated C and blanks consumed.
+Include contention from scanout and other DDR users. Track the ALM, M10K, DSP and timing
+reports separately. A discrepancy is evidence to revisit the model's assumptions. Do not
+pad fast frames, stop the guest to match C or make performance a correctness assertion.
+
 ## Implementation order
 
 The order of comparisons below follows the build order. Steps 1 to 7 were first met on the v0 CPU. CPU v1 keeps each one and adds step 8.

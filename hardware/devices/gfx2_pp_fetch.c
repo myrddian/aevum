@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "gfx2_pp.h"
+#include "gfx2_profile.h"
 
 #include "video_internal.h"
 
@@ -64,6 +64,9 @@ static const uint8_t *resident_bytes(const Gfx2PpRow *row, const Gfx2Surface *su
     }
     if (first >= size || bytes > size - first) {
         return NULL;
+    }
+    if (row->cp->profile != NULL) {
+        gfx2_profile_read(row->cp->profile, surface->space, (uint32_t)first, bytes);
     }
     return memory + space + first;
 }

@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "gfx2_cp.h"
+#include "gfx2_profile.h"
 
 #include <stdlib.h>
 
@@ -94,26 +94,24 @@ uint32_t gfx2_validate(const uint8_t *set, const uint8_t *state, uint32_t *cost,
     return GFX2_VALID;
 }
 
-/* A frame, executed atomically at its start. The set is validated first, so a set that does not
- * validate is never run, even in part: 0 comes back and nothing changes. Then the same walker
- * runs with the device array attached, and C is the cost that walk charged. It equals the
- * pre-pass cost, since both walks visit the same commands. */
-uint32_t gfx2_execute(uint8_t *state, const uint8_t *set)
+/* The immutable active list was checked at dispatch or on snapshot restore.
+ * Apply its effects exactly once, after any wait for the preceding page flip. */
+void gfx2_execute(uint8_t *state, void *profile)
 {
-    uint32_t cost = 0;
     uint32_t index = 0;
-    if (gfx2_validate(set, state, &cost, &index) != GFX2_VALID) {
-        return 0;
-    }
+    const uint8_t *set = gfx2_set_const(state, GFX2_ACTIVE);
     Gfx2Cp cp;
     gfx2_cp_reset(&cp, set);
     cp.memory = state;
+    cp.profile = profile;
+    if (profile != NULL) {
+        gfx2_profile_begin(&cp, gfx2_word(state, GFX2_FRAME_COST));
+    }
     cp.front[0] = gfx2_word(state, GFX2_RASTER_FRONT) & 1u;
     cp.front[1] = gfx2_word(state, GFX2_SCENE_FRONT) & 1u;
     if (gfx2_walk(&cp, state, &index) != GFX2_VALID) {
         abort(); /* The effect walk disagrees with the check walk: a model fault (ruling T13). */
     }
-    return (uint32_t)gfx2_cp_frame_cost(&cp);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

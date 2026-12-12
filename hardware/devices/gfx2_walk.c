@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "gfx2_cp.h"
+#include "gfx2_profile.h"
 
 #include <string.h>
 
@@ -101,7 +101,13 @@ uint32_t gfx2_walk_step(Gfx2Cp *cp, const uint8_t *state)
         args[arg] = gfx2_list_word(cp->set, cp->index + 1 + arg);
     }
     cp->next = cp->index + 1 + command->length;
+    if (cp->profile != NULL) {
+        gfx2_profile_command(cp, GFX2_OPCODE(header));
+    }
     code = command->group(cp, state, header, args);
+    if (cp->profile != NULL) {
+        gfx2_profile_finish(cp);
+    }
     if (code != GFX2_VALID) {
         return code;
     }

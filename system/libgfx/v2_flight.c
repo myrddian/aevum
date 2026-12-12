@@ -9,16 +9,15 @@
 #include <string.h>
 
 /* The frames in flight (spec/abi/libgfx-v3-frames.md#uploads, Bitmaps a batch names): the
- * surfaces of a flushed batch, which its frame names until it is published. One frame runs at a
- * time and one more commit can wait behind it, so two batches can be in flight. */
-
+ * surfaces of a flushed batch, which its frame names until it is published. A result can await
+ * display while a list executes and another is queued. */
 
 typedef struct {
     uint32_t stamp, count;
     uint32_t bases[GFX2_OWNER_SURFACES];
 } Flight;
 
-static Flight flights[2];
+static Flight flights[3];
 
 void gfx2_flight_reset(void)
 {
@@ -29,10 +28,11 @@ void gfx2_flight_reset(void)
 void gfx2_flight_note(uint32_t stamp, const uint32_t *bases, uint32_t count)
 {
     flights[0] = flights[1];
-    flights[1].stamp = stamp;
-    flights[1].count = count;
+    flights[1] = flights[2];
+    flights[2].stamp = stamp;
+    flights[2].count = count;
     for (uint32_t i = 0; i < count; i++) {
-        flights[1].bases[i] = bases[i];
+        flights[2].bases[i] = bases[i];
     }
 }
 
@@ -40,7 +40,7 @@ bool gfx2_flight_names(uint32_t base, uint32_t *stamp)
 {
     bool named = false;
 
-    for (uint32_t flight = 0; flight < 2u; flight++) {
+    for (uint32_t flight = 0; flight < 3u; flight++) {
         const Flight *f = &flights[flight];
         for (uint32_t i = 0; i < f->count; i++) {
             if (f->bases[i] == base) {

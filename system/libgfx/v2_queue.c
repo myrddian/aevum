@@ -33,6 +33,11 @@ typedef struct {
 
 static Queue queue;
 
+bool gfx2_queue_feeding(void)
+{
+    return queue.feeding;
+}
+
 void gfx2_queue_reset(void)
 {
     if (queue.entries != NULL) {
@@ -153,8 +158,8 @@ void gfx2_queue_pump(void)
 
 /* The first batch of a queue that it could not hold. When its commit found a copy window open
  * or an upload draining, the batch is still open and full: the commit is tried again until it is
- * written. Then its PENDING span is run, as gfx2_commit runs it, so the frame starts at the
- * next vertical blank whatever the program calls next. A caller that can sleep yields between
+ * written. Then its PENDING span is run, as gfx2_commit runs it, so the frame can dispatch
+ * as soon as the renderer is free. A caller that can sleep yields between
  * tries; both waits end within a copy window's 5,120 edges. With interrupts off the retry ends
  * there only because one entry always fits an empty batch: the feed is then busy for the
  * window alone, never for an entry that no commit could make room for. */

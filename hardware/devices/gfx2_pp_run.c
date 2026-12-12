@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "gfx2_pp.h"
+#include "gfx2_profile.h"
 
 #include <stddef.h>
 
@@ -35,6 +35,10 @@ static void row_override(const Gfx2Cp *cp, uint32_t y, uint32_t *uniform)
         uint64_t end = row + ROWTAB_WORD_BYTES * (uint64_t)(j + 1);
         uint32_t target = cp->rowtab.first + j;
         if (end <= extent && end <= space && target < GFX2_UNIFORMS) {
+            if (cp->profile != NULL) {
+                gfx2_profile_read(cp->profile, GFX2_SPACE_INPUT, (uint32_t)end - ROWTAB_WORD_BYTES,
+                                  ROWTAB_WORD_BYTES);
+            }
             uniform[target] = le_read(input + end - ROWTAB_WORD_BYTES);
         }
     }
@@ -58,6 +62,9 @@ static void lane_run(const Gfx2PpRow *row, const Gfx2PpWord *words, uint32_t cou
     for (uint32_t j = 0; j < count; j++) {
         uint32_t fetch = words[j].fetch;
         if (GFX2_FETCH_FOP(fetch) != GFX2_FOP_NOP) {
+            if (row->cp->profile != NULL) {
+                gfx2_profile_word(row->cp->profile, j);
+            }
             lane->r[GFX2_FETCH_RD(fetch)] = gfx2_pp_fetch(row, fetch, lane);
         }
         gfx2_pp_alu(row, words[j].alu, lane);
@@ -72,6 +79,9 @@ static void row_run(const Gfx2PpRow *row, const Gfx2PpWord *words, const Gfx2Rec
     for (int32_t x = rect->x0; x < rect->x1; x++) {
         Gfx2Lane lane = {.p = true, .x = x, .y = y, .before = line[x]};
         lane_run(row, words, count, &lane);
+        if (row->cp->profile != NULL) {
+            gfx2_profile_pixel(row->cp->profile, lane.wrote, (x & 3) == 3 || x + 1 == rect->x1);
+        }
         if (lane.wrote) {
             line[x] = (uint8_t)lane.out;
         }
@@ -96,6 +106,9 @@ void gfx2_pp_draw(const Gfx2Cp *cp, const Gfx2Rect *rect)
     Gfx2PpWord words[GFX2_PROGRAM_WORDS_MAX];
     for (uint32_t j = 0; j < count; j++) {
         words[j] = gfx2_program_word(cp->set, cp->program.first, j);
+    }
+    if (cp->profile != NULL) {
+        gfx2_profile_draw(cp, rect, words);
     }
     uint8_t *buffer = gfx2_band_buffer(cp);
     for (int32_t y = rect->y0; y < rect->y1; y++) {

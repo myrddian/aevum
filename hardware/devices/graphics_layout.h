@@ -9,6 +9,9 @@
 
 #include "internal.h"
 
+#define TRAM_INPUT_MAX UINT32_C(0x100000)
+#define TRAM_MAP_MAX UINT32_C(0x40000)
+
 /* Offsets of the display-side memories, which both graphics devices share. Part 1 of the device
  * array is common; part 2 has the V1 layout or the payload v11 layout (snapshot format v19). */
 typedef struct {

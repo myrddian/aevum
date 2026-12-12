@@ -144,6 +144,9 @@ static Cons32DeviceStatus batch_take(bool sleeps)
     GfxBox box;
     Cons32DeviceStatus status =
         gfx2_wait(gfx2_state.issued, CONS32_GFX_FRAME_STARTED, sleeps ? NO_LIMIT : 0);
+    if (status == CONS32_DEVICE_OK) {
+        status = gfx2_owner_slot(sleeps);
+    }
     if (!gfx2_route_current()) {
         return CONS32_DEVICE_CONFLICT;
     }
@@ -208,9 +211,12 @@ Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, ui
 {
     bool raster = (flip & 1u) != 0;
 
+    Cons32DeviceStatus status = gfx2_owner_slot(!step && __builtin_rdctx(7) != 0);
+    if (status != CONS32_DEVICE_OK) {
+        return status;
+    }
     CONS32_GFX2_LIST[GFX2_OWNER_FIRST + batch.count] = GFX2_JUMP(GFX2_SCENE_GATE);
-    Cons32DeviceStatus status = step ? gfx2_commit_start(part, flip, stamp)
-                                     : gfx2_commit(part, flip, stamp);
+    status = step ? gfx2_commit_start(part, flip, stamp) : gfx2_commit(part, flip, stamp);
     if (status == CONS32_DEVICE_BUSY || (status == CONS32_DEVICE_CONFLICT && !gfx2_epoch_current())) {
         return status;
     }
@@ -305,12 +311,22 @@ Cons32DeviceStatus gfx2_reserve(uint32_t transfers, uint32_t cost, bool sleeps)
 
     if (status == CONS32_DEVICE_OK && !fits(transfers, cost)) {
         status = gfx2_flush_full(sleeps);
+        /* A queue submit stops at its first commit (G17), even if the renderer
+         * has already started it by the time we could take another batch. */
+        if (status == CONS32_DEVICE_OK && gfx2_queue_feeding()) {
+            return CONS32_DEVICE_BUSY;
+        }
         if (status == CONS32_DEVICE_OK) {
             status = batch_open(sleeps);
         }
         if (status == CONS32_DEVICE_OK && !fits(transfers, cost)) {
             status = CONS32_DEVICE_BUSY;
         }
+    }
+    /* A zero reservation probes the batch without writing any descriptors.
+     * Queue submission must still be able to retry a full batch's commit. */
+    if (status == CONS32_DEVICE_OK && transfers != 0 && gfx2_slot_busy()) {
+        return gfx2_owner_slot(sleeps);
     }
     return status;
 }

@@ -18,7 +18,7 @@ Options :: struct {
 	frame, wav, disk, disk_out, text, profile, hotspots, symbols: string,
 	clocks, max_clocks, vblanks, ram_bytes:     u32,
 	// The Graphics V2 timeline exports (--gfx-timeline, --gfx-timeline-detail, --gfx-timeline-event).
-	gfx_timeline, gfx_timeline_detail: string,
+	gfx_timeline, gfx_timeline_detail, gfx_profile, tram_trace: string,
 	gfx_timeline_event: u32,
 	has_timeline_event: bool,
 	explicit_clocks, trace_micro, volatile_disk, sequencer_state: bool,
@@ -96,7 +96,8 @@ parse_options :: proc(args: []string) -> (Options, string) {
 			options.trace_micro = true
 			continue
 		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-out",
-		     "--text", "--profile", "--hotspots", "--symbols", "--gfx-timeline", "--gfx-timeline-detail":
+		     "--text", "--profile", "--hotspots", "--symbols", "--gfx-timeline",
+		     "--gfx-profile", "--tram-trace", "--gfx-timeline-detail":
 			if index == len(args) || args[index] == "" {
 				return {}, "Expected a non-empty file path"
 			}
@@ -150,6 +151,9 @@ config_argument :: proc(parse: ^machine.Config_Parse, name: string, rest: []stri
 
 validate_options :: proc(options: Options) -> (Options, string) {
 	options := options
+	if options.tram_trace != "" && options.tram_trace == options.gfx_profile {
+		return {}, "Use separate paths for --tram-trace and --gfx-profile"
+	}
 	if message := timeline_options_error(options); message != "" {
 		return {}, message
 	}
@@ -204,6 +208,10 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 		slot = &options.symbols
 	case "--hotspots":
 		slot = &options.hotspots
+	case "--tram-trace":
+		slot = &options.tram_trace
+	case "--gfx-profile":
+		slot = &options.gfx_profile
 	case "--gfx-timeline":
 		slot = &options.gfx_timeline
 	case "--gfx-timeline-detail":

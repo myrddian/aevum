@@ -9,6 +9,7 @@
 #include "../devices/internal.h"
 #include "../devices/sound_pcm.h"
 #include "../devices/tick_window.h"
+#include "../devices/video_list_tick.h"
 #include "bus_idle.h"
 #include "machine_list.h"
 #include "machine_watch.h"
@@ -19,6 +20,7 @@ typedef struct {
     uint8_t *ram;
     const uint8_t *rom;
     uint8_t *devices;
+    void *profile;
     uint32_t ram_bytes, irq, quiet, pending;
 } MachineClock;
 
@@ -114,7 +116,7 @@ static inline bool list_edge(Cpu *cpu, MachineClock *clock, MachineRun *run, boo
         machine_list_idle_cooldown(cpu);
     }
     run->event = machine_list_edge(cpu, clock->ram, clock->rom, clock->ram_bytes, clock->devices,
-                                   &run->reply);
+                                   &run->reply, clock->profile);
     clock->irq = cons32_devices_irq(clock->devices);
     list = machine_list_needs_tick(cpu, clock->devices);
     clock->quiet = !batched ? 0 : list ? machine_list_quiet_edges(cpu, clock->devices) :
@@ -142,7 +144,7 @@ static inline void cpu_edge(Cpu *cpu, MachineClock *clock, MachineRun *run, bool
     if (enabled) {
         sound_pcm_advance(clock->devices);
     }
-    cons32_devices_tick(clock->devices);
+    devices_tick_profile(clock->devices, clock->profile);
     if (batched) {
         clock->irq = cons32_devices_irq(clock->devices);
         clock->quiet = device_quiet_edges(clock->devices);
@@ -230,9 +232,17 @@ uint32_t cons32_machine_run(void *state, uint8_t *ram, const uint8_t *rom, uint3
 uint32_t cons32_machine_step(void *state, uint8_t *ram, const uint8_t *rom, uint32_t ram_bytes,
                              uint8_t *devices, uint32_t *bus_words)
 {
+    return cons32_machine_step_profile(state, ram, rom, ram_bytes, devices, bus_words, NULL);
+}
+
+uint32_t cons32_machine_step_profile(void *state, uint8_t *ram, const uint8_t *rom,
+                                     uint32_t ram_bytes, uint8_t *devices, uint32_t *bus_words,
+                                     void *profile)
+{
     Cpu *cpu = state;
     MachinePort port = machine_port(cpu);
-    MachineClock clock = {.ram = ram, .rom = rom, .devices = devices, .ram_bytes = ram_bytes};
+    MachineClock clock = {
+        .ram = ram, .rom = rom, .devices = devices, .ram_bytes = ram_bytes, .profile = profile};
     MachineRun run = run_machine(cpu, clock, 1, false, true, NULL);
     report_bus(bus_words, run.clocks != 0 ? port : (MachinePort){0}, run.reply);
     return run.event;
@@ -264,6 +274,19 @@ uint32_t cons32_machine_run_watched(void *state, uint8_t *ram, const uint8_t *ro
                                     uint32_t *sample_countdown, uint32_t *samples,
                                     uint32_t sample_capacity, uint32_t *results)
 {
+    return cons32_machine_run_watched_profile(
+        state, ram, rom, ram_bytes, devices, budget, stop_at_terminal, breakpoints,
+        breakpoint_count, sample_period, sample_countdown, samples, sample_capacity, results, NULL);
+}
+
+uint32_t cons32_machine_run_watched_profile(void *state, uint8_t *ram, const uint8_t *rom,
+                                            uint32_t ram_bytes, uint8_t *devices, uint32_t budget,
+                                            uint32_t stop_at_terminal, const uint32_t *breakpoints,
+                                            uint32_t breakpoint_count, uint32_t sample_period,
+                                            uint32_t *sample_countdown, uint32_t *samples,
+                                            uint32_t sample_capacity, uint32_t *results,
+                                            void *profile)
+{
     Cpu *cpu = state;
     for (uint32_t index = 0; index < CONS32_WATCH_RESULT_WORDS; index++) {
         results[index] = 0;
@@ -281,7 +304,8 @@ uint32_t cons32_machine_run_watched(void *state, uint8_t *ram, const uint8_t *ro
         .capacity = sample_capacity,
         .native_count = cpu->fetch.native_count,
     };
-    MachineClock clock = {.ram = ram, .rom = rom, .devices = devices, .ram_bytes = ram_bytes};
+    MachineClock clock = {
+        .ram = ram, .rom = rom, .devices = devices, .ram_bytes = ram_bytes, .profile = profile};
     MachineRun run = run_machine(cpu, clock, budget, true, stop_at_terminal != 0, &watch);
     if (sample_period != 0) {
         *sample_countdown = watch.countdown;

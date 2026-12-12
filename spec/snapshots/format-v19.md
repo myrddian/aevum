@@ -15,7 +15,7 @@ implementation. Items marked *ruling* were decided by the writer and are listed 
 Format v19 extends [format v18](format-v18.md) with the graphics device selection of
 [peripherals v14](../devices/mmio-v14.md#device-selection). A file records which graphics device
 its machine carries. A **V1 file** keeps the v18 device payload byte for byte. A **V2 file**
-carries the Graphics V2 state instead of the V1 engines: VRAM, TRAM, the three bank sets, the frame
+carries the Graphics V2 state instead of the V1 engines: VRAM, TRAM, two list slots and the presentation latch, the frame
 and commit state and the upload window. Both carry the refresh age of
 [bus memory v9](../bus/memory-v9.md#refresh) in the CPU block.
 
@@ -131,7 +131,7 @@ and 31 stay reserved.
 | A + 118,144 | 512 | Raster region table: 64 working words, then their display copies |
 | A + 118,656 | 2,560 | Sequencer device words, 640 words as in [v16](format-v16.md#device-payload-v10) |
 | A + 121,216 | 1,024 | [Graphics V2 words](#graphics-v2-words), 256 words |
-| A + 122,240 | 61,440 | [Bank sets](#bank-sets): working, pending, active, 20,480 bytes each |
+| A + 122,240 | 61,440 | [Bank sets](#bank-sets) and presentation metadata in three 20,480-byte regions |
 | A + 183,680 | I | Input TRAM |
 | A + 183,680 + I | M | Map RAM |
 | A + 183,680 + I + M | 2 × O | Output band buffer 0, then buffer 1 |
@@ -194,14 +194,20 @@ Each register word holds the value a read of that register would return.
 | 41 | Edges until the next drain: 0 when the FIFO is empty, otherwise 1 to `UPLOAD_DRAIN_EDGES` |
 | 42–47 | Reserved |
 | 48–63 | The architectural FIFO, oldest word first. Slots at or above UPLOAD_LEVEL are zero |
-| 64–255 | Reserved |
+| 64 | V2 scheduler revision, exactly 1. Reject the former three-bank layout (zero) |
+| 65 | One when a completed result awaits a blank, otherwise zero |
+| 66 | Ready commit stamp, zero with no result |
+| 67 | PUBLISHED_COMMIT |
+| 68–69 | Refresh count and accumulator at latest dispatch. Phase is below 16,000,000 |
+| 70 | One when the effect walk must wait for the saved flip, otherwise zero |
+| 71–255 | Reserved |
 
 **Times are stored as distances** (*ruling S6*). The payload has no absolute edge counter, so no
 field holds an edge number.
 
-- **`e_vb` and the completion edge.** A RUNNING frame completes FRAME_REMAINING edges after the
-  snapshot edge, and started `FRAME_COST − FRAME_REMAINING` edges before it. `e_vb` is that edge
-  and needs no word of its own. C is FRAME_COST.
+- **Render time.** FRAME_REMAINING counts simulated work edges. A saved result can
+  delay final drain beyond that distance. Words 68–69 retain the dispatch phase even
+  in this case.
 - **The copy window** ends word 16 edges after the snapshot edge. The value is 5,120 after the
   tick of the COMMIT's own edge and reaches 0 in the tick that publishes the result.
 - **The next drain** is word 41 edges after the snapshot edge. A later word drains
@@ -215,24 +221,26 @@ recomputes it (*ruling S7*).
 
 ### Bank sets
 
-Each set is its list bank, 4,096 bytes, followed by its descriptor bank, 16,384 bytes. The three
-sets are stored by role, not by physical copy (*ruling S8*): the hardware rotates three storages
-by pointer, and which storage holds which role is not observable.
+The v19 container and memory offsets are unchanged. V2 scheduler revision 1 is required
+on restore. Earlier V2 snapshots cannot reconstruct list ownership and are rejected.
+V1 files are unaffected. The simulator stores both slots by role (*ruling S8*).
+Each holds 4,096 list bytes followed by 16,384 descriptor bytes.
 
-| Set | Contents |
+| Relative offset | Contents |
 | --- | --- |
-| Working | Always the CPU's view through `F0260000–F0264FFF` |
-| Pending | The set frozen by the last COMMIT while the commit state is VALIDATING or PENDING. Zero in every other commit state |
-| Active | The set the command processor runs |
+| 0 | CPU slot, frozen in place during VALIDATING and PENDING |
+| 20,480 | Presentation metadata. Only relative bytes 4,096–4,119 of this region can be nonzero. They hold the six frame words while word 65 is set |
+| 40,960 | Active slot, including the last list retained for implicit replay |
 
 ### VRAM, TRAM and the frame in flight
 
-VRAM, input TRAM, map RAM and both output band buffers are stored whole. The C17 model executes a
-frame atomically at its start, as [peripherals v14](../devices/mmio-v14.md#frame-model) allows, so
-from the tick of `e_vb` on these memories hold the finished frame. A snapshot of a RUNNING frame
-therefore holds its results already, with FRAME_REMAINING edges left before they may be published
-(*ruling S9*). The front indices and latched bindings still describe the previous picture until
-publication, so the composed frame of a restored machine is unchanged.
+Store all memory bytes. Normally the atomic effects are already present. Word 70 marks
+the exception. After the preceding flip, resolve the successor's display roles and
+execute the deferred walk exactly once. The saved descriptor passes frame validation.
+COMPLETE requires a saved result matching the active descriptor and stamp. IDLE has none.
+With a successor RUNNING, recompute word 70 from its references and the saved flip mask
+as in [peripherals v14](../devices/mmio-v14.md#vertical-blank-steps). No profiling log
+or host pointer enters the snapshot.
 
 ## Restore
 
@@ -260,16 +268,17 @@ nothing.
 - The legacy framebuffer bytes, the retired video and extension words and every reserved word are
   zero. A stored presentation, glyph, region or DISPLAY_COPPER value that a bus write would refuse
   is refused.
-- **Frame.** GFX_CONTROL has only bits 1:0. The frame state is 0 to 2. FRAME_REMAINING is 1 to
-  FRAME_COST while RUNNING and 0 otherwise. `FRAME_STARTED − FRAME_PUBLISHED`, modulo 2^32, is 0
-  while IDLE and 1 otherwise. Both front indices and DEFERRED are 0 or 1.
+- **Frame.** GFX_CONTROL is 0–3. The frame state is 0–2. FRAME_REMAINING is 1 through
+  FRAME_COST during execution, or zero at a blocked final drain while word 65 is set.
+  It is zero outside RUNNING. `FRAME_STARTED − FRAME_PUBLISHED` modulo 2^32 equals
+  word 65 plus one if RUNNING. Both front indices and DEFERRED are 0 or 1.
 - **Sets.** The active set passes the [pre-pass](../graphics/command-list-v1.md#validation). While
   a frame is RUNNING or COMPLETE, FRAME_COST equals the active set's pre-pass cost. FRAME_COST is
   otherwise that cost or 0.
 - **Commit.** The copy-window distance is 1 to 5,120 exactly when the commit state is VALIDATING,
   and word 17 is zero in every other state. With PENDING, the pending set passes the
   pre-pass, COMMIT_RESULT is 0 and COMMIT_COST is its cost. With REFUSED, COMMIT_RESULT holds a
-  code from 1 to 9. The pending set is zero in the states NONE and REFUSED.
+  code from 1 to 9. NONE and REFUSED allow arbitrary CPU-slot bytes.
 - **Long bank access.** Word 18 is set only when the CPU block holds a latched READ or WRITE to
   `F0260000–F0264FFF` that the CPU owns and that has waited 1 or 2 edges: the access was presented
   at least once, inside a copy window, and completes after its second wait edge. A request that
@@ -330,10 +339,10 @@ are host profiling, window state or the host's idle and refresh counters.
 | S3 | A V2 payload keeps the legacy framebuffer's byte range, zeroed, so that every device outside graphics keeps its v10 offset |
 | S4 | General register words 25 to 29 hold the selection and sizes. Zero means V1, so a v18 payload is a valid V1 payload unchanged |
 | S5 | The V2 payload drops the V1 memories and zeroes the V1 engine words. The display-side sections keep their v10 contents at new offsets |
-| S6 | `e_vb`, the copy-window end and the next drain are stored as distances from the snapshot edge, not as edge numbers |
+| S6 | Remaining work, the copy-window end and the next drain are stored as distances from the snapshot edge, not as edge numbers |
 | S7 | The cost of restarting the active set is recomputed at restore and not stored |
-| S8 | Bank sets are stored by role. A pending set that is not live is stored as zero |
-| S9 | VRAM and TRAM hold the model's atomic result of a frame from its start edge |
+| S8 | Store both slots by role and the completed presentation separately |
+| S9 | Word 70 distinguishes a deferred effect walk from one already applied |
 | S10 | A V2 machine refuses v18 and older files. A V1 machine keeps accepting v12 to v18 |
 | S11 | Two pieces of state that the drafts imply but do not name are stored: the release-during-window bit and the long-bank-access bit |
 

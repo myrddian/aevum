@@ -754,6 +754,12 @@ Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM by
 
 The monitor, the desktop and MCP take the same graphics options. `--graphics v1` is the default. `--graphics v2` creates a [Graphics V2](docs/adr/0038-graphics-v2-contract.md) machine and accepts four optional sizes, which default to the guaranteed minimums: `--tram-input-kib` (64 to 1024), `--tram-map-kib` (16 to 256), `--tram-output-kib` (32 to 256) and `--vram-mib` (16 to 256), each a power of two. A size option without `--graphics v2`, a repeated option or an out-of-range size is a usage error that names the option, and nothing is allocated. `cons32-monitor --restore FILE` without `--graphics` creates the machine the file was saved from; with `--graphics` it creates what was asked and the restore refuses a file of another configuration. `cons32-mcp --attach SOCKET` takes no graphics option, because the desktop owns the machine. The desktop, the monitor's frame export, MCP `frame_read` and the debugger show a V2 machine's published picture through the same compositor as V1. The monitor's `Video:` line on V2 reads `Video: frames=N started=N published=N frame_cost=N commit_refusals=N upload_refusals=N`. On a V2 machine `--gfx-timeline FILE` writes the modelled frame timeline of the active command set as CSV (one row per event, in edges from the frame's start, after the run), and `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes the spans inside event N in quarter edges. They change nothing in the run, a V1 machine or an event outside the list is an error that names the option, and the times are the cost model's, modelled and not physical.
 
+V2 uses [two list slots](spec/devices/mmio-v14.md#frame-model). The renderer can start a
+queued list as soon as its predecessor completes. At each VBlank the display presents
+one completed result or repeats the current picture. The three monitor counts track
+refreshes, starts and publications separately. Older V2 snapshots lack the saved
+presentation state and cannot be restored. V1 snapshots are unchanged.
+
 The debug path shows what [ABI v22](spec/abi/c-odin-v22.md) defines and no more: the sixteen frame-state words, the readable registers, and the bus signals `contract`, `refresh_age`, `refresh_edges` and `refresh_stall_edges`. The emulator has no stall counter, stalled time, VRAM latency or scanout underflow, and no host prints a placeholder for one. These are properties of the FPGA's memory system, which the software implementation does not model (ruling A5 of ABI v22, ADR 0038 section 6 item 7), so only the FPGA reports them.
 
 ## Connect an MCP client
@@ -844,7 +850,19 @@ and reconnects on the next request after you reopen the desktop. The desktop rem
 on clean exit. After a forced exit, use a new socket path or remove the stale socket once you have
 confirmed the original desktop is gone.
 
-Live MCP exposes `console_read`, `console_type`, `cpu_inspect`, `video_inspect`, `gfx_timeline`, `gfx_timeline_detail`, `glyph_read`, `task_list`, `symbol_lookup`,
+For live V2 frame measurements, run the monitor with `--gfx-profile FILE` (JSON Lines) or use
+MCP `gfx_profile`. The [profile guide](spec/abi/gfx-profile-v1.md) explains the counters and
+the separate one- and two-worker scheduling estimates. Run `PATH="/usr/bin:$PATH" make bench-pp-v2`
+to rerun the [PP workloads](docs/research/perf-log.md#graphics-v2-pixel-processor-profile)
+with the [current scheduler](docs/research/perf-log.md#graphics-v2-dispatch-independent-of-refresh).
+
+Run `PATH="/usr/bin:$PATH" make bench-tram-v2` for the
+[offline TRAM experiment](spec/abi/gfx-profile-v1.md#offline-cache-experiment).
+It captures the same guests and compares explicit LOADs with demand caching and
+advisory prefetch using 32, 64, 128 and 256-byte lines. The traces and per-frame
+`comparison.csv` use about 670 MiB under `build/tram-v2/`. No guest mode changes.
+
+Live MCP exposes `console_read`, `console_type`, `cpu_inspect`, `video_inspect`, `gfx_timeline`, `gfx_timeline_detail`, `gfx_profile`, `glyph_read`, `task_list`, `symbol_lookup`,
 `crash_report`, `memory_read`, `stack_read`, `breakpoint_set`, `breakpoint_clear`,
 `machine_status`, `machine_pause`, `machine_resume`, and `step_native`. The desktop advances
 clocks automatically while running. If paused, `console_type` queues characters for when it
@@ -886,6 +904,7 @@ and `--disk-volatile` makes the session disposable. It implements the MCP `2025-
 | `console_cells` | `{"id": 2}` reads text console 2's grid as `{"w", "h", "lines"}`, its rows in console order from the ring's top, CP437 mapped and trailing blanks trimmed as in `console_read`. `console_read` still reads text RAM, the shown console. A full 128 × 64 grid fits the 64 KiB reply cap. |
 | `console_send` | `{"id": 3, "text": "q"}` or `{"id": 3, "events": [117440625]}` pushes one type 7 character event per character, or the event words given, into console 3 through the record's request slot, 16 to a request, with `ConPush`'s rules. For each request it runs clocks in steps until the kernel's timer tick takes it, at most `clocks` (1–50,000,000, default 2,000,000). Returns `{"pushed": n}`: it stops at the first request the console took only part of, as with a full queue or no foreground task. A free id, a request the kernel did not finish in time, or a halt, fault or breakpoint first is a tool error. A request cut short that way stays pending and may be partly pushed: the kernel finishes it as the machine runs, 4 events a timer tick, and `console_send` refuses another until then. |
 | `frame_read` | `{"x": 320, "y": 300, "w": 4, "h": 4}` reads up to 64 × 64 pixels of what the screen shows, the RGB that `cons32_video_compose` makes of the raster, regions, scene and glyph plane, as frame export does, as `rows` of lowercase hex, 6 digits a pixel. `"layer": "raster"` reads the displayed raster page's palette indices instead, 2 digits a pixel. It never advances clocks. The rectangle must lie inside the current frame. A full 64 × 64 of RGB, about 25 KiB, fits the reply cap. |
+| `gfx_profile` | Graphics V2 only. Call `{"action":"start"}` before running, then `{"action":"read","back":0,"first":0,"count":16}` for frame, band and command observations. `{"action":"stop"}` releases the capture. |
 | `gfx_timeline` | Graphics V2 only. `{"set": "active", "first": 0, "count": 256}`, all optional (`set` is `active`, `pending` or `working`), replies `{"summary": {...}, "first": n, "events": [...]}`: the modelled frame timeline, one event per decoded command plus the frame base and the memory term, with `start` and `duration` in edges from the frame's start, `kind`, `index`, `opcode`, `header`, `band` (omitted outside a band), `bytes` and `spans`. A reply holds at most 256 events, so a long list takes several calls; `cons32-monitor --gfx-timeline` writes the whole list. These are modelled costs, not physical time. Reads state only and never advances clocks. |
 | `gfx_timeline_detail` | Graphics V2 only. `{"event": 1, "set": "active", "first": 0, "count": 512}` replies `{"total": n, "first": n, "spans": [{"start_q", "duration_q", "kind", "row", "group"}]}`: the spans inside one event in quarter edges, at most 512 a reply. Modelled, not physical. |
 

@@ -45,10 +45,11 @@ finds with `SymLookup`, so a program built with the library still loads on an ol
 there `g2_open` returns `CONS32_DEVICE_FAULT_UNAVAILABLE`. Ownership is `GraphicsOwned`, the epoch
 `GraphicsEpoch`, the open calls `GraphicsRestores(1)` after its claim so the hold key holds the
 program rather than ending it, and `g2_close` calls `GraphicsRestores(0)`, since the claim stays
-the task's but no session handles LOST any more. `g2_frame_wait` without a timeout reads
-FRAME_PUBLISHED and then the frame state and sleeps in `GraphicsWait` while a frame is in flight,
-so a long frame wakes it once; every other wait, a finite timeout included, is a vertical blank at
-a time, so its bound holds. A `g2_restore` that fails leaves the session LOST: it marks the assets
+the task's but no session handles LOST any more. Infinite publication waits sample
+FRAME_PUBLISHED and use `GraphicsWait`. Finite publication waits sleep one blank at a
+time. Slot waits yield. STARTED waits can sleep on a full presentation latch.
+Timeouts count elapsed refreshes.
+A `g2_restore` that fails leaves the session LOST: it marks the assets
 lost and the text commands changed first and records the epoch only once it succeeds. Plan rulings N5 and
 N6, the interim rules before these exports, ended with plan Task 14.
 
@@ -87,9 +88,9 @@ events `STARTED` 1 and `PUBLISHED` 2; `CONS32_G2_FRONT` `FFFFFFFF`; the ops `CLI
   escape to the device's own interface.
 - **Always double-buffered.** There is no direct session. Partial frames are never visible.
 - **Pipelined, one deep** (*ruling V2*). A frame may be committed while the one before it runs.
-  The device starts a pending commit on the vertical blank that publishes the running frame, so
-  a program whose frames cost less than one interval runs at 60 Hz. `g2_submit` waits only until
-  its predecessor has *started*, which is when the working set and the pending slot are free.
+  Under
+  [two-slot dispatch](../devices/mmio-v14.md#dispatch-and-presentation) the producer
+  waits for a writable slot. A queued commit retains its slot until consumed or rejected.
 - **Run once.** Every commit uses ONCE with the commit span of the
   [frame builder](libgfx-v3-frames.md#committing-a-frame), so no list runs
   twice. Between frames the device is stopped and the last published picture stays.
@@ -201,8 +202,15 @@ the epoch changed, and INVALID for a fence the session did not issue. The timeou
 v3's: 0, 1 to `0x7fffffff` milliseconds, or `0xffffffff`.
 
 - *Started* means the commit was latched. The next `g2_submit` will not wait.
+  A blocking wait samples FRAME_PUBLISHED, then FRAME_STARTED, then the fence.
+  If the fence is pending and the unsigned difference between starts and
+  publications is two, a saved result and a running frame occupy both positions.
+  With source 10 enabled, use `GraphicsWait` with the sampled publication count.
+  The saved result will publish at the next blank, so finite waits keep their
+  deadline. Recheck access and the fence after waking. In every other pending
+  case that can wait, yield so a start between blanks is observed promptly.
 - *Published* means the picture is on screen. Source 10 rises in that tick.
-  A later start on the same blank leaves the earlier fence satisfied.
+  PUBLISHED_COMMIT is the durable stamp. A later start alone cannot retire the earlier fence.
   For an infinite publication wait, sample FRAME_PUBLISHED before polling
   the fence and pass that count to GraphicsWait. This covers a publication
   that races the poll and starts the next frame before the task sleeps.
@@ -224,6 +232,11 @@ and one for each surface slot withdrawn. The gate words that the commit span wri
 are not counted. The state, cost, remaining and deferred words are the device's FRAME state,
 FRAME_COST, FRAME_REMAINING and DEFERRED as the call reads them.
 
+Under [completion-driven RTL](../devices/mmio-v14.md#frame-timing-profiles), `cost`,
+`remaining` and the COMMIT_COST returned through `g2_raw_result` read zero. Use fences for
+start and publication waits. Software estimates such as `submit_cost` still describe
+list construction and can differ from hardware time.
+
 **The owner part.** One device frame's owner part takes the transfer slots 192 to 254 and then
 32 to 191, at most 223 transfers and 13 surface slots (3 to 15), with list words from 1 and a
 closing `JUMP 512`. A part is written only after the session's previous commit has started,
@@ -243,10 +256,11 @@ V15*):
 
 | Hint | The library's wait |
 | --- | --- |
-| `CONS32_GFX_WAIT_NONE`: a commit's copy window, a busy upload window | `TaskYield`. Never a vertical blank: a span that slept past the blank with STOP still set would start every frame a blank late and halve the rate |
-| `CONS32_GFX_WAIT_FRAME`: a start, a publication, an upload lock | Read `p` = FRAME_PUBLISHED first. Then, if the frame state is RUNNING or COMPLETE, `GraphicsWait(p)`; otherwise `WaitFrame` |
+| `CONS32_GFX_WAIT_NONE` for validation, slot availability, STARTED with room to progress or busy upload window | `TaskYield` and poll again |
+| `CONS32_GFX_WAIT_FRAME` for publication or an upload lock | `WaitFrame`. Infinite publication waits use `GraphicsWait(p)` while in flight |
 | `CONS32_GFX_WAIT_BLIT` | Never asked |
 
+A STARTED wait blocked by a full latch calls `GraphicsWait(p)` directly.
 `p` is read before the frame state because a publication that fell between the two reads would
 otherwise leave `GraphicsWait` asleep until a later publication, which might never come. Every
 wait is followed by the epoch test.
@@ -314,10 +328,11 @@ test, and `gfx2_upload` and `gfx2_upload_rows` sleep between chunks. `gfx2_uploa
 the bank with no test. Each nests its own `gfx_irq_save`, which `host.c` defines, so the
 library's outer span holds across them. None of these functions needs to change.
 
-**Frame rate.** A frame starts at a vertical blank and is published at the first blank after it
-completes. With one frame in flight and one pending, a loop of `g2_submit` alone runs at 60 Hz
-while each frame costs under 266,666 edges, and at the cost rounded up to whole blanks above
-that. A loop that passes `CONS32_G2_WAIT` runs at half that, as `gfx_present` does.
+**Frame rate.** Explicit submissions dispatch as soon as eligible. A short blocking
+submit can publish every refresh. Longer submissions can overlap the remaining time
+to presentation when using STARTED. Raw list and descriptor writes also wait for a
+writable slot, returning BUSY if sleeping is disabled. Incremental updates use the
+submitted bytes inherited at dispatch.
 
 ## Palette and display
 
@@ -390,10 +405,10 @@ with its rulings (L17) and these changes.
 
 - **Locks.** The device refuses an upload to a 64 KiB page that a pending or running list
   names. `g2_asset_upload` waits for that lock, which ends at the latest when the frame in
-  flight is published, and returns BUSY where it cannot wait. A program that submits every
-  frame and also uploads to an asset every frame therefore alternates: the upload waits for the
-  publication, so such a loop runs at 30 Hz. The way to 60 Hz is two assets used in turn, as
-  [ADR 0038 §4](../../docs/adr/0038-graphics-v2-contract.md) states. `CONS32_G2_ASSET_PAGE` keeps one
+  flight is published, and returns BUSY where it cannot wait. Reusing the same page
+  can serialise uploads and rendering. The delay depends on when the lock clears
+  and how much work remains before the next refresh. Alternating assets on separate
+  pages lets the program upload one while drawing from the other. `CONS32_G2_ASSET_PAGE` keeps one
   asset's lock from delaying an upload to its neighbour.
 - **Lost.** After an epoch change every asset is marked lost. The handle, the extent and the
   surface description stay. The mark clears at the first successful `g2_asset_upload` to the
@@ -578,7 +593,8 @@ decoded commands and 8,000,000 edges: the owner part's share under the frame bui
   appears at once, complete.
 - A pass ends where the next command's transfers, surfaces or cost would not fit. Commands are
   never split and never reordered.
-- Each pass must start before the next is written, so a k-pass list takes at least k blanks.
+- Each pass must start before the next is written. Two starts can share a refresh
+  interval. Publishing k passes takes at least k blanks, including the no-flip passes.
   With interrupts off, or with `CONS32_G2_NOWAIT`, a list of more than one pass returns BUSY.
 - More than 8 passes returns NO_SPACE with nothing committed.
 - A submit measures first, so a list is known to fit before its first pass is committed. The
@@ -750,12 +766,12 @@ device does, at COMMIT.
   publication. It is BUSY with interrupts off.
 - Outside raw mode the raw calls other than `g2_raw_begin` return INVALID.
 - **What a raw list names**, for `g2_asset_free`: a VRAM surface with VALID set and no display
-  role in slots 1 to 31 whose extent overlaps the asset, in either of two lists: the newest
-  accepted one, while it runs freely or its frame is unpublished, and the one it replaced, while
-  its own frame is unpublished or, if it ran freely, until the newest has started (it stays in
-  force until then). These are the slots whose surfaces the device's
-  upload locks take ([upload ruling U2](../devices/mmio-v14-upload.md#rulings)).
-  The two accepted lists can share a surface snapshot until slots 1 to 31 are
+  role in slots 1 to 31 whose extent overlaps the asset. Track up to three unpublished
+  submissions (saved presentation, running list and queued list). A free-running list
+  also counts while it can repeat, until stopped or its successor starts. The library
+  retains surface references for these fences. The device uses the same slots for
+  upload locks ([upload ruling U2](../devices/mmio-v14-upload.md#rulings)).
+  The accepted lists can share a surface snapshot until slots 1 to 31 are
   written again. A descriptor patch leaves that snapshot intact. Only an accepted
   commit advances the history, even when the working surfaces have changed.
 

@@ -37,7 +37,7 @@ static int32_t commit_once(void)
     CHECK(LIST[0] == FENCE && SLOT(255)[0] == 1u && SLOT(255)[1] == 1u);
     CHECK(gfx2_commit_settle() == CONS32_DEVICE_PENDING);
     OK(core_settle());
-    CHECK(*GFX_CONTROL == 2u && !gfx2_started(stamp));
+    CHECK(*GFX_CONTROL == 3u && gfx2_started(stamp));
     OK(core_started(stamp));
     CHECK(*GFX_CONTROL == 3u && *FRAME_STARTED == 1u && *FRAME_COMMIT == 1u);
     core_frames(60);
@@ -87,8 +87,8 @@ static int32_t xor_once(void)
     return 0;
 }
 
-/* Two commits inside one frame interval run as one frame that carries both parts. */
-static int32_t merge_before_start(void)
+/* A combined submission carries both parts with the same stamp. */
+static int32_t both_parts(void)
 {
     uint32_t owner = 0, scene = 0;
 
@@ -96,16 +96,15 @@ static int32_t merge_before_start(void)
     core_fill(GFX2_PART_SCENE, 48, 3, MODE_REPLACE);
     WaitFrame();
     uint32_t seq = *COMMIT_SEQ, started = *FRAME_STARTED;
-    OK(gfx2_commit(GFX2_PART_OWNER, 1, &owner));
-    OK(gfx2_commit(GFX2_PART_SCENE, 0, &scene));
-    CHECK(*COMMIT_SEQ == seq + 2u && *FRAME_STARTED == started);
-    CHECK(owner == seq + 1u && scene == seq + 2u);
-    CHECK(SLOT(255)[0] == 1u && SLOT(255)[1] == seq + 1u && SLOT(255)[3] == seq + 2u);
-    CHECK(!gfx2_started(owner) && !gfx2_started(scene));
+    OK(gfx2_commit(GFX2_PART_BOTH, 1, &scene));
+    owner = SLOT(255)[1];
+    CHECK(*COMMIT_SEQ == seq + 1u && *FRAME_STARTED == started + 1u);
+    CHECK(owner == seq + 1u && scene == owner);
+    CHECK(SLOT(255)[0] == 1u && SLOT(255)[2] == 1u && SLOT(255)[3] == scene);
     OK(core_started(scene));
     CHECK(gfx2_started(owner) && !gfx2_published(owner) && !gfx2_published(scene));
     OK(gfx2_wait(scene, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
-    CHECK(*FRAME_STARTED == started + 1u && *FRAME_COMMIT == seq + 2u);
+    CHECK(*FRAME_STARTED == started + 1u && *FRAME_COMMIT == seq + 1u);
     CHECK(gfx2_published(owner));
     gfx_checkpoint(2);
     return 0;
@@ -148,15 +147,15 @@ static int32_t busy_without_sleep(void)
     status = gfx2_commit(GFX2_PART_SCENE, 0, &second);
     uint32_t control = *GFX_CONTROL;
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_OK && second == seq + 1u && control == 2u);
+    CHECK(status == CONS32_DEVICE_OK && second == seq + 1u && control == 3u);
     return core_started(second);
 }
 
 int32_t main(void)
 {
-    static int32_t (*const tests[])(void) = {set_layout, commit_once, disarm_after_start,
-                                             xor_once, merge_before_start, refused_is_io,
-                                             busy_without_sleep, core_frame_calls};
+    static int32_t (*const tests[])(void) = {
+        set_layout, commit_once,   disarm_after_start, xor_once,
+        both_parts, refused_is_io, busy_without_sleep, core_frame_calls};
 
     int32_t result = core_begin();
     for (uint32_t i = 0; result == 0 && i < sizeof(tests) / sizeof(tests[0]); i++) {

@@ -228,7 +228,7 @@ static int32_t submit_irq_off(void)
 }
 
 /* submit_wait: with CONS32_G2_WAIT each call returns once its frame is published, so a loop of
- * 30 submits runs at 30 Hz: two blanks a submit. */
+ * 30 short submissions can publish on consecutive blanks. */
 static int32_t submit_wait(void)
 {
     uint32_t fence;
@@ -242,7 +242,7 @@ static int32_t submit_wait(void)
         CHECK(published(fence));
     }
     uint32_t blanks = *CONS32_VIDEO_FRAME - blank;
-    if (blanks < 59u || blanks > 62u) {
+    if (blanks != 30u) {
         Print("submit_wait: 30 submits took %u blanks\n", blanks);
         return __LINE__;
     }

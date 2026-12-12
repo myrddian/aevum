@@ -14,6 +14,11 @@
 /* A working-bank write, presented until its wait edges are over (one, or two in a copy window). */
 static inline void gfx2_bank_put(uint8_t *state, uint32_t address, uint32_t value)
 {
+    /* Validation fixtures that stage several independent lists on a stopped
+     * machine must explicitly release each accepted list before editing. */
+    if (gfx2_commit_state(state) == 2 && (gfx2_reg(state, 0x304) & 1)) {
+        assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == CONS32_BUS_READY);
+    }
     uint64_t reply = 0;
     for (uint32_t waited = 0; waited < 4 && reply == 0; waited++) {
         reply = cons32_video_bus(state, CONS32_BUS_WRITE, address, value, 15, waited);
@@ -39,11 +44,11 @@ static inline uint32_t gfx2_commit(uint8_t *state)
     return gfx2_reg(state, 0x314);
 }
 
-/* Sets ONCE, clears STOP and runs through the next vertical blank, where a frame starts. */
+/* Sets ONCE, clears STOP and runs to dispatch. */
 static inline void gfx2_run_frame(uint8_t *state)
 {
     assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == CONS32_BUS_READY);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    gfx2_ticks(state, gfx2_commit_state(state) == 2 ? 1 : gfx2_edges_to_vblank(state));
 }
 
 #endif

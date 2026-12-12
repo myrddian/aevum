@@ -16,6 +16,7 @@
 #define COMMIT_REG UINT32_C(0x30c)
 #define COUNTERS_BASE UINT32_C(0x310)
 #define COUNTERS_END UINT32_C(0x338)
+#define PUBLISHED_COMMIT_REG UINT32_C(0x33c)
 #define UPLOAD_BASE UINT32_C(0x340)
 #define UPLOAD_END UINT32_C(0x358)
 #define UPLOAD_CONTROL_REG UINT32_C(0x348)
@@ -25,9 +26,10 @@
 
 static bool register_mapped(uint32_t offset)
 {
-    return (offset & 3u) == 0 && ((offset >= GFX_VERSION_REG && offset < COUNTERS_END) ||
-                                  (offset >= UPLOAD_BASE && offset < UPLOAD_END) ||
-                                  (offset >= SIZES_BASE && offset < SIZES_END));
+    return (offset & 3u) == 0 &&
+           ((offset >= GFX_VERSION_REG && offset < COUNTERS_END) ||
+            offset == PUBLISHED_COMMIT_REG || (offset >= UPLOAD_BASE && offset < UPLOAD_END) ||
+            (offset >= SIZES_BASE && offset < SIZES_END));
 }
 
 static uint32_t status(const uint8_t *state)
@@ -46,6 +48,8 @@ static uint64_t register_read(const uint8_t *state, uint32_t offset)
         return CONS32_BUS_READY | gfx2_word(state, GFX2_CONTROL);
     case GFX_STATUS_REG:
         return CONS32_BUS_READY | status(state);
+    case PUBLISHED_COMMIT_REG:
+        return CONS32_BUS_READY | gfx2_word(state, GFX2_PUBLISHED_COMMIT);
     case COMMIT_REG:
         return BUS_REFUSAL(DIRECTION);
     }

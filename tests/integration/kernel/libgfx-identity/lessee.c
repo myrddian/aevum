@@ -34,10 +34,11 @@ static int32_t released(uint32_t first)
     OK(gfx_scene_size(160, 120, 4));
     WAIT(RELEASE);
     if (v2_driver()) {
-        /* We saw the first scene start. A later raster frame now occupies the device. */
+        /* READY follows publication. The owner now keeps the renderer busy. */
         OK(gfx_frame_wait(first, CONS32_GFX_FRAME_PUBLISHED, 0));
+    } else {
+        WaitFrame();
     }
-    WaitFrame();
     OK(gfx_scene_submit(&fence));
     if (v2_driver()) {
         IS(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 0), CONS32_DEVICE_PENDING);
@@ -93,7 +94,7 @@ static int32_t run(bool kill)
     }
     OK(gfx_scene_submit(&fence));
     if (v2_driver()) {
-        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, FOREVER));
+        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, FOREVER));
     } else {
         OK(gfx_scene_wait(fence));
     }

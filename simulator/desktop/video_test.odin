@@ -92,10 +92,13 @@ desktop_v2_texture :: proc(t: ^testing.T) {
 	defer delete(pixels)
 	pixel := 3 * (5 * 1024 + 4)
 
-	_, ok := machine.run_vblanks(&system, 1)
-	testing.expect(t, ok && machine.frame_rgb(&system, pixels))
+	// Dispatch and rendering have finished one edge before the first blank.
+	machine.run_until(&system, machine.clocks_to_vblank(&system) - 1)
+	before, ok := machine.inspect_gfx2(&system)
+	testing.expect(t, ok && before.frame_started == 1 && before.frame_published == 0)
+	testing.expect(t, before.frame_state == 2 && machine.frame_rgb(&system, pixels))
 	testing.expect_value(t, [3]byte{pixels[pixel], pixels[pixel + 1], pixels[pixel + 2]}, [3]byte{0x10, 0x18, 0x20})
-	_, ok = machine.run_vblanks(&system, 3)
+	_, ok = machine.run_vblanks(&system, 1)
 	testing.expect(t, ok && machine.frame_rgb(&system, pixels))
 	testing.expect_value(t, [3]byte{pixels[pixel], pixels[pixel + 1], pixels[pixel + 2]}, [3]byte{0x32, 0x82, 0xb8})
 }

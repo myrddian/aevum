@@ -67,8 +67,7 @@ static int32_t child(const char *mode, int32_t *id)
     return 0;
 }
 
-/* Hold the device in a long frame without a flip so both tasks can commit before the
- * next start, even across a scheduler tick. The next owner frame flips the painted page. */
+/* Keep the renderer busy so the lessee's scene queues before the owner's flip. */
 static int32_t prepare(uint32_t *started)
 {
     uint32_t fence = 0;
@@ -87,17 +86,14 @@ static int32_t prepare(uint32_t *started)
     return 0;
 }
 
-static int32_t flip(uint32_t started)
+static int32_t flip(uint32_t started, uint32_t frames)
 {
     uint32_t fence = 0;
 
     OK(gfx_flush(CONS32_GFX_FLIP, &fence));
-    if (v2_driver()) {
-        CHECK(*V2_FRAME_STARTED == started);
-    }
     OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, FOREVER));
     if (v2_driver()) {
-        CHECK(*V2_FRAME_STARTED == started + 1u);
+        CHECK(*V2_FRAME_STARTED == started + frames);
     }
     return 0;
 }
@@ -106,7 +102,9 @@ static int32_t release_conflict(void)
 {
     if (v2_driver()) {
         uint32_t fence = 0;
-        OK(gfx_fill(0, 0, 640, 480, KEY));
+        for (uint32_t i = 0; i < 4u; i++) {
+            OK(gfx_fill(0, 0, 640, 480, KEY));
+        }
         OK(gfx_flush(0, &fence));
         OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, FOREVER));
     }
@@ -138,7 +136,7 @@ static int32_t session(void)
     if (v2_driver()) {
         WAIT(SUBMITTED);
     }
-    PART(flip(started));
+    PART(flip(started, 2u)); /* The live lessee's scene starts before the raster. */
     WAIT(SHOWN);
     (void)gfx_checkpoint(2);
     TELL(RETURN);
@@ -154,7 +152,7 @@ static int32_t session(void)
     WAIT(SUBMITTED);
     CHECK(!v2_driver() || SCENE_ARMED == 1);
     CHECK(TaskKill(id) == 0 && SceneLessee() == 0);
-    PART(flip(started));
+    PART(flip(started, 1u)); /* The departed lessee's pending flip was discarded. */
     CHECK(!v2_driver() || SCENE_ARMED == 0);
     (void)gfx_checkpoint(4);
     OK(gfx_close());

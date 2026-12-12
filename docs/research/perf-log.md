@@ -3427,6 +3427,426 @@ the atlas update and packed uploads is more promising than changing the
 pixel program for these cases. The model still omits CPU/VRAM pool
 contention and SDRAM bursts, so hardware may have less headroom.
 
+## Graphics V2 pixel processor profile
+
+2026-12-13 · Phase 1 · main `81f770ea` plus the local profiler. Git blobs
+`a6e47b32` (C capture), `fa0c487d` (Odin scheduler), `93e9b0a5` (workloads)
+and `e0c07d29` (summary).
+Run `PATH="/usr/bin:$PATH" make bench-pp-v2`. The C17 model runs a 16 MHz guest with a
+60 Hz display, 16 MiB VRAM and one four-lane PP. Oracle TRAM is 512/64/32 KiB and minimum
+is 64/16/32 KiB for input, map and **each** output buffer. The [profile guide](../../spec/abi/gfx-profile-v1.md)
+defines the counters. The [RTL map](graphics-v2-rtl-map.md) shows what each unit does.
+
+**Start with residency.** The large two-layer scene took 6.80 times as many edges on the
+minimum machine. Both runs issued exactly 686,080 PP cycles. Repeated LOADs explain the
+entire difference. No frame in this capture saved even 0.4% from a second independent
+whole-draw worker under the scheduling assumptions below.
+
+### What ran
+
+The monitor and gfxdiff captured 857 frame starts and 36,467 executed commands without
+eviction, including startup, repeated sessions and restarts. `scene` is Stage 7's 17-checkpoint
+identity program. `small` and `minimum` run the same 25-checkpoint `scene_small` on the two
+configurations. Every checkpoint matched its V1 picture. Numbers after a slash are checkpoints.
+An @ gives the starting vblank. Text uses the first session's fourth and fifth submits at each
+size, after three warmups. All rows use the oracle unless labelled minimum. C is guest
+FRAME_COST in edges. A 60 Hz refresh is about 266,667 edges. This excludes guest submission.
+
+| Workload | C | PP busy / idle cycles | Busy | Lanes | FETCH | ALU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| COPBLIT2 @240 | 129,745 | 0 / 518,980 | 0% | — | — | — |
+| LIBG2 TEXT 1, unchanged or edited | 4,503 | 0 / 18,012 | 0% | — | — | — |
+| LIBG2 TEXT 40, unchanged or edited | 10,805 | 0 / 43,220 | 0% | — | — | — |
+| LIBG2 TEXT 128, unchanged or edited | 25,061 | 0 / 100,244 | 0% | — | — | — |
+| scene/2 linear tiles | 200,803 | 307,200 / 496,012 | 38.25% | 100% | 25.00% | 100% |
+| scene/3 affine tiles | 243,679 | 460,800 / 513,916 | 47.28% | 100% | 25.00% | 100% |
+| scene/5 warm mixed layers | 207,440 | 624,704 / 205,056 | 75.29% | 99.88% | 33.70% | 100% |
+| scene/8 128 sprites | 277,411 | 819,528 / 290,116 | 73.86% | 98.60% | 38.47% | 100% |
+| scene/9 affine sprites | 222,863 | 685,056 / 206,396 | 76.85% | 99.83% | 34.52% | 100% |
+| small/13 large sprites | 369,151 | 686,080 / 790,524 | 46.46% | 100% | 35.58% | 100% |
+| minimum/13 streamed | 2,512,051 | 686,080 / 9,362,124 | 6.83% | 100% | 35.58% | 100% |
+| Flux affine @156 | 86,143 | 153,600 / 190,972 | 44.58% | 100% | 100% | 100% |
+| Flux tunnel @156 | 233,273 | 788,480 / 144,612 | 84.50% | 100% | 42.86% | 100% |
+| Robo-Soccer HUD @400 | 85,548 | 13,904 / 328,288 | 4.06% | 99.33% | 94.99% | 100% |
+| Robo-Soccer pitch @402 | 16,030 | 13,808 / 50,312 | 21.53% | 99.70% | 95.31% | 100% |
+
+Busy counts charged group cycles. Idle is the residual of 4C. Slot occupancy counts non-NOP
+instructions issued, including predicated OUT. Lane use counts active pixels before masking.
+These are analytic quantities. COPBLIT2 spent 74,492 command edges on FILL, 34,337 on KEY
+and 3,356 on LINE. LIBG2 TEXT uses EXPAND. The HUD frame spent 63,222 edges on FILL and
+EXPAND together. A PP change cannot accelerate those commands.
+
+### LOAD and the working set
+
+Sources count distinct VRAM byte addresses in LOADs within the frame. Samples count successful
+input + map + ROWTAB bytes, with repeated lane reads. Reuse divides samples by distinct **TRAM**
+byte locations, so overwriting the same location can raise this ratio. Reads/LOAD includes
+warm data from previous frames. Neither ratio measures a cache hit rate.
+
+| Frame | LOAD bytes | Sources | Samples | Reuse | Reads/LOAD | Charged VRAM bytes | 64 B row lines |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| scene/2 | 34,816 | 34,816 | 921,600 | 225.00 | 26.47 | 342,016 | 5,344 |
+| scene/5 | 0 | 0 | 995,731 | 87.24 | — | 307,200 | 4,800 |
+| small/11 | 0 | 0 | 986,515 | 93.51 | — | 307,200 | 4,800 |
+| minimum/11 | 135,680 | 70,400 | 986,515 | 124.15 | 7.27 | 442,880 | 6,920 |
+| small/13 | 67,072 | 67,072 | 1,119,635 | 14.67 | 16.69 | 374,272 | 5,848 |
+| minimum/13 | 1,059,840 | 105,216 | 1,119,635 | 28.98 | 1.06 | 1,367,040 | 21,360 |
+| minimum/21 | 773,120 | 77,312 | 981,907 | 86.03 | 1.27 | 1,080,320 | 16,880 |
+| Flux affine @156 | 0 | 0 | 307,200 | 9.38 | — | 307,200 | 4,800 |
+| Flux tunnel @156 | 0 | 0 | 675,840 | 1.42 | — | 225,280 | 3,520 |
+
+Minimum/13 issued 70 LOADs versus two. It touched each VRAM source byte 10.07 times on
+average. Of the 2,142,900 extra edges, 2,018,804 (94.2%) are LOAD command charges and
+124,096 are the shared byte term. Removing LOAD and its byte term from each leaves 224,461
+edges. That is a diagnostic lower bound. The minimum machine cannot simply omit those LOADs.
+Checkpoint 21 gives the same pattern, 1,881,753 against 206,133 edges. The current
+[transfer charge](../../hardware/devices/gfx2_transfer.c) uses the shared [blitter cost](../../hardware/devices/video_blit.c).
+For aligned even-width LOADs that is two edges per byte for source and destination together,
+plus eight per row and 33 per command, before C's byte term. Faster DDR alone cannot
+remove that charge.
+
+Row lines count only LOAD sources and ENDB destinations. Repeating minimum/13 at 60 Hz
+would demand 82.0 MB/s of charged traffic, before scanout, uploads, CPU and other clients.
+It already misses that cadence under C. Actual bursts, turnarounds, arbitration and shared
+CPU/VRAM contention are absent. Available burst bandwidth remains unknown.
+
+### Independent DRAWs and band costs
+
+Replay gives each worker private state and sufficient ports, issues in order, waits for
+intersecting output intervals and drains at transfers and band boundaries. Band range is the
+minimum and maximum local command charge, including ENDB and one BANDS edge. The last three
+columns describe the two-worker replay. Hazard is time waiting on conflicting writes.
+Drain is time waiting at barriers. Residual worker capacity waits were zero in these rows.
+
+| Frame | Bands | Band edges | One worker | Two workers | Hazard | Drain | Parallel |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| scene/2 | 10 | 3,666–8,826 | 200,683 | 200,683 | 39,240 | 39,360 | 0 |
+| scene/8 | 10 | 7,505–26,708 | 273,819 | 273,819 | 204,014 | 12,933 | 0 |
+| small/13 | 10 | 7,168–20,489 | 368,238 | 368,117 | 164,929 | 10,549 | 101 |
+| minimum/13 | 10 | 222,679–236,000 | 2,511,496 | 2,511,375 | 37,058 | 138,778 | 101 |
+| Flux affine @156 | 10 | 4,357 | 86,143 | 86,143 | 0 | 39,360 | 0 |
+| Flux tunnel @156 | 8 | 9,157–27,397 | 233,273 | 233,273 | 0 | 197,824 | 0 |
+
+Both estimates permit CP state setup during a draw. Compare their difference to isolate
+the second worker. Across Robo-Soccer blanks 361–480 the sum fell from 2,199,791 to 2,196,660
+edges (0.142%). The largest individual saving across all traces was 60 of 16,011 edges
+(0.375%, Robo-Soccer frame 270). Flux has just one draw per band. These traces leave open
+splitting one draw across workers, independent queues and cross-band overlap. None of those
+is assumed here. The host estimates leave C and the guest untouched.
+
+### What to take to RTL
+
+- **Test a single PP's memory ports first.** With four single-read byte banks chosen by
+  address mod 4 and equal addresses broadcast, Flux affine @156 needed 126,772 extra rounds
+  over 76,800 FETCH groups, or 2.65 rounds per group. The charge allows two PP cycles per
+  group. This candidate mapping needs work. A synchronous port schedule must also handle
+  all 76,800 same-word FETCH to ALU dependencies. These port estimates depend on the mapping.
+- **Keep the tunnel as the compute stress case.** It issued 394,240 ALU and 168,960 FETCH
+  slots. One register-coordinate FETCH makes the whole seven-word program cost two cycles
+  per word. Charging each word individually would reduce 788,480 cycles to 450,560 and C to
+  148,793 edges if feasible. That sensitivity ignores dependencies and bank conflicts. Keep
+  the existing charge until a pipeline demonstrates the timing.
+- **Treat half of the ALMs in use as a planning assumption.** No fit report was available.
+  Minimum TRAM takes 144 KiB plus 60 KiB for three bank sets before port replication and
+  other clients. Oracle TRAM alone takes 640 KiB, above the [553 KiB byte-wide M10K
+  budget](../fpga-and-verification.md). The oracle is a comparison point. Measure ALMs,
+  M10Ks, DSPs, timing and burst service on the complete target before committing to PP1.
+
+**Owner decision requested.** Prioritise a host experiment on repeated LOADs with bounded
+residency and a single-PP port schedule. Keep explicit residency as the control. Defer a
+second array until an independent workload or a split-draw trace shows enough benefit.
+No changes to LIBGFX, LIBG2, guest timing, sequencer policy or the hardware contract.
+
+### Refresh and publication during COPBLIT2 startup
+
+2026-12-13 · Same simulator and oracle configuration as Phase 1. Boot the benchmark's
+COPBLIT2 image with `--vblanks 80 --save FILE`. Restore that same snapshot with
+`--vblanks N` for N from 1 through 4. The monitor's `frames` field counts vertical blanks.
+
+| VBlank | Started | Published | FRAME_COST at observation |
+| ---: | ---: | ---: | ---: |
+| 80 | 2 | 1 | 399,911 |
+| 81 | 2 | 1 | 399,911 |
+| 82 | 3 | 2 | 399,911 |
+| 83 | 3 | 2 | 399,911 |
+| 84 | 4 | 3 | 129,609 |
+
+Each of the two long frames took about 25 ms of simulated work. Blanks 81 and 83
+advanced the display clock without publishing. Blanks 82 and 84 each published and
+started another frame. This is a short startup interval, with no inference about
+steady-state FPS, page flips or physical render time.
+
+### Graphics V2 dispatch independent of refresh
+
+2026-12-13 · Base `81f770ea` with the local two-slot scheduler changes. C simulator,
+16 MHz, 60 Hz, oracle TRAM 512/64/32 KiB and 16 MiB VRAM. The startup trace above
+records the previous scheduler. Run `PATH="/usr/bin:$PATH" make bench-pp-v2` and
+read `build/pp-v2/copblit.jsonl`. The gap is the next start edge minus this start
+edge and its charged cost C. The blank count is sampled at dispatch.
+
+| COPBLIT2 start number | Refresh count | Guest start edge | C in edges | Gap to next start |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 77 | 20,773,182 | 399,911 | 0 |
+| 3 | 79 | 21,173,093 | 399,911 | 0 |
+| 4 | 80 | 21,573,004 | 129,609 | 0 |
+
+Both 25 ms lists handed off immediately between refreshes. A missed refresh repeats
+the displayed picture without imposing another refresh boundary on dispatch. A full
+presentation latch can still delay final drain. The model lets C elapse while waiting
+for a protected page. That overlap is optimistic until measured with real memory
+backpressure. These timestamps measure dispatch, not physical throughput.
+
+`PATH="/usr/bin:$PATH" make test-copblit-v2` reported 120 pictures in 121 refreshes
+for COPBLIT2 and 120 in 354 for COPBLIT1. The V2 counter now starts after setup
+publishes and ends after the last measured publication. Earlier unbracketed counts
+include different work. In the LIBG2 `submit_wait` case, 30 short blocking submissions
+published in 30 refreshes. The old test allowed 59 to 62. The profiler stayed outside
+the regression suite.
+
+## Graphics V2 semi-managed TRAM — demand first, advisory prefetch
+
+2026-12-13 · `81f770ea` plus local two-slot scheduler, profile and replay changes.
+Run `PATH="/usr/bin:$PATH" make bench-tram-v2` on the 16 MHz, 60 Hz simulator.
+VRAM is 16 MiB. Input/map/output sizes in KiB are 512/64/32 except for `minimum`
+at 64/16/32. The [trace and replay method](../../spec/abi/gfx-profile-v1.md#offline-cache-experiment)
+keeps the real lists, start edges and pixels fixed. All eight ordinary JSONL profiles
+were byte-identical with and without the ordered trace. V1/V2 comparisons matched
+at 17 + 25 + 25 checkpoints. Replay covered 868 effect walks and 16 configurations
+per walk. Flux Tunnel snapshots at 120 blanks matched byte for byte with both
+captures off and both on. No guest command encoding, driver, timing or snapshot
+changes are required for the experiment.
+
+### What repeated LOADs cost
+
+Minimum checkpoint 13 is frame 17 of the small scene on the minimum machine.
+The device charged **2,512,051 edges** including 70 explicit LOADs, 1,059,840
+source bytes transferred from 105,216 distinct addresses. The traces begin at
+boot. Both caches carry data across frames. This frame issued 794,210 sample
+probes (468,785 input bytes and 325,425 map entries). Hit rate counts repeated
+lane accesses, so use line fills and bytes to judge traffic.
+
+| Line | Direct fills | Two-way fills | Two-way hit | Two-way bytes | Explicit at same price | Direct edges | Two-way edges | Direct / two-way metadata B |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 B | 2,308 | 2,173 | 99.7264% | 69,536 | 621,901 | 252,157 | 250,537 | 3,008 / 3,488 |
+| 64 B | 1,157 | 1,091 | 99.8626% | 69,824 | 489,421 | 242,973 | 241,917 | 1,504 / 1,744 |
+| 128 B | 582 | 552 | 99.9305% | 70,656 | 423,181 | 238,429 | 237,709 | 752 / 872 |
+| 256 B | 295 | 279 | 99.9649% | 71,424 | 390,061 | 236,261 | 235,621 | 376 / 436 |
+
+All estimates here use **8 setup edges plus L/8 per fill**. Keep the original
+224,461 non-LOAD edges. Repricing the original copies alone at 128 B gets to
+423,181 edges. Demand caching then saves 43.8% against that control. About 92%
+of the total projected edge saving comes from changing the transfer charge.
+The two-way 128 B case transfers 93.3% fewer bytes than the actual LOADs. It can
+fetch fewer bytes than the distinct LOAD footprint through earlier residency
+and by skipping unsampled data. The result assumes hits sustain the PP issue rate.
+
+Metadata counts tag, valid and one LRU bit per two-way set for 24-bit byte addresses.
+For 128 B direct, 512 input lines need 9 bits each and 128 map lines need 11 each.
+This is raw storage. Independent ports, bank replication, fill buffers, arbitration,
+comparators and routing require a synthesis trial. No ALM or M10K fit is implied.
+
+### When hints help
+
+Treat the old LOAD source rectangles as optional prefetch requests for the replay.
+The two-way control ignores them all. The filtered trial accepts requests only
+outside a band loop. A hint never pins a line. All three use identical replacement.
+
+| 128 B two-way, checkpoint 13 | Demand misses | Prefetch fills | Total fill bytes | Projected edges |
+| --- | ---: | ---: | ---: | ---: |
+| Demand only | 552 | 0 | 70,656 | 237,709 |
+| Accept every hint | 12 | 7,850 | 1,006,336 | 413,149 |
+| Accept outside bands | 552 | 0 | 70,656 | 237,709 |
+
+Honouring every hint bought a 99.9985% demand hit rate at **14.24×** the traffic.
+Flux Tunnel illustrates a useful hint. Loading its 483,328 B at setup moves 90,624
+edges off the first draw. Setup and draw go from 4,161 + 323,897 to 94,785 + 233,273.
+Total work is unchanged, but the first draw fits a 266,667-edge interval.
+The following sums include setup, all intermediate passes and warm frames.
+
+| Workload | Walks | Explicit B | Demand B | Current C | Repriced explicit | Demand | Outside bands | Every hint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stage 7 scene | 29 | 255,232 | 16,896 | 5,464,856 | 4,961,510 | 4,916,822 | 4,928,438 | 4,928,438 |
+| Small oracle | 31 | 468,480 | 156,032 | 6,018,520 | 5,092,900 | 5,034,316 | 5,050,300 | 5,050,300 |
+| Small minimum | 31 | 2,830,848 | 184,064 | 11,132,737 | 5,535,844 | 5,039,572 | 5,100,820 | 5,304,268 |
+| COPBLIT2 | 163 | 0 | 0 | 21,535,356 | 21,535,356 | 21,535,356 | 21,535,356 | 21,535,356 |
+| LIBG2 TEXT | 32 | 0 | 0 | 412,018 | 412,018 | 412,018 | 412,018 | 412,018 |
+| Flux affine | 110 | 32,768 | 32,768 | 9,381,946 | 9,317,913 | 9,317,913 | 9,317,913 | 9,317,913 |
+| Flux Tunnel | 86 | 483,328 | 483,328 | 20,637,914 | 19,693,881 | 19,693,881 | 19,693,881 | 19,693,881 |
+| Robo-Soccer | 386 | 7,936 | 6,784 | 9,362,267 | 9,345,609 | 9,345,393 | 9,345,609 | 9,345,609 |
+
+### Minimum versus oracle with 128-byte cache lines
+
+On the small scene the minimum configuration came within **0.29% of the oracle's
+projected cost with 86.1% less input and map storage**. Both machines ignored
+all hints. Sum `cache8` and `traffic` in `build/tram-v2/comparison.csv` for
+`line=128`, grouped by case and policy. Each row includes all 31 effect walks
+from boot, including setup and intermediate passes. Each fill costs 24 edges.
+
+| Case | Policy | Input + map KiB | Fills | Fill bytes | Projected edges | Above oracle |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `small` (oracle) | Direct or two-way, each | 512 + 64 | 1,219 | 156,032 | 5,034,316 | — |
+| `minimum` | Direct | 64 + 16 | 1,826 | 233,728 | 5,048,884 | 0.29% |
+| `minimum` | Two-way | 64 + 16 | 1,438 | 184,064 | 5,039,572 | 0.10% |
+
+All three have 5,005,060 edges of common work. The minimum direct cache needs
+607 extra fills, so its small timing gap still represents **49.8% more fill
+traffic**. Contention could widen that gap. The 496 KiB difference covers
+input and map data only. Both machines keep two 32 KiB output band buffers.
+Actual FPGA headroom depends on tag storage, ports and bank replication.
+
+### Decision for the next experiment
+
+Prototype **direct-mapped 128 B**, retain 256 B and two-way as comparisons.
+On the minimum sequence, 128 B direct costs 5,048,884 edges. Two ways save
+9,312 edges (0.18%) but cut traffic from 233,728 to 184,064 B. Moving direct
+to 256 B saves 4,864 edges at 249,344 B. With zero setup the smallest lines
+win on transferred bytes. With 32 setup edges checkpoint 13 takes 307,549
+edges at 32 B direct and 243,341 at 256 B direct. The best physical choice
+depends on burst service, port demand and timing closure.
+
+Give demand priority and try optional setup prefetch. Measure tag lookup and
+fill arbitration against a burst-capable explicit LOAD path before fixing an
+ISA or committing FPGA resources. Replay serialises fills, assumes free hits
+and omits CPU, scanout and DDR contention. It preserves old query order and
+does not test a new VRAM-backed descriptor implementation or predict FPS.
+
+## Existing programs after the V2 scheduler change
+
+2026-12-13 · Same local build based on `81f770ea`, V1 and oracle V2, 16 MHz guest,
+60 Hz. Normal guest execution with explicit TRAM. No cache projection or trace
+capture. Run `PATH="/usr/bin:$PATH" make bench-libgfx bench-duel-v2 bench-flux bench-gui bench-gui-v2 bench-gfx-text-v2 test-copblit-v2`.
+V1 duel counts come from `test-emulator-performance` in the full suite.
+
+| Guest workload | V1 | V2 |
+| --- | ---: | ---: |
+| Mixed LIBGFX frame including present, edges | 531,674 | 264,870 |
+| Mixed LIBGFX before present, edges | 129,516 | 157,021 |
+| COPBLIT, refreshes for 120 pictures | 354 | 121 |
+| Flux affine, refreshes for 120 publications | 120 | 120 |
+| Flux affine, submit / device edges | 3,486 / 38,912 | 18,731 / 86,143 |
+| Flux Tunnel, refreshes for 120 publications | — | 120 |
+| Robo-Soccer LIBGFX, scenes in 120 refreshes | 115 | 120 |
+| GUI scroll, mean edges | 56,285 | 55,993 |
+| GUI 320 × 240 pixel pane, mean edges / copies in sample | 229,795 / 118 | 275,800 / 60 |
+| 128 glyphs unchanged / one edited, V1 call vs LIBG2 submit edges | 90,568 / 90,572 | 24,193 / 160,482 |
+
+The mixed frame wins on the wait at present. The edited LIBG2 text case
+uploads 2,048 bytes. On V2 the legacy LIBGFX duel showed 110 scenes and
+the serial LIBG2 duel 116 in 120 refreshes.
+
+### Testing the earlier libraries on the current scheduler
+
+`compare-flux` matched all 512 RGB checkpoints. `compare-duel-v2` matched
+601 for each of LIBGFX and LIBG2. Repeat with the same guest objects and
+V2 executables relinked to libraries rebuilt from `81f770ea`. Replace only
+`/BIN/TST/GFXID2` in copies of the comparison disks. All three comparisons
+still matched. These checkpoint barriers can conceal timing-dependent bugs.
+
+For cadence, relink the normal `DUEL.o` and `DUEL2.o` in the same way and
+replace `/DEMO/DUEL` on copies of the benchmark disks. Use the same current
+kernel and V2 emulator for both versions, 360 warmup and 120 measured refreshes.
+
+| Pipelined renderer | Earlier scenes / bus idle | Current scenes / bus idle |
+| --- | ---: | ---: |
+| LIBGFX | 120 / 77.31% | 120 / 17.61% |
+| LIBG2 | 120 / 85.27% | 120 / 16.80% |
+
+Investigate repeated STARTED and slot polling with TaskYield. The idle drop
+tracks the library build. The measurements do not isolate a specific function.
+Keep publication fences independent of start. An older driver can infer early
+publication from a successor start. Relink V2 programs for the corrected waits.
+Public library calls and record layouts remain unchanged. The scheduler adds
+PUBLISHED_COMMIT and changes pending-slot semantics. The cache experiment
+adds only host observation and offline replay.
+
+## V2 Robo-Soccer bus idle and STARTED waits
+
+2026-12-13 · Local scheduler build based on `81f770ea`, oracle V2, explicit TRAM,
+16 MHz guest, 60 Hz. `PATH="/usr/bin:$PATH" make bench-duel-waits-v2` profiles
+the four duel disks. After 360 warmup refreshes, step all 32,000,000 edges
+of the next 120 refreshes. Count visible scenes by scene front changes.
+For the earlier libraries and the temporary experiment, relink the same game
+objects and substitute the executable on copied disks as above. Keep the
+current kernel, model and machine sizes fixed.
+
+| Pipelined library | Scenes | CPU bus idle | Edges in interrupt wait | TaskYield calls | WaitFrame calls | GraphicsWait calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LIBGFX earlier | 120 | 77.31% | 22,993,114 | 718 | 120 | 0 |
+| LIBGFX before fix | 120 | 17.61% | 0 | 23,841 | 0 | 0 |
+| LIBGFX experimental | 120 | 77.35% | 23,005,412 | 720 | 0 | 120 |
+| LIBG2 earlier | 120 | 85.27% | 26,040,690 | 480 | 120 | 0 |
+| LIBG2 before fix | 120 | 16.80% | 0 | 20,152 | 0 | 0 |
+| LIBG2 experimental | 120 | 82.79% | 25,101,739 | 459 | 0 | 120 |
+
+Before the fix the legacy LIBGFX and serial LIBG2 controls gave 110 scenes at
+76.40% idle and 116 at 82.99%. The normal batched benchmark reproduced
+both experimental idle percentages and scene counts. In separate RGB
+comparisons each experimental renderer matched V1 at all 601 checkpoints.
+
+### Where the extra work goes
+
+Classify the device before each edge. `Pending_Drain` means the next list
+is validated and pending, the renderer is RUNNING with zero remaining
+charged edges, and the preceding picture still occupies the presentation
+latch. `Pending_Work` has charged work left. Validation takes its own bucket.
+Count CPU busy edges as the complement of idle (empty plus prefetch).
+Sample interrupt wait after each edge. Count native dispatches to the three
+kernel exports system-wide and completed guest CPU reads of `GFX_STATUS`
+and `FRAME_COMMIT`. Host peeks incur no guest transactions.
+
+| Pipelined library before fix | Pending_Drain edges | Busy in that state | TaskYield in that state | Status / stamp reads in that state |
+| --- | ---: | ---: | ---: | ---: |
+| LIBGFX | 23,761,310 | 19,725,997 | 22,992 (96.4%) | 23,134 / 23,014 |
+| LIBG2 | 26,753,916 | 22,478,219 | 19,584 (97.2%) | 19,720 / 19,716 |
+
+Against the earlier libraries, total busy edges increased by 19.10M and
+21.91M respectively. Within `Pending_Drain` alone the increases were
+19.13M and 21.41M. Both programs spent only 614,400 edges validating.
+Each pending STARTED poll yields, leaving the caller runnable. The scheduler
+can immediately run it again. Before the fix the guests executed 9.03M and 9.38M
+native instructions in `Pending_Drain`, including repeated scheduling and
+polling. These figures measure CPU bus availability. Shared DDR contention
+and burst service remain unmodelled.
+
+### Temporary wait experiment
+
+Change only the STARTED wait paths in `gfx2_wait` and `g2_frame_wait`
+in isolated library builds. Read `FRAME_PUBLISHED` before polling the fence.
+When the fence is still pending and validation has settled, check whether
+`FRAME_STARTED - saved_published == 2` using unsigned 32-bit arithmetic.
+At that depth one picture occupies the latch and another is in the renderer.
+A third start needs a publication first. Call `GraphicsWait(saved_published)`
+and recheck the original fence on wake. The kernel compares under lock so
+a publication during the poll causes an immediate return. Otherwise keep
+the existing yield path. Slot waits and the device scheduler stay unchanged.
+
+This saved about 159,313 and 175,969 busy edges per scene respectively.
+Keep STARTED independent of VBlank whenever the renderer can make progress.
+The experiment uses the existing ABI and needs no cost prediction. Before
+adopting it, test finite deadlines, disabled interrupts, ownership changes,
+counter wrap and starts between refreshes. The experimental libraries are
+outside the source tree.
+
+### Implemented STARTED wait
+
+2026-12-13 · Same local V2 build and sample. Rerun with
+`PATH="/usr/bin:$PATH" make bench-duel-waits-v2 compare-duel-v2`.
+The production libraries sample both counters **before** polling the fence.
+This prevents a newly started target from being counted as an obstacle to
+its own start. They check source 10 before sleeping and recheck access on
+wake. LIBGFX falls back to yielding if the kernel lacks GraphicsWait.
+
+| Pipelined library | Bus idle before → after | TaskYield before → after | GraphicsWait calls | Busy edges saved per scene | Scenes / refreshes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LIBGFX | 17.61% → 77.22% | 23,841 → 720 | 120 | 158,967 | 120 / 120 |
+| LIBG2 | 16.80% → 82.71% | 20,152 → 459 | 120 | 175,765 | 120 / 120 |
+
+Neither renderer yielded in `Pending_Drain`. Idle time recovered without
+changing the presentation cadence. Both matched V1 at all 601 RGB checkpoints.
+The legacy LIBGFX control showed 110 scenes at 76.33% idle and serial LIBG2
+showed 116 at 82.96%. No new ABI, device state or predictive cost check is
+needed. Relink programs to pick up the library change.
+
 ## Stage 7 LIBGFX on both devices
 
 Measured 13 December 2026 on Apple M5 Max, macOS 26.6.2 arm64, Odin

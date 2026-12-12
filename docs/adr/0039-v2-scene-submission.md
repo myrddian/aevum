@@ -11,6 +11,10 @@ Proposed 13 December 2026. Implemented on the graphics benchmark branch.
 
 ## Context
 
+The measurements below describe the original V2 scheduler. For the implemented handoff see
+[ADR 0038 §13](0038-graphics-v2-contract.md). A newer start can precede the previous
+publication, so the driver must track the actual published fence independently.
+
 V1 starts a scene on submission. V2 starts it at a vertical blank and can
 publish it and start the next one at the same later blank. The V1-style
 scene submit on V2 returns busy until publication. Even a caller that

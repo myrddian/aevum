@@ -87,7 +87,8 @@ static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
     if (status == CONS32_DEVICE_OK) {
         uint32_t enabled = gfx_irq_save();
         status = gfx_scene_owned();
-        if (status == CONS32_DEVICE_OK && gfx_state.scene && gfx2_lease_busy()) {
+        if (status == CONS32_DEVICE_OK &&
+            (gfx2_slot_busy() || (gfx_state.scene && gfx2_lease_busy()))) {
             status = CONS32_DEVICE_BUSY;
         }
         if (status == CONS32_DEVICE_OK) {

@@ -9,26 +9,12 @@
 #include <cons32_gfx2.h>
 #include <string.h>
 
-/* Fences (spec/abi/libgfx-v3-frames.md#committing-a-frame, Waiting). A fence is its commit's
- * stamp. It has started when FRAME_COMMIT has reached it, and is published when FRAME_PUBLISHED
- * has reached the FRAME_STARTED value read on seeing the start. Frames start and publish only at
- * vertical blanks, so the waits sleep a frame at a time (ruling L11). */
-
-/* Notes a new active set, with the count of the frame that it started. */
-static void observe(void)
+/* The renderer and the display advance independently. Each exposes the last
+ * commit it consumed, including when more than one event occurred between polls. */
+bool gfx2_slot_busy(void)
 {
-    uint32_t enabled = gfx_irq_save();
-    uint32_t latched = *CONS32_GFX2_FRAME_COMMIT;
-
-    if (latched != gfx2_state.seen_commit) {
-        /* Publication precedes activation on the same blank. Remember the
-         * actual earlier set. A stamp below latched may have merged into
-         * the new set, so latched - 1 would retire it too early. */
-        gfx2_state.retired_commit = gfx2_state.seen_commit;
-        gfx2_state.seen_commit = latched;
-        gfx2_state.seen_frame = *CONS32_GFX2_FRAME_STARTED;
-    }
-    gfx_irq_restore(enabled);
+    uint32_t commit = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
+    return commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING;
 }
 
 /* A stamp at or before the base was not issued by this session's commits: nothing waits on it. */
@@ -42,26 +28,12 @@ bool gfx2_started(uint32_t stamp)
     if (before_session(stamp)) {
         return true;
     }
-    observe();
-    return GFX2_REACHED(gfx2_state.seen_commit, stamp);
-}
-
-/* Map the publication counter back to a commit. If the active frame
- * has yet to publish, every stamp of the previous set has still retired. */
-static uint32_t published_through(void)
-{
-    return GFX2_REACHED(*CONS32_GFX2_FRAME_PUBLISHED, gfx2_state.seen_frame)
-               ? gfx2_state.seen_commit
-               : gfx2_state.retired_commit;
+    return GFX2_REACHED(*CONS32_GFX2_FRAME_COMMIT, stamp);
 }
 
 bool gfx2_published(uint32_t stamp)
 {
-    if (before_session(stamp)) {
-        return true;
-    }
-    observe();
-    return GFX2_REACHED(published_through(), stamp);
+    return before_session(stamp) || GFX2_REACHED(*CONS32_GFX2_PUBLISHED_COMMIT, stamp);
 }
 
 /* Whether the event has happened, or the commit that carried the stamp was discarded: by a
@@ -75,11 +47,36 @@ static Cons32DeviceStatus poll(uint32_t stamp, uint32_t event)
         bool live = commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING;
         return live ? CONS32_DEVICE_PENDING : CONS32_DEVICE_CONFLICT;
     }
-    if (event == CONS32_GFX_FRAME_STARTED || before_session(stamp) ||
-        GFX2_REACHED(published_through(), stamp)) {
+    if (event == CONS32_GFX_FRAME_STARTED || gfx2_published(stamp)) {
         return CONS32_DEVICE_OK;
     }
     return CONS32_DEVICE_PENDING;
+}
+
+/* Sample PUBLISHED, then STARTED, then poll the fence. A full presentation latch
+ * and a running frame rule out another start until publication. The difference
+ * wraps modulo 2^32. A publication racing either read makes GraphicsWait return
+ * immediately. Sampling STARTED after the poll could count the very start we want. */
+bool gfx2_start_blocked(uint32_t published)
+{
+    return *CONS32_GFX2_FRAME_STARTED - published == 2u &&
+           (*CONS32_IRQ_ENABLE & CONS32_IRQ_FRAME_PUBLISHED) != 0;
+}
+
+typedef uint32_t (*GraphicsWaitFn)(uint32_t published);
+static GraphicsWaitFn graphics_wait;
+
+/* Keep older kernels loadable. LIBG2 already resolves this export at open. */
+static void wait_capacity(uint32_t published)
+{
+    if (graphics_wait == NULL) {
+        graphics_wait = (GraphicsWaitFn)SymLookup("GraphicsWait");
+    }
+    if (graphics_wait != NULL) {
+        graphics_wait(published);
+    } else {
+        gfx_wait(CONS32_GFX_WAIT_NONE);
+    }
 }
 
 Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms)
@@ -88,10 +85,14 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
         return CONS32_DEVICE_INVALID;
     }
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
+    bool starting = event == CONS32_GFX_FRAME_STARTED && timeout_ms != 0;
     for (;;) {
         if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
             return CONS32_DEVICE_CONFLICT;
         }
+        uint32_t published = starting ? *CONS32_GFX2_FRAME_PUBLISHED : 0;
+        bool blocked = starting && gfx2_start_blocked(published);
+
         /* A commit made without sleeping still needs its PENDING span before a frame starts. */
         Cons32DeviceStatus status = gfx2_commit_settle();
         if (status == CONS32_DEVICE_OK || status == CONS32_DEVICE_PENDING) {
@@ -103,7 +104,16 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
         if (timeout_ms != 0xffffffffu && GFX2_REACHED(*CONS32_VIDEO_FRAME, deadline)) {
             return status;
         }
-        gfx_wait(gfx2_state.settling ? CONS32_GFX_WAIT_NONE : CONS32_GFX_WAIT_FRAME);
+        if (gfx2_state.settling) {
+            gfx_wait(CONS32_GFX_WAIT_NONE);
+        } else if (blocked) {
+            wait_capacity(published);
+            if (!gfx2_route_current()) {
+                return CONS32_DEVICE_CONFLICT;
+            }
+        } else {
+            gfx_wait(starting ? CONS32_GFX_WAIT_NONE : CONS32_GFX_WAIT_FRAME);
+        }
     }
 }
 
@@ -116,6 +126,12 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
  * (v2_session.c); a caller elsewhere must set STOP first, as gfx_list_stop will. */
 Cons32DeviceStatus gfx2_idle(void)
 {
+    while (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
+        if (__builtin_rdctx(7) == 0) {
+            return CONS32_DEVICE_BUSY;
+        }
+        gfx_wait(CONS32_GFX_WAIT_NONE);
+    }
     while (CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_FRAME_IDLE) {
         if (__builtin_rdctx(7) == 0) {
             return CONS32_DEVICE_BUSY;
@@ -125,16 +141,16 @@ Cons32DeviceStatus gfx2_idle(void)
     return CONS32_DEVICE_OK;
 }
 
-/* Records the last fences started and published. One frame runs at a time, so only the two
- * newest stamps can still be waiting, and it is called before a third is issued. */
+/* A result awaiting presentation, an executing list and a queued list may
+ * belong to this session. Ignore intervening stamps issued by another session. */
 void gfx2_fences_note(void)
 {
-    uint32_t stamps[2] = {gfx2_state.prior, gfx2_state.issued};
+    uint32_t stamps[3] = {gfx2_state.oldest, gfx2_state.prior, gfx2_state.issued};
+    uint32_t published = *CONS32_GFX2_PUBLISHED_COMMIT;
+    uint32_t started = *CONS32_GFX2_FRAME_COMMIT;
 
-    observe();
-    uint32_t published = published_through();
-    for (uint32_t i = 0; i < 2u; i++) {
-        if (GFX2_REACHED(gfx2_state.seen_commit, stamps[i])) {
+    for (uint32_t i = 0; i < 3u; i++) {
+        if (GFX2_REACHED(started, stamps[i])) {
             gfx2_state.started = stamps[i];
         }
         if (GFX2_REACHED(published, stamps[i])) {

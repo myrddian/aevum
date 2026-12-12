@@ -139,7 +139,7 @@ static inline void video_store_rgb(uint8_t *rgb, const uint8_t *entry)
 
 void video_draw_text(const uint8_t *state, uint8_t *rgb, bool opaque);
 void video_reset(uint8_t *state);
-void video_tick(uint8_t *state);
+void video_tick(uint8_t *state, void *profile);
 uint32_t video_render_edges(uint32_t background_samples, uint32_t sprite_samples);
 bool video_word_valid(enum video_word word, uint32_t value);
 bool video_register_mapped(const uint8_t *state, uint32_t offset);
