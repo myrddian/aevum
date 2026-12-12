@@ -76,7 +76,11 @@ Cons32DeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeou
         return CONS32_DEVICE_INVALID;
     }
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
+    bool publication = timeout_ms == FOREVER && event == CONS32_G2_PUBLISHED;
     for (;;) {
+        /* If a new frame starts during the poll, GraphicsWait must still
+         * compare against the count from before that publication. */
+        uint32_t published = publication ? *CONS32_GFX2_FRAME_PUBLISHED : 0;
         status = poll(fence, event);
         if (status != CONS32_DEVICE_PENDING || timeout_ms == 0) {
             return status;
@@ -87,8 +91,8 @@ Cons32DeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeou
         if (timeout_ms != FOREVER && GFX2_REACHED(*CONS32_VIDEO_FRAME, deadline)) {
             return status;
         }
-        if (timeout_ms == FOREVER && event == CONS32_G2_PUBLISHED) {
-            g2_wait_publication(); /* a start is never waited past: it may come before this */
+        if (publication) {
+            g2_wait_publication(published);
         } else {
             gfx_wait(CONS32_GFX_WAIT_FRAME);
         }

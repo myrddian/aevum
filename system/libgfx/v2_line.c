@@ -71,18 +71,19 @@ static Cons32DeviceStatus run_record(GfxJob *job, RunWalk *walk)
     if (gfx_empty(run)) {
         return CONS32_DEVICE_OK;
     }
+    uint32_t charge = gfx2_charge(&fill);
     if (walk != NULL) {
         walk->count++;
-        walk->cost += gfx2_charge(&fill);
+        walk->cost += charge;
         if (walk->append) {
-            gfx2_append(&fill);
+            gfx2_append(&fill, charge);
         }
         job->bounds = gfx_box(0, 0, 0, 0);
         return CONS32_DEVICE_OK;
     }
-    Cons32DeviceStatus status = gfx2_reserve(1, gfx2_charge(&fill), false);
+    Cons32DeviceStatus status = gfx2_reserve(1, charge, false);
     if (status == CONS32_DEVICE_OK) {
-        gfx2_append(&fill);
+        gfx2_append(&fill, charge);
         job->bounds = gfx_box(0, 0, 0, 0);
         job->admitted = true; /* part of the line is recorded: the call can no longer be busy */
     }

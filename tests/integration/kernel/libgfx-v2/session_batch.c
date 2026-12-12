@@ -37,6 +37,8 @@ static int32_t direct_pages(void)
     OK(gfx_close());
 
     OK(gfx_open(CONS32_GFX_DIRECT_640, 0));
+    uint32_t refused = 0;
+    CHECK(gfx_scene_submit_next(0, &refused) == CONS32_GFX_REFUSED && refused == 0);
     OK(gfx_fill(8, 0, 8, 1, 9));
     OK(gfx_present(NULL));
     gfx_checkpoint(2);

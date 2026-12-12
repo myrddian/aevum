@@ -116,7 +116,7 @@ static uint32_t transfer_slot(uint32_t n)
                                 : GFX2_SLOT_SPRITES + (n - GFX2_OWNER_SLOTS);
 }
 
-static void append(const Gfx2Transfer *t, bool drawing)
+static void append(const Gfx2Transfer *t, uint32_t charge, bool drawing)
 {
     uint32_t words[CONS32_GFX2_SLOT_WORDS] = {t->source, t->destination, t->src_xy, t->dst_xy, 0,
                                               0, t->size, t->color, t->mode, t->end_xy};
@@ -131,15 +131,15 @@ static void append(const Gfx2Transfer *t, bool drawing)
     }
     CONS32_GFX2_LIST[GFX2_OWNER_FIRST + batch.count] = (t->op << 24) | slot;
     batch.count++;
-    batch.cost += gfx2_charge(t);
+    batch.cost += charge;
     if (drawing && gfx_state.route == 0 && raster_box(t, &box)) {
         gfx2_sync_drawn(&box);
     }
 }
 
-void gfx2_append(const Gfx2Transfer *transfer)
+void gfx2_append(const Gfx2Transfer *transfer, uint32_t charge)
 {
-    append(transfer, true);
+    append(transfer, charge, true);
 }
 
 /* Takes the owner part for a new batch once the earlier flush has started. A direct session's
@@ -178,7 +178,7 @@ static Cons32DeviceStatus batch_take(bool sleeps)
         uint32_t xy = CONS32_PACK_XY(box.left, box.top);
         Gfx2Transfer copy = {GFX2_OP_COPY, GFX2_SLOT_RASTER_FRONT, GFX2_SLOT_RASTER, xy, xy,
                              CONS32_PACK_XY(box.right - box.left, box.bottom - box.top), 0, 0, 0};
-        append(&copy, false);
+        append(&copy, gfx2_charge(&copy), false);
     }
     return CONS32_DEVICE_OK;
 }

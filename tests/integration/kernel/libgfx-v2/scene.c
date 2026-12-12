@@ -123,6 +123,11 @@ int32_t main(void)
         if (result == 0 && caps.driver == CONS32_GFX_DRIVER_V2) {
             test = 2;
             result = scene_v2();
+        } else if (result == 0) {
+            uint32_t fence = 0;
+            if (gfx_scene_submit_next(0, &fence) != CONS32_GFX_REFUSED || fence != 0) {
+                result = __LINE__;
+            }
         }
         if (result == 0 && gfx_close() != CONS32_DEVICE_OK) {
             result = __LINE__;

@@ -39,6 +39,12 @@ bool soccer_ui_generation(int32_t generation, int32_t points, int32_t difference
 bool soccer_ui_replay(const SoccerSelection *selection);
 void soccer_music_service(void);
 
+bool soccer_display_open(const uint32_t *colors, uint32_t count);
+bool soccer_display_reveal(void);
+bool soccer_display_wait(void);
+void soccer_display_close(void);
+bool soccer_display_text(int32_t x, int32_t y, const char *text, uint32_t length, uint32_t color);
+
 bool soccer_view_fill(int32_t x, int32_t y, uint32_t w, uint32_t h, uint32_t color);
 bool soccer_view_text(int32_t x, int32_t y, const char *label, uint32_t color);
 void soccer_view_digits(char *out, int32_t value);
@@ -50,9 +56,10 @@ bool soccer_replay(const SoccerSelection *selection);
 int32_t soccer_view_primitive_count(void);
 bool soccer_view_primitive(int32_t index);
 
+extern bool soccer_pitch_flips_hud;
 bool soccer_pitch_setup(void);
 bool soccer_pitch_show(void);
-bool soccer_pitch_draw(const SoccerMatch *match);
+bool soccer_pitch_draw(const SoccerMatch *match, bool hud);
 void soccer_music_open(void);
 void soccer_music_close(void);
 void soccer_music_toggle(void);

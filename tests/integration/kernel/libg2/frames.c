@@ -118,6 +118,28 @@ static int32_t pipeline_60hz(void)
     return 0;
 }
 
+/* A short frame followed by a long one. Waiting for the short frame must
+ * return while the long one is still rendering. */
+static int32_t prior_publication(void)
+{
+    Cons32G2Frame frame;
+    uint32_t a, b;
+
+    OK(part(1u, 16u, 16u, &a));
+    OK(g2_frame_wait(a, CONS32_G2_STARTED, FOREVER));
+    uint32_t started = *FRAME_STARTED;
+    OK(long_part(&b));
+    OK(g2_frame_wait(b, CONS32_G2_STARTED, FOREVER));
+    CHECK(*FRAME_PUBLISHED == started && *FRAME_COMMIT == b);
+    OK(g2_frame_status(&frame));
+    CHECK(frame.published == a && frame.started == b);
+    OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, 0));
+    OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, FOREVER));
+    CHECK(g2_frame_wait(b, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
+    OK(g2_frame_wait(b, CONS32_G2_PUBLISHED, FOREVER));
+    return 0;
+}
+
 /* status_words: the frame in flight as g2_frame_status reports it. */
 static int32_t status_words(void)
 {
@@ -256,6 +278,7 @@ static int32_t frames(void)
     OK(g2_open(CONS32_G2_1024, 0));
     CHECK(one_frame() == 0);
     CHECK(pipeline_60hz() == 0);
+    CHECK(prior_publication() == 0);
     CHECK(status_words() == 0);
     CHECK(wait_results() == 0);
     CHECK(slot_wait_busy() == 0);

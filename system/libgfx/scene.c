@@ -130,7 +130,9 @@ Cons32DeviceStatus gfx_scene_wait(uint32_t fence)
     do {
         status = gfx_scene_poll(fence);
         if (status == CONS32_DEVICE_PENDING && __builtin_rdctx(7) != 0) {
-            TaskYield();
+            /* A scene can only publish at vertical blank. Recheck ownership
+             * and the live fence after each wake, just as in the polling path. */
+            gfx_wait(CONS32_GFX_WAIT_FRAME);
         }
     } while (status == CONS32_DEVICE_PENDING);
     return status;

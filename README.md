@@ -60,7 +60,12 @@ The profile merge uses `xcrun llvm-profdata`; set `LLVM_PROFDATA` to select a ma
 `make test-emulator-performance` measures 120 warm vblanks each of a fixed Robo-Soccer duel and the
 1024 × 768 panel. It reports guest MHz and p99 host time per vblank. Run it on its own for comparable
 timings. Set `CONS32_EMULATOR_MIN_MHZ=16` to enforce the real-time throughput floor on a dedicated host.
-`CONS32_EMULATOR_GRAPHICS=v2` (or `make bench-emulator-v2`, which is not part of `make test`) creates the machines with the oracle sizes of [LIBGFX v3](spec/abi/libgfx-v3.md#residency-and-capacity) and counts `FRAME_PUBLISHED` as progress. Both workloads draw through LIBGFX, which has no V2 driver yet, so the run stops at its readiness check and says so; any other value is a usage error. The other bench tools stay V1.
+`CONS32_EMULATOR_GRAPHICS=v2` or `make bench-emulator-v2` runs the duel through LIBGFX's
+compatibility driver at the [oracle sizes](spec/abi/libgfx-v3.md#residency-and-capacity).
+It counts scene flips separately from total V2 publications and skips the V1-only panel.
+Use `make bench-bus-idle-v2` for the corresponding bus trace. The selector accepts only
+`v1` (the default) and `v2`. The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
+cover both machines and include the guest benchmarks.
 [Proposed reference host and desktop criteria](docs/adr/0025-emulator-realtime.md)
 
 The built-in boot demo halts at `uPC=009` after 9 clocks with `A2=3`. The Phase 1 demo assembles [dispatch.uasm](examples/dispatch.uasm), selects table entry `0x21`, calls and returns from a micro-subroutine and halts at `uPC=006` after 8 clocks with `A2=1`.

@@ -11,10 +11,11 @@
 
 Cons32DeviceStatus gfx2_record(const Gfx2Transfer *transfer)
 {
-    Cons32DeviceStatus status = gfx2_reserve(1, gfx2_charge(transfer), true);
+    uint32_t charge = gfx2_charge(transfer);
+    Cons32DeviceStatus status = gfx2_reserve(1, charge, true);
 
     if (status == CONS32_DEVICE_OK) {
-        gfx2_append(transfer);
+        gfx2_append(transfer, charge);
     }
     return status;
 }
@@ -31,7 +32,8 @@ Cons32DeviceStatus gfx2_record_on(Gfx2Transfer *t, const GfxSurface *source,
                                   const GfxSurface *destination, bool sleeps)
 {
     uint32_t format = t->op == GFX2_OP_EXPAND ? GFX2_FORMAT_1BPP : GFX2_FORMAT_8BPP;
-    Cons32DeviceStatus status = gfx2_reserve(1, gfx2_charge(t), sleeps);
+    uint32_t charge = gfx2_charge(t);
+    Cons32DeviceStatus status = gfx2_reserve(1, charge, sleeps);
 
     for (uint32_t attempt = 0; status == CONS32_DEVICE_OK; attempt++) {
         uint32_t from = operand_slot(source, format, t->source);
@@ -39,7 +41,7 @@ Cons32DeviceStatus gfx2_record_on(Gfx2Transfer *t, const GfxSurface *source,
         if ((source == NULL || from != 0) && to != 0) {
             t->source = from;
             t->destination = to;
-            gfx2_append(t);
+            gfx2_append(t, charge);
             return CONS32_DEVICE_OK;
         }
         if (attempt != 0) {
@@ -47,7 +49,7 @@ Cons32DeviceStatus gfx2_record_on(Gfx2Transfer *t, const GfxSurface *source,
         }
         status = gfx2_flush_full(sleeps);
         if (status == CONS32_DEVICE_OK) {
-            status = gfx2_reserve(1, gfx2_charge(t), sleeps);
+            status = gfx2_reserve(1, charge, sleeps);
         }
     }
     return status;

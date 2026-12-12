@@ -91,6 +91,7 @@ typedef struct {
     uint32_t commit_seq; /* COMMIT_SEQ after the session's last COMMIT */
     uint32_t seen_commit; /* the last FRAME_COMMIT value read, */
     uint32_t seen_frame; /* and FRAME_STARTED as read on seeing it change */
+    uint32_t retired_commit; /* last observed active set superseded by a later start */
     uint32_t scene_size; /* SCENE_SIZE for the frame descriptor, written with a scene commit */
     uint32_t part; /* the part of a commit whose window has not been seen to end, */
     bool settling; /* while there is one */
@@ -167,7 +168,7 @@ typedef struct {
  * flushing a full batch without a flip (ruling F8). Where it would wait and cannot (`sleeps` is
  * false, or interrupts are off) it returns CONS32_DEVICE_BUSY, as it does for more than an empty
  * batch holds, and CONS32_DEVICE_CONFLICT once the display is lost. gfx2_append adds one transfer
- * that a gfx2_reserve has made room for, and gfx2_record reserves one transfer and appends it.
+ * with its reserved charge. gfx2_record reserves one transfer and appends it.
  * gfx2_surface gives the slot, 3 to 15, of a surface for this batch, and 0 when
  * none is left: the caller flushes with gfx2_flush_full and asks again. gfx2_cost is an upper
  * bound of a transfer's edges, 1 + 32 + 8 x H + 2 x T, and 0 for an empty one; gfx2_charge adds
@@ -176,7 +177,7 @@ typedef struct {
  * sleeps: CONS32_DEVICE_BUSY asks for another step. */
 Cons32DeviceStatus gfx2_reserve(uint32_t transfers, uint32_t cost, bool sleeps);
 Cons32DeviceStatus gfx2_record(const Gfx2Transfer *transfer);
-void gfx2_append(const Gfx2Transfer *transfer);
+void gfx2_append(const Gfx2Transfer *transfer, uint32_t charge);
 uint32_t gfx2_surface(const GfxSurface *surface, uint32_t format);
 /* gfx2_record_on reserves one transfer and gives its operands their slots in the same batch,
  * then appends it: `source` and `destination` are the surfaces, or NULL for the slot the

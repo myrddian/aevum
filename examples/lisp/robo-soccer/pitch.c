@@ -1,18 +1,14 @@
 /* Copyright (c) 2026 Enzo Reyes.
  * Licensed under the GNU General Public License, version 3 or any later version.
- * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
- * See LICENSE for the terms governing use, modification, and redistribution.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "ui.h"
+#include "pitch.h"
 
 #include <cons32_gfx.h>
-#include "pitch-art.h"
 
-#define SCENE_X 56
-#define SCENE_Y 111
-#define SCENE_WIDTH 272u
-#define SCENE_HEIGHT 184u
+bool soccer_pitch_flips_hud;
 
 static bool load_pitch(void)
 {
@@ -40,19 +36,24 @@ static bool load_pitch(void)
 bool soccer_pitch_setup(void)
 {
     Cons32GfxBackground pitch = {0}, disabled = {0};
+#ifndef SOCCER_LEGACY
+    Cons32GfxCaps caps;
+    if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
+        return false;
+    }
+    soccer_pitch_flips_hud = caps.driver == CONS32_GFX_DRIVER_V2;
+#endif
     pitch.control = 23;
     return gfx_scene_size(SCENE_WIDTH, SCENE_HEIGHT, 0) == CONS32_DEVICE_OK &&
-           gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK &&
-           load_pitch() && gfx_scene_background(0, &pitch) == CONS32_DEVICE_OK &&
-           gfx_scene_background(1, &disabled) == CONS32_DEVICE_OK &&
-           soccer_pitch_show();
+           gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK && load_pitch() &&
+           gfx_scene_background(0, &pitch) == CONS32_DEVICE_OK &&
+           gfx_scene_background(1, &disabled) == CONS32_DEVICE_OK && soccer_pitch_show();
 }
 
 bool soccer_pitch_show(void)
 {
     Cons32GfxComposition composition = {
-        1, SCENE_X, SCENE_Y, {SCENE_X, SCENE_Y, SCENE_WIDTH, SCENE_HEIGHT}, SOCCER_VIEW_PITCH_KEY
-    };
+        1, SCENE_X, SCENE_Y, {SCENE_X, SCENE_Y, SCENE_WIDTH, SCENE_HEIGHT}, SOCCER_VIEW_PITCH_KEY};
     return gfx_scene_compose(&composition) == CONS32_DEVICE_OK &&
            gfx_fill(SCENE_X, SCENE_Y, SCENE_WIDTH, SCENE_HEIGHT, SOCCER_VIEW_PITCH_KEY) ==
                CONS32_DEVICE_OK;
@@ -72,25 +73,17 @@ static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t 
     return gfx_scene_sprite(slot, &item) == CONS32_DEVICE_OK;
 }
 
-static int32_t to_px(int32_t coordinate)
-{
-    return coordinate * 3 / (25 * SOCCER_UNIT);
-}
-
-static bool robot(const SoccerRobot *robot, uint32_t slot, uint32_t art)
-{
-    int32_t x = 136 + to_px(robot->position.x), y = 92 + to_px(robot->position.y);
-    return sprite(slot, x + robot->heading.x / 16, y + robot->heading.y / 16, SOCCER_ART_NOSE, 1) &&
-           sprite(2 + slot, x, y, art, 4);
-}
-
-bool soccer_pitch_draw(const SoccerMatch *match)
+bool soccer_pitch_draw(const SoccerMatch *match, bool hud)
 {
     uint32_t fence;
-    return sprite(0, 136 + to_px(match->ball.x), 92 + to_px(match->ball.y), SOCCER_ART_BALL, 2) &&
-           robot(&match->robot[0], 1, SOCCER_ART_MINT) &&
-           robot(&match->robot[1], 2, SOCCER_ART_CORAL) &&
-           gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
+    if (!stage_players(match)) {
+        return false;
+    }
+    if (soccer_pitch_flips_hud) {
+        return gfx_scene_submit_next(hud ? CONS32_GFX_FLIP : 0, &fence) == CONS32_DEVICE_OK &&
+               gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 1000) == CONS32_DEVICE_OK;
+    }
+    return gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
            gfx_scene_wait(fence) == CONS32_DEVICE_OK;
 }
 

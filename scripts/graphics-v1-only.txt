@@ -20,7 +20,7 @@ examples/lisp/maze-3d.lsp
 examples/lisp/maze-cute.lsp
 examples/lisp/robo-maze/display.c
 examples/lisp/robo-maze/title-art.c
-examples/lisp/robo-soccer/view.c
+examples/lisp/robo-soccer/display.c
 examples/railball/main.c
 system/graphics/copblit.c
 system/lisp/device/dispatch.c

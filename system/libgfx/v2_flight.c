@@ -42,10 +42,13 @@ bool gfx2_flight_names(uint32_t base, uint32_t *stamp)
 
     for (uint32_t flight = 0; flight < 2u; flight++) {
         const Flight *f = &flights[flight];
-        for (uint32_t i = 0; i < f->count && !gfx2_published(f->stamp); i++) {
+        for (uint32_t i = 0; i < f->count; i++) {
             if (f->bases[i] == base) {
-                *stamp = f->stamp;
-                named = true;
+                if (!gfx2_published(f->stamp)) {
+                    *stamp = f->stamp;
+                    named = true;
+                }
+                break;
             }
         }
     }

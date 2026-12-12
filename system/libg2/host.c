@@ -44,18 +44,16 @@ void gfx_wait(uint32_t wait)
     TaskYield();
 }
 
-/* g2_frame_wait's wait for a publication without a timeout. It reads FRAME_PUBLISHED first and then the frame
- * state: with a frame in flight it sleeps in GraphicsWait until a publication or an epoch change,
- * so a long frame wakes its waiter once, else a vertical blank (kernel v9 §GraphicsWait, the
- * caller's order). */
-void g2_wait_publication(void)
+/* The caller sampled FRAME_PUBLISHED before polling. With a frame in flight
+ * use the kernel's atomic compare and sleep. With only a pending commit,
+ * wait for the next blank unless the poll raced a publication. */
+void g2_wait_publication(uint32_t published)
 {
-    uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
     uint32_t state = CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS);
 
     if (state == CONS32_GFX2_FRAME_RUNNING || state == CONS32_GFX2_FRAME_COMPLETE) {
         g2_state.graphics_wait(published);
-    } else {
+    } else if (published == *CONS32_GFX2_FRAME_PUBLISHED) {
         WaitFrame();
     }
 }

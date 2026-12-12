@@ -75,8 +75,9 @@ Cons32DeviceStatus gfx2_raster_copy(int32_t x, int32_t y, const uint8_t *source,
                          CONS32_PACK_XY(x, y), CONS32_PACK_XY(width, height), 0,
                          CONS32_GFX_REPLACE, 0};
 
+    uint32_t charge = gfx2_charge(&copy);
     for (uint32_t attempt = 0; attempt < ATTEMPTS && copy.source == 0; attempt++) {
-        Cons32DeviceStatus status = gfx2_reserve(1, gfx2_charge(&copy), true);
+        Cons32DeviceStatus status = gfx2_reserve(1, charge, true);
         if (status != CONS32_DEVICE_OK) {
             return status;
         }
@@ -96,7 +97,7 @@ Cons32DeviceStatus gfx2_raster_copy(int32_t x, int32_t y, const uint8_t *source,
     }
     Cons32DeviceStatus status = rows_upload(staged.base, source, stride, width, height, &l);
     if (status == CONS32_DEVICE_OK) {
-        gfx2_append(&copy);
+        gfx2_append(&copy, charge);
     }
     return status;
 }
