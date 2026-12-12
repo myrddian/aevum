@@ -8,7 +8,7 @@
 
 #include <cons32_gfx.h>
 
-const bool soccer_pitch_flips_hud = false;
+bool soccer_pitch_flips_hud;
 
 static bool load_pitch(void)
 {
@@ -36,6 +36,13 @@ static bool load_pitch(void)
 bool soccer_pitch_setup(void)
 {
     Cons32GfxBackground pitch = {0}, disabled = {0};
+#ifndef SOCCER_LEGACY
+    Cons32GfxCaps caps;
+    if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
+        return false;
+    }
+    soccer_pitch_flips_hud = caps.driver == CONS32_GFX_DRIVER_V2;
+#endif
     pitch.control = 23;
     return gfx_scene_size(SCENE_WIDTH, SCENE_HEIGHT, 0) == CONS32_DEVICE_OK &&
            gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK && load_pitch() &&
@@ -66,10 +73,17 @@ static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t 
     return gfx_scene_sprite(slot, &item) == CONS32_DEVICE_OK;
 }
 
-bool soccer_pitch_draw(const SoccerMatch *match)
+bool soccer_pitch_draw(const SoccerMatch *match, bool hud)
 {
     uint32_t fence;
-    return stage_players(match) && gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
+    if (!stage_players(match)) {
+        return false;
+    }
+    if (soccer_pitch_flips_hud) {
+        return gfx_scene_submit_next(hud ? CONS32_GFX_FLIP : 0, &fence) == CONS32_DEVICE_OK &&
+               gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 1000) == CONS32_DEVICE_OK;
+    }
+    return gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
            gfx_scene_wait(fence) == CONS32_DEVICE_OK;
 }
 

@@ -11,10 +11,16 @@
 
 enum { SPR_BALL = RUNNERS, SPR_CURSOR, SPR_TRAIL };
 static int camera_x, camera_y;
+static uint32_t wait_event;
 
 bool arena_open(void)
 {
     const Cons32GfxComposition view = {3, 0, VIEW_Y, {0, VIEW_Y, VIEW_W * 2, VIEW_H * 2}, SCENE_KEY};
+    Cons32GfxCaps caps;
+    if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
+        return false;
+    }
+    wait_event = caps.driver == CONS32_GFX_DRIVER_V2 ? CONS32_GFX_FRAME_PUBLISHED : 0;
 
     return scoreboard_open() && arena_load_tiles() &&
            gfx_scene_size(VIEW_W, VIEW_H, 0) == CONS32_DEVICE_OK &&
@@ -173,7 +179,20 @@ bool arena_draw(const Match *match, bool muted)
     uint32_t fence;
     bool flip;
     if (!scoreboard_draw(match, muted, &flip) || !draw_rink(match) || !draw_runners(match) ||
-        !draw_ball(&match->ball, match->tick) || gfx_scene_submit(&fence) != CONS32_DEVICE_OK) {
+        !draw_ball(&match->ball, match->tick)) {
+        return false;
+    }
+    if (wait_event != 0) {
+        /* Publish the first scoreboard before reveal. During play, prepare
+         * the next tick while this frame renders. */
+        if (gfx_scene_submit_next(flip ? CONS32_GFX_FLIP : 0, &fence) != CONS32_DEVICE_OK ||
+            gfx_frame_wait(fence, wait_event, 1000) != CONS32_DEVICE_OK) {
+            return false;
+        }
+        wait_event = CONS32_GFX_FRAME_STARTED;
+        return true;
+    }
+    if (gfx_scene_submit(&fence) != CONS32_DEVICE_OK) {
         return false;
     }
     /* The raster flip and the ready scene can publish on the same vblank. */

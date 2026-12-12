@@ -167,8 +167,9 @@ static Cons32DeviceStatus wait_display(uint32_t selection, uint32_t before, uint
     Cons32DeviceStatus status;
     do {
         status = gfx_copper_poll_display(selection, before, result);
-        if (status == CONS32_DEVICE_PENDING && __builtin_rdctx(7) != 0) {
-            TaskYield();
+        if (status == CONS32_DEVICE_PENDING && __builtin_rdctx(7) != 0 &&
+            *CONS32_VIDEO_FRAME == before) {
+            gfx_wait(CONS32_GFX_WAIT_FRAME);
         }
     } while (status == CONS32_DEVICE_PENDING);
     return status;

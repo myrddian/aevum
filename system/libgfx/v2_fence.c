@@ -21,6 +21,10 @@ static void observe(void)
     uint32_t latched = *CONS32_GFX2_FRAME_COMMIT;
 
     if (latched != gfx2_state.seen_commit) {
+        /* Publication precedes activation on the same blank. Remember the
+         * actual earlier set. A stamp below latched may have merged into
+         * the new set, so latched - 1 would retire it too early. */
+        gfx2_state.retired_commit = gfx2_state.seen_commit;
         gfx2_state.seen_commit = latched;
         gfx2_state.seen_frame = *CONS32_GFX2_FRAME_STARTED;
     }
@@ -42,13 +46,22 @@ bool gfx2_started(uint32_t stamp)
     return GFX2_REACHED(gfx2_state.seen_commit, stamp);
 }
 
-/* A frame older than the last one seen to start was published before that one could start. */
+/* Map the publication counter back to a commit. If the active frame
+ * has yet to publish, every stamp of the previous set has still retired. */
+static uint32_t published_through(void)
+{
+    return GFX2_REACHED(*CONS32_GFX2_FRAME_PUBLISHED, gfx2_state.seen_frame)
+               ? gfx2_state.seen_commit
+               : gfx2_state.retired_commit;
+}
+
 bool gfx2_published(uint32_t stamp)
 {
     if (before_session(stamp)) {
         return true;
     }
-    return gfx2_started(stamp) && GFX2_REACHED(*CONS32_GFX2_FRAME_PUBLISHED, gfx2_state.seen_frame);
+    observe();
+    return GFX2_REACHED(published_through(), stamp);
 }
 
 /* Whether the event has happened, or the commit that carried the stamp was discarded: by a
@@ -62,7 +75,8 @@ static Cons32DeviceStatus poll(uint32_t stamp, uint32_t event)
         bool live = commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING;
         return live ? CONS32_DEVICE_PENDING : CONS32_DEVICE_CONFLICT;
     }
-    if (event == CONS32_GFX_FRAME_STARTED || gfx2_published(stamp)) {
+    if (event == CONS32_GFX_FRAME_STARTED || before_session(stamp) ||
+        GFX2_REACHED(published_through(), stamp)) {
         return CONS32_DEVICE_OK;
     }
     return CONS32_DEVICE_PENDING;
@@ -114,11 +128,13 @@ void gfx2_fences_note(void)
 {
     uint32_t stamps[2] = {gfx2_state.prior, gfx2_state.issued};
 
+    observe();
+    uint32_t published = published_through();
     for (uint32_t i = 0; i < 2u; i++) {
-        if (gfx2_started(stamps[i])) {
+        if (GFX2_REACHED(gfx2_state.seen_commit, stamps[i])) {
             gfx2_state.started = stamps[i];
         }
-        if (gfx2_published(stamps[i])) {
+        if (GFX2_REACHED(published, stamps[i])) {
             gfx2_state.published = stamps[i];
         }
     }

@@ -418,6 +418,22 @@ drivers unless it says otherwise, so a program may use them without testing the 
 | `gfx_flush(uint32_t flags, uint32_t *fence)` | Starts a frame for the batch and returns its fence without waiting for publication. `CONS32_GFX_FLIP` (1) presents the raster |
 | `gfx_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms)` | Waits for `CONS32_GFX_FRAME_STARTED` (1) or `CONS32_GFX_FRAME_PUBLISHED` (2) of a fence |
 | `gfx_frame_status(Cons32GfxFrame *out)` | Reports the frame and the last scene |
+| `gfx_scene_submit_next(uint32_t flags, uint32_t *fence)` | Queues a scene after the previous commit starts. V2 buffered owner only |
+
+**`gfx_scene_submit_next`** ([ADR 0039](../../docs/adr/0039-v2-scene-submission.md)).
+Use 0 for the scene alone or `CONS32_GFX_FLIP` to flip the buffered raster at
+the same publication, even with no new raster drawing. Other flags and a null
+or invalid fence pointer return INVALID. V1, direct, pane and leased scene
+sessions return REFUSED. The usual ownership and session checks apply.
+
+The admission test requires STARTED instead of the publication required by
+`gfx_scene_submit`. A pending commit still returns BUSY. The rules for a full
+batch, extra load frames, scene capacity and the sprite budget in item 9 apply.
+The requested raster flip belongs to the final scene frame. On success only
+the new scene fence remains live for `gfx_scene_poll` and `gfx_scene_wait`.
+Use `gfx_frame_wait` for earlier frame fences, STARTED to reuse the working
+set and PUBLISHED before relying on a visible result. A failed submit leaves
+the fence output untouched.
 
 **`Cons32GfxCaps`** is eight words: the driver (`CONS32_GFX_DRIVER_V1` = 1 or
 `CONS32_GFX_DRIVER_V2` = 2), TRAM_INPUT_SIZE, TRAM_MAP_SIZE, TRAM_OUTPUT_SIZE, VRAM_SIZE, the

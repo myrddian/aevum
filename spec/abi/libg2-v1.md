@@ -201,6 +201,10 @@ v3's: 0, 1 to `0x7fffffff` milliseconds, or `0xffffffff`.
 
 - *Started* means the commit was latched. The next `g2_submit` will not wait.
 - *Published* means the picture is on screen. Source 10 rises in that tick.
+  A later start on the same blank leaves the earlier fence satisfied.
+  For an infinite publication wait, sample FRAME_PUBLISHED before polling
+  the fence and pass that count to GraphicsWait. This covers a publication
+  that races the poll and starts the next frame before the task sleeps.
 - With interrupts off a wait that would have to sleep returns BUSY, as every call does; a poll
   (timeout 0) still returns PENDING. A fence is valid from the session's bind frame to the last
   commit it issued; an event other than 1 or 2 is INVALID.

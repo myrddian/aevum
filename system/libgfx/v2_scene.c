@@ -63,9 +63,9 @@ static Cons32DeviceStatus batch_ready(void)
     return status == CONS32_DEVICE_OK ? CONS32_DEVICE_BUSY : status;
 }
 
-/* The scene part is the session's to write once nothing of its own is pending or in flight
- * (item 9 of "What callers observe"). Its gate is disarmed here, so that a part left half
- * written is never carried by a later commit. */
+/* The working set is reusable at STARTED. Legacy scene submission additionally
+ * requires publication (item 9 of "What callers observe"). Disarm the gate so
+ * that a part left half written is never carried by a later commit. */
 static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
 {
     Cons32DeviceStatus status = gfx2_wait(gfx2_state.issued, event, timeout);
@@ -93,18 +93,17 @@ static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
  * session's drawing flips the raster, as at any flush. The batch is closed either way, so the
  * next drawing waits for this frame to start before it takes slots that the scene part names.
  * A step commits without the wait for the copy window, which its later steps see through. */
-static Cons32DeviceStatus commit(uint32_t scene_flip, bool step, uint32_t *stamp)
+static Cons32DeviceStatus commit(uint32_t flips, bool step, uint32_t *stamp)
 {
-    if (gfx2_batch_count() == 0) {
-        Cons32DeviceStatus status =
-            step ? gfx2_commit_start(GFX2_PART_SCENE, scene_flip != 0, stamp)
-                 : gfx2_commit(GFX2_PART_SCENE, scene_flip != 0, stamp);
+    if (gfx2_batch_count() == 0 && !(flips & FLIP_RASTER)) {
+        Cons32DeviceStatus status = step ? gfx2_commit_start(GFX2_PART_SCENE, flips != 0, stamp)
+                                         : gfx2_commit(GFX2_PART_SCENE, flips != 0, stamp);
         if (status != CONS32_DEVICE_BUSY) {
             gfx2_batch_close();
         }
         return status;
     }
-    return gfx2_batch_commit(GFX2_PART_BOTH, (gfx_state.route == 0 ? FLIP_RASTER : 0u) | scene_flip,
+    return gfx2_batch_commit(GFX2_PART_BOTH, (gfx_state.route == 0 ? FLIP_RASTER : 0u) | flips,
                              step, stamp);
 }
 
@@ -176,10 +175,19 @@ static uint32_t budget_drawn, budget_dropped, budget_samples;
  * scene, lists what it samples, applies the sprite budget and plans. A plan with more loads
  * than a part has transfers, or with no transfers left beside the staged map entries, first
  * commits a frame that only loads or places, and the next turn plans what is left. */
-static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *result)
+static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *result,
+                                  uint32_t event, uint32_t flags)
 {
     for (;;) {
-        Cons32DeviceStatus status = admit(CONS32_GFX_FRAME_PUBLISHED, 0);
+        /* A requested raster flip needs an owner part even without drawing.
+         * A load-only frame can close that part, so take it on each pass. */
+        Cons32DeviceStatus status = CONS32_DEVICE_OK;
+        if (flags & CONS32_GFX_FLIP) {
+            status = gfx2_reserve(0, 0, false);
+        }
+        if (status == CONS32_DEVICE_OK) {
+            status = admit(event, 0);
+        }
         if (status != CONS32_DEVICE_OK) {
             return status;
         }
@@ -203,7 +211,7 @@ static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *re
 
 /* A resident plan's loads are in TRAM once its frame is committed. A streamed frame's bands
  * write over TRAM, so after it only what the frame itself left in place is resident. */
-Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
+static Cons32DeviceStatus submit(uint32_t event, uint32_t flags, uint32_t *fence)
 {
     Gfx2Plan plan;
     uint32_t result, stamp;
@@ -211,7 +219,7 @@ Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
     Cons32DeviceStatus status = gfx2_scene_record(&scene);
 
     if (status == CONS32_DEVICE_OK) {
-        status = planned(scene, &plan, &result);
+        status = planned(scene, &plan, &result, event, flags);
     }
     if (status != CONS32_DEVICE_OK) {
         return status;
@@ -219,7 +227,7 @@ Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
     bool streamed = result == GFX2_PLAN_STREAMED;
     if (gfx2_scene_build(scene, &painter, &plan)) {
         gfx2_state.scene_size = scene->size;
-        status = commit(FLIP_SCENE, false, &stamp);
+        status = commit(FLIP_SCENE | flags, false, &stamp);
     } else {
         status = CONS32_DEVICE_NO_SPACE;
     }
@@ -241,6 +249,26 @@ Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
     scenes.live = true;
     *fence = stamp;
     return CONS32_DEVICE_OK;
+}
+
+Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
+{
+    return submit(CONS32_GFX_FRAME_PUBLISHED, 0, fence);
+}
+
+Cons32DeviceStatus gfx_scene_submit_next(uint32_t flags, uint32_t *fence)
+{
+    if (flags > CONS32_GFX_FLIP || !gfx_word_pointer(fence)) {
+        return CONS32_DEVICE_INVALID;
+    }
+    Cons32DeviceStatus status = gfx_scene_idle();
+    if (status != CONS32_DEVICE_OK) {
+        return status;
+    }
+    if (!GFX_V2() || gfx_state.scene || gfx_state.route == 0) {
+        return CONS32_GFX_REFUSED;
+    }
+    return submit(CONS32_GFX_FRAME_STARTED, flags, fence);
 }
 
 /* Only the last submitted scene's fence is live, as under V1. */

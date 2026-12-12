@@ -102,6 +102,8 @@ static int32_t merge_before_start(void)
     CHECK(owner == seq + 1u && scene == seq + 2u);
     CHECK(SLOT(255)[0] == 1u && SLOT(255)[1] == seq + 1u && SLOT(255)[3] == seq + 2u);
     CHECK(!gfx2_started(owner) && !gfx2_started(scene));
+    OK(core_started(scene));
+    CHECK(gfx2_started(owner) && !gfx2_published(owner) && !gfx2_published(scene));
     OK(gfx2_wait(scene, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
     CHECK(*FRAME_STARTED == started + 1u && *FRAME_COMMIT == seq + 2u);
     CHECK(gfx2_published(owner));

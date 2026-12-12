@@ -243,8 +243,9 @@ static bool play(Replay *r)
         if (r->screen == MATCH_SCREEN) {
             int32_t clock = r->match.tick / SOCCER_TICKS;
             advance(r, now, age > 80u ? 80u : age);
-            if (r->hud_dirty || clock != r->match.tick / SOCCER_TICKS) {
-                /* LIBG2 presents the whole HUD with the pitch. Both pages have the layout,
+            bool hud = r->hud_dirty || clock != r->match.tick / SOCCER_TICKS;
+            if (hud) {
+                /* V2 presents the whole HUD with the pitch. Both pages have the layout,
                  * and each HUD update replaces the complete clock, score and action boxes. */
                 if (!match_hud(r) ||
                     (!soccer_pitch_flips_hud && (!soccer_view_present() || !match_hud(r)))) {
@@ -252,7 +253,7 @@ static bool play(Replay *r)
                 }
                 r->hud_dirty = false;
             }
-            if (!soccer_pitch_draw(&r->match)) {
+            if (!soccer_pitch_draw(&r->match, hud)) {
                 return false;
             }
         } else if (!soccer_display_wait()) {

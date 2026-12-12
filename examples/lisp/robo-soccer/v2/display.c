@@ -29,7 +29,7 @@
 
 static uint32_t commands[TRANSFERS + 1];
 static uint32_t pending;
-const bool soccer_pitch_flips_hud = true;
+bool soccer_pitch_flips_hud = true;
 
 /* Raster changes precede the pitch. The display code paints a second copy
  * on the other page after a flip. Carry that work into the next commit.
@@ -200,10 +200,10 @@ static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t 
     return OK(g2_raw_slot(SPRITES + slot, player));
 }
 
-bool soccer_pitch_draw(const SoccerMatch *match)
+bool soccer_pitch_draw(const SoccerMatch *match, bool hud)
 {
     uint32_t flags = CONS32_G2_RAW_FLIP_SCENE;
-    if (pending != 0) {
+    if (hud || pending != 0) {
         flags |= CONS32_G2_RAW_FLIP_RASTER;
     }
     return stage_players(match) && flush(flags);

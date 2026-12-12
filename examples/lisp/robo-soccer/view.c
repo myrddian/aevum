@@ -132,7 +132,7 @@ bool soccer_ui_service(const SoccerMatch *match)
         soccer_music_service();
         if (match != NULL && (int32_t)(now - ui.preview_at) >= 0) {
             ui.preview_at = now + 150u;
-            if (!soccer_pitch_draw(match)) {
+            if (!soccer_pitch_draw(match, false)) {
                 ui.quit = true;
                 return false;
             }

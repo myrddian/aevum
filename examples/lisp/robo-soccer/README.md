@@ -69,10 +69,21 @@ Lisp omits the generic `DEVICE-CALL` bindings, which depend on LIBGFX.
 Use `run robolisp` on the same disk for those bindings and the compatibility
 renderer.
 
-Run `PATH="/usr/bin:$PATH" make bench-duel-v2` to measure the compatibility
-renderer, then native V2 waiting for publication, then native V2 waiting for
-start. Run `PATH="/usr/bin:$PATH" make compare-duel-v2` separately to compare
-the V1 and native V2 images at kickoff and every tick through full time.
+On V2, ROBOLISP uses `gfx_scene_submit_next` to queue a scene after the
+previous one starts. It flips the scoreboard and pitch together. On V1
+it continues to use `gfx_scene_submit` and wait for publication.
+
+Run `PATH="/usr/bin:$PATH" make bench-duel-v2` to measure four V2 paths in order.
+
+| Disk suffix | Library | Wait |
+| --- | --- | --- |
+| `-legacy` | LIBGFX with the original scene call | Publication |
+| No suffix | LIBGFX with the next-scene call | Start |
+| `-serial` | Native LIBG2 control | Publication |
+| `-v2` | Native LIBG2 | Start |
+
+Run `PATH="/usr/bin:$PATH" make compare-duel-v2` separately to compare both
+pipelined V2 renderers with V1 at kickoff and every tick through full time.
 
 ## Simulation and evolution
 

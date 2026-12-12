@@ -3338,6 +3338,95 @@ iteration. Once each machine settles, `cons32-gfxdiff` compares the composed
 RGB images. V1 and native V2 matched at all 601 checkpoints from kickoff
 through both five-second halves. The timed builds use the normal game clock.
 
+## V2 fence tracking, scene submission and batch overhead
+
+Measured 13 December 2026 on `codex/graphics-v2-benchmarks`, baseline
+`e5713a4b` plus the [scene submission change](../adr/0039-v2-scene-submission.md)
+(fence source blob `f44e80bb`, scene source blob `b2c5e3f1`). Apple M5 Max,
+macOS 26.6.2 arm64, default PGO build, 16 MHz guest with 60 Hz refresh.
+V2 uses 512/64/32 KiB input/map/output TRAM and 16 MiB VRAM. All rates use
+guest time. Bus idle includes prefetch slots and empty edges.
+
+### Two consecutive frames
+
+The guest submitted a small fill A, waited for STARTED, submitted a full
+1024 × 768 fill B and waited for its start. At blank 2, FRAME_PUBLISHED
+already equalled A's start count. The shared code compared against B's
+start count instead. Both libraries reported A pending until blank 6.
+
+| Guest observation | Before | After |
+| --- | ---: | ---: |
+| LIBGFX flush, wait for A returns at blank | 6 | 2 |
+| LIBG2 draw list and raw list, same wait | 6 | 2 |
+| Wait for B returns at blank | 6 | 6 |
+| Free an asset used only by A at B's start, ONCE or REPEAT | BUSY | OK |
+| Free B's asset at B's start | BUSY | BUSY |
+
+The fix remembers which active set the new one replaced. Two commits can
+merge before starting, so comparing commit numbers alone could release
+both sets too early. The integration probes cover both sequences. The
+kernel's publication interrupt and the hardware counters were correct.
+
+### Scene cadence · `test-emulator-performance` and `bench-duel-v2`
+
+The seeded duel uses the same 360 warmup and 120 measured blanks as above.
+The legacy V2 control still calls `gfx_scene_wait`. Sleeping until vertical
+blank freed bus time while preserving that call's publication semantics.
+An intermediate experiment waiting for STARTED and accepting a new scene
+then, with separate scoreboard updates, gave 110 scene swaps. The combined
+raster and scene flip recovered the remaining ten.
+
+| Path | Scenes / 120 blanks | Scenes/s | Bus idle |
+| --- | ---: | ---: | ---: |
+| V1 LIBGFX | 115 | 57.5 | 85.68% |
+| V2 LIBGFX legacy, before fixes | 56 | 28 | 20.20% |
+| V2 LIBGFX legacy, sleeping | 56 | 28 | 84.74% |
+| V2 LIBGFX `gfx_scene_submit_next` | 120 | 60 | 77.30% |
+| V2 LIBG2 serial | 60 | 30 | 89.20% |
+| V2 LIBG2 pipelined | 120 | 60 | 85.26% |
+
+`compare-duel-v2` matched V1 at all 601 RGB checkpoints for each pipelined
+renderer. The full ROBOLISP and ROBO2 trainers also each produced 120 scene
+changes in 120 refreshes after the third generation.
+
+Railball had the same dependency. In MCP, launch `run railball` from the
+V2 shell, advance 48 million guest edges, tap Enter and allow a further
+16 million edges. Sampling the scene front index for the next 120 blanks
+gave 60 changes before opting in and 120 after. Starting the sample three
+seconds later covered active play and gave 120 again. FRAME_COST ranged
+from 30,757 to 102,618 edges during that sample, with zero commit or upload
+refusals. The opening frame waits for publication before reveal.
+
+### Recording cost · `bench-libgfx`
+
+Same mixed frame and shortest-of-five method as above. The V2 control
+includes the sleeping wait and corrected fences. The final build reuses
+the transfer cost computed when reserving the batch and samples both
+outstanding fences together.
+
+| Guest edges | V1 | V2 control | V2 final |
+| --- | ---: | ---: | ---: |
+| Queue submit, eight copies | 960 | 45,137 | 41,969 |
+| Start through submit | 131,147 | 162,427 | 157,148 |
+| Start through present | 531,674 | 530,801 | 531,484 |
+| Device work | 39,168 | 37,513 | 37,513 |
+
+The CPU reaches present 5,279 edges earlier. Both V2 builds cross two
+blanks. The wait absorbs the saving.
+
+### Remaining costs
+
+| Measurement on V2 | Result | Where time goes |
+| --- | ---: | --- |
+| `bench-gui-v2`, 320 × 240 pixel pane | 275,106 edges/copy | Uploading to staging and recording the copy already exceed one refresh before present |
+| `bench-upload-v2`, 1 MiB unlocked | 4,581,291 aligned, 14,572,052 offset by one byte | Packing the unaligned source costs about 3.2× overall |
+| `bench-gfx-text-v2`, 128 glyphs | 23,846 unchanged, 160,130 with one edit | One changed glyph triggers 16 row uploads totalling 2,048 bytes to the current atlas copy |
+
+The unchanged and edited strings both cost 25,061 device edges. Profiling
+the atlas update and packed uploads is more promising than changing the
+pixel program for these cases. The model still omits CPU/VRAM pool
+contention and SDRAM bursts, so hardware may have less headroom.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

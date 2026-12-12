@@ -48,6 +48,25 @@ static int32_t timeout(void)
     return 0;
 }
 
+/* Publishing A and starting B on one blank must leave only B pending. */
+static int32_t consecutive(void)
+{
+    Cons32GfxFrame frame;
+    uint32_t a, b;
+
+    OK(gfx_flush(CONS32_GFX_FLIP, &a));
+    OK(gfx_frame_wait(a, CONS32_GFX_FRAME_STARTED, FOREVER));
+    uint32_t started = *FRAME_STARTED;
+    OK(gfx_flush(CONS32_GFX_FLIP, &b));
+    OK(gfx_frame_wait(b, CONS32_GFX_FRAME_STARTED, FOREVER));
+    CHECK(*FRAME_PUBLISHED == started && *FRAME_COMMIT == b);
+    OK(gfx_frame_wait(a, CONS32_GFX_FRAME_PUBLISHED, 0));
+    CHECK(gfx_frame_wait(b, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
+    OK(gfx_frame_status(&frame));
+    CHECK(frame.published == a && frame.started == b);
+    return gfx_frame_wait(b, CONS32_GFX_FRAME_PUBLISHED, FOREVER);
+}
+
 /* GRAPHICS_RELEASE before the start discards the commit: the fence can no longer happen. */
 static int32_t released(void)
 {
@@ -86,6 +105,9 @@ int32_t core_frame_calls(void)
     CHECK((*GFX_STATUS & 3u) == 0);
 
     int32_t result = arguments(fence);
+    if (result == 0) {
+        result = consecutive();
+    }
     if (result == 0) {
         result = timeout();
     }

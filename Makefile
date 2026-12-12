@@ -569,7 +569,8 @@ LIBGFX_NAMES = gfx_open gfx_close gfx_present gfx_reveal gfx_wait_frame gfx_clip
                gfx_queue_add \
                gfx_queue_submit gfx_region_set gfx_tile_upload_prepare gfx_display_capture \
                gfx_display_prepare gfx_prepared_start gfx_prepared_status gfx_prepared_wait \
-               gfx_prepared_close gfx_raster_copy gfx_caps gfx_flush gfx_frame_wait gfx_frame_status
+               gfx_prepared_close gfx_raster_copy gfx_caps gfx_flush gfx_frame_wait gfx_frame_status \
+               gfx_scene_submit_next
 
 # The command that compiles each LIBGFX object, shared with the determinism check below.
 LIBGFX_CC = build/cons32cc --isa=6 -I kernel/include -I system/include
@@ -2143,13 +2144,19 @@ build/bench-soccer/published.c: Makefile | build
 	printf '#define SOCCER_WAIT_EVENT CONS32_G2_PUBLISHED\n#include "v2/display.c"\n' > $@
 
 DUEL = build/bench-soccer
-DUEL_PLAY = $(DUEL)/DUEL $(DUEL)/DUEL2 $(DUEL)/SERIAL
+$(DUEL)/legacy.c: Makefile | build
+	mkdir -p $(@D)
+	printf '#define SOCCER_LEGACY\n#include "pitch.c"\n' > $@
+
+DUEL_PLAY = $(DUEL)/DUEL $(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/LEGACY
 DUEL_CHECK = $(DUEL)/check1 $(DUEL)/check2
 $(DUEL_PLAY): loop_source = $(ROBO_SOCCER_DIR)/replay.c
 $(DUEL_CHECK): loop_source = tests/benchmarks/duel-clock.c
 $(DUEL_CHECK): tests/benchmarks/duel-clock.c tests/integration/kernel/libgfx/checkpoint.h
 $(DUEL)/DUEL $(DUEL)/check1: renderer = $(ROBO_SOCCER_GFX)
 $(DUEL)/DUEL $(DUEL)/check1: $(ROBO_SOCCER_GFX) build/libgfx.o
+$(DUEL)/LEGACY: renderer = $(ROBO_SOCCER_DIR)/display.c $(DUEL)/legacy.c
+$(DUEL)/LEGACY: $(DUEL)/legacy.c $(ROBO_SOCCER_GFX) build/libgfx.o
 $(DUEL)/DUEL2 $(DUEL)/check2: renderer = $(ROBO_SOCCER_G2)
 $(DUEL)/SERIAL: renderer = $(DUEL)/published.c
 $(DUEL)/SERIAL: $(DUEL)/published.c
@@ -2165,7 +2172,9 @@ $(DUEL_PLAY) $(DUEL_CHECK): tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE)
 build/bench-soccer.img: $(DUEL)/DUEL
 build/bench-soccer-v2.img: $(DUEL)/DUEL2
 build/bench-soccer-serial.img: $(DUEL)/SERIAL
-build/bench-soccer.img build/bench-soccer-v2.img build/bench-soccer-serial.img: build/system.img build/cons32-disk
+build/bench-soccer-legacy.img: $(DUEL)/LEGACY
+DUEL_DISKS = build/bench-soccer-legacy.img build/bench-soccer.img build/bench-soccer-serial.img build/bench-soccer-v2.img
+$(DUEL_DISKS): build/system.img build/cons32-disk
 	cp build/system.img $@.tmp
 	build/cons32-disk $@.tmp put $(filter $(DUEL)/%,$^) /DEMO/DUEL
 	printf 'SESSION=/DEMO/DUEL\n' > $@.cfg
@@ -2173,15 +2182,14 @@ build/bench-soccer.img build/bench-soccer-v2.img build/bench-soccer-serial.img: 
 	mv $@.tmp $@
 
 # demo-duel-v2 boots the match directly. The full trainer is /DEMO/ROBO2 on system-v2.img.
-# bench-duel-v2 measures the three V2 paths. compare-duel-v2 compares native V2 with
-# V1 at kickoff and every physics tick through full time, outside the benchmark.
-.PHONY: demo-duel-v2 bench-duel-v2 compare-duel-v2
+# bench-duel-v2 measures legacy and pipelined LIBGFX, then serial and pipelined LIBG2.
+# compare-duel-v2 compares both V2 renderers with V1 at kickoff and every physics tick.
+.PHONY: demo-duel-v2 bench-duel-v2 compare-duel-v2 compare-duel-gfx
 demo-duel-v2: build/bench-soccer-v2.img build/cons32-desktop build/kernel.c32n
 	build/cons32-desktop $(GFX_ORACLE) --disk $< --disk-volatile build/kernel.c32n
 
-bench-duel-v2: build/bench-soccer.img build/bench-soccer-serial.img build/bench-soccer-v2.img \
-               build/cons32-emulatorbench build/kernel.c32n build/bench-panel.img
-	@for disk in build/bench-soccer.img build/bench-soccer-serial.img build/bench-soccer-v2.img; do \
+bench-duel-v2: $(DUEL_DISKS) build/cons32-emulatorbench build/kernel.c32n build/bench-panel.img
+	@for disk in $(DUEL_DISKS); do \
 	    echo "$$disk"; \
 	    CONS32_EMULATOR_GRAPHICS=v2 build/cons32-emulatorbench build/kernel.c32n \
 	        "$$disk" build/bench-panel.img || exit 1; \
@@ -2304,14 +2312,15 @@ bench-flux: build/flux.img build/cons32-mcp build/kernel.c32n
 compare-flux: build/flux.img build/flux-check1 build/flux-check2
 compare-flux: twins = build/flux-check
 compare-flux: checkpoints = 512
-compare-duel-v2: build/system.img $(DUEL_CHECK)
-compare-duel-v2: twins = $(DUEL)/check
-compare-duel-v2: checkpoints = 601
-compare-flux compare-duel-v2: build/gfxid/launch build/cons32-gfxdiff build/cons32-disk build/kernel.c32n
+compare-duel-v2: compare-duel-gfx
+compare-duel-gfx compare-duel-v2: build/system.img $(DUEL_CHECK)
+compare-duel-gfx compare-duel-v2: twins = $(DUEL)/check
+compare-duel-gfx compare-duel-v2: checkpoints = 601
+compare-flux compare-duel-gfx compare-duel-v2: build/gfxid/launch build/cons32-gfxdiff build/cons32-disk build/kernel.c32n
 	cp $(filter %.img,$^) build/$@.img
 	build/cons32-disk build/$@.img put build/gfxid/launch /BIN/TST/GFXID
 	build/cons32-disk build/$@.img put $(twins)1 /BIN/TST/GFXID1
-	build/cons32-disk build/$@.img put $(twins)2 /BIN/TST/GFXID2
+	build/cons32-disk build/$@.img put $(twins)$(if $(filter compare-duel-gfx,$@),1,2) /BIN/TST/GFXID2
 	printf 'SESSION=/BIN/TST/GFXID\n' > build/$@.cfg
 	build/cons32-disk build/$@.img write build/$@.cfg /SYS/BOOT.CFG
 	build/cons32-gfxdiff build/kernel.c32n build/$@.img $(checkpoints)
