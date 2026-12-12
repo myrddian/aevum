@@ -118,6 +118,31 @@ through a per-selection layout table, so one implementation serves both devices.
   narrower address register or a `RAM_BITS`-wide bus; the sequencer's device-address arguments are
   widened to 32 bits on the bus (high nibble `F` supplied, mmio-v12) exactly as the model does.
   Related to (f).
+- **(h) TRAM as a hardware cache, with LOAD as a hint.**
+  (Owner, 2026-12-13; after V2, before RTL work.) Explicit TRAM residency is too hard to manage:
+  in the owner's experiments a single 64 KB sprite drove about 6 MB of transfers, and the
+  LIBGFX residency and streaming code took four Stage 7 tasks (8, 9, 9P, 10) to get right. The
+  owner's experiment (workload to be named in the design) compared configurations:
+
+  | Configuration | Bytes transferred | Estimated edges |
+  |---|---:|---:|
+  | Current explicit TRAM | 1,059,840 | 2,512,051 |
+  | Explicit LOAD with faster transfers | 1,059,840 | 423,181 |
+  | 128 B direct-mapped | 74,496 | 238,429 |
+  | 128 B two-way | 70,656 | 237,709 |
+  | Two-way, honour every prefetch | 1,006,336 | 413,149 |
+
+  Lessons: the cache cuts bytes about 14× and cost about 10× (from about 4.7 frame intervals to
+  under half of one); faster transfers alone still move the same bytes; two-way buys 5% of bytes
+  and 0.3% of edges over direct-mapped, so direct-mapped is the cheaper hardware unless another
+  workload shows conflict misses; honouring every prefetch nearly undoes the cache, so hints must
+  be advisory (for example only on a miss, only when idle, or within a per-band budget) and must
+  never evict lines the current band needs. Both cache rows sit near 238K edges with different
+  byte counts, so the remaining cost is not data movement (fixed per-frame and per-band costs,
+  pixel-processor work or miss latency): that floor is the next target. To decide: line size and
+  tags against VRAM bursts, replacement policy and any keep hint, a fixed modelled miss cost so
+  the C17 model and replay stay exact, what LOAD means as a hint, and what replaces the explicit
+  residency rules (F17–F20), the residency tables and the text atlas copies.
 
 ---
 
