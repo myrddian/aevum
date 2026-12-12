@@ -34,6 +34,16 @@ typedef struct {
     uint32_t scroll[2];
 } World;
 
+/* Both executables use the same fixture, motion, timing and frame-cost register. */
+extern Art art;
+extern World world;
+int32_t bench_run(uint32_t width, const char *mode);
+int32_t bench_open(void);
+int32_t bench_draw(uint32_t moving, uint32_t *fence);
+int32_t bench_palette(const uint32_t *colors);
+int32_t bench_wait(uint32_t fence, bool publish);
+int32_t bench_close(void);
+
 int32_t raw_open(const Art *art, const World *world);
 int32_t raw_draw(const World *world, uint32_t moving, bool emit, uint32_t *fence);
 int32_t scene_checks(const char *test);

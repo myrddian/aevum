@@ -6,32 +6,9 @@
 
 #include "bench.h"
 
-static Art art;
-static World world;
 static bool raw;
-static bool check;
 static bool emit;
 static bool bulk;
-
-static void prepare(uint32_t width)
-{
-    world.width = width;
-    world.height = width == 640 ? 480 : 768;
-    memset(art.tiles[0], 0x11, 32);
-    memset(art.tiles[1], 0x22, 32);
-    memset(art.tiles[3], 0x44, 32);
-    for (uint32_t i = 4; i < 8; i++) {
-        memset(art.tiles[i], 0x55 + 0x11 * (i - 4), 32);
-    }
-    for (uint32_t i = 0; i < 1024; i++) {
-        art.maps[0][i] = ((i + i / 32) % 2) * 3;
-        art.maps[1][i] = 1 + (i % 2);
-    }
-    for (uint32_t i = 0; i < BALLS; i++) {
-        world.x[i] = i * (width - 16) / 15;
-        world.y[i] = i * (world.height - 16) / 15;
-    }
-}
 
 static int32_t builder_open(void)
 {
@@ -51,7 +28,7 @@ static int32_t builder_open(void)
     return 0;
 }
 
-static int32_t draw(uint32_t moving, uint32_t *fence)
+int32_t bench_draw(uint32_t moving, uint32_t *fence)
 {
     if (raw) {
         return raw_draw(&world, moving, emit, fence);
@@ -75,66 +52,24 @@ static int32_t draw(uint32_t moving, uint32_t *fence)
     return 0;
 }
 
-static void advance(uint32_t moving)
+int32_t bench_open(void)
 {
-    if (moving) {
-        world.scroll[0]++;
-        world.scroll[1] += 3;
-        for (uint32_t i = 0; i < moving; i++) {
-            world.x[i] = (world.x[i] + 1) % (int32_t)world.width;
-        }
-    }
+    return raw ? raw_open(&art, &world) : builder_open();
 }
 
-/* Warm the pipeline. Only edits and submission are between the reads of TimeEdges.
- * Each sample begins with a free working bank. Record real cadence separately. */
-static int32_t measure(uint32_t moving)
+int32_t bench_palette(const uint32_t *colors)
 {
-    uint32_t fence, edges = 0, cost = 0, peak = 0;
-    uint32_t frames = check ? 4 : 120;
-    Cons32G2Frame state;
-    REQUIRE(!draw(0, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_STARTED, 1000));
-    uint32_t blank = *CONS32_VIDEO_FRAME;
-    for (uint32_t i = 0; i < frames; i++) {
-        advance(moving);
-        uint32_t start = TimeEdges();
-        REQUIRE(!draw(moving, &fence));
-        uint32_t elapsed = TimeEdges() - start;
-        edges += elapsed;
-        if (elapsed > peak) {
-            peak = elapsed;
-        }
-        OK(g2_frame_wait(fence, CONS32_G2_STARTED, 1000));
-        OK(g2_frame_status(&state));
-        cost += state.cost;
-    }
-    uint32_t blanks = *CONS32_VIDEO_FRAME - blank;
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1000));
-    Print("sc row %u %u %u %u %u %u\n", moving, frames, edges / frames, peak, cost / frames,
-          blanks);
-    if (check) {
-        GetChar();
-    }
-    return 0;
+    return g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, colors, 9);
 }
 
-static int32_t run(uint32_t width)
+int32_t bench_wait(uint32_t fence, bool publish)
 {
-    static const uint32_t colors[] = {0,        0x142437, 0x36546a, 0x009999, 0x213b50,
-                                      0xff5b48, 0xffcc66, 0x4cdbc1, 0xf9fbff};
-    prepare(width);
-    uint32_t start = TimeEdges();
-    int32_t status = raw ? raw_open(&art, &world) : builder_open();
-    uint32_t setup = TimeEdges() - start;
-    REQUIRE(status == 0);
-    OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, colors, 9));
-    Print("sc setup %u\n", setup);
-    REQUIRE(!measure(0));
-    REQUIRE(!measure(1));
-    REQUIRE(!measure(BALLS));
-    OK(raw ? g2_close() : scene_close());
-    return 0;
+    return g2_frame_wait(fence, publish ? CONS32_G2_PUBLISHED : CONS32_G2_STARTED, 1000);
+}
+
+int32_t bench_close(void)
+{
+    return raw ? g2_close() : scene_close();
 }
 
 int main(int argc, char **argv)
@@ -146,8 +81,7 @@ int main(int argc, char **argv)
         bulk = strcmp(argv[2], "bulk") == 0;
         emit = strcmp(argv[2], "emit") == 0;
         raw = emit || strcmp(argv[2], "raw") == 0;
-        check = strcmp(argv[3], "check") == 0;
-        result = run(strcmp(argv[1], "640") == 0 ? 640 : 1024);
+        result = bench_run(strcmp(argv[1], "640") == 0 ? 640 : 1024, argv[3]);
     }
     Print("sc result %d\n", result);
     return result;

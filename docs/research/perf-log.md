@@ -4064,6 +4064,226 @@ RGB reference and checks that 16 bulk moves cost less than 16 scalar calls.
 `make test-libg2` checks that prior and current assets remain protected
 when a reused snapshot is replaced, including after a repeating list.
 
+## Managed LIBSCENE v2 and cached raw lists
+
+13 December 2026. Run `PATH="/usr/bin:$PATH" make bench-scene2` on the
+minimum V2. The [fixture](../../tests/benchmarks/libscene/fixture.c) times
+the same two resident maps and 16 sprites through the [managed stack](../../spec/abi/libgfxcore-v1.md)
+and the [raw list](../../tests/benchmarks/libscene/raw.c). A moving frame
+updates both scrolls and a packed range of positions. An unchanged frame
+edits neither. Warm the pipeline once before each 120-frame phase.
+
+Each guest interval covers edits, recording and submission through commit
+acceptance. The world simulation and waits for STARTED and PUBLISHED fall
+outside it. Device edges come from FRAME_COST after STARTED. Both paths use
+the same measurement code in this run. This changes the guest binary and
+slightly shifts the raw baseline relative to earlier measurements.
+
+| Raster | Movers | Raw guest mean | Managed guest mean | Managed guest peak | Raw device mean | Managed device mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 640 × 480 | 0 | 8,404 | 49,908 | 50,997 | 108,149 | 108,357 |
+| 640 × 480 | 1 | 9,951 | 53,886 | 54,976 | 108,155 | 108,363 |
+| 640 × 480 | 16 | 12,901 | 84,016 | 84,562 | 108,165 | 108,373 |
+| 1024 × 768 | 0 | 8,404 | 51,777 | 52,867 | 262,935 | 263,451 |
+| 1024 × 768 | 1 | 9,951 | 55,755 | 56,844 | 262,941 | 263,457 |
+| 1024 × 768 | 16 | 12,901 | 86,243 | 86,789 | 262,955 | 263,471 |
+
+All 12 phases took 120 blanks apiece. The runner compared every published
+pixel at the end of each phase to an independent RGB reference. The raw
+list binds three surfaces once before BANDS. Managed draws re-establish
+five surface bindings per band and load one additional uniform per layer.
+This adds `22 × bands − 12` device edges, or 208 and 516 respectively.
+With 16 movers the managed guest takes 6.51 and 6.68 times the raw CPU
+interval. Dirty sprite records and changed-word submission limit bank
+writes. The CPU still records and budgets each contribution each frame.
+
+### Scene submission profile
+
+13 December 2026, before the [compiled list changes](#compiled-core-lists).
+Run `PATH="/usr/bin:$PATH" make profile-scene2` to profile the current build. The
+[profiler](../../tests/benchmarks/libscene/phases.py) uses the existing
+guest binaries and simulator dispatch breakpoints. It resolves the loaded
+task entry and ELF symbols, skips setup and each warm-up, and measures
+120 frames per row. Each interval starts at a named function entry and
+ends at the next marker. It includes callees, intervening caller work,
+stalls and interrupts. Repeated phases are summed. The totals between
+`TimeEdges` shim entries match the guest's integer means in all 12 cases.
+
+| Raster | Movers | Standalone bulk | Managed | Extra guest edges |
+| --- | ---: | ---: | ---: | ---: |
+| 640 × 480 | 0 | 8,573 | 49,908 | 41,335 |
+| 640 × 480 | 1 | 11,166 | 53,886 | 42,720 |
+| 640 × 480 | 16 | 15,272 | 84,016 | 68,744 |
+| 1024 × 768 | 0 | 8,573 | 51,777 | 43,204 |
+| 1024 × 768 | 1 | 11,166 | 55,755 | 44,589 |
+| 1024 × 768 | 16 | 15,272 | 86,243 | 70,971 |
+
+Managed phases in mean guest edges per frame, rounded independently.
+
+| Phase | 640 unchanged | 640 moving 16 | 1024 unchanged | 1024 moving 16 |
+| --- | ---: | ---: | ---: | ---: |
+| Entry, scrolls and packed XY edits | 176 | 4,754 | 176 | 4,754 |
+| Frame begin and scene setup through first `gc_ready` | 6,568 | 6,568 | 6,561 | 6,561 |
+| Binding checks and draw setup from `gc_ready` | 5,020 | 5,020 | 5,020 | 5,020 |
+| Emit surfaces, programs and uniforms | 13,905 | 13,905 | 14,450 | 13,905 |
+| Tile rectangles, band costs and transition to next draw | 5,680 | 5,681 | 7,012 | 7,556 |
+| Sprite clipping and cost accounting | 444 | 15,847 | 444 | 16,204 |
+| Reserve sprite range and finish recording | 1,130 | 1,130 | 1,130 | 1,130 |
+| Submit checks, compare list, surfaces and ordinary descriptors | 7,379 | 7,503 | 7,379 | 7,503 |
+| Prepare sprite descriptors | 317 | 11,853 | 317 | 12,398 |
+| Flush queued patches | 47 | 2,514 | 47 | 1,970 |
+| Driver commit through entry to retirement | 7,914 | 7,914 | 7,914 | 7,914 |
+| Retirement and return | 1,328 | 1,328 | 1,328 | 1,328 |
+
+The unchanged-frame gap already accounts for 60% of the 640 moving
+gap. [Standalone LIBSCENE](../../system/libscene/scene.c) keeps the
+compiled list and queues word-zero patches. The [managed recorder](../../system/libscene2/render.c)
+walks both tile layers and the sprite binding again on every frame.
+It [emits state](../../system/libgfxcore/state.c) into a new draft before
+the backend compares that draft with the installed bank. A second trace
+at the G2 driver entries saw zero list writes and zero whole-slot writes
+in every measured frame. Moving frames sent one patch batch of 3 or 18
+words including both scrolls. Unchanged frames sent none.
+
+Compare one and 16 movers to keep both scrolls active. At 640 each
+additional mover takes about 2,009 guest edges in the managed path and
+274 in the standalone path. Of the managed increment, 964 go to
+[clipping and recomputing per-band costs](../../system/libgfxcore/bands.c)
+and 721 to [copying and comparing a four-word record](../../system/libgfxcore/backend.c).
+Only XY changed. The two phases account for 84% of the increment at 640
+and 86% at 1024. Cost accounting runs during recording even when the
+caller never asks for `core_measure`.
+
+The first optimization to test is reuse of a prepared scene when the
+target, resource versions, bindings and slot layout remain valid. For
+position-only edits, track the dirty word and reuse a cost only when
+clipping, covered four-pixel groups and per-band row counts still give
+the same charge. Keep the general recorder for changed layouts and mixed
+frames. These are candidates for measurement.
+
+### Compiled CORE lists
+
+13 December 2026. The [managed guest](../../tests/benchmarks/libscene/managed/main.c)
+now offers two paths. `core` records the scene each frame. `list` calls
+[`core_compile`](../../spec/abi/libgfxcore-v1.md#optional-compiled-lists)
+in setup, discards the original draft and passes the resulting CoreList
+to `core_submit_list` each frame. Both use the same edits and driver.
+The ordinary path also benefits from faster bulk updates and single-word
+position patches. These numbers supersede the earlier managed timing.
+
+Run `PATH="/usr/bin:$PATH" make bench-scene2 profile-scene2`. Mean guest
+edges include position packing, scroll edits, submission and commit settlement.
+Setup and waiting for the next free bank are outside the interval.
+
+| Raster | Movers | Cached raw | Standalone bulk | CORE recorder | CORE list | List peak | Device, both CORE paths |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 640 × 480 | 0 | 8,404 | 8,573 | 50,767 | 10,994 | 10,994 | 108,357 |
+| 640 × 480 | 1 | 9,951 | 11,166 | 54,261 | 13,428 | 13,430 | 108,363 |
+| 640 × 480 | 16 | 12,901 | 15,272 | 75,930 | 19,896 | 21,881 | 108,373 |
+| 1024 × 768 | 0 | 8,404 | 8,573 | 52,636 | 10,994 | 10,994 | 263,451 |
+| 1024 × 768 | 1 | 9,951 | 11,166 | 56,130 | 13,428 | 13,430 | 263,457 |
+| 1024 × 768 | 16 | 12,901 | 15,272 | 77,735 | 19,730 | 21,880 | 263,471 |
+
+Every row ran 120 frames in 120 blanks. All four paths matched the independent
+pixel reference after each phase. The managed paths also checked predicted
+cost against FRAME_COST at every STARTED fence. Preparing the list added
+60,369 and 62,593 guest edges to setup respectively. With 16 movers the
+second measured frame has recovered that cost at either resolution.
+
+The 640 list profile with 16 movers attributed 3,402 edges to entry and
+edits, 1,728 to list submission setup, 3,945 to updating costs and queuing
+patches, 1,970 to flushing them, 8,081 to driver commit and 770 to fence
+issuance and return. The previous 84,016-edge managed path spent most
+of its time rebuilding static state and processing each dirty record
+several times. Direct replay now takes 4,624 more edges than standalone
+bulk and retains CORE's resource, cost and fence tracking.
+
+### Mixed frame
+
+`make test-gfxcore` also runs a [different workload](../../tests/graphics/mixed.c).
+It combines two maps, one remapped sprite, a glyph mask expanded and loaded
+into TRAM, two uniform captures, a two-slot program using eight texture
+inputs plus a row table and DST, a panel and ordinary text. One commit
+publishes each frame. The guest interval includes recording, `core_measure`
+and submission. The test waits for publication between frames and checks
+RGB samples, device counters and predictions. It does not measure continuous
+frame cadence.
+
+| Raster | First guest | Second guest | Third guest | Device per frame |
+| --- | ---: | ---: | ---: | ---: |
+| 640 × 480 | 291,603 | 224,375 | 187,227 | 110,159 |
+| 1024 × 768 | 295,175 | 228,478 | 189,100 | 266,062 |
+
+The first two frames each uploaded 64 glyph bytes to populate the alternating
+atlas copies. The third uploaded zero. `core_measure` matched the device on
+all six frames. At 16 MHz the first guest interval exceeds one 60 Hz blank
+interval at both sizes. The larger raster leaves about 605 device edges
+per interval. CPU and device work can overlap.
+
+## Compiled scene throughput
+
+13 December 2026. Run `PATH="/usr/bin:$PATH" make bench-scene2 profile-scene2 bench-scene2-pp`.
+The baseline below includes the main merge at `42c8ecdc` and the local
+graphics libraries before this optimisation. Earlier tables used a different
+scheduler. Each row measures two scrolling maps and 16 moving sprites over
+120 frames. Guest edges cover edits through commit settlement with the bank
+already free. Device edges are a separate, overlapping cost.
+
+| Raster | Path | Guest mean before | Guest mean now | Guest peak now | Device mean |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 640 × 480 | Cached raw | 13,591 | 12,745 | 12,748 | 108,165 |
+| 640 × 480 | Standalone bulk | 15,962 | 15,117 | 15,256 | 108,165 |
+| 640 × 480 | CORE recorder | 76,672 | 74,945 | 75,488 | 108,373 |
+| 640 × 480 | CORE list | 20,649 | 17,496 | 18,389 | 108,373 |
+| 1024 × 768 | Cached raw | 13,627 | 12,781 | 14,379 | 262,955 |
+| 1024 × 768 | Standalone bulk | 16,008 | 15,143 | 16,750 | 262,955 |
+| 1024 × 768 | CORE recorder | 78,695 | 77,078 | 78,395 | 263,471 |
+| 1024 × 768 | CORE list | 20,263 | 17,428 | 19,960 | 263,471 |
+
+G2 skips the full slot poll when the previous commit has started and the
+working bank is free. The driver can apply up to 13 trailing patches inside
+the commit guard. Each span still checks ownership and epoch and writes at
+most 16 words. CORE caches the fixed part of the cost and recalculates the
+charge for edited sprites. LIBSCENE keeps contiguous position edits together.
+
+Compiled submission saves 15.27% and 13.99% respectively. It costs 2,379 and
+2,285 more guest edges than standalone bulk. In the separate 640 profile,
+the interval from commit start through settlement still costs about 7,229
+edges. Each of the eight runs above published 120 frames in 120 refreshes
+with no gaps or refusals, checked independently with FRAME_PUBLISHED.
+The final pixels matched the reference for all 24 phases including zero
+and one mover. Mean device cost was unchanged in every phase.
+
+### Where the 1024 × 768 frame goes
+
+The [trace benchmark](../../tests/benchmarks/libscene/pp.py) saves
+`build/scene2-pp.jsonl`. It skips one warm-up frame and reconciles the next
+32 frames against FRAME_COST. At 16 MHz the average 60 Hz interval is
+266,666.67 edges. The mean charge was 263,467 and the maximum was 263,485,
+leaving 1.19% at the peak.
+
+| Component | Mean device edges |
+| --- | ---: |
+| Two tile layers | 150,720 |
+| Sprite draws | 2,650 |
+| Band store commands | 6,912 |
+| State and flow | 721 |
+| Fixed setup | 4,160 |
+| VRAM traffic, 786,432 output bytes | 98,304 |
+
+The assets stayed resident, with zero LOAD bytes. Of the 384 sprite draws
+across 24 bands, 360 were empty after clipping. The full-width layers
+overlap. The [whole-draw scheduling model](../../spec/abi/gfx-profile-v1.md#host-scheduling-experiment)
+gave both one and two workers 261,752.5 edges per frame, with zero edges
+of simultaneous execution. Both estimates include command processor overlap.
+
+An ideal doubling of group throughput within tile draws alone would save
+73,728 edges per frame and bring the mean to 189,739. This keeps row,
+setup, sprite and memory charges fixed. The hypothetical single map port
+already needs 147,456 extra service rounds on average. Those rounds are a
+port sensitivity metric, outside FRAME_COST. Test map bandwidth alongside
+any wider issue experiment. The hardware timing model is unchanged.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

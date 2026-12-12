@@ -807,13 +807,22 @@ test-libscene bench-libscene: build/scene-bench build/system-v2.img build/kernel
                                build/cons32-mcp build/cons32-disk
 	PYTHONPATH=tests/integration python3 -B $(SCENE_BENCH)/run.py $@
 
-# The V2 system image adds LIBG2, its debug build and the native scene builder.
+include make/graphics-core.mk
+include make/managed-bench.mk
+
+# The managed stack coexists with the standalone scene builder.
 build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
-                     build/programs/ROBO2 build/cons32-disk
+                     build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o
 	cp build/system.img $@.tmp
 	build/cons32-disk $@.tmp put build/libg2.o /SYS/LIB/LIBG2.O
 	build/cons32-disk $@.tmp put build/libg2-debug.o /SYS/LIB/LIBG2D.O
 	build/cons32-disk $@.tmp put build/libscene.o /SYS/LIB/LIBSCENE.O
+	build/cons32-disk $@.tmp put build/libg2-driver.o /SYS/LIB/LIBG2DRV.O
+	build/cons32-disk $@.tmp put build/libscene2.o /SYS/LIB/LIBSCENE2.O
+	build/cons32-disk $@.tmp put build/libtext.o /SYS/LIB/LIBTEXT.O
+	build/cons32-disk $@.tmp put build/libdraw.o /SYS/LIB/LIBDRAW.O
+	build/cons32-disk $@.tmp put build/libpp.o /SYS/LIB/LIBPP.O
+	build/cons32-disk $@.tmp put build/libgfxcore.o /SYS/LIB/LIBGFXCORE.O
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	mv $@.tmp $@
@@ -2422,7 +2431,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       ld-selfcheck test-make make-selfcheck test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing \
       test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
       test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
-      test-copblit-v2 test-libscene \
+      test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
       test-gui test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \

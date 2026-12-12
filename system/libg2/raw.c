@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include <cons32_g2_driver.h>
 
 /* Raw list mode (spec/abi/libg2-v1.md#raw-list-mode): the program writes raw words of the
  * command-list ISA to all 1,024 list words and to descriptor slots 1 to 254. The library keeps
@@ -87,9 +88,7 @@ Cons32DeviceStatus g2_raw_words(uint32_t first, const uint32_t *words, uint32_t 
         (count != 0 && !g2_word_buffer(words, count * 4u))) {
         return CONS32_DEVICE_INVALID;
     }
-    status = g2_slot_wait(true);
-    return status == CONS32_DEVICE_OK ? g2_copy_words(CONS32_GFX2_LIST + first, words, count)
-                                      : status;
+    return g2_driver_words(first, words, count);
 }
 
 Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words)
@@ -103,14 +102,7 @@ Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words)
         !g2_word_buffer(words, CONS32_GFX2_SLOT_WORDS * sizeof(uint32_t))) {
         return CONS32_DEVICE_INVALID;
     }
-    status = g2_slot_wait(true);
-    if (status == CONS32_DEVICE_OK) {
-        status = g2_copy_words(CONS32_GFX2_SLOT(slot), words, CONS32_GFX2_SLOT_WORDS);
-    }
-    if (status == CONS32_DEVICE_OK) {
-        g2_raw_named_write(slot, words);
-    }
-    return status;
+    return g2_driver_slot(slot, words);
 }
 
 /* Only the free slots: partial surface writes would bypass upload lock tracking.
@@ -132,144 +124,19 @@ Cons32DeviceStatus g2_raw_patch(const Cons32G2Patch *patches, uint32_t count)
             return CONS32_DEVICE_INVALID;
         }
     }
-    status = g2_slot_wait(true);
-    while (count && status == CONS32_DEVICE_OK) {
-        uint32_t run = count < RUN_WORDS ? count : RUN_WORDS;
-        count -= run;
-        uint32_t enabled = g2_guard_begin(&status);
-        if (status == CONS32_DEVICE_OK) {
-            do {
-                CONS32_GFX2_SLOT(patches->slot)[patches->word] = patches->value;
-                patches++;
-            } while (--run);
-        }
-        g2_guard_end(enabled);
-    }
-    return status;
+    return g2_driver_patch(patches, count);
 }
 
-/* The commit's first span: the flip bits of the frame descriptor, STOP and ONCE, COMMIT. Another
- * commit's open copy window is BUSY. `*was_free` is whether a free-running list was in force. */
-static Cons32DeviceStatus commit_start(uint32_t flags, bool *was_free)
-{
-    Cons32DeviceStatus status;
-    uint32_t enabled = g2_guard_begin(&status);
-
-    if (status == CONS32_DEVICE_OK && gfx2_slot_busy()) {
-        status = CONS32_DEVICE_BUSY;
-    }
-    if (status == CONS32_DEVICE_OK) {
-        status = gfx2_uploads_drained();
-    }
-    if (status == CONS32_DEVICE_OK) {
-        volatile uint32_t *frame = CONS32_GFX2_SLOT(GFX2_SLOT_FRAME);
-        uint32_t word = frame[GFX2_FRAME_FLAGS] & ~(GFX2_FRAME_FLIP_RASTER | GFX2_FRAME_FLIP_SCENE);
-        if (flags & CONS32_G2_RAW_FLIP_RASTER) {
-            word |= GFX2_FRAME_FLIP_RASTER;
-        }
-        if (flags & CONS32_G2_RAW_FLIP_SCENE) {
-            word |= GFX2_FRAME_FLIP_SCENE;
-        }
-        frame[GFX2_FRAME_FLAGS] = word;
-        *was_free = g2_state.free_running;
-        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
-        *CONS32_GFX2_COMMIT = 1;
-        g2_state.free_running = false;
-        gfx2_state.commit_seq = *CONS32_GFX2_COMMIT_SEQ;
-    }
-    g2_guard_end(enabled);
-    return status;
-}
-
-/* One look at the copy window's end, in a guarded span: PENDING clears STOP, with ONCE unless the
- * list is to run freely; a refusal of this commit puts back the control of the list in force.
- * A failed guard writes nothing: the kernel's release at the handover discarded the commit. */
-static Cons32DeviceStatus commit_look(uint32_t flags, bool was_free)
-{
-    Cons32DeviceStatus status;
-    uint32_t enabled = g2_guard_begin(&status);
-
-    if (status == CONS32_DEVICE_OK) {
-        uint32_t state = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
-        bool repeat = (flags & CONS32_G2_RAW_REPEAT) != 0;
-        if (state == CONS32_GFX2_COMMIT_VALIDATING) {
-            status = CONS32_DEVICE_PENDING;
-        } else if (state == CONS32_GFX2_COMMIT_PENDING) {
-            *CONS32_GFX2_CONTROL = repeat ? 0u : CONS32_GFX2_ONCE;
-            g2_state.free_running = repeat;
-        } else if (state == CONS32_GFX2_COMMIT_REFUSED &&
-                   *CONS32_GFX2_COMMIT_SEQ == gfx2_state.commit_seq) {
-            if (was_free) {
-                *CONS32_GFX2_CONTROL = 0;
-                g2_state.free_running = true;
-            }
-            status = CONS32_DEVICE_INVALID;
-        } else {
-            status = CONS32_DEVICE_CONFLICT;
-        }
-    }
-    g2_guard_end(enabled);
-    return status;
-}
-
-/* The PENDING span, finished before the commit returns: yielded through, or with interrupts off
- * polled, since the copy window is BANK_COPY_EDGES long. */
-static Cons32DeviceStatus commit_settle(uint32_t flags, bool was_free, bool sleeps)
-{
-    for (;;) {
-        Cons32DeviceStatus status = commit_look(flags, was_free);
-        if (status != CONS32_DEVICE_PENDING) {
-            return status;
-        }
-        if (sleeps) {
-            gfx_wait(CONS32_GFX_WAIT_NONE);
-        }
-    }
-}
-
-/* An accepted commit is the session's newest fence, and its surfaces the newest named set. */
-static void committed(uint32_t stamp, uint32_t flags)
-{
-    gfx2_fences_note();
-    gfx2_state.oldest = gfx2_state.prior;
-    gfx2_state.prior = gfx2_state.issued;
-    gfx2_state.issued = stamp;
-    g2_raw_named_commit(stamp, (flags & CONS32_G2_RAW_REPEAT) != 0);
-}
-
-/* The session's last commit must have started first, as for a part, so no list is replaced
- * before it ran. A refused commit is not a fence: *fence is left as it was. */
 Cons32DeviceStatus g2_raw_commit(uint32_t flags, uint32_t *fence)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
-    bool was_free = false;
     Cons32DeviceStatus status = raw_access();
-
-    if (status == CONS32_DEVICE_OK &&
-        ((flags & ~(CONS32_G2_RAW_REPEAT | FLIPS)) != 0 || !g2_word_buffer(fence, 4u))) {
-        status = CONS32_DEVICE_INVALID;
-    }
-    if (status == CONS32_DEVICE_OK) {
-        status = g2_slot_wait(true);
-    }
-    while (status == CONS32_DEVICE_OK) {
-        status = commit_start(flags, &was_free);
-        if (status != CONS32_DEVICE_BUSY || !sleeps) {
-            break;
-        }
-        gfx_wait(CONS32_GFX_WAIT_NONE);
-        status = CONS32_DEVICE_OK;
-    }
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
-    uint32_t stamp = gfx2_state.commit_seq;
-    status = commit_settle(flags, was_free, sleeps);
-    if (status == CONS32_DEVICE_OK) {
-        committed(stamp, flags);
-        *fence = stamp;
+    if ((flags & ~(CONS32_G2_RAW_REPEAT | FLIPS)) != 0 || !g2_word_buffer(fence, 4u)) {
+        return CONS32_DEVICE_INVALID;
     }
-    return status;
+    return g2_driver_commit(flags, fence);
 }
 
 /* Each word may be NULL. */

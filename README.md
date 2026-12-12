@@ -28,6 +28,11 @@ The LGPLv3 incorporates the terms of the GPLv3.
 - [Guest graphics library (LIBGFX)](system/libgfx/LICENSE.md)
 - [Native V2 graphics library (LIBG2)](system/libg2/LICENSE.md)
 - [Native V2 scene builder (LIBSCENE)](system/libscene/LICENSE.md)
+- [Managed V2 scene builder (LIBSCENE v2)](system/libscene2/LICENSE.md)
+- [Shared V2 graphics API (LIBGFXCORE)](system/libgfxcore/LICENSE.md)
+- [Pixel program builder (LIBPP)](system/libpp/LICENSE.md)
+- [Indexed drawing (LIBDRAW)](system/libdraw/LICENSE.md)
+- [Text and glyph masks (LIBTEXT)](system/libtext/LICENSE.md)
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
 
 Assets and files that need to stay byte-for-byte intact carry their notices in
@@ -77,6 +82,20 @@ cover both machines and include the guest benchmarks.
 `make test-libscene` checks published pixels and `make bench-libscene` compares
 [guest and device costs](docs/research/perf-log.md#libscene-and-hand-written-v2-lists)
 for individual sprite moves, bulk moves and hand-written lists at both sizes.
+
+For a shared V2 frame, link [LIBGFXCORE.O](spec/abi/libgfxcore-v1.md) and
+[LIBG2DRV.O](spec/abi/libg2-driver-v1.md). Add [LIBSCENE2.O](spec/abi/libscene-v2.md)
+for tilemaps and sprites, [LIBDRAW.O](spec/abi/libdraw-v1.md) for transfers,
+[LIBTEXT.O](spec/abi/libtext-v1.md) for glyph masks and [LIBPP.O](spec/abi/libpp-v1.md)
+to assemble [custom pixel programs](spec/abi/libgfxcore-pp-v1.md).
+The [mixed guest](tests/graphics/mixed.c) shows the whole stack in one commit.
+`make test-gfxcore` checks both resolutions and device recovery.
+Use [optional compiled lists](spec/abi/libgfxcore-v1.md#optional-compiled-lists)
+to submit a prepared scene directly or start a frame with it and add a HUD.
+`make bench-scene2` compares raw lists, standalone bulk, ordinary CORE and
+compiled submission. `make profile-scene2` breaks down
+[guest CPU time](docs/research/perf-log.md#compiled-core-lists).
+Use `make bench-scene2-pp` for the [1024 × 768 pixel processor trace](docs/research/perf-log.md#compiled-scene-throughput).
 
 The built-in boot demo halts at `uPC=009` after 9 clocks with `A2=3`. The Phase 1 demo assembles [dispatch.uasm](examples/dispatch.uasm), selects table entry `0x21`, calls and returns from a micro-subroutine and halts at `uPC=006` after 8 clocks with `A2=1`.
 
