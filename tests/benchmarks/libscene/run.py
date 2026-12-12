@@ -90,7 +90,7 @@ def measure(image, width, height, path, check):
         print(f"{width:4}x{height} {path:5} {setup:8} {moving:6} {mean:8} {peak:8} "
               f"{cost:8} {frames:6} {blanks:6}", flush=True)
         costs.append(cost)
-    return costs
+    return costs, samples[-1][2]
 
 
 def main(directory, check):
@@ -107,11 +107,14 @@ def main(directory, check):
             run(image, case)
     print("raster   path     setup moving cpu-mean cpu-peak   device frames blanks")
     for width, height in ((640, 480), (1024, 768)):
-        raw = measure(image, width, height, "raw", check)
-        scene = measure(image, width, height, "scene", check)
-        emit = measure(image, width, height, "emit", check)
-        if raw != scene or raw != emit:
-            raise RuntimeError(f"device cost differs at {width}: {raw} vs {scene} vs {emit}")
+        moving = {}
+        raw, moving["raw"] = measure(image, width, height, "raw", check)
+        for path in ("scene", "bulk", "emit"):
+            costs, moving[path] = measure(image, width, height, path, check)
+            if raw != costs:
+                raise RuntimeError(f"{path} device cost differs at {width}: {raw} vs {costs}")
+        if moving["bulk"] >= moving["scene"]:
+            raise RuntimeError(f"bulk moves did not reduce 16-sprite submission time: {moving}")
 
 
 if __name__ == "__main__":

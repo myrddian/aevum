@@ -12,7 +12,6 @@
 #include <cons32_scene.h>
 #include <kernel.h>
 
-#define SCENE_XY(x, y) (((uint32_t)(x) & 0xffffu) | ((uint32_t)(y) << 16))
 #define SCENE_TRY(call)                                                                            \
     do {                                                                                           \
         Cons32DeviceStatus result = (call);                                                        \

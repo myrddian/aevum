@@ -13,6 +13,7 @@
  * words that are the program's here. */
 
 #define LIST_WORDS 1024u
+#define FIRST_FREE_SLOT (G2_RAW_NAMING_SLOTS + 1u)
 #define LAST_SLOT 254u
 #define RUN_WORDS 16u
 #define FLIPS (CONS32_G2_RAW_FLIP_RASTER | CONS32_G2_RAW_FLIP_SCENE)
@@ -118,24 +119,25 @@ Cons32DeviceStatus g2_raw_patch(const Cons32G2Patch *patches, uint32_t count)
     if (count > 256u || !g2_word_buffer(patches, count * sizeof(*patches))) {
         return CONS32_DEVICE_INVALID;
     }
-    for (uint32_t i = 0; i < count; i++) {
-        if (patches[i].slot < 32u || patches[i].slot > LAST_SLOT ||
-            patches[i].word >= CONS32_GFX2_SLOT_WORDS) {
+    const Cons32G2Patch *end = patches + count;
+    for (const Cons32G2Patch *p = patches; p != end; p++) {
+        /* Unsigned subtraction also rejects slots below the free range. */
+        if (p->slot - FIRST_FREE_SLOT > LAST_SLOT - FIRST_FREE_SLOT ||
+            p->word >= CONS32_GFX2_SLOT_WORDS) {
             return CONS32_DEVICE_INVALID;
         }
     }
-    for (uint32_t first = 0; first < count; first += RUN_WORDS) {
-        uint32_t end = first + RUN_WORDS;
+    while (count && status == CONS32_DEVICE_OK) {
+        uint32_t run = count < RUN_WORDS ? count : RUN_WORDS;
+        count -= run;
         uint32_t enabled = g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
-            for (uint32_t i = first; i < end && i < count; i++) {
-                CONS32_GFX2_SLOT(patches[i].slot)[patches[i].word] = patches[i].value;
-            }
+            do {
+                CONS32_GFX2_SLOT(patches->slot)[patches->word] = patches->value;
+                patches++;
+            } while (--run);
         }
         g2_guard_end(enabled);
-        if (status != CONS32_DEVICE_OK) {
-            break;
-        }
     }
     return status;
 }

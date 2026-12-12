@@ -3535,6 +3535,9 @@ Times include the RAM copy for replay. The offset is in the source buffer.
 
 ## LIBSCENE and hand-written V2 lists
 
+The original measurements below are from `ab2e7821`. See the
+[bulk update results](#bulk-sprite-moves-and-libg2-surface-tracking) for the current paths.
+
 13 December 2026. Run `PATH="/usr/bin:$PATH" make bench-libscene` on the V2 reference
 machine with 64/16/32 KiB input/map/output TRAM and 16 MiB VRAM. The
 [guest](../../tests/benchmarks/libscene/main.c) draws two wrapping 32 × 32 maps
@@ -3593,6 +3596,53 @@ of the 18 checkpoints it compares every published RGB pixel against a separate
 [software reference](../../tests/benchmarks/libscene/run.py). The test also
 checks rejection of invalid patches, capacity errors, clipping, palette banks,
 flips, negative scrolling, coalesced moves, replacement and hiding.
+
+### Bulk sprite moves and LIBG2 surface tracking
+
+13 December 2026. `PATH="/usr/bin:$PATH" make bench-libscene` now measures four
+paths on the same fixture and timing boundaries as above. **Bulk** packs the
+positions inside the timed section and passes one array to `scene_move_many`.
+**Scalar** calls `scene_move` once per moving sprite. Both use the same
+queue and two individual scroll calls when moving. **Raw** patches the cached
+hand-written list. **Emit** resends it. The table gives mean guest submission
+edges and mean device edges over 120 frames.
+
+| Raster | Moving sprites | Raw | Scalar | Bulk | Emit | Device, all paths |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 640 × 480 | 0 | 8,394 | 8,563 | 8,563 | 62,734 | 108,149 |
+| 640 × 480 | 1 | 9,925 | 11,174 | 11,137 | 62,735 | 108,155 |
+| 640 × 480 | 16 | 12,909 | 21,272 | 15,277 | 62,735 | 108,165 |
+| 1024 × 768 | 0 | 8,394 | 8,563 | 8,563 | 62,734 | 262,935 |
+| 1024 × 768 | 1 | 9,925 | 11,174 | 11,137 | 62,735 | 262,941 |
+| 1024 × 768 | 16 | 12,909 | 21,272 | 15,277 | 62,735 | 262,955 |
+
+With all 16 moving, bulk saves 5,995 guest edges (28.2%) over scalar on
+the same LIBG2 build and peaks at 15,413. It costs 2,368 more than cached
+raw, or 0.89% of a 60 Hz frame interval. For one sprite the difference
+between the two LIBSCENE paths is just 37 edges. All four paths started
+120 frames in 120 blanks with the same device costs. The full-screen
+1024 × 768 case still uses 98.6% of the device interval.
+
+To isolate LIBG2, a second run linked the same benchmark and LIBSCENE
+objects with `build/libg2.o` from `ab2e7821`. Both resolutions yielded
+the following mean guest edges for 16 movers.
+
+| Path | Earlier LIBG2 | Updated LIBG2 |
+| --- | ---: | ---: |
+| Cached raw | 18,033 | 12,909 |
+| Scalar LIBSCENE | 26,397 | 21,272 |
+| Bulk LIBSCENE | 20,947 | 15,277 |
+
+A raw commit now shares the surface snapshot between consecutive accepted
+lists until a surface slot is written. This removes two table copies on a
+typical frame. The patch loop also computes each guarded run length once.
+An unchanged cached raw frame fell from 12,958 to 8,394 edges in the
+controlled run. The original benchmark above used a different guest binary.
+
+`make test-libscene` compares 24 full published images against the independent
+RGB reference and checks that 16 bulk moves cost less than 16 scalar calls.
+`make test-libg2` checks that prior and current assets remain protected
+when a reused snapshot is replaced, including after a repeating list.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -11,6 +11,7 @@ static World world;
 static bool raw;
 static bool check;
 static bool emit;
+static bool bulk;
 
 static void prepare(uint32_t width)
 {
@@ -58,8 +59,16 @@ static int32_t draw(uint32_t moving, uint32_t *fence)
     if (moving) {
         OK(scene_scroll(0, world.scroll[0], 0));
         OK(scene_scroll(1, world.scroll[1], 0));
-        for (uint32_t i = 0; i < moving; i++) {
-            OK(scene_move(i, world.x[i], world.y[i]));
+        if (bulk) {
+            uint32_t xy[BALLS];
+            for (uint32_t i = 0; i < moving; i++) {
+                xy[i] = CONS32_SCENE_XY(world.x[i], world.y[i]);
+            }
+            OK(scene_move_many(0, xy, moving));
+        } else {
+            for (uint32_t i = 0; i < moving; i++) {
+                OK(scene_move(i, world.x[i], world.y[i]));
+            }
         }
     }
     OK(scene_submit(fence));
@@ -134,6 +143,7 @@ int main(int argc, char **argv)
     if (argc == 2) {
         result = scene_checks(argv[1]);
     } else if (argc == 4) {
+        bulk = strcmp(argv[2], "bulk") == 0;
         emit = strcmp(argv[2], "emit") == 0;
         raw = emit || strcmp(argv[2], "raw") == 0;
         check = strcmp(argv[3], "check") == 0;

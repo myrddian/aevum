@@ -12,7 +12,7 @@
 static Cons32DeviceStatus load_slots(uint32_t index, uint32_t source, uint32_t base,
                                      uint32_t stride, uint32_t rows)
 {
-    uint32_t size = SCENE_XY(stride, rows);
+    uint32_t size = CONS32_SCENE_XY(stride, rows);
     uint32_t src[16] = {source, size, stride, 0x80000003u};
     uint32_t dst[16] = {base, size, stride, index ? 0x80000023u : 0x80000013u};
     uint32_t copy[16] = {SCENE_SOURCE + index, SCENE_TILES + index, 0, 0, 0, 0, size};

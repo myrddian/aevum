@@ -783,7 +783,7 @@ build/libg2-both: tests/integration/kernel/libg2/both.c build/libgfx.o build/lib
 	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
 
-LIBSCENE_NAMES = scene_open scene_close scene_scroll scene_sprite scene_move scene_submit
+LIBSCENE_NAMES = scene_open scene_close scene_scroll scene_sprite scene_move scene_move_many scene_submit
 LIBSCENE_OBJECTS = build/libscene/load.o build/libscene/compile.o build/libscene/scene.o
 
 build/libscene/%.o: system/libscene/%.c system/libscene/internal.h $(KERNEL_HEADERS) \

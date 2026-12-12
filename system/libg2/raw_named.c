@@ -21,39 +21,46 @@ typedef struct {
 } RawSurface;
 
 typedef struct {
-    RawSurface surfaces[G2_RAW_NAMING_SLOTS + 1u];
+    const RawSurface *surfaces; /* NULL until accepted */
     uint32_t stamp;
-    bool live; /* accepted in this raw mode */
-    bool repeat; /* committed to run freely */
+    bool repeat;
 } RawSet;
 
-/* Words 0 to 3 of slots 1 to 31 as the program wrote them since raw mode began. */
 static RawSurface written[G2_RAW_NAMING_SLOTS + 1u];
-/* sets[1] is the newest accepted list, sets[0] the one it replaced. */
-static RawSet sets[2];
+static RawSurface snapshots[2][G2_RAW_NAMING_SLOTS + 1u];
+static RawSet newest, prior;
+static bool changed;
 
 void g2_raw_named_reset(void)
 {
+    newest.surfaces = NULL;
+    prior.surfaces = NULL;
     memset(written, 0, sizeof(written));
-    memset(sets, 0, sizeof(sets));
+    changed = true;
 }
 
 void g2_raw_named_write(uint32_t slot, const uint32_t *words)
 {
-    RawSurface s = {words[0], words[1], words[2], words[3]};
-
     if (slot >= 1u && slot <= G2_RAW_NAMING_SLOTS) {
+        RawSurface s = {words[0], words[1], words[2], words[3]};
         written[slot] = s;
+        changed = true;
     }
 }
 
+/* Only acceptance rotates the two stamps. They can share a snapshot until
+ * a surface slot changes. Then copy once, leaving the prior set intact. */
 void g2_raw_named_commit(uint32_t stamp, bool repeat)
 {
-    sets[0] = sets[1];
-    memcpy(sets[1].surfaces, written, sizeof(written));
-    sets[1].stamp = stamp;
-    sets[1].live = true;
-    sets[1].repeat = repeat;
+    prior = newest;
+    if (changed) {
+        RawSurface *next = prior.surfaces == snapshots[0] ? snapshots[1] : snapshots[0];
+        memcpy(next, written, sizeof(written));
+        newest.surfaces = next;
+        changed = false;
+    }
+    newest.stamp = stamp;
+    newest.repeat = repeat;
 }
 
 /* The end of a surface's extent, BASE + (height - 1) x STRIDE + row bytes; 0 when it wraps. */
@@ -88,18 +95,14 @@ static bool set_names(const RawSet *set, uint32_t vram, uint32_t bytes)
  * the start of the newest is the blank that published the old list's last frame. */
 bool g2_raw_names(uint32_t vram, uint32_t bytes)
 {
-    const RawSet *newest = &sets[1];
-    const RawSet *prior = &sets[0];
-    bool newest_counts = newest->live && ((newest->repeat && g2_state.free_running) ||
-                                          !gfx2_published(newest->stamp));
-    bool prior_counts = prior->live && (!gfx2_published(prior->stamp) ||
-                                        (prior->repeat && !gfx2_started(newest->stamp)));
-
-    if (!g2_state.raw) {
+    if (!g2_state.raw || newest.surfaces == NULL) {
         return false;
     }
-    return (newest_counts && set_names(newest, vram, bytes)) ||
-           (prior_counts && set_names(prior, vram, bytes));
+    bool newest_counts = (newest.repeat && g2_state.free_running) || !gfx2_published(newest.stamp);
+    bool prior_counts = prior.surfaces != NULL && (!gfx2_published(prior.stamp) ||
+                                                   (prior.repeat && !gfx2_started(newest.stamp)));
+    return (newest_counts && set_names(&newest, vram, bytes)) ||
+           (prior_counts && set_names(&prior, vram, bytes));
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -755,6 +755,9 @@ device does, at COMMIT.
   its own frame is unpublished or, if it ran freely, until the newest has started (it stays in
   force until then). These are the slots whose surfaces the device's
   upload locks take ([upload ruling U2](../devices/mmio-v14-upload.md#rulings)).
+  The two accepted lists can share a surface snapshot until slots 1 to 31 are
+  written again. A descriptor patch leaves that snapshot intact. Only an accepted
+  commit advances the history, even when the working surfaces have changed.
 
 ## Holds and the epoch
 

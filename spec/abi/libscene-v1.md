@@ -67,11 +67,27 @@ calls and the LIBG2 session lifecycle to the library.
 | `scene_scroll(uint32_t layer, int32_t x, int32_t y)` | Adds these offsets to screen coordinates when sampling the map. Offsets wrap at the map dimensions. |
 | `scene_sprite(uint32_t slot, const Cons32SceneSprite *sprite)` | Replaces a descriptor, including its position. NULL disables it. |
 | `scene_move(uint32_t slot, int32_t x, int32_t y)` | Sets absolute position without changing visibility or art. |
+| `scene_move_many(uint32_t first, const uint32_t *xy, uint32_t count)` | Moves consecutive slots from packed positions without changing visibility or art. |
 | `scene_submit(uint32_t *fence)` | Applies pending position edits and commits a single raster flip. The output is a LIBG2 fence. |
 | `scene_close(void)` | Ends the LIBG2 session. The graphics claim stays with the task until it exits. |
 
-Repeated moves and scrolls coalesce by slot. A replacement supersedes an earlier
-move. An unchanged submission writes no position words. Every submission still
+Use `CONS32_SCENE_XY(x, y)` for each bulk position. It packs the low 16 bits
+of X and Y into the low and high halves of one word. Supply signed 16-bit
+coordinates. Values outside that range truncate during packing. The scalar
+`scene_move` checks the range of its 32-bit arguments.
+
+For example, this moves sprite 3 partly off the left edge and sprite 4 near it.
+
+```c
+uint32_t pair[2] = {CONS32_SCENE_XY(-4, 60), CONS32_SCENE_XY(12, 60)};
+Cons32DeviceStatus status = scene_move_many(3, pair, 2);
+```
+
+The call validates the complete range and word-aligned RAM buffer before editing
+any slot. A zero count accepts NULL and permits `first == sprite_count`.
+The input can be reused immediately. Bulk and scalar moves can overlap.
+Repeated moves and scrolls coalesce by slot, with the last edit winning.
+A replacement supersedes an earlier move. An unchanged submission writes no position words. Every submission still
 commits and renders the full picture. To pipeline, wait for
 `g2_frame_wait(fence, CONS32_G2_STARTED, timeout)` before submitting the next
 frame. To observe the new pixels, wait for `CONS32_G2_PUBLISHED`.

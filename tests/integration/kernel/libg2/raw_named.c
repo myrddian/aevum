@@ -81,6 +81,15 @@ static int32_t replaced(uint32_t flags)
     CHECK(long_list(first) == 0);
     OK(g2_raw_commit(flags, &fence));
     OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+    /* Reuse the first snapshot across commits. Descriptor-only edits do not
+     * change the protected asset. A later surface change must preserve it. */
+    for (uint32_t i = 0; i < 3; i++) {
+        Cons32G2Patch color = {41, 7, i};
+        OK(g2_raw_patch(&color, 1));
+        OK(g2_raw_commit(flags, &fence));
+        OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+        CHECK(g2_asset_free(first) == CONS32_DEVICE_BUSY);
+    }
     CHECK(long_list(second) == 0);
     OK(g2_raw_commit(0, &fence));
     CHECK(g2_asset_free(first) == CONS32_DEVICE_BUSY);

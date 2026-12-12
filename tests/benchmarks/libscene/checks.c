@@ -43,6 +43,47 @@ static int32_t invalid_edits(void)
     return 0;
 }
 
+/* Overlapping bulk, scalar and descriptor edits. The callee consumes the
+ * input immediately. A rejected range must not change even its first slot. */
+static int32_t moves(void)
+{
+    uint32_t xy[128];
+    for (uint32_t i = 0; i < 128; i++) {
+        xy[i] = CONS32_SCENE_XY(i + 2, 9);
+    }
+    OK(scene_move(0, 1, 8));
+    OK(scene_move_many(0, xy, 128));
+    xy[0] = CONS32_SCENE_XY(-32768, 32767);
+    OK(scene_move_many(125, xy, 3));
+    OK(scene_move(126, -15, -9));
+    OK(scene_move_many(128, NULL, 0));
+    INVALID(scene_move_many(0, NULL, 1));
+    INVALID(scene_move_many(0, (const uint32_t *)1, 1));
+    INVALID(scene_move_many(129, NULL, 0));
+    INVALID(scene_move_many(126, xy, 3));
+    INVALID(scene_move_many(1, xy, 0xffffffffu));
+    INVALID(scene_move_many(0xffffffffu, xy, 2));
+    return 0;
+}
+
+static int32_t reuse_queue(void)
+{
+    uint32_t fence;
+    uint32_t xy[2] = {XY(-123, 45), XY(6, -7)};
+    /* Change the order of the slots after clearing the queue. */
+    OK(scene_move_many(126, xy, 2));
+    OK(scene_move(0, 5, 6));
+    OK(scene_move_many(126, xy, 2));
+    OK(scene_sprite(127, NULL));
+    OK(scene_submit(&fence));
+    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1000));
+    REQUIRE(CONS32_GFX2_SLOT(40)[0] == XY(5, 6));
+    REQUIRE(CONS32_GFX2_SLOT(166)[0] == XY(-123, 45));
+    REQUIRE(CONS32_GFX2_SLOT(167)[0] == 0);
+    REQUIRE(CONS32_GFX2_SLOT(167)[3] == 0);
+    return 0;
+}
+
 int32_t scene_checks(const char *test)
 {
     static uint8_t tiles[128];
@@ -81,23 +122,18 @@ int32_t scene_checks(const char *test)
     REQUIRE(scene_open(&config) == CONS32_DEVICE_BUSY);
     REQUIRE(!invalid_edits());
     OK(scene_scroll(0, -1, 2));
-    for (uint32_t i = 0; i < 128; i++) {
-        OK(scene_move(i, i + 1, 8));
-        OK(scene_move(i, i + 2, 9));
-    }
+    REQUIRE(!moves());
     OK(scene_sprite(127, &sprite));
     INVALID(scene_submit(NULL));
     OK(scene_submit(&fence));
     OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1000));
     REQUIRE(CONS32_GFX2_SLOT(40)[0] == XY(2, 9));
+    REQUIRE(CONS32_GFX2_SLOT(165)[0] == XY(-32768, 32767));
+    REQUIRE(CONS32_GFX2_SLOT(166)[0] == XY(-15, -9));
     REQUIRE(CONS32_GFX2_SLOT(167)[0] == XY(-1, 0));
     Print("sc clipped\n");
     GetChar();
-    OK(scene_move(127, 11, 20));
-    OK(scene_sprite(127, NULL));
-    OK(scene_submit(&fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1000));
-    REQUIRE(CONS32_GFX2_SLOT(167)[3] == 0);
+    REQUIRE(!reuse_queue());
     OK(scene_close());
     INVALID(scene_close());
     return 0;

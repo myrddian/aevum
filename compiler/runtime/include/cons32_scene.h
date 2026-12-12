@@ -44,6 +44,9 @@ Cons32DeviceStatus scene_close(void);
 Cons32DeviceStatus scene_scroll(uint32_t layer, int32_t x, int32_t y);
 Cons32DeviceStatus scene_sprite(uint32_t slot, const Cons32SceneSprite *sprite); /* NULL hides. */
 Cons32DeviceStatus scene_move(uint32_t slot, int32_t x, int32_t y);
+/* Packed signed 16-bit (x, y) pairs for consecutive slots. */
+#define CONS32_SCENE_XY(x, y) (((uint32_t)(x) & 0xffffu) | ((uint32_t)(y) << 16))
+Cons32DeviceStatus scene_move_many(uint32_t first, const uint32_t *xy, uint32_t count);
 /* Wait for STARTED to pipeline, PUBLISHED for visibility, using g2_frame_wait. */
 Cons32DeviceStatus scene_submit(uint32_t *fence);
 

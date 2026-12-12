@@ -76,7 +76,7 @@ cover both machines and include the guest benchmarks.
 640 × 480 or 1024 × 768 raster. Link `LIBSCENE.O` with `LIBG2.O` from the V2 image.
 `make test-libscene` checks published pixels and `make bench-libscene` compares
 [guest and device costs](docs/research/perf-log.md#libscene-and-hand-written-v2-lists)
-against hand-written lists at both sizes.
+for individual sprite moves, bulk moves and hand-written lists at both sizes.
 
 The built-in boot demo halts at `uPC=009` after 9 clocks with `A2=3`. The Phase 1 demo assembles [dispatch.uasm](examples/dispatch.uasm), selects table entry `0x21`, calls and returns from a micro-subroutine and halts at `uPC=006` after 8 clocks with `A2=1`.
 

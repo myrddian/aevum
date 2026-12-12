@@ -11,7 +11,7 @@
 /* Only a first edit adds a slot to the patch list. Further edits overwrite its
  * pending value. An unchanged submit visits no layer or sprite. */
 typedef struct {
-    uint32_t value, pending;
+    uint32_t value, index;
 } Position;
 
 static struct {
@@ -99,19 +99,27 @@ Cons32DeviceStatus scene_close(void)
     return CONS32_DEVICE_OK;
 }
 
-static void position(Position *pos, uint32_t slot, uint32_t value)
+/* The index is a hint. It is live only if the queue points back to this
+ * slot. Dropping count clears the entire queue without revisiting each edit. */
+static void positions(Position *pos, uint32_t slot, const uint32_t *xy, uint32_t count)
 {
-    if (pos->value == value) {
-        return;
+    uint32_t used = scene.count;
+    for (uint32_t i = 0; i < count; i++, pos++, slot++) {
+        uint32_t value = xy[i];
+        if (pos->value == value) {
+            continue;
+        }
+        uint32_t index = pos->index;
+        if (index >= used || scene.patches[index].slot != slot) {
+            index = used++;
+            pos->index = index;
+            scene.patches[index].slot = slot;
+            /* Every edit targets word zero. The queue is zeroed at open. */
+        }
+        pos->value = value;
+        scene.patches[index].value = value;
     }
-    if (!pos->pending) {
-        pos->pending = ++scene.count;
-        Cons32G2Patch *patch = &scene.patches[pos->pending - 1];
-        patch->slot = slot;
-        /* All position edits target word zero. The queue is zeroed at open. */
-    }
-    pos->value = value;
-    scene.patches[pos->pending - 1].value = value;
+    scene.count = used;
 }
 
 Cons32DeviceStatus scene_scroll(uint32_t layer, int32_t x, int32_t y)
@@ -119,7 +127,8 @@ Cons32DeviceStatus scene_scroll(uint32_t layer, int32_t x, int32_t y)
     if (!owned() || layer >= scene.layers) {
         return CONS32_DEVICE_INVALID;
     }
-    position(&scene.scroll[layer], SCENE_SCROLL + layer, SCENE_XY(x, y));
+    uint32_t xy = CONS32_SCENE_XY(x, y);
+    positions(&scene.scroll[layer], SCENE_SCROLL + layer, &xy, 1);
     return CONS32_DEVICE_OK;
 }
 
@@ -133,7 +142,18 @@ Cons32DeviceStatus scene_move(uint32_t slot, int32_t x, int32_t y)
     if (!owned() || slot >= scene.sprites || !coordinate(x) || !coordinate(y)) {
         return CONS32_DEVICE_INVALID;
     }
-    position(&scene.xy[slot], SCENE_SPRITES + slot, SCENE_XY(x, y));
+    uint32_t xy = CONS32_SCENE_XY(x, y);
+    positions(&scene.xy[slot], SCENE_SPRITES + slot, &xy, 1);
+    return CONS32_DEVICE_OK;
+}
+
+Cons32DeviceStatus scene_move_many(uint32_t first, const uint32_t *xy, uint32_t count)
+{
+    if (!owned() || first > scene.sprites || count > scene.sprites - first ||
+        (count && !buffer(xy, count * sizeof(*xy), 3))) {
+        return CONS32_DEVICE_INVALID;
+    }
+    positions(&scene.xy[first], SCENE_SPRITES + first, xy, count);
     return CONS32_DEVICE_OK;
 }
 
@@ -151,7 +171,7 @@ Cons32DeviceStatus scene_sprite(uint32_t slot, const Cons32SceneSprite *sprite)
             (sprite->flags & ~(CONS32_SCENE_FLIP_X | CONS32_SCENE_FLIP_Y))) {
             return CONS32_DEVICE_INVALID;
         }
-        words[0] = SCENE_XY(sprite->x, sprite->y);
+        words[0] = CONS32_SCENE_XY(sprite->x, sprite->y);
         words[2] = sprite->tile | ((sprite->width - 1u) << 16) | ((sprite->height - 1u) << 24);
         words[3] = 1u | sprite->flags | (sprite->bank << 8);
     }
@@ -159,8 +179,8 @@ Cons32DeviceStatus scene_sprite(uint32_t slot, const Cons32SceneSprite *sprite)
     /* A replacement wins over a move already queued for this slot. */
     Position *pos = &scene.xy[slot];
     pos->value = words[0];
-    if (pos->pending) {
-        scene.patches[pos->pending - 1].value = words[0];
+    if (pos->index < scene.count && scene.patches[pos->index].slot == SCENE_SPRITES + slot) {
+        scene.patches[pos->index].value = words[0];
     }
     return CONS32_DEVICE_OK;
 }
@@ -172,14 +192,6 @@ Cons32DeviceStatus scene_submit(uint32_t *fence)
     }
     if (scene.count) {
         SCENE_TRY(g2_raw_patch(scene.patches, scene.count));
-        for (uint32_t i = 0; i < scene.count; i++) {
-            uint32_t slot = scene.patches[i].slot;
-            if (slot >= SCENE_SPRITES) {
-                scene.xy[slot - SCENE_SPRITES].pending = 0;
-            } else {
-                scene.scroll[slot - SCENE_SCROLL].pending = 0;
-            }
-        }
         scene.count = 0;
     }
     return g2_raw_commit(CONS32_G2_RAW_FLIP_RASTER, fence);
