@@ -7,10 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v3
 
-**Status:** Draft. It is the library side of
-[ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner) and is written ahead
-of its implementation. Items marked *ruling* were decided by the writer and are listed under
-[Rulings](#rulings).
+**Status:** Implemented by Stage 7. This is the library side of
+[ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner).
+See [Rulings](#rulings) for the implementation decisions.
 
 LIBGFX v3 puts a driver layer under the calls of [LIBGFX v1](libgfx-v1.md) and
 [v2](libgfx-v2.md). A hardware session binds a **V1 driver** or a **V2 driver** when it opens, by
@@ -241,6 +240,11 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
      the V1 registers are at reset: 640 × 480, backdrop 0, both layers and every sprite disabled.
      The V1 registers keep what an earlier session wrote. A program must set what it uses
      (*ruling G20*).
+   - **Scene Copper** keeps a committed copy separate from the draft. The first nonempty
+     commit needs about 9 KiB of heap for the list and upload buffer. If allocation fails,
+     it returns `CONS32_DEVICE_NO_SPACE` and leaves the draft open. An empty commit or disable
+     frees this storage. The scene-domain step forms finish immediately. A submit expands
+     the committed moves against that scene's register values.
    - **A map entry at an odd place.** A `gfx_map_upload` that starts or ends on an odd entry
      keeps that entry for the next scene's frame, sixteen of them at most. With no place left,
      the call commits a frame that only places them and waits for its publication, so it may
@@ -249,7 +253,8 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
      (*ruling G22*). The call makes sure of a place for each of its odd entries before it keeps
      either, so that frame places none of the call's own, and a call that fails keeps no entry
      of its own waiting: after a busy call at most whole words of its range are written, as
-     item 7 states for every upload.
+     item 7 states for every upload. If staging fails, an older staged value at either end
+     stays queued. The owner accepted this rule on 2026-12-11.
      `gfx_scene_submit` places the kept entries first, with the loads that fit beside them,
      when they and the scene's loads are together more than the 26 transfers of a scene part.
      `gfx_close` places the entries that still wait, by one more frame, so the map store has
@@ -386,8 +391,8 @@ reports. Programs do not ask for it.
   at the size its control word selects (2 to 32 KiB). For each accepted sprite, its `W × H` tiles.
   For each scene Copper target in use, a row table.
 - **When everything fits**, the driver loads what is not yet resident before the bands and leaves
-  it resident for later scenes. To make room it evicts what was used longest ago and the scene
-  does not need.
+  it resident for later scenes. To make room it evicts the least recently used extent
+  eligible for that allocation and unused by the scene (frame ruling F17).
 - **When it does not fit**, the driver *streams*: it splits painter's order into groups that each
   fit, and inside every band loads again the rows of TRAM that one group wrote over another's.
   What no group writes over is loaded once and stays resident for later frames. The pixels are
@@ -399,6 +404,7 @@ reports. Programs do not ask for it.
 - **When one group cannot fit by itself**, for example a 128 × 128 map on a machine with 16 KiB of
   map RAM, `gfx_scene_submit` returns `CONS32_DEVICE_NO_SPACE` and draws nothing (*ruling G5*).
   So does a streamed scene whose groups have more than 26 extents between them.
+  The owner accepted this limit on 2026-12-11.
 - **A machine with 512 KiB of input TRAM and 64 KiB of map RAM** fits every V1 scene without
   streaming: V1's 256 KiB of tiles and its row tables need the next power of two. The
   differential oracle runs with at least those sizes.
@@ -531,18 +537,61 @@ never runs a list freely (*ruling G2*) and allocates nothing from the asset heap
   on both drivers. Under the V2 driver the lessee and the owner share the one working set, which
   [the frame builder](libgfx-v3-frames.md#sharing-the-set) partitions between them. The lessee's
   `gfx_scene_submit` commits a frame that carries its scene and whatever the owner has flushed
-  and not yet started.
-- **Lending the screen and task end.** The kernel writes GRAPHICS_RELEASE, which stops the device
-  and discards a commit that has not started. The session's later calls return
-  `CONS32_DEVICE_CONFLICT`, as when a V1 route changes.
+  and not yet started. A V2 scene session uses `gfx_tile_upload` for tiles. The V1 tile RAM
+  address is unavailable on V2.
+- **Lending the screen and task end.** GRAPHICS_RELEASE stops the device and discards a
+  commit that has not started. The owner receives `CONS32_DEVICE_CONFLICT` while another task
+  owns the display. A handover on V2 follows the recovery rules below.
+
+## Holds on V2
+
+A hardware session declares `GraphicsRestores(1)` when it opens. After a hold and resume, or
+when a lender gets the screen back, [kernel v9](kernel-v9.md#the-callers) has bound cleared
+pages and advanced `GraphicsEpoch`. The first synchronous drawing or presentation call with
+interrupts enabled rebuilds the working set and restores the picture before continuing. A
+stepped program can call `gfx_wait_frame` once to do this. Recovery can take several frames.
+
+- While recovery is pending, a drawing or presentation `_begin`, `gfx_frame_status` or a
+  call with interrupts masked returns `CONS32_DEVICE_BUSY`. Waiting on a pre-handover frame
+  fence during recovery returns `CONS32_DEVICE_CONFLICT`. After rebind, use the new session
+  fences. A step interrupted by a handover can report conflict.
+- The driver replays the owner's raster transfers in order, including direct page syncs,
+  copies from staging, bitmap uploads and flips. It rewrites an open batch without flushing it.
+  It also restores palette entries written through LIBGFX, tile and map uploads, and the last
+  submitted owner scene with its scene Copper moves. Later edits stay available to the next
+  submit. TRAM residency starts empty.
+- The [restore log](../../docs/superpowers/specs/2026-12-13-libgfx-hold-restore.md) grows in
+  64 KiB pool runs to 2 MiB. Two successive full replacements and flips retire earlier raster
+  work. Runs with bitmap uploads stay in order, and drawing into a bitmap prevents further
+  retirement. Tile and map copies use up to 320 KiB, with up to another 320 KiB for edits
+  since the last scene submit. A submitted scene and its Copper list use five pool pages.
+- If a run cannot be acquired, including when growth would need interrupts enabled, drawing
+  can continue in the same epoch. A later handover with incomplete history, or failed replay,
+  gives `CONS32_DEVICE_LOST` until close. Close with interrupts enabled to discard the history
+  without replay. Reopen and rebuild the picture.
+- The log covers the owner's LIBGFX calls. It excludes inherited contents, raw MMIO writes,
+  display Copper, glyph and region state, and the private drawing of another task's scene
+  session. The V1 device and pane sessions keep their existing behavior.
 
 ## Verification
 
-`make test-libgfx`, `make test-libgfx-video`, `make test-gfx-demos` and `make test-scene-lease`
-run against both machine selections. The V1 run is today's. The V2 run adds a comparison: after
-each published present, the composed frame of the V2 machine equals that of the V1 machine running
-the same program. Fixtures that read V1 registers or graphics memory directly are ported behind
-LIBGFX first, or run on the V1 selection only until the cut-over.
+`make test-libgfx-hold` holds a borrower with Ctrl+Alt+F12, overwrites its data from the lender
+and checks the composed picture after `GraphicsResume`. It also exercises direct-mode
+compaction, nonblocking admission, exhausted storage and reopening.
+
+`make test-scene-lease` and `make test-scene-lease-v2` exercise a leased scene in a pane
+on V1 and V2. `make test-libgfx-identity` compares the composed frames of separate owner and
+lessee programs after release and reopen, a merged frame, a lease return and a task kill.
+
+`make test` runs `test-libgfx`, `test-libgfx-video`, `test-gfx-demos` and their `-v2`
+counterparts. Monitor and SDL captures of the HolyC32 viewer and panel agree. The desktop
+demo posts a checkpoint after publishing a fixed animation frame. Both V2 hosts must match
+the V1 export byte for byte. The identity harness compares composed frames at each checkpoint
+on the oracle machine and repeats the cases that fit on the minimum machine.
+Fixtures that access retired addresses directly remain on V1 until the cut-over.
+
+`make bench-libgfx-scenes` reports guest submission and publication times, device frame costs
+and upload rates. See the [measurements](../../docs/research/perf-log.md#stage-7-libgfx-on-both-devices).
 
 ## Rulings
 
@@ -569,7 +618,7 @@ LIBGFX first, or run on the V1 selection only until the cut-over.
 | G19 | `gfx_scene_submit` commits a batch of more than 63 transfers first and is busy until its frame is published. The scene calls that set the record are not busy for a frame in flight; they are still busy while a stepped operation is admitted. Task 8 ruling, accepted by the owner 2026-12-11 |
 | G20 | The scene record is taken from the program's heap by the first scene call of a session and starts at V1's reset values. Task 8 ruling, accepted by the owner 2026-12-11 |
 | G21 | At most sixteen odd map entries wait for the next scene. One more commits a frame that only places them, and so do a submit whose loads have no transfers left beside them and `gfx_close`. Task 8 ruling, accepted by the owner 2026-12-11 |
-| G22 | Where `gfx_scene_submit` or `gfx_map_upload` must first commit a frame that only loads or places, and the caller has interrupts off, the call commits that frame and returns `CONS32_DEVICE_BUSY`, where Task 8 committed nothing. A retry after the frame's publication goes on, so a caller that never enables interrupts is not busy for good. Task 9 ruling, pending the owner's acknowledgement |
+| G22 | Where `gfx_scene_submit` or `gfx_map_upload` must first commit a frame that only loads or places, and the caller has interrupts off, the call commits that frame and returns `CONS32_DEVICE_BUSY`, where Task 8 committed nothing. A retry after the frame's publication goes on, so a caller that never enables interrupts is not busy for good. Task 9 ruling, accepted by the owner 2026-12-11 |
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

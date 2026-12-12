@@ -20,6 +20,7 @@
 #define OPEN_RANGE 3u
 #define OPEN_LOCKED 4u
 #define PUSH_REFUSED 5u /* not an OPEN result: the window refused a push */
+#define SESSION_LOST 6u /* lease returned or owner released the device */
 #define IDLE_TRIES 2u /* tries at a destination that a stopped, idle device still locks */
 #define DRAIN_POLLS 4u /* the FIFO holds two words at most, four edges of draining */
 
@@ -37,6 +38,10 @@ static uint32_t chunk(uint32_t vram, const uint32_t *words, uint32_t bytes)
 {
     uint32_t enabled = gfx_irq_save();
 
+    if (GFX_V2() && !gfx2_route_current()) {
+        gfx_irq_restore(enabled);
+        return SESSION_LOST;
+    }
     *CONS32_GFX2_UPLOAD_DEST = vram;
     *CONS32_GFX2_UPLOAD_LENGTH = bytes;
     *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_OPEN;
@@ -92,7 +97,13 @@ static Cons32DeviceStatus send(uint32_t vram, const uint32_t *words, uint32_t by
     for (;;) {
         uint32_t result = chunk(vram, words, bytes);
         if (result == 0) {
+            if (gfx_state.retain) {
+                gfx_state.retain(vram, words, bytes);
+            }
             return CONS32_DEVICE_OK;
+        }
+        if (result == SESSION_LOST) {
+            return CONS32_DEVICE_CONFLICT;
         }
         if (result == OPEN_RANGE) {
             return CONS32_DEVICE_IO;

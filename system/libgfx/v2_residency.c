@@ -148,14 +148,19 @@ static bool resident(Gfx2Need *need)
 }
 
 /* Gives up the least recently used extent that the plan in hand does not need: one of the
- * space that wants room, or of either space when the table itself is full. */
-static bool evict(uint32_t space, bool any)
+ * space that wants room, or of either space when the table itself is full. A sprite
+ * cannot use an offset beyond its 256 KiB address range, even on a larger machine. */
+static bool evict(const Gfx2Need *need, bool any)
 {
     uint32_t oldest = EXTENTS;
 
     for (uint32_t i = 0; i < table.top; i++) {
         const Gfx2Extent *extent = &table.extents[i];
-        if (extent->bytes == 0 || extent->used == table.clock || (!any && extent->space != space)) {
+        if (extent->bytes == 0 || extent->used == table.clock) {
+            continue;
+        }
+        if (!any && (extent->space != need->space ||
+                     (need->low && extent->offset >= GFX2_SPRITE_AREA))) {
             continue;
         }
         if (oldest == EXTENTS ||
@@ -189,7 +194,7 @@ static bool place(Gfx2Need *need, Gfx2Plan *plan, uint32_t *later)
     uint32_t entry = free_entry(), offset = 0;
 
     while (entry == EXTENTS || !allocate(need, &offset)) {
-        if (!evict(need->space, entry == EXTENTS)) {
+        if (!evict(need, entry == EXTENTS)) {
             return false;
         }
         entry = free_entry();
@@ -305,7 +310,10 @@ void gfx2_residency_touch(uint32_t source, uint32_t bytes)
     for (uint32_t i = 0; i < table.top; i++) {
         Gfx2Extent *extent = &table.extents[i];
         uint32_t end = extent->source + extent->bytes;
-        bool wraps = extent->space == GFX2_SPACE_INPUT && end > store_end;
+        bool wraps = extent->source < store_end && end > store_end;
+        if (wraps && source >= store_end) {
+            continue;
+        }
         if (extent->bytes != 0 &&
             ((source < end && extent->source < source + bytes) ||
              (wraps && source < end - GFX2_TILE_STORE_BYTES))) {

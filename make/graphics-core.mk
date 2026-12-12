@@ -1,0 +1,80 @@
+# Copyright (c) 2026 Enzo Reyes.
+# Licensed under the GNU General Public License, version 3 or any later version.
+# Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+# See LICENSE for the terms governing use, modification, and redistribution.
+
+# Keep specialist objects independently linkable. The gc_ names are private
+# between matching releases of CORE and the specialists.
+MANAGED_LIBS = libpp libgfxcore libdraw libscene2 libtext
+MANAGED_OBJECTS = $(addprefix build/,$(addsuffix .o,$(MANAGED_LIBS)))
+MANAGED_HEADERS = $(foreach lib,$(MANAGED_LIBS),$(wildcard system/$(lib)/*.h))
+G2_DRIVER_NAMES = g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
+                  g2_open g2_close g2_restore g2_caps g2_palette_set g2_font_read \
+                  g2_frame_wait g2_frame_status g2_asset_alloc g2_asset_info g2_asset_free \
+                  g2_asset_upload g2_raw_begin g2_raw_stop g2_raw_result g2_raw_end
+
+# The legacy list submitter, atlas uploader and copper helpers aren't called
+# by the immediate driver. Export controls visibility but retains entire objects.
+G2_DRIVER_OBJECTS = $(filter-out $(addprefix build/libg2-objs/,atlas_upload.o submit.o copper.o),$(LIBG2_OBJECTS))
+build/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_SHARED) build/cons32-ld make/graphics-core.mk
+	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
+
+libpp_exports = pp_begin pp_emit pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
+                pp_tile_lin pp_tile_aff pp_spr_lin pp_spr_aff pp_alu_r pp_alu_i pp_key pp_out
+libdraw_exports = draw_fill draw_line draw_copy draw_key draw_expand
+libscene2_exports = scene_attach scene_rebind scene_set_scroll scene_set_sprite scene_set_position \
+                    scene_set_positions scene_layer_program scene_sprite_program scene_begin_bands \
+                    scene_render scene_detach
+libtext_exports = text_open text_reload text_reserve text_set text_measure text_revision \
+                  text_draw text_mask text_release text_close
+libgfxcore_exports = core_open core_close core_restore core_caps core_status core_palette core_alloc \
+                     core_release core_view core_view_info core_backbuffer core_subview core_drop_view \
+                     core_upload core_begin core_compile core_begin_list core_submit_list core_drop_list \
+                     core_measure core_discard core_submit core_wait core_load core_store \
+                     core_program core_drop_program core_bind core_drop_binding core_bind_surface \
+                     core_bind_uniform core_bind_rows core_bind_remap core_begin_bands core_draw \
+                     core_end_bands gc_context gc_context_id gc_frame gc_frame_id gc_epoch gc_gen \
+                     gc_buffer gc_bytes gc_view gc_resource gc_borrow gc_font_read gc_mark \
+                     gc_rollback gc_hook gc_defer_upload gc_in_bands gc_pp_finish gc_rectangle \
+                     gc_line gc_expand gc_override gc_retain gc_unretain gc_capture gc_uncapture \
+                     gc_note_scene gc_begin_opaque gc_layer gc_sprites gc_on_close gc_pin_status
+
+build/managed/%.o: system/%.c $(MANAGED_HEADERS) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	mkdir -p $(@D)
+	$(LIBGFX_CC) -o $@ $<
+
+define managed_library
+build/$(1).o: $(patsubst system/%.c,build/managed/%.o,$(wildcard system/$(1)/*.c)) build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$($(1)_exports)) -o $$@ $$(filter %.o,$$^)
+endef
+$(foreach lib,$(MANAGED_LIBS),$(eval $(call managed_library,$(lib))))
+
+build/pp-test: tests/graphics/pp_test.c system/libpp/builder.c system/libpp/encoding.h \
+               compiler/runtime/include/cons32_pp.h $(wildcard tests/components/gfx2_*.h) build/libcons32.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
+	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
+
+build/draw-device: tests/graphics/draw_device.c system/libdraw/draw.c system/libgfxcore/transfer.c \
+                   $(MANAGED_HEADERS) $(COMPILER_RUNTIME) $(wildcard tests/components/gfx2_*.h) build/libcons32.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
+	    -idirafter compiler/runtime/include $(filter tests/graphics/%.c system/%.c %.a,$^) -o $@
+
+GRAPHICS_GUEST = $(filter-out tests/graphics/pp_test.c tests/graphics/draw_device.c,$(wildcard tests/graphics/*.c))
+build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/cons32cc
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
+
+build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/libg2-driver.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/libg2-driver.o
+
+.PHONY: test-libpp test-gfxcore test-libdraw
+test-libdraw: build/draw-device build/libdraw.o
+	build/draw-device
+
+test-libpp: build/pp-test build/libpp.o
+	build/pp-test
+
+test-gfxcore: build/managed-tests build/system-v2.img build/kernel.c32n build/cons32-mcp build/cons32-disk
+	PYTHONPATH=tests/integration python3 -B tests/graphics/run.py
+
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later

@@ -17,6 +17,7 @@
 
 typedef struct {
     Gfx2Need needs[NEEDS];
+    uint32_t input, map; /* fixed for the lifetime of the machine */
     uint32_t count;
     uint32_t recent; /* the need that the last lookup found */
 } Needs;
@@ -25,6 +26,10 @@ static Needs list;
 
 void gfx2_needs_begin(void)
 {
+    if (list.input == 0) {
+        list.input = *CONS32_GFX2_TRAM_INPUT_SIZE;
+        list.map = *CONS32_GFX2_TRAM_MAP_SIZE;
+    }
     list.count = 0;
     list.recent = 0;
 }
@@ -38,7 +43,9 @@ Gfx2Need *gfx2_needs(uint32_t *count)
 /* A range of the tile store that passes the store's end is loaded as two pieces. */
 uint32_t gfx2_need_pieces(uint32_t space, uint32_t source, uint32_t bytes)
 {
-    return space == GFX2_SPACE_INPUT && source + bytes > TILE_STORE_END ? 2u : 1u;
+    return space == GFX2_SPACE_INPUT && source < TILE_STORE_END && source + bytes > TILE_STORE_END
+               ? 2u
+               : 1u;
 }
 
 static bool need_holds(const Gfx2Need *need, uint32_t space, uint32_t source, uint32_t bytes,
@@ -160,7 +167,7 @@ bool gfx2_need(uint32_t space, uint32_t source, uint32_t bytes, bool low, Gfx2Ru
  * RAM. A layout from nothing packs each of the three without a gap, so the sums decide. */
 bool gfx2_needs_fit(void)
 {
-    uint32_t input = *CONS32_GFX2_TRAM_INPUT_SIZE;
+    uint32_t input = list.input;
     uint32_t area = input > GFX2_SPRITE_AREA ? GFX2_SPRITE_AREA : input;
     uint32_t low = 0, high = 0, maps = 0;
 
@@ -174,7 +181,7 @@ bool gfx2_needs_fit(void)
             high += need->bytes;
         }
     }
-    return maps <= *CONS32_GFX2_TRAM_MAP_SIZE && low <= area && high <= input - low;
+    return maps <= list.map && low <= area && high <= input - low;
 }
 
 /* The listed range that holds a range, and where it is resident. A range in the part of a need

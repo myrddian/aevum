@@ -1,0 +1,75 @@
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+
+# G2 driver v1 · Trusted V2 writes
+
+The [CORE backend](../../system/libgfxcore/backend.c) calls the immediate
+driver defined in [cons32_g2_driver.h](../../compiler/runtime/include/cons32_g2_driver.h).
+Use `build/libg2-driver.o` or `/SYS/LIB/LIBG2DRV.O` for the driver and its
+session operations. Link one G2 implementation per program. Existing
+[LIBG2 v1](libg2-v1.md) builds keep their checked raw entry points.
+
+## Ownership
+
+CORE owns the working set throughout a managed session. Direct callers
+take exclusive responsibility for it under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md#direct-g2-access).
+Enter [raw mode](libg2-v1.md#raw-list-mode) with `g2_open` and
+`g2_raw_begin` before the first write. Never issue direct writes while
+CORE owns the session. Even a valid write can invalidate cached state.
+
+## Caller contract
+
+The driver trusts the selected mode, pointers, flags, indices and lengths.
+Supply stable, word-aligned RAM for every nonempty input and a writable
+word for the commit fence. Counts are in elements. The calls return
+`Cons32DeviceStatus`. Violating a precondition can damage the working set
+or other memory before any device refusal.
+
+| Call | Required arguments and effect |
+| --- | --- |
+| `g2_driver_words(first, words, count)` | Write a consecutive run in the 1,024-word list, with first at most 1,024 and count at most 1,024 minus first. |
+| `g2_driver_slot(slot, words)` | Write all 16 words of slot 1–254. A surface write updates tracking for upload and asset lifetime checks. |
+| `g2_driver_patch(patches, count)` | Write an array of `Cons32G2Patch` triples in order. Use slots 32–254 and word offsets 0–15. Repeated writes to a word take effect in order. |
+| `g2_driver_patch_commit(patches, count, flags, fence, written)` | Apply the patches in order and commit once. Supply separate writable words for the fence and the number of patch words written. The count is returned even on failure. Only acceptance updates the fence. |
+| `g2_driver_commit(flags, fence)` | Use only the raw repeat and raster or scene flip bits. Commit the current working set and return the accepted stamp through the fence pointer. |
+
+A zero count reads no input. The combined call still commits the working
+set. It accepts the same patch triples and flags as the individual calls.
+The commit guard can include up to 13 final patches. The frame flags,
+CONTROL and COMMIT take the other three writes. A longer final run gets
+its own guard. A refused commit leaves all patch writes in the working
+set. A guard failure can leave a prefix applied.
+
+Before writing a list or descriptor, the driver checks for a free commit
+slot and a started predecessor. When both hold, it goes directly to the
+guard. Otherwise it uses the bounded slot wait, including its checks for
+discarded submissions. With interrupts off it returns BUSY if it would
+have to wait. Each nonempty run uses
+[guarded spans](libg2-v1.md#guarded-spans) of up to 16 writes with an
+ownership and graphics epoch check inside every span. A failed guard
+leaves earlier spans applied. The caller must recover partial writes.
+Surface slots require whole writes because a partial patch would leave
+the recorded asset references stale.
+
+## Commit and recovery
+
+Commit waits for the previous submission to start and for uploads to
+drain. It sets STOP and ONCE for the copy window and settles PENDING
+before returning. An accepted submission records its surface references
+and issues a fence usable with `g2_frame_wait`. A device refusal returns
+INVALID, leaves the fence word untouched and resumes a previous repeating
+list. Read `g2_raw_result` for the refusal code and command index.
+
+With interrupts masked a required sleep returns BUSY. CONFLICT suspends
+writes. On LOST restore the session, enter raw mode again and repopulate
+the working set. The driver allocates no resources, builds no scene and
+performs no automatic rollback.
+
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->

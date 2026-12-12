@@ -10,27 +10,41 @@ monitor=$1
 desktop=$2
 kernel=$3
 disk=$4
-raw=$5
+reference=$5 # V1 native demo or the V1/V2 checkpoint harness
 guest_disk=$6
 guest_frame=$7
 raw_blank=$8
 guest_blank=$9
+shift 9
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
 desktop_frame() {
-    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --once --disk "$1"         --vblanks "$2" --frame "$3" "$kernel" >"$scratch/desktop.log"
+    image=$1 blank=$2 output=$3
+    shift 3
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" "$@" --once --disk "$image" \
+        --vblanks "$blank" --frame "$output" "$kernel" >"$scratch/desktop.log"
 }
 
 pixel() {
     od -An -tx1 -j "$((16 + 3 * (1024 * $3 + $2)))" -N 3 "$1" | tr -d '[:space:]'
 }
 
-"$monitor" --native "$raw" --vblanks "$raw_blank" --frame "$scratch/raw.ppm" >"$scratch/raw.log"
-cmp "$guest_frame" "$scratch/raw.ppm"
-desktop_frame "$guest_disk" "$guest_blank" build/desktop-graphics.ppm
-cmp "$guest_frame" build/desktop-graphics.ppm
+if [ "$#" -eq 0 ]; then
+    "$monitor" --native "$reference" --vblanks "$raw_blank" --frame "$scratch/raw.ppm" >"$scratch/raw.log"
+    cmp "$guest_frame" "$scratch/raw.ppm"
+    desktop_frame "$guest_disk" "$guest_blank" build/desktop-graphics.ppm
+    cmp "$guest_frame" build/desktop-graphics.ppm
+else
+    # The checkpoint build waits for a mailbox reply. Both capture hosts leave it parked.
+    "$reference" "$kernel" "$guest_disk" 1
+    "$monitor" "$@" --native "$kernel" --disk "$guest_disk" --vblanks "$guest_blank" \
+        --frame "$scratch/guest.ppm" >"$scratch/guest.log"
+    desktop_frame "$guest_disk" "$guest_blank" "$scratch/desktop.ppm" "$@"
+    cmp "$guest_frame" "$scratch/guest.ppm"
+    cmp "$guest_frame" "$scratch/desktop.ppm"
+fi
 
 cp "$guest_disk" "$scratch/panel.img"
 printf 'SESSION=/DEMO/GFXPANEL\n' >"$scratch/panel.cfg"
@@ -38,9 +52,9 @@ printf 'SESSION=/DEMO/GFXPANEL\n' >"$scratch/panel.cfg"
 panel="$scratch/panel.ppm"
 # Wait for the packed kernel boot, the panel's load with LIBGFX linked in and its first flip.
 panel_blank=300
-"$monitor" --native "$kernel" --disk "$scratch/panel.img" --vblanks "$panel_blank" \
+"$monitor" "$@" --native "$kernel" --disk "$scratch/panel.img" --vblanks "$panel_blank" \
     --frame "$panel" >"$scratch/panel.log"
-desktop_frame "$scratch/panel.img" "$panel_blank" "$scratch/panel-desktop.ppm"
+desktop_frame "$scratch/panel.img" "$panel_blank" "$scratch/panel-desktop.ppm" "$@"
 cmp "$panel" "$scratch/panel-desktop.ppm"
 test "$(wc -c <"$panel" | tr -d '[:space:]')" = 2359312
 test "$(pixel "$panel" 0 0)" = 101820

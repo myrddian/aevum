@@ -45,10 +45,11 @@ MACHINE_SOURCES = $(MICROCODE_SOURCES) $(NATIVE_SOURCES) build/native-stack-v6.c
         test-compiler-loop-stack test-compiler-ssa test-compiler-packed test-sound test-graphics test-graphics-v2-hosts test-copper-blitter \
         compiler-selfcheck test-runtime test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing test-ld ld-selfcheck \
         test-make make-selfcheck test-selfhost test-kernel-tools test-kernel-make \
-        test-vcon test-pixels test-scene-lease test-console-switch-v2 test-gfx-lend-v2 test-libg2-lend test-libg2-lend-all test-system-v2 test-copblit-v2 test-consoles-mcp test-tools test-tools-text \
+        test-vcon test-pixels test-scene-lease test-scene-lease-v2 test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 test-copblit-v2 test-consoles-mcp test-tools test-tools-text \
         test-project-workbench \
         test-emacs test-emacs-editing bench-emacs test-tools-more test-tools-vi test-tools-vi-edit test-tools-vi-undo \
-        test-tools-help test-tools-fsck test-device-abi test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity test-libgfx-video test-gfx-demos \
+        test-tools-help test-tools-fsck test-device-abi test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity \
+        test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \
         test-libg2 libgfx-baseline libgfx-unchanged \
         test-libsnd test-block-access test-block-lisp-ranges test-device-profile bench-libc-profile bench-native-profile \
         test-kernel-slow test-slow test-all test-sound-software test-lisp test-lisp-bootstrap \
@@ -501,6 +502,26 @@ test-gfx-demos: build/cons32-monitor build/cons32-desktop build/graphics-demo.c3
 	    build/kernel.c32n build/cons32-disk build/graphics-demo.c32n build/graphics-demo.img \
 	    build/graphics-export.ppm $(GRAPHICS_VBLANKS) $(GRAPHICS_GUEST_VBLANKS)
 
+# At blank N the raw V1 demo has published animation frame N - 1. The guest demo's
+# animation repeats after 512 frames. Let gfxdiff rendezvous on that exact picture.
+build/graphics-check.img: build/system.img $(GRAPHICS_GUEST_SOURCES) \
+                          tests/integration/kernel/libgfx/checkpoint.h force-graphics-export
+	printf '#define GFX_DEMO_FRAME %su\n#include "desktop.c"\n' $$(( $(GRAPHICS_VBLANKS) - 1 )) > $@.c
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I examples/graphics/guest \
+	    -I tests/integration/kernel/libgfx -o $@.o $@.c $(filter-out %/desktop.c,$(GRAPHICS_GUEST_SOURCES))
+	build/cons32-ld --libc build/libc.o -o $@.bin $@.o build/libgfx.o
+	cp $< $@.tmp
+	build/cons32-disk $@.tmp put $@.bin /DEMO/GFXCHECK
+	printf 'SESSION=/DEMO/GFXCHECK\n' > $@.cfg
+	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
+	mv $@.tmp $@
+
+test-gfx-demos-v2: build/cons32-monitor build/cons32-desktop build/cons32-gfxdiff \
+                   build/kernel.c32n build/graphics-export.ppm build/graphics-check.img
+	sh tests/integration/graphics-guest.sh build/cons32-monitor build/cons32-desktop \
+	    build/kernel.c32n build/cons32-disk build/cons32-gfxdiff build/graphics-check.img \
+	    build/graphics-export.ppm $(GRAPHICS_VBLANKS) $(GRAPHICS_GUEST_VBLANKS) $(GFX_ORACLE)
+
 test-copper-blitter: build/cons32-monitor build/demo-copper-blitter.c32n build/system.img
 	sh tests/integration/copper-blitter.sh build/cons32-monitor build/demo-copper-blitter.c32n build/system.img
 
@@ -644,7 +665,7 @@ LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_f
               g2_glyph_load g2_glyph_read g2_font_read g2_copper_commit g2_copper_disable \
               g2_asset_alloc g2_asset_free g2_asset_info g2_asset_upload g2_asset_surface \
               g2_raw_begin g2_raw_words g2_raw_slot g2_raw_commit g2_raw_result g2_raw_stop g2_raw_end \
-              g2_list_measure g2_text_atlas g2_font_reload g2_restore
+              g2_list_measure g2_text_atlas g2_font_reload g2_restore g2_raw_patch
 # The library's commit and owner part, and the probe build's switch (system/libg2/probe/), exported
 # for its probes only by build/libg2-core.o.
 LIBG2_CORE_NAMES = g2_commit g2_slot_wait g2_part_open g2_part_fits g2_part_add g2_part_surface \
@@ -762,13 +783,46 @@ build/libg2-both: tests/integration/kernel/libg2/both.c build/libgfx.o build/lib
 	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
 
-# The V2 system image (plan ruling N11): the V1 image with LIBG2.O, and its debug build
-# LIBG2D.O, beside LIBGFX.O.
-build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/programs/COPBLIT2 \
-                     build/programs/ROBO2 build/cons32-disk
+LIBSCENE_NAMES = scene_open scene_close scene_scroll scene_sprite scene_move scene_move_many scene_submit
+LIBSCENE_OBJECTS = build/libscene/load.o build/libscene/compile.o build/libscene/scene.o
+
+build/libscene/%.o: system/libscene/%.c system/libscene/internal.h $(KERNEL_HEADERS) \
+                    $(COMPILER_RUNTIME) build/cons32cc
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+
+build/libscene.o: $(LIBSCENE_OBJECTS) build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(LIBSCENE_NAMES)) -o $@ $(LIBSCENE_OBJECTS)
+
+SCENE_BENCH = tests/benchmarks/libscene
+build/scene-bench.o: $(wildcard $(SCENE_BENCH)/*.c) $(SCENE_BENCH)/bench.h $(KERNEL_HEADERS) \
+                     $(COMPILER_RUNTIME) build/cons32cc
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(sort $(wildcard $(SCENE_BENCH)/*.c))
+
+build/scene-bench: build/scene-bench.o build/libscene.o build/libg2.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/libg2.o
+
+.PHONY: test-libscene bench-libscene
+test-libscene bench-libscene: build/scene-bench build/system-v2.img build/kernel.c32n \
+                               build/cons32-mcp build/cons32-disk
+	PYTHONPATH=tests/integration python3 -B $(SCENE_BENCH)/run.py $@
+
+include make/graphics-core.mk
+include make/managed-bench.mk
+
+# The managed stack coexists with the standalone scene builder.
+build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
+                     build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o
 	cp build/system.img $@.tmp
 	build/cons32-disk $@.tmp put build/libg2.o /SYS/LIB/LIBG2.O
 	build/cons32-disk $@.tmp put build/libg2-debug.o /SYS/LIB/LIBG2D.O
+	build/cons32-disk $@.tmp put build/libscene.o /SYS/LIB/LIBSCENE.O
+	build/cons32-disk $@.tmp put build/libg2-driver.o /SYS/LIB/LIBG2DRV.O
+	build/cons32-disk $@.tmp put build/libscene2.o /SYS/LIB/LIBSCENE2.O
+	build/cons32-disk $@.tmp put build/libtext.o /SYS/LIB/LIBTEXT.O
+	build/cons32-disk $@.tmp put build/libdraw.o /SYS/LIB/LIBDRAW.O
+	build/cons32-disk $@.tmp put build/libpp.o /SYS/LIB/LIBPP.O
+	build/cons32-disk $@.tmp put build/libgfxcore.o /SYS/LIB/LIBGFXCORE.O
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	mv $@.tmp $@
@@ -972,7 +1026,10 @@ GFXID_HEADERS = tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $
 
 GFXID_HEADERS += tests/integration/kernel/libgfx-identity/identity.h
 GFXID_HEADERS += tests/integration/kernel/libgfx-identity/scene_assets.h
-GFXID_SESSIONS = shared drawing batch transfers lines raster_copy text queue scene scene_small
+GFXID_SESSIONS = shared drawing batch transfers lines raster_copy text queue scene scene_small \
+                 copper lease lessee hold
+
+build/gfxid/lease.o build/gfxid/lessee.o: tests/integration/kernel/libgfx-identity/lease.h
 
 $(GFXID_SESSIONS:%=build/gfxid/%.o): build/gfxid/%.o: \
         tests/integration/kernel/libgfx-identity/%.c $(GFXID_HEADERS) build/cons32cc
@@ -1032,10 +1089,11 @@ build/libgfx-view.o: tests/integration/kernel/libgfx-view.HC $(KERNEL_HEADERS) \
 build/libgfx-view: build/libgfx-view.o build/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-view.o build/libgfx.o
 
-test-libgfx-video: build/cons32-monitor build/cons32-desktop build/kernel.c32n \
+test-libgfx-video-v2: graphics = $(GFX_ORACLE)
+test-libgfx-video test-libgfx-video-v2: build/cons32-monitor build/cons32-desktop build/kernel.c32n \
                   build/cons32-disk build/system.img build/libgfx-view
 	sh tests/integration/kernel/libgfx_video.sh build/cons32-monitor build/cons32-desktop \
-	    build/kernel.c32n build/cons32-disk build/system.img build/libgfx-view
+	    build/kernel.c32n build/cons32-disk build/system.img build/libgfx-view $(graphics)
 
 # The guest sound library uses the ordinary explicit library-object convention.
 LIBSND_SOURCES = $(wildcard system/libsnd/*.c)
@@ -1940,6 +1998,14 @@ test-console-switch-v2: build/cons32-mcp build/kernel.c32n build/system.img
 test-scene-lease: build/cons32-mcp build/kernel.c32n build/system.img
 	sh tests/integration/kernel/scene_lease.sh build/cons32-mcp build/kernel.c32n build/system.img
 
+test-libgfx-hold: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img build/gfxid/hold
+	sh tests/integration/kernel/libgfx_hold.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
+	    build/system.img build/gfxid/hold
+
+test-scene-lease-v2: build/cons32-mcp build/kernel.c32n build/system.img
+	GRAPHICS_ARGS='--graphics v2' sh tests/integration/kernel/scene_lease.sh \
+	    build/cons32-mcp build/kernel.c32n build/system.img
+
 bench-lend: build/cons32-mcp build/kernel.c32n build/system.img
 	sh tests/integration/kernel/lend.sh build/cons32-mcp build/kernel.c32n build/system.img
 	sh tests/integration/kernel/lend.sh build/cons32-mcp build/kernel.c32n build/system.img direct
@@ -2148,13 +2214,15 @@ $(DUEL)/legacy.c: Makefile | build
 	mkdir -p $(@D)
 	printf '#define SOCCER_LEGACY\n#include "pitch.c"\n' > $@
 
-DUEL_PLAY = $(DUEL)/DUEL $(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/LEGACY
+DUEL_PLAY = $(DUEL)/COST $(DUEL)/DUEL $(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/LEGACY
 DUEL_CHECK = $(DUEL)/check1 $(DUEL)/check2
 $(DUEL_PLAY): loop_source = $(ROBO_SOCCER_DIR)/replay.c
 $(DUEL_CHECK): loop_source = tests/benchmarks/duel-clock.c
 $(DUEL_CHECK): tests/benchmarks/duel-clock.c tests/integration/kernel/libgfx/checkpoint.h
 $(DUEL)/DUEL $(DUEL)/check1: renderer = $(ROBO_SOCCER_GFX)
 $(DUEL)/DUEL $(DUEL)/check1: $(ROBO_SOCCER_GFX) build/libgfx.o
+$(DUEL)/COST: renderer = $(ROBO_SOCCER_DIR)/display.c tests/benchmarks/duel-cost.c
+$(DUEL)/COST: tests/benchmarks/duel-cost.c $(ROBO_SOCCER_GFX) build/libgfx.o
 $(DUEL)/LEGACY: renderer = $(ROBO_SOCCER_DIR)/display.c $(DUEL)/legacy.c
 $(DUEL)/LEGACY: $(DUEL)/legacy.c $(ROBO_SOCCER_GFX) build/libgfx.o
 $(DUEL)/DUEL2 $(DUEL)/check2: renderer = $(ROBO_SOCCER_G2)
@@ -2226,11 +2294,11 @@ test-emulator-performance: build/cons32-emulatorbench build/kernel.c32n build/be
 	build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
 # The bench's selection variable: V1 report format, refusal of a bad value, the V2 machine and
-# its panel skip. Runs the bench three times, so it is not part of make test.
+# its panel workload. Runs the bench three times, so it is not part of make test.
 test-emulatorbench-env: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 	sh tests/integration/emulatorbench-env.sh build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
-# Duel on the V2 oracle machine. The panel is V1 only. Add a 30-frame trace for bus-idle.
+# Duel and panel on the V2 oracle machine. Add a 30-frame trace for bus-idle.
 .PHONY: bench-bus-idle-v2
 bench-bus-idle-v2: CONS32_BUS_IDLE_RUNS = 1
 bench-emulator-v2 bench-bus-idle-v2: build/cons32-emulatorbench build/kernel.c32n \
@@ -2249,13 +2317,16 @@ bench-gui-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 
 # Measurements only. bench-libgfx runs the identical mixed frame on V1 and V2.
+# bench-libgfx-scenes times guest submissions and uploads, and reads the duel and panel costs.
 # bench-video-v2 pairs V1 Blitter timings with LIBG2 transfers and the PP band timeline.
 # bench-upload-v2 times aligned, unaligned and locked uploads through the V2 window.
 # bench-gfx-text-v2 compares V1 raster text with unchanged and edited LIBG2 TEXT.
 # bench-lend-v2 times borrow, hold, resume, restore and redraw (compare bench-lend).
-GRAPHICS_BENCH = bench-libgfx bench-video-v2 bench-upload-v2 bench-gfx-text-v2 bench-lend-v2
+GRAPHICS_BENCH = bench-libgfx bench-libgfx-scenes bench-video-v2 bench-upload-v2 bench-gfx-text-v2 bench-lend-v2
 .PHONY: $(GRAPHICS_BENCH)
 bench-libgfx: workload = pair
+bench-libgfx-scenes: workload = scenes
+bench-libgfx-scenes: $(DUEL)/COST
 bench-video-v2: workload = video
 bench-video-v2: build/cons32-videobench
 bench-upload-v2: workload = upload
@@ -2358,12 +2429,13 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-devices test-console test-elf-text \
       test-compiler test-sound test-graphics test-graphics-v2-hosts test-copper-blitter compiler-selfcheck test-runtime test-ld \
       ld-selfcheck test-make make-selfcheck test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing \
-      test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-consoles-mcp \
-      test-console-switch-v2 test-gfx-lend-v2 test-libg2-lend test-libg2-lend-all test-system-v2 \
-      test-copblit-v2 \
+      test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
+      test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
+      test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
       test-gui test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
+      test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \
       test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity test-libg2 test-libsnd \
       test-sound-software test-debugview test-debugui test-railball test-robo-soccer test-robo-maze test-emulator-performance \
       test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \

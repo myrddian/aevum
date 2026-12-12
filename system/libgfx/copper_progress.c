@@ -14,12 +14,12 @@ static CopperWork work;
 
 static Cons32DeviceStatus begin(uint32_t domain, bool commit)
 {
-    Cons32DeviceStatus status = gfx_copper_idle(domain);
+    Cons32DeviceStatus status = gfx_copper_begin_idle(domain);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
     if (GFX_V2() && domain == CONS32_GFX_COPPER_SCENE) {
-        return GFX2_UNPORTED;
+        return gfx2_copper_select(commit);
     }
     work.domain = domain;
     work.requested = *gfx_copper_selector(domain);

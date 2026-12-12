@@ -12,8 +12,6 @@
  * commit until its frame is published. The batch after it therefore stages beside that run, and
  * the whole area is free again once nothing in flight names it. */
 
-#define STAGE_BASE 0x400000u
-#define STAGE_END 0x500000u
 #define PAGE_MASK 0xffffu
 
 typedef struct {
@@ -27,7 +25,7 @@ static Stage stage;
 
 void gfx2_stage_reset(void)
 {
-    Stage empty = {0, STAGE_BASE, STAGE_BASE, STAGE_BASE, 0, 0, 0};
+    Stage empty = {0, GFX2_RASTER_STAGING, GFX2_RASTER_STAGING, GFX2_RASTER_STAGING, 0, 0, 0};
 
     stage = empty;
 }
@@ -45,10 +43,10 @@ static void run_begin(uint32_t batch)
         stage.locked_from = stage.locked_to;
     }
     stage.batch = batch;
-    stage.start = STAGE_BASE;
-    stage.end = STAGE_END;
+    stage.start = GFX2_RASTER_STAGING;
+    stage.end = GFX2_BITMAP_BASE;
     if (stage.locked_from != stage.locked_to) {
-        if (STAGE_END - stage.locked_to >= stage.locked_from - STAGE_BASE) {
+        if (GFX2_BITMAP_BASE - stage.locked_to >= stage.locked_from - GFX2_RASTER_STAGING) {
             stage.start = stage.locked_to;
         } else {
             stage.end = stage.locked_from;

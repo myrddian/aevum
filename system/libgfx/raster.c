@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 Cons32DeviceStatus gfx_clip(int32_t x, int32_t y, uint32_t width, uint32_t height)
 {
@@ -23,12 +23,12 @@ Cons32DeviceStatus gfx_clip(int32_t x, int32_t y, uint32_t width, uint32_t heigh
 }
 
 static Cons32DeviceStatus rectangle(uint32_t kind, int32_t x, int32_t y,
-                                     uint32_t width, uint32_t height, uint32_t color)
+                                     uint32_t width, uint32_t height, uint32_t color, bool sleeps)
 {
     if (!gfx_area_valid(x, y, width, height) || color > 255u) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
+    Cons32DeviceStatus status = gfx_admit(sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -51,13 +51,13 @@ static Cons32DeviceStatus rectangle(uint32_t kind, int32_t x, int32_t y,
 Cons32DeviceStatus gfx_fill_begin(int32_t x, int32_t y, uint32_t width, uint32_t height,
                                   uint32_t color)
 {
-    return rectangle(GFX_FILL, x, y, width, height, color);
+    return rectangle(GFX_FILL, x, y, width, height, color, false);
 }
 
 Cons32DeviceStatus gfx_rect_begin(int32_t x, int32_t y, uint32_t width, uint32_t height,
                                   uint32_t color)
 {
-    return rectangle(GFX_RECT, x, y, width, height, color);
+    return rectangle(GFX_RECT, x, y, width, height, color, false);
 }
 
 uint32_t gfx_pixel_address(int32_t x, int32_t y)
@@ -175,7 +175,7 @@ Cons32DeviceStatus gfx_raster_step(void)
 
 Cons32DeviceStatus gfx_rect(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t color)
 {
-    Cons32DeviceStatus status = gfx_rect_begin(x, y, width, height, color);
+    Cons32DeviceStatus status = rectangle(GFX_RECT, x, y, width, height, color, true);
     return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 
@@ -210,6 +210,9 @@ Cons32DeviceStatus gfx_palette_set(uint32_t index, uint32_t rgb)
 #else
         CONS32_PALETTE[index] = rgb;
 #endif
+        if (GFX_V2() && !gfx_state.scene && status == CONS32_DEVICE_OK) {
+            gfx2_hold_palette(0, index, rgb);
+        }
         gfx_irq_restore(enabled);
     }
     return status;

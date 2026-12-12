@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #include <string.h>
 
@@ -48,6 +48,9 @@ static Cons32DeviceStatus session(void)
 {
     if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened) {
         return CONS32_DEVICE_INVALID;
+    }
+    if (GFX_V2()) {
+        return gfx_state.scene ? gfx_scene_owned() : gfx2_recover(false);
     }
     return gfx_state.pane ? CONS32_GFX_REFUSED : CONS32_DEVICE_OK;
 }
@@ -179,7 +182,8 @@ Cons32DeviceStatus gfx_frame_wait(uint32_t fence, uint32_t event, uint32_t timeo
     }
     Cons32DeviceStatus status = session();
     if (status != CONS32_DEVICE_OK) {
-        return status;
+        /* A fence from before the handover cannot be waited on in the new epoch. */
+        return status == CONS32_DEVICE_BUSY ? CONS32_DEVICE_CONFLICT : status;
     }
     if (GFX_V2()) {
         return gfx2_queue_wait(fence, event, timeout_ms);

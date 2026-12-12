@@ -67,7 +67,7 @@ for object in "$library" "$debug_library"; do
         g2_frame_status g2_palette_set g2_palette_get g2_present g2_region_set g2_glyphs \
         g2_glyph_cells g2_glyph_rows g2_glyph_move g2_glyph_load g2_glyph_read g2_font_read \
         g2_copper_commit g2_copper_disable g2_asset_alloc g2_asset_free g2_asset_info \
-        g2_asset_upload g2_asset_surface g2_raw_begin g2_raw_words g2_raw_slot g2_raw_commit \
+        g2_asset_upload g2_asset_surface g2_raw_begin g2_raw_words g2_raw_slot g2_raw_patch g2_raw_commit \
         g2_raw_result g2_raw_stop g2_raw_end g2_text_atlas g2_font_reload g2_restore; do
         awk -v name="$name" \
             '$2 == "G" && $3 != "UND" && $5 == name { found = 1 } END { exit !found }' \

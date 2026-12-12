@@ -75,6 +75,9 @@ Cons32DeviceStatus gfx_scene_close(void)
     if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened) {
         return CONS32_DEVICE_INVALID;
     }
+    if (GFX_V2()) {
+        gfx2_lease_close();
+    }
     gfx_job_begin(GFX_NONE);
     gfx_copper_reset();
     gfx_state.scene = false;
@@ -104,6 +107,15 @@ Cons32DeviceStatus gfx_scene_wait_frame(uint32_t *frame)
 Cons32DeviceStatus gfx_copper_idle(uint32_t domain)
 {
     return domain == CONS32_GFX_COPPER_SCENE ? gfx_scene_idle() : gfx_hardware_idle();
+}
+
+Cons32DeviceStatus gfx_copper_begin_idle(uint32_t domain)
+{
+    if (!GFX_V2() || gfx_state.scene) {
+        return gfx_copper_idle(domain);
+    }
+    Cons32DeviceStatus status = gfx_admit(false);
+    return status == CONS32_DEVICE_OK && domain == CONS32_GFX_COPPER_SCENE ? gfx_scene_owned() : status;
 }
 
 /* GRAPHICS_RELEASE for the owner's own session as it opens and closes. The write clears both

@@ -33,6 +33,11 @@ typedef struct {
 
 static Queue queue;
 
+bool gfx2_queue_feeding(void)
+{
+    return queue.feeding;
+}
+
 void gfx2_queue_reset(void)
 {
     if (queue.entries != NULL) {

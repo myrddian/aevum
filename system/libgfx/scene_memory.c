@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #if !__CONS32_PROFILE__
 /* Copy at most GFX_BATCH words between guards. An unaligned tile source still has
@@ -106,6 +106,9 @@ Cons32DeviceStatus gfx_scene_palette_set(uint32_t index, uint32_t rgb)
 #else
         CONS32_SCENE_PALETTE[index] = rgb;
 #endif
+        if (GFX_V2() && !gfx_state.scene && status == CONS32_DEVICE_OK) {
+            gfx2_hold_palette(1, index, rgb);
+        }
     }
     gfx_irq_restore(enabled);
     return status;

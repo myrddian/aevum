@@ -7,9 +7,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v3: the V2 frame builder
 
-**Status:** Draft. It is part of [LIBGFX v3](libgfx-v3.md) and is written ahead of its
-implementation. Items marked *ruling* were decided by the writer and are listed under
-[Rulings](#rulings).
+**Status:** Implemented by Stage 7. This is part of [LIBGFX v3](libgfx-v3.md).
+See [Rulings](#rulings) for the implementation decisions.
 
 This page specifies what the V2 driver of LIBGFX v3 writes to the Graphics V2 device: where it
 keeps things in VRAM, how it lays out the working set, how it commits a frame, and how it turns
@@ -97,7 +96,9 @@ pre-pass follows control flow, so a disarmed part is never decoded and may be ha
 - **A batch without a scene.** When the owner holds scene authority and its batch has no scene,
   it also uses slots 32 to 191 for transfers: 223 a frame instead of 63. It takes slots 192 to
   254 first. A batch that reaches slots 160 to 165 overwrites the programs and the uniform
-  block, which the driver writes again before its next scene.
+  block, which the driver writes again before its next scene. The owner checks for a lease
+  before each reservation that would use these slots. If the lease begins after the batch
+  has borrowed them, the lessee's submit is busy until the batch starts.
 - **Scene surfaces** have fixed slots (*ruling F14*):
 
   | Slot | Surface | Space |
@@ -114,8 +115,12 @@ pre-pass follows control flow, so a disarmed part is never decoded and may be ha
   nothing leaves them invalid, and the owner's next batch clears them when it takes the owner
   part, so a frame locks a store against uploads only when it reads the store.
 - **The gate record** is never named by a command. Word 0 is 1 while the owner part is armed and
-  word 1 its *stamp*. Words 2 and 3 are the same for the scene part. The other words are zero. A
-  stamp is the COMMIT_SEQ value of the commit that first carried the armed part.
+  word 1 its *stamp*. Words 2 and 3 are the same for the scene part. A stamp is the COMMIT_SEQ
+  value of the commit that first carried the armed part. Word 4 holds the task id of the last
+  lessee to use the stores or build a scene until the owner reclaims them. Word 5 identifies
+  the lessee that armed the scene gate. Both use zero for the owner. Word 6 is 1 while an
+  owner batch borrows scene slots. Word 7 saves SCENE_SIZE before a scene flip. Words 8 to 15
+  are zero.
 
 ## Committing a frame
 
@@ -123,13 +128,14 @@ A session commits in one span with interrupts off (*ruling F3*). The span is bou
 prepared in the session's disarmed part before the span began.
 
 1. If the commit state is VALIDATING or PENDING, leave the span and wait or return `CONS32_DEVICE_BUSY`.
-2. Read FRAME_COMMIT. For each armed part whose stamp `s` has `(FRAME_COMMIT − s) mod 2^32`
-   below 2^31, the frame that ran it has started: disarm its gate, clear its flip bit and clear
-   its armed word. This is done for the other session's part as well as the caller's.
+2. Write 3 to GFX_CONTROL (STOP and ONCE) before reading FRAME_COMMIT so a blank cannot
+   start a frame between this read and COMMIT. For each armed part whose stamp `s` has
+   `(FRAME_COMMIT − s) mod 2^32` below 2^31, the frame that ran it has started. Disarm its
+   gate, clear its flip bit and clear its armed word. This applies to both sessions' parts.
 3. Write the caller's flip bit, and for a scene SCENE_SIZE. Arm the caller's gate with the stamp
    `COMMIT_SEQ + 1`. If the part was still armed from a commit that has not started, keep its
    stamp.
-4. Write 3 to GFX_CONTROL, STOP and ONCE, and then 1 to COMMIT.
+4. Write 1 to COMMIT.
 
 After the span the session waits for the copy window to end, 5,120 edges.
 
@@ -194,9 +200,12 @@ drawing, flushing and presenting calls return `CONS32_DEVICE_CONFLICT` (*ruling 
   A map upload that starts or ends on an odd entry sends that entry to scene staging, and a
   `COPY` at the head of the next scene part places its two bytes, since the driver cannot read
   the neighbouring entry back. Sixteen entries wait at most, a word each in the first 64 bytes of
-  scene staging (*ruling F16*). An entry written again takes the place of its earlier value, and
-  one that a later upload covers with whole words is dropped. An upload counts the places that
-  its odd entries need, two at most, before it stages either. With too few left, the driver
+  scene staging (*ruling F16*). An entry written again replaces its earlier value only
+  when staging succeeds. With two odd ends the driver sends both in one upload window,
+  preserving the intervening words. A refused OPEN leaves the earlier entries intact.
+  A later upload of whole words drops any staged entries those words cover.
+  An upload counts the places that its odd entries need, two at most, before it stages either.
+  With too few left, the driver
   commits a frame whose scene part holds only the `COPY`s of the entries that wait, without the
   scene flip, and waits for its publication, or with interrupts off returns
   `CONS32_DEVICE_BUSY` once it is committed, with no entry of that call staged or placed.
@@ -254,11 +263,12 @@ At `gfx_scene_submit` the driver lists the scene's needs in painter's order and 
 of these that works.
 
 1. **Resident.** Everything fits in TRAM together (*ruling F17*): laid out with nothing else in
-   TRAM, what the sprites sample fits the first 262,144 bytes of input TRAM, all the tiles fit
-   input TRAM and the maps fit map RAM. The driver then makes every need resident.
+   TRAM, what the sprites sample fits the first 262,144 bytes of input TRAM, all the tiles and row
+   tables fit input TRAM and the maps fit map RAM. The driver then makes every need resident.
    - It keeps what is resident. Where a need has no room, it evicts the least recently used
-     extent of that space that the scene does not need, and tries again. An extent is used by
-     every scene that samples it.
+     extent of that space that the scene does not need, and tries again. For a sprite, only
+     extents intersecting the first 256 KiB can free usable space. If the table itself needs
+     a free entry, an unused extent in either space is eligible.
    - When nothing is left to evict and a need still has no room between the extents that stay,
      the driver lays TRAM out anew and loads every need.
    - It issues a `LOAD` for each missing extent before `BANDS`. A load is one transfer, and two
@@ -274,9 +284,10 @@ of these that works.
    fit by the same rule. The band body then holds, for each group, its `LOAD`s and its draws,
    and the output buffer carries the picture from one group to the next (*ruling F18*).
    - A group has TRAM to itself while it draws: what its sprites sample is placed from the start
-     of input TRAM upwards, and its blocks and maps from the end of their space downwards. A
-     layer's surfaces and a sprite's rewritten tile base are those of its own group.
-   - The backdrop, which samples nothing, is drawn before the first group's loads.
+     of input TRAM upwards, and its blocks, row tables and maps from the end of their space downwards.
+     A layer's surfaces and a sprite's rewritten tile base are those of its own group.
+   - A solid backdrop is drawn before the first group's loads. A backdrop with a row table
+     starts the first group and is drawn after its loads.
    - **A band loads only what was written over** (*ruling F20*). The groups' extents lie over
      one another, so the driver cuts each extent into ranges of whole rows by what the row holds
      when its group comes to draw. The groups write a row of TRAM in the order they draw, and
@@ -289,8 +300,8 @@ of these that works.
        at the head of its group.
 
      Two extents put the same bytes in a row when they place the same row of a store there. Two
-     layers on two blocks that fill input TRAM, under sprites whose tiles take two rows of it,
-     so load 512 bytes for each group in a band, and everything else once.
+     layers on two blocks that fill input TRAM, under sprites whose tiles take three rows of it,
+     so load 768 bytes for each group in a band, and everything else once.
    - **What was loaded once stays resident.** Nothing writes other bytes over those rows during
      the frame, so they hold their bytes after it. Once the frame is committed the driver
      empties the residency table, since the bands wrote over the rest, and enters those ranges.
@@ -362,8 +373,12 @@ A committed scene-domain list is compiled into row tables, which replace the V1 
 - A table has one row for each scene row. Row y holds the values in force on V1 row y: the
   submitted register values, replaced by each MOVE from its own row to the end of the scene.
   Moves below the viewport write nothing.
-- A table is built only for a layer that a MOVE names. The driver uploads it to scene staging,
-  loads it into input TRAM and brackets that layer's `DRAW` with `ROWTAB` enable and disable.
+- A visible MOVE on an enabled layer or the backdrop selects a table. The tables start at
+  offsets `0x100`, `0x900` and `0x1100` in scene staging. They follow the same residency and
+  streaming rules as tile blocks. The driver reuses staged bytes when the list, initial values
+  and height are unchanged. It brackets each affected `DRAW` with `ROWTAB` enable and disable.
+  The wide BG1 table selects tile block zero in U17 because the bound tile surface already
+  starts at the selected block.
 - An empty or disabled list builds no table. The builder accepts only valid lists, so V1's
   invalid-list fallback cannot arise.
 
@@ -432,11 +447,21 @@ the lease inside its commit span, as v2 tests it inside every scene call.
 
 - The lessee's uploads go to the tile store, the map store and scene staging. The owner's go to
   raster staging and the bitmap heap.
-- The lessee holds the residency table. The owner issues no TRAM transfer while a lease is held.
-- When the lease returns, the owner disarms the scene gate in its next commit span unless it
-  submits a scene of its own.
+- A scene session opens and closes without device writes. It keeps its own fences and holds
+  the residency table. The owner issues no TRAM transfer while a lease is held. When the owner
+  reclaims the stores, it forgets cached residency, descriptors, staged entries and row tables.
+  Its scene record and Copper moves survive.
+- When the lease returns, the owner disarms the departed lessee's scene gate. If the
+  departed lessee still holds the frozen slot, the owner stops dispatch and checks the
+  pending stamp before using GRAPHICS_RELEASE to discard that submission. It restores
+  the Display Copper selection and ONCE within the same guarded span. A live lessee's
+  submission starts separately before the owner can reuse the slot. Cancelling a flip that has not started
+  restores the previous SCENE_SIZE. Even a raster-only publication latches the size of a
+  valid scene pair.
 - The owner's `gfx_open` and `gfx_close` write GRAPHICS_RELEASE, which discards a commit that
-  has not started. The lessee's scene part stays armed and runs with the next commit.
+  has not started. A lessee waiting on that commit sees `CONS32_DEVICE_CONFLICT` while ONCE
+  is clear. The owner's open rebinds just its own part. The lessee's scene part stays armed
+  with its original stamp and runs with the next commit.
 
 ## Rulings
 
@@ -444,7 +469,7 @@ the lease inside its commit span, as v2 tests it inside every scene call.
 | --- | --- |
 | F1 | The fixed VRAM map. The reset display bindings are the 1024 raster pair and the scene pair. 2 MiB is reserved for the kernel, unused since [kernel v9](kernel-v9.md#what-is-not-saved) |
 | F2 | The working set has an owner part and a scene part behind one-word gates, with fixed slot ranges and a gate record in slot 255 |
-| F3 | The commit procedure: disarm what has started, arm, set STOP and ONCE, COMMIT, and clear STOP only on an observed PENDING |
+| F3 | The commit procedure: set STOP and ONCE, disarm what has started, arm, COMMIT, and clear STOP only on an observed PENDING |
 | F4 | The residency units and the three-step plan. Loads may be spread over load-only frames |
 | F5 | The scene Copper becomes one row table per affected layer, expanded to every scene row |
 | F6 | A direct session keeps its two pages equal with one `COPY` of the last frame's bounding box |
@@ -458,10 +483,10 @@ the lease inside its commit span, as v2 tests it inside every scene call.
 | F14 | The scene surfaces have fixed slots, 16 to 29. The three in VRAM are valid only in a set whose scene part copies from them. Task 8 ruling, accepted by the owner 2026-12-11 |
 | F15 | A resident extent is whole rows of 256 bytes, so a sprite's run is rounded out by at most seven tiles at each end. Task 8 ruling, accepted by the owner 2026-12-11 |
 | F16 | At most sixteen odd map entries are staged. One more commits a frame that only places them, and so do a submit that needs their transfer descriptors for its loads and the close of the session. Task 8 ruling, accepted by the owner 2026-12-11 |
-| F17 | A scene is resident when its needs fit TRAM laid out from nothing. The driver then evicts by least recent use, and lays TRAM out anew when the extents that stay leave a need no room. More separate sprite runs than the 48 listed needs are joined, not refused. Task 9 ruling, pending the owner's acknowledgement |
-| F18 | A streamed group has TRAM to itself while it draws. Staged map entries that leave its loads too few transfers are placed by a frame of their own first. Task 9 ruling, pending the owner's acknowledgement. Its first form, in which every band loaded every group whole and the frame left nothing resident, is replaced by F20 |
-| F19 | Loads beyond a part's 26 transfers go into frames that only load, each published before the next is planned. With interrupts off the submit commits such a frame, or the frame that places staged entries, and returns `CONS32_DEVICE_BUSY`; so does a `gfx_map_upload` that finds its sixteen places taken. Task 9 ruling, pending the owner's acknowledgement |
-| F20 | A streamed frame loads in each band only the rows that another group left with other bytes, and loads the rest once, before the bands. The rows loaded once are resident after the frame, entered in the residency table once it is emptied, so the next streamed frame does not load them again; they are forgotten only as the table's other entries are, of which `gfx2_residency_reset` is still the one call that forgets all. A plan whose ranges need more than 26 transfers falls back to F18's first form. Task 9P ruling, pending the owner's acknowledgement |
+| F17 | A scene is resident when its needs fit TRAM laid out from nothing. The driver evicts by least recent use among eligible extents (only those in reach of a sprite when making room for its tiles), and lays TRAM out anew when the extents that stay leave a need no room. More separate sprite runs than the 48 listed needs are joined, not refused. Task 9 ruling, accepted by the owner 2026-12-11 |
+| F18 | A streamed group has TRAM to itself while it draws. Staged map entries that leave its loads too few transfers are placed by a frame of their own first. Task 9 ruling, accepted by the owner 2026-12-11. Its first form, in which every band loaded every group whole and the frame left nothing resident, is replaced by F20 |
+| F19 | Loads beyond a part's 26 transfers go into frames that only load, each published before the next is planned. With interrupts off the submit commits such a frame, or the frame that places staged entries, and returns `CONS32_DEVICE_BUSY`; so does a `gfx_map_upload` that finds its sixteen places taken. Task 9 ruling, accepted by the owner 2026-12-11 |
+| F20 | A streamed frame loads in each band only the rows that another group left with other bytes, and loads the rest once, before the bands. The rows loaded once are resident after the frame, entered in the residency table once it is emptied, so the next streamed frame does not load them again; they are forgotten only as the table's other entries are, of which `gfx2_residency_reset` is still the one call that forgets all. A plan whose ranges need more than 26 transfers falls back to F18's first form. Task 9P ruling, accepted by the owner 2026-12-11 |
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

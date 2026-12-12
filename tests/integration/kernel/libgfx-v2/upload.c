@@ -14,6 +14,7 @@
 #define UPLOAD_REFUSALS GFX_REGISTER(0x334u)
 #define UPLOAD_DEST GFX_REGISTER(0x340u)
 #define UPLOAD_LENGTH GFX_REGISTER(0x344u)
+#define UPLOAD_CONTROL GFX_REGISTER(0x348u)
 #define UPLOAD_STATUS GFX_REGISTER(0x34Cu)
 #define UPLOAD_VALIDATING 0x20u /* state IDLE, and the last OPEN refused with result 2 */
 #define HEAP 0x500000u
@@ -190,12 +191,33 @@ static int32_t upload_chunks(void)
     return 0;
 }
 
+/* With a window already open, a replacement of two staged entries is busy. Closing the
+ * session must still place both old values. The host checks the map store in the snapshot. */
+static int32_t staged_replacement(void)
+{
+    static const uint16_t old[2] = {0x1234, 0x5678};
+    static const uint16_t newer[2] = {0x1111, 0x2222};
+
+    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_map_upload(0, 1, old, sizeof(old)));
+    __builtin_di();
+    *UPLOAD_DEST = STAGING;
+    *UPLOAD_LENGTH = 4;
+    *UPLOAD_CONTROL = 1;
+    Cons32DeviceStatus status = gfx_map_upload(0, 1, newer, sizeof(newer));
+    *UPLOAD_CONTROL = 2;
+    __builtin_ei();
+    CHECK(status == CONS32_DEVICE_BUSY);
+    OK(gfx_close());
+    return 0;
+}
+
 /* The boot session is started again when it ends, and a second run would overwrite the bitmaps,
  * so the probe parks once it has printed its result. */
 int32_t main(void)
 {
     static int32_t (*const tests[])(void) = {upload_busy_and_locked, locks_avoided,
-                                             bitmap_free_waits, upload_chunks};
+                                             bitmap_free_waits, staged_replacement, upload_chunks};
     int32_t result = 0;
     uint32_t test = 0;
 

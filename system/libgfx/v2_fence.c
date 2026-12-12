@@ -87,6 +87,9 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
     bool starting = event == CONS32_GFX_FRAME_STARTED && timeout_ms != 0;
     for (;;) {
+        if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
+            return CONS32_DEVICE_CONFLICT;
+        }
         uint32_t published = starting ? *CONS32_GFX2_FRAME_PUBLISHED : 0;
         bool blocked = starting && gfx2_start_blocked(published);
 

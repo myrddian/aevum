@@ -94,7 +94,7 @@ static bool set_sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint3
     return gfx_scene_sprite(slot, &sprite) == CONS32_DEVICE_OK;
 }
 
-static bool draw(const Playback *p, uint32_t frame)
+static bool draw(const Playback *p, uint32_t frame, bool pipeline)
 {
     uint32_t from = p->path[p->step];
     uint32_t to = p->step < p->moves ? p->path[p->step + 1u] : from;
@@ -104,10 +104,16 @@ static bool draw(const Playback *p, uint32_t frame)
     y += delta_y * (int32_t)p->elapsed / (int32_t)MOVE_MS;
     uint32_t robot = p->art[(frame % 36u) < 3u ? 2 : 1];
     uint32_t fence;
-    return set_sprite(0, x, y, robot, 2) &&
-           set_sprite(1, coord(p->goal % COLUMNS),
-                      coord(p->goal / COLUMNS) - (int32_t)((frame / 12u) % 2u), p->art[3], 2) &&
-           gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
+    int32_t star_y = coord(p->goal / COLUMNS) - (int32_t)((frame / 12u) % 2u);
+    if (!set_sprite(0, x, y, robot, 2) ||
+        !set_sprite(1, coord(p->goal % COLUMNS), star_y, p->art[3], 2)) {
+        return false;
+    }
+    if (pipeline) {
+        return gfx_scene_submit_next(0, &fence) == CONS32_DEVICE_OK &&
+               gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 1000) == CONS32_DEVICE_OK;
+    }
+    return gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
            gfx_scene_wait(fence) == CONS32_DEVICE_OK;
 }
 
@@ -191,12 +197,15 @@ static bool advance(Playback *p, uint32_t age, uint32_t now)
 
 static bool play(Playback *p)
 {
+    Cons32GfxCaps caps;
     set_mode(p, READY, TimeMs());
     uint32_t fence;
-    if (!reset(p) || !draw(p, 0) || gfx_present(&fence) != CONS32_DEVICE_OK ||
-        gfx_reveal() != CONS32_DEVICE_OK) {
+    if (gfx_caps(&caps) != CONS32_DEVICE_OK || !reset(p) || !draw(p, 0, false) ||
+        gfx_present(&fence) != CONS32_DEVICE_OK || gfx_reveal() != CONS32_DEVICE_OK) {
         return false;
     }
+    /* After reveal, V2 can start the next scene on the blank that publishes this one. */
+    bool pipeline = caps.driver == CONS32_GFX_DRIVER_V2;
     uint32_t previous = TimeMs(), frame = 0, key_at = previous - 180u;
     int32_t last_key = 0;
     for (;;) {
@@ -221,7 +230,7 @@ static bool play(Playback *p)
             }
         }
         sound_tick(p, now);
-        if (!advance(p, elapsed > 80u ? 80u : elapsed, now) || !draw(p, frame++)) {
+        if (!advance(p, elapsed > 80u ? 80u : elapsed, now) || !draw(p, frame++, pipeline)) {
             return false;
         }
     }

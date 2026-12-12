@@ -19,7 +19,7 @@ oracle=$GRAPHICS_ARGS
 . tests/integration/kernel/session.sh
 
 install_probe() {
-    build/cons32cc --isa=6 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.c"
+    build/cons32cc --isa=6 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
     build/cons32-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/$2.o"
     system_img=$scratch/$1.img
     cp build/system.img "$system_img"
@@ -64,6 +64,23 @@ case $1 in
             [ -n "$setup" ] || fail "$demo missing setup time"
             echo "$demo $frames setup $setup"
         done
+        ;;
+    scenes)
+        install_probe panel-cost libgfx HC
+        measure oracle "$STEP_CLOCKS"
+        cp build/system.img "$scratch/duel.img"
+        system_img=$scratch/duel.img
+        build/cons32-disk "$system_img" put build/bench-soccer/COST /BIN/GB
+        measure oracle "$STEP_CLOCKS"
+        install_probe gfx-scenes libgfx
+        echo 'machine scene streamed submit_edges wait_edges submit_blanks wait_blanks starts final_cost'
+        measure oracle "$STEP_CLOCKS"
+        oracle='--graphics v2'
+        measure minimum "$STEP_CLOCKS"
+        install_probe gfx-upload-v1 libgfx
+        echo 'machine bytes offset lock edges refusals edges/byte'
+        measure V2 800000000 >"$scratch/data"
+        awk '{printf "%s %.4f\n", $0, $5 / $2}' "$scratch/data"
         ;;
     pair)
         install_probe gfx-pair libgfx

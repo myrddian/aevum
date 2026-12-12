@@ -65,6 +65,7 @@ N6, the interim rules before these exports, ended with plan Task 14.
 | `Cons32G2Asset` | 7 | `vram`, `bytes`, `width`, `height`, `stride`, `format`, `lost` |
 | `Cons32G2Measure` | 4 | `passes`, `commands`, `transfers`, `cost` |
 | `Cons32G2Cmd` | 10 | 40 bytes; see [the draw list](#the-draw-list) |
+| `Cons32G2Patch` | 3 | `slot`, `word`, `value`, each a `uint32_t` |
 | `Cons32G2List` | 5 | `first` and four library words |
 
 Constants: `CONS32_G2_1024` 0 and `CONS32_G2_640` 1; the display flags `CONS32_G2_TEXT_OVERLAY` 1
@@ -716,6 +717,7 @@ device does, at COMMIT.
 | `g2_raw_begin(void)` | Waits for the last frame's publication and enters raw mode; BUSY while a scene lease is held |
 | `g2_raw_words(uint32_t first, const uint32_t *words, uint32_t count)` | Writes list words of the working bank |
 | `g2_raw_slot(uint32_t slot, const uint32_t *words)` | Writes the 16 words of descriptor slot 1 to 254 |
+| `g2_raw_patch(const Cons32G2Patch *patches, uint32_t count)` | Writes individual words in free slots 32 to 254 |
 | `g2_raw_commit(uint32_t flags, uint32_t *fence)` | Commits, in a guarded span, and finishes the PENDING span before it returns. `CONS32_G2_RAW_REPEAT` (1) free-runs; `CONS32_G2_RAW_FLIP_RASTER` (2), `CONS32_G2_RAW_FLIP_SCENE` (4) |
 | `g2_raw_result(uint32_t *code, uint32_t *index, uint32_t *cost)` | COMMIT_RESULT and COMMIT_COST of the last commit |
 | `g2_raw_stop(void)` | Sets STOP and waits for the frame state IDLE |
@@ -740,6 +742,12 @@ device does, at COMMIT.
   while the last frame is unpublished.
 - `g2_raw_words` returns INVALID for a range past word 1,023, and `g2_raw_slot` for slots 0 and
   255. Each slot, and each run of at most 16 list words, is one guarded span.
+- `g2_raw_patch` checks the complete batch before writing. In raw mode a zero count succeeds
+  without reading the pointer. Otherwise pass a stable, word-aligned RAM array of at most 256
+  triples. An out-of-range count, slot or word (outside 0 to 15) returns INVALID. Restricting the
+  call to free slots keeps surface tracking intact. Writes follow array order in guarded groups
+  of up to 16. A lost claim or epoch may leave earlier groups applied. No commit is implied.
+  [LIBSCENE](libscene-v1.md) uses this call to update scroll and position words.
 - `g2_raw_commit` first waits until the session's last commit has started, as `g2_submit` does,
   so no committed list is replaced before it ran. Its first span sets the frame descriptor's
   flip bits from the flags, writes STOP and ONCE and COMMIT; another commit's open copy window is
@@ -763,6 +771,9 @@ device does, at COMMIT.
   also counts while it can repeat, until stopped or its successor starts. The library
   retains surface references for these fences. The device uses the same slots for
   upload locks ([upload ruling U2](../devices/mmio-v14-upload.md#rulings)).
+  The accepted lists can share a surface snapshot until slots 1 to 31 are
+  written again. A descriptor patch leaves that snapshot intact. Only an accepted
+  commit advances the history, even when the working surfaces have changed.
 
 ## Holds and the epoch
 

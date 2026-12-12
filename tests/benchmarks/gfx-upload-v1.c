@@ -22,6 +22,16 @@ static int32_t upload(uint32_t bytes, uint32_t offset, bool locked)
     uint32_t width = chunk > 1024u ? 1024u : chunk;
     const uint8_t *data = (uint8_t *)source + offset;
     CHECK(!locked);
+    /* In the compatibility run give each large sample its own replay log.
+     * Otherwise two 1 MiB payloads plus headers exhaust it during the second. */
+    if (bytes == MIB) {
+        Cons32GfxCaps caps;
+        OK(gfx_caps(&caps));
+        if (caps.driver == CONS32_GFX_DRIVER_V2) {
+            OK(gfx_close());
+            OK(prepare());
+        }
+    }
     OK(gfx_bitmap_alloc(width, chunk / width, &bitmap));
     WaitFrame();
     uint32_t start = TimeEdges();

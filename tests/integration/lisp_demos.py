@@ -11,9 +11,10 @@ import sys
 
 
 class Machine:
-    def __init__(self, mcp, kernel, image):
+    def __init__(self, mcp, kernel, image, *options):
         self.server = subprocess.Popen(
-            [mcp, kernel, "--disk", image], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+            [mcp, kernel, "--disk", image, *options],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
         )
         self.serial = 0
 
@@ -101,6 +102,40 @@ def test_robo(machine):
     machine.await_audio()
 
 
+def test_star_seeker(machine):
+    def pixel(x, y):
+        return machine.tool("frame_read", x=x, y=y, w=1, h=1)["rows"][0]
+
+    def near_start():
+        # The robot's pink cheeks cross the first two cells after a restart.
+        row = machine.tool("frame_read", x=80, y=120, w=64, h=1)["rows"][0]
+        return "ffa2bd" in row
+
+    machine.await_state("Star Seeker robot", lambda _: near_start(), 110)
+    machine.key(" ")
+    machine.await_audio()
+    before = machine.tool("video_inspect")
+    machine.step(32_000_000)
+    after = machine.tool("video_inspect")
+    blanks = after["frame"] - before["frame"]
+    if after["device"] == 2:
+        state = after["v2"]
+        updates = state["frame_published"] - before["v2"]["frame_published"]
+        assert not state["commit_refusals"] and not state["upload_refusals"], state
+    else:
+        updates = after["published"] - before["published"]
+    assert updates == blanks == 120, (updates, blanks)
+    assert not near_start(), "robot never left the start"
+    machine.key(" ")
+    machine.step(4_000_000)
+    assert pixel(526, 35) == "ffb783", "pause indicator missing"
+    machine.key("r")
+    machine.step(1_600_000)
+    assert pixel(440, 35) == "56e8c6", "restart did not resume playback"
+    assert near_start(), "robot did not return to the start"
+    machine.await_audio()
+
+
 def test_maze(machine, choice):
     machine.line("run maze")
     machine.await_line("Native Lisp demos")
@@ -110,9 +145,7 @@ def test_maze(machine, choice):
     elif choice == "2":
         machine.await_state("3D raster flip", lambda _: machine.tool("video_inspect")["raster_640"]["flips"] > 0, 110)
     elif choice == "3":
-        machine.await_state("Star Seeker sprites", lambda _: machine.tool("video_inspect")["published"] > 0, 110)
-        machine.key(" ")
-        machine.await_audio()
+        test_star_seeker(machine)
     else:
         machine.await_prompt("LISP>")
         machine.line("(av-stop)")
@@ -124,13 +157,16 @@ def test_maze(machine, choice):
 
 def main():
     mcp, kernel, image, *modes = sys.argv[1:]
-    for mode in modes or ["robo", "1", "2", "3", "4"]:
-        with Machine(mcp, kernel, image) as machine:
+    for mode in modes or ["robo", "1", "2", "3", "3-v2", "4"]:
+        options = ["--graphics", "v2"] if mode == "3-v2" else []
+        with Machine(mcp, kernel, image, *options) as machine:
             machine.await_prompt("/>")
+            if mode == "3-v2":
+                assert machine.tool("video_inspect")["device"] == 2
             if mode == "robo":
                 test_robo(machine)
             else:
-                test_maze(machine, mode)
+                test_maze(machine, "3" if mode == "3-v2" else mode)
         print(f"Native Lisp demo {mode} passed", flush=True)
 
 

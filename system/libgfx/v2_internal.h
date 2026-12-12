@@ -11,6 +11,9 @@
  * the layout of the working set, the commit span and the fences. Only the v2_*.c files reach the
  * device, through <cons32_gfx2.h>. */
 
+#define GFX2_RASTER_STAGING 0x400000u
+#define GFX2_BITMAP_BASE 0x500000u
+
 /* The list bank: a one-word gate before each part, and END in the last word. */
 #define GFX2_OWNER_GATE 0u
 #define GFX2_OWNER_FIRST 1u
@@ -33,6 +36,10 @@
 #define GFX2_SLOT_SCENE_TRANSFERS 166u /* to 191 */
 #define GFX2_SLOT_OWNER_TRANSFERS 192u /* to 254 */
 #define GFX2_SLOT_GATES 255u
+#define GFX2_SCENE_WRITER 4u /* task that last used the scene stores and TRAM, zero for owner */
+#define GFX2_SCENE_AUTHOR 5u /* lessee of an armed scene, zero for owner */
+#define GFX2_OWNER_WIDE 6u /* owner batch has borrowed scene transfer slots */
+#define GFX2_PREVIOUS_SIZE 7u /* scene size before an armed flip */
 
 /* The frame descriptor: two raster pages, two scene pages, SCENE_SIZE and the flags. */
 #define GFX2_FRAME_SCENE_SIZE 4u
@@ -67,11 +74,6 @@
 #define GFX2_PART_COST 8000000u
 #define GFX2_OWNER_SLOTS 63u /* transfer slots 192 to 254, */
 #define GFX2_SCENE_SLOTS 160u /* and 32 to 191 while the batch has no scene and no lessee */
-
-/* An entry the V2 driver does not have yet refuses before a V1 engine or address is reached
- * (ruling L12 extended to each call). The task that ports a call replaces its refusal: the scene
- * Copper's calls still have theirs. */
-#define GFX2_UNPORTED CONS32_DEVICE_FAULT_UNAVAILABLE
 
 /* Sequence numbers wrap: a has reached b when (a - b) mod 2^32 is below 2^31. */
 #define GFX2_REACHED(a, b) ((uint32_t)((a) - (b)) < 0x80000000u)
@@ -109,6 +111,14 @@ extern Gfx2State gfx2_state;
  * stores 16 words with word 3 last. The gate calls are for a commit span: the caller holds
  * interrupts off. */
 void gfx2_set_init(void);
+void gfx2_fences_init(void);
+void gfx2_owner_reopen(void);
+void gfx2_lease_open(void);
+void gfx2_lease_close(void);
+void gfx2_reclaim_scene(void);
+bool gfx2_lease_busy(void);
+Cons32DeviceStatus gfx2_owner_slot(bool sleeps);
+void gfx2_rowtabs_forget(void);
 void gfx2_slot_write(uint32_t slot, const uint32_t *words);
 bool gfx2_gate_armed(uint32_t part, uint32_t *stamp);
 void gfx2_gate_arm(uint32_t part, uint32_t stamp);
@@ -298,6 +308,7 @@ Cons32DeviceStatus gfx2_queue_begin(void);
 Cons32DeviceStatus gfx2_queue_add(const Cons32GfxBlit *blit, uint32_t op);
 Cons32DeviceStatus gfx2_queue_submit(uint32_t flags);
 Cons32DeviceStatus gfx2_queue_feed(void);
+bool gfx2_queue_feeding(void);
 void gfx2_queue_pump(void);
 Cons32DeviceStatus gfx2_queue_drain(bool sleeps);
 Cons32DeviceStatus gfx2_queue_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms);

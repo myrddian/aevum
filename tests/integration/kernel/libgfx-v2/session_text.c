@@ -173,6 +173,8 @@ static int32_t staging(void)
     uint32_t refusals = *UPLOAD_REFUSALS;
     OK(gfx_text(0, 0, line, 128, 1, 2));
     CHECK(SLOT(SLOT(192)[0])[0] == STAGING);
+    /* Keep the first run in flight regardless of refresh phase. */
+    OK(gfx_fill(0, 0, 640, 480, 1));
     OK(gfx_flush(0, &fence));
     OK(gfx_text(0, 16, line, 128, 1, 2));
     CHECK(SLOT(SLOT(192)[0])[0] == STAGING + 0x10000u);

@@ -23,7 +23,7 @@ typedef int32_t Cons32DeviceStatus;
 #define CONS32_DEVICE_CONFLICT (-32)
 #define CONS32_DEVICE_REFUSED (-33)
 #define CONS32_DEVICE_FAULT_UNAVAILABLE (-34)
-/* LIBG2: the graphics epoch changed since the session last held the device. */
+/* The graphics epoch changed and the library could not restore the session. */
 #define CONS32_DEVICE_LOST (-35)
 
 #endif

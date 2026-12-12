@@ -262,6 +262,11 @@ static int32_t raw_irq_off(void)
     while (COMMIT_STATE() == VALIDATING) {
         TaskYield();
     }
+    Cons32G2Patch edit = {44u, 0, SLOT(44)[0] ^ 1u};
+    __builtin_di();
+    Cons32DeviceStatus frozen = g2_raw_patch(&edit, 1);
+    __builtin_ei();
+    CHECK(frozen == CONS32_DEVICE_BUSY && SLOT(44)[0] != edit.value);
     *GFX_CONTROL = 2u;
     OK(probe_raw_list(big, 2u));
     OK(g2_raw_commit(0, &fence));

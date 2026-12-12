@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: libgfx_video.sh MONITOR DESKTOP KERNEL DISK-TOOL SYSTEM-IMG VIEWER
+# Usage: libgfx_video.sh MONITOR DESKTOP KERNEL DISK-TOOL SYSTEM-IMG VIEWER [GRAPHICS-OPTIONS...]
 set -eu
 
 monitor=$1
@@ -13,6 +13,7 @@ kernel=$3
 disk_tool=$4
 system_img=$5
 viewer=$6
+shift 6
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -28,9 +29,9 @@ printf 'SESSION=/BIN/TST/GFXVIEW\n' >"$scratch/boot.cfg"
 
 # Sample the static drawing after the boot session has linked its libraries.
 blank=240
-"$monitor" --native "$kernel" --disk "$scratch/view.img" --vblanks "$blank" \
+"$monitor" "$@" --native "$kernel" --disk "$scratch/view.img" --vblanks "$blank" \
     --frame "$scratch/monitor.ppm" >"$scratch/monitor.log"
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --once --disk "$scratch/view.img" \
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" "$@" --once --disk "$scratch/view.img" \
     --vblanks "$blank" --frame "$scratch/desktop.ppm" "$kernel" >"$scratch/desktop.log"
 cmp "$scratch/monitor.ppm" "$scratch/desktop.ppm"
 test "$(wc -c <"$scratch/monitor.ppm" | tr -d '[:space:]')" = 2359312

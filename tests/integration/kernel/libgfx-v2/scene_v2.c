@@ -69,6 +69,31 @@ static int32_t resident_reuse(void)
     return 0;
 }
 
+/* The backdrop table loads once. A fresh draft is private until committed, an identical
+ * commit keeps the table, and replacing a move invalidates its previous TRAM bytes. */
+static int32_t row_table_reuse(void)
+{
+    uint32_t first, kept, again, changed;
+
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
+    OK(gfx_copper_commit(NULL));
+    PART(cost_of_scene(&first));
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
+    PART(cost_of_scene(&kept));
+    OK(gfx_copper_commit(NULL));
+    PART(cost_of_scene(&again));
+    CHECK(kept < first && kept == again);
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 12));
+    OK(gfx_copper_commit(NULL));
+    PART(cost_of_scene(&changed));
+    CHECK(changed == first);
+    OK(gfx_copper_disable(CONS32_GFX_COPPER_SCENE, NULL));
+    return 0;
+}
+
 /* A scene joins the batch's frame: one commit and one frame for a fill and the scene. A batch
  * of more than 63 transfers lies in the scene's slots, so the submit commits it and is busy
  * until its frame is published. */
@@ -202,16 +227,53 @@ static int32_t no_tile_endpoint(void)
     return 0;
 }
 
+/* The oracle has 512 KiB of input TRAM. The background sits above the first
+ * 256 KiB, out of reach of sprites. Fill that low area, then force a miss there.
+ * Evicting the older background cannot free any space for the sprite. */
+static int32_t low_eviction(void)
+{
+    Cons32GfxBackground ground = {CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 0, 0,
+                                  {65536, 0, 0, 65536}, 0, 0};
+    Cons32GfxSprite sprite = {0, 0, 0, 0, 0, 64, 64, CONS32_GFX_SPRITE_ENABLE, 0, 0,
+                              {65536, 0, 0, 65536}, {0, 0, 0, 0}};
+    uint32_t warm, after;
+
+    OK(gfx_sprites_disable(0, 128));
+    OK(gfx_scene_background(0, &ground));
+    PART(scene_shown());
+    PART(cost_of_scene(&warm));
+    ground.control = 0;
+    OK(gfx_scene_background(0, &ground));
+    OK(gfx_scene_sprite(0, &sprite));
+    PART(scene_shown());
+    sprite.tile = 4096;
+    OK(gfx_scene_sprite(0, &sprite));
+    PART(scene_shown());
+    sprite.tile = 4095;
+    sprite.width = 2;
+    sprite.height = 2;
+    OK(gfx_scene_sprite(0, &sprite));
+    PART(scene_shown());
+    OK(gfx_sprites_disable(0, 1));
+    ground.control = CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0);
+    OK(gfx_scene_background(0, &ground));
+    PART(cost_of_scene(&after));
+    CHECK(after == warm);
+    return 0;
+}
+
 int32_t scene_v2(void)
 {
     uint32_t refusals = *COMMIT_REFUSALS;
 
     PART(resident_reuse());
+    PART(row_table_reuse());
     PART(shared_frames());
     PART(pipeline());
     PART(odd_entries());
     PART(crowded_part());
     PART(no_tile_endpoint());
+    PART(low_eviction());
     CHECK(*COMMIT_REFUSALS == refusals);
     return 0;
 }

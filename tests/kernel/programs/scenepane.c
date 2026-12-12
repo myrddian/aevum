@@ -35,10 +35,20 @@
 #define SPRITE 1u
 #define LOWER 6u      /* the backdrop the scene Copper selects from scene line COPPER_LINE */
 #define COPPER_LINE 100u
+/* An unused scene colour signals the owner on V2, which has no scene Copper selector. */
+#define READY 255u
+#define SELECTED 0x123456u
 #define SPRITE_TILE 1u
 #define SPRITE_AT 16
 
 static const char *const self = "/BIN/TST/SCENEPANE";
+
+static bool on_v2(void)
+{
+    Cons32GfxCaps caps;
+
+    return gfx_caps(&caps) == CONS32_DEVICE_OK && caps.driver == CONS32_GFX_DRIVER_V2;
+}
 
 /* Waits up to 2 s for the owner's SceneLease. */
 static int32_t leased(void)
@@ -52,9 +62,9 @@ static int32_t leased(void)
     return 0;
 }
 
-/* A solid 8 x 8 tile of nibble 1, moved into tile RAM with MOVER, which reaches it through the
- * CPU. Returns whether the copy finished and tile RAM holds it. */
-static int32_t mover_tile(void)
+/* A solid 8 x 8 tile of nibble 1. On V1 exercise MOVER and read tile RAM back. On V2
+ * upload through the driver, then check the sprite in the composed frame. */
+static int32_t upload_tile(void)
 {
     static uint8_t tile[32];
     volatile uint8_t *at = CONS32_TILE_RAM + 32u * SPRITE_TILE;
@@ -63,6 +73,9 @@ static int32_t mover_tile(void)
 
     for (uint32_t i = 0; i < 32u; i++) {
         tile[i] = 0x11u;
+    }
+    if (on_v2()) {
+        return gfx_tile_upload(SPRITE_TILE, tile, sizeof(tile)) == CONS32_DEVICE_OK;
     }
     cons32_rect_set(&r, (void *)at, tile, 32u, 32u, 32u, 1u);
     left = cons32_copy_rect(&r);
@@ -93,7 +106,12 @@ static int32_t publish(void)
         TaskSleep(10);
         status = gfx_scene_submit(&fence);
     }
-    return status == CONS32_DEVICE_OK && gfx_scene_wait(fence) == CONS32_DEVICE_OK;
+    if (status != CONS32_DEVICE_OK || gfx_scene_wait(fence) != CONS32_DEVICE_OK) {
+        return 0;
+    }
+    Cons32GfxFrame frame;
+    return gfx_scene_poll(fence) == CONS32_DEVICE_OK && gfx_frame_status(&frame) == CONS32_DEVICE_OK &&
+           frame.sprites_drawn == 1u;
 }
 
 /* The scene: twice the pane's size, so only the clip keeps it inside the pane. */
@@ -135,6 +153,18 @@ static int32_t copper_kept(void)
         gfx_copper_begin(CONS32_GFX_COPPER_SCENE) != CONS32_DEVICE_OK ||
         gfx_copper_move(COPPER_LINE, CONS32_COPPER_BACKDROP, LOWER) != CONS32_DEVICE_OK ||
         gfx_copper_commit(NULL) != CONS32_DEVICE_OK) {
+        return 0;
+    }
+    if (on_v2()) {
+        if (gfx_scene_palette_set(READY, SELECTED) != CONS32_DEVICE_OK) {
+            return 0;
+        }
+        for (uint32_t i = 0; i < 180u; i++) {
+            if (CONS32_PALETTE[READY] == SELECTED) {
+                return publish();
+            }
+            WaitFrame();
+        }
         return 0;
     }
     select = *CONS32_SCENE_COPPER;
@@ -186,16 +216,25 @@ static int32_t game(void)
     }
     not_owner = SceneLease(TaskId());
     opened = gfx_open(CONS32_GFX_DEFAULT, 0);
+    if (opened != CONS32_DEVICE_OK) {
+        return 2;
+    }
     blitted = gfx_blit(&blit);
     placed = gfx_scene_compose(&place);
-    met = submit_meets_blitter();
-    moved = mover_tile();
+    met = on_v2() ? 0 : submit_meets_blitter();
+    moved = upload_tile();
     drawn = draw_scene();
     kept = copper_kept();
-    cons32_print("SCENEPANE game lease %d open %d blit %d compose %d mover %d scene %d copper %d\n",
-                 not_owner, opened, blitted == CONS32_GFX_REFUSED,
-                 placed == CONS32_GFX_REFUSED, moved, drawn, kept);
-    cons32_print("SCENEPANE game busy blitter %d\n", met);
+    if (on_v2()) {
+        cons32_print("SCENEPANE V2 lease %d open %d blit %d compose %d upload %d scene %d copper %d\n",
+                     not_owner, opened, blitted == CONS32_GFX_REFUSED, placed == CONS32_GFX_REFUSED,
+                     moved, drawn, kept);
+    } else {
+        cons32_print("SCENEPANE game lease %d open %d blit %d compose %d mover %d scene %d copper %d\n",
+                     not_owner, opened, blitted == CONS32_GFX_REFUSED,
+                     placed == CONS32_GFX_REFUSED, moved, drawn, kept);
+        cons32_print("SCENEPANE game busy blitter %d\n", met);
+    }
     return *(volatile int32_t *)0x01000000;
 }
 
@@ -227,18 +266,25 @@ static int32_t place_pane(void)
            gfx_palette_set(KEY, 0x405060u) == CONS32_DEVICE_OK &&
            gfx_fill(0, 0, 1024, 768, OUTSIDE) == CONS32_DEVICE_OK &&
            gfx_fill(PANE_X, PANE_Y, 2u * PANE_W, 2u * PANE_H, KEY) == CONS32_DEVICE_OK &&
-           gfx_scene_compose(&place) == CONS32_DEVICE_OK;
+           gfx_scene_compose(&place) == CONS32_DEVICE_OK &&
+           (!on_v2() || gfx_present(NULL) == CONS32_DEVICE_OK);
 }
 
 /* Once the game has selected its scene Copper, the owner closes its own session and opens it
  * again, as a GUI may, with the lease held throughout. */
 static void reopen(void)
 {
-    for (int32_t polls = 0; polls < 300 && *CONS32_SCENE_COPPER == 0; polls++) {
+    bool v2 = on_v2();
+    for (int32_t polls = 0; polls < 300; polls++) {
+        if (v2 ? CONS32_SCENE_PALETTE[READY] == SELECTED : *CONS32_SCENE_COPPER != 0) {
+            break;
+        }
         TaskSleep(10);
     }
     gfx_close();
-    place_pane();
+    if (place_pane() && v2) {
+        gfx_palette_set(READY, SELECTED);
+    }
 }
 
 /* Runs SCENEPANE mode, leases it the scene and waits for its end, reopening the owner's session
@@ -262,6 +308,10 @@ static int32_t owner(void)
     int32_t placed, lease, refused, code, again_lease, again_code, mine;
 
     placed = place_pane();
+    if (on_v2()) {
+        gfx_scene_palette_set(READY, 0);
+        gfx_palette_set(READY, 0);
+    }
     cons32_print("SCENEPANE owner %d\n", placed);
     code = lease_to("game", &lease, &refused);
     cons32_print("SCENEPANE trapped %d lease %d refused %d lessee %d\n", code, lease, refused,
@@ -289,7 +339,7 @@ static int32_t pane(void)
         return 2;
     }
     opened = gfx_open(CONS32_GFX_DEFAULT, 0);
-    moved = mover_tile();
+    moved = upload_tile();
     drawn = draw_scene();
     cons32_print("SCENEPANE pane open %d mover %d scene %d\n", opened, moved, drawn);
     for (;;) {

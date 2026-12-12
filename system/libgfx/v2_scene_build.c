@@ -18,6 +18,10 @@
 #define OP_PROG 0x11000000u
 #define OP_UNI 0x12010000u
 #define OP_UNIL 0x13010000u
+#define OP_ROWTAB 0x14010000u
+#define ROW_ENABLE 0x100u
+#define ROW_BINDING 3u
+#define WORD3_ROWS 0x80000013u /* input TRAM bytes */
 #define OP_DRAW 0x20020000u
 #define OP_DRAWD 0x21000000u
 #define OP_BANDS 0x22010000u
@@ -68,14 +72,38 @@ static void draw_cost(Gfx2Build *build, uint32_t columns, uint32_t rows, bool af
     build->part.cost += 2u * rows + (affine ? groups : (groups + 1u) / 2u);
 }
 
-static void draw_scene(Gfx2Build *build, bool affine)
+/* Bind just for this draw. In particular BG1's override must not reach an affine sprite. */
+static void row_begin(Gfx2Build *build, uint32_t index, const Gfx2RowTable *table)
+{
+    uint32_t stride = 4u * table->words;
+    uint32_t slot = GFX2_SCENE_ROWS + index;
+    Gfx2Run run;
+
+    resident_run(build, GFX2_SPACE_INPUT, table->source, stride * table->height, &run);
+    gfx2_scene_surface(&build->part, slot, run.offset + (table->source - run.source),
+                       CONS32_PACK_XY(stride, table->height), stride, WORD3_ROWS);
+    bind(build, ROW_BINDING, slot);
+    gfx2_part_command(&build->part, OP_ROWTAB | ROW_ENABLE | ROW_BINDING, 2);
+    gfx2_part_argument(&build->part, (table->words - 1u) << 8 | (index == 0 ? 0u : U_SCROLL));
+    build->part.cost += table->height;
+}
+
+static void draw_scene(Gfx2Build *build, uint32_t index, bool affine)
 {
     uint32_t size = build->scene->size;
 
+    const Gfx2RowTable *table = gfx2_rowtab(index);
+    if (table->words != 0) {
+        row_begin(build, index, table);
+    }
     gfx2_part_command(&build->part, OP_DRAW, DRAW_EDGES);
     gfx2_part_argument(&build->part, 0);
     gfx2_part_argument(&build->part, size);
     draw_cost(build, size & 0xffffu, size >> 16, affine);
+    if (table->words != 0) {
+        gfx2_part_command(&build->part, OP_ROWTAB, 2);
+        gfx2_part_argument(&build->part, 0);
+    }
 }
 
 /* The surfaces a layer's program samples: its map and its tile block where the plan made them
@@ -111,7 +139,7 @@ void gfx2_build_background(Gfx2Build *build, uint32_t layer)
     gfx2_part_command(&build->part, OP_UNIL | GFX2_SLOT_UNIFORMS, 1u + count);
     gfx2_part_argument(&build->part, (layer == 0 ? 0u : 2u) << 16 | (count - 1u) << 8 | U_SCROLL);
     select_program(build, affine ? GFX2_PROGRAM_TILE_AFFINE : GFX2_PROGRAM_TILE);
-    draw_scene(build, affine);
+    draw_scene(build, layer + 1u, affine);
 }
 
 /* A sprite's words in its slot, with the tile base rewritten to where its run is resident: the
@@ -195,6 +223,12 @@ static void resident_body(Gfx2Build *build, const Gfx2Painter *painter)
     }
 }
 
+void gfx2_build_backdrop(Gfx2Build *build)
+{
+    select_program(build, GFX2_PROGRAM_BACKDROP);
+    draw_scene(build, 0, false);
+}
+
 /* The band body. It is replayed, so it assumes nothing of the state a band starts with: the
  * backdrop's draw selects its program every time. */
 static void bands(Gfx2Build *build, const Gfx2Painter *painter)
@@ -211,8 +245,9 @@ static void bands(Gfx2Build *build, const Gfx2Painter *painter)
     build->part.banded = true;
 
     build->program = 0;
-    select_program(build, GFX2_PROGRAM_BACKDROP);
-    draw_scene(build, false);
+    if (build->plan->groups == 0 || gfx2_rowtab(0)->words == 0) {
+        gfx2_build_backdrop(build);
+    }
     if (build->plan->groups != 0) {
         gfx2_stream_body(build);
     } else {

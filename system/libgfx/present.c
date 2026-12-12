@@ -10,7 +10,7 @@
  * flipping a buffered page and revealing a hidden raster. session.c opens and closes the session
  * and runs these steps; pane and scene sessions answer here at once. */
 
-Cons32DeviceStatus gfx_wait_frame_begin(void)
+static Cons32DeviceStatus begin_wait_frame(bool sleeps)
 {
     if (gfx_state.pane) {
         return gfx_pane_wait_frame(NULL);
@@ -18,7 +18,7 @@ Cons32DeviceStatus gfx_wait_frame_begin(void)
     if (gfx_state.scene) {
         return gfx_scene_wait_frame(NULL);
     }
-    Cons32DeviceStatus status = gfx_idle();
+    Cons32DeviceStatus status = gfx_admit(sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -30,12 +30,17 @@ Cons32DeviceStatus gfx_wait_frame_begin(void)
     return gfx_waiting(CONS32_GFX_WAIT_FRAME);
 }
 
-Cons32DeviceStatus gfx_present_begin(void)
+Cons32DeviceStatus gfx_wait_frame_begin(void)
+{
+    return begin_wait_frame(false);
+}
+
+static Cons32DeviceStatus begin_present(bool sleeps)
 {
     if (gfx_state.pane) {
         return gfx_pane_present(NULL);
     }
-    Cons32DeviceStatus status = gfx_idle();
+    Cons32DeviceStatus status = gfx_admit(sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -48,6 +53,11 @@ Cons32DeviceStatus gfx_present_begin(void)
         return gfx_waiting(CONS32_GFX_WAIT_FRAME);
     }
     return CONS32_DEVICE_PENDING;
+}
+
+Cons32DeviceStatus gfx_present_begin(void)
+{
+    return begin_present(false);
 }
 
 Cons32DeviceStatus gfx_frame_step(GfxJob *job)
@@ -115,7 +125,7 @@ Cons32DeviceStatus gfx_present(uint32_t *fence)
     if (gfx_state.pane) {
         return gfx_pane_present(fence);
     }
-    Cons32DeviceStatus status = gfx_present_begin();
+    Cons32DeviceStatus status = begin_present(true);
     return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, fence) : status;
 }
 
@@ -130,7 +140,7 @@ Cons32DeviceStatus gfx_wait_frame(uint32_t *frame)
     if (gfx_state.scene) {
         return gfx_scene_wait_frame(frame);
     }
-    Cons32DeviceStatus status = gfx_wait_frame_begin();
+    Cons32DeviceStatus status = begin_wait_frame(true);
     return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, frame) : status;
 }
 

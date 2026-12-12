@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "v2_hold.h"
 
 #include <cons32_gfx2.h>
 
@@ -23,10 +23,12 @@ typedef struct {
 } Scenes;
 
 static Scenes scenes;
+static bool replaying;
 
 void gfx2_scene_reset(void)
 {
     scenes.live = false;
+    gfx2_copper_reset();
     gfx2_scene_record_free();
     gfx2_residency_reset();
     gfx2_stores_reset();
@@ -44,7 +46,8 @@ bool gfx2_layer_needs(const Gfx2Scene *scene, uint32_t layer)
     if ((control & BG_ENABLED) == 0) {
         return true;
     }
-    return gfx2_need(GFX2_SPACE_INPUT, GFX2_TILE_STORE + GFX2_MAP_BYTES * ((control >> 8) & 7u),
+    return gfx2_rowtab_need(layer + 1u) &&
+           gfx2_need(GFX2_SPACE_INPUT, GFX2_TILE_STORE + GFX2_MAP_BYTES * ((control >> 8) & 7u),
                      GFX2_MAP_BYTES, false, &run) &&
            gfx2_need(GFX2_SPACE_MAP, GFX2_MAP_STORE + GFX2_MAP_BYTES * layer, 2u * entries, false,
                      &run);
@@ -55,7 +58,7 @@ bool gfx2_layer_needs(const Gfx2Scene *scene, uint32_t layer)
  * frame. */
 static Cons32DeviceStatus batch_ready(void)
 {
-    if (gfx2_batch_count() <= GFX2_OWNER_SLOTS) {
+    if (replaying || gfx2_batch_count() <= GFX2_OWNER_SLOTS) {
         return CONS32_DEVICE_OK;
     }
     Cons32DeviceStatus status = gfx2_flush_full(false);
@@ -83,11 +86,14 @@ static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
     status = batch_ready();
     if (status == CONS32_DEVICE_OK) {
         uint32_t enabled = gfx_irq_save();
-        if (gfx2_slot_busy()) {
-            gfx_irq_restore(enabled);
-            return CONS32_DEVICE_BUSY;
+        status = gfx_scene_owned();
+        if (status == CONS32_DEVICE_OK &&
+            (gfx2_slot_busy() || (gfx_state.scene && gfx2_lease_busy()))) {
+            status = CONS32_DEVICE_BUSY;
         }
-        gfx2_gate_disarm(GFX2_PART_SCENE);
+        if (status == CONS32_DEVICE_OK) {
+            gfx2_gate_disarm(GFX2_PART_SCENE);
+        }
         gfx_irq_restore(enabled);
     }
     return status;
@@ -99,6 +105,9 @@ static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
  * A step commits without the wait for the copy window, which its later steps see through. */
 static Cons32DeviceStatus commit(uint32_t flips, bool step, uint32_t *stamp)
 {
+    if (replaying) {
+        return gfx2_commit(GFX2_PART_SCENE, flips != 0, stamp);
+    }
     if (gfx2_batch_count() == 0 && !(flips & FLIP_RASTER)) {
         Cons32DeviceStatus status = step ? gfx2_commit_start(GFX2_PART_SCENE, flips != 0, stamp)
                                          : gfx2_commit(GFX2_PART_SCENE, flips != 0, stamp);
@@ -195,8 +204,14 @@ static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *re
         if (status != CONS32_DEVICE_OK) {
             return status;
         }
+        gfx2_reclaim_scene();
+        status = gfx2_rowtabs(scene);
+        if (status != CONS32_DEVICE_OK) {
+            return status;
+        }
         gfx2_needs_begin();
-        bool listed = gfx2_layer_needs(scene, 0) && gfx2_layer_needs(scene, 1);
+        bool listed = gfx2_rowtab_need(0) && gfx2_layer_needs(scene, 0) &&
+                      gfx2_layer_needs(scene, 1);
         budget_drawn = gfx2_budget(scene, &painter, &budget_samples, &budget_dropped);
         plan->transfers = gfx2_stores_staged();
         *result = listed && painter.listed ? gfx2_plan(plan, scene, &painter) : GFX2_PLAN_REFUSED;
@@ -215,16 +230,13 @@ static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *re
 
 /* A resident plan's loads are in TRAM once its frame is committed. A streamed frame's bands
  * write over TRAM, so after it only what the frame itself left in place is resident. */
-static Cons32DeviceStatus submit(uint32_t event, uint32_t flags, uint32_t *fence)
+static Cons32DeviceStatus submit(Gfx2Scene *scene, uint32_t event, uint32_t flags,
+                                  uint32_t *fence)
 {
     Gfx2Plan plan;
     uint32_t result, stamp;
-    Gfx2Scene *scene;
-    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+    Cons32DeviceStatus status = planned(scene, &plan, &result, event, flags);
 
-    if (status == CONS32_DEVICE_OK) {
-        status = planned(scene, &plan, &result, event, flags);
-    }
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -255,9 +267,37 @@ static Cons32DeviceStatus submit(uint32_t event, uint32_t flags, uint32_t *fence
     return CONS32_DEVICE_OK;
 }
 
+static Cons32DeviceStatus submit_record(uint32_t event, uint32_t flags, uint32_t *fence)
+{
+    Gfx2Scene *scene;
+    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+
+    if (status == CONS32_DEVICE_OK) {
+        status = submit(scene, event, flags, fence);
+    }
+    if (status == CONS32_DEVICE_OK && !gfx_state.scene) {
+        gfx2_hold_scene(scene);
+    }
+    return status;
+}
+
+/* Rebuild only the published scene. The owner's next batch and its next scene are
+ * independent drafts. Neither may be committed by a hold. */
+Cons32DeviceStatus gfx2_replay_scene(Gfx2Scene *scene)
+{
+    uint32_t stamp;
+    replaying = true;
+    Cons32DeviceStatus status = submit(scene, CONS32_GFX_FRAME_PUBLISHED, 0, &stamp);
+    replaying = false;
+    scenes.live = false;
+    gfx2_state.sprites_stale = true;
+    return status == CONS32_DEVICE_OK ? gfx2_wait(stamp, CONS32_GFX_FRAME_PUBLISHED, NO_LIMIT)
+                                      : status;
+}
+
 Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence)
 {
-    return submit(CONS32_GFX_FRAME_PUBLISHED, 0, fence);
+    return submit_record(CONS32_GFX_FRAME_PUBLISHED, 0, fence);
 }
 
 Cons32DeviceStatus gfx_scene_submit_next(uint32_t flags, uint32_t *fence)
@@ -272,7 +312,7 @@ Cons32DeviceStatus gfx_scene_submit_next(uint32_t flags, uint32_t *fence)
     if (!GFX_V2() || gfx_state.scene || gfx_state.route == 0) {
         return CONS32_GFX_REFUSED;
     }
-    return submit(CONS32_GFX_FRAME_STARTED, flags, fence);
+    return submit_record(CONS32_GFX_FRAME_STARTED, flags, fence);
 }
 
 /* Only the last submitted scene's fence is live, as under V1. */

@@ -26,6 +26,13 @@ The LGPLv3 incorporates the terms of the GPLv3.
 
 - [C and HolyC32 compiler and runtime (LIBC)](compiler/LICENSE.md)
 - [Guest graphics library (LIBGFX)](system/libgfx/LICENSE.md)
+- [Native V2 graphics library (LIBG2)](system/libg2/LICENSE.md)
+- [Native V2 scene builder (LIBSCENE)](system/libscene/LICENSE.md)
+- [Managed V2 scene builder (LIBSCENE v2)](system/libscene2/LICENSE.md)
+- [Shared V2 graphics API (LIBGFXCORE)](system/libgfxcore/LICENSE.md)
+- [Pixel program builder (LIBPP)](system/libpp/LICENSE.md)
+- [Indexed drawing (LIBDRAW)](system/libdraw/LICENSE.md)
+- [Text and glyph masks (LIBTEXT)](system/libtext/LICENSE.md)
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
 
 Assets and files that need to stay byte-for-byte intact carry their notices in
@@ -60,13 +67,35 @@ The profile merge uses `xcrun llvm-profdata`; set `LLVM_PROFDATA` to select a ma
 `make test-emulator-performance` measures 120 warm vblanks each of a fixed Robo-Soccer duel and the
 1024 × 768 panel. It reports guest MHz and p99 host time per vblank. Run it on its own for comparable
 timings. Set `CONS32_EMULATOR_MIN_MHZ=16` to enforce the real-time throughput floor on a dedicated host.
-`CONS32_EMULATOR_GRAPHICS=v2` or `make bench-emulator-v2` runs the duel through LIBGFX's
+`CONS32_EMULATOR_GRAPHICS=v2` or `make bench-emulator-v2` runs both workloads through LIBGFX's
 compatibility driver at the [oracle sizes](spec/abi/libgfx-v3.md#residency-and-capacity).
-It counts scene flips separately from total V2 publications and skips the V1-only panel.
+It counts scene flips separately from total V2 publications and checks the panel's raster flip.
+`make bench-libgfx-scenes` reports device costs for both programs, measures streamed scene
+submission on two TRAM sizes and times bitmap uploads through LIBGFX.
 Use `make bench-bus-idle-v2` for the corresponding bus trace. The selector accepts only
 `v1` (the default) and `v2`. The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
 cover both machines and include the guest benchmarks.
 [Proposed reference host and desktop criteria](docs/adr/0025-emulator-realtime.md)
+
+[LIBSCENE](spec/abi/libscene-v1.md) builds native V2 tile and sprite lists for the full
+640 × 480 or 1024 × 768 raster. Link `LIBSCENE.O` with `LIBG2.O` from the V2 image.
+`make test-libscene` checks published pixels and `make bench-libscene` compares
+[guest and device costs](docs/research/perf-log.md#libscene-and-hand-written-v2-lists)
+for individual sprite moves, bulk moves and hand-written lists at both sizes.
+
+For a shared V2 frame, link [LIBGFXCORE.O](spec/abi/libgfxcore-v1.md) and
+[LIBG2DRV.O](spec/abi/libg2-driver-v1.md). Add [LIBSCENE2.O](spec/abi/libscene-v2.md)
+for tilemaps and sprites, [LIBDRAW.O](spec/abi/libdraw-v1.md) for transfers,
+[LIBTEXT.O](spec/abi/libtext-v1.md) for glyph masks and [LIBPP.O](spec/abi/libpp-v1.md)
+to assemble [custom pixel programs](spec/abi/libgfxcore-pp-v1.md).
+The [mixed guest](tests/graphics/mixed.c) shows the whole stack in one commit.
+`make test-gfxcore` checks both resolutions and device recovery.
+Use [optional compiled lists](spec/abi/libgfxcore-v1.md#optional-compiled-lists)
+to submit a prepared scene directly or start a frame with it and add a HUD.
+`make bench-scene2` compares raw lists, standalone bulk, ordinary CORE and
+compiled submission. `make profile-scene2` breaks down
+[guest CPU time](docs/research/perf-log.md#compiled-core-lists).
+Use `make bench-scene2-pp` for the [1024 × 768 pixel processor trace](docs/research/perf-log.md#compiled-scene-throughput).
 
 The built-in boot demo halts at `uPC=009` after 9 clocks with `A2=3`. The Phase 1 demo assembles [dispatch.uasm](examples/dispatch.uasm), selects table entry `0x21`, calls and returns from a micro-subroutine and halts at `uPC=006` after 8 clocks with `A2=1`.
 

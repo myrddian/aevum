@@ -62,18 +62,16 @@ static void set_raster(uint32_t mode, uint32_t flags)
     gfx_state.raster_base = high ? (uint32_t)CONS32_HIRES_FRAMEBUFFER : (uint32_t)CONS32_FRAMEBUFFER;
 }
 
-/* Binds the driver of a scene session (spec/abi/libgfx-v3.md#the-driver-layer). Until the V2
- * driver shares the working set with a lessee, a V2 machine refuses the session and writes
- * nothing (ruling L12). */
+/* A scene session joins the owner's set without taking a hardware claim. */
 static Cons32DeviceStatus open_scene(uint32_t requested)
 {
     uint32_t driver = gfx_driver_detect();
-    if (driver == CONS32_GFX_DRIVER_V2) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
-    }
     Cons32DeviceStatus status = gfx_scene_open(requested);
     if (status == CONS32_DEVICE_OK) {
         gfx_state.driver = driver;
+        if (GFX_V2()) {
+            gfx2_lease_open();
+        }
     }
     return status;
 }
@@ -184,7 +182,7 @@ Cons32DeviceStatus gfx_close_begin(void)
     if (gfx_access() != CONS32_DEVICE_OK) {
         return CONS32_DEVICE_INVALID;
     }
-    if (gfx_state.job.kind == GFX_CLOSE) {
+    if (gfx_state.job.kind == GFX_CLOSE || (GFX_V2() && __builtin_rdctx(7) == 0)) {
         return CONS32_DEVICE_BUSY;
     }
 
