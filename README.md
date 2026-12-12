@@ -26,6 +26,8 @@ The LGPLv3 incorporates the terms of the GPLv3.
 
 - [C and HolyC32 compiler and runtime (LIBC)](compiler/LICENSE.md)
 - [Guest graphics library (LIBGFX)](system/libgfx/LICENSE.md)
+- [Native V2 graphics library (LIBG2)](system/libg2/LICENSE.md)
+- [Native V2 scene builder (LIBSCENE)](system/libscene/LICENSE.md)
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
 
 Assets and files that need to stay byte-for-byte intact carry their notices in
@@ -69,6 +71,12 @@ Use `make bench-bus-idle-v2` for the corresponding bus trace. The selector accep
 `v1` (the default) and `v2`. The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
 cover both machines and include the guest benchmarks.
 [Proposed reference host and desktop criteria](docs/adr/0025-emulator-realtime.md)
+
+[LIBSCENE](spec/abi/libscene-v1.md) builds native V2 tile and sprite lists for the full
+640 × 480 or 1024 × 768 raster. Link `LIBSCENE.O` with `LIBG2.O` from the V2 image.
+`make test-libscene` checks published pixels and `make bench-libscene` compares
+[guest and device costs](docs/research/perf-log.md#libscene-and-hand-written-v2-lists)
+against hand-written lists at both sizes.
 
 The built-in boot demo halts at `uPC=009` after 9 clocks with `A2=3`. The Phase 1 demo assembles [dispatch.uasm](examples/dispatch.uasm), selects table entry `0x21`, calls and returns from a micro-subroutine and halts at `uPC=006` after 8 clocks with `A2=1`.
 

@@ -3533,6 +3533,67 @@ Times include the RAM copy for replay. The offset is in the source buffer.
 | 65,536 | 6.4767 | 16.0371 |
 | 1,048,576 | 6.4800 | 16.0461 |
 
+## LIBSCENE and hand-written V2 lists
+
+13 December 2026. Run `PATH="/usr/bin:$PATH" make bench-libscene` on the V2 reference
+machine with 64/16/32 KiB input/map/output TRAM and 16 MiB VRAM. The
+[guest](../../tests/benchmarks/libscene/main.c) draws two wrapping 32 × 32 maps
+and sixteen 16 × 16 sprites. The opaque bottom layer writes the entire raster
+with a one-word TILE/OUT program. The upper layer and sprites key out zero.
+The maps and eight 4 bpp tiles stay resident. Output uses 10 bands of up to
+51 rows at 640 × 480 and 24 bands of 32 rows at 1024 × 768.
+
+Three paths draw the same frames, each using the release LIBG2 guards and commit.
+
+- **emit** reinstalls the [hand-written list](../../tests/benchmarks/libscene/raw.c),
+  surfaces, programs, uniforms and all sprites each frame. The opcodes are already
+  encoded. This measures the cost of resending them, without compiling a new program
+  or reloading art.
+- **raw** installs that list once and patches just the scroll and position words.
+- **scene** uses [LIBSCENE](../../spec/abi/libscene-v1.md) to compile once, track
+  edits and send a batch of changed words. Both cached paths use `g2_raw_patch`.
+
+After a warm frame each row measures 120 submissions. Static leaves everything
+unchanged. Both moving cases scroll the layers by one and three pixels per frame
+and move either one or all sprites right by one pixel. Guest edges measure
+`TimeEdges` around edits and submission including the commit copy window. They
+exclude motion calculation, setup, the explicit fence waits and status reads.
+Device edges are mean FRAME_COST at STARTED. The two timelines overlap.
+
+| Raster | Moving sprites | Guest emit | Guest raw | Guest scene | Scene peak | Device, all paths |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 640 × 480 | 0 | 66,776 | 12,937 | 13,113 | 13,113 | 108,149 |
+| 640 × 480 | 1 | 66,776 | 14,566 | 15,783 | 15,783 | 108,155 |
+| 640 × 480 | 16 | 66,776 | 18,012 | 26,133 | 27,222 | 108,165 |
+| 1024 × 768 | 0 | 66,776 | 12,937 | 13,113 | 13,113 | 262,935 |
+| 1024 × 768 | 1 | 66,776 | 14,566 | 15,783 | 15,783 | 262,941 |
+| 1024 × 768 | 16 | 66,776 | 18,012 | 26,133 | 27,222 | 262,955 |
+
+Every row sustained 120 starts in 120 vertical blanks, with a publication
+wait at the end. At 16 MHz and 60 Hz, the larger raster has about 3,712
+device edges (1.4%) left per frame with all sprites moving. The smaller
+one has 158,502. The 1024 result depends on the opaque base, small sprites,
+resident maps and pipelining. A background clear or another full layer
+can cost more than the remaining budget. These are simulated guest timings.
+Physical memory stalls and host real-time throughput require separate measurements.
+
+At either size LIBSCENE saves 60.9% of guest submission time over full
+re-emission with all sprites moving. The specialized raw loop saves another
+8,121 edges per frame over the individual checked setters and edit tracking.
+A static LIBSCENE frame adds 176 edges over cached raw. The common commit
+cost remains even with zero changes.
+
+Setup covers opening the session, staging and loading the art, publication
+waits and installing the initial list and sprites. It excludes palette writes.
+It took about 1.21 million guest edges for LIBSCENE and 1.16 million for
+the hand-written paths. The wait depends on the starting phase of the raster.
+
+`make test-libscene` runs all three paths with four frames per phase. At each
+of the 18 checkpoints it compares every published RGB pixel against a separate
+[software reference](../../tests/benchmarks/libscene/run.py). The test also
+checks rejection of invalid patches, capacity errors, clipping, palette banks,
+flips, negative scrolling, coalesced moves, replacement and hiding.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

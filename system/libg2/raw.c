@@ -107,6 +107,39 @@ Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words)
     return status;
 }
 
+/* Only the free slots: partial surface writes would bypass upload lock tracking.
+ * Check the whole batch before the first write, then guard short groups as in raw_words. */
+Cons32DeviceStatus g2_raw_patch(const Cons32G2Patch *patches, uint32_t count)
+{
+    Cons32DeviceStatus status = raw_access();
+    if (status != CONS32_DEVICE_OK || count == 0) {
+        return status;
+    }
+    if (count > 256u || !g2_word_buffer(patches, count * sizeof(*patches))) {
+        return CONS32_DEVICE_INVALID;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        if (patches[i].slot < 32u || patches[i].slot > LAST_SLOT ||
+            patches[i].word >= CONS32_GFX2_SLOT_WORDS) {
+            return CONS32_DEVICE_INVALID;
+        }
+    }
+    for (uint32_t first = 0; first < count; first += RUN_WORDS) {
+        uint32_t end = first + RUN_WORDS;
+        uint32_t enabled = g2_guard_begin(&status);
+        if (status == CONS32_DEVICE_OK) {
+            for (uint32_t i = first; i < end && i < count; i++) {
+                CONS32_GFX2_SLOT(patches[i].slot)[patches[i].word] = patches[i].value;
+            }
+        }
+        g2_guard_end(enabled);
+        if (status != CONS32_DEVICE_OK) {
+            break;
+        }
+    }
+    return status;
+}
+
 /* The commit's first span: the flip bits of the frame descriptor, STOP and ONCE, COMMIT. Another
  * commit's open copy window is BUSY. `*was_free` is whether a free-running list was in force. */
 static Cons32DeviceStatus commit_start(uint32_t flags, bool *was_free)

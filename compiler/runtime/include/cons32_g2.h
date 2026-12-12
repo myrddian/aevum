@@ -161,7 +161,13 @@ Cons32DeviceStatus g2_asset_surface(uint32_t asset, uint32_t width, uint32_t hei
                                     uint32_t stride, uint32_t format);
 
 /* Raw list mode. */
+/* One word of a free descriptor slot. Surface and frame slots require whole writes. */
+typedef struct {
+    uint32_t slot, word, value;
+} Cons32G2Patch;
+
 Cons32DeviceStatus g2_raw_begin(void);
+Cons32DeviceStatus g2_raw_patch(const Cons32G2Patch *patches, uint32_t count);
 Cons32DeviceStatus g2_raw_words(uint32_t first, const uint32_t *words, uint32_t count);
 Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words);
 Cons32DeviceStatus g2_raw_commit(uint32_t flags, uint32_t *fence);

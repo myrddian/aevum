@@ -665,7 +665,7 @@ LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_f
               g2_glyph_load g2_glyph_read g2_font_read g2_copper_commit g2_copper_disable \
               g2_asset_alloc g2_asset_free g2_asset_info g2_asset_upload g2_asset_surface \
               g2_raw_begin g2_raw_words g2_raw_slot g2_raw_commit g2_raw_result g2_raw_stop g2_raw_end \
-              g2_list_measure g2_text_atlas g2_font_reload g2_restore
+              g2_list_measure g2_text_atlas g2_font_reload g2_restore g2_raw_patch
 # The library's commit and owner part, and the probe build's switch (system/libg2/probe/), exported
 # for its probes only by build/libg2-core.o.
 LIBG2_CORE_NAMES = g2_commit g2_slot_wait g2_part_open g2_part_fits g2_part_add g2_part_surface \
@@ -783,13 +783,37 @@ build/libg2-both: tests/integration/kernel/libg2/both.c build/libgfx.o build/lib
 	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
 
-# The V2 system image (plan ruling N11): the V1 image with LIBG2.O, and its debug build
-# LIBG2D.O, beside LIBGFX.O.
-build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/programs/COPBLIT2 \
+LIBSCENE_NAMES = scene_open scene_close scene_scroll scene_sprite scene_move scene_submit
+LIBSCENE_OBJECTS = build/libscene/load.o build/libscene/compile.o build/libscene/scene.o
+
+build/libscene/%.o: system/libscene/%.c system/libscene/internal.h $(KERNEL_HEADERS) \
+                    $(COMPILER_RUNTIME) build/cons32cc
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+
+build/libscene.o: $(LIBSCENE_OBJECTS) build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(LIBSCENE_NAMES)) -o $@ $(LIBSCENE_OBJECTS)
+
+SCENE_BENCH = tests/benchmarks/libscene
+build/scene-bench.o: $(wildcard $(SCENE_BENCH)/*.c) $(SCENE_BENCH)/bench.h $(KERNEL_HEADERS) \
+                     $(COMPILER_RUNTIME) build/cons32cc
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(sort $(wildcard $(SCENE_BENCH)/*.c))
+
+build/scene-bench: build/scene-bench.o build/libscene.o build/libg2.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/libg2.o
+
+.PHONY: test-libscene bench-libscene
+test-libscene bench-libscene: build/scene-bench build/system-v2.img build/kernel.c32n \
+                               build/cons32-mcp build/cons32-disk
+	PYTHONPATH=tests/integration python3 -B $(SCENE_BENCH)/run.py $@
+
+# The V2 system image adds LIBG2, its debug build and the native scene builder.
+build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
                      build/programs/ROBO2 build/cons32-disk
 	cp build/system.img $@.tmp
 	build/cons32-disk $@.tmp put build/libg2.o /SYS/LIB/LIBG2.O
 	build/cons32-disk $@.tmp put build/libg2-debug.o /SYS/LIB/LIBG2D.O
+	build/cons32-disk $@.tmp put build/libscene.o /SYS/LIB/LIBSCENE.O
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	mv $@.tmp $@
@@ -2376,7 +2400,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       ld-selfcheck test-make make-selfcheck test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing \
       test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
       test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
-      test-copblit-v2 \
+      test-copblit-v2 test-libscene \
       test-gui test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
