@@ -519,15 +519,20 @@ never runs a list freely (*ruling G2*) and allocates nothing from the asset heap
   on both drivers. Under the V2 driver the lessee and the owner share the one working set, which
   [the frame builder](libgfx-v3-frames.md#sharing-the-set) partitions between them. The lessee's
   `gfx_scene_submit` commits a frame that carries its scene and whatever the owner has flushed
-  and not yet started.
+  and not yet started. A V2 scene session uses `gfx_tile_upload` for tiles. The V1 tile RAM
+  address is unavailable on V2.
 - **Lending the screen and task end.** The kernel writes GRAPHICS_RELEASE, which stops the device
   and discards a commit that has not started. The session's later calls return
   `CONS32_DEVICE_CONFLICT`, as when a V1 route changes.
 
 ## Verification
 
-`make test-libgfx`, `make test-libgfx-video`, `make test-gfx-demos` and `make test-scene-lease`
-run against both machine selections. The V1 run is today's. The V2 run adds a comparison: after
+`make test-scene-lease` and `make test-scene-lease-v2` exercise a leased scene in a pane
+on V1 and V2. `make test-libgfx-identity` compares the composed frames of separate owner and
+lessee programs after release and reopen, a merged frame, a lease return and a task kill.
+
+The remaining verification targets are `make test-libgfx`, `make test-libgfx-video` and
+`make test-gfx-demos`. The V2 run adds a comparison. After
 each published present, the composed frame of the V2 machine equals that of the V1 machine running
 the same program. Fixtures that read V1 registers or graphics memory directly are ported behind
 LIBGFX first, or run on the V1 selection only until the cut-over.

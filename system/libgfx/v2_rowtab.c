@@ -37,13 +37,19 @@ bool gfx2_display_deferred(void)
     return CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_FRAME_IDLE;
 }
 
+/* A lessee may have overwritten staging. Keep the owner's moves for the next submit. */
+void gfx2_rowtabs_forget(void)
+{
+    memset(tables, 0, sizeof(tables));
+}
+
 void gfx2_copper_reset(void)
 {
     if (list != NULL) {
         free(list);
         list = NULL;
     }
-    memset(tables, 0, sizeof(tables));
+    gfx2_rowtabs_forget();
 }
 
 /* A new draft, including a display draft, may overwrite the builder as soon as this returns.
@@ -71,7 +77,7 @@ Cons32DeviceStatus gfx2_copper_select(bool commit)
             memcpy(list->moves, gfx_copper_draft.words, bytes);
             list->count = count;
             list->height = 0;
-            memset(tables, 0, sizeof(tables));
+            gfx2_rowtabs_forget();
         }
     }
     if (commit) {

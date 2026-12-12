@@ -75,6 +75,9 @@ Cons32DeviceStatus gfx_scene_close(void)
     if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened) {
         return CONS32_DEVICE_INVALID;
     }
+    if (GFX_V2()) {
+        gfx2_lease_close();
+    }
     gfx_job_begin(GFX_NONE);
     gfx_copper_reset();
     gfx_state.scene = false;

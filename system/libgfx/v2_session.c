@@ -29,6 +29,10 @@ static void rebind(void);
  * once and goes on (owner decision Q2 (a), 2026-12-12). */
 bool gfx2_route_current(void)
 {
+    if (gfx_state.scene) {
+        return gfx_scene_owned() == CONS32_DEVICE_OK &&
+               (*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) != 0;
+    }
     if ((*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) == 0 ||
         *CONS32_VIDEO_RASTER != gfx_state.raster || *CONS32_MODE != gfx_state.mode) {
         return false;
@@ -66,9 +70,14 @@ static void bind_set(bool high)
     uint32_t surface[CONS32_GFX2_SLOT_WORDS] = {
         0, gfx_state.width | gfx_state.height << 16, gfx_state.width,
         GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_BACK)};
-    uint32_t last = SceneLessee() == 0 ? GFX2_SLOT_SPRITES : GFX2_SLOT_SCENE_SURFACES;
+    bool leased = SceneLessee() != 0;
+    uint32_t last = leased ? GFX2_SLOT_SCENE_SURFACES : GFX2_SLOT_SPRITES;
 
-    gfx2_set_init();
+    if (leased && CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[GFX2_FRAME_FLAGS] != 0) {
+        gfx2_owner_reopen();
+    } else {
+        gfx2_set_init();
+    }
     if (!high) {
         CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = GFX2_RASTER_640_0;
         CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[1] = GFX2_RASTER_640_1;
@@ -79,7 +88,7 @@ static void bind_set(bool high)
     gfx2_slot_write(GFX2_SLOT_RASTER, surface);
     surface[3] = GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_FRONT);
     gfx2_slot_write(GFX2_SLOT_RASTER_FRONT, surface);
-    if (SceneLessee() == 0) {
+    if (!leased) {
         gfx2_programs_write();
     }
 }
@@ -218,8 +227,10 @@ static Cons32DeviceStatus close_step(GfxJob *job)
             }
             job->phase = status == CONS32_DEVICE_OK ? job->phase + 1u : 4u;
         } else {
-            status = gfx2_stores_staged() != 0 ? gfx2_scene_place_step(&job->index)
-                                               : CONS32_DEVICE_INVALID;
+            gfx2_reclaim_scene();
+            status = SceneLessee() == 0 && gfx2_stores_staged() != 0
+                         ? gfx2_scene_place_step(&job->index)
+                         : CONS32_DEVICE_INVALID;
             if (status == CONS32_DEVICE_BUSY) {
                 return waiting();
             }

@@ -98,7 +98,8 @@ static void withdraw(uint32_t slot)
 {
     uint32_t *now = held[slot - GFX2_SLOT_SCENE_SURFACES];
 
-    if ((now[3] & SURFACE_VALID) != 0) {
+    /* The slot may have been written by the previous scene holder. */
+    if ((CONS32_GFX2_SLOT(slot)[3] & SURFACE_VALID) != 0) {
         CONS32_GFX2_SLOT(slot)[3] = 0;
         now[3] = 0;
     }

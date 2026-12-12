@@ -8,8 +8,8 @@
 # The LIBGFX identity check (spec/abi/libgfx-v3.md, The identity rule) and the tests of its
 # harness, cons32-gfxdiff. GFXID-DIR holds the programs built from libgfx-identity/: shared, its
 # variants skew, fail, blank, early, uniform and range, drawing, batch, transfers, lines,
-# raster_copy, text, queue, scene, scene_small and copper, and the twins of plan ruling N4 built from
-# libg2-identity/: launch, display_g1, display_g2, drawing_g1 and drawing_g2. PANE is the pane
+# raster_copy, text, queue, scene, scene_small, copper, lease and lessee, and the twins of plan ruling N4
+# built from libg2-identity/: launch, display_g1, display_g2, drawing_g1 and drawing_g2. PANE is the pane
 # suite's program.
 set -eu
 
@@ -132,6 +132,13 @@ identity_disk copper
 identical copper "$kernel" "$scratch/copper.img" 16
 identical copper-minimum --minimum "$kernel" "$scratch/copper.img" 16
 echo "libgfx identity: identity_scene_copper and the Display Copper passed on both sizes"
+
+# identity_lease: separate owner and lessee programs share one working set.
+identity_disk lease
+"$disk_tool" "$scratch/lease.img" put "$programs/lessee" /BIN/TST/LESSEE
+identical lease "$kernel" "$scratch/lease.img" 4
+identical lease-minimum --minimum "$kernel" "$scratch/lease.img" 4
+echo "libgfx identity: identity_lease passed on both sizes"
 
 # identity_display (plan ruling N4): one disk whose session, launch, runs the LIBGFX twin on the
 # V1 machine and the LIBG2 twin on the V2 machine. The palette with a glyph row, a region with a

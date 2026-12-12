@@ -33,6 +33,10 @@
 #define GFX2_SLOT_SCENE_TRANSFERS 166u /* to 191 */
 #define GFX2_SLOT_OWNER_TRANSFERS 192u /* to 254 */
 #define GFX2_SLOT_GATES 255u
+#define GFX2_SCENE_WRITER 4u /* task that last used the scene stores and TRAM, zero for owner */
+#define GFX2_SCENE_AUTHOR 5u /* lessee of an armed scene, zero for owner */
+#define GFX2_OWNER_WIDE 6u /* owner batch has borrowed scene transfer slots */
+#define GFX2_PREVIOUS_SIZE 7u /* scene size before an armed flip */
 
 /* The frame descriptor: two raster pages, two scene pages, SCENE_SIZE and the flags. */
 #define GFX2_FRAME_SCENE_SIZE 4u
@@ -84,6 +88,7 @@ typedef struct {
     uint32_t started; /* the last fence seen started, */
     uint32_t published; /* and the last seen published */
     uint32_t commit_seq; /* COMMIT_SEQ after the session's last COMMIT */
+    uint32_t previous_commit; /* the prior active set, published before this one started */
     uint32_t seen_commit; /* the last FRAME_COMMIT value read, */
     uint32_t seen_frame; /* and FRAME_STARTED as read on seeing it change */
     uint32_t scene_size; /* SCENE_SIZE for the frame descriptor, written with a scene commit */
@@ -105,6 +110,13 @@ extern Gfx2State gfx2_state;
  * stores 16 words with word 3 last. The gate calls are for a commit span: the caller holds
  * interrupts off. */
 void gfx2_set_init(void);
+void gfx2_fences_init(void);
+void gfx2_owner_reopen(void);
+void gfx2_lease_open(void);
+void gfx2_lease_close(void);
+void gfx2_reclaim_scene(void);
+bool gfx2_lease_busy(void);
+void gfx2_rowtabs_forget(void);
 void gfx2_slot_write(uint32_t slot, const uint32_t *words);
 bool gfx2_gate_armed(uint32_t part, uint32_t *stamp);
 void gfx2_gate_arm(uint32_t part, uint32_t stamp);

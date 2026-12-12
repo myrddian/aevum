@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: scene_lease.sh MCP KERNEL.c32n SYSTEM-IMG
+# Usage: [GRAPHICS_ARGS="--graphics v2"] scene_lease.sh MCP KERNEL.c32n SYSTEM-IMG
 # The scene lease (spec/abi/kernel-v6.md#the-scene-lease, ADR 0028 Amendment 1 A4) on the real
 # kernel through MCP: a game in a pane. /BIN/TST/SCENEPANE (tests/kernel/programs/scenepane.c),
 # run from SHELL, owns raster 1 and leases the scene engine to a second SCENEPANE, which draws a
@@ -14,7 +14,8 @@
 # leave selected, and traps (Review Focus 7). The lease comes back and a
 # third SCENEPANE leases it again, returns it and finds its session's scene calls refused. While
 # the owner waits for a key, frame_read shows the game's scene inside the pane only: the key
-# colour is painted past the pane, so only the clip stops it.
+# colour is painted past the pane, so only the clip stops it. On V2 the game uploads through
+# LIBGFX, the scene Copper is in RAM and the retired Blitter checks run on V1 alone.
 set -eu
 
 mcp=$1
@@ -57,10 +58,16 @@ result 2 | jq -e '. == ["00ff00" * 20 + "405060" * 20]' >/dev/null ||
 # selected across the owner's close and reopen, whose GRAPHICS_RELEASE clears the selects.
 result 3 | jq -e '. == ["0000ff" * 2, "0000ff" * 2, "405060" * 2, "405060" * 2]' >/dev/null ||
     fail "frame_read across the pane's bottom edge: $(result 3)"
+if [ -n "${GRAPHICS_ARGS:-}" ]; then
+    expect 1 '/> run /BIN/TST/SCENEPANE' '
+        index("SCENEPANE V2 lease -1 open 0 blit 1 compose 1 upload 1 scene 1 copper 1") != null'
+else
+    expect 1 '/> run /BIN/TST/SCENEPANE' '
+        index("SCENEPANE game lease -1 open 0 blit 1 compose 1 mover 1 scene 1 copper 1") != null and
+        index("SCENEPANE game busy blitter 1") != null'
+fi
 expect 1 '/> run /BIN/TST/SCENEPANE' '
     index("SCENEPANE owner 1") != null and
-    index("SCENEPANE game lease -1 open 0 blit 1 compose 1 mover 1 scene 1 copper 1") != null and
-    index("SCENEPANE game busy blitter 1") != null and
     index("SCENEPANE trapped -1 lease 0 refused 1 lessee 0") != null and
     index("SCENEPANE again open 0 return 0 lessee 0 lost 1") != null and
     index("SCENEPANE again 0 lease 0") != null and

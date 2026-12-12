@@ -8,7 +8,7 @@
 # Graphics V2 machine by the V2 library plan. One path a line, from a grep of the tree for
 # gfx_open, GFX-OPEN and GraphicsAcquire outside the libraries, the kernel and the V2 tests, plus
 # the Lisp device's GFX family. Not listed, since they run on V2 and are tested there: the GUI
-# (system/gui, through the Stage 7 compatibility driver), GFXCON, GFXLEND, V2CLAIM and the LIBG2,
+# (system/gui, through the Stage 7 compatibility driver), GFXCON, GFXLEND, SCENEPANE, V2CLAIM and the LIBG2,
 # LIBG2-identity and LIBGFX-on-V2 probes. The kernel's own tests that drive V1 registers are
 # marked V1_ONLY in kernel/test/main_test.c. Assembly fixtures (*.s32) and tools/videobench are
 # V1-only too.
@@ -61,4 +61,3 @@ tests/kernel/console_bench_switch.c
 tests/kernel/lisp_av_band.c
 tests/kernel/programs/lender.c
 tests/kernel/programs/painter.c
-tests/kernel/programs/scenepane.c

@@ -27,7 +27,6 @@ typedef struct {
     bool open; /* the earlier flush has started and the owner part is this batch's */
     uint32_t id; /* counts the batches from 1, so that staging and bitmaps tell them apart */
     uint32_t count; /* transfers recorded */
-    uint32_t capacity; /* transfer slots the batch may use */
     uint32_t cost; /* an upper bound of the frame's edges so far */
     uint32_t surfaces; /* slots 3 to 2 + surfaces are assigned */
     SurfaceKey keys[GFX2_OWNER_SURFACES];
@@ -123,6 +122,14 @@ static void append(const Gfx2Transfer *t, bool drawing)
     uint32_t slot = transfer_slot(batch.count);
     GfxBox box;
 
+    if (slot == GFX2_SLOT_SPRITES) {
+        /* The previous owner part has started. Retire its gate before marking this batch
+         * wide, so disarming the old part cannot clear the new reservation. */
+        uint32_t enabled = gfx_irq_save();
+        gfx2_gate_disarm(GFX2_PART_OWNER);
+        CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_OWNER_WIDE] = 1;
+        gfx_irq_restore(enabled);
+    }
     gfx2_slot_write(slot, words);
     if (slot >= GFX2_SLOT_PROGRAMS && slot <= GFX2_SLOT_UNIFORMS) {
         gfx2_state.programs_stale = true;
@@ -167,13 +174,13 @@ static Cons32DeviceStatus batch_take(bool sleeps)
     for (uint32_t i = 0; i < batch.surfaces; i++) {
         CONS32_GFX2_SLOT(GFX2_SLOT_OWNER_SURFACES + i)[3] = 0;
     }
+    gfx2_reclaim_scene();
     gfx2_scene_withdraw();
     batch.open = true;
     batch.id += batch.id == 0xffffffffu ? 2u : 1u;
     batch.count = 0;
     batch.surfaces = 0;
     batch.cost = FRAME_FIXED;
-    batch.capacity = GFX2_OWNER_SLOTS + (SceneLessee() == 0 ? GFX2_SCENE_SLOTS : 0u);
     if (gfx2_sync_pending(&box)) {
         uint32_t xy = CONS32_PACK_XY(box.left, box.top);
         Gfx2Transfer copy = {GFX2_OP_COPY, GFX2_SLOT_RASTER_FRONT, GFX2_SLOT_RASTER, xy, xy,
@@ -287,7 +294,15 @@ Cons32DeviceStatus gfx2_flush_full(bool sleeps)
 
 static bool fits(uint32_t transfers, uint32_t cost)
 {
-    return batch.count + transfers <= batch.capacity && batch.cost + cost <= GFX2_PART_COST;
+    uint32_t total = batch.count + transfers;
+    if (total > GFX2_OWNER_SLOTS + GFX2_SCENE_SLOTS || batch.cost + cost > GFX2_PART_COST) {
+        return false;
+    }
+    /* A lease can begin after the batch was opened. Recheck before crossing into slot 32. */
+    if (total > GFX2_OWNER_SLOTS && transfers != 0 && SceneLessee() != 0) {
+        return false;
+    }
+    return true;
 }
 
 /* A reservation that an empty batch cannot hold is busy for good: the caller records less at a

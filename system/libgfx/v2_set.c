@@ -49,6 +49,9 @@ void gfx2_gate_arm(uint32_t part, uint32_t stamp)
 {
     volatile uint32_t *record = gate_record(part);
 
+    if (part == GFX2_PART_SCENE) {
+        CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_SCENE_AUTHOR] = gfx_state.scene ? gfx_state.owner : 0;
+    }
     record[1] = stamp;
     record[0] = 1;
     CONS32_GFX2_LIST[gate_index(part)] = GFX2_FENCE;
@@ -59,9 +62,20 @@ void gfx2_gate_disarm(uint32_t part)
 {
     volatile uint32_t *frame = CONS32_GFX2_SLOT(GFX2_SLOT_FRAME);
 
+    /* A valid scene pair latches its size even without a flip. Cancelling an unstarted
+     * scene must also undo its resize, or the next raster frame crops the old front. */
+    if (part == GFX2_PART_SCENE && (frame[GFX2_FRAME_FLAGS] & GFX2_FRAME_FLIP_SCENE) != 0 &&
+        !GFX2_REACHED(*CONS32_GFX2_FRAME_COMMIT, gate_record(part)[1])) {
+        frame[GFX2_FRAME_SCENE_SIZE] = CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_PREVIOUS_SIZE];
+    }
     CONS32_GFX2_LIST[gate_index(part)] = gate_skip(part);
     frame[GFX2_FRAME_FLAGS] &= ~flip_bit(part);
     gate_record(part)[0] = 0;
+    if (part == GFX2_PART_SCENE) {
+        CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_SCENE_AUTHOR] = 0;
+    } else {
+        CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_OWNER_WIDE] = 0;
+    }
 }
 
 /* The part's frame flips its pair at publication. A scene's frame also carries its size. */
@@ -70,6 +84,9 @@ void gfx2_gate_flip(uint32_t part)
     volatile uint32_t *frame = CONS32_GFX2_SLOT(GFX2_SLOT_FRAME);
 
     if (part == GFX2_PART_SCENE) {
+        if ((frame[GFX2_FRAME_FLAGS] & GFX2_FRAME_FLIP_SCENE) == 0) {
+            CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_PREVIOUS_SIZE] = frame[GFX2_FRAME_SCENE_SIZE];
+        }
         frame[GFX2_FRAME_SCENE_SIZE] = gfx2_state.scene_size;
     }
     frame[GFX2_FRAME_FLAGS] |= flip_bit(part);
@@ -107,6 +124,14 @@ void gfx2_set_init(void)
     gfx2_slot_write(GFX2_SLOT_FRAME, frame);
     gfx2_slot_write(GFX2_SLOT_GATES, record);
 
+    gfx2_fences_init();
+    gfx_irq_restore(enabled);
+}
+
+/* The caller holds interrupts off. A lessee takes a private starting point without modifying
+ * the shared frame descriptor, lists or gate record. */
+void gfx2_fences_init(void)
+{
     memset(&gfx2_state, 0, sizeof(gfx2_state));
     gfx2_state.base = *CONS32_GFX2_COMMIT_SEQ;
     gfx2_state.issued = gfx2_state.base;
@@ -114,10 +139,10 @@ void gfx2_set_init(void)
     gfx2_state.started = gfx2_state.base;
     gfx2_state.published = gfx2_state.base;
     gfx2_state.commit_seq = gfx2_state.base;
+    gfx2_state.previous_commit = gfx2_state.base;
     gfx2_state.seen_commit = *CONS32_GFX2_FRAME_COMMIT;
     gfx2_state.seen_frame = *CONS32_GFX2_FRAME_STARTED;
     gfx2_state.scene_size = GFX2_SCENE_SIZE_RESET;
-    gfx_irq_restore(enabled);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

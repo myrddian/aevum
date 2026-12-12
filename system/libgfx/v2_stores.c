@@ -186,6 +186,7 @@ Cons32DeviceStatus gfx2_store_upload(uint32_t address, const uint8_t *bytes, uin
     if (!gfx2_route_current()) {
         return CONS32_DEVICE_CONFLICT;
     }
+    gfx2_reclaim_scene();
     Cons32DeviceStatus status = map ? map_upload(vram, bytes, length)
                                     : gfx2_upload(vram, bytes, length, NULL);
 

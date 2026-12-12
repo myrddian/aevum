@@ -54,6 +54,9 @@ Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *sta
     uint32_t enabled = gfx_irq_save();
     Cons32DeviceStatus status = part_owned(part);
 
+    if (gfx_state.scene && (*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) == 0) {
+        status = CONS32_DEVICE_CONFLICT;
+    }
     if (status == CONS32_DEVICE_OK &&
         CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
         status = CONS32_DEVICE_BUSY;
@@ -63,14 +66,22 @@ Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *sta
         status = gfx2_uploads_drained();
     }
     if (status == CONS32_DEVICE_OK) {
+        /* Stop before sampling FRAME_COMMIT. An intervening blank must not start a part
+         * between our check and the replacement commit and make it run twice. */
+        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
         disarm_started();
+        if (part == GFX2_PART_OWNER && GFX_V2()) {
+            uint32_t author = CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_SCENE_AUTHOR];
+            if (author != 0 && author != (uint32_t)SceneLessee()) {
+                gfx2_gate_disarm(GFX2_PART_SCENE);
+            }
+        }
         if (part == GFX2_PART_BOTH) {
             (void)arm(GFX2_PART_OWNER, flip & 1u);
             *stamp = arm(GFX2_PART_SCENE, flip >> 1);
         } else {
             *stamp = arm(part, flip);
         }
-        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
         *CONS32_GFX2_COMMIT = 1;
 
         gfx2_state.commit_seq = *CONS32_GFX2_COMMIT_SEQ;
@@ -96,6 +107,11 @@ Cons32DeviceStatus gfx2_commit_settle(void)
         return status;
     }
     uint32_t enabled = gfx_irq_save();
+    if (gfx_state.scene && !gfx2_route_current()) {
+        gfx2_state.settling = false;
+        gfx_irq_restore(enabled);
+        return CONS32_DEVICE_CONFLICT;
+    }
     uint32_t state = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
     if (state == CONS32_GFX2_COMMIT_VALIDATING) {
         status = CONS32_DEVICE_PENDING;

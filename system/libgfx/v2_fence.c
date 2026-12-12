@@ -21,6 +21,7 @@ static void observe(void)
     uint32_t latched = *CONS32_GFX2_FRAME_COMMIT;
 
     if (latched != gfx2_state.seen_commit) {
+        gfx2_state.previous_commit = gfx2_state.seen_commit;
         gfx2_state.seen_commit = latched;
         gfx2_state.seen_frame = *CONS32_GFX2_FRAME_STARTED;
     }
@@ -48,7 +49,9 @@ bool gfx2_published(uint32_t stamp)
     if (before_session(stamp)) {
         return true;
     }
-    return gfx2_started(stamp) && GFX2_REACHED(*CONS32_GFX2_FRAME_PUBLISHED, gfx2_state.seen_frame);
+    return gfx2_started(stamp) &&
+           (GFX2_REACHED(gfx2_state.previous_commit, stamp) ||
+            GFX2_REACHED(*CONS32_GFX2_FRAME_PUBLISHED, gfx2_state.seen_frame));
 }
 
 /* Whether the event has happened, or the commit that carried the stamp was discarded: by a
@@ -75,6 +78,9 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
     }
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
     for (;;) {
+        if (gfx_state.scene && !gfx2_route_current()) {
+            return CONS32_DEVICE_CONFLICT;
+        }
         /* A commit made without sleeping still needs its PENDING span before a frame starts. */
         Cons32DeviceStatus status = gfx2_commit_settle();
         if (status == CONS32_DEVICE_OK || status == CONS32_DEVICE_PENDING) {

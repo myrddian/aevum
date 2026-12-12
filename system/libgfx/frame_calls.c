@@ -49,6 +49,9 @@ static Cons32DeviceStatus session(void)
     if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened) {
         return CONS32_DEVICE_INVALID;
     }
+    if (gfx_state.scene && GFX_V2()) {
+        return gfx_scene_owned();
+    }
     return gfx_state.pane ? CONS32_GFX_REFUSED : CONS32_DEVICE_OK;
 }
 

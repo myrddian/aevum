@@ -97,7 +97,9 @@ pre-pass follows control flow, so a disarmed part is never decoded and may be ha
 - **A batch without a scene.** When the owner holds scene authority and its batch has no scene,
   it also uses slots 32 to 191 for transfers: 223 a frame instead of 63. It takes slots 192 to
   254 first. A batch that reaches slots 160 to 165 overwrites the programs and the uniform
-  block, which the driver writes again before its next scene.
+  block, which the driver writes again before its next scene. The owner checks for a lease
+  before each reservation that would use these slots. If the lease begins after the batch
+  has borrowed them, the lessee's submit is busy until the batch starts.
 - **Scene surfaces** have fixed slots (*ruling F14*):
 
   | Slot | Surface | Space |
@@ -114,8 +116,12 @@ pre-pass follows control flow, so a disarmed part is never decoded and may be ha
   nothing leaves them invalid, and the owner's next batch clears them when it takes the owner
   part, so a frame locks a store against uploads only when it reads the store.
 - **The gate record** is never named by a command. Word 0 is 1 while the owner part is armed and
-  word 1 its *stamp*. Words 2 and 3 are the same for the scene part. The other words are zero. A
-  stamp is the COMMIT_SEQ value of the commit that first carried the armed part.
+  word 1 its *stamp*. Words 2 and 3 are the same for the scene part. A stamp is the COMMIT_SEQ
+  value of the commit that first carried the armed part. Word 4 holds the task id of the last
+  lessee to use the stores or build a scene until the owner reclaims them. Word 5 identifies
+  the lessee that armed the scene gate. Both use zero for the owner. Word 6 is 1 while an
+  owner batch borrows scene slots. Word 7 saves SCENE_SIZE before a scene flip. Words 8 to 15
+  are zero.
 
 ## Committing a frame
 
@@ -123,13 +129,14 @@ A session commits in one span with interrupts off (*ruling F3*). The span is bou
 prepared in the session's disarmed part before the span began.
 
 1. If the commit state is VALIDATING, leave the span and wait or return `CONS32_DEVICE_BUSY`.
-2. Read FRAME_COMMIT. For each armed part whose stamp `s` has `(FRAME_COMMIT − s) mod 2^32`
-   below 2^31, the frame that ran it has started: disarm its gate, clear its flip bit and clear
-   its armed word. This is done for the other session's part as well as the caller's.
+2. Write 3 to GFX_CONTROL (STOP and ONCE) before reading FRAME_COMMIT so a blank cannot
+   start a frame between this read and COMMIT. For each armed part whose stamp `s` has
+   `(FRAME_COMMIT − s) mod 2^32` below 2^31, the frame that ran it has started. Disarm its
+   gate, clear its flip bit and clear its armed word. This applies to both sessions' parts.
 3. Write the caller's flip bit, and for a scene SCENE_SIZE. Arm the caller's gate with the stamp
    `COMMIT_SEQ + 1`. If the part was still armed from a commit that has not started, keep its
    stamp.
-4. Write 3 to GFX_CONTROL, STOP and ONCE, and then 1 to COMMIT.
+4. Write 1 to COMMIT.
 
 After the span the session waits for the copy window to end, 5,120 edges.
 
@@ -153,7 +160,9 @@ This is how a lessee's scene and the owner's drawing meet in one frame.
 **Waiting.** Frames start and publish only at vertical blanks. The driver sleeps in the kernel's
 `WaitFrame` and reads FRAME_COMMIT and FRAME_PUBLISHED when it wakes. A fence is its commit's
 stamp. It has *started* when FRAME_COMMIT has reached it, and is *published* when FRAME_PUBLISHED
-has reached the FRAME_STARTED value the driver read on seeing the start.
+has reached the FRAME_STARTED value the driver read on seeing the start. Each session also
+remembers the preceding FRAME_COMMIT it observed. That frame had to publish before the new
+one could start, even if the other session started it between polls.
 
 **Release.** GRAPHICS_RELEASE discards a commit that has not started. Its part stays armed, and
 `gfx_open` disarms the opener's own gate after its release. A session sees a release that was not
@@ -427,11 +436,18 @@ the lease inside its commit span, as v2 tests it inside every scene call.
 
 - The lessee's uploads go to the tile store, the map store and scene staging. The owner's go to
   raster staging and the bitmap heap.
-- The lessee holds the residency table. The owner issues no TRAM transfer while a lease is held.
-- When the lease returns, the owner disarms the scene gate in its next commit span unless it
-  submits a scene of its own.
+- A scene session opens and closes without device writes. It keeps its own fences and holds
+  the residency table. The owner issues no TRAM transfer while a lease is held. When the owner
+  reclaims the stores, it forgets cached residency, descriptors, staged entries and row tables.
+  Its scene record and Copper moves survive.
+- When the lease returns, the owner disarms the departed lessee's scene gate in its next
+  commit span unless it submits a scene of its own. Cancelling a flip that has not started
+  restores the previous SCENE_SIZE. Even a raster-only publication latches the size of a
+  valid scene pair.
 - The owner's `gfx_open` and `gfx_close` write GRAPHICS_RELEASE, which discards a commit that
-  has not started. The lessee's scene part stays armed and runs with the next commit.
+  has not started. A lessee waiting on that commit sees `CONS32_DEVICE_CONFLICT` while ONCE
+  is clear. The owner's open rebinds just its own part. The lessee's scene part stays armed
+  with its original stamp and runs with the next commit.
 
 ## Rulings
 
@@ -439,7 +455,7 @@ the lease inside its commit span, as v2 tests it inside every scene call.
 | --- | --- |
 | F1 | The fixed VRAM map. The reset display bindings are the 1024 raster pair and the scene pair. 2 MiB is reserved for the kernel, unused since [kernel v9](kernel-v9.md#what-is-not-saved) |
 | F2 | The working set has an owner part and a scene part behind one-word gates, with fixed slot ranges and a gate record in slot 255 |
-| F3 | The commit procedure: disarm what has started, arm, set STOP and ONCE, COMMIT, and clear STOP only on an observed PENDING |
+| F3 | The commit procedure: set STOP and ONCE, disarm what has started, arm, COMMIT, and clear STOP only on an observed PENDING |
 | F4 | The residency units and the three-step plan. Loads may be spread over load-only frames |
 | F5 | The scene Copper becomes one row table per affected layer, expanded to every scene row |
 | F6 | A direct session keeps its two pages equal with one `COPY` of the last frame's bounding box |
