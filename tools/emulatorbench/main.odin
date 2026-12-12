@@ -51,12 +51,7 @@ main :: proc() {
 		os.exit(2)
 	}
 	soccer := benchmark("Robo-Soccer duel", image, os.args[2], false, minimum, trace, mode, config)
-	panel := true
-	if is_v2(config) {
-		fmt.println("1024 x 768 panel | skipped (GFXPANEL is V1 only)")
-	} else {
-		panel = benchmark("1024 x 768 panel", image, os.args[3], true, minimum, trace, mode, config)
-	}
+	panel := benchmark("1024 x 768 panel", image, os.args[3], true, minimum, trace, mode, config)
 	if !soccer || !panel {
 		os.exit(1)
 	}
@@ -164,6 +159,11 @@ trace_idle :: proc(system: ^machine.Machine, label: string) {
 verify_workload :: proc(system: ^machine.Machine, panel: bool, progress: Progress) -> bool {
 	width, height := machine.frame_size(system)
 	if panel {
+		if is_v2(system.config) {
+			// The boot bind and open do not flip. The static panel flips exactly once.
+			state, ok := machine.inspect_gfx2(system)
+			return ok && width == 1024 && height == 768 && state.raster_front == 1
+		}
 		flips, _ := machine.video_peek(system, PANEL_FLIPS)
 		return width == 1024 && height == 768 && flips > 0
 	}

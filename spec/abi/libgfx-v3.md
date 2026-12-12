@@ -7,10 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v3
 
-**Status:** Draft. It is the library side of
-[ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner) and is written ahead
-of its implementation. Items marked *ruling* were decided by the writer and are listed under
-[Rulings](#rulings).
+**Status:** Implemented by Stage 7. This is the library side of
+[ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner).
+See [Rulings](#rulings) for the implementation decisions.
 
 LIBGFX v3 puts a driver layer under the calls of [LIBGFX v1](libgfx-v1.md) and
 [v2](libgfx-v2.md). A hardware session binds a **V1 driver** or a **V2 driver** when it opens, by
@@ -394,8 +393,8 @@ reports. Programs do not ask for it.
   at the size its control word selects (2 to 32 KiB). For each accepted sprite, its `W × H` tiles.
   For each scene Copper target in use, a row table.
 - **When everything fits**, the driver loads what is not yet resident before the bands and leaves
-  it resident for later scenes. To make room it evicts what was used longest ago and the scene
-  does not need.
+  it resident for later scenes. To make room it evicts the least recently used extent
+  eligible for that allocation and unused by the scene (frame ruling F17).
 - **When it does not fit**, the driver *streams*: it splits painter's order into groups that each
   fit, and inside every band loads again the rows of TRAM that one group wrote over another's.
   What no group writes over is loaded once and stays resident for later frames. The pixels are
@@ -581,11 +580,15 @@ compaction, nonblocking admission, exhausted storage and reopening.
 on V1 and V2. `make test-libgfx-identity` compares the composed frames of separate owner and
 lessee programs after release and reopen, a merged frame, a lease return and a task kill.
 
-The remaining verification targets are `make test-libgfx`, `make test-libgfx-video` and
-`make test-gfx-demos`. The V2 run adds a comparison. After
-each published present, the composed frame of the V2 machine equals that of the V1 machine running
-the same program. Fixtures that read V1 registers or graphics memory directly are ported behind
-LIBGFX first, or run on the V1 selection only until the cut-over.
+`make test` runs `test-libgfx`, `test-libgfx-video`, `test-gfx-demos` and their `-v2`
+counterparts. Monitor and SDL captures of the HolyC32 viewer and panel agree. The desktop
+demo posts a checkpoint after publishing a fixed animation frame. Both V2 hosts must match
+the V1 export byte for byte. The identity harness compares composed frames at each checkpoint
+on the oracle machine and repeats the cases that fit on the minimum machine.
+Fixtures that access retired addresses directly remain on V1 until the cut-over.
+
+`make bench-libgfx-scenes` reports guest submission and publication times, device frame costs
+and upload rates. See the [measurements](../../docs/research/perf-log.md#stage-7-libgfx-on-both-devices).
 
 ## Rulings
 

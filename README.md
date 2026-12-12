@@ -60,9 +60,11 @@ The profile merge uses `xcrun llvm-profdata`; set `LLVM_PROFDATA` to select a ma
 `make test-emulator-performance` measures 120 warm vblanks each of a fixed Robo-Soccer duel and the
 1024 × 768 panel. It reports guest MHz and p99 host time per vblank. Run it on its own for comparable
 timings. Set `CONS32_EMULATOR_MIN_MHZ=16` to enforce the real-time throughput floor on a dedicated host.
-`CONS32_EMULATOR_GRAPHICS=v2` or `make bench-emulator-v2` runs the duel through LIBGFX's
+`CONS32_EMULATOR_GRAPHICS=v2` or `make bench-emulator-v2` runs both workloads through LIBGFX's
 compatibility driver at the [oracle sizes](spec/abi/libgfx-v3.md#residency-and-capacity).
-It counts scene flips separately from total V2 publications and skips the V1-only panel.
+It counts scene flips separately from total V2 publications and checks the panel's raster flip.
+`make bench-libgfx-scenes` reports device costs for both programs, measures streamed scene
+submission on two TRAM sizes and times bitmap uploads through LIBGFX.
 Use `make bench-bus-idle-v2` for the corresponding bus trace. The selector accepts only
 `v1` (the default) and `v2`. The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
 cover both machines and include the guest benchmarks.

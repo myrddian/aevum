@@ -3427,6 +3427,112 @@ the atlas update and packed uploads is more promising than changing the
 pixel program for these cases. The model still omits CPU/VRAM pool
 contention and SDRAM bursts, so hardware may have less headroom.
 
+## Stage 7 LIBGFX on both devices
+
+Measured 13 December 2026 on Apple M5 Max, macOS 26.6.2 arm64, Odin
+`dev-2026-06:285f6d87b`, default PGO build. The three builds are the last Stage 6
+commit `9d829aa3`, main `81f770ea` (PR #64) and the Task 13 tree on `c6828ad9`
+(residency blob `a9feb7c1`, scene probe `719cb62e`). The first two were clean archives.
+Run each target separately from the root with `PATH="/usr/bin:$PATH"`. The guest runs
+at 16 MHz with 60 blanks per second. A blank spans about 266,667 edges.
+
+### Emulator, text and GUI
+
+`make test-emulator-performance` on V1 and `make bench-emulator-v2` on the V2 oracle
+(512/64/32 KiB input/map/output, 16 MiB VRAM) measure 120 blanks after warmup.
+Each cell gives emulated MHz and p99 host milliseconds per blank from one run.
+The static panel measures the loop after the draw. Its drawing cost is separate below.
+
+| Workload | Before Stage 7 | Main | Task 13 |
+| --- | ---: | ---: | ---: |
+| V1 Robo-Soccer | 86.14 / 3.76 | 357.89 / 1.85 | 372.42 / 1.80 |
+| V1 1024 × 768 panel | 86.58 / 3.71 | 87.06 / 3.47 | 90.46 / 3.26 |
+| V2 Robo-Soccer | No driver | 148.60 / 3.67 | 101.83 / 4.39 |
+| V2 1024 × 768 panel | No driver | Skipped | 78.39 / 4.03 |
+
+The Stage 6 V2 run failed during warmup. Main measured only the duel. Both V2 runs
+of the duel published 120 scenes in 120 blanks. Bus idle fell from 77.30% to 59.13%
+while the host ran slower. Task 13 includes the cost of keeping a recoverable scene in
+RAM. These builds also differ in scene sharing and Copper, so the comparison cannot
+isolate one cause. On V1, scene counts were 116, 115 and 116 respectively. The large
+host throughput change since Stage 6 coincides with the guest spending more time idle
+(18.17%, 85.69%, 86.19%). The game and wait paths changed across those revisions.
+
+Guest edges on V1 from `make bench-gfx-text` (40 glyphs) and `make bench-gui`
+(mean per event or frame). No host or guest speed is a pass condition.
+
+| Work | Before Stage 7 | Main | Task 13 |
+| --- | ---: | ---: | ---: |
+| Transparent text | 32,725 | 32,771 | 32,826 |
+| Opaque text | 32,730 | 32,774 | 32,830 |
+| Cold text | 51,781 | 51,593 | 51,648 |
+| Opaque XOR text | 49,794 | 49,838 | 49,893 |
+| Idle pane | 2,880 | 2,882 | 2,882 |
+| Scrolling text pane | 62,952 | 56,284 | 57,221 |
+| Full text repaint | 149,333 | 149,369 | 149,489 |
+| Key to focused console | 72,840 | 72,883 | 72,779 |
+| 320 × 240 pixel copy | 229,715 | 230,047 | 229,884 |
+
+The V1 step probe reported batch `1500 5625 4630 1708 3439` and raster copy
+`1501 3775 3199 3660 3272`. Every entry is at or below the handover baseline.
+
+### Frame costs and streamed submission
+
+`make bench-libgfx-scenes` reads `gfx_frame_status` in separate guest builds of the
+same panel and duel. The panel's published frame cost **1,044,681 edges**. The duel's
+first scene cost **112,359 edges**. The next 120 ranged from **25,799 to 84,684**,
+sampled at STARTED. These are device costs. The emulator runs above omit the probes.
+
+The scene probe warms each 640 × 480 scene once. Each cell gives elapsed guest edges
+inside `gfx_scene_submit`, then device edges for the submitted frame. Unsigned
+differences of `TimeEdges()` cover these intervals even across low-word wrap. Timer 0
+would reload every 160,000 edges. The final publication wait is measured separately.
+
+| Scene | Oracle, resident | Minimum 64/16/32 KiB |
+| --- | ---: | ---: |
+| Two layers | 101,467 / 165,235 | 101,467 / 165,235 resident |
+| Plus 16 sprites, shared tiles | 112,017 / 166,913 | 156,637 / 178,613 streamed |
+| Plus 128 sprites, shared tiles | 149,496 / 194,945 | 240,677 / 228,725 streamed |
+| Two layers and 22 disjoint sprite runs | 315,644 / 167,537 | 745,735 / 418,007 streamed |
+
+The last case fills all 26 transfer slots. Its streamed submit alone spans about
+2.8 refresh intervals. This exercises the row splitting limit without claiming a
+worst-case bound. The driver caches the machine's fixed TRAM sizes for repeated fit
+checks. On larger machines, reclaiming space for a sprite no longer evicts backgrounds
+above its address range. The oracle test checks the next background frame costs the
+same as a warm one.
+
+### Why thirty loads can take ten blanks
+
+With 30 disjoint sprite rows at 320 × 240, the driver can issue 26 loads in the
+first frame. After publication it plans the scene again and issues the other four.
+On the minimum machine a cold submit just after a blank took 2,036,412 edges and
+crossed seven blanks, followed by two more to publication. Starting 160,000 edges
+later crossed eight plus two. Both cases started exactly two frames. Reusing all
+30 rows took one frame and three blanks. The original residency test with clock
+reads around its submit and wait also measured seven plus two on this build.
+
+To separate the work, the probe repeats the uploads and masks interrupts for the
+first admission. The driver issues a load-only frame and returns BUSY. The probe
+then enables interrupts, waits for that frame and retries. Initial planning and
+issue took 991,604 edges, the first wait 342,556, retry 701,090 and the final wait
+365,082. The load and scene device costs were only 19,374 and 29,738. Most elapsed
+time went into CPU work listing, placing and revisiting the runs. The exact blank
+count depends on arrival phase and the existing residency table. On the oracle the
+cold run after the resident 26-extent case took 17 blanks.
+
+### LIBGFX bitmap uploads
+
+The same target measures `gfx_bitmap_upload` on minimum V2 with a reusable 64 KiB
+bitmap. Each 1 MiB sample starts a fresh session so all payloads fit its hold log.
+Times include the RAM copy for replay. The offset is in the source buffer.
+
+| Bytes | Aligned edges/byte | Offset one edges/byte |
+| ---: | ---: | ---: |
+| 1,024 | 9.1875 | 18.6338 |
+| 65,536 | 6.4767 | 16.0371 |
+| 1,048,576 | 6.4800 | 16.0461 |
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

@@ -6,17 +6,6 @@
 
 #include "session.h"
 
-#define UNPORTED(call) CHECK((call) == CONS32_DEVICE_FAULT_UNAVAILABLE)
-
-/* The calls a later task ports. Each reaches a V1 engine, a retired register or V1 graphics
- * memory under the V1 driver, so under the V2 driver it refuses before that: on this machine a
- * retired address is a bus refusal that ends the program, and scratch is the working bank. */
-static int32_t unported_calls(void)
-{
-    OK(gfx_font_reload());
-    return 0;
-}
-
 /* The calls of Task 5 once each, with the checks they share with the V1 driver. The identity
  * programs compare what they draw. */
 static int32_t raster_calls(void)
@@ -25,6 +14,7 @@ static int32_t raster_calls(void)
     Cons32GfxBlit copy = {0, 0, 0, 0, 16, 16, 8, 8, 0};
     uint32_t handle = 0;
 
+    OK(gfx_font_reload());
     OK(gfx_line(0, 0, 5, 5, 1));
     OK(gfx_line_begin(5, 5, 0, 9, 1));
     OK(gfx_blit(&copy));
@@ -64,7 +54,8 @@ static int32_t scene_calls(void)
     OK(gfx_scene_submit(&fence));
     CHECK(gfx_scene_poll(fence) == CONS32_DEVICE_PENDING);
     OK(gfx_scene_wait(fence));
-    UNPORTED(gfx_tile_upload_prepare(0, (const uint8_t *)tile, 32, &job));
+    CHECK(gfx_tile_upload_prepare(0, (const uint8_t *)tile, 32, &job) ==
+          CONS32_DEVICE_FAULT_UNAVAILABLE);
     /* The scene Copper is drafted in RAM as under V1; committing it needs the row tables. */
     OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
     OK(gfx_copper_move(4, CONS32_COPPER_BACKDROP, 3));
@@ -146,8 +137,7 @@ static int32_t prepared_calls(void)
 int32_t session_calls(void)
 {
     OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
-    static int32_t (*const groups[])(void) = {unported_calls, raster_calls, scene_calls,
-                                              shared_calls, prepared_calls};
+    static int32_t (*const groups[])(void) = {raster_calls, scene_calls, shared_calls, prepared_calls};
     int32_t result = 0;
 
     for (uint32_t i = 0; result == 0 && i < sizeof(groups) / sizeof(groups[0]); i++) {

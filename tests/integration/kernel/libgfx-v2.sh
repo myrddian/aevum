@@ -133,8 +133,8 @@ jq -e -s 'map(select(.id == 2005))[0].result.structuredContent |
 echo "libgfx v2: the working set, commit span, fences and frame calls passed"
 
 # pane_binds_nothing: the pane suite, unedited, on the V2 machine.
-# The V1 suite's probes for the calls the V2 driver has. A later task adds its probe's name here
-# when it ports the calls (ruling L5 guards the V1 pixel and register reads inside each probe).
+# The shared probes guard V1 pixel and register reads (ruling L5). The independent
+# identity suite compares the composed frames, including scenes and queues.
 LIBGFX_PROBES='sessions fills lines blits text' sh "$(dirname "$0")/libgfx.sh" "$mcp" "$kernel" "$disk_tool" \
     "$system_img" "$library" "$probe"
 

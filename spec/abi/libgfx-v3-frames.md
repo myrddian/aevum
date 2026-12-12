@@ -7,9 +7,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v3: the V2 frame builder
 
-**Status:** Draft. It is part of [LIBGFX v3](libgfx-v3.md) and is written ahead of its
-implementation. Items marked *ruling* were decided by the writer and are listed under
-[Rulings](#rulings).
+**Status:** Implemented by Stage 7. This is part of [LIBGFX v3](libgfx-v3.md).
+See [Rulings](#rulings) for the implementation decisions.
 
 This page specifies what the V2 driver of LIBGFX v3 writes to the Graphics V2 device: where it
 keeps things in VRAM, how it lays out the working set, how it commits a frame, and how it turns
@@ -259,8 +258,9 @@ of these that works.
    TRAM, what the sprites sample fits the first 262,144 bytes of input TRAM, all the tiles and row
    tables fit input TRAM and the maps fit map RAM. The driver then makes every need resident.
    - It keeps what is resident. Where a need has no room, it evicts the least recently used
-     extent of that space that the scene does not need, and tries again. An extent is used by
-     every scene that samples it.
+     extent of that space that the scene does not need, and tries again. For a sprite, only
+     extents intersecting the first 256 KiB can free usable space. If the table itself needs
+     a free entry, an unused extent in either space is eligible.
    - When nothing is left to evict and a need still has no room between the extents that stay,
      the driver lays TRAM out anew and loads every need.
    - It issues a `LOAD` for each missing extent before `BANDS`. A load is one transfer, and two
@@ -472,7 +472,7 @@ the lease inside its commit span, as v2 tests it inside every scene call.
 | F14 | The scene surfaces have fixed slots, 16 to 29. The three in VRAM are valid only in a set whose scene part copies from them. Task 8 ruling, accepted by the owner 2026-12-11 |
 | F15 | A resident extent is whole rows of 256 bytes, so a sprite's run is rounded out by at most seven tiles at each end. Task 8 ruling, accepted by the owner 2026-12-11 |
 | F16 | At most sixteen odd map entries are staged. One more commits a frame that only places them, and so do a submit that needs their transfer descriptors for its loads and the close of the session. Task 8 ruling, accepted by the owner 2026-12-11 |
-| F17 | A scene is resident when its needs fit TRAM laid out from nothing. The driver then evicts by least recent use, and lays TRAM out anew when the extents that stay leave a need no room. More separate sprite runs than the 48 listed needs are joined, not refused. Task 9 ruling, accepted by the owner 2026-12-11 |
+| F17 | A scene is resident when its needs fit TRAM laid out from nothing. The driver evicts by least recent use among eligible extents (only those in reach of a sprite when making room for its tiles), and lays TRAM out anew when the extents that stay leave a need no room. More separate sprite runs than the 48 listed needs are joined, not refused. Task 9 ruling, accepted by the owner 2026-12-11 |
 | F18 | A streamed group has TRAM to itself while it draws. Staged map entries that leave its loads too few transfers are placed by a frame of their own first. Task 9 ruling, accepted by the owner 2026-12-11. Its first form, in which every band loaded every group whole and the frame left nothing resident, is replaced by F20 |
 | F19 | Loads beyond a part's 26 transfers go into frames that only load, each published before the next is planned. With interrupts off the submit commits such a frame, or the frame that places staged entries, and returns `CONS32_DEVICE_BUSY`; so does a `gfx_map_upload` that finds its sixteen places taken. Task 9 ruling, accepted by the owner 2026-12-11 |
 | F20 | A streamed frame loads in each band only the rows that another group left with other bytes, and loads the rest once, before the bands. The rows loaded once are resident after the frame, entered in the residency table once it is emptied, so the next streamed frame does not load them again; they are forgotten only as the table's other entries are, of which `gfx2_residency_reset` is still the one call that forgets all. A plan whose ranges need more than 26 transfers falls back to F18's first form. Task 9P ruling, accepted by the owner 2026-12-11 |

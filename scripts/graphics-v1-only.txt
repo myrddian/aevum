@@ -12,8 +12,6 @@
 # LIBG2-identity and LIBGFX-on-V2 probes. The kernel's own tests that drive V1 registers are
 # marked V1_ONLY in kernel/test/main_test.c. Assembly fixtures (*.s32) and tools/videobench are
 # V1-only too.
-examples/graphics/guest/desktop.c
-examples/graphics/guest/panel.HC
 examples/graphics/guest/prepared.c
 examples/lisp/avdemo.lsp
 examples/lisp/maze-3d.lsp
@@ -35,17 +33,6 @@ tests/integration/graphics/pane.c
 tests/integration/graphics/prepared_lease.c
 tests/integration/kernel/device-profile.c
 tests/integration/kernel/gfx-seq/client.c
-tests/integration/kernel/libgfx-identity/batch.c
-tests/integration/kernel/libgfx-identity/drawing.c
-tests/integration/kernel/libgfx-identity/lines.c
-tests/integration/kernel/libgfx-identity/queue.c
-tests/integration/kernel/libgfx-identity/raster_copy.c
-tests/integration/kernel/libgfx-identity/scene.c
-tests/integration/kernel/libgfx-identity/scene_assets.h
-tests/integration/kernel/libgfx-identity/shared.c
-tests/integration/kernel/libgfx-identity/text.c
-tests/integration/kernel/libgfx-identity/transfers.c
-tests/integration/kernel/libgfx-view.HC
 tests/integration/kernel/libgfx/drawing.c
 tests/integration/kernel/libgfx/scene.c
 tests/integration/kernel/libgfx/sessions.c

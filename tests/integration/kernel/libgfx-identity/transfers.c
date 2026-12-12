@@ -6,7 +6,7 @@
 
 #include "identity.h"
 
-/* identity_blits (Graphics V2 Stage 7, Task 5), ten checkpoints in a buffered 1024 session:
+/* identity_blits (Graphics V2 Stage 7, Task 5), 17 checkpoints in a buffered 1024 session:
  * bitmap to raster with a source that the bitmap's edge clips and an upload between two blits,
  * raster to bitmap, raster to raster with a forward and a backward overlap, a keyed blit, a blit
  * and a fill in each of the four logic modes, and expands that the clip cuts on the left. The V1
@@ -158,10 +158,33 @@ static int32_t expands(void)
     return identity_show(10);
 }
 
+/* Checkpoints 11 to 17. Move a keyed blit across each edge of an odd-sized clip,
+ * then move its source across the bitmap's edges. A second copy uses an odd RAM
+ * stride and an unaligned start, reusing staging as the buffer pages alternate. */
+static int32_t clipped_transfers(void)
+{
+    static const int32_t edges[7][4] = {
+        {0, 0, 92, 112}, {0, 0, 119, 116}, {0, 0, 104, 87}, {0, 0, 105, 127},
+        {-3, -5, 104, 105}, {17, 13, 103, 106}, {7, 9, 123, 118},
+    };
+
+    for (uint32_t i = 0; i < 7u; i++) {
+        Cons32GfxBlit copy = {tile, CONS32_GFX_RASTER, edges[i][0], edges[i][1],
+                              edges[i][2], edges[i][3], TILE, TILE, pixels[13]};
+        OK(backdrop(11u + i));
+        OK(gfx_clip(101, 103, 29, 31));
+        OK(gfx_blit_key(&copy));
+        OK(gfx_clip(0, 0, 1024, 768));
+        OK(gfx_raster_copy(301, 201, pixels + 1u + i, 23, 17u + i, 20));
+        OK(identity_show(11u + i));
+    }
+    return 0;
+}
+
 int32_t main(void)
 {
     static int32_t (*const tests[])(void) = {bitmap_to_raster, raster_to_bitmap, overlaps, keyed,
-                                             logic_modes, expands};
+                                             logic_modes, expands, clipped_transfers};
     int32_t status = gfx_open(CONS32_GFX_BUFFERED_1024, 0);
 
     if (status != CONS32_DEVICE_OK || identity_palette() != 0) {

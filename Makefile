@@ -48,7 +48,8 @@ MACHINE_SOURCES = $(MICROCODE_SOURCES) $(NATIVE_SOURCES) build/native-stack-v6.c
         test-vcon test-pixels test-scene-lease test-scene-lease-v2 test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 test-copblit-v2 test-consoles-mcp test-tools test-tools-text \
         test-project-workbench \
         test-emacs test-emacs-editing bench-emacs test-tools-more test-tools-vi test-tools-vi-edit test-tools-vi-undo \
-        test-tools-help test-tools-fsck test-device-abi test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity test-libgfx-video test-gfx-demos \
+        test-tools-help test-tools-fsck test-device-abi test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity \
+        test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \
         test-libg2 libgfx-baseline libgfx-unchanged \
         test-libsnd test-block-access test-block-lisp-ranges test-device-profile bench-libc-profile bench-native-profile \
         test-kernel-slow test-slow test-all test-sound-software test-lisp test-lisp-bootstrap \
@@ -500,6 +501,26 @@ test-gfx-demos: build/cons32-monitor build/cons32-desktop build/graphics-demo.c3
 	sh tests/integration/graphics-guest.sh build/cons32-monitor build/cons32-desktop \
 	    build/kernel.c32n build/cons32-disk build/graphics-demo.c32n build/graphics-demo.img \
 	    build/graphics-export.ppm $(GRAPHICS_VBLANKS) $(GRAPHICS_GUEST_VBLANKS)
+
+# At blank N the raw V1 demo has published animation frame N - 1. The guest demo's
+# animation repeats after 512 frames. Let gfxdiff rendezvous on that exact picture.
+build/graphics-check.img: build/system.img $(GRAPHICS_GUEST_SOURCES) \
+                          tests/integration/kernel/libgfx/checkpoint.h force-graphics-export
+	printf '#define GFX_DEMO_FRAME %su\n#include "desktop.c"\n' $$(( $(GRAPHICS_VBLANKS) - 1 )) > $@.c
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I examples/graphics/guest \
+	    -I tests/integration/kernel/libgfx -o $@.o $@.c $(filter-out %/desktop.c,$(GRAPHICS_GUEST_SOURCES))
+	build/cons32-ld --libc build/libc.o -o $@.bin $@.o build/libgfx.o
+	cp $< $@.tmp
+	build/cons32-disk $@.tmp put $@.bin /DEMO/GFXCHECK
+	printf 'SESSION=/DEMO/GFXCHECK\n' > $@.cfg
+	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
+	mv $@.tmp $@
+
+test-gfx-demos-v2: build/cons32-monitor build/cons32-desktop build/cons32-gfxdiff \
+                   build/kernel.c32n build/graphics-export.ppm build/graphics-check.img
+	sh tests/integration/graphics-guest.sh build/cons32-monitor build/cons32-desktop \
+	    build/kernel.c32n build/cons32-disk build/cons32-gfxdiff build/graphics-check.img \
+	    build/graphics-export.ppm $(GRAPHICS_VBLANKS) $(GRAPHICS_GUEST_VBLANKS) $(GFX_ORACLE)
 
 test-copper-blitter: build/cons32-monitor build/demo-copper-blitter.c32n build/system.img
 	sh tests/integration/copper-blitter.sh build/cons32-monitor build/demo-copper-blitter.c32n build/system.img
@@ -1035,10 +1056,11 @@ build/libgfx-view.o: tests/integration/kernel/libgfx-view.HC $(KERNEL_HEADERS) \
 build/libgfx-view: build/libgfx-view.o build/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-view.o build/libgfx.o
 
-test-libgfx-video: build/cons32-monitor build/cons32-desktop build/kernel.c32n \
+test-libgfx-video-v2: graphics = $(GFX_ORACLE)
+test-libgfx-video test-libgfx-video-v2: build/cons32-monitor build/cons32-desktop build/kernel.c32n \
                   build/cons32-disk build/system.img build/libgfx-view
 	sh tests/integration/kernel/libgfx_video.sh build/cons32-monitor build/cons32-desktop \
-	    build/kernel.c32n build/cons32-disk build/system.img build/libgfx-view
+	    build/kernel.c32n build/cons32-disk build/system.img build/libgfx-view $(graphics)
 
 # The guest sound library uses the ordinary explicit library-object convention.
 LIBSND_SOURCES = $(wildcard system/libsnd/*.c)
@@ -2159,13 +2181,15 @@ $(DUEL)/legacy.c: Makefile | build
 	mkdir -p $(@D)
 	printf '#define SOCCER_LEGACY\n#include "pitch.c"\n' > $@
 
-DUEL_PLAY = $(DUEL)/DUEL $(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/LEGACY
+DUEL_PLAY = $(DUEL)/COST $(DUEL)/DUEL $(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/LEGACY
 DUEL_CHECK = $(DUEL)/check1 $(DUEL)/check2
 $(DUEL_PLAY): loop_source = $(ROBO_SOCCER_DIR)/replay.c
 $(DUEL_CHECK): loop_source = tests/benchmarks/duel-clock.c
 $(DUEL_CHECK): tests/benchmarks/duel-clock.c tests/integration/kernel/libgfx/checkpoint.h
 $(DUEL)/DUEL $(DUEL)/check1: renderer = $(ROBO_SOCCER_GFX)
 $(DUEL)/DUEL $(DUEL)/check1: $(ROBO_SOCCER_GFX) build/libgfx.o
+$(DUEL)/COST: renderer = $(ROBO_SOCCER_DIR)/display.c tests/benchmarks/duel-cost.c
+$(DUEL)/COST: tests/benchmarks/duel-cost.c $(ROBO_SOCCER_GFX) build/libgfx.o
 $(DUEL)/LEGACY: renderer = $(ROBO_SOCCER_DIR)/display.c $(DUEL)/legacy.c
 $(DUEL)/LEGACY: $(DUEL)/legacy.c $(ROBO_SOCCER_GFX) build/libgfx.o
 $(DUEL)/DUEL2 $(DUEL)/check2: renderer = $(ROBO_SOCCER_G2)
@@ -2234,11 +2258,11 @@ test-emulator-performance: build/cons32-emulatorbench build/kernel.c32n build/be
 	build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
 # The bench's selection variable: V1 report format, refusal of a bad value, the V2 machine and
-# its panel skip. Runs the bench three times, so it is not part of make test.
+# its panel workload. Runs the bench three times, so it is not part of make test.
 test-emulatorbench-env: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 	sh tests/integration/emulatorbench-env.sh build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
-# Duel on the V2 oracle machine. The panel is V1 only. Add a 30-frame trace for bus-idle.
+# Duel and panel on the V2 oracle machine. Add a 30-frame trace for bus-idle.
 .PHONY: bench-bus-idle-v2
 bench-bus-idle-v2: CONS32_BUS_IDLE_RUNS = 1
 bench-emulator-v2 bench-bus-idle-v2: build/cons32-emulatorbench build/kernel.c32n \
@@ -2257,13 +2281,16 @@ bench-gui-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 
 # Measurements only. bench-libgfx runs the identical mixed frame on V1 and V2.
+# bench-libgfx-scenes times guest submissions and uploads, and reads the duel and panel costs.
 # bench-video-v2 pairs V1 Blitter timings with LIBG2 transfers and the PP band timeline.
 # bench-upload-v2 times aligned, unaligned and locked uploads through the V2 window.
 # bench-gfx-text-v2 compares V1 raster text with unchanged and edited LIBG2 TEXT.
 # bench-lend-v2 times borrow, hold, resume, restore and redraw (compare bench-lend).
-GRAPHICS_BENCH = bench-libgfx bench-video-v2 bench-upload-v2 bench-gfx-text-v2 bench-lend-v2
+GRAPHICS_BENCH = bench-libgfx bench-libgfx-scenes bench-video-v2 bench-upload-v2 bench-gfx-text-v2 bench-lend-v2
 .PHONY: $(GRAPHICS_BENCH)
 bench-libgfx: workload = pair
+bench-libgfx-scenes: workload = scenes
+bench-libgfx-scenes: $(DUEL)/COST
 bench-video-v2: workload = video
 bench-video-v2: build/cons32-videobench
 bench-upload-v2: workload = upload
@@ -2353,6 +2380,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-gui test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
+      test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \
       test-libgfx test-libgfx-v2 test-graphics-claim-v2 test-libgfx-identity test-libg2 test-libsnd \
       test-sound-software test-debugview test-debugui test-railball test-robo-soccer test-robo-maze test-emulator-performance \
       test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \

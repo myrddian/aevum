@@ -52,9 +52,11 @@ diff_fails() {
 
 # Runs cons32-gfxdiff, which must exit 0, and prints its count line.
 identical() {
+    name=$1
     log=$scratch/$1.log
     shift
     "$gfxdiff" "$@" >"$log" 2>&1 || fail "cons32-gfxdiff $*: $(cat "$log")"
+    printf '%s: ' "$name"
     tail -n 1 "$log"
 }
 
@@ -104,7 +106,7 @@ echo "libgfx identity: harness_guards passed"
 
 # v2_identity: each program composes the same frames on the V1 machine and on the V2 machine with
 # the oracle sizes, and with the minimum sizes (ruling L4), which these programs do not strain.
-for run in 'shared 4' 'drawing 8' 'batch 4' 'transfers 10' 'lines 8' 'raster_copy 3' \
+for run in 'shared 4' 'drawing 8' 'batch 4' 'transfers 17' 'lines 8' 'raster_copy 3' \
     'text 6' 'queue 5'; do
     set -- $run
     [ -f "$scratch/$1.img" ] || identity_disk "$1"

@@ -223,6 +223,41 @@ static int32_t no_tile_endpoint(void)
     return 0;
 }
 
+/* The oracle has 512 KiB of input TRAM. The background sits above the first
+ * 256 KiB, out of reach of sprites. Fill that low area, then force a miss there.
+ * Evicting the older background cannot free any space for the sprite. */
+static int32_t low_eviction(void)
+{
+    Cons32GfxBackground ground = {CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0), 0, 0,
+                                  {65536, 0, 0, 65536}, 0, 0};
+    Cons32GfxSprite sprite = {0, 0, 0, 0, 0, 64, 64, CONS32_GFX_SPRITE_ENABLE, 0, 0,
+                              {65536, 0, 0, 65536}, {0, 0, 0, 0}};
+    uint32_t warm, after;
+
+    OK(gfx_sprites_disable(0, 128));
+    OK(gfx_scene_background(0, &ground));
+    PART(scene_shown());
+    PART(cost_of_scene(&warm));
+    ground.control = 0;
+    OK(gfx_scene_background(0, &ground));
+    OK(gfx_scene_sprite(0, &sprite));
+    PART(scene_shown());
+    sprite.tile = 4096;
+    OK(gfx_scene_sprite(0, &sprite));
+    PART(scene_shown());
+    sprite.tile = 4095;
+    sprite.width = 2;
+    sprite.height = 2;
+    OK(gfx_scene_sprite(0, &sprite));
+    PART(scene_shown());
+    OK(gfx_sprites_disable(0, 1));
+    ground.control = CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0);
+    OK(gfx_scene_background(0, &ground));
+    PART(cost_of_scene(&after));
+    CHECK(after == warm);
+    return 0;
+}
+
 int32_t scene_v2(void)
 {
     uint32_t refusals = *COMMIT_REFUSALS;
@@ -234,6 +269,7 @@ int32_t scene_v2(void)
     PART(odd_entries());
     PART(crowded_part());
     PART(no_tile_endpoint());
+    PART(low_eviction());
     CHECK(*COMMIT_REFUSALS == refusals);
     return 0;
 }

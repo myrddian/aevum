@@ -28,5 +28,7 @@ CONS32_EMULATOR_GRAPHICS=v2 "$bench" "$kernel" "$soccer" "$panel" >"$out" 2>&1
 [ $? -eq 0 ] || fail "v2 run failed"
 grep -q 'duel | V2 machine, 53603200 device bytes' "$out" || fail "duel V2 device bytes"
 grep -Eq '^Robo-Soccer published [0-9]+ scenes in [0-9]+ vblanks$' "$out" || fail "missing scene count"
-grep -q 'panel | skipped (GFXPANEL is V1 only)' "$out" || fail "missing skip"
+grep -q 'panel | V2 machine, 53603200 device bytes' "$out" || fail "panel V2 device bytes"
+grep -Eq '^1024 x 768 panel \| None \| [0-9]+ edges \| [0-9.]+ MHz \| [0-9.]+ ms p99$' "$out" \
+    || fail "missing V2 panel measurement"
 echo "emulatorbench-env: ok"
