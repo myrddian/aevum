@@ -49,6 +49,42 @@ Run `(rs-duel 0 2)` to play generation 0 against generation 2.
 Run `(rs-replay 0)` for the Chaser, `(rs-replay 1)` for the Keeper, or
 `(rs-replay 2)` for the Shooter.
 
+### Native Graphics V2
+
+For a quick match, run `PATH="/usr/bin:$PATH" make demo-duel-v2`. The desktop
+boots straight into the seeded duel with two fixed programs. The session
+restarts when you quit the match. Close the desktop window to stop it.
+
+For training and the full set of controls, boot the V2 system image.
+
+```sh
+PATH="/usr/bin:$PATH" make build/cons32-desktop build/kernel.c32n build/system-v2.img
+build/cons32-desktop --graphics v2 --tram-input-kib 512 --tram-map-kib 64 \
+    --disk build/system-v2.img --disk-volatile build/kernel.c32n
+```
+
+Enter `run /DEMO/ROBO2` at the guest shell. This launcher uses LIBG2 for
+graphics and keeps the soccer primitives, trainer and music. Its embedded
+Lisp omits the generic `DEVICE-CALL` bindings, which depend on LIBGFX.
+Use `run robolisp` on the same disk for those bindings and the compatibility
+renderer.
+
+On V2, ROBOLISP uses `gfx_scene_submit_next` to queue a scene after the
+previous one starts. It flips the scoreboard and pitch together. On V1
+it continues to use `gfx_scene_submit` and wait for publication.
+
+Run `PATH="/usr/bin:$PATH" make bench-duel-v2` to measure four V2 paths in order.
+
+| Disk suffix | Library | Wait |
+| --- | --- | --- |
+| `-legacy` | LIBGFX with the original scene call | Publication |
+| No suffix | LIBGFX with the next-scene call | Start |
+| `-serial` | Native LIBG2 control | Publication |
+| `-v2` | Native LIBG2 | Start |
+
+Run `PATH="/usr/bin:$PATH" make compare-duel-v2` separately to compare both
+pipelined V2 renderers with V1 at kickoff and every tick through full time.
+
 ## Simulation and evolution
 
 The [rules plan](../../../docs/superpowers/plans/2026-11-28-robo-soccer.md)

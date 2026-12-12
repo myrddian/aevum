@@ -6,7 +6,6 @@
 
 #include "ui.h"
 
-#include <cons32_gfx.h>
 #include <kernel.h>
 #include <stddef.h>
 #include <string.h>
@@ -18,34 +17,9 @@ static struct {
     bool active, training, quit, paused, single, preview;
 } ui;
 
-static bool draw_text(int32_t x, int32_t y, const char *text, uint32_t length, uint32_t color)
-{
-    return gfx_text(x, y, (const uint8_t *)text, length, color,
-                    CONS32_GFX_TRANSPARENT) == CONS32_DEVICE_OK;
-}
-
 bool soccer_view_text(int32_t x, int32_t y, const char *label, uint32_t color)
 {
-    return draw_text(x, y, label, (uint32_t)strlen(label), color);
-}
-
-bool soccer_view_fill(int32_t x, int32_t y, uint32_t w, uint32_t h, uint32_t color)
-{
-    return gfx_fill(x, y, w, h, color) == CONS32_DEVICE_OK;
-}
-
-static bool palette(void)
-{
-    static const uint32_t colors[] = {
-        0x0C1421, 0x162436, 0x29415A, 0x101B29, 0xEBF4EF, 0x9FB4C5,
-        0x5DDFB7, 0xFF9283, 0xF4C981
-    };
-    for (uint32_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++) {
-        if (gfx_palette_set(INK + i, colors[i]) != CONS32_DEVICE_OK) {
-            return false;
-        }
-    }
-    return true;
+    return soccer_display_text(x, y, label, (uint32_t)strlen(label), color);
 }
 
 void soccer_view_digits(char *out, int32_t value)
@@ -77,11 +51,6 @@ static bool training_layout(void)
            soccer_pitch_show() && training_footer();
 }
 
-bool soccer_view_present(void)
-{
-    return gfx_present(NULL) == CONS32_DEVICE_OK;
-}
-
 bool soccer_ui_restore(void)
 {
     return soccer_pitch_setup() && training_layout() && soccer_view_present() && training_layout();
@@ -89,12 +58,16 @@ bool soccer_ui_restore(void)
 
 bool soccer_ui_open(void)
 {
-    if (ui.active || gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_HIDDEN) != CONS32_DEVICE_OK) {
+    static const uint32_t colors[] = {
+        0x0C1421, 0x162436, 0x29415A, 0x101B29, 0xEBF4EF, 0x9FB4C5,
+        0x5DDFB7, 0xFF9283, 0xF4C981
+    };
+    if (ui.active || !soccer_display_open(colors, sizeof(colors) / sizeof(colors[0]))) {
         return false;
     }
     memset(&ui, 0, sizeof(ui));
-    if (!palette() || !soccer_ui_restore() || gfx_reveal() != CONS32_DEVICE_OK) {
-        gfx_close();
+    if (!soccer_ui_restore() || !soccer_display_reveal()) {
+        soccer_display_close();
         return false;
     }
     ui.active = true;
@@ -107,7 +80,7 @@ void soccer_ui_close(void)
 {
     if (ui.active) {
         soccer_music_close();
-        gfx_close();
+        soccer_display_close();
         ui.active = false;
     }
 }
@@ -159,12 +132,12 @@ bool soccer_ui_service(const SoccerMatch *match)
         soccer_music_service();
         if (match != NULL && (int32_t)(now - ui.preview_at) >= 0) {
             ui.preview_at = now + 150u;
-            if (!soccer_pitch_draw(match)) {
+            if (!soccer_pitch_draw(match, false)) {
                 ui.quit = true;
                 return false;
             }
         }
-        if (ui.paused && gfx_wait_frame(NULL) != CONS32_DEVICE_OK) {
+        if (ui.paused && !soccer_display_wait()) {
             ui.quit = true;
             return false;
         }
@@ -240,7 +213,7 @@ bool soccer_view_program(int32_t x, int32_t y, uint32_t width, const char *title
             width = space;
         }
         bool clipped = row == rows - 1 && program[width] != 0;
-        if (!draw_text(x + 16, y + 33 + 17 * row, program, clipped ? columns - 3 : width, TYPE) ||
+        if (!soccer_display_text(x + 16, y + 33 + 17 * row, program, clipped ? columns - 3 : width, TYPE) ||
             (clipped && !soccer_view_text(x + 16 + (int32_t)(8 * (columns - 3)),
                                           y + 33 + 17 * row, "...", MUTED))) {
             return false;

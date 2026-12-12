@@ -121,6 +121,35 @@ static int32_t shared_frames(void)
     return 0;
 }
 
+/* Only the explicit next-scene call can queue behind a running scene. Check
+ * the front indices on each publication, including an empty raster flip. */
+static int32_t pipeline(void)
+{
+    uint32_t a, b = 123, c;
+    uint32_t fronts = *V2_REGISTER(0x308u) & 0x3000u;
+
+    CHECK(gfx_scene_submit_next(2, &b) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_scene_submit_next(0, NULL) == CONS32_DEVICE_INVALID);
+    WaitFrame();
+    OK(gfx_scene_submit_next(0, &a));
+    CHECK(gfx_scene_submit_next(0, &b) == CONS32_DEVICE_BUSY && b == 123);
+    OK(gfx_frame_wait(a, CONS32_GFX_FRAME_STARTED, 1000));
+    CHECK(gfx_scene_submit(&b) == CONS32_DEVICE_BUSY && b == 123);
+    OK(gfx_fill(0, 0, 8, 8, 1));
+    OK(gfx_scene_submit_next(CONS32_GFX_FLIP, &b));
+    CHECK(gfx_scene_poll(a) == CONS32_DEVICE_CONFLICT);
+    OK(gfx_frame_wait(b, CONS32_GFX_FRAME_STARTED, 1000));
+    OK(gfx_frame_wait(a, CONS32_GFX_FRAME_PUBLISHED, 0));
+    CHECK(gfx_scene_poll(b) == CONS32_DEVICE_PENDING);
+    CHECK((*V2_REGISTER(0x308u) & 0x3000u) == (fronts ^ 0x2000u));
+    OK(gfx_scene_submit_next(CONS32_GFX_FLIP, &c));
+    OK(gfx_frame_wait(c, CONS32_GFX_FRAME_STARTED, 1000));
+    CHECK((*V2_REGISTER(0x308u) & 0x3000u) == (fronts ^ 0x1000u));
+    OK(gfx_scene_wait(c));
+    CHECK((*V2_REGISTER(0x308u) & 0x3000u) == (fronts ^ 0x2000u));
+    return 0;
+}
+
 /* Sixteen odd map entries wait in scene staging for the next scene. The seventeenth has no
  * place there, so the driver commits a frame that only places them. */
 static int32_t odd_entries(void)
@@ -201,6 +230,7 @@ int32_t scene_v2(void)
     PART(resident_reuse());
     PART(row_table_reuse());
     PART(shared_frames());
+    PART(pipeline());
     PART(odd_entries());
     PART(crowded_part());
     PART(no_tile_endpoint());

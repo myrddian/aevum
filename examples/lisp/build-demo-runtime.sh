@@ -7,11 +7,16 @@
 set -eu
 
 if [ "$#" -ne 2 ]; then
-    printf 'Usage: sh build-demo-runtime.sh maze|robo|factory OUTPUT\n' >&2
+    printf 'Usage: sh build-demo-runtime.sh maze|robo|robo2|factory OUTPUT\n' >&2
     exit 2
 fi
 
 flavor=$1
+graphics=gfx
+if [ "$flavor" = robo2 ]; then
+    flavor=robo
+    graphics=g2
+fi
 output=$2
 demo=examples/lisp
 scratch=$(mktemp -d)
@@ -57,7 +62,17 @@ case "$flavor" in
     robo)
         python3 "$demo/robo-soccer/pitch-art.py" > "$scratch/pitch-art.h"
         python3 "$demo/robo-soccer/music-score.py" > "$scratch/music-score.h"
-        set -- "$demo"/robo-soccer/*.c
+        if [ "$graphics" = g2 ]; then
+            set -- "$demo/robo-soccer/v2/display.c"
+            for source in "$demo"/robo-soccer/*.c; do
+                case "$source" in
+                    */display.c|*/pitch.c) ;;
+                    *) set -- "$@" "$source" ;;
+                esac
+            done
+        else
+            set -- "$demo"/robo-soccer/*.c
+        fi
         ;;
 esac
 if [ "$flavor" = factory ]; then
@@ -85,10 +100,18 @@ for source in system/lisp/*.c; do
         *) set -- "$@" "$source" ;;
     esac
 done
-build/cons32cc --compile-all -c -I kernel/include -I "$scratch" -I system/lisp/device -I system/lisp \
-    -I "$demo" -o "$scratch/runtime.o" "$@" "$demo/demo-start.c" \
-    system/lisp/device/*.c system/lisp/device/*.HC
-build/cons32-ld --libc build/libc.o -o "$output" "$scratch/runtime.o" build/libgfx.o build/libsnd.o
+# ROBO2 drives graphics through its own primitives. Use the embedded Lisp
+# configuration without DEVICE-CALL so the binary links only LIBG2.
+set -- "$@" "$demo/demo-start.c"
+if [ "$graphics" = g2 ]; then
+    includes="$demo/robo-soccer"
+else
+    includes=system/lisp/device
+    set -- "$@" system/lisp/device/*.c system/lisp/device/*.HC
+fi
+build/cons32cc --compile-all -c -I kernel/include -I "$scratch" -I "$includes" -I system/lisp \
+    -I "$demo" -o "$scratch/runtime.o" "$@"
+build/cons32-ld --libc build/libc.o -o "$output" "$scratch/runtime.o" "build/lib$graphics.o" build/libsnd.o
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

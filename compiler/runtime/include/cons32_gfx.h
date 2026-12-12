@@ -317,6 +317,8 @@ Cons32DeviceStatus gfx_caps(Cons32GfxCaps *out);
 Cons32DeviceStatus gfx_flush(uint32_t flags, uint32_t *fence);
 Cons32DeviceStatus gfx_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms);
 Cons32DeviceStatus gfx_frame_status(Cons32GfxFrame *out);
+/* V2 buffered owner only. Queue a scene after STARTED, optionally flipping the raster too. */
+Cons32DeviceStatus gfx_scene_submit_next(uint32_t flags, uint32_t *fence);
 
 Cons32DeviceStatus gfx_asset_alloc(uint32_t bytes, uint32_t *asset);
 Cons32DeviceStatus gfx_asset_free(uint32_t asset);

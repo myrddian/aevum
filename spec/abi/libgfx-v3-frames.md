@@ -160,9 +160,12 @@ This is how a lessee's scene and the owner's drawing meet in one frame.
 **Waiting.** Frames start and publish only at vertical blanks. The driver sleeps in the kernel's
 `WaitFrame` and reads FRAME_COMMIT and FRAME_PUBLISHED when it wakes. A fence is its commit's
 stamp. It has *started* when FRAME_COMMIT has reached it, and is *published* when FRAME_PUBLISHED
-has reached the FRAME_STARTED value the driver read on seeing the start. Each session also
-remembers the preceding FRAME_COMMIT it observed. That frame had to publish before the new
-one could start, even if the other session started it between polls.
+has reached the FRAME_STARTED value the driver read on seeing the start.
+When a different set starts, the previously observed active set has already
+published. Keep its FRAME_COMMIT as the last stamp known to have retired.
+Do not infer this stamp by subtracting one from the new FRAME_COMMIT.
+Two pending parts can merge, in which case both await the same publication.
+This tracking is shared with LIBG2.
 
 **Release.** GRAPHICS_RELEASE discards a commit that has not started. Its part stays armed, and
 `gfx_open` disarms the opener's own gate after its release. A session sees a release that was not

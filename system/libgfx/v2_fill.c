@@ -28,15 +28,17 @@ static Cons32DeviceStatus fill_boxes(const GfxBox *boxes, uint32_t count, uint32
                                      bool sleeps)
 {
     Gfx2Transfer fills[OUTLINE_BOXES];
+    uint32_t charges[OUTLINE_BOXES];
     uint32_t cost = 0;
 
     for (uint32_t i = 0; i < count; i++) {
         fills[i] = fill_transfer(&boxes[i], color);
-        cost += gfx2_charge(&fills[i]);
+        charges[i] = gfx2_charge(&fills[i]);
+        cost += charges[i];
     }
     Cons32DeviceStatus status = gfx2_reserve(count, cost, sleeps);
     for (uint32_t i = 0; status == CONS32_DEVICE_OK && i < count; i++) {
-        gfx2_append(&fills[i]);
+        gfx2_append(&fills[i], charges[i]);
     }
     return status;
 }
@@ -117,11 +119,12 @@ static Cons32DeviceStatus span_draw(const GfxBox *span, uint32_t color, BandWalk
     if (walk == NULL) {
         return gfx2_record(&fill);
     }
+    uint32_t charge = gfx2_charge(&fill);
     if (walk->append) {
-        gfx2_append(&fill);
+        gfx2_append(&fill, charge);
     }
     walk->count++;
-    walk->cost += gfx2_charge(&fill);
+    walk->cost += charge;
     return CONS32_DEVICE_OK;
 }
 

@@ -25,8 +25,8 @@ grep -Eq '^1024 x 768 panel \| None \| [0-9]+ edges \| [0-9.]+ MHz \| [0-9.]+ ms
 grep -q 'V2' "$out" && fail "V1 run mentions V2"
 
 CONS32_EMULATOR_GRAPHICS=v2 "$bench" "$kernel" "$soccer" "$panel" >"$out" 2>&1
-[ $? -eq 1 ] || fail "v2 did not exit 1"
+[ $? -eq 0 ] || fail "v2 run failed"
 grep -q 'duel | V2 machine, 53603200 device bytes' "$out" || fail "duel V2 device bytes"
-grep -q 'panel | V2 machine, 53603200 device bytes' "$out" || fail "panel V2 device bytes"
-grep -q 'V2 workloads need the LIBGFX V2 driver (Stage 7)' "$out" || fail "missing Stage 7 message"
+grep -Eq '^Robo-Soccer published [0-9]+ scenes in [0-9]+ vblanks$' "$out" || fail "missing scene count"
+grep -q 'panel | skipped (GFXPANEL is V1 only)' "$out" || fail "missing skip"
 echo "emulatorbench-env: ok"

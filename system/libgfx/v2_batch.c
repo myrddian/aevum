@@ -108,14 +108,14 @@ static bool raster_box(const Gfx2Transfer *t, GfxBox *box)
     return !gfx_empty(box);
 }
 
-static void append(const Gfx2Transfer *t, bool drawing)
+static void append(const Gfx2Transfer *t, uint32_t charge, bool drawing)
 {
     GfxBox box;
 
     batch.commands[batch.count] = *t;
     gfx2_write_transfer(batch.count, t);
     batch.count++;
-    batch.cost += gfx2_charge(t);
+    batch.cost += charge;
     if (drawing && gfx_state.route == 0 && raster_box(t, &box)) {
         gfx2_sync_drawn(&box);
     }
@@ -129,9 +129,9 @@ void gfx2_batch_rewrite(void)
     }
 }
 
-void gfx2_append(const Gfx2Transfer *transfer)
+void gfx2_append(const Gfx2Transfer *transfer, uint32_t charge)
 {
-    append(transfer, true);
+    append(transfer, charge, true);
 }
 
 /* Takes the owner part for a new batch once the earlier flush has started. A direct session's
@@ -170,7 +170,7 @@ static Cons32DeviceStatus batch_take(bool sleeps)
         uint32_t xy = CONS32_PACK_XY(box.left, box.top);
         Gfx2Transfer copy = {GFX2_OP_COPY, GFX2_SLOT_RASTER_FRONT, GFX2_SLOT_RASTER, xy, xy,
                              CONS32_PACK_XY(box.right - box.left, box.bottom - box.top), 0, 0, 0};
-        append(&copy, false);
+        append(&copy, gfx2_charge(&copy), false);
     }
     return CONS32_DEVICE_OK;
 }

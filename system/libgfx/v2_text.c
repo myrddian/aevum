@@ -118,9 +118,10 @@ static Cons32DeviceStatus place(GfxJob *job, bool sleeps)
                            CONS32_PACK_XY(job->original.left - clip->left,
                                           job->original.top - clip->top),
                            CONS32_PACK_XY(width, GFX_GLYPH_HEIGHT), job->color, mode, 0};
-    uint32_t cost = gfx2_charge(&expand) + (under ? gfx2_charge(&fill) : 0u);
+    uint32_t expand_cost = gfx2_charge(&expand);
+    uint32_t fill_cost = under ? gfx2_charge(&fill) : 0u;
 
-    Cons32DeviceStatus status = gfx2_reserve(under ? 2u : 1u, cost, sleeps);
+    Cons32DeviceStatus status = gfx2_reserve(under ? 2u : 1u, expand_cost + fill_cost, sleeps);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -136,9 +137,9 @@ static Cons32DeviceStatus place(GfxJob *job, bool sleeps)
     status = image_upload(bits.base, job->stride * GFX_GLYPH_HEIGHT, sleeps);
     if (status == CONS32_DEVICE_OK) {
         if (under) {
-            gfx2_append(&fill);
+            gfx2_append(&fill, fill_cost);
         }
-        gfx2_append(&expand);
+        gfx2_append(&expand, expand_cost);
     }
     return status;
 }

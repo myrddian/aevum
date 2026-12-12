@@ -87,7 +87,7 @@ uint32_t g2_guard_owned(Cons32DeviceStatus *status);
 void g2_guard_end(uint32_t enabled);
 uint32_t g2_epoch_now(void);
 /* host.c: g2_frame_wait's wait with no timeout, in GraphicsWait while a frame is in flight. */
-void g2_wait_publication(void);
+void g2_wait_publication(uint32_t published);
 /* pointers.c: a word-aligned buffer of `length` bytes inside RAM, and a buffer of `length`
  * bytes inside RAM, which may be empty. */
 bool g2_word_buffer(const void *pointer, uint32_t length);
