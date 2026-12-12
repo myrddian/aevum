@@ -24,9 +24,15 @@ TILE_RAM :: 0xf0200000
 SPRITE_TABLE :: 0xf0250000
 
 main :: proc() {
+	if len(os.args) == 2 && os.args[1] == "--transfers" {
+		if !bench_transfers() {
+			os.exit(1)
+		}
+		return
+	}
 	iterations, ok := parse_iterations(os.args[1:])
 	if !ok {
-		fmt.eprintln("Usage: cons32-videobench [--iterations N]")
+		fmt.eprintln("Usage: cons32-videobench [--iterations N | --transfers]")
 		os.exit(2)
 	}
 	if !benchmark(iterations, false) || !benchmark(iterations, true) || !bench_glyph(iterations) ||

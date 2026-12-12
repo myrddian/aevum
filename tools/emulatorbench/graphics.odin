@@ -14,8 +14,6 @@ import "cons32:simulator/machine"
 // CONS32_EMULATOR_GRAPHICS picks the device the bench machines have (Graphics V2 Stage 6 ruling
 // N10). Unset or v1 is today's bench. v2 creates ORACLE_CONFIG machines, whose published-frame
 // counter is FRAME_PUBLISHED. Any other value is a usage error.
-V2_NEEDS_DRIVER :: "V2 workloads need the LIBGFX V2 driver (Stage 7)"
-
 bench_config :: proc() -> (machine.Machine_Config, bool) {
 	value := os.get_env("CONS32_EMULATOR_GRAPHICS", context.temp_allocator)
 	switch value {
@@ -40,4 +38,29 @@ published_count :: proc(system: ^machine.Machine) -> u32 {
 
 is_v2 :: proc(config: machine.Machine_Config) -> bool {
 	return config.graphics == cpu.GRAPHICS_V2
+}
+
+// FRAME_PUBLISHED also counts raster-only HUD updates and uploads. A scene publication
+// toggles the scene front index. Observe it once per blank, outside the host timer.
+Progress :: struct {
+	before, front, scenes: u32,
+}
+
+begin_progress :: proc(system: ^machine.Machine) -> Progress {
+	progress := Progress{before = published_count(system)}
+	if is_v2(system.config) {
+		state, _ := machine.inspect_gfx2(system)
+		progress.front = state.scene_front
+	}
+	return progress
+}
+
+count_scene :: proc(progress: ^Progress, system: ^machine.Machine) {
+	if is_v2(system.config) {
+		state, _ := machine.inspect_gfx2(system)
+		if state.scene_front != progress.front {
+			progress.scenes += 1
+			progress.front = state.scene_front
+		}
+	}
 }

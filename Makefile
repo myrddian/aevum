@@ -2173,18 +2173,44 @@ test-emulator-performance: build/cons32-emulatorbench build/kernel.c32n build/be
 	build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
 # The bench's selection variable: V1 report format, refusal of a bad value, the V2 machine and
-# its Stage 7 message. Runs the bench three times, so it is not part of make test.
+# its panel skip. Runs the bench three times, so it is not part of make test.
 test-emulatorbench-env: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 	sh tests/integration/emulatorbench-env.sh build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
-# The same two workloads on a Graphics V2 machine with the oracle sizes. Not part of make test:
-# until LIBGFX has a V2 driver (Stage 7) it stops at its readiness check and says so.
-bench-emulator-v2: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
-	CONS32_EMULATOR_GRAPHICS=v2 build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
+# Duel on the V2 oracle machine. The panel is V1 only. Add a 30-frame trace for bus-idle.
+.PHONY: bench-bus-idle-v2
+bench-bus-idle-v2: CONS32_BUS_IDLE_RUNS = 1
+bench-emulator-v2 bench-bus-idle-v2: build/cons32-emulatorbench build/kernel.c32n \
+                                    build/bench-soccer.img build/bench-panel.img
+	CONS32_BUS_IDLE_RUNS="$(CONS32_BUS_IDLE_RUNS)" CONS32_EMULATOR_GRAPHICS=v2 \
+	    build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
 # The same workloads with 30 frames each traced edge by edge for the free-edge run lengths.
 bench-bus-idle: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 	CONS32_BUS_IDLE_RUNS=1 build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
+
+# The same GUI disk and guest edge counters as bench-gui, through the V2 compatibility driver.
+GFX_ORACLE = --graphics v2 --tram-input-kib 512 --tram-map-kib 64
+.PHONY: bench-gui-v2
+bench-gui-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
+
+# Measurements only. bench-libgfx runs the identical mixed frame on V1 and V2.
+# bench-video-v2 pairs V1 Blitter timings with LIBG2 transfers and the PP band timeline.
+# bench-upload-v2 times aligned, unaligned and locked uploads through the V2 window.
+# bench-gfx-text-v2 compares V1 raster text with unchanged and edited LIBG2 TEXT.
+# bench-lend-v2 times borrow, hold, resume, restore and redraw (compare bench-lend).
+GRAPHICS_BENCH = bench-libgfx bench-video-v2 bench-upload-v2 bench-gfx-text-v2 bench-lend-v2
+.PHONY: $(GRAPHICS_BENCH)
+bench-libgfx: workload = pair
+bench-video-v2: workload = video
+bench-video-v2: build/cons32-videobench
+bench-upload-v2: workload = upload
+bench-gfx-text-v2: workload = text
+bench-lend-v2: workload = lend
+$(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img \
+                   build/libgfx.o build/libg2.o build/libc.o build/cons32cc build/cons32-ld
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh $(workload)
 
 check:
 	sh scripts/check-structure.sh

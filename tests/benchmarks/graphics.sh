@@ -1,0 +1,75 @@
+#!/bin/sh
+# Copyright (c) 2026 Enzo Reyes.
+# Licensed under the GNU General Public License, version 3 or any later version.
+# Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+# See LICENSE for the terms governing use, modification, and redistribution.
+
+# The same volatile system disk and kernel on both devices. A guest prints "gb end 0" only
+# after the last measurement. Operational failures are fatal, edge counts have no thresholds.
+set -eu
+mcp=build/cons32-mcp
+kernel=build/kernel.c32n
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+trap 'exit 1' HUP INT TERM
+INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"graphics-bench","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}'
+STEP_CLOCKS=100000000
+oracle=$GRAPHICS_ARGS
+. tests/integration/kernel/session.sh
+
+install_probe() {
+    build/cons32cc --isa=6 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.c"
+    build/cons32-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/$2.o"
+    system_img=$scratch/$1.img
+    cp build/system.img "$system_img"
+    build/cons32-disk "$system_img" put "$scratch/GB" /BIN/GB
+}
+
+rows() {
+    jq -rs 'map(select(.id == 1001))[0].result.structuredContent.lines[]' "$out" >"$scratch/screen"
+    grep -qx 'gb end 0' "$scratch/screen" || fail "$1 incomplete: $(cat "$scratch/screen")"
+    awk -v machine="$1" '/^gb / && $2 != "end" { $1 = machine; print }' "$scratch/screen"
+}
+
+measure() {
+    GRAPHICS_ARGS=$oracle
+    if [ "$1" = V1 ]; then
+        GRAPHICS_ARGS='--graphics v1'
+    fi
+    start "$1"
+    cmd "run /BIN/GB${3:-}" "$2"
+    finish
+    rows "$1"
+}
+
+case $1 in
+    pair)
+        install_probe gfx-pair libgfx
+        measure V1 "$STEP_CLOCKS"
+        measure V2 "$STEP_CLOCKS"
+        ;;
+    text)
+        install_probe gfx-text-v1 libgfx
+        measure V1 "$STEP_CLOCKS"
+        install_probe g2-text libg2
+        measure V2 "$STEP_CLOCKS"
+        ;;
+    upload)
+        install_probe gfx-upload-v1 libgfx
+        measure V1 800000000 >"$scratch/data"
+        install_probe g2-upload libg2
+        measure V2 800000000 >>"$scratch/data"
+        measure V2 800000000 " locked" >>"$scratch/data"
+        echo 'machine bytes offset lock edges refusals bytes/edge'
+        awk '{printf "%s %.7f\n", $0, $2 / $5}' "$scratch/data"
+        ;;
+    video|lend)
+        install_probe "g2-$1" libg2
+        . "tests/benchmarks/g2-$1.sh"
+        ;;
+    *) fail "unknown graphics workload $1" ;;
+esac
+
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later

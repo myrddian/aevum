@@ -51,7 +51,12 @@ main :: proc() {
 		os.exit(2)
 	}
 	soccer := benchmark("Robo-Soccer duel", image, os.args[2], false, minimum, trace, mode, config)
-	panel := benchmark("1024 x 768 panel", image, os.args[3], true, minimum, trace, mode, config)
+	panel := true
+	if is_v2(config) {
+		fmt.println("1024 x 768 panel | skipped (GFXPANEL is V1 only)")
+	} else {
+		panel = benchmark("1024 x 768 panel", image, os.args[3], true, minimum, trace, mode, config)
+	}
 	if !soccer || !panel {
 		os.exit(1)
 	}
@@ -62,8 +67,7 @@ warm_workload :: proc(system: ^machine.Machine, panel: bool) -> bool {
 	if !ok || warm.state.phase == .Halted || warm.state.fault != .None {
 		return false
 	}
-	v2 := is_v2(system.config)
-	if panel && !v2 {
+	if panel {
 		return true
 	}
 	for attempts in 0 ..= READY_LIMIT {
@@ -107,16 +111,13 @@ benchmark :: proc(
 	}
 	if !warm_workload(&system, panel) {
 		fmt.eprintfln("%s did not produce output during warmup", label)
-		if is_v2(config) {
-			fmt.eprintln(V2_NEEDS_DRIVER)
-		}
 		return false
 	}
 	if !start_debug(&system, mode) {
 		fmt.eprintfln("Could not start %v for %s", mode, label)
 		return false
 	}
-	before := published_count(&system)
+	progress := begin_progress(&system)
 	samples: [SAMPLES]time.Duration
 	idle_before := machine.bus_idle(&system)
 	clocks: u64
@@ -129,11 +130,12 @@ benchmark :: proc(
 			fmt.eprintfln("%s stopped during measurement", label)
 			return false
 		}
+		count_scene(&progress, &system)
 		clocks += result.clocks
 		total += sample
 	}
 	idle := machine.bus_idle_since(machine.bus_idle(&system), idle_before)
-	if !verify_workload(&system, panel, before) {
+	if !verify_workload(&system, panel, progress) {
 		fmt.eprintfln("%s did not publish the expected output", label)
 		return false
 	}
@@ -143,10 +145,7 @@ benchmark :: proc(
 	fmt.printfln("%s | %v | %d edges | %.2f MHz | %.2f ms p99", label, mode, clocks, mhz, p99)
 	fmt.printfln("%s bus | %s", label, machine.bus_idle_text(idle))
 	if trace {
-		runs: machine.Idle_Trace
-		machine.trace_bus_idle(&system, &runs, TRACE_EDGES)
-		machine.close_idle_trace(&runs)
-		machine.print_idle_trace(label, runs)
+		trace_idle(&system, label)
 	}
 	if mhz < f64(minimum) {
 		fmt.eprintfln("%s fell below %d MHz", label, minimum)
@@ -155,17 +154,28 @@ benchmark :: proc(
 	return true
 }
 
-verify_workload :: proc(system: ^machine.Machine, panel: bool, before: u32) -> bool {
+trace_idle :: proc(system: ^machine.Machine, label: string) {
+	runs: machine.Idle_Trace
+	machine.trace_bus_idle(system, &runs, TRACE_EDGES)
+	machine.close_idle_trace(&runs)
+	machine.print_idle_trace(label, runs)
+}
+
+verify_workload :: proc(system: ^machine.Machine, panel: bool, progress: Progress) -> bool {
 	width, height := machine.frame_size(system)
-	if is_v2(system.config) {
-		return published_count(system) > before
-	}
 	if panel {
 		flips, _ := machine.video_peek(system, PANEL_FLIPS)
 		return width == 1024 && height == 768 && flips > 0
 	}
-	scenes := published_count(system) - before
+	scenes := published_count(system) - progress.before
+	if is_v2(system.config) {
+		fmt.printfln("Robo-Soccer V2 total publications %d", scenes)
+		scenes = progress.scenes
+	}
 	fmt.printfln("Robo-Soccer published %d scenes in %d vblanks", scenes, SAMPLES)
+	if is_v2(system.config) {
+		return scenes > 0
+	}
 	// A behaviour check (ruling G1-R12): the duel keeps publishing scenes. The count is measured,
 	// not validated, so the floor only catches a hang.
 	return width == 640 && height == 480 && scenes >= MIN_SCENES
