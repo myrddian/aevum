@@ -122,7 +122,7 @@ No bus entry point changes its signature. Each routes by the machine's selection
   [upload window](../devices/mmio-v14-upload.md#refusals).
 - **`cons32_devices_tick`** runs the per-edge and vertical-blank steps of
   [peripherals v14](../devices/mmio-v14.md#per-edge-steps) after the timer, disk and sound ticks.
-  A frame executes inside the tick that starts it.
+  The atomic effect walk runs at dispatch or when a pending flip releases the page.
 - **Interrupts.** On a V2 machine PENDING, ENABLE and ACK hold 11 bits. `cons32_devices_irq` and
   `cons32_devices_seq_irq_access` use the mask `7FF`, source 9 is FRAME_START and source 10 is
   FRAME_PUBLISHED. The sequencer reads and acknowledges bit 10 through its interrupt endpoint as
@@ -184,7 +184,7 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
 ```
 
 - **`cons32_video_peek`** keeps its meaning. On a V2 array it reads every readable register that
-  v14 keeps, and the Graphics V2 page: GFX_VERSION through UPLOAD_REFUSALS, the readable upload
+  v14 keeps, and the Graphics V2 page: GFX_VERSION through PUBLISHED_COMMIT, the readable upload
   registers and the four size registers. It returns 0 for a write-only register (COMMIT,
   UPLOAD_CONTROL), a retired offset and an unmapped one.
 - **`cons32_gfx_read`** copies `count` bytes from a graphics memory, starting at byte `address` of
@@ -224,9 +224,9 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   decoded command, between a `FRAME_BASE` span and two memory spans, placed at edge offsets from
   the frame's start edge (*rulings A8 to A10*). It is a pure function of the set and the
   machine's configuration words, computed on each call by re-walking the set with no memory
-  attached, as the COMMIT pre-pass does. The frame itself still executes atomically at its start
-  edge ([command-list ISA v1](../graphics/command-list-v1.md#frame-cost)); the timeline is an
-  observable reading of C, not a record of what ran.
+  attached, as the COMMIT pre-pass does. The timeline describes work charged from
+  dispatch. The [frame model](../devices/mmio-v14.md#frame-model) can defer the atomic
+  memory effects until a display page is free.
 
   `set` names a bank set by the list-bank code of `cons32_gfx_read`: 8 working, 10 pending, 12
   active. The pending set exists only while a commit is VALIDATING or PENDING. On a V1 array,
@@ -278,7 +278,7 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
 
   While the frame state is RUNNING and the active set's C equals FRAME_COST, a host may place
   "now" at edge `FRAME_COST − FRAME_REMAINING` (`cons32_gfx_frame` words 9 and 10). The call does
-  not report this cursor. It is modelled time: the frame's pixels are already final.
+  not report this cursor. This cursor can stay at C while the presentation latch is occupied.
 - **`cons32_gfx_timeline_detail`** gives level 2 of the timeline: the spans inside one event,
   chosen by its ordinal, for the set code of `cons32_gfx_timeline` (*rulings A11 to A15*). It
   returns the event's span count, and writes `min(count − first, capacity)` spans of four words
@@ -326,6 +326,12 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   debug path (*ruling A5*).
 - **No host write path.** This version adds no call that writes VRAM, TRAM or a bank from the
   host. Those memories change only through guest edges and through a validated restore.
+
+### Optional frame capture
+
+[Graphics V2 host profile v1](gfx-profile-v1.md) specifies the additive profiled step and
+watched-run functions, the caller-owned buffer and the frame and command record layout.
+The existing entry points, version check, device state and snapshot format stay unchanged.
 
 ## Version check
 

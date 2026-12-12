@@ -25,6 +25,11 @@ uint32_t gfx2_next_event(const uint8_t *state)
     event = smaller(event, window);
     if (gfx2_word(state, GFX2_FRAME_STATE) == GFX2_FRAME_RUNNING) {
         event = smaller(event, gfx2_word(state, GFX2_FRAME_REMAINING));
+    } else if (gfx2_word(state, GFX2_COMMIT_STATE) == GFX2_COMMIT_PENDING &&
+               !(gfx2_word(state, GFX2_CONTROL) & GFX2_CONTROL_STOP) &&
+               (!gfx2_word(state, GFX2_DEFERRED) ||
+                !gfx2_upload_blocks(state, gfx2_set_const(state, GFX2_PENDING)))) {
+        return 1;
     }
     return event;
 }

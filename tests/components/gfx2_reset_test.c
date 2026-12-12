@@ -23,7 +23,7 @@ static void reset_bindings(void)
     assert(gfx2_le(gfx2_gfx_word(state, 24)) == ((480u << 16) | 640u));
     for (uint32_t word = 1; word < CONS32_V2_GFX_WORDS; word++) {
         if (word < 20 || word > 24) {
-            assert(gfx2_le(gfx2_gfx_word(state, word)) == 0);
+            assert(gfx2_le(gfx2_gfx_word(state, word)) == (word == 64));
         }
     }
     /* V1 engine words stay zero: scene size, render state, back and front sizes. */
@@ -77,11 +77,32 @@ static void validity(void)
 
     /* Graphics V2 word ranges, bindings inside VRAM and reserved words. */
     const uint32_t bad[][2] = {
-        {0, 4},  {1, 3},  {2, 4},  {3, 2},  {4, 2},  {5, 2},  {16, 5121},
-        {17, 2}, {18, 2}, {19, 1}, {20, 2}, {21, GFX2_MIN_VRAM},
-        {20, GFX2_MIN_VRAM - 786428}, {23, GFX2_MIN_VRAM - 307196},
-        {24, 0}, {24, 641}, {24, (481u << 16) | 1}, {24, (480u << 16) | 640u | 0x400},
-        {25, 1}, {31, 1}, {34, 3}, {35, 5}, {42, 1}, {47, 1}, {64, 1}, {255, 1},
+        {0, 4},
+        {1, 3},
+        {2, 4},
+        {3, 2},
+        {4, 2},
+        {5, 2},
+        {16, 5121},
+        {17, 2},
+        {18, 2},
+        {19, 1},
+        {20, 2},
+        {21, GFX2_MIN_VRAM},
+        {20, GFX2_MIN_VRAM - 786428},
+        {23, GFX2_MIN_VRAM - 307196},
+        {24, 0},
+        {24, 641},
+        {24, (481u << 16) | 1},
+        {24, (480u << 16) | 640u | 0x400},
+        {25, 1},
+        {31, 1},
+        {34, 3},
+        {35, 5},
+        {42, 1},
+        {47, 1},
+        {64, 0},
+        {255, 1},
     };
     for (uint32_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         assert(!valid_with(state, gfx2_gfx_word(state, bad[i][0]), bad[i][1]));

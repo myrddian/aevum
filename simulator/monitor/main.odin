@@ -22,6 +22,7 @@ main :: proc() {
 			fmt.eprintln("       [--sequencer-state] [PROGRAM.c32u | --native PROGRAM.c32n | --restore FILE]")
 			fmt.eprintln("       [--rom FILE] [--save FILE] [--disk FILE] [--disk-out FILE | --disk-volatile] [--frame FILE]")
 			fmt.eprintln("      ", machine.CONFIG_USAGE)
+			fmt.eprintln("       [--gfx-profile FILE [--tram-trace FILE]]  (Graphics V2)")
 			fmt.eprintln("       [--gfx-timeline FILE] [--gfx-timeline-event N --gfx-timeline-detail FILE]  (Graphics V2)")
 			fmt.eprintln("       [--wav FILE] [--text FILE] [--profile FILE] [--hotspots FILE] [--symbols KERNEL.o]")
 		}
@@ -47,6 +48,11 @@ run_program :: proc(options: Options) -> bool {
 	if !load_run(&system, options) || !start_profiles(&system, options) {
 		return false
 	}
+	trace, started := machine.tram_trace_start(&system, options.tram_trace)
+	if !started {
+		return false
+	}
+	defer machine.tram_trace_stop(&system, trace)
 	audio: [dynamic]byte
 	defer delete(audio)
 	if options.wav != "" {
@@ -73,6 +79,12 @@ run_program :: proc(options: Options) -> bool {
 	}
 	hotspots_ok := options.hotspots == "" || machine.write_hotspots(&system, options.hotspots)
 	if !ok {
+		return false
+	}
+	if options.gfx_profile != "" && !machine.gfx_profile_export(&system, options.gfx_profile) {
+		return false
+	}
+	if !machine.tram_trace_export(trace, options.tram_trace) {
 		return false
 	}
 	if options.profile != "" && !write_profile(&system, options.profile) {

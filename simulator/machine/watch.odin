@@ -31,10 +31,10 @@ watched_edges :: proc(
 	period := sampler.period if sampler.active else 0
 	for clocks < limit {
 		results: [cpu.WATCH_RESULT_WORDS]u32
-		event = cpu.cons32_machine_run_watched(
+		event = cpu.cons32_machine_run_watched_profile(
 			machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
 			limit - clocks, u32(stop_at_terminal), &points.addresses[0], count, period, &sampler.countdown,
-			&sampler.buffer[0], PROFILE_SAMPLE_BUFFER, &results,
+			&sampler.buffer[0], PROFILE_SAMPLE_BUFFER, &results, machine.gfx_profile,
 		)
 		clocks += results[cpu.Watch_Result.Clocks]
 		retired += results[cpu.Watch_Result.Retired]

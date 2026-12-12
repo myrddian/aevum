@@ -90,9 +90,20 @@ static uint32_t number(const char *text)
     return value;
 }
 
+/* Exclude both setup pictures, and count the final measured picture even
+ * when its successor slot was released before the display caught up. */
+static bool published_last(Cons32G2Frame *status)
+{
+    return g2_frame_status(status) == CONS32_DEVICE_OK &&
+           g2_frame_wait(status->issued, CONS32_G2_PUBLISHED, 0xffffffffu) == CONS32_DEVICE_OK;
+}
+
 static int32_t test(uint32_t frames)
 {
     Cons32G2Frame status;
+    if (!frames || !published_last(&status)) {
+        return 1;
+    }
     uint32_t published = *(volatile uint32_t *)0xF005C324u;
     uint32_t blank = *CONS32_VIDEO_FRAME;
     uint32_t spent = 0;
@@ -105,7 +116,9 @@ static int32_t test(uint32_t frames)
         }
         spent += TimeEdges() - start;
     }
-    g2_frame_status(&status);
+    if (!published_last(&status)) {
+        return 1;
+    }
     Print("COPBLIT2 frames %u blanks %u cost %u cpu %u\n",
           *(volatile uint32_t *)0xF005C324u - published, *CONS32_VIDEO_FRAME - blank,
           status.cost, spent / frames);

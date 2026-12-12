@@ -9,9 +9,8 @@
 #include <string.h>
 
 /* What raw lists name, for g2_asset_free (spec/abi/libg2-v1.md#raw-list-mode): the VRAM surfaces
- * of slots 1 to 31, the slots whose surfaces a set's upload locks take (upload ruling U2). Two
- * lists can still touch memory, as two frames can (v2_flight.c): the newest accepted one and the
- * one it replaced, which stays in force until the newest starts and whose frame may still run. */
+ * of slots 1 to 31, the slots whose surfaces a set's upload locks take (upload ruling U2). Track
+ * a saved result, a running list and a queued list until their publication fences. */
 
 #define WORD3_VALID 0x80000000u
 #define WORD3_SPACE_ROLE 0x7070u /* the space, VRAM when 0, and the display role, none when 0 */
@@ -29,8 +28,8 @@ typedef struct {
 
 /* Words 0 to 3 of slots 1 to 31 as the program wrote them since raw mode began. */
 static RawSurface written[G2_RAW_NAMING_SLOTS + 1u];
-/* sets[1] is the newest accepted list, sets[0] the one it replaced. */
-static RawSet sets[2];
+/* sets[2] is the newest accepted list, sets[1] its predecessor and sets[0] the oldest. */
+static RawSet sets[3];
 
 void g2_raw_named_reset(void)
 {
@@ -50,10 +49,11 @@ void g2_raw_named_write(uint32_t slot, const uint32_t *words)
 void g2_raw_named_commit(uint32_t stamp, bool repeat)
 {
     sets[0] = sets[1];
-    memcpy(sets[1].surfaces, written, sizeof(written));
-    sets[1].stamp = stamp;
-    sets[1].live = true;
-    sets[1].repeat = repeat;
+    sets[1] = sets[2];
+    memcpy(sets[2].surfaces, written, sizeof(written));
+    sets[2].stamp = stamp;
+    sets[2].live = true;
+    sets[2].repeat = repeat;
 }
 
 /* The end of a surface's extent, BASE + (height - 1) x STRIDE + row bytes; 0 when it wraps. */
@@ -85,11 +85,11 @@ static bool set_names(const RawSet *set, uint32_t vram, uint32_t bytes)
 
 /* The newest list counts while it runs freely or its frame is unpublished. The one it replaced
  * counts while its own frame is unpublished, or, if it ran freely, until the newest has started:
- * the start of the newest is the blank that published the old list's last frame. */
+ * once the newest starts the old list cannot issue any further reads. */
 bool g2_raw_names(uint32_t vram, uint32_t bytes)
 {
-    const RawSet *newest = &sets[1];
-    const RawSet *prior = &sets[0];
+    const RawSet *newest = &sets[2];
+    const RawSet *prior = &sets[1];
     bool newest_counts = newest->live && ((newest->repeat && g2_state.free_running) ||
                                           !gfx2_published(newest->stamp));
     bool prior_counts = prior->live && (!gfx2_published(prior->stamp) ||
@@ -99,7 +99,8 @@ bool g2_raw_names(uint32_t vram, uint32_t bytes)
         return false;
     }
     return (newest_counts && set_names(newest, vram, bytes)) ||
-           (prior_counts && set_names(prior, vram, bytes));
+           (prior_counts && set_names(prior, vram, bytes)) ||
+           (sets[0].live && !gfx2_published(sets[0].stamp) && set_names(&sets[0], vram, bytes));
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

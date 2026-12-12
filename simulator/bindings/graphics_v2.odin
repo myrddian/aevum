@@ -49,7 +49,15 @@ GFX_TIMELINE_EVENTS_MAX :: 4099
 GFX_TIMELINE_SPAN_WORDS :: 4
 GFX_TIMELINE_SPANS_MAX :: 263170
 
+GFX_PROFILE_WORDS :: 36
+GFX_PROFILE_HEADER :: 9
+
 foreign cons32 {
+	cons32_gfx_profile_size :: proc "c" () -> u32 ---
+	cons32_gfx_profile_trace :: proc "c" (profile: rawptr, words: [^]u32, capacity: u32) ---
+	cons32_gfx_profile_read :: proc "c" (
+		profile: rawptr, back: u32, summary: ^[GFX_PROFILE_HEADER]u32, words: [^]u32, capacity: u32,
+	) -> u32 ---
 	// The size of the device array for a configuration, or 0 when it is not valid. The four sizes
 	// are zero for GRAPHICS_V1.
 	cons32_devices_bytes     :: proc "c" (graphics, tram_input, tram_map, tram_output, vram: u32) -> u32 ---

@@ -126,7 +126,7 @@ static void open_locked(void)
 
     /* The set becomes active with STOP clear. */
     assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    cons32_devices_tick(state);
     assert(gfx2_frame_state(state) == 1 && gfx2_commit_state(state) == 0);
     assert(open_range(state, 0, 4) == 4);
     assert(gfx2_write(state, GFX2_PAGE + 0x304, 1) == CONS32_BUS_READY);

@@ -122,7 +122,7 @@ pre-pass follows control flow, so a disarmed part is never decoded and may be ha
 A session commits in one span with interrupts off (*ruling F3*). The span is bounded: its work was
 prepared in the session's disarmed part before the span began.
 
-1. If the commit state is VALIDATING, leave the span and wait or return `CONS32_DEVICE_BUSY`.
+1. If the commit state is VALIDATING or PENDING, leave the span and wait or return `CONS32_DEVICE_BUSY`.
 2. Read FRAME_COMMIT. For each armed part whose stamp `s` has `(FRAME_COMMIT − s) mod 2^32`
    below 2^31, the frame that ran it has started: disarm its gate, clear its flip bit and clear
    its armed word. This is done for the other session's part as well as the caller's.
@@ -134,8 +134,8 @@ prepared in the session's disarmed part before the span began.
 After the span the session waits for the copy window to end, 5,120 edges.
 
 - **PENDING.** In a second span the session reads the commit state again and, if it is still
-  PENDING, writes 2 to GFX_CONTROL: ONCE with STOP clear. The next vertical blank at which the
-  frame state is IDLE starts the frame, and ONCE sets STOP again at that start.
+  PENDING, writes 2 to GFX_CONTROL. This permits dispatch on the first eligible edge.
+  ONCE sets STOP at dispatch.
 - **REFUSED.** The session disarms its own gate and reports `CONS32_DEVICE_IO`. Each part is
   kept within half of the command and cost caps, so two parts together cannot be refused for
   their size, and a refusal is a library fault.
@@ -146,19 +146,27 @@ that commit, and ONCE stops the device at the same start. The active set therefo
 restarts. A part stays armed across a later commit only until its frame has started, and step 2
 disarms it before any commit that would carry it a second time.
 
-**Merging.** A commit made before an earlier one has started discards the earlier pending set.
-Nothing is lost: the earlier part is still armed in the working set, so the new set carries both.
-This is how a lessee's scene and the owner's drawing meet in one frame.
+**Shared submissions.** The owner can arm both parts in a single commit. Separate
+commits consume separate slots in order. A second producer must wait while the CPU
+slot is frozen. At handoff the writable image inherits the submitted words.
 
-**Waiting.** Frames start and publish only at vertical blanks. The driver sleeps in the kernel's
-`WaitFrame` and reads FRAME_COMMIT and FRAME_PUBLISHED when it wakes. A fence is its commit's
-stamp. It has *started* when FRAME_COMMIT has reached it, and is *published* when FRAME_PUBLISHED
-has reached the FRAME_STARTED value the driver read on seeing the start.
-When a different set starts, the previously observed active set has already
-published. Keep its FRAME_COMMIT as the last stamp known to have retired.
-Do not infer this stamp by subtracting one from the new FRAME_COMMIT.
-Two pending parts can merge, in which case both await the same publication.
-This tracking is shared with LIBG2.
+**Waiting.** A fence is a commit stamp. Test FRAME_COMMIT for STARTED and
+PUBLISHED_COMMIT for PUBLISHED using modular comparisons. A later start can precede
+the earlier publication. Poll or yield for a producer slot. Sleep until a refresh for
+publication. A saved result, a running list and a queued list can all be outstanding.
+Record up to three stamps and their asset references per session.
+
+For a blocking STARTED wait, read `p = FRAME_PUBLISHED` first, then
+FRAME_STARTED, then poll the commit stamp. The unsigned difference
+`FRAME_STARTED - p` counts the running frame and saved result modulo 2^32
+when the publication count is stable. At two, another start needs a publication
+to free the latch. If the fence is still pending, validation has settled and
+source 10 is enabled, the driver may call [GraphicsWait(p)](kernel-v9.md#graphicswait).
+A publication racing the reads makes the kernel return immediately. Reading
+FRAME_STARTED after the fence poll could count the requested start itself.
+Check the route after waking and poll the original fence again. A wake alone
+does not establish STARTED. With room to start, or without the kernel export,
+yield and retry. Polls and interrupt-disabled callers never sleep.
 
 **Release.** GRAPHICS_RELEASE discards a commit that has not started. Its part stays armed, and
 `gfx_open` disarms the opener's own gate after its release. A session sees a release that was not

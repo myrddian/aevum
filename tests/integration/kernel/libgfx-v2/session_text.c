@@ -106,6 +106,9 @@ static int32_t steps(void)
     OK(gfx_pixel(1, 0, 2));
     CHECK(LIST[2] == 0x350000C1u && SLOT(193)[7] == 2u);
 
+    OK(gfx_fill(0, 0, 640, 480, 1));
+    OK(gfx_flush(0, &fence));
+    OK(gfx_pixel(2, 0, 3));
     OK(gfx_flush(0, &fence));
     uint32_t seq = *COMMIT_SEQ;
     CHECK(gfx_text_begin(8, 8, 2, 5, 6) == CONS32_DEVICE_PENDING);

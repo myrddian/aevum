@@ -102,7 +102,7 @@ static void deferred_until_abort(void)
     assert_deferred(state);
     assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
     assert(gfx2_reg(state, STATUS) == 0);
-    to_vblank(state);
+    cons32_devices_tick(state);
     assert_started(state);
     gfx2_free(state);
 }
@@ -110,7 +110,7 @@ static void deferred_until_abort(void)
 static void deferred_unrelated_upload(void)
 {
     uint8_t *state = pending_with_upload(0x00220000, 8);
-    to_vblank(state);
+    cons32_devices_tick(state);
     assert_started(state);
     assert(gfx2_reg(state, STATUS) == 0x01);
     gfx2_free(state);
@@ -144,7 +144,9 @@ static void push_on_vblank_edge(void)
     cons32_devices_tick(state);
     assert_deferred(state);
     assert(gfx2_reg(state, STATUS) == 0x02);
-    to_vblank(state);
+    cons32_devices_tick(state);
+    assert_deferred(state);
+    cons32_devices_tick(state);
     assert_started(state);
     assert(gfx2_le(gfx2_vram(state)) == 0x0badf00d);
     gfx2_free(state);

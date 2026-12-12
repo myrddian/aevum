@@ -62,6 +62,7 @@ typedef struct {
 typedef struct {
     const uint8_t *set; /* The list bank, then the descriptor bank. */
     uint8_t *memory;    /* The device array while a frame executes. NULL in the pre-pass. */
+    struct Gfx2Profile *profile; /* Optional observation, owned by the host for this run. */
     uint32_t front[2];  /* Raster and scene front indices at the frame's start. */
     uint32_t surface[GFX2_SURFACE_BINDINGS]; /* S0-S7: a surface slot, or 0 when unbound. */
     uint32_t uniform[GFX2_UNIFORMS];

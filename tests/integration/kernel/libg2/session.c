@@ -149,7 +149,7 @@ static int32_t close_irq_off(void)
     uint32_t control = *GFX_CONTROL;
     __builtin_ei();
     CHECK(committed == CONS32_DEVICE_OK && busy == CONS32_DEVICE_BUSY && unpublished == published);
-    CHECK(stamp == *COMMIT_SEQ && control == 2u);
+    CHECK(stamp == *COMMIT_SEQ && control == 3u);
     OK(g2_caps(&caps));
     OK(g2_close());
     CHECK(*FRAME_PUBLISHED == published + 1u);

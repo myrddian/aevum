@@ -121,6 +121,7 @@ restore_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	copy(machine.ram, data[layout.ram_start:ram_end])
 	copy(machine.rom, data[ram_end:ram_end + cpu.ROM_BYTES])
 	copy(machine.devices, devices)
+	gfx_profile_clear(machine)
 	profile_clear(machine)
 	hotspot_restart(machine)
 	return true

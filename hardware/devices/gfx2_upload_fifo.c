@@ -7,6 +7,9 @@
  */
 
 #include "gfx2_internal.h"
+#include "gfx2_profile.h"
+
+#include <stddef.h>
 
 /* The push, the architectural FIFO in Graphics V2 words 48-63 and the drain step of the upload
  * window (spec/devices/mmio-v14-upload.md). Word 41, the distance to the next drain, is the only
@@ -51,17 +54,20 @@ uint64_t gfx2_upload_push(uint8_t *state, bool write, uint32_t data, uint32_t la
 /* Writes the oldest word to VRAM at the next address of the recorded range. Fail closed: a word
  * whose address would pass VRAM is dropped. A valid machine never holds one (OPEN checks the
  * range and word 40 stays below its length). */
-static void drain_word(uint8_t *state)
+static void drain_word(uint8_t *state, void *profile)
 {
     uint64_t address = (uint64_t)gfx2_word(state, GFX2_UPLOAD_RANGE_START) +
                        4 * (uint64_t)gfx2_word(state, GFX2_UPLOAD_DRAINED);
     if (address + 4 <= reg_read(state, VRAM_BYTES)) {
+        if (profile != NULL) {
+            gfx2_profile_upload(profile, (uint32_t)address);
+        }
         le_write(state + gfx2_offset_vram(state) + address, gfx2_word(state, GFX2_UPLOAD_FIFO));
     }
 }
 
 /* Per-edge step 1. */
-void gfx2_upload_drain(uint8_t *state)
+void gfx2_upload_drain(uint8_t *state, void *profile)
 {
     uint32_t distance = gfx2_word(state, GFX2_UPLOAD_NEXT_DRAIN);
     if (distance == 0) {
@@ -72,7 +78,7 @@ void gfx2_upload_drain(uint8_t *state)
     if (distance > 1 || level == 0 || level > GFX2_UPLOAD_FIFO_WORDS) {
         return;
     }
-    drain_word(state);
+    drain_word(state, profile);
     for (uint32_t slot = 1; slot < level; slot++) {
         gfx2_word_write(state, GFX2_UPLOAD_FIFO + slot - 1,
                         gfx2_word(state, GFX2_UPLOAD_FIFO + slot));

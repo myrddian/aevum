@@ -11,6 +11,8 @@
 #include "video_internal.h"
 #include "video_list_tick.h"
 
+#include <stddef.h>
+
 _Static_assert(SOUND_RAM_OFFSET + CONS32_SOUND_RAM_BYTES == CONS32_VIDEO_OFFSET,
                "Graphics follows sample RAM");
 
@@ -151,7 +153,8 @@ static void tick_timers(uint8_t *state)
     }
 }
 
-static VideoListOwner tick_devices(uint8_t *state, bool ingress, uint32_t packed, uint32_t draw_pins)
+static VideoListOwner tick_devices(uint8_t *state, bool ingress, uint32_t packed,
+                                   uint32_t draw_pins, void *profile)
 {
     tick_timers(state);
     if (reg_read(state, DISK_WAIT) != 0) {
@@ -163,9 +166,9 @@ static VideoListOwner tick_devices(uint8_t *state, bool ingress, uint32_t packed
     sound_tick_ingress(state, packed);
     VideoListOwner published = {0};
     if (ingress) {
-        published = video_tick_lists(state, draw_pins);
+        published = video_tick_lists(state, draw_pins, profile);
     } else {
-        video_tick(state);
+        video_tick(state, profile);
     }
     irq_tick_levels(state);
     return published;
@@ -173,12 +176,18 @@ static VideoListOwner tick_devices(uint8_t *state, bool ingress, uint32_t packed
 
 void cons32_devices_tick(uint8_t *state)
 {
-    (void)tick_devices(state, false, 0, 0);
+    devices_tick_profile(state, NULL);
 }
 
-VideoListOwner devices_tick_lists(uint8_t *state, uint32_t packed, uint32_t draw_pins)
+void devices_tick_profile(uint8_t *state, void *profile)
 {
-    return tick_devices(state, true, packed, draw_pins);
+    (void)tick_devices(state, false, 0, 0, profile);
+}
+
+VideoListOwner devices_tick_lists(uint8_t *state, uint32_t packed, uint32_t draw_pins,
+                                  void *profile)
+{
+    return tick_devices(state, true, packed, draw_pins, profile);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

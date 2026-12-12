@@ -72,7 +72,7 @@ static void publish_raises(void)
     put_fill_list(state, 1);
     assert(gfx2_commit(state) == 0);
     control(state, ONCE);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    cons32_devices_tick(state);
     assert(gfx2_frame_state(state) == 1 && (pending(state) & BIT_PUBLISHED) == 0);
     before_vblank(state);
     assert(gfx2_frame_state(state) == 2 && gfx2_reg(state, FRAME_PUBLISHED) == 0);
@@ -98,12 +98,14 @@ static void publish_and_start_same_tick(void)
     put_fill_list(state, 1);
     assert(gfx2_commit(state) == 0);
     control(state, STOP_CLEAR);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    cons32_devices_tick(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 1);
     assert(gfx2_commit(state) == 0 && gfx2_commit_state(state) == 2);
     ack(state, 0x7ff);
+    uint32_t remaining = gfx2_reg(state, 0x32c);
+    gfx2_le_put(gfx2_video_word(state, 25), 16000000 - remaining * 60);
     before_vblank(state);
-    assert(gfx2_frame_state(state) == 2 && pending(state) == 0);
+    assert(gfx2_frame_state(state) == 1 && pending(state) == 0);
     cons32_devices_tick(state);
     uint32_t bits = BIT_PUBLISHED | BIT_START | BIT_VBLANK;
     assert((pending(state) & bits) == bits);
@@ -119,7 +121,7 @@ static void publish_without_flip_and_after_stop(void)
     uint8_t *state = gfx2_machine();
     assert(gfx2_commit(state) == 0);
     control(state, STOP_CLEAR);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    cons32_devices_tick(state);
     assert(gfx2_frame_state(state) == 1);
     assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == CONS32_BUS_READY);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
@@ -156,7 +158,7 @@ static void ack_same_edge(void)
     uint8_t *state = gfx2_machine();
     assert(gfx2_commit(state) == 0);
     control(state, STOP_CLEAR);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    cons32_devices_tick(state);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     assert(gfx2_reg(state, FRAME_PUBLISHED) == 1 && (pending(state) & BIT_PUBLISHED));
     before_vblank(state);

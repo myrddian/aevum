@@ -97,13 +97,18 @@ REFUSED, and the UPLOAD_STATUS state is IDLE.
 - **Ending a waiter.** A killed or trapped sleeper leaves the list before its slot is released,
   as for `WaitFrame`.
 
-**The bound.** `FRAME_COST_MAX` is 16,000,000 edges, exactly 60 vertical-blank intervals, and a
+**The simulator bound.** `FRAME_COST_MAX` is 16,000,000 edges, exactly 60 vertical-blank intervals, and a
 frame whose completion edge is a vertical-blank edge is published on it
 ([vertical-blank steps](../devices/mmio-v14.md#vertical-blank-steps)). So a frame in flight at
 the call is published by the 60th blank after the call, and a commit VALIDATING at the call
 leaves its 5,120-edge copy window within the first interval. 64 blanks therefore cover one frame
 of any cost with four to spare. They do not cover a frame that follows it: a device that keeps
 receiving commits is not quiet, which is what -6 reports.
+
+Under [completion-driven RTL](../devices/mmio-v14.md#frame-timing-profiles), the 64 blanks
+bound the call only. A single frame can still be running then. Keep the busy result.
+Ownership transfer must establish actual quiescence before reusing memory. A timeout cannot
+authorise a handoff. `GraphicsWait` still uses the publication counter and interrupt source 10.
 
 ## GraphicsWait
 
@@ -241,11 +246,12 @@ adds its W × H destination bytes to the memory term. `END` costs 1.
 
 | RASTER mode | Raster `FILL` | Scene `FILL` | Bytes | C = 64 + Σc + 4,096 + bytes / 8 | Published |
 | --- | ---: | ---: | ---: | ---: | --- |
-| 1024 × 768 | 792,609 | 311,073 | 1,093,632 | 1,244,547 | At the 5th vertical blank after its start |
-| 640 × 480 | 311,073 | 311,073 | 614,400 | 703,107 | At the 3rd vertical blank after its start |
+| 1024 × 768 | 792,609 | 311,073 | 1,093,632 | 1,244,547 | 5th or 6th blank after dispatch |
+| 640 × 480 | 311,073 | 311,073 | 614,400 | 703,107 | 3rd or 4th blank after dispatch |
 
-COMMIT_COST reads C. From a quiet device a bind frame starts at the first vertical blank after
-its 5,120-edge copy window, so it is published within C + 2 intervals of the COMMIT.
+COMMIT_COST reads C. A quiet device dispatches when the kernel clears STOP after
+validation. Publication follows at the first refresh at or after dispatch + C. The
+ordinal depends on refresh phase. Neither fill cost changes.
 
 **What it shows.** Both back pages are filled with palette entry 0 and both pairs flip, so the
 display shows entry 0 of the raster palette and, where the presentation registers place the
@@ -441,7 +447,7 @@ Stage 8 rulings are those of [the Stage 8 plan](../../docs/superpowers/plans/202
 | K2 | Replaced by kernel v9, owner 2026-12-11: `BlitWait` waits for a quiet device ([BlitWait](#blitwait)) |
 | K3 | Replaced by kernel v9, owner 2026-12-11: source 10 is enabled, ENABLE `4E7` on V2 ([interrupts](#interrupts)) |
 | K4 | Accepted 2026-12-11. [Graphics task end](#graphics-task-end) |
-| K5 | Accepted 2026-12-11. The settle waits a vertical blank at a time for a quiet device. Its primitive (`gfx_device_settle`) is bounded: at 64 blanks it logs one line, `graphics: the device has not settled in 64 frames; still waiting`, and returns. A caller that must wait on then polls quietly a vertical blank at a time, so a settle logs once in total (controller ruling, Task 10 review, 2026-12-12). After a GRAPHICS_RELEASE the device is quiet within 60 blanks, so the line marks a fault. `BlitWait` uses the same bound and returns -6 |
+| K5 | Accepted 2026-12-11. The settle waits a vertical blank at a time for a quiet device. Its primitive (`gfx_device_settle`) is bounded: at 64 blanks it logs one line, `graphics: the device has not settled in 64 frames; still waiting`, and returns. A caller that must wait on then polls quietly a vertical blank at a time, so a settle logs once in total (controller ruling, Task 10 review, 2026-12-12). After GRAPHICS_RELEASE the 60-blank guarantee applies only to simulation. On RTL this line alone cannot diagnose a fault. `BlitWait` uses the same bound and returns -6 |
 | K6 | Replaced by kernel v9, owner 2026-12-11: no RAM save ([the hold](#the-hold)) |
 | K7 | Replaced by kernel v9, owner 2026-12-11: no VRAM save and no reserve |
 | K8 | Replaced by kernel v9, owner 2026-12-11: four holds at any VRAM size |

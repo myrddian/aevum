@@ -66,6 +66,29 @@ uint32_t cons32_machine_run_watched(void *cpu, uint8_t *ram, const uint8_t *rom,
  * zero edges. The result is wide enough for any count, including across FRAME wrap. */
 uint64_t cons32_machine_vblank_clocks(const uint8_t *devices, uint32_t count);
 
+/* Optional host-owned, zero-initialized storage aligned to 8 bytes, absent from snapshots.
+ * Profiled entries accept NULL to disable capture. Read back=0 for the latest frame. */
+#define CONS32_GFX_PROFILE_HEADER 9
+#define CONS32_GFX_PROFILE_WORDS 36
+uint32_t cons32_gfx_profile_size(void);
+/* Optional native u32 TRAM trace v1. Caller retains storage until detach (NULL, 0).
+ * Word 1 counts used words including the header, or zero after overflow. */
+void cons32_gfx_profile_trace(void *profile, uint32_t *words, uint32_t capacity);
+uint32_t cons32_gfx_profile_read(const void *profile, uint32_t back, uint32_t *summary,
+                                 uint32_t *words, uint32_t capacity);
+
+uint32_t cons32_machine_step_profile(void *state, uint8_t *ram, const uint8_t *rom,
+                                     uint32_t ram_bytes, uint8_t *devices, uint32_t *bus_words,
+                                     void *profile);
+
+uint32_t cons32_machine_run_watched_profile(void *state, uint8_t *ram, const uint8_t *rom,
+                                            uint32_t ram_bytes, uint8_t *devices, uint32_t budget,
+                                            uint32_t stop_at_terminal, const uint32_t *breakpoints,
+                                            uint32_t breakpoint_count, uint32_t sample_period,
+                                            uint32_t *sample_countdown, uint32_t *samples,
+                                            uint32_t sample_capacity, uint32_t *results,
+                                            void *profile);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -89,7 +89,7 @@ regions reuse part of its range.
   with its Locked refusal, and no lock on the glyph memories.
 - **The two bank regions** are the CPU's view of the working copies described in
   [peripherals v14](../devices/mmio-v14.md#bank-rotation-and-commit). They are read and write,
-  support the four byte lanes and are never refused. During a commit's copy window an access takes
+  support the four byte lanes and refuse writes with Busy while VALIDATING or PENDING. During a commit's copy window an access takes
   **two** wait edges instead of one, as that section specifies.
 - **The upload window** accepts aligned full-word writes only. The address within the window is
   ignored: every accepted write appends one word to the upload FIFO

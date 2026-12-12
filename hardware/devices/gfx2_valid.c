@@ -10,9 +10,11 @@
 #include "video_internal.h"
 #include "video_list_storage.h"
 
+#include <string.h>
+
 /* The payload v11 rules of snapshot format v19, Restore, "A V2 file", except the cross-checks
  * with the CPU block. The model never reaches a state that breaks them, and the frame model
- * relies on them: a RUNNING frame always has edges left, and every set it starts validates. */
+ * relies on them: only a blocked frame may run out of edges, and every set it starts validates. */
 
 static bool bytes_zero(const uint8_t *bytes, uint32_t count)
 {
@@ -31,11 +33,35 @@ static bool set_cost(const uint8_t *state, enum gfx2_role role, uint32_t *cost)
     return gfx2_validate(gfx2_set_const(state, role), state, cost, &index) == GFX2_VALID;
 }
 
-/* Frame and Sets. GFX_CONTROL has only bits 1:0, the frame state is 0 to 2, and both front
- * indices and DEFERRED are 0 or 1. The active set passes the pre-pass. FRAME_REMAINING is 1 to
- * FRAME_COST while RUNNING and 0 otherwise. FRAME_STARTED − FRAME_PUBLISHED, modulo 2^32, is 0
- * while IDLE and 1 otherwise. While RUNNING or COMPLETE FRAME_COST is the active set's cost;
- * otherwise that cost or 0. */
+/* Only the six frame descriptor words may survive in the presentation latch. */
+static bool presentation_valid(const uint8_t *state, uint32_t frame)
+{
+    const uint8_t *saved = gfx2_set_const(state, GFX2_PRESENTATION);
+    uint32_t end = CONS32_V2_LIST_BYTES + GFX2_PRESENTATION_BYTES;
+    uint32_t cost;
+    if (gfx2_word(state, GFX2_SCHEDULER_VERSION) != 1 || gfx2_word(state, GFX2_READY) > 1 ||
+        gfx2_word(state, GFX2_START_PHASE) >= VIDEO_CLOCK_HZ) {
+        return false;
+    }
+    if (!gfx2_word(state, GFX2_READY)) {
+        return !gfx2_word(state, GFX2_READY_COMMIT) && !gfx2_word(state, GFX2_WAIT_PAGE) &&
+               frame != GFX2_FRAME_COMPLETE && bytes_zero(saved, CONS32_V2_SET_BYTES);
+    }
+    const uint8_t *active = gfx2_set_const(state, GFX2_ACTIVE);
+    if (frame == GFX2_FRAME_IDLE || !bytes_zero(saved, CONS32_V2_LIST_BYTES) ||
+        !bytes_zero(saved + end, CONS32_V2_SET_BYTES - end) ||
+        !set_cost(state, GFX2_PRESENTATION, &cost)) {
+        return false;
+    }
+    if (frame == GFX2_FRAME_COMPLETE) {
+        return !gfx2_word(state, GFX2_WAIT_PAGE) &&
+               gfx2_word(state, GFX2_READY_COMMIT) == gfx2_word(state, GFX2_FRAME_COMMIT) &&
+               memcmp(saved + CONS32_V2_LIST_BYTES, active + CONS32_V2_LIST_BYTES,
+                      GFX2_PRESENTATION_BYTES) == 0;
+    }
+    return gfx2_word(state, GFX2_WAIT_PAGE) == gfx2_page_wait(state, active);
+}
+
 bool gfx2_frame_valid(const uint8_t *state)
 {
     uint32_t frame = gfx2_word(state, GFX2_FRAME_STATE);
@@ -48,20 +74,26 @@ bool gfx2_frame_valid(const uint8_t *state)
     uint32_t cost = gfx2_word(state, GFX2_FRAME_COST);
     uint32_t remaining = gfx2_word(state, GFX2_FRAME_REMAINING);
     uint32_t in_flight = gfx2_word(state, GFX2_FRAME_STARTED) - gfx2_word(state, GFX2_FRAME_PUBLISHED);
+    if (!presentation_valid(state, frame) ||
+        in_flight != gfx2_word(state, GFX2_READY) + (frame == GFX2_FRAME_RUNNING)) {
+        return false;
+    }
     if (frame == GFX2_FRAME_IDLE) {
         return remaining == 0 && in_flight == 0 && (cost == 0 || cost == active_cost);
     }
-    if (in_flight != 1 || cost != active_cost) {
+    if (cost != active_cost) {
         return false;
     }
-    return frame == GFX2_FRAME_RUNNING ? remaining >= 1 && remaining <= cost : remaining == 0;
+    return frame == GFX2_FRAME_RUNNING
+               ? (remaining || gfx2_word(state, GFX2_READY)) && remaining <= cost
+               : remaining == 0;
 }
 
 /* Commit. The state is 0 to 3, the copy-window distance at most 5,120 and the release mark 0 or
  * 1. A distance or a mark needs a VALIDATING commit. VALIDATING with distance 0 is the state
  * between a COMMIT's bus transaction and the tick of its edge, which only
  * gfx2_between_edges_valid refuses. A PENDING set validates with COMMIT_COST and a zero result;
- * REFUSED holds a code of 1 to 9; NONE and REFUSED hold a zero pending set (ruling H5). */
+ * REFUSED holds a code of 1 to 9; NONE and REFUSED make the CPU slot writable. */
 bool gfx2_commit_valid(const uint8_t *state)
 {
     uint32_t commit = gfx2_word(state, GFX2_COMMIT_STATE);
@@ -75,8 +107,7 @@ bool gfx2_commit_valid(const uint8_t *state)
     }
     if (commit == GFX2_COMMIT_NONE || commit == GFX2_COMMIT_REFUSED) {
         uint32_t code = gfx2_word(state, GFX2_COMMIT_RESULT) & 0xffu;
-        return bytes_zero(gfx2_set_const(state, GFX2_PENDING), CONS32_V2_SET_BYTES) &&
-               (commit == GFX2_COMMIT_NONE || (code >= 1 && code <= 9));
+        return commit == GFX2_COMMIT_NONE || (code >= 1 && code <= 9);
     }
     if (commit == GFX2_COMMIT_PENDING) {
         uint32_t cost = 0;
@@ -111,10 +142,11 @@ static bool extension_word_kept(uint32_t word)
            word == VIDEO_DISPLAY_COPPER_ERROR;
 }
 
-/* Graphics V2 words 19, 25-31, 42-47 and 64-255 are reserved. */
+/* Graphics V2 words 19, 25-31, 42-47 and 71-255 are reserved. */
 static bool gfx2_word_reserved(uint32_t word)
 {
-    return word == 19 || (word >= 25 && word <= 31) || (word >= 42 && word <= 47) || word >= 64;
+    return word == 19 || (word >= 25 && word <= 31) || (word >= 42 && word <= 47) ||
+           word > GFX2_WAIT_PAGE;
 }
 
 static bool retired_video_zero(const uint8_t *state)

@@ -66,7 +66,7 @@ static void register_page_refusals(void)
     assert(gfx2_le(gfx2_gfx_word(state, 0)) == 2);
 
     /* Unmapped offsets of the page. */
-    const uint32_t unmapped[] = {0x338, 0x33c, 0x358, 0x35c, 0x370, 0x3fc, 0x302};
+    const uint32_t unmapped[] = {0x338, 0x358, 0x35c, 0x370, 0x3fc, 0x302};
     for (uint32_t i = 0; i < sizeof unmapped / sizeof unmapped[0]; i++) {
         assert(gfx2_read(state, PAGE + unmapped[i]) == GFX2_ERROR);
         assert(gfx2_bus(state, CONS32_BUS_READ, PAGE + unmapped[i], 0, 1,

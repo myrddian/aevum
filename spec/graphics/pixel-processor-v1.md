@@ -245,7 +245,7 @@ and the bytes of a slot are in little-endian word order.
 
 ## Fetch charges
 
-Each fetch has a fixed architectural charge in PP cycles per group. It depends on the operation
+Each fetch has a fixed simulation charge in PP cycles per group. It depends on the operation
 and its coordinate mode, and never on the data, so the C17 model needs no memory timing.
 
 | Fetch | Charge | Reasoning |
@@ -257,9 +257,9 @@ and its coordinate mode, and never on the data, so the C17 model needs no memory
 | `TEX` with `REG` | 2 | Four independent reads |
 
 **The charge r of a program** is the largest charge among its words. A group costs `N × r` PP
-cycles, which the [draw cost](command-list-v1.md#dispatch) converts to edges. The hardware may
-serve a fetch faster than its charge. It is never slower: physical bank conflicts are inside the
-charge.
+cycles, which the [draw cost](command-list-v1.md#dispatch) converts to simulated edges.
+Actual service time can be shorter or longer. Measure bank conflicts and forwarding stalls
+on RTL under the [frame timing profiles](../devices/mmio-v14.md#frame-timing-profiles).
 
 | Program | N | r | Cycles per group |
 | --- | ---: | ---: | ---: |

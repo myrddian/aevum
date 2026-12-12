@@ -54,8 +54,7 @@ Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *sta
     uint32_t enabled = gfx_irq_save();
     Cons32DeviceStatus status = part_owned(part);
 
-    if (status == CONS32_DEVICE_OK &&
-        CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
+    if (status == CONS32_DEVICE_OK && gfx2_slot_busy()) {
         status = CONS32_DEVICE_BUSY;
     }
     /* The driver's uploads have drained, so the device never defers one of its frames. */
@@ -78,6 +77,7 @@ Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *sta
         gfx2_state.settling = true;
         if (*stamp != gfx2_state.issued && GFX2_REACHED(*stamp, gfx2_state.issued)) {
             gfx2_fences_note();
+            gfx2_state.oldest = gfx2_state.prior;
             gfx2_state.prior = gfx2_state.issued;
             gfx2_state.issued = *stamp;
         }

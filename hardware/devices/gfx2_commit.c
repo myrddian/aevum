@@ -6,17 +6,6 @@
 
 #include "gfx2_internal.h"
 
-#include <string.h>
-
-/* COMMIT and the copy window (peripherals v14, Bank rotation and commit). The model copies the
- * working set to the pending set in the COMMIT's own bus transaction, so the pending set is
- * frozen there; the hardware's background refresh has no further effect in the model. */
-
-static void discard_pending(uint8_t *state)
-{
-    memset(gfx2_set(state, GFX2_PENDING), 0, CONS32_V2_SET_BYTES);
-}
-
 /* An accepted COMMIT on edge E opens the copy window, edges E + 1 to E + BANK_COPY_EDGES. Its
  * bus transaction sets the state VALIDATING with a distance of 0, which only the tick of E can
  * see: that tick sets the distance to BANK_COPY_EDGES (format v19, word 16), and each later
@@ -27,11 +16,10 @@ uint64_t gfx2_commit_write(uint8_t *state, uint32_t value)
     if (value != 1) {
         return BUS_REFUSAL(VALUE);
     }
-    if (gfx2_word(state, GFX2_COMMIT_STATE) == GFX2_COMMIT_VALIDATING) {
+    if (gfx2_slot_frozen(state)) {
         return BUS_REFUSAL(BUSY);
     }
     gfx2_word_write(state, GFX2_COMMIT_SEQ, gfx2_word(state, GFX2_COMMIT_SEQ) + 1);
-    memcpy(gfx2_set(state, GFX2_PENDING), gfx2_set(state, GFX2_WORKING), CONS32_V2_SET_BYTES);
     gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_VALIDATING);
     gfx2_word_write(state, GFX2_COPY_WINDOW, 0);
     gfx2_word_write(state, GFX2_RELEASE_IN_WINDOW, 0);
@@ -53,7 +41,6 @@ static void window_end(uint8_t *state)
     if (gfx2_word(state, GFX2_RELEASE_IN_WINDOW) != 0) {
         gfx2_word_write(state, GFX2_RELEASE_IN_WINDOW, 0);
         gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_NONE);
-        discard_pending(state);
         return;
     }
     uint32_t cost = 0;
@@ -68,7 +55,6 @@ static void window_end(uint8_t *state)
     gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_REFUSED);
     gfx2_word_write(state, GFX2_COMMIT_RESULT, code | index << 16);
     gfx2_word_write(state, GFX2_COMMIT_REFUSALS, gfx2_word(state, GFX2_COMMIT_REFUSALS) + 1);
-    discard_pending(state);
 }
 
 /* Per-edge step 3, the commit window end. */
@@ -99,7 +85,6 @@ void gfx2_commit_release(uint8_t *state)
     uint32_t commit = gfx2_word(state, GFX2_COMMIT_STATE);
     if (commit == GFX2_COMMIT_PENDING || commit == GFX2_COMMIT_REFUSED) {
         gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_NONE);
-        discard_pending(state);
     }
 }
 

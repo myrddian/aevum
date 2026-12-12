@@ -19,6 +19,8 @@ GFX_COMMIT_COST_OFFSET :: 0x318
 @(private = "file")
 GFX_FRAME_COMMIT_OFFSET :: 0x31c
 @(private = "file")
+GFX_PUBLISHED_COMMIT_OFFSET :: 0x33c
+@(private = "file")
 GFX_UPLOAD_REMAINING_OFFSET :: 0x350
 @(private = "file")
 GFX_TRAM_INPUT_SIZE_OFFSET :: 0x360
@@ -33,7 +35,7 @@ Gfx2_State :: struct {
 	scene_width, scene_height:                             int,
 	frame_cost, frame_remaining, copy_window:              u32,
 	commit_seq, commit_result, commit_cost, frame_commit:  u32,
-	frame_started, frame_published:                        u32,
+	frame_started, frame_published, published_commit:                        u32,
 	commit_refusals, upload_refusals:                      u32,
 	upload_state, upload_level, upload_remaining:          u32,
 	drain_edges:                                           u32,
@@ -62,6 +64,7 @@ inspect_gfx2 :: proc(system: ^Machine) -> (state: Gfx2_State, ok: bool) {
 		commit_result = peek(system, GFX_COMMIT_RESULT_OFFSET),
 		commit_cost = peek(system, GFX_COMMIT_COST_OFFSET),
 		frame_commit = peek(system, GFX_FRAME_COMMIT_OFFSET),
+		published_commit = peek(system, GFX_PUBLISHED_COMMIT_OFFSET),
 		frame_started = peek(system, VIDEO_GFX_STARTED_OFFSET),
 		frame_published = peek(system, VIDEO_GFX_PUBLISHED_OFFSET),
 		commit_refusals = peek(system, VIDEO_GFX_COMMIT_REFUSALS_OFFSET),

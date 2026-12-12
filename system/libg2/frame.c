@@ -9,8 +9,7 @@
 /* Frames, fences and waits (spec/abi/libg2-v1.md#frames-fences-and-waits). A fence is a commit's
  * stamp, a COMMIT_SEQ value. The library commits only through g2_commit, which finishes the
  * PENDING span before it returns, so `settling` is false here and the shared fence code never
- * writes the device. Every wait sleeps with the FRAME hint and tests the session again after it
- * (design ruling V15); none waits a copy window. */
+ * writes the device. Slot waits yield. STARTED can sleep only behind a full presentation latch. */
 
 #define FOREVER 0xffffffffu
 
@@ -31,19 +30,21 @@ static Cons32DeviceStatus poll(uint32_t fence, uint32_t event)
     return CONS32_DEVICE_PENDING;
 }
 
-/* A pending commit starts at the blank that publishes the frame before it, which takes at most
- * G2_SETTLE_FRAMES blanks for frames the library builds: the wait sleeps that many blanks at
- * most and polls once after the last. */
+/* A yield can end between blanks. Bound elapsed blanks, never the number of yields. */
 Cons32DeviceStatus g2_slot_wait(bool sleeps)
 {
     if (g2_state.probe_wait != NULL) {
         g2_state.probe_wait();
     }
     sleeps = sleeps && __builtin_rdctx(7) != 0;
-    for (uint32_t blanks = 0;; blanks++) {
+    uint32_t first = *CONS32_VIDEO_FRAME;
+    for (;;) {
         Cons32DeviceStatus status = g2_access();
         if (status == CONS32_DEVICE_OK) {
             status = poll(gfx2_state.issued, CONS32_G2_STARTED);
+            if (status == CONS32_DEVICE_OK && gfx2_slot_busy()) {
+                status = CONS32_DEVICE_PENDING;
+            }
         }
         if (status != CONS32_DEVICE_PENDING) {
             return status;
@@ -51,10 +52,10 @@ Cons32DeviceStatus g2_slot_wait(bool sleeps)
         if (!sleeps) {
             return CONS32_DEVICE_BUSY;
         }
-        if (blanks == G2_SETTLE_FRAMES) {
+        if (*CONS32_VIDEO_FRAME - first >= G2_SETTLE_FRAMES) {
             return CONS32_DEVICE_CONFLICT;
         }
-        gfx_wait(CONS32_GFX_WAIT_FRAME);
+        gfx_wait(CONS32_GFX_WAIT_NONE);
     }
 }
 
@@ -77,10 +78,11 @@ Cons32DeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeou
     }
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
     bool publication = timeout_ms == FOREVER && event == CONS32_G2_PUBLISHED;
+    bool starting = event == CONS32_G2_STARTED && timeout_ms != 0;
     for (;;) {
-        /* If a new frame starts during the poll, GraphicsWait must still
-         * compare against the count from before that publication. */
-        uint32_t published = publication ? *CONS32_GFX2_FRAME_PUBLISHED : 0;
+        /* Both waits compare against the publication count from before the fence poll. */
+        uint32_t published = publication || starting ? *CONS32_GFX2_FRAME_PUBLISHED : 0;
+        bool blocked = starting && gfx2_start_blocked(published);
         status = poll(fence, event);
         if (status != CONS32_DEVICE_PENDING || timeout_ms == 0) {
             return status;
@@ -91,10 +93,12 @@ Cons32DeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeou
         if (timeout_ms != FOREVER && GFX2_REACHED(*CONS32_VIDEO_FRAME, deadline)) {
             return status;
         }
-        if (publication) {
+        if (blocked) {
+            g2_state.graphics_wait(published);
+        } else if (publication) {
             g2_wait_publication(published);
         } else {
-            gfx_wait(CONS32_GFX_WAIT_FRAME);
+            gfx_wait(starting ? CONS32_GFX_WAIT_NONE : CONS32_GFX_WAIT_FRAME);
         }
         status = g2_access();
         if (status != CONS32_DEVICE_OK) {

@@ -41,6 +41,78 @@ a machine configuration selects exactly one graphics device:
 - **Detection.** Bit 3 of [SYSTEM_FEATURES](mmio-v12-system.md) is 1 on a V2 machine and 0 on a V1 machine (*ruling R10*). libgfx reads it when a session opens and binds its V1 or V2 driver.
 - **At the cut-over** the V1 selection is removed, and this document's contract becomes the only one.
 
+## Frame timing profiles
+
+[ADR 0038 §12](../../docs/adr/0038-graphics-v2-contract.md) distinguishes the implemented
+C17 simulator from the completion-driven RTL design. For the RTL design, the following
+rows override the cost fields and timing clauses below. The separate
+[dispatch amendment](#dispatch-and-presentation) replaces the three-copy bank rotation
+and VBlank start gate. Register access and upload safety checks still apply.
+
+| Observation | Simulator | RTL |
+| --- | --- | --- |
+| COMMIT_COST, FRAME_COST, FRAME_REMAINING | Read the values defined below | Always read zero, including while RUNNING. Writes still receive Direction |
+| Validation | Includes the [cost cap](../graphics/command-list-v1.md#validation) | No cost test. Keep all other checks and report the first applicable failure |
+| Start | Latch C and initialise countdown | Enter RUNNING and issue work without a countdown |
+| Completion, step 2 | At start + C or on release of the occupied presentation latch, whichever is later | First tick observing successful completion of the entire list, including outstanding writes |
+| Publication | First eligible VBlank at or after completion | Same ordering, including completion on that tick |
+
+On RTL, END stops issue. COMPLETE requires the PP and blitter to finish and the memory
+interface to guarantee visibility of all frame writes to subsequent readers. An accepted
+write still buffered without that guarantee keeps the frame RUNNING. A fault cannot
+qualify a frame for publication. Never stop the guest clock to meet a predicted frame edge.
+
+Reuse GFX_STATUS bits 1:0 and the existing interrupts. COMPLETE (2) records rendering
+completion. Publication increments FRAME_PUBLISHED and raises source 10. Dispatch raises
+source 9 independently. A poller can miss COMPLETE entirely. Wait for
+publication using the fence and counter. No new interrupt or SIGNAL command is required.
+Software that needs predictions must establish support before interpreting cost values.
+The capability encoding is pending. No reserved bits are allocated by this draft.
+Actual hardware timing is collected through the [host debug path](../../docs/fpga-and-verification.md#graphics-v2-frame-timing).
+
+## Dispatch and presentation
+
+[ADR 0038 §13](../../docs/adr/0038-graphics-v2-contract.md) applies to both timing profiles.
+The simulator models one renderer, a producer slot and a completed presentation latch.
+
+**Two list slots.** A and B each hold commands and descriptors. At most one executes.
+The producer can fill the other slot while that list runs. For example, with A executing:
+
+| Input | A after the event | B after the event | Display effect |
+| --- | --- | --- | --- |
+| CPU fills B | Executing | Writable | None |
+| CPU commits B | Executing | Frozen for validation | None |
+| B validates successfully | Executing | Queued | None |
+| A completes successfully | Free for CPU writes | Selected for execution | A's completed result is eligible for presentation |
+| CPU fills A again | Writable | Executing | None |
+
+A VBlank inserted anywhere in this sequence leaves slot ownership unchanged. There is
+no additional pending bank. With no writable slot, the producer waits or takes the
+existing nonblocking busy path. Do not discard a queued list to accept a newer one.
+Refusal returns the rejected slot to the producer without changing the running list.
+
+**List flip.** After successful drain, capture the completed presentation information
+and release the consumed slot. Select the queued successor on that edge if ready.
+If the renderer becomes idle, check again when validation finishes, a blocking upload
+drains or STOP clears. Explicit commits never wait for a blank to become eligible.
+Expose slot availability
+as persistent state so that a producer cannot miss a transient completion. Preserve
+FRAME_COMMIT, FRAME_STARTED and IRQ 9 for actual starts. IRQ 10 is a publication event
+and cannot serve as the producer's slot-free condition.
+
+**Display flip.** Independently, at each VBlank, consume an eligible finished result
+once, or retain the current display if none is ready. Use the saved submission identity,
+resolved pages, display state and flip mask, even if the CPU has rewritten the slot.
+Preserve publication accounting and IRQ 10, including no-flip publications. IRQ 6 marks
+every blank. A completion on the blank is eligible that tick. Apply the bus transaction
+first as in the baseline. Starting another list must never erase a ready result.
+
+**Resource ownership.** Protect scanned and completed pages from premature writes and
+uploads. A selected list may encounter backpressure on such a write. Releasing a page
+can unblock a memory request without performing a list flip. STOP inhibits further
+issue. A release must keep old writes and presentations from reaching a new owner's
+display. Track published identity independently of the current executing slot.
+
 ## Machine parameters
 
 Four read-only registers report the sizes of the graphics memories, as `RAM_SIZE` reports RAM
@@ -76,9 +148,10 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | `320` | FRAME_STARTED | R | 0 | Frames started since reset, modulo 2^32 |
 | `324` | FRAME_PUBLISHED | R | 0 | Frames published since reset, modulo 2^32 |
 | `328` | FRAME_COST | R | 0 | Cost C of the frame in flight, or of the last one started |
-| `32C` | FRAME_REMAINING | R | 0 | Edges until the frame in flight completes, or 0 |
+| `32C` | FRAME_REMAINING | R | 0 | Simulated work remaining. Zero while awaiting the presentation latch or when idle |
 | `330` | COMMIT_REFUSALS | R | 0 | Commits refused by validation, modulo 2^32 |
 | `334` | UPLOAD_REFUSALS | R | 0 | Upload opens refused, modulo 2^32 |
+| `33C` | PUBLISHED_COMMIT | R | 0 | Commit stamp of the last published result, including no-flip results |
 | `340–354` | Upload registers | — | — | See the [upload window](mmio-v14-upload.md#registers) |
 | `360` | TRAM_INPUT_SIZE | R | board | See [Machine parameters](#machine-parameters) |
 | `364` | TRAM_MAP_SIZE | R | board | |
@@ -93,7 +166,7 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | --- | --- |
 | 1:0 | Frame state: 0 IDLE, 1 RUNNING, 2 COMPLETE |
 | 5:4 | Commit state: 0 NONE, 1 VALIDATING, 2 PENDING, 3 REFUSED |
-| 8 | DEFERRED: the last vertical blank that could have started a frame did not, because of an unfinished upload |
+| 8 | DEFERRED: the last eligible dispatch was blocked by an unfinished upload |
 | 12 | Raster front index, 0 or 1 |
 | 13 | Scene front index, 0 or 1 |
 | Others | Reserved, read zero |
@@ -111,141 +184,83 @@ profile observes ERROR on each.
 | A write to a read-only register, or a read of COMMIT | Direction |
 | GFX_CONTROL write with any of bits 31:2 set | Value |
 | COMMIT write of a value other than 1 | Value |
-| COMMIT write while the commit state is VALIDATING | Busy |
+| COMMIT or working-bank write while VALIDATING or PENDING | Busy |
 
 A refused access changes nothing. Upload refusals are in the
 [upload document](mmio-v14-upload.md#refusals).
 
 ## Bank rotation and commit
 
-The command-list bank (1,024 words) and the descriptor bank (256 slots of 16 words) exist in three
-copies each. A *set* is one list bank with one descriptor bank.
+The CPU sees one 4,096-byte list and one 16,384-byte descriptor bank at
+`F0260000–F0264FFF`. The other slot holds the last dispatched set. Both reset to zero,
+a valid END list. The commit state is the durable producer condition. NONE and REFUSED
+allow edits. VALIDATING and PENDING freeze the producer slot. Reads still return its
+bytes. A frozen write or another COMMIT receives Busy and changes no byte or stamp.
 
-| Copy | Who uses it | Mutability |
-| --- | --- | --- |
-| Working | The CPU, through `F0260000–F0264FFF` | Read and write at any time |
-| Pending | Nobody. It waits for a vertical blank | Frozen from its COMMIT |
-| Active | The command processor | Frozen while it is active |
-
-The copies rotate by pointer. The CPU can never reach the pending or active copy, so a half-edited
-list is never latched.
-
-**COMMIT.** An accepted write of 1 to COMMIT on edge E, in the bus transaction of E:
-
-1. increments COMMIT_SEQ;
-2. discards any earlier pending set that has not been activated;
-3. makes the working set's contents, as they are after every bus write before E, the new pending
-   set;
-4. sets the commit state to VALIDATING and opens the *copy window*, edges E + 1 to
-   E + `BANK_COPY_EDGES` inclusive.
-
-The working copy's contents do not change. The CPU goes on editing the same data, so edits are
-incremental.
-
-**The copy window** (*ruling R3*). `BANK_COPY_EDGES` is 5,120: one word of the 20,480-byte set per
-edge. During the window the hardware refreshes its new working storage from the pending set and
-runs the validation pre-pass. Three things are guest-visible:
-
-- **The fixed wait.** An access to either working bank whose first presented edge lies in the
-  window takes two wait edges instead of one: four edges from issue to ready, the ROM's timing.
-  The decision is made on that first presented edge and does not change if the window ends during
-  the access. The access reads or writes the working copy normally and is never refused.
-- **COMMIT is refused** with Busy.
-- **An upload OPEN is refused** with result 2 ([upload](mmio-v14-upload.md#open)).
-
-**The end of the window.** In the tick of edge E + `BANK_COPY_EDGES`, before any vertical-blank
-step of that tick, validation publishes its result:
-
-- **Valid.** The commit state becomes PENDING, COMMIT_RESULT becomes 0 and COMMIT_COST becomes the
-  frame cost C. Validation and C are pure functions of the pending set and the
-  [machine parameters](#machine-parameters), as the
-  [command-list ISA](../graphics/command-list-v1.md#validation) defines.
-- **Refused.** The commit state becomes REFUSED, COMMIT_RESULT takes the code and the word index
-  of the offending command, and COMMIT_REFUSALS increments. The pending set is discarded. The
-  active set and COMMIT_COST are unchanged, so the last valid list keeps running.
-
-A commit therefore *takes effect* at the end of its window (*ruling R4*). A vertical blank inside
-the window does not activate it. A vertical blank on edge E + `BANK_COPY_EDGES` can.
-
-**Activation.** A starting vertical blank with the commit state PENDING makes the pending set
-active, sets FRAME_COMMIT to that commit's COMMIT_SEQ value and returns the commit state to NONE.
-The previous active set is discarded. With any other commit state the active set is unchanged.
-
-At reset all three copies of both banks are zero. A zero list bank is a valid list: its first word
-is `END`.
+1. An accepted COMMIT on edge E increments COMMIT_SEQ and freezes both banks together.
+2. The simulator keeps `BANK_COPY_EDGES = 5,120` as a validation window from E + 1 through
+   E + 5,120. A working-bank access first presented inside it takes two wait edges,
+   otherwise one. OPEN keeps its existing validation refusal. This timing does not
+   prescribe a physical bank copier for RTL.
+3. At the end of the window, validate the frozen list. Success sets PENDING, clears
+   COMMIT_RESULT and records COMMIT_COST in simulation. Failure sets REFUSED, writes
+   `code | (index << 16)` to COMMIT_RESULT, increments COMMIT_REFUSALS and preserves
+   the previous cost. The rejected bytes are writable for repair. A release during the
+   window discards the commit at window end without a validation result.
+4. At dispatch the CPU gets a writable slot containing the just-submitted bytes. This
+   preserves incremental descriptor edits, gate records and LIBG2 shadows. The simulator
+   stores slots by role and copies the image at handoff. RTL can forward unchanged words
+   or synchronise the released storage. Preserve the observable bytes and the handoff
+   edge without inferring a 20 KiB combinational copy.
 
 ## Frame model
 
-A frame is one execution of the active list. The model executes it atomically at its start. The
-hardware executes it progressively. The results agree because the active set is frozen, every
-memory the list touches is closed to uploads, and no CPU address reaches VRAM or TRAM.
-
 ### Per-edge steps
 
-The tick of every advancing edge E runs these steps in order, after the existing timer, disk and
-sound ticks.
+The bus transaction precedes the tick. Only steps 4, 5 and 7 require a vertical blank.
 
-1. **Upload drain.** A word whose drain edge is E is written to VRAM
-   ([upload](mmio-v14-upload.md#drain)).
-2. **Completion.** If the frame state is RUNNING and E is the frame's completion edge
-   `e_vb + C`, the state becomes COMPLETE and FRAME_REMAINING becomes 0. Otherwise a RUNNING frame
-   has `FRAME_REMAINING = e_vb + C − E`.
-3. **Commit window end**, as above.
+1. Drain the upload FIFO if due.
+2. Advance the renderer. In simulation the countdown reaches zero at dispatch + C.
+   If the presentation latch is free, save descriptor 0 words 0–5 and FRAME_COMMIT,
+   then mark COMPLETE. If occupied, hold RUNNING at zero until the result can drain.
+3. Advance validation, including any result due on this edge.
+4. On a blank latch the armed sequencer stage and ordinary display state. Latch the
+   Display Copper selection when presenting a result or when the renderer is idle.
+5. On a blank consume at most one saved result. Latch valid page pairs and scene size,
+   toggling only selected front indices. Update PUBLISHED_COMMIT, increment
+   FRAME_PUBLISHED and raise IRQ 10. A successor already running keeps its state.
+   Otherwise return to IDLE. A held successor can now drain into the empty latch.
+6. If STOP is clear and the renderer is free, select a PENDING list on **any edge**.
+   With no queued successor, implicit persistent replay is eligible only at a blank
+   with the renderer IDLE. An unfinished conflicting upload sets DEFERRED and leaves
+   ownership unchanged. Otherwise clear DEFERRED, activate the selected list, set
+   FRAME_COMMIT to its stamp, release the producer slot and enter RUNNING. Increment
+   FRAME_STARTED, raise IRQ 9 and set STOP if ONCE is set. A replay retains its stamp.
+7. On a blank count one refresh in FRAME and raise IRQ 6 even if no picture changed.
 
 ### Vertical-blank steps
 
-When E is a vertical-blank edge, the tick continues with these steps. The vertical-blank schedule
-is that of [v4](mmio-v4.md): 60 per 16,000,000 edges.
+Refresh stays at 60 Hz on the 16 MHz guest clock. At a blank with no result, keep
+the current picture. A no-flip submission still earns one publication. This ordered
+one-result latch has no pixel storage. It prevents both overwriting an earlier result
+and publishing two frames on one blank.
 
-4. **Display latch.** The presentation registers, both palettes, the glyph registers, the region
-   table and an armed sequencer stage are latched as in v12. The Display Copper bank selection is
-   latched here too, **unless the frame state is RUNNING** (*ruling R5*).
-5. **Publication.** If the frame state is COMPLETE:
-   - for each display pair whose flip bit is set in the active frame descriptor, the front index
-     toggles;
-   - the display bindings are latched from the active frame descriptor
-     ([display targets](../graphics/command-list-v1.md#frame-descriptor-and-display-targets));
-   - FRAME_PUBLISHED increments, the frame state becomes IDLE and interrupt source 10 is raised.
-6. **Start.** If the frame state is IDLE and STOP is clear:
-   - let S be the pending set if the commit state is PENDING, otherwise the active set;
-   - if S references a VRAM page of an unfinished upload, DEFERRED is set and nothing else happens
-     in this step ([visibility](mmio-v14-upload.md#visibility));
-   - otherwise DEFERRED clears, a pending S is activated, the frame starts with `e_vb = E`, the
-     frame state becomes RUNNING, FRAME_COST and FRAME_REMAINING become C, FRAME_STARTED increments
-     and interrupt source 9 is raised. If ONCE is set, STOP is then set.
-7. **FRAME and interrupt source 6** update as in v4.
-
-**Consequences.**
-
-- One vertical blank can publish frame n and start frame n + 1. A vertical blank that falls while
-  a frame is RUNNING publishes nothing and starts nothing, and only FRAME advances.
-- No vertical blank is a completion deadline. A frame whose cost is 2.5 intervals starts at
-  vertical blank 0, completes during interval 2, and is published at vertical blank 3, which also
-  starts the next frame.
-- A frame whose completion edge is a vertical-blank edge is published on that edge, because step 2
-  precedes step 5.
-- Without a new commit the same active list runs again. Every frame start, repeated or new, raises
-  source 9 (*ruling R6*). Software compares FRAME_COMMIT with the COMMIT_SEQ it recorded to learn
-  that its commit was latched.
-- Partial frames are never visible. A list draws to the back page of a display pair, and only
-  publication exchanges the pages.
+The simulator normally applies memory effects atomically at dispatch. If a previous
+flip is waiting, a successor naming the same display pair or a VRAM extent on either
+of its 64 KiB page ranges defers its effect walk until step 5 releases the old front.
+Resolve display roles against the new fronts then. The countdown runs from dispatch,
+so the delay overlaps simulated work. This is an optimistic bound on real memory
+service. The FPGA must stall an unsafe write and wait for actual drain. Unrelated
+work can run while a picture waits. Software must respect the display reservation
+when assigning raw VRAM addresses.
 
 ### Same-edge rules
 
-The bus transaction of an edge precedes its tick.
-
-| On vertical-blank edge E, the bus transaction of E… | Effect on the tick of E |
-| --- | --- |
-| clears STOP | A frame can start on E |
-| sets STOP | No frame starts on E. A COMPLETE frame is still published on E, and interrupt source 10 still rises |
-| sets or clears ONCE | The start of E uses the new value |
-| writes COMMIT | Nothing: the copy window has just opened, so this commit cannot be activated on E |
-| writes a working bank | Nothing: neither the pending nor the active set changes |
-| writes a Display Copper select | The selection latched in step 4 of E is the new one |
-| pushes the last word of an upload | The upload is unfinished on E, since that word drains later |
-
-A commit whose window ends on vertical-blank edge E is activated on E, because step 3 precedes
-step 6. An upload whose last word drains on E is finished on E, because step 1 precedes step 6.
+A completion on the blank can publish on that edge. A validation ending on the same
+edge can dispatch there. An accepted COMMIT begins validation and cannot dispatch yet.
+A write of STOP inhibits dispatch immediately. GRAPHICS_RELEASE discards queued work
+and stops new issue. Neither cancels accepted render work or a saved presentation.
+A frozen write still sees Busy on the edge that releases its slot.
 
 ### Stopping
 
@@ -276,12 +291,9 @@ to 8 keep their rules. Source 7, BLIT, never rises in v14. Guest headers name th
 - **Order in a tick.** On a vertical-blank edge E that publishes frame n and starts frame
   n + 1, PENDING gains bit 10 in step 5, bit 9 in step 6 and bit 6 in step 7, all in the tick
   of E. An interrupt handler that runs after E sees all three.
-- **Meaning for software.** At a publication the pending commit, if any, starts in the same
-  tick, unless STOP is set or an unfinished upload defers it. So after source 10 the pending
-  slot is free and the device accepts the next commit. A commit still in its copy window on
-  the publishing edge is not pending yet: it is not started on that edge, and the slot is
-  not free until it has started. With ONCE the device is then stopped
-  and holds no upload lock unless that start happened.
+- **Meaning for software.** IRQ 9 reports dispatch. Check the commit state for a writable
+  slot even if a start was missed. IRQ 10 reports publication. Test PUBLISHED_COMMIT for
+  a particular fence. FRAME_STARTED may be two ahead of FRAME_PUBLISHED.
 - **Sticky, like every source.** PENDING bit 10 stays set until a 1 is written to ACK bit 10.
   It latches whether or not ENABLE bit 10 is set.
 - **Same-edge rule.** The bus transaction of E precedes the tick of E. An ACK of bit 10
@@ -332,16 +344,16 @@ version. WAIT mode 3, Blitter idle, is always true.
 
 ## Determinism
 
-Every guest-visible event in this document is a pure function of guest state, the committed sets
-and the edge count. The physical state of VRAM traffic never appears in a register. Stall counts,
-memory latency and scanout underflow exist on the host debug path only. When physical work is not
-finished at its architectural edge, the
-[guest clock-enable stall](../graphics/command-list-v1.md#the-guest-clock-enable-stall) holds the
-guest clock until it is.
+Simulation is deterministic for the selected configuration, initial state and inputs.
+RTL memory service can change the completion edge and consequently which vertical blank
+publishes the frame. Given that completion edge the same tick ordering applies. Stall counts,
+memory latency and scanout underflow exist on the host debug path only. The
+[guest clock-enable stall](../graphics/command-list-v1.md#the-guest-clock-enable-stall)
+continues to cover the upload guarantees.
 
 ## Reset and device state
 
-Reset sets GFX_CONTROL to 1, clears every counter and status field, zeroes the three copies of
+Reset sets GFX_CONTROL to 1, clears every counter and status field, zeroes both slots of
 both banks, empties the upload FIFO and zeroes VRAM and TRAM. Both front indices become 0. The
 display bindings become raster pages at VRAM `00000000` and `000C0000` and scene pages at
 `00180000` and `001CB000`, with scene size 640 × 480. A reset machine shows a black raster until
@@ -356,8 +368,8 @@ Snapshot contents are left to snapshot format v19.
 | R1 | Each TRAM region and VRAM is a power of two in size, with the stated upper limits. `VRAM_SIZE` is reported beside the three TRAM sizes, with a minimum of 16 MiB |
 | R2 | The registers sit at `F005C300–F005C3FF` with the offsets in the table |
 | R3 | `BANK_COPY_EDGES` is 5,120. The modelled wait is one extra wait edge on working-bank accesses during the window, which equals ROM timing and keeps the bus service proof. COMMIT and OPEN are refused during the window |
-| R4 | Validation runs at COMMIT, inside the copy window, and not at the starting vertical blank. A refused commit is never activated and the previous list keeps running. A commit takes effect when its window ends |
-| R5 | While a frame is RUNNING, the Display Copper selection is not latched, so the list that goes live is the one selected when the frame is published. Every other display latch stays on every vertical blank |
+| R4 | A frozen set becomes eligible at validation end. A queued set cannot be replaced |
+| R5 | Latch Display Copper on presentation or an idle blank, including presentation during a later render |
 | R6 | The start interrupt is source 9 and rises at every frame start, including a restart of the same list |
 | R7 | GFX_CONTROL has a ONCE bit beside STOP |
 | R8 | The V1 scene, Blitter, queue and buffered-raster registers are retired from the V2 guest map. Until the cut-over, the V1 device remains available as the other machine selection, behind libgfx's V1 driver, and serves as the differential oracle |

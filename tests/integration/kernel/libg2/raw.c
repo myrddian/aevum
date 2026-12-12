@@ -258,6 +258,11 @@ static int32_t raw_irq_off(void)
     __builtin_ei();
     CHECK(window == CONS32_DEVICE_BUSY && *COMMIT_SEQ == sequence && other == 7u);
 
+    /* Release the deliberately stopped list for dispatch before editing again. */
+    while (COMMIT_STATE() == VALIDATING) {
+        TaskYield();
+    }
+    *GFX_CONTROL = 2u;
     OK(probe_raw_list(big, 2u));
     OK(g2_raw_commit(0, &fence));
     OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));

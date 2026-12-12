@@ -144,6 +144,10 @@ foreign cons32 {
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, budget, stop_at_terminal: u32,
 		clocks, retired: ^u32,
 	) -> Event ---
+	cons32_machine_step_profile :: proc "c" (
+		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, bus: ^Machine_Bus_Report,
+		profile: rawptr,
+	) -> Event ---
 	cons32_machine_step :: proc "c" (
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, bus: ^Machine_Bus_Report,
 	) -> Event ---
@@ -153,6 +157,12 @@ foreign cons32 {
 	cons32_machine_seq_overlap :: proc "c" (state: rawptr, address, bytes: u32) -> u32 ---
 	cons32_machine_state_valid :: proc "c" (state: rawptr, devices: ^u8, ram_bytes: u32) -> u32 ---
 	cons32_machine_seq_reset :: proc "c" (state: rawptr, devices: ^u8) ---
+	cons32_machine_run_watched_profile :: proc "c" (
+		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, budget, stop_at_terminal: u32,
+		breakpoints: ^u32, breakpoint_count, sample_period: u32, sample_countdown, samples: ^u32,
+		sample_capacity: u32, results: ^[WATCH_RESULT_WORDS]u32,
+		profile: rawptr,
+	) -> Event ---
 	cons32_machine_run_watched :: proc "c" (
 		state: rawptr, ram, rom: ^u8, ram_bytes: u32, devices: ^u8, budget, stop_at_terminal: u32,
 		breakpoints: ^u32, breakpoint_count, sample_period: u32, sample_countdown, samples: ^u32,

@@ -14,9 +14,9 @@ constant marked *provisional* waits for the board measurements that ADR 0038 req
 
 The command processor (CP) walks a bounded list once per frame. It never touches pixels. It binds
 state, dispatches rectangles to the [pixel processors](pixel-processor-v1.md) and transfers to the
-Blitter, and it fixes the frame's cost. It is not a second CPU: every list terminates, and its
-cost is known before it runs. [Peripherals v14](../devices/mmio-v14.md) defines the banks' three
-copies, COMMIT and the frame state machine.
+Blitter. The simulator predicts the cost of this bounded work before execution. RTL observes
+completion as defined by the [frame timing profiles](../devices/mmio-v14.md#frame-timing-profiles).
+[Peripherals v14](../devices/mmio-v14.md) defines the two slots, COMMIT and the frame state machine.
 
 ## Banks and words
 
@@ -259,7 +259,7 @@ Termination is guaranteed by construction, and the cap makes the pre-pass itself
 - **Bands** do not nest, and `BANDS` needs empty loop and call stacks.
 - **The command cap.** At most `COMMAND_CAP` = 4,096 commands are decoded per frame. Every decoded
   command counts, including skipped ones and every replay of a loop or band body.
-- **The cost cap.** C may not exceed `FRAME_COST_MAX` = 16,000,000 edges, one second
+- **The simulator cost cap.** C may not exceed `FRAME_COST_MAX` = 16,000,000 edges, one second
   (*ruling C4*).
 
 A list that breaks a bound is refused whole. It is never run in part.
@@ -289,8 +289,8 @@ For each band b from 0 to `ceil(height / h) − 1`, covering target rows `[b × 
 
 ## Validation
 
-Validation is the pre-pass. It executes the list's control flow against the pending set, checks
-every command as it would run, and sums the cost. It runs in the
+Validation is the pre-pass. It executes the list's control flow against the pending set and checks
+every command as it would run. The simulator also sums the cost. Validation runs in the
 [copy window](../devices/mmio-v14.md#bank-rotation-and-commit) of the COMMIT. Its outcome is a
 pure function of the pending set and the machine parameters. It never depends on a front index,
 on an upload or on VRAM contents.
@@ -308,8 +308,13 @@ word index of the command.
 | 5 | DESCRIPTOR | A slot of the wrong class, a surface without VALID, or an invalid frame, surface, transfer or program word |
 | 6 | BOUNDS | An extent outside its space or page, intersecting pages, or a band that does not fit |
 | 7 | TRANSFER | A space the command does not allow, a front role as destination, or intersecting intervals with unequal strides |
-| 8 | COST | C above `FRAME_COST_MAX` |
+| 8 | COST | Simulator only, C above `FRAME_COST_MAX` |
 | 9 | STATE | A draw outside a band, without a program, or with an unbound reference |
+
+The RTL profile omits only the cost check. Continue validating after the point at which
+the simulator would have refused for cost. For example, a later malformed opcode must
+still be refused at its own index. A list refused solely for simulated cost can run on RTL.
+Portable lists must respect the simulator's cap to be accepted on both.
 
 The frame descriptor is checked first and reports index 0. Then every surface descriptor in slots
 1–31 with VALID set is checked in slot order, whether or not the list names it, and a failure
@@ -337,6 +342,10 @@ Overlap changes only how early the physical work finishes. It never changes the 
 
 ## Frame cost
 
+All per-command charges, the cost cap, the timeline and the completion equation below
+describe the simulator. RTL needs no arithmetic to reproduce C. The bounds on commands,
+descriptors, addressing and memory effects apply in both profiles.
+
 The cost of a frame is additive (*ruling C6*):
 
 ```text
@@ -362,8 +371,8 @@ pool needs to move `bytes` when it guarantees a sustained rate `R_MIN` after at 
 stalls in total. Charging a worst-case latency to each burst instead would make every frame look
 many frames long. The V1 Blitter formula inside each transfer's `c` is charged as well.
 
-**Timing.** A frame that starts in the tick of vertical-blank edge `e_vb` completes in the tick of
-edge `e_vb + C`. C is at least 4,161, so a frame never completes on its own start edge.
+**Timing.** A submission dispatched on edge E exhausts its simulated work on E + C.
+C is at least 4,161. Final drain can wait for a free presentation latch.
 
 For example, one plain 640 × 480 background drawn by a two-word program in ten bands of 48 rows
 costs 3,940 edges per band for the draw (4 + 48 × 2 + 2 × 1 × 160 × 48 / 4) and 416 for the store,
@@ -374,27 +383,25 @@ through the [frame timeline](../abi/c-odin-v22.md#inspection) of ABI v22: `FRAME
 then each decoded command's `c` back to back in decode order, then the memory term as `L_FRAME`
 followed by `ceil(bytes / R_MIN)`, the last span ending at C exactly. That order presents the
 additive bound above and claims nothing about how hardware overlaps the work (*ruling C6* gives no
-credit for overlap either). The frame still executes atomically at its start edge, no guest can
-observe the timeline, and a later model may place work differently within the same C.
+credit for overlap either). The effect walk is atomic at dispatch or after release of a protected
+page. The timeline describes the work charge and excludes this wait.
 
 ## Publication
 
-A frame is published by the first vertical blank whose tick runs at or after its completion edge,
-as the [vertical-blank steps](../devices/mmio-v14.md#vertical-blank-steps) state. That vertical
-blank also starts the next frame. A frame is never published in part, and no vertical blank is a
-deadline: a frame that costs more than one interval simply publishes later, on a vertical blank
-that C fixes exactly.
+[Dispatch and presentation](../devices/mmio-v14.md#dispatch-and-presentation) are
+independent. A queued list starts on successful completion of its predecessor if
+eligible. The first eligible blank publishes a saved result. RTL uses observed drain.
 
 ## The guest clock-enable stall
 
-The architecture fixes when work is complete. The hardware must have finished by then, and the
-VRAM pool cannot be proven to. The stall is the designed mechanism that closes the gap, and it is
-defined behaviour, not a fault.
+Under [ADR 0038 §12](../../docs/adr/0038-graphics-v2-contract.md), RTL has no predicted
+frame deadline. A slow frame keeps running while the guest advances. The upload window
+retains its own timing guarantees.
 
-- **The rule.** If physical work is not finished at its architectural edge, the guest clock
-  enable is held low until it is. The whole guest machine is one clock-enable domain.
-- **The stall points** are a frame's completion edge, a push the physical upload buffer cannot
-  take, and an upload's drain-completion edge.
+- **The rule.** If an upload cannot meet its required edge, the guest clock
+  enable is held low until the physical transfer can proceed or has drained, respectively. The whole guest machine is one clock-enable domain.
+- **The stall points** are a push the physical upload buffer cannot take and an upload's
+  drain-completion edge.
 - **While stalled** no advancing edge occurs. The CPU, every device, the frame accumulator, the
   sound sample counter, the sequencer and REFRESH_AGE all hold. The scanout keeps showing the
   front pages, and the memory is refreshed physically.
@@ -413,7 +420,7 @@ The provisional constants are to be chosen so that stalls are rare on a qualifie
 | C1 | The encodings, opcode numbers and descriptor layouts in this document. The descriptor bank has fixed slot classes: 0 frame, 1–31 surfaces, 32–255 free. Programs and remap tables live in descriptor slots so that COMMIT covers them |
 | C2 | Displayed memory is modelled as two display pairs, raster and scene, with a front index each. Lists reach them through display roles, and a flip bit per pair selects what publication exchanges |
 | C3 | CP state does not carry from one frame to the next |
-| C4 | The limits: forward-only jumps and calls, call depth 4, loop depth 2 and count 255, 4,096 commands, and a cost cap of 16,000,000 edges |
+| C4 | Forward-only jumps and calls, call depth 4, loop depth 2 and count 255, 4,096 commands. Simulation also caps cost at 16,000,000 edges |
 | C5 | Band buffers are not cleared between bands, and a band is stored implicitly at `ENDB` |
 | C6 | The cost model is additive and gives no credit for overlapped execution. Its constants are provisional |
 | C7 | `ROWTAB` overrides uniforms per row. It replaces both the V1 scene Copper and a per-row fetch |

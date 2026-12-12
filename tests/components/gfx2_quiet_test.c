@@ -101,7 +101,8 @@ static void advance_equals_ticks(void)
         assert(memcmp(state, ticked, GFX2_MIN_BYTES) == 0);
         assert(cons32_devices_valid(state) == 1);
     }
-    assert(gfx2_frame_state(state) == 2);
+    assert(gfx2_frame_state(state) == 1 && word(state, GFX2_FRAME_STARTED) == 2);
+    assert(word(state, GFX2_READY) && word(state, GFX2_FRAME_PUBLISHED) == 0);
     free(ticked);
     gfx2_free(state);
 }

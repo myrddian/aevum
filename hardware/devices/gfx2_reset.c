@@ -28,6 +28,7 @@ void gfx2_reset(uint8_t *state)
     cons32_video_glyph_reset(state);
     video_region_reset(state);
 
+    gfx2_word_write(state, GFX2_SCHEDULER_VERSION, 1);
     gfx2_word_write(state, GFX2_CONTROL, GFX2_CONTROL_STOP);
     for (uint32_t page = 0; page < 4; page++) {
         gfx2_word_write(state, GFX2_RASTER_PAGE0 + page, reset_bindings[page]);

@@ -152,6 +152,13 @@ static Cons32DeviceStatus batch_take(bool sleeps)
     GfxBox box;
     Cons32DeviceStatus status =
         gfx2_wait(gfx2_state.issued, CONS32_GFX_FRAME_STARTED, sleeps ? NO_LIMIT : 0);
+    /* A lessee may own the producer slot even after our own stamp started. */
+    while (status == CONS32_DEVICE_OK && gfx2_slot_busy()) {
+        if (!sleeps) {
+            return CONS32_DEVICE_BUSY;
+        }
+        gfx_wait(CONS32_GFX_WAIT_NONE);
+    }
     if (!gfx2_route_current()) {
         return CONS32_DEVICE_CONFLICT;
     }
@@ -216,6 +223,15 @@ Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, ui
 {
     bool raster = (flip & 1u) != 0;
 
+    if (gfx2_slot_busy()) {
+        Cons32DeviceStatus settled = gfx2_commit_settle();
+        if (settled == CONS32_DEVICE_PENDING || gfx2_slot_busy()) {
+            return CONS32_DEVICE_BUSY;
+        }
+        if (settled != CONS32_DEVICE_OK) {
+            return settled;
+        }
+    }
     CONS32_GFX2_LIST[GFX2_OWNER_FIRST + batch.count] = GFX2_JUMP(GFX2_SCENE_GATE);
     Cons32DeviceStatus status = step ? gfx2_commit_start(part, flip, stamp)
                                      : gfx2_commit(part, flip, stamp);
