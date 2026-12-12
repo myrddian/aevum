@@ -18,7 +18,7 @@ desktop_shared_tool :: proc(name: string) -> bool {
 	}
 	switch name {
 	case "console_read", "console_type", "cpu_inspect", "video_inspect", "sequencer_state", "glyph_read",
-	     "gfx_timeline", "gfx_timeline_detail",
+	     "gfx_timeline", "gfx_timeline_detail", "gfx_profile",
 	     "task_list", "symbol_lookup", "crash_report", "breakpoint_set", "breakpoint_clear", "memory_read", "stack_read",
 	     "profile_start", "profile_read", "profile_stop":
 		return true
@@ -30,7 +30,7 @@ list_desktop_tools :: proc(call: Reply, shared: []Tool, empty: Schema, cursor: s
 	tools: [TOOL_COUNT + 4]Tool
 	count := 0
 	for tool in shared {
-		if desktop_shared_tool(tool.name) && !gfx_timeline_tool(tool.name) {
+		if desktop_shared_tool(tool.name) && !gfx_timeline_tool(tool.name) && tool.name != "gfx_profile" {
 			tools[count] = tool
 			count += 1
 		}
@@ -44,7 +44,7 @@ list_desktop_tools :: proc(call: Reply, shared: []Tool, empty: Schema, cursor: s
 	count += copy(tools[count:], controls[:])
 	// Listed last so the first page stays within the 8 KiB reply the workspace test bounds.
 	for tool in shared {
-		if gfx_timeline_tool(tool.name) {
+		if gfx_timeline_tool(tool.name) || tool.name == "gfx_profile" {
 			tools[count] = tool
 			count += 1
 		}
@@ -76,6 +76,8 @@ call_desktop_tool :: proc(
 		return call_gfx_timeline(system, call, name, arguments)
 	}
 	switch name {
+	case "gfx_profile":
+		return call_gfx_profile(system, call, arguments)
 	case "machine_status", "machine_pause", "machine_resume", "step_native":
 		return desktop_control(view, call, name, arguments)
 	case "console_type":

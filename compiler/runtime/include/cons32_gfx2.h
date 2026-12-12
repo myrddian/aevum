@@ -19,6 +19,7 @@
 #define CONS32_GFX2_COMMIT_SEQ ((const __device uint32_t *)0xF005C310)
 #define CONS32_GFX2_COMMIT_RESULT ((const __device uint32_t *)0xF005C314)
 #define CONS32_GFX2_COMMIT_COST ((const __device uint32_t *)0xF005C318)
+#define CONS32_GFX2_PUBLISHED_COMMIT ((const __device uint32_t *)0xF005C33C)
 #define CONS32_GFX2_FRAME_COMMIT ((const __device uint32_t *)0xF005C31C)
 #define CONS32_GFX2_FRAME_STARTED ((const __device uint32_t *)0xF005C320)
 #define CONS32_GFX2_FRAME_PUBLISHED ((const __device uint32_t *)0xF005C324)

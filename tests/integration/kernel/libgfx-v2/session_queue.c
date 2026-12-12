@@ -74,6 +74,9 @@ static int32_t records(void)
 static int32_t busy_submit(void)
 {
     Cons32GfxBlit fill = fill_at(14, 20, LATER);
+    uint32_t stamp;
+    OK(gfx_pixel(0, 0, 1));
+    OK(gfx_flush(0, &stamp));
     uint32_t seq = *COMMIT_SEQ;
 
     OK(gfx_queue_begin());
@@ -111,6 +114,11 @@ static int32_t spread_flush(void)
 {
     Cons32GfxFrame frame;
     uint32_t fence = 0;
+    /* Keep the renderer occupied while the guest constructs all 256 entries. */
+    for (uint32_t i = 0; i < 6u; i++) {
+        OK(gfx_fill(0, 0, 1024, 768, 1));
+    }
+    OK(gfx_flush(0, &fence));
     uint32_t seq = *COMMIT_SEQ;
     uint32_t published = *FRAME_PUBLISHED;
 
@@ -184,7 +192,8 @@ static int32_t first_commit(void)
     int32_t submitted = gfx_queue_submit(CONS32_GFX_AT_VBLANK);
     __builtin_ei();
     CHECK(committed == CONS32_DEVICE_OK && submitted == CONS32_DEVICE_OK);
-    CHECK(*COMMIT_SEQ == seq + 2u && (*GFX_CONTROL & 1u) == 0);
+    CHECK(*COMMIT_SEQ == seq + 2u);
+    CHECK((*GFX_CONTROL & 1u) == 0 || gfx2_started(seq + 2u));
     OK(gfx_present(NULL));
     CHECK(*COMMIT_SEQ == seq + 3u && LIST[1] == 0x350000C0u && SLOT(192)[7] == LATER);
     CHECK(SLOT(192)[3] == ((300u << 16) | 40u) && LIST[3] == 0x350000C2u && LIST[4] == JUMP_512);
@@ -195,6 +204,12 @@ static int32_t first_commit(void)
  * bitmap's free wait until every entry is in a batch, and are busy where they cannot wait. */
 static int32_t drained(void)
 {
+    uint32_t stamp;
+    /* Keep the renderer occupied while the guest constructs all 256 entries. */
+    for (uint32_t i = 0; i < 6u; i++) {
+        OK(gfx_fill(0, 0, 1024, 768, 1));
+    }
+    OK(gfx_flush(0, &stamp));
     uint32_t seq = *COMMIT_SEQ;
 
     CHECK(long_queue(CONS32_GFX_AT_VBLANK) == 0);

@@ -79,7 +79,7 @@ batch_segment :: proc(
 	limit: u32,
 	stop_at_terminal, breakpoints: bool,
 ) -> (u32, u32, cpu.Event, bool) {
-	if breakpoints || machine.samples.active {
+	if breakpoints || machine.samples.active || machine.gfx_profile != nil {
 		return watched_edges(machine, limit, stop_at_terminal, breakpoints)
 	}
 	clocks, retired: u32
@@ -94,9 +94,9 @@ batch_segment :: proc(
 @(private)
 clock_edge :: proc(machine: ^Machine, trace_bus: Bus_Trace) -> cpu.Event {
 	bus: cpu.Machine_Bus_Report
-	event := cpu.cons32_machine_step(
+	event := cpu.cons32_machine_step_profile(
 		machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
-		&bus if trace_bus != nil else nil,
+		&bus if trace_bus != nil else nil, machine.gfx_profile,
 	)
 	if event == .Idle {
 		return event

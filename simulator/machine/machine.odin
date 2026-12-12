@@ -33,6 +33,7 @@ Machine :: struct {
 	samples: Sample_Profile,
 	// Optional CLI hotspot sampler, owned by this host and excluded from snapshots.
 	hotspot: ^Hotspot_Profile,
+	gfx_profile: rawptr,
 	// The native decoder version for the debugger. Both native and raw control loads use v6.
 	version:     int,
 	// The kernel object's symbols loaded with --symbols (kernel_object.odin), empty without one.
@@ -191,6 +192,7 @@ destroy :: proc(machine: ^Machine) {
 	if machine.hotspot != nil {
 		mem.free(machine.hotspot, machine.allocator)
 	}
+	gfx_profile_stop(machine)
 	mem.free(machine.cpu_state, machine.allocator)
 	machine^ = {}
 }
@@ -221,6 +223,7 @@ load_program :: proc(machine: ^Machine, program: ^microcode.Program) -> bool {
 		return false
 	}
 	cpu.cons32_machine_seq_reset(machine.cpu_state, &machine.devices[0])
+	gfx_profile_clear(machine)
 	profile_clear(machine)
 	hotspot_restart(machine)
 	machine.version = native.VERSION_V6

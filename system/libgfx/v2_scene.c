@@ -83,6 +83,10 @@ static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
     status = batch_ready();
     if (status == CONS32_DEVICE_OK) {
         uint32_t enabled = gfx_irq_save();
+        if (gfx2_slot_busy()) {
+            gfx_irq_restore(enabled);
+            return CONS32_DEVICE_BUSY;
+        }
         gfx2_gate_disarm(GFX2_PART_SCENE);
         gfx_irq_restore(enabled);
     }

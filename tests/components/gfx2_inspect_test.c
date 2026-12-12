@@ -67,8 +67,8 @@ static void read_spaces(void)
     assert_read(state, 10, 0, zero, 4096);
     assert_read(state, 11, 0, zero, 4096);
     assert(gfx2_commit(state) == 0 && gfx2_commit_state(state) == 2);
-    assert_read(state, 10, 0, state + SETS_OFFSET + CONS32_V2_SET_BYTES, 4096);
-    assert_read(state, 11, 0, state + SETS_OFFSET + CONS32_V2_SET_BYTES + 4096, 16384);
+    assert_read(state, 10, 0, state + SETS_OFFSET, 4096);
+    assert_read(state, 11, 0, state + SETS_OFFSET + 4096, 16384);
     assert(cons32_gfx_read(state, 10, 12, word, 4) == 4 && gfx2_le(word) == 0xa1b2c3d4);
     assert_read(state, 12, 0, zero, 4096);
     gfx2_free(state);

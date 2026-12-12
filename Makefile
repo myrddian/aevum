@@ -2188,10 +2188,13 @@ $(DUEL_DISKS): build/system.img build/cons32-disk
 demo-duel-v2: build/bench-soccer-v2.img build/cons32-desktop build/kernel.c32n
 	build/cons32-desktop $(GFX_ORACLE) --disk $< --disk-volatile build/kernel.c32n
 
-bench-duel-v2: $(DUEL_DISKS) build/cons32-emulatorbench build/kernel.c32n build/bench-panel.img
+# Same 120-refresh sample, split CPU bus use and wait calls by V2 state (no host timing).
+.PHONY: bench-duel-waits-v2
+bench-duel-waits-v2 bench-duel-v2: $(DUEL_DISKS) build/cons32-emulatorbench build/kernel.c32n build/bench-panel.img
 	@for disk in $(DUEL_DISKS); do \
 	    echo "$$disk"; \
-	    CONS32_EMULATOR_GRAPHICS=v2 build/cons32-emulatorbench build/kernel.c32n \
+	    CONS32_DUEL_WAITS=$(if $(filter bench-duel-waits-v2,$@),1,0) CONS32_EMULATOR_GRAPHICS=v2 \
+	        build/cons32-emulatorbench build/kernel.c32n \
 	        "$$disk" build/bench-panel.img || exit 1; \
 	done
 
@@ -2261,6 +2264,25 @@ bench-lend-v2: workload = lend
 $(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img \
                    build/libgfx.o build/libg2.o build/libc.o build/cons32cc build/cons32-ld
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh $(workload)
+
+# bench-pp-v2 captures PP, TRAM and band work plus independent-DRAW scheduling estimates.
+# Keeps per-frame JSON lines and identity checkpoint maps under build/pp-v2. Measurement only.
+# bench-tram-v2 replays the same workloads with demand caches and advisory prefetch.
+# Ordered traces and per-frame results go to build/tram-v2. Neither bench runs in test.
+.PHONY: bench-pp-v2 bench-tram-v2
+bench-pp-v2 bench-tram-v2: build/cons32-monitor build/cons32-gfxdiff build/kernel.c32n build/cons32-disk \
+             build/system.img build/system-v2.img build/gfxid/scene build/gfxid/scene_small \
+             build/libg2.o build/libc.o build/cons32cc build/cons32-ld build/flux-v2.img \
+             build/flux-tunnel.img build/bench-soccer-v2.img
+bench-pp-v2:
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/pp-v2.sh
+
+build/cons32-trambench: $(wildcard tools/trambench/*.odin) | build
+	$(ODIN) build tools/trambench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@
+
+bench-tram-v2: build/cons32-trambench
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/pp-v2.sh --tram
+	python3 -B tests/benchmarks/tram-v2.py build/tram-v2
 
 # Flux: boot the native affine demo on either device, or the V2 polar tunnel.
 # build/flux.img keeps the shell for interactive runs and bench-flux. compare-flux

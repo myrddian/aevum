@@ -176,9 +176,11 @@ static void replay_frame_states(bool pending)
     replay_frame_fork(&bench);
     replay_steps(&bench, gfx2_edges_to_vblank(bench.devices) - 1);
     assert(gfx2_edges_to_vblank(bench.devices) == 1);
-    assert(replay_word(&bench, GFX2_FRAME_STATE) == GFX2_FRAME_COMPLETE);
-    uint32_t commit = pending ? GFX2_COMMIT_PENDING : GFX2_COMMIT_NONE;
-    assert(replay_word(&bench, GFX2_COMMIT_STATE) == commit);
+    assert(replay_word(&bench, GFX2_READY) == 1);
+    assert(replay_word(&bench, GFX2_FRAME_STATE) ==
+           (pending ? GFX2_FRAME_RUNNING : GFX2_FRAME_COMPLETE));
+    assert(replay_word(&bench, GFX2_FRAME_STARTED) == (pending ? 2u : 1u));
+    assert(replay_word(&bench, GFX2_COMMIT_STATE) == GFX2_COMMIT_NONE);
     assert((reg_read(bench.devices, IRQ_PENDING) & PUBLISHED_BIT) == 0);
     replay_frame_fork(&bench);
     replay_steps(&bench, 1);
@@ -189,8 +191,8 @@ static void replay_frame_states(bool pending)
 }
 
 /* An upload OPEN, opened before the COMMIT, into a page the pending set references defers its
- * start. The fork aborts the upload on the same edge in every machine, and the next vertical
- * blank starts the frame. */
+ * start. The fork aborts the upload on the same edge in every machine, and the tick of the
+ * abort can dispatch the frame. */
 static void replay_deferred(void)
 {
     Bench bench;

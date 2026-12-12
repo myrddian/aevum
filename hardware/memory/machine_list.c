@@ -175,13 +175,14 @@ static uint64_t port_device_cycle(Cpu *cpu, uint8_t *devices, uint32_t ram_bytes
                                list);
 }
 
-static void tick_and_events(Cpu *cpu, uint8_t *devices, const ListDeviceView *at_arm, uint32_t armed,
-                             uint32_t prior_owner)
+static void tick_and_events(Cpu *cpu, uint8_t *devices, const ListDeviceView *at_arm,
+                            uint32_t armed, uint32_t prior_owner, void *profile)
 {
     list_sample_commit(&cpu->list, devices, cpu->exec.clocks);
     uint32_t packed = list_pcm_mix(&cpu->list, devices, prior_owner);
     list_video_before_tick(&cpu->list, devices);
-    VideoListOwner published = devices_tick_lists(devices, packed, list_video_draw_pins(&cpu->list));
+    VideoListOwner published =
+        devices_tick_lists(devices, packed, list_video_draw_pins(&cpu->list), profile);
     list_disk_tick(&cpu->list, devices);
     list_video_after_tick(&cpu->list, devices, published);
     ListDeviceView after_tick = machine_list_device_view(cpu, devices, at_arm->ram_bytes);
@@ -209,7 +210,7 @@ static void discard_stale_request(Cpu *cpu)
 }
 
 uint32_t machine_list_edge(Cpu *cpu, uint8_t *ram, const uint8_t *rom, uint32_t ram_bytes,
-                           uint8_t *devices, uint64_t *reply)
+                           uint8_t *devices, uint64_t *reply, void *profile)
 {
     cpu->list.graphics_v2 = graphics_is_v2(devices);
     MachinePort port = machine_port(cpu);
@@ -225,7 +226,7 @@ uint32_t machine_list_edge(Cpu *cpu, uint8_t *ram, const uint8_t *rom, uint32_t 
     uint32_t event = list_bus_edge(cpu, *reply, ram_bytes, presented, &armed, devices, &pcm);
     at_arm.fifo_words = sound_pcm_occupancy(devices);
     at_arm.pcm_bound = cpu->list.stream_channel != 0;
-    tick_and_events(cpu, devices, &at_arm, armed, pcm.owner);
+    tick_and_events(cpu, devices, &at_arm, armed, pcm.owner, profile);
     discard_stale_request(cpu);
     if (!list_bus_occupied(cpu)) {
         bus_idle_count(cpu, presented);

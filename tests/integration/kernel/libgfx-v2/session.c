@@ -135,8 +135,10 @@ static int32_t step_forms(void)
     CHECK(gfx_fill(0, 0, 4, 4, 3) == CONS32_DEVICE_BUSY);
     CHECK(finish(&fence) == CONS32_DEVICE_OK && fence == 1u);
 
+    /* Force a real queue behind a long no-flip frame. */
+    OK(gfx_fill(0, 0, 640, 480, 4));
+    OK(gfx_flush(0, &first));
     OK(gfx_fill(0, 0, 8, 8, 4));
-    WaitFrame();
     OK(gfx_flush(0, &first));
     uint32_t seq = *COMMIT_SEQ;
     __builtin_di();
@@ -145,7 +147,9 @@ static int32_t step_forms(void)
     int32_t others = busy_calls();
     __builtin_ei();
     CHECK(fill == CONS32_DEVICE_BUSY && flush == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq);
-    CHECK(others == 0);
+    if (others != 0) {
+        return others;
+    }
     CHECK(gfx_fill_begin(16, 0, 8, 8, 6) == CONS32_DEVICE_PENDING);
     CHECK(gfx_fill(0, 0, 1, 1, 1) == CONS32_DEVICE_BUSY);
     CHECK(finish(NULL) == CONS32_DEVICE_OK && gfx2_started(first));

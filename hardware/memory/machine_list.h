@@ -31,7 +31,7 @@ void machine_list_idle_cooldown(Cpu *cpu);
 
 /* The caller samples IRQ before invoking this, on an advancing machine edge. */
 uint32_t machine_list_edge(Cpu *cpu, uint8_t *ram, const uint8_t *rom, uint32_t ram_bytes,
-                           uint8_t *devices, uint64_t *reply);
+                           uint8_t *devices, uint64_t *reply, void *profile);
 
 #endif
 

@@ -40,20 +40,21 @@ int32_t session_line(void)
     uint32_t seq = *COMMIT_SEQ;
     CHECK(diagonal(COLOR) == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
     CHECK(SLOT(69)[7] != COLOR && SLOT(192)[7] != COLOR);
-    /* The step form with interrupts off is busy too, and admits no operation (ruling G14). */
+    /* The next pass settles validation and can use the slot as soon as it dispatches. */
     Cons32GfxProgress next;
     __builtin_di();
     int32_t begun = gfx_line_begin(FAR_LOW, FAR_LOW, NEAR, NEAR, COLOR);
     __builtin_ei();
-    CHECK(begun == CONS32_DEVICE_BUSY && gfx_progress(&next) == CONS32_DEVICE_INVALID);
-    CHECK(SLOT(192)[7] != COLOR && *COMMIT_SEQ == seq + 1u);
+    CHECK(begun == CONS32_DEVICE_OK && gfx_progress(&next) == CONS32_DEVICE_INVALID);
+    CHECK(SLOT(192)[7] == COLOR && SLOT(148)[7] == COLOR && *COMMIT_SEQ == seq + 1u);
+    OK(gfx_flush(0, &seq));
     CHECK(gfx_line_begin(FAR_LOW, FAR_LOW, NEAR, NEAR, COLOR) == CONS32_DEVICE_PENDING);
     OK(gfx_cancel());
 
     /* With room for every run the same call draws: one FILL a pixel from (300, 300) to
      * (479, 479), in one batch and with no commit. */
     OK(gfx_pixel(310, 300, 2)); /* inside the clip: it waits for the frame and opens a batch */
-    CHECK(diagonal(COLOR) == CONS32_DEVICE_OK && *COMMIT_SEQ == seq + 1u);
+    CHECK(diagonal(COLOR) == CONS32_DEVICE_OK && *COMMIT_SEQ == seq);
     CHECK(LIST[2] == 0x350000C1u && SLOT(193)[3] == ((300u << 16) | 300u));
     CHECK(SLOT(193)[6] == 0x00010001u && SLOT(193)[7] == COLOR && SLOT(193)[8] == 0);
     CHECK(LIST[181] == 0x35000095u && SLOT(149)[3] == ((479u << 16) | 479u));

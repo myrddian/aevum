@@ -29,20 +29,19 @@ static void first_frame(void)
     uint8_t *state = gfx2_machine();
     assert(gfx2_commit(state) == 0);
     assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state) - 1);
     assert(gfx2_frame_state(state) == 0 && gfx2_reg(state, FRAME_STARTED) == 0);
     assert((irq_pending(state) & FRAME_START_BIT) == 0);
 
-    /* The first vertical blank activates the pending set and starts a frame. */
+    /* Dispatch on the first enabled edge without a blank. */
     cons32_devices_tick(state);
     assert(gfx2_frame_state(state) == 1 && gfx2_commit_state(state) == 0);
     assert(gfx2_reg(state, FRAME_STARTED) == 1 && gfx2_reg(state, 0x31c) == 1);
     assert(gfx2_reg(state, 0x328) == ZERO_COST && gfx2_reg(state, 0x32c) == ZERO_COST);
     assert(irq_pending(state) & FRAME_START_BIT);
-    assert(irq_pending(state) & (UINT32_C(1) << 6));
+    assert(!(irq_pending(state) & (UINT32_C(1) << 6)));
     assert(cons32_devices_valid(state) == 1);
 
-    /* It completes on e_vb + C. */
+    /* It completes on dispatch + C. */
     gfx2_ticks(state, ZERO_COST - 1);
     assert(gfx2_frame_state(state) == 1 && gfx2_reg(state, 0x32c) == 1);
     cons32_devices_tick(state);
@@ -60,6 +59,30 @@ static void first_frame(void)
     assert(irq_pending(state) & FRAME_START_BIT);
     assert(irq_pending(state) & PUBLISHED_BIT);
     assert((irq_pending(state) & (UINT32_C(1) << 7)) == 0);
+    gfx2_free(state);
+}
+
+/* The guest can infer a full presentation latch from the two counters even
+ * when STARTED has wrapped and PUBLISHED has not. */
+static void counter_wrap(void)
+{
+    uint8_t *state = gfx2_machine();
+    gfx2_le_put(gfx2_gfx_word(state, 10), UINT32_MAX);
+    gfx2_le_put(gfx2_gfx_word(state, 11), UINT32_MAX);
+    for (uint32_t i = 0; i < 2; i++) {
+        assert(gfx2_commit(state) == 0);
+        gfx2_run_frame(state);
+        gfx2_ticks(state, ZERO_COST);
+    }
+    assert(gfx2_reg(state, FRAME_STARTED) == 1 && gfx2_reg(state, FRAME_PUBLISHED) == UINT32_MAX);
+    assert(cons32_devices_valid(state) == 1);
+    assert(gfx2_commit(state) == 0);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == CONS32_BUS_READY);
+    gfx2_ticks(state, gfx2_edges_to_vblank(state) - 1);
+    assert(gfx2_commit_state(state) == 2 && gfx2_reg(state, FRAME_STARTED) == 1);
+    cons32_devices_tick(state);
+    assert(gfx2_reg(state, FRAME_STARTED) == 2 && gfx2_reg(state, FRAME_PUBLISHED) == 0);
+    assert(cons32_devices_valid(state) == 1);
     gfx2_free(state);
 }
 
@@ -81,7 +104,7 @@ static void flip_publication(void)
     }
     assert(gfx2_commit(state) == 0);
     assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == CONS32_BUS_READY);
-    to_vblank(state);
+    cons32_devices_tick(state);
     assert(gfx2_frame_state(state) == 1);
     gfx2_ticks(state, ZERO_COST);
     assert(gfx2_frame_state(state) == 2);
@@ -133,7 +156,8 @@ static void completion_on_vblank(void)
     uint8_t *state = gfx2_machine();
     assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
     to_vblank(state);
-    gfx2_ticks(state, gfx2_edges_to_vblank(state) - 10);
+    gfx2_ticks(state, ZERO_COST - 10);
+    gfx2_le_put(gfx2_video_word(state, 25), 16000000 - 10 * 60);
 
     /* A RUNNING frame whose completion edge is the next vertical-blank edge, as a snapshot holds. */
     gfx2_le_put(gfx2_gfx_word(state, 1), 1);
@@ -233,9 +257,7 @@ static void quiet_skip(void)
     assert(gfx2_commit_state(state) == 1 && gfx2_le(gfx2_gfx_word(state, 16)) == 1);
     assert(device_quiet_edges(state) == 0);
     quiet_run(state, 1);
-    assert(gfx2_commit_state(state) == 2);
-
-    quiet_run(state, gfx2_edges_to_vblank(state));
+    assert(gfx2_commit_state(state) == 0);
     assert(gfx2_frame_state(state) == 1);
     quiet_run(state, ZERO_COST - 1);
     assert(gfx2_frame_state(state) == 1 && gfx2_reg(state, 0x32c) == 1);
@@ -274,6 +296,7 @@ static void peek(void)
 void test_gfx2_frame(void)
 {
     first_frame();
+    counter_wrap();
     flip_publication();
     commit_on_vblank();
     completion_on_vblank();

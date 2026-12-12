@@ -48,6 +48,13 @@ enum gfx2_word {
     GFX2_UPLOAD_DRAINED,
     GFX2_UPLOAD_NEXT_DRAIN,
     GFX2_UPLOAD_FIFO = 48,
+    GFX2_SCHEDULER_VERSION = 64,
+    GFX2_READY,
+    GFX2_READY_COMMIT,
+    GFX2_PUBLISHED_COMMIT,
+    GFX2_START_BLANK,
+    GFX2_START_PHASE,
+    GFX2_WAIT_PAGE,
 };
 
 enum gfx2_upload_state { GFX2_UPLOAD_IDLE, GFX2_UPLOAD_OPEN, GFX2_UPLOAD_DRAINING };
@@ -105,9 +112,10 @@ enum gfx2_code {
 #define GFX2_PAGE_BASE UINT32_C(0x300)
 #define GFX2_PAGE_END UINT32_C(0x400)
 
-/* The bank sets are stored by role (format v19 ruling S8): working, pending, active. Each set is
- * its 4,096-byte list bank followed by its 16,384-byte descriptor bank. */
-enum gfx2_role { GFX2_WORKING, GFX2_PENDING, GFX2_ACTIVE };
+/* The CPU slot freezes in place. Keep the v19 offsets of both list memories. The old
+ * pending region contains just the saved frame descriptor at its usual offset. */
+enum gfx2_role { GFX2_WORKING, GFX2_PRESENTATION, GFX2_ACTIVE, GFX2_PENDING };
+#define GFX2_PRESENTATION_BYTES 24u
 
 /* The space codes of cons32_gfx_read (ABI v22, Inspection). Codes 0-4 are the surface space
  * codes; each bank set has its list bank at an even code and its descriptor bank after it. The
@@ -138,13 +146,23 @@ static inline void gfx2_word_write(uint8_t *state, uint32_t word, uint32_t value
 
 static inline uint8_t *gfx2_set(uint8_t *state, enum gfx2_role role)
 {
-    return state + CONS32_V2_BANK_SETS_OFFSET + CONS32_V2_SET_BYTES * (uint32_t)role;
+    return state + CONS32_V2_BANK_SETS_OFFSET +
+           CONS32_V2_SET_BYTES * (role == GFX2_PENDING ? GFX2_WORKING : role);
 }
 
 static inline const uint8_t *gfx2_set_const(const uint8_t *state, enum gfx2_role role)
 {
-    return state + CONS32_V2_BANK_SETS_OFFSET + CONS32_V2_SET_BYTES * (uint32_t)role;
+    return state + CONS32_V2_BANK_SETS_OFFSET +
+           CONS32_V2_SET_BYTES * (role == GFX2_PENDING ? GFX2_WORKING : role);
 }
+
+static inline bool gfx2_slot_frozen(const uint8_t *state)
+{
+    uint32_t commit = gfx2_word(state, GFX2_COMMIT_STATE);
+    return commit == GFX2_COMMIT_VALIDATING || commit == GFX2_COMMIT_PENDING;
+}
+
+bool gfx2_page_wait(const uint8_t *state, const uint8_t *set);
 
 /* A SCENE_SIZE word: width 1-640 in bits 9:0, height 1-480 in bits 24:16, other bits zero. */
 static inline bool gfx2_scene_size_valid(uint32_t size)
@@ -206,7 +224,7 @@ bool gfx2_upload_valid(const uint8_t *state);
  * read of the upload window F0270000-F027FFFF; gfx2_upload_drain is per-edge step 1. */
 uint64_t gfx2_upload_push(uint8_t *state, bool write, uint32_t data, uint32_t lanes,
                           uint32_t waited);
-void gfx2_upload_drain(uint8_t *state);
+void gfx2_upload_drain(uint8_t *state, void *profile);
 
 /* COMMIT, the copy window and its result (gfx2_commit.c). */
 uint64_t gfx2_commit_write(uint8_t *state, uint32_t value);
@@ -216,10 +234,9 @@ void gfx2_commit_release(uint8_t *state);
 
 /* The validation pre-pass (gfx2_validate.c). Returns the code; on a refusal *index is the word
  * index of the offending command, and when valid *cost is the frame cost C. Pure in the set and
- * the machine parameters. gfx2_execute runs a frame of a set with its effects and returns its
- * C, or 0, changing nothing, when the set does not validate. */
+ * the machine parameters. gfx2_execute applies the validated active list once. */
 uint32_t gfx2_validate(const uint8_t *set, const uint8_t *state, uint32_t *cost, uint32_t *index);
-uint32_t gfx2_execute(uint8_t *state, const uint8_t *set);
+void gfx2_execute(uint8_t *state, void *profile);
 
 /* The graphics block-RAM window of bus memory v9 (gfx2_window.c). */
 uint64_t gfx2_window_access(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
@@ -244,7 +261,7 @@ bool gfx2_set_touches(const uint8_t *state, const uint8_t *set, uint32_t first, 
 bool gfx2_live_touches(const uint8_t *state, uint32_t first, uint32_t bytes);
 
 /* The video tick of a V2 machine (gfx2_frame.c). */
-VideoListOwner gfx2_tick(uint8_t *state, bool list_enabled);
+VideoListOwner gfx2_tick(uint8_t *state, bool list_enabled, void *profile);
 
 /* The scheduled events of the quiet-edge skip (gfx2_quiet.c). gfx2_next_event is the smallest
  * nonzero distance of the upload drain, the copy window and the RUNNING frame, or 0 when none

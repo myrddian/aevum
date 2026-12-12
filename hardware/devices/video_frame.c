@@ -114,10 +114,11 @@ static void vertical_blank(uint8_t *state, bool list_enabled, uint32_t draw_pins
     irq_raise(state, IRQ_VBLANK);
 }
 
-static VideoListOwner tick_video(uint8_t *state, bool list_enabled, uint32_t draw_pins)
+static VideoListOwner tick_video(uint8_t *state, bool list_enabled, uint32_t draw_pins,
+                                 void *profile)
 {
     if (graphics_is_v2(state)) {
-        return gfx2_tick(state, list_enabled);
+        return gfx2_tick(state, list_enabled, profile);
     }
     uint32_t accumulator = video_read(state, VIDEO_ACCUMULATOR) + VIDEO_REFRESH_HZ;
 
@@ -138,14 +139,14 @@ static VideoListOwner tick_video(uint8_t *state, bool list_enabled, uint32_t dra
     return published;
 }
 
-void video_tick(uint8_t *state)
+void video_tick(uint8_t *state, void *profile)
 {
-    (void)tick_video(state, false, 0);
+    (void)tick_video(state, false, 0, profile);
 }
 
-VideoListOwner video_tick_lists(uint8_t *state, uint32_t draw_pins)
+VideoListOwner video_tick_lists(uint8_t *state, uint32_t draw_pins, void *profile)
 {
-    return tick_video(state, true, draw_pins);
+    return tick_video(state, true, draw_pins, profile);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -92,6 +92,8 @@ bool gfx2_upload_valid(const uint8_t *state)
         return level == 0;
     }
     return unfinished_valid(state, level) &&
+           (!gfx2_word(state, GFX2_READY) ||
+            !gfx2_upload_blocks(state, gfx2_set_const(state, GFX2_PRESENTATION))) &&
            (gfx2_word(state, GFX2_FRAME_STATE) == GFX2_FRAME_IDLE ||
             !gfx2_upload_blocks(state, gfx2_set_const(state, GFX2_ACTIVE)));
 }

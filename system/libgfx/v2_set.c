@@ -114,9 +114,7 @@ void gfx2_set_init(void)
     gfx2_state.started = gfx2_state.base;
     gfx2_state.published = gfx2_state.base;
     gfx2_state.commit_seq = gfx2_state.base;
-    gfx2_state.seen_commit = *CONS32_GFX2_FRAME_COMMIT;
-    gfx2_state.retired_commit = gfx2_state.seen_commit;
-    gfx2_state.seen_frame = *CONS32_GFX2_FRAME_STARTED;
+    gfx2_state.oldest = gfx2_state.base;
     gfx2_state.scene_size = GFX2_SCENE_SIZE_RESET;
     gfx_irq_restore(enabled);
 }

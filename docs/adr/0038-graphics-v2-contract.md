@@ -35,11 +35,12 @@ No third-party software exists yet. Every program that touches graphics is in th
 
 ### 1. The trade (owner)
 
-V2 gives up V1's throughput guarantee in exchange for flexibility and software management, and stays deterministic:
+V2 gives up V1's throughput guarantee in exchange for flexibility and software management.
+As amended by §12, display refresh and production of new pictures have separate rates.
 
-- There are no fixed budgets. Software decides how much work a frame holds.
-- The frame rate is the work's cost, rounded up to whole frames.
-- The same work always finishes on the same VBlank.
+- Software decides how much work a frame holds within the list limits.
+- VBlank advances at 60 Hz of guest time even when rendering takes multiple intervals.
+- The simulator predicts completion deterministically. RTL observes completion.
 - Nothing promises that a frame fits in one VBlank interval.
 
 ### 2. Two memory pools (owner)
@@ -131,14 +132,14 @@ Making the window a sequencer `COPY` destination is a separate amendment to ADR 
 
 ### 6. Frame model (owner)
 
-1. **Free-running.** The command processor re-runs the persistent list every frame. A frame starts at a VBlank. The first VBlank after it completes publishes it and starts the next frame, so a 2.5-interval frame restarts at VBlank 3. No VBlank is a completion deadline. A VBlank that falls while a frame runs publishes and starts nothing.
-2. **Atomic commit** (*ruling*). There are three copies each of the list bank and the descriptor bank: working, pending and active.
-   - The CPU edits the working copy.
-   - A `COMMIT` write makes it pending.
-   - The starting VBlank activates the pending copy if a commit happened; otherwise it re-runs the active one.
-   - A background copy refreshes the working copy. CPU writes during it wait a fixed, modelled number of edges.
+§13 governs dispatch. Read items 5 and 6 with §12 for the distinction between simulated
+time and RTL completion. Item 7 also applies to the hardware measurements.
 
-   A half-edited list is never latched.
+1. **Dispatch.** Start a ready successor on COMPLETE, or on becoming eligible if idle.
+   Only implicit replay without a new submission is paced by refresh.
+2. **Atomic commit.** The producer freezes its slot until dispatch or refusal. The
+   released slot inherits the submitted words for incremental updates. Never replace
+   queued work. Save the completed descriptor and stamp separately from both slots.
 3. **Publication** swaps front and back atomically and latches the Display Copper. Partial frames are never visible.
 4. **Signals.** A start interrupt tells software its commit was latched. A stop bit ends restarts, for exit, mode changes and screen lending.
 5. **Exact timing.** Every guest-visible event is a pure function of guest state, the latched lists and the edge count. This covers frame start, publication, upload waits and refusals, and lock refusals. Each frame's completion edge is `e_vb + C`, where C comes from an architectural cost model. Its memory term has a rate-latency form, `L_frame + bytes / R_min`, with measured and versioned constants.
@@ -214,9 +215,9 @@ program's drawing" among the V2 library's later work) and the Consequences entry
   [the V2 library design](../superpowers/specs/2026-12-11-v2-library-design.md), and its
   contract is `spec/abi/libg2-v1.md`.
 - **A publication interrupt.** The device raises interrupt source 10, FRAME_PUBLISHED, in the
-  tick that publishes a frame. Source 9, FRAME_START, stays. Publication is when the device
-  can take the next commit, so the kernel enables source 10 and wakes graphics waiters on it,
-  and the library commits when it wakes. Peripherals v14 specifies the edge.
+  tick that publishes a frame. Source 9, FRAME_START, stays. The original design used
+  publication as the opportunity to submit again. Under §13 source 10 still wakes
+  publication waiters. A list producer waits only for a writable slot.
 - **The kernel saves no graphics memory.** A hold raises the graphics epoch and sends the held
   event. A resume raises it again. Whenever the screen passes to a task that was not showing
   it (a resume, a hold, a borrower's return), the kernel publishes one bind frame for that
@@ -251,6 +252,87 @@ program's drawing" among the V2 library's later work) and the Consequences entry
   of a bad list with its code and the command's index; `LIBG2D.O` checks every command first.
   Both keep every ownership, epoch and capacity bound, so neither writes outside the owner
   part. See [LIBG2 v1](../../spec/abi/libg2-v1.md#release-and-debug-builds).
+
+### 12. Amendment: simulated cost and hardware completion (owner, 2026-12-13)
+
+**Decision.** Keep predictive C in the simulator. Remove it from the work required of
+the FPGA. Measure actual execution on the FPGA through the host debug path. This amends
+§1 and §6 items 5–6 for frame timing. It leaves upload timing, bus rules and §9 intact.
+
+**Reason.** C lets us test assumptions about throughput, memory and overlap reproducibly.
+For example, [Phase 1](../research/perf-log.md#graphics-v2-pixel-processor-profile) found
+that LOAD charges accounted for 94.2% of the modelled gap in one streamed scene. A board
+can service those transfers differently. Waiting out C on fast hardware or stopping all
+guest clocks on slow hardware would hide the difference we want to measure.
+
+- **Refresh.** Raster and scene each have their own front and back pages in VRAM. Rendering
+  targets back pages. VBlank raises source 6 whether or not either pair flips. COMPLETE
+  records render completion. Publication raises source 10 even for a pass without a flip.
+  A new start raises source 9. Keep these events distinct when measuring frame rates.
+- **Simulation.** Keep the deterministic pre-pass, cost refusal, timeline, completion
+  edge and replay for a given machine configuration. The two-slot scheduler requires V2 snapshot payload revision 1 (§13).
+- **RTL.** Validate the command stream and enforce access, extent and command-count limits.
+  Omit the cost accumulator, cost-only refusal, predictive countdown and frame-deadline
+  clock hold. Finish when the list has ended and all its work has drained successfully.
+  Ordinary backpressure still applies. List termination alone cannot publish a frame.
+- **Common contract.** Preserve the rendering result for the same accepted commands and
+  initial state, ordered memory effects, fences, atomic publication and interrupt ordering.
+  A frame completed by the publication step can publish at that VBlank. Otherwise the
+  old image remains visible. The same workload can take different numbers of blanks.
+  Time-sensitive guest code can consequently submit different lists on different machines.
+- **Observation.** Retain the three read-only cost addresses as zero on RTL. Obtain actual
+  elapsed time from start and completion, separately from the wait for publication.
+  Host observations must never feed back into scheduling. Software synchronises on frame
+  state, counters and fences. Zero predicted time carries no completion guarantee.
+
+**Integration.** See the [MMIO differences](../../spec/devices/mmio-v14.md#frame-timing-profiles),
+[validation rules](../../spec/graphics/command-list-v1.md#validation) and
+[implementation plan](../superpowers/plans/2026-12-13-graphics-v2-hardware-timing.md).
+The profile discovery encoding and recovery from a non-draining device need review before
+shipping RTL. The existing kernel's settle bound follows from the simulated cost cap.
+It cannot establish hardware quiescence. Preserve the frozen LIBGFX ABI and distinguish
+LIBG2 software estimates from device observations. This decision allocates no second
+PP, cache, new DMA channel or narrower bus path.
+
+### 13. Amendment: two list slots, independent display flip (owner, 2026-12-13)
+
+**Decision.** The graphics controller has two list slots, A and B. Each holds a list
+and its descriptors. The CPU writes the free slot and commits it. The renderer switches
+lists on COMPLETE. The display switches pictures on VBlank. Neither switch requires
+the other to occur on the same edge.
+
+This supersedes §6 items 1–2 on VBlank-only starts and three bank copies, and §11's
+assumption that publication frees the pending slot. The C17 simulator implements this amendment.
+The pre-amendment Phase 1 results remain the comparison baseline. §12 determines how simulation and RTL detect COMPLETE.
+
+| Event | List controller | Display controller |
+| --- | --- | --- |
+| CPU commits B while A runs | Freeze B for validation. With both slots occupied the producer waits for a free slot | Keep scanning the current picture |
+| A completes with B ready | Release A to the CPU and select B immediately. CPU can now prepare A again | Retain A's finished presentation information independently of slot A |
+| VBlank with a finished picture | No change to list ownership | Flip the completed picture atomically |
+| VBlank without a finished picture | No change to list ownership | Keep displaying the current picture |
+
+**List ownership.** Working, validating, queued and executing describe slot states.
+There is no third list copy. An accepted COMMIT cannot be replaced while waiting.
+If a list finishes with no successor, the renderer can start the next eligible commit
+as soon as it is ready. The producer must be able to observe a free slot even if no
+successor starts. STOP and ONCE retain their start semantics. The simulator has one completed
+presentation latch. If occupied, a later result waits at final drain. PUBLISHED_COMMIT
+identifies the result consumed on the blank, even during a later render.
+
+**Display ownership.** Save the completed submission's identity, display bindings and
+flip mask before its list slot can be rewritten. A later list may already be executing
+when VBlank presents that result. Keep raster and scene flips for one submission atomic.
+Neither slot reuse nor a new START proves that the earlier picture was presented.
+
+**Memory hazards.** Retain the existing double-buffered display. The list controller
+can hand off work while both display pages are occupied. A write targeting a protected
+page must wait until safe. That dependency belongs to the memory operation. It must
+not hold the completed list slot or gate unrelated work on VBlank. Nothing here
+requires an additional VRAM page or promises a particular frame rate.
+
+See the [scheduler design](../../spec/devices/mmio-v14.md#dispatch-and-presentation)
+and [timing example](../fpga-and-verification.md#graphics-v2-frame-timing).
 
 ## Not decided here
 

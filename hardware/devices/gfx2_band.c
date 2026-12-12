@@ -5,6 +5,7 @@
  */
 
 #include "gfx2_cp.h"
+#include "gfx2_profile.h"
 
 #include <string.h>
 
@@ -119,6 +120,12 @@ static void band_store(const Gfx2Cp *cp, const Gfx2Surface *target, uint32_t row
     }
     const uint8_t *source = gfx2_band_buffer(cp);
     uint8_t *destination = gfx2_surface_memory(cp, target) + target->base;
+    if (cp->profile != NULL) {
+        gfx2_profile_rows(cp->profile,
+                          (uint32_t)(destination - cp->memory - gfx2_offset_vram(cp->memory) +
+                                     top * target->stride),
+                          target->stride, target->width, rows);
+    }
     for (uint64_t row = 0; row < rows; row++) {
         memcpy(destination + (top + row) * target->stride, source + row * pitch, target->width);
     }

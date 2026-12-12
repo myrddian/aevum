@@ -147,7 +147,7 @@ uint32_t gfx2_program_check(const uint8_t *set, uint32_t first, uint32_t count)
 }
 
 /* NOP, DST and every LIN fetch charge 1. AFF, and TEX with REG, charge 2. */
-static uint32_t fetch_charge(uint32_t word)
+uint32_t gfx2_fetch_charge(uint32_t word)
 {
     uint32_t fop = GFX2_FETCH_FOP(word);
     bool samples = fop == GFX2_FOP_TEX || fop == GFX2_FOP_TILE || fop == GFX2_FOP_SPR;
@@ -158,7 +158,7 @@ uint32_t gfx2_program_charge(const uint8_t *set, uint32_t first, uint32_t count)
 {
     uint32_t charge = 1;
     for (uint32_t j = 0; j < count; j++) {
-        uint32_t c = fetch_charge(gfx2_program_word(set, first, j).fetch);
+        uint32_t c = gfx2_fetch_charge(gfx2_program_word(set, first, j).fetch);
         charge = c > charge ? c : charge;
     }
     return charge;

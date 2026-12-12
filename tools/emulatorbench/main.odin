@@ -86,6 +86,21 @@ warm_workload :: proc(system: ^machine.Machine, panel: bool) -> bool {
 	return false
 }
 
+prepare_workload :: proc(system: ^machine.Machine, label: string, image: []byte, disk: string, panel: bool) -> bool {
+	if is_v2(system.config) {
+		fmt.printfln("%s | V2 machine, %d device bytes", label, len(system.devices))
+	}
+	if !machine.load_disk_file(system, disk) || !machine.load_native(system, image) {
+		fmt.eprintfln("Could not load benchmark %s", label)
+		return false
+	}
+	if !warm_workload(system, panel) {
+		fmt.eprintfln("%s did not produce output during warmup", label)
+		return false
+	}
+	return true
+}
+
 benchmark :: proc(
 	label: string,
 	image: []byte,
@@ -102,16 +117,11 @@ benchmark :: proc(
 		return false
 	}
 	defer machine.destroy(&system)
-	if is_v2(config) {
-		fmt.printfln("%s | V2 machine, %d device bytes", label, len(system.devices))
-	}
-	if !machine.load_disk_file(&system, disk) || !machine.load_native(&system, image) {
-		fmt.eprintfln("Could not load benchmark %s", label)
+	if !prepare_workload(&system, label, image, disk, panel) {
 		return false
 	}
-	if !warm_workload(&system, panel) {
-		fmt.eprintfln("%s did not produce output during warmup", label)
-		return false
+	if is_v2(config) && os.get_env("CONS32_DUEL_WAITS", context.temp_allocator) == "1" {
+		return profile_waits(&system)
 	}
 	if !start_debug(&system, mode) {
 		fmt.eprintfln("Could not start %v for %s", mode, label)

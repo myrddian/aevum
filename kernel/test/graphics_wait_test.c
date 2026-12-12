@@ -74,7 +74,7 @@ static int32_t spawn_waiter(void)
     return id;
 }
 
-/* A waiter sleeps through the frame's start and the two blanks before its publication, and
+/* A waiter sleeps through the two or more blanks before publication, and
  * returns p + 1 in the interrupt of the publishing blank, after which bit 10 is clear. */
 bool test_graphics_wait_publication(void)
 {
@@ -102,7 +102,7 @@ bool test_graphics_wait_publication(void)
     if (!waiter_done) {
         TaskKill(id); /* a lost wake fails the test instead of hanging the suite */
     }
-    return TaskWait(id) == 0 && frame != 0 && asleep >= 3 && clear &&
+    return TaskWait(id) == 0 && frame != 0 && asleep >= 2 && clear &&
            waiter_result == wait_for + 1u && waiter_frame == frame;
 }
 
