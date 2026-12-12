@@ -6,7 +6,7 @@
 
 #include "scene_assets.h"
 
-/* identity_scene (Graphics V2 Stage 7, Task 8), seventeen checkpoints in a buffered 640 session
+/* identity_scene (Graphics V2 Stage 7, Task 8), eighteen checkpoints in a buffered 640 session
  * whose raster shows the scene through a key colour: the backdrop alone; BG0 with scroll; BG1
  * affine with wrap; both layers in four priority orders with sprites of every priority; 128
  * sprites with flips, of which the budget drops 32; affine sprites; a 320 x 240 scene in a
@@ -178,6 +178,27 @@ static int32_t slots_reused(void)
     return scene_show(17);
 }
 
+/* A 128 KiB run beginning eight tiles before the tile store ends crosses the numeric
+ * address of scene staging. Its wrapped portion holds tiles from block zero. The backdrop
+ * table added at checkpoint 18 needs a separate extent, even with the run already resident. */
+static int32_t wrapped_and_table(void)
+{
+    Cons32GfxSprite sprite = {300, 200, 0, 0, 8184, 64, 64, CONS32_GFX_SPRITE_ENABLE, 1, 3,
+                              {65536, 0, 0, 65536}, {0, 0, 0, 0}};
+    uint32_t fence = 0;
+
+    OK(gfx_sprites_disable(0, 128));
+    PART(layer_set(0, 0, 0, 0, NULL));
+    OK(gfx_scene_sprite(0, &sprite));
+    OK(gfx_scene_submit(&fence));
+    OK(gfx_scene_wait(fence));
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(21, CONS32_COPPER_BACKDROP, 0x39));
+    OK(gfx_copper_move(21, CONS32_COPPER_BACKDROP, 0x47));
+    OK(gfx_copper_commit(NULL));
+    return scene_show(18);
+}
+
 static int32_t session(void)
 {
     PART(scene_session());
@@ -189,6 +210,7 @@ static int32_t session(void)
     PART(crowded());
     PART(kept_at_close());
     PART(slots_reused());
+    PART(wrapped_and_table());
     OK(gfx_close());
     return 0;
 }

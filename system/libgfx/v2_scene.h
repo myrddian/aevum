@@ -31,6 +31,7 @@
 #define GFX2_SCENE_TILES 22u /* and 23: each background's resident tile block, 4 bpp */
 #define GFX2_SCENE_SPRITE_TILES 24u /* the first 262,144 bytes of input TRAM, 4 bpp */
 #define GFX2_SCENE_MAPS 25u /* and 26: each background's resident map */
+#define GFX2_SCENE_ROWS 27u /* backdrop, BG0 and BG1 row tables */
 
 /* An extent is whole rows of 256 bytes in its store and in TRAM, so one surface over each names
  * every extent, as a rectangle 256 bytes wide (frame builder ruling F15). */
@@ -81,6 +82,19 @@ Cons32DeviceStatus gfx2_scene_place_step(uint32_t *stamp);
 void gfx2_scene_reset(void);
 Cons32DeviceStatus gfx2_scene_record(Gfx2Scene **scene);
 void gfx2_scene_record_free(void);
+
+/* v2_rowtab.c: the committed scene Copper and its three tables. Table 0 belongs to the
+ * backdrop and tables 1 and 2 to BG0 and BG1. A table with zero words is disabled. */
+typedef struct {
+    uint32_t source, words, height;
+} Gfx2RowTable;
+
+Cons32DeviceStatus gfx2_copper_select(bool commit);
+void gfx2_copper_reset(void);
+bool gfx2_display_deferred(void);
+Cons32DeviceStatus gfx2_rowtabs(const Gfx2Scene *scene);
+const Gfx2RowTable *gfx2_rowtab(uint32_t index);
+bool gfx2_rowtab_need(uint32_t index);
 
 /* v2_budget.c: V1's sprite budget (spec/abi/libgfx-v3.md#the-sprite-budget). gfx2_sprite_box
  * gives the samples of a sprite's destination box inside the viewport, 0 for a disabled sprite,
@@ -238,6 +252,7 @@ typedef struct {
 } Gfx2Build;
 
 bool gfx2_scene_build(Gfx2Scene *scene, const Gfx2Painter *painter, const Gfx2Plan *plan);
+void gfx2_build_backdrop(Gfx2Build *build);
 void gfx2_build_background(Gfx2Build *build, uint32_t layer);
 void gfx2_build_sprites(Gfx2Build *build, const uint8_t *order, uint32_t n);
 
@@ -248,9 +263,9 @@ void gfx2_part_loads(Gfx2Part *part, const Gfx2Plan *plan, uint32_t first, uint3
 /* v2_stream.c: the streamed plan and its band body. gfx2_stream_plan cuts painter's order into
  * the fewest consecutive groups whose needs each fit TRAM, and is GFX2_PLAN_REFUSED for an item
  * that does not fit alone and for more extents than a part has transfers. gfx2_stream_run gives
- * where a range is resident while a group draws. gfx2_stream_body is the band body after the
- * backdrop: each group's loads and then its draws. gfx2_layer_needs (v2_scene.c) lists what a
- * layer samples: its tile block and its map. */
+ * where a range is resident while a group draws. gfx2_stream_body is the streamed band body:
+ * each group's loads and then its draws. gfx2_layer_needs (v2_scene.c) lists what a
+ * layer samples: its tile block, its map and any row table. */
 uint32_t gfx2_stream_plan(Gfx2Plan *plan, const Gfx2Scene *scene, const Gfx2Painter *painter);
 void gfx2_stream_run(uint32_t group, uint32_t space, uint32_t source, uint32_t bytes,
                      Gfx2Run *run);

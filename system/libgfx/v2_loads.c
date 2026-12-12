@@ -33,6 +33,11 @@ static void load_surfaces(Gfx2Part *part, const Gfx2Extent *extent, uint32_t *so
 
     *source = map ? GFX2_SCENE_MAP_STORE : GFX2_SCENE_TILE_STORE;
     *base = map ? GFX2_MAP_STORE : GFX2_TILE_STORE;
+    if (extent->source >= GFX2_SCENE_STAGING) {
+        *source = GFX2_SCENE_STAGE;
+        *base = GFX2_SCENE_STAGING;
+        bytes = 2u * GFX2_MAP_BYTES;
+    }
     gfx2_scene_surface(part, *source, *base, GFX2_EXTENT_ROW | rows_of(bytes) << 16,
                        GFX2_EXTENT_ROW, WORD3_STORE);
     gfx2_scene_surface(part, map ? GFX2_SCENE_MAP_RAM : GFX2_SCENE_INPUT, 0,
@@ -52,10 +57,11 @@ void gfx2_part_loads(Gfx2Part *part, const Gfx2Plan *plan, uint32_t first, uint3
         uint32_t from = rows_of(extent->source - base);
         uint32_t rows = rows_of(extent->bytes);
         uint32_t kept = rows;
-        if (extent->space == GFX2_SPACE_INPUT && from + rows > rows_of(GFX2_TILE_STORE_BYTES)) {
+        if (source == GFX2_SCENE_TILE_STORE && from + rows > rows_of(GFX2_TILE_STORE_BYTES)) {
             kept = rows_of(GFX2_TILE_STORE_BYTES) - from;
         }
-        Gfx2Transfer load = {GFX2_OP_LOAD, source, source + 3u, from << 16,
+        uint32_t target = extent->space == GFX2_SPACE_MAP ? GFX2_SCENE_MAP_RAM : GFX2_SCENE_INPUT;
+        Gfx2Transfer load = {GFX2_OP_LOAD, source, target, from << 16,
                              rows_of(extent->offset) << 16, GFX2_EXTENT_ROW | kept << 16, 0, 0, 0};
         gfx2_part_transfer(part, &load);
         if (kept != rows) {

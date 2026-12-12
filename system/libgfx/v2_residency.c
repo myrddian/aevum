@@ -305,7 +305,10 @@ void gfx2_residency_touch(uint32_t source, uint32_t bytes)
     for (uint32_t i = 0; i < table.top; i++) {
         Gfx2Extent *extent = &table.extents[i];
         uint32_t end = extent->source + extent->bytes;
-        bool wraps = extent->space == GFX2_SPACE_INPUT && end > store_end;
+        bool wraps = extent->source < store_end && end > store_end;
+        if (wraps && source >= store_end) {
+            continue;
+        }
         if (extent->bytes != 0 &&
             ((source < end && extent->source < source + bytes) ||
              (wraps && source < end - GFX2_TILE_STORE_BYTES))) {

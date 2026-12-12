@@ -31,7 +31,11 @@ static bool same_bytes(const Gfx2Extent *a, const Gfx2Extent *b)
 {
     uint32_t apart = (a->source - a->offset) - (b->source - b->offset);
 
-    return (a->space == GFX2_SPACE_INPUT ? apart & (GFX2_TILE_STORE_BYTES - 1u) : apart) == 0;
+    if (a->source < TILE_STORE_END && b->source < TILE_STORE_END) {
+        return (apart & (GFX2_TILE_STORE_BYTES - 1u)) == 0;
+    }
+    /* Wrapped tile addresses may numerically coincide with a table in scene staging. */
+    return a->source >= TILE_STORE_END && b->source >= TILE_STORE_END && apart == 0;
 }
 
 /* The kind of the row at `at` of a group's extent, and in `next` where the rows of that kind
@@ -79,7 +83,7 @@ static Gfx2Extent rows_of(const Gfx2Extent *own, uint32_t from, uint32_t to)
 {
     Gfx2Extent rows = {own->space, own->source + (from - own->offset), to - from, from, 0};
 
-    if (rows.space == GFX2_SPACE_INPUT && rows.source >= TILE_STORE_END) {
+    if (own->source < TILE_STORE_END && rows.source >= TILE_STORE_END) {
         rows.source -= GFX2_TILE_STORE_BYTES;
     }
     return rows;

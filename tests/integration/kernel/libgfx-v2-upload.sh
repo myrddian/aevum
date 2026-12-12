@@ -48,6 +48,9 @@ vram() {
         tr -d '[:space:]'
 }
 
+# staged_replacement: entries 1 and 2 survive a refused replacement and are placed on close.
+[ "$(vram $((0x3E0002)) 4)" = "34127856" ] || fail "lost staged map entries on a busy upload"
+
 # The probe's image: byte i is 3 + 7 i + floor(i / 256), modulo 256.
 image='function image(i) { return (3 + 7 * i + int(i / 256)) % 256 }'
 

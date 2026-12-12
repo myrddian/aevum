@@ -243,6 +243,11 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
      the V1 registers are at reset: 640 × 480, backdrop 0, both layers and every sprite disabled.
      The V1 registers keep what an earlier session wrote. A program must set what it uses
      (*ruling G20*).
+   - **Scene Copper** keeps a committed copy separate from the draft. The first nonempty
+     commit needs about 9 KiB of heap for the list and upload buffer. If allocation fails,
+     it returns `CONS32_DEVICE_NO_SPACE` and leaves the draft open. An empty commit or disable
+     frees this storage. The scene-domain step forms finish immediately. A submit expands
+     the committed moves against that scene's register values.
    - **A map entry at an odd place.** A `gfx_map_upload` that starts or ends on an odd entry
      keeps that entry for the next scene's frame, sixteen of them at most. With no place left,
      the call commits a frame that only places them and waits for its publication, so it may
@@ -251,7 +256,8 @@ These are all the differences a caller of v1 and v2 calls can observe under the 
      (*ruling G22*). The call makes sure of a place for each of its odd entries before it keeps
      either, so that frame places none of the call's own, and a call that fails keeps no entry
      of its own waiting: after a busy call at most whole words of its range are written, as
-     item 7 states for every upload.
+     item 7 states for every upload. If staging fails, an older staged value at either end
+     stays queued. The owner accepted this rule on 2026-12-11.
      `gfx_scene_submit` places the kept entries first, with the loads that fit beside them,
      when they and the scene's loads are together more than the 26 transfers of a scene part.
      `gfx_close` places the entries that still wait, by one more frame, so the map store has
@@ -401,6 +407,7 @@ reports. Programs do not ask for it.
 - **When one group cannot fit by itself**, for example a 128 × 128 map on a machine with 16 KiB of
   map RAM, `gfx_scene_submit` returns `CONS32_DEVICE_NO_SPACE` and draws nothing (*ruling G5*).
   So does a streamed scene whose groups have more than 26 extents between them.
+  The owner accepted this limit on 2026-12-11.
 - **A machine with 512 KiB of input TRAM and 64 KiB of map RAM** fits every V1 scene without
   streaming: V1's 256 KiB of tiles and its row tables need the next power of two. The
   differential oracle runs with at least those sizes.
@@ -550,7 +557,7 @@ LIBGFX first, or run on the V1 selection only until the cut-over.
 | G19 | `gfx_scene_submit` commits a batch of more than 63 transfers first and is busy until its frame is published. The scene calls that set the record are not busy for a frame in flight; they are still busy while a stepped operation is admitted. Task 8 ruling, accepted by the owner 2026-12-11 |
 | G20 | The scene record is taken from the program's heap by the first scene call of a session and starts at V1's reset values. Task 8 ruling, accepted by the owner 2026-12-11 |
 | G21 | At most sixteen odd map entries wait for the next scene. One more commits a frame that only places them, and so do a submit whose loads have no transfers left beside them and `gfx_close`. Task 8 ruling, accepted by the owner 2026-12-11 |
-| G22 | Where `gfx_scene_submit` or `gfx_map_upload` must first commit a frame that only loads or places, and the caller has interrupts off, the call commits that frame and returns `CONS32_DEVICE_BUSY`, where Task 8 committed nothing. A retry after the frame's publication goes on, so a caller that never enables interrupts is not busy for good. Task 9 ruling, pending the owner's acknowledgement |
+| G22 | Where `gfx_scene_submit` or `gfx_map_upload` must first commit a frame that only loads or places, and the caller has interrupts off, the call commits that frame and returns `CONS32_DEVICE_BUSY`, where Task 8 committed nothing. A retry after the frame's publication goes on, so a caller that never enables interrupts is not busy for good. Task 9 ruling, accepted by the owner 2026-12-11 |
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

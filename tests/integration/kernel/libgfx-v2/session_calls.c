@@ -68,10 +68,12 @@ static int32_t scene_calls(void)
     /* The scene Copper is drafted in RAM as under V1; committing it needs the row tables. */
     OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
     OK(gfx_copper_move(4, CONS32_COPPER_BACKDROP, 3));
-    UNPORTED(gfx_copper_commit(NULL));
-    UNPORTED(gfx_copper_commit_begin());
-    UNPORTED(gfx_copper_disable(CONS32_GFX_COPPER_SCENE, NULL));
-    UNPORTED(gfx_copper_off_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_commit(NULL));
+    CHECK(gfx_copper_commit_begin() == CONS32_DEVICE_INVALID);
+    OK(gfx_copper_disable(CONS32_GFX_COPPER_SCENE, NULL));
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_commit_begin());
+    OK(gfx_copper_off_begin(CONS32_GFX_COPPER_SCENE));
     CHECK(job == 0);
     return 0;
 }

@@ -21,6 +21,11 @@ static inline bool gfx2_range_inside(uint32_t source, uint32_t bytes, uint32_t o
 {
     uint32_t store_end = GFX2_TILE_STORE + GFX2_TILE_STORE_BYTES;
 
+    /* A long sprite run may extend numerically into scene staging. It wraps to tiles,
+     * never into a row table in the same input space. */
+    if (outer < store_end && source >= store_end) {
+        return false;
+    }
     if (source < outer && outer + outer_bytes > store_end && outer < store_end) {
         source += GFX2_TILE_STORE_BYTES;
     }

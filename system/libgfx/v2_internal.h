@@ -68,11 +68,6 @@
 #define GFX2_OWNER_SLOTS 63u /* transfer slots 192 to 254, */
 #define GFX2_SCENE_SLOTS 160u /* and 32 to 191 while the batch has no scene and no lessee */
 
-/* An entry the V2 driver does not have yet refuses before a V1 engine or address is reached
- * (ruling L12 extended to each call). The task that ports a call replaces its refusal: the scene
- * Copper's calls still have theirs. */
-#define GFX2_UNPORTED CONS32_DEVICE_FAULT_UNAVAILABLE
-
 /* Sequence numbers wrap: a has reached b when (a - b) mod 2^32 is below 2^31. */
 #define GFX2_REACHED(a, b) ((uint32_t)((a) - (b)) < 0x80000000u)
 

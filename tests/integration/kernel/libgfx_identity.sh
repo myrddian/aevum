@@ -8,7 +8,7 @@
 # The LIBGFX identity check (spec/abi/libgfx-v3.md, The identity rule) and the tests of its
 # harness, cons32-gfxdiff. GFXID-DIR holds the programs built from libgfx-identity/: shared, its
 # variants skew, fail, blank, early, uniform and range, drawing, batch, transfers, lines,
-# raster_copy, text, queue, scene and scene_small, and the twins of plan ruling N4 built from
+# raster_copy, text, queue, scene, scene_small and copper, and the twins of plan ruling N4 built from
 # libg2-identity/: launch, display_g1, display_g2, drawing_g1 and drawing_g2. PANE is the pane
 # suite's program.
 set -eu
@@ -118,12 +118,20 @@ echo "libgfx identity: v2_identity passed on the oracle and the minimum sizes"
 # that it keeps resident by evicting, that it streams and that it lays out anew, and one that
 # it refuses, on both sizes.
 identity_disk scene
-identical scene "$kernel" "$scratch/scene.img" 17
+identical scene "$kernel" "$scratch/scene.img" 18
 echo "libgfx identity: identity_scene passed on the oracle sizes"
 identity_disk scene_small
 identical scene_small "$kernel" "$scratch/scene_small.img" 25
 identical scene_small-minimum --minimum "$kernel" "$scratch/scene_small.img" 25
 echo "libgfx identity: identity_scene_small passed on the oracle and the minimum sizes"
+
+# identity_scene_copper, display_copper_shared and display_copper_during_frame: the scene Copper
+# as the V2 driver's row tables, resident on the oracle sizes and streamed on the minimum ones,
+# and the Display Copper, which is the same hardware on both machines.
+identity_disk copper
+identical copper "$kernel" "$scratch/copper.img" 16
+identical copper-minimum --minimum "$kernel" "$scratch/copper.img" 16
+echo "libgfx identity: identity_scene_copper and the Display Copper passed on both sizes"
 
 # identity_display (plan ruling N4): one disk whose session, launch, runs the LIBGFX twin on the
 # V1 machine and the LIBG2 twin on the V2 machine. The palette with a glyph row, a region with a

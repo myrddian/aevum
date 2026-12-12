@@ -16,7 +16,8 @@
  * picture from one group to the next. What those LOADs are is v2_stream_rows.c's: only the rows
  * that another group wrote over. */
 
-#define ITEMS (GFX2_SPRITES + 2u)
+#define ITEMS (GFX2_SPRITES + 3u)
+#define ITEM_BACKDROP (GFX2_SPRITES + 2u)
 #define ITEM_LAYER GFX2_SPRITES /* item 128 is BG0 and 129 BG1; a lower one is that sprite */
 #define BG_ENABLED 1u
 
@@ -30,12 +31,15 @@ static uint32_t item_count;
 /* Where each group has its extents, from the plan to the build of the same submit. */
 static Gfx2Layout layout;
 
-/* The backdrop, which samples nothing, is not listed: it is drawn before the first group. A
- * priority's sprites are drawn from the end of its list, which is the order kept here. */
+/* With a row table the backdrop is the first item, so the first group's loads precede it.
+ * A solid backdrop needs no TRAM and is drawn before the groups. */
 static void painters_order(const Gfx2Scene *scene, const Gfx2Painter *painter)
 {
     uint32_t at = ITEMS;
 
+    if (gfx2_rowtab(0)->words != 0) {
+        items[--at] = (uint8_t)ITEM_BACKDROP;
+    }
     for (uint32_t p = 4; p > 0; p--) {
         uint32_t enabled_here = BG_ENABLED + 2u * (p - 1u);
         uint32_t sprites = painter->count[p - 1u];
@@ -59,7 +63,8 @@ static bool item_needs(const Gfx2Scene *scene, uint32_t item, Gfx2Run *held, boo
     *added = true;
     if (item >= ITEM_LAYER) {
         held->end = 0;
-        return gfx2_layer_needs(scene, item - ITEM_LAYER);
+        return item == ITEM_BACKDROP ? gfx2_rowtab_need(0)
+                                     : gfx2_layer_needs(scene, item - ITEM_LAYER);
     }
     if (scene->source[item] >= held->source && scene->end[item] <= held->end) {
         *added = false;
@@ -177,7 +182,7 @@ void gfx2_stream_run(uint32_t group, uint32_t space, uint32_t source, uint32_t b
     }
 }
 
-/* The band body after the backdrop: each group's loads of the rows that another group wrote
+/* The streamed band body: each group's loads of the rows that another group wrote
  * over, then its layers and its runs of sprites. Every sprite's slot is written, with the tile
  * base of its own group's layout, so each is marked dirty first, and is out of date again for
  * the scene after this one. */
@@ -196,7 +201,11 @@ void gfx2_stream_body(Gfx2Build *build)
             group++;
         }
         if (ITEM(item) >= ITEM_LAYER) {
-            gfx2_build_background(build, ITEM(item) - ITEM_LAYER);
+            if (ITEM(item) == ITEM_BACKDROP) {
+                gfx2_build_backdrop(build);
+            } else {
+                gfx2_build_background(build, ITEM(item) - ITEM_LAYER);
+            }
             item++;
             continue;
         }

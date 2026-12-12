@@ -38,7 +38,9 @@ Gfx2Need *gfx2_needs(uint32_t *count)
 /* A range of the tile store that passes the store's end is loaded as two pieces. */
 uint32_t gfx2_need_pieces(uint32_t space, uint32_t source, uint32_t bytes)
 {
-    return space == GFX2_SPACE_INPUT && source + bytes > TILE_STORE_END ? 2u : 1u;
+    return space == GFX2_SPACE_INPUT && source < TILE_STORE_END && source + bytes > TILE_STORE_END
+               ? 2u
+               : 1u;
 }
 
 static bool need_holds(const Gfx2Need *need, uint32_t space, uint32_t source, uint32_t bytes,

@@ -23,7 +23,7 @@
 
 /* The VRAM address of each staged entry, 0 for a free place: entry i is the word at 4 i. */
 static uint32_t staged[STAGED];
-static uint32_t staged_word; /* word-aligned and outside the data-stack homes, for the window */
+static uint32_t values[STAGED]; /* the words at those places, for a joint upload */
 
 void gfx2_stores_reset(void)
 {
@@ -81,20 +81,41 @@ static uint32_t place_of(uint32_t vram)
     return place;
 }
 
-/* Stages one entry, which has a place: map_upload has made sure of it. */
-static Cons32DeviceStatus stage(uint32_t vram, const uint8_t *entry)
+static uint32_t map_word(const uint8_t *entry)
 {
-    uint32_t place = place_of(vram);
+    return (uint32_t)entry[0] | (uint32_t)entry[1] << 8;
+}
 
-    if (place == STAGED) {
+/* Upload both ends in one window, preserving the intervening words. A refused OPEN cannot
+ * replace the old head while leaving the tail unstaged. A single entry still costs one word. */
+static Cons32DeviceStatus stage(uint32_t head, const uint8_t *bytes, uint32_t tail)
+{
+    uint32_t a = place_of(head);
+    if (a == STAGED) {
         return CONS32_DEVICE_IO;
     }
-    staged[place] = 0;
-    staged_word = (uint32_t)entry[0] | (uint32_t)entry[1] << 8;
-    Cons32DeviceStatus status =
-        gfx2_upload(GFX2_SCENE_STAGING + 4u * place, (const uint8_t *)&staged_word, 4, NULL);
-    if (status == CONS32_DEVICE_OK) {
-        staged[place] = vram;
+    uint32_t old = staged[a];
+    staged[a] = head;
+    uint32_t b = tail == 0 ? a : place_of(tail);
+    if (b == STAGED) {
+        staged[a] = old;
+        return CONS32_DEVICE_IO;
+    }
+    uint32_t first = a < b ? a : b, last = a > b ? a : b;
+    uint32_t before_a = values[a], before_b = values[b];
+    values[a] = map_word(bytes);
+    if (tail != 0) {
+        values[b] = map_word(bytes + (tail - head));
+    }
+    Cons32DeviceStatus status = gfx2_upload(GFX2_SCENE_STAGING + 4u * first,
+                                            (const uint8_t *)&values[first],
+                                            4u * (last - first + 1u), NULL);
+    if (status != CONS32_DEVICE_OK) {
+        staged[a] = old;
+        values[a] = before_a;
+        values[b] = before_b;
+    } else if (tail != 0) {
+        staged[b] = tail;
     }
     return status;
 }
@@ -145,17 +166,9 @@ static Cons32DeviceStatus map_upload(uint32_t vram, const uint8_t *bytes, uint32
         return status;
     }
     if (first != vram) {
-        status = stage(vram, bytes);
+        return stage(vram, bytes, last != end ? last : 0);
     }
-    if (status == CONS32_DEVICE_OK && last != end) {
-        status = stage(last, bytes + (last - vram));
-    }
-    for (uint32_t i = 0; status != CONS32_DEVICE_OK && i < STAGED; i++) {
-        if ((first != vram && staged[i] == vram) || (last != end && staged[i] == last)) {
-            staged[i] = 0;
-        }
-    }
-    return status;
+    return last != end ? stage(last, bytes + (last - vram), 0) : CONS32_DEVICE_OK;
 }
 
 /* What the scene loaded from the range is stale from here on, also after a failure part-way,

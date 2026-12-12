@@ -27,6 +27,7 @@ static Scenes scenes;
 void gfx2_scene_reset(void)
 {
     scenes.live = false;
+    gfx2_copper_reset();
     gfx2_scene_record_free();
     gfx2_residency_reset();
     gfx2_stores_reset();
@@ -44,7 +45,8 @@ bool gfx2_layer_needs(const Gfx2Scene *scene, uint32_t layer)
     if ((control & BG_ENABLED) == 0) {
         return true;
     }
-    return gfx2_need(GFX2_SPACE_INPUT, GFX2_TILE_STORE + GFX2_MAP_BYTES * ((control >> 8) & 7u),
+    return gfx2_rowtab_need(layer + 1u) &&
+           gfx2_need(GFX2_SPACE_INPUT, GFX2_TILE_STORE + GFX2_MAP_BYTES * ((control >> 8) & 7u),
                      GFX2_MAP_BYTES, false, &run) &&
            gfx2_need(GFX2_SPACE_MAP, GFX2_MAP_STORE + GFX2_MAP_BYTES * layer, 2u * entries, false,
                      &run);
@@ -183,8 +185,13 @@ static Cons32DeviceStatus planned(Gfx2Scene *scene, Gfx2Plan *plan, uint32_t *re
         if (status != CONS32_DEVICE_OK) {
             return status;
         }
+        status = gfx2_rowtabs(scene);
+        if (status != CONS32_DEVICE_OK) {
+            return status;
+        }
         gfx2_needs_begin();
-        bool listed = gfx2_layer_needs(scene, 0) && gfx2_layer_needs(scene, 1);
+        bool listed = gfx2_rowtab_need(0) && gfx2_layer_needs(scene, 0) &&
+                      gfx2_layer_needs(scene, 1);
         budget_drawn = gfx2_budget(scene, &painter, &budget_samples, &budget_dropped);
         plan->transfers = gfx2_stores_staged();
         *result = listed && painter.listed ? gfx2_plan(plan, scene, &painter) : GFX2_PLAN_REFUSED;

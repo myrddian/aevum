@@ -69,6 +69,31 @@ static int32_t resident_reuse(void)
     return 0;
 }
 
+/* The backdrop table loads once. A fresh draft is private until committed, an identical
+ * commit keeps the table, and replacing a move invalidates its previous TRAM bytes. */
+static int32_t row_table_reuse(void)
+{
+    uint32_t first, kept, again, changed;
+
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
+    OK(gfx_copper_commit(NULL));
+    PART(cost_of_scene(&first));
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
+    PART(cost_of_scene(&kept));
+    OK(gfx_copper_commit(NULL));
+    PART(cost_of_scene(&again));
+    CHECK(kept < first && kept == again);
+    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 12));
+    OK(gfx_copper_commit(NULL));
+    PART(cost_of_scene(&changed));
+    CHECK(changed == first);
+    OK(gfx_copper_disable(CONS32_GFX_COPPER_SCENE, NULL));
+    return 0;
+}
+
 /* A scene joins the batch's frame: one commit and one frame for a fill and the scene. A batch
  * of more than 63 transfers lies in the scene's slots, so the submit commits it and is busy
  * until its frame is published. */
@@ -174,6 +199,7 @@ int32_t scene_v2(void)
     uint32_t refusals = *COMMIT_REFUSALS;
 
     PART(resident_reuse());
+    PART(row_table_reuse());
     PART(shared_frames());
     PART(odd_entries());
     PART(crowded_part());
