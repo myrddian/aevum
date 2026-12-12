@@ -3226,6 +3226,72 @@ term plus a byte count, and the upload FIFO drains at an idealized rate. There i
 realistic pool contention or SDRAM burst timing here. In particular the upload,
 band-store, full-screen bind and redraw figures may be optimistic for hardware.
 
+## Flux · native Graphics V1 and V2 demos
+
+Measured 12 December 2026 at `a7b3eeb97400c3612ebcb300eed8cfca0b90ae61` on the
+Apple M5 Max, macOS 26.6.2 arm64, default PGO build. Both machines run the 16 MHz
+kernel at 60 Hz. V2 has 512/64/32 KiB input/map/output TRAM and 16 MiB VRAM.
+[Boot targets, source and controls](../../examples/graphics/README.md#flux-on-the-two-graphics-devices).
+
+### Same image, native APIs · `bench-flux` and `compare-flux`
+
+Both programs rotate and zoom the same 256 × 256 planet across the entire 640 × 480
+screen. V1 tiles it on affine BG1 through LIBGFX. V2 samples it directly with a
+one-word LIBG2 pixel program (`TEX.AFF | OUT`) and flips the raster. Both use the
+same fixed-point matrix, pivot, palette and wrapping rule. The separate gfxdiff
+run compared every composed RGB byte at each publication for a full rotation.
+**All 512 frames matched.** Interactive runs also matched across 512 consecutive
+blanks aligned at the first visible planet, without the checkpoint barriers.
+
+| Guest measurement | V1 affine | V2 affine | V2 tunnel |
+| --- | ---: | ---: | ---: |
+| Setup, edges once | 2,252,029 | 1,770,714 | 8,167,501 |
+| Transform and submit, mean edges/frame | 3,486 | 15,702 | 15,540 |
+| Device edges/frame | 38,912 | 86,143 | 233,273 |
+| Device share of a 60 Hz interval | 14.6% | 32.3% | 87.5% |
+| Blanks through 120 publications | 120 | 121 | 121 |
+| Elapsed edges/frame including waits | 266,667 | 268,888 | 268,888 |
+
+Run `PATH="/usr/bin:$PATH" make bench-flux` for timing and
+`PATH="/usr/bin:$PATH" make compare-flux` for equality. Setup spans asset reads,
+open, palette, texture preparation and upload, including the initial V2 LOAD.
+It excludes launching the task. The bench drains frame zero, then times frames
+1–120 with `TimeEdges`. Submit includes matrix or uniform calculation, descriptor
+writes and commit. Explicit waits count only in elapsed time. Device duration
+comes from V1 RENDER_EDGES or V2 FRAME_COST and overlaps the CPU.
+
+V2 setup was 21% cheaper here. V1 has to rearrange the linear image into tiles.
+Once running, V2 charged 4.50× the submission edges and 2.21× the device edges.
+The monitor's `--gfx-timeline` at blank 156 attributes 39,400 edges to the ten
+affine draws, 4,160 to band stores, 42,496 to memory and 87 to everything else.
+V1's background formula charges 512 + 307,200 / 8. The two drawing costs are close.
+The V2 memory term alone exceeds V1's whole render charge.
+
+**Wait placement matters.** V1 waits for publication. V2 queues the next frame at
+STARTED and waits for PUBLISHED only to drain. The first V2 start after a drain
+takes one extra blank. In a temporary control build changing only
+`flux_wait(fence, last)` to `flux_wait(fence, true)` in the timed loop, both V2
+demos took **240 blanks for 120 frames** with unchanged device costs. This
+reproduces the cadence penalty suspected in Robo-Soccer above. It does not
+establish how much of the duel's time the game could recover.
+
+### Programmable lookup · `demo-flux-tunnel`
+
+The tunnel is a separate V2 workload. Two 640 × 352 byte maps hold angle and
+logarithmic depth. Each pixel adds roll and travel, uses the resulting pair to
+fetch a wall texel with `TEX.REG`, and selects a fog bank from the original depth.
+The seven-word program changes only two uniform values per frame. V1 can change
+an affine transform by scanline, but cannot feed two per-pixel fetch results back
+as the next sample coordinates. Software rasterization or precomputed frames
+would be different workloads.
+
+The maps and 32 KiB wall consume 472 KiB of input TRAM. At 640 × 352 the timeline
+charges 197,856 edges for eight draws, 3,072 for band stores, 32,256 for memory
+and 89 for the remaining work. That leaves about 33,394 edges per interval.
+The two maps alone would take 600 KiB at 640 × 480. All V2 results assume the
+model's VRAM rate and latency allowance. Shared-pool contention and SDRAM bursts
+could reduce that margin or increase setup time.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
