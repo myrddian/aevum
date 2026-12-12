@@ -2212,6 +2212,63 @@ $(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/sy
                    build/libgfx.o build/libg2.o build/libc.o build/cons32cc build/cons32-ld
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh $(workload)
 
+# Flux: boot the native affine demo on either device, or the V2 polar tunnel.
+# build/flux.img keeps the shell for interactive runs and bench-flux. compare-flux
+# checks every matched frame separately, with the existing gfxdiff twin launcher.
+FLUX = examples/graphics/flux
+FLUX_DEMOS = demo-flux-v1 demo-flux-v2 demo-flux-tunnel
+.PHONY: $(FLUX_DEMOS) bench-flux compare-flux
+
+build/FLUX.DAT: $(FLUX)/art.py
+	python3 -B $< $@.tmp && mv $@.tmp $@
+
+build/FLUX1 build/flux-check1: flux_lib = build/libgfx.o
+build/FLUX2 build/flux-check2: flux_lib = build/libg2.o
+build/FLUX1 build/FLUX2: $(FLUX)/main.c
+build/flux-check1 build/flux-check2: tests/benchmarks/flux-check.c tests/integration/kernel/libgfx/checkpoint.h
+build/FLUX1 build/flux-check1: $(FLUX)/v1.c build/libgfx.o
+build/FLUX2 build/flux-check2: $(FLUX)/v2.c build/libg2.o
+build/FLUX1 build/FLUX2 build/flux-check1 build/flux-check2: $(FLUX)/motion.c $(FLUX)/flux.h \
+        build/cons32cc build/cons32-ld build/libc.o $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+	build/cons32cc --compile-all -c -I kernel/include -I $(FLUX) -o $@.o \
+	    $(filter $(FLUX)/%.c tests/benchmarks/flux-check.c,$^)
+	build/cons32-ld --libc build/libc.o -o $@ $@.o $(flux_lib)
+
+build/flux.img: build/system.img build/FLUX1 build/FLUX2 build/FLUX.DAT build/cons32-disk
+	cp $< $@.tmp
+	build/cons32-disk $@.tmp put build/FLUX1 /DEMO/FLUX1
+	build/cons32-disk $@.tmp put build/FLUX2 /DEMO/FLUX2
+	build/cons32-disk $@.tmp put build/FLUX2 /DEMO/TUNNEL
+	build/cons32-disk $@.tmp put build/FLUX.DAT /DEMO/FLUX.DAT
+	mv $@.tmp $@
+
+build/flux-v1.img: session = FLUX1
+build/flux-v2.img: session = FLUX2
+build/flux-tunnel.img: session = TUNNEL
+build/flux-v1.img build/flux-v2.img build/flux-tunnel.img: build/flux.img
+	cp $< $@.tmp
+	printf 'SESSION=/DEMO/%s\n' $(session) > $@.cfg
+	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
+	mv $@.tmp $@
+
+demo-flux-v1: graphics = --graphics v1
+demo-flux-v2 demo-flux-tunnel: graphics = $(GFX_ORACLE)
+$(FLUX_DEMOS): demo-flux-%: build/flux-%.img build/cons32-desktop build/kernel.c32n
+	build/cons32-desktop $(graphics) --disk $< --disk-volatile build/kernel.c32n
+
+bench-flux: build/flux.img build/cons32-mcp build/kernel.c32n
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh flux
+
+compare-flux: build/flux.img build/flux-check1 build/flux-check2 build/gfxid/launch \
+              build/cons32-gfxdiff build/kernel.c32n
+	cp build/flux.img build/flux-compare.img
+	build/cons32-disk build/flux-compare.img put build/gfxid/launch /BIN/TST/GFXID
+	build/cons32-disk build/flux-compare.img put build/flux-check1 /BIN/TST/GFXID1
+	build/cons32-disk build/flux-compare.img put build/flux-check2 /BIN/TST/GFXID2
+	printf 'SESSION=/BIN/TST/GFXID\n' > build/flux-compare.cfg
+	build/cons32-disk build/flux-compare.img write build/flux-compare.cfg /SYS/BOOT.CFG
+	build/cons32-gfxdiff build/kernel.c32n build/flux-compare.img 512
+
 check:
 	sh scripts/check-structure.sh
 

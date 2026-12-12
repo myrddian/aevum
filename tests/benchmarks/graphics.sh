@@ -26,8 +26,12 @@ install_probe() {
     build/cons32-disk "$system_img" put "$scratch/GB" /BIN/GB
 }
 
-rows() {
+read_screen() {
     jq -rs 'map(select(.id == 1001))[0].result.structuredContent.lines[]' "$out" >"$scratch/screen"
+}
+
+rows() {
+    read_screen
     grep -qx 'gb end 0' "$scratch/screen" || fail "$1 incomplete: $(cat "$scratch/screen")"
     awk -v machine="$1" '/^gb / && $2 != "end" { $1 = machine; print }' "$scratch/screen"
 }
@@ -44,6 +48,23 @@ measure() {
 }
 
 case $1 in
+    flux)
+        system_img=build/flux.img
+        for demo in FLUX1 FLUX2 TUNNEL; do
+            GRAPHICS_ARGS=$oracle
+            if [ "$demo" = FLUX1 ]; then
+                GRAPHICS_ARGS='--graphics v1'
+            fi
+            start "$demo"
+            cmd "run /DEMO/$demo bench" 250000000
+            finish
+            read_screen
+            frames=$(grep '^Flux frames ' "$scratch/screen") || fail "$demo incomplete: $(cat "$scratch/screen")"
+            setup=$(awk '/^Flux setup / {print $3}' "$scratch/screen")
+            [ -n "$setup" ] || fail "$demo missing setup time"
+            echo "$demo $frames setup $setup"
+        done
+        ;;
     pair)
         install_probe gfx-pair libgfx
         measure V1 "$STEP_CLOCKS"
