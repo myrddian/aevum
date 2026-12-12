@@ -764,11 +764,12 @@ build/libg2-both: tests/integration/kernel/libg2/both.c build/libgfx.o build/lib
 # The V2 system image (plan ruling N11): the V1 image with LIBG2.O, and its debug build
 # LIBG2D.O, beside LIBGFX.O.
 build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/programs/COPBLIT2 \
-                     build/cons32-disk
+                     build/programs/ROBO2 build/cons32-disk
 	cp build/system.img $@.tmp
 	build/cons32-disk $@.tmp put build/libg2.o /SYS/LIB/LIBG2.O
 	build/cons32-disk $@.tmp put build/libg2-debug.o /SYS/LIB/LIBG2D.O
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
+	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	mv $@.tmp $@
 
 test-libg2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system-v2.img build/libg2-session \
@@ -1630,6 +1631,11 @@ build/programs/ROBOLISP: $(LISP_DEMO_COMMON) $(wildcard $(LISP_ROBO)/*.c $(LISP_
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh robo $@.tmp && mv $@.tmp $@
 
+build/programs/ROBO2: $(LISP_DEMO_COMMON) build/libg2.o $(wildcard $(LISP_ROBO)/*.c $(LISP_ROBO)/*.h \
+                      $(LISP_ROBO)/*.py $(LISP_ROBO)/v2/*.c)
+	mkdir -p $(@D)
+	sh $(LISP_EXAMPLES)/build-demo-runtime.sh robo2 $@.tmp && mv $@.tmp $@
+
 RAILBALL_DIR = examples/railball
 RAILBALL_SOURCES = $(addprefix $(RAILBALL_DIR)/,main.c match.c ball.c skating.c contact.c arena.c board-effects.c tiles.c audio.c arena-sound.c scoreboard.c)
 RAILBALL_ART = $(addprefix $(RAILBALL_DIR)/,skater-art.c skater-poses.c fall-art.c)
@@ -2099,7 +2105,9 @@ test-selfhost: build/cons32-monitor build/kernel-selfhost.c32n build/selfhost.im
 
 ROBO_SOCCER_DIR = examples/lisp/robo-soccer
 ROBO_SOCCER_CORE = $(addprefix $(ROBO_SOCCER_DIR)/,physics.c referee.c policy.c)
-ROBO_SOCCER_REPLAY = $(addprefix $(ROBO_SOCCER_DIR)/,music.c pitch.c primitive-view.c replay.c view.c)
+ROBO_SOCCER_REPLAY = $(addprefix $(ROBO_SOCCER_DIR)/,music.c primitive-view.c view.c)
+ROBO_SOCCER_GFX = $(addprefix $(ROBO_SOCCER_DIR)/,display.c pitch.c)
+ROBO_SOCCER_G2 = $(ROBO_SOCCER_DIR)/v2/display.c
 
 build/robo-soccer-rules: tests/integration/robo-soccer.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_DIR)/soccer.h | build
 	$(CC) $(CFLAGS) $(C99_FLAGS) -I$(ROBO_SOCCER_DIR) -o $@ $< $(ROBO_SOCCER_CORE)
@@ -2128,22 +2136,56 @@ build/bench-soccer/music-score.h: $(ROBO_SOCCER_DIR)/music-score.py | build
 	mkdir -p $(@D)
 	python3 $< > $@.tmp && mv $@.tmp $@
 
-build/bench-soccer/replay.o: tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY) \
-                           $(wildcard $(ROBO_SOCCER_DIR)/*.h) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
-                           build/bench-soccer/pitch-art.h build/bench-soccer/music-score.h build/cons32cc
-	build/cons32cc --compile-all -c -I kernel/include -I $(ROBO_SOCCER_DIR) -I build/bench-soccer \
-	    -o $@ $< $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY)
+# The same seeded match, replay loop, HUD and music on both graphics libraries.
+# Only the control build changes the native bank wait from STARTED to PUBLISHED.
+build/bench-soccer/published.c: Makefile | build
+	mkdir -p $(@D)
+	printf '#define SOCCER_WAIT_EVENT CONS32_G2_PUBLISHED\n#include "v2/display.c"\n' > $@
 
-build/bench-soccer/DUEL: build/bench-soccer/replay.o build/cons32-ld build/libc.o build/libgfx.o build/libsnd.o
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
+DUEL = build/bench-soccer
+DUEL_PLAY = $(DUEL)/DUEL $(DUEL)/DUEL2 $(DUEL)/SERIAL
+DUEL_CHECK = $(DUEL)/check1 $(DUEL)/check2
+$(DUEL_PLAY): loop_source = $(ROBO_SOCCER_DIR)/replay.c
+$(DUEL_CHECK): loop_source = tests/benchmarks/duel-clock.c
+$(DUEL_CHECK): tests/benchmarks/duel-clock.c tests/integration/kernel/libgfx/checkpoint.h
+$(DUEL)/DUEL $(DUEL)/check1: renderer = $(ROBO_SOCCER_GFX)
+$(DUEL)/DUEL $(DUEL)/check1: $(ROBO_SOCCER_GFX) build/libgfx.o
+$(DUEL)/DUEL2 $(DUEL)/check2: renderer = $(ROBO_SOCCER_G2)
+$(DUEL)/SERIAL: renderer = $(DUEL)/published.c
+$(DUEL)/SERIAL: $(DUEL)/published.c
+$(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/check2: $(ROBO_SOCCER_G2) build/libg2.o
+$(DUEL_PLAY) $(DUEL_CHECK): tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY) \
+        $(ROBO_SOCCER_DIR)/replay.c $(wildcard $(ROBO_SOCCER_DIR)/*.h) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
+        $(DUEL)/pitch-art.h $(DUEL)/music-score.h build/cons32cc build/cons32-ld build/libc.o build/libsnd.o
+	build/cons32cc --compile-all -c -I kernel/include -I $(ROBO_SOCCER_DIR) -I $(DUEL) \
+	    -o $@.o tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY) \
+	    $(loop_source) $(renderer)
+	build/cons32-ld --libc build/libc.o -o $@ $@.o $(filter build/libgfx.o build/libg2.o,$^) build/libsnd.o
 
-build/bench-soccer.img: build/system.img build/cons32-disk build/bench-soccer/DUEL
-	cp $< $@.tmp
-	build/cons32-disk $@.tmp put build/bench-soccer/DUEL /DEMO/DUEL
+build/bench-soccer.img: $(DUEL)/DUEL
+build/bench-soccer-v2.img: $(DUEL)/DUEL2
+build/bench-soccer-serial.img: $(DUEL)/SERIAL
+build/bench-soccer.img build/bench-soccer-v2.img build/bench-soccer-serial.img: build/system.img build/cons32-disk
+	cp build/system.img $@.tmp
+	build/cons32-disk $@.tmp put $(filter $(DUEL)/%,$^) /DEMO/DUEL
 	printf 'SESSION=/DEMO/DUEL\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
-	rm -f $@.cfg
 	mv $@.tmp $@
+
+# demo-duel-v2 boots the match directly. The full trainer is /DEMO/ROBO2 on system-v2.img.
+# bench-duel-v2 measures the three V2 paths. compare-duel-v2 compares native V2 with
+# V1 at kickoff and every physics tick through full time, outside the benchmark.
+.PHONY: demo-duel-v2 bench-duel-v2 compare-duel-v2
+demo-duel-v2: build/bench-soccer-v2.img build/cons32-desktop build/kernel.c32n
+	build/cons32-desktop $(GFX_ORACLE) --disk $< --disk-volatile build/kernel.c32n
+
+bench-duel-v2: build/bench-soccer.img build/bench-soccer-serial.img build/bench-soccer-v2.img \
+               build/cons32-emulatorbench build/kernel.c32n build/bench-panel.img
+	@for disk in build/bench-soccer.img build/bench-soccer-serial.img build/bench-soccer-v2.img; do \
+	    echo "$$disk"; \
+	    CONS32_EMULATOR_GRAPHICS=v2 build/cons32-emulatorbench build/kernel.c32n \
+	        "$$disk" build/bench-panel.img || exit 1; \
+	done
 
 build/bench-lisp-blocks.img: build/system.img build/cons32-disk
 	cp $< $@.tmp
@@ -2259,15 +2301,20 @@ $(FLUX_DEMOS): demo-flux-%: build/flux-%.img build/cons32-desktop build/kernel.c
 bench-flux: build/flux.img build/cons32-mcp build/kernel.c32n
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh flux
 
-compare-flux: build/flux.img build/flux-check1 build/flux-check2 build/gfxid/launch \
-              build/cons32-gfxdiff build/kernel.c32n
-	cp build/flux.img build/flux-compare.img
-	build/cons32-disk build/flux-compare.img put build/gfxid/launch /BIN/TST/GFXID
-	build/cons32-disk build/flux-compare.img put build/flux-check1 /BIN/TST/GFXID1
-	build/cons32-disk build/flux-compare.img put build/flux-check2 /BIN/TST/GFXID2
-	printf 'SESSION=/BIN/TST/GFXID\n' > build/flux-compare.cfg
-	build/cons32-disk build/flux-compare.img write build/flux-compare.cfg /SYS/BOOT.CFG
-	build/cons32-gfxdiff build/kernel.c32n build/flux-compare.img 512
+compare-flux: build/flux.img build/flux-check1 build/flux-check2
+compare-flux: twins = build/flux-check
+compare-flux: checkpoints = 512
+compare-duel-v2: build/system.img $(DUEL_CHECK)
+compare-duel-v2: twins = $(DUEL)/check
+compare-duel-v2: checkpoints = 601
+compare-flux compare-duel-v2: build/gfxid/launch build/cons32-gfxdiff build/cons32-disk build/kernel.c32n
+	cp $(filter %.img,$^) build/$@.img
+	build/cons32-disk build/$@.img put build/gfxid/launch /BIN/TST/GFXID
+	build/cons32-disk build/$@.img put $(twins)1 /BIN/TST/GFXID1
+	build/cons32-disk build/$@.img put $(twins)2 /BIN/TST/GFXID2
+	printf 'SESSION=/BIN/TST/GFXID\n' > build/$@.cfg
+	build/cons32-disk build/$@.img write build/$@.cfg /SYS/BOOT.CFG
+	build/cons32-gfxdiff build/kernel.c32n build/$@.img $(checkpoints)
 
 check:
 	sh scripts/check-structure.sh

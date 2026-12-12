@@ -3292,6 +3292,52 @@ The two maps alone would take 600 KiB at 640 × 480. All V2 results assume the
 model's VRAM rate and latency allowance. Shared-pool contention and SDRAM bursts
 could reduce that margin or increase setup time.
 
+## Robo-Soccer · waiting for start on native V2
+
+Measured 13 December 2026 on `codex/graphics-v2-benchmarks` at `66c3c083`
+plus the [native duel](../../examples/lisp/robo-soccer/README.md#native-graphics-v2)
+change (renderer blob `47955a01`). Apple M5 Max, macOS 26.6.2 arm64, 16 MHz
+guest, 60 Hz display. V2 uses 512/64/32 KiB TRAM and 16 MiB VRAM.
+
+### Same match · `test-emulator-performance` and `bench-duel-v2`
+
+The first target supplies the V1 baseline. The second boots three V2 disks
+in the order below. Each runs seed 1112 with the same programs, physics, HUD
+and music. After 360 warmup blanks, count scene page changes over 120 blanks
+(32,000,000 guest edges). A scene can repeat the previous image.
+
+| Renderer | V1 scenes | V2 scenes | V1 scenes/s | V2 scenes/s |
+| --- | ---: | ---: | ---: | ---: |
+| LIBGFX | 115 | 56 | 57.5 | 28 |
+| LIBG2 waiting for PUBLISHED | — | 60 | — | 30 |
+| LIBG2 waiting for STARTED | — | 120 | — | 60 |
+
+The two native executables differ at a single byte, the wait event. With
+PUBLISHED the CPU misses the next start opportunity. At STARTED the device
+has latched the list and the CPU can prepare the next bank while the pixel
+processors render. A separate capture from the first pitch swap counted
+300 and 600 swaps respectively over 600 refreshes.
+
+The compatibility run published 60 frames, four of them raster only.
+[LIBGFX scene admission, item 9](../../spec/abi/libgfx-v3.md) requires
+`gfx_scene_submit` to return busy while a frame is in flight. Waking the
+caller earlier would still leave it unable to submit. The native renderer
+keeps the pitch resident, updates five sprite descriptors and includes
+dirty clock, score and action boxes in the same commit as the pitch.
+An intermediate STARTED build with separate HUD presents managed 116/120.
+
+In `--gfx-timeline` on `build/bench-soccer-v2.img`, the frame at blank 400
+cost 85,548 edges including the HUD. The pitch alone at blank 402 cost
+16,030. Both fit within 266,667 edges in the model. Shared CPU/VRAM pool
+contention and SDRAM bursts could reduce the margin on hardware.
+
+### Visual comparison · `compare-duel-v2`
+
+The separate comparison advances the replay clock by one physics tick per
+iteration. Once each machine settles, `cons32-gfxdiff` compares the composed
+RGB images. V1 and native V2 matched at all 601 checkpoints from kickoff
+through both five-second halves. The timed builds use the normal game clock.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

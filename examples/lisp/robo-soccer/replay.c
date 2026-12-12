@@ -6,7 +6,6 @@
 
 #include "ui.h"
 
-#include <cons32_gfx.h>
 #include <kernel.h>
 #include <stddef.h>
 
@@ -245,7 +244,10 @@ static bool play(Replay *r)
             int32_t clock = r->match.tick / SOCCER_TICKS;
             advance(r, now, age > 80u ? 80u : age);
             if (r->hud_dirty || clock != r->match.tick / SOCCER_TICKS) {
-                if (!match_hud(r) || !soccer_view_present() || !match_hud(r)) {
+                /* LIBG2 presents the whole HUD with the pitch. Both pages have the layout,
+                 * and each HUD update replaces the complete clock, score and action boxes. */
+                if (!match_hud(r) ||
+                    (!soccer_pitch_flips_hud && (!soccer_view_present() || !match_hud(r)))) {
                     return false;
                 }
                 r->hud_dirty = false;
@@ -253,7 +255,7 @@ static bool play(Replay *r)
             if (!soccer_pitch_draw(&r->match)) {
                 return false;
             }
-        } else if (gfx_wait_frame(NULL) != CONS32_DEVICE_OK) {
+        } else if (!soccer_display_wait()) {
             return false;
         }
     }
