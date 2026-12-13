@@ -105,7 +105,7 @@ def verify(image, folder):
 with tempfile.TemporaryDirectory() as folder:
     for device in ("v1", "v2"):
         image = str(Path(folder) / f"{device}.img")
-        disk = "build/gui-v2.img" if device == "v2" else "build/gui.img"
+        disk = "build/gui-v2.img" if device == "v2" else "build/gui-v1.img"
         with Machine("build/cons32-mcp", "build/kernel.c32n", disk,
                      "--graphics", device, "--disk-out", image) as machine:
             run(machine)

@@ -12,14 +12,14 @@ import cpu "cons32:simulator/bindings"
 import "cons32:simulator/machine"
 
 // CONS32_EMULATOR_GRAPHICS picks the device the bench machines have (Graphics V2 Stage 6 ruling
-// N10). Unset or v1 is today's bench. v2 creates ORACLE_CONFIG machines, whose published-frame
+// N10). The default v2 creates ORACLE_CONFIG machines, whose published-frame
 // counter is FRAME_PUBLISHED. Any other value is a usage error.
 bench_config :: proc() -> (machine.Machine_Config, bool) {
 	value := os.get_env("CONS32_EMULATOR_GRAPHICS", context.temp_allocator)
 	switch value {
-	case "", "v1":
+	case "v1":
 		return machine.V1_CONFIG, true
-	case "v2":
+	case "", "v2":
 		return machine.ORACLE_CONFIG, true
 	}
 	fmt.eprintfln("CONS32_EMULATOR_GRAPHICS must be v1 or v2, not %q", value)

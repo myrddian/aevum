@@ -1,0 +1,14 @@
+CONS-32 V2 demos
+Type a command at the shell prompt. Press Q to return from a show.
+
+run afterglow  Nine scenes with a soundtrack. 1-9 jump, R restarts.
+run liquid     Skyline. G lens, C gradient, Space pause.
+run flux2      Rotating texture with animated zoom.
+run tunnel     Fly through a polar texture tunnel.
+run duel       Watch two Robo-Soccer programs compete.
+run robo2      Train Robo-Soccer players on V2.
+run copblit    Copper and Blitter. Filled faces and a wavy logo.
+run copblit2   Native V2 wireframe and Copper showcase.
+run maze       3 for Star Seeker. Q to Lisp, :quit to shell.
+
+Type more /DEMO/README.TXT for the full list.

@@ -131,7 +131,7 @@ def verify(disk, root):
 with tempfile.TemporaryDirectory() as directory:
     for graphics in ("v1", "v2"):
         image = str(Path(directory) / f"{graphics}.img")
-        disk = "build/gui-v2.img" if graphics == "v2" else "build/gui.img"
+        disk = "build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img"
         with Machine("build/cons32-mcp", "build/kernel.c32n", disk,
                      "--graphics", graphics, "--disk-out", image) as machine:
             run(machine)

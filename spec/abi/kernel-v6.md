@@ -331,7 +331,9 @@ This is ADR 0028 §3 with its Amendment 1. Ownership stays cooperative, as
   dropped, as any posted event, when its queue is full or it has no foreground task. A lender
   that may miss one keeps the borrower's id from the lent event and asks `TaskInfo`: state 5
   means held (the screen is the lender's again), a free entry means the borrower ended, and
-  `GraphicsAcquire` returning 0 means the lender owns graphics.
+  `GraphicsAcquire` returning 0 means the lender owns graphics. Since
+  [kernel v11](kernel-v11.md) a live borrower may also have returned the screen.
+  Check `GraphicsOwned()` even when the borrower is still running.
 
 ### The hold key
 

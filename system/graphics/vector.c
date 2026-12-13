@@ -6,6 +6,7 @@
 
 #include "copblit.h"
 #include "mesh.h"
+#include "solid.h"
 
 #include <cons32_gfx.h>
 
@@ -93,16 +94,29 @@ static void draw_shadow(void)
     }
 }
 
-bool demo_draw_object(uint32_t frame)
+static void draw_faces(uint32_t frame)
 {
     DemoPoint points[DEMO_VERTICES];
-    band_count = 0;
-    draw_shadow();
     demo_project(frame, points);
     for (uint32_t i = 0; i < DEMO_FACES; i++) {
         const uint32_t *face = demo_faces[i];
         draw_triangle(points[face[0]], points[face[1]], points[face[2]], FACE_INDEX + i);
     }
+}
+
+const Cons32GfxBand *demo_face_bands(uint32_t frame, uint32_t *count)
+{
+    band_count = 0;
+    draw_faces(frame);
+    *count = band_count;
+    return bands;
+}
+
+bool demo_draw_object(uint32_t frame)
+{
+    band_count = 0;
+    draw_shadow();
+    draw_faces(frame);
     return gfx_buffered_bands(bands, band_count) == CONS32_DEVICE_OK;
 }
 

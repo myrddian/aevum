@@ -146,7 +146,7 @@ config_finish :: proc(parse: Config_Parse) -> (Machine_Config, string) {
 			return V1_CONFIG, fmt.tprintf("%s needs --graphics v2", names[index])
 		}
 	}
-	if !v2 {
+	if parse.seen[GRAPHICS_OPTION] && !v2 {
 		return V1_CONFIG, ""
 	}
 	config := V2_MIN_CONFIG

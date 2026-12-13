@@ -21,7 +21,8 @@
  * back by the entries the `#if` blocks hold. `PipeOutputAttached` follows `ConRows`
  * (spec/abi/kernel-v8.md#exports), and the kernel v9 exports follow it as entries 109 to 112
  * (spec/abi/kernel-v9.md#exports). Message ports follow at entries 113 to 118,
- * then shared memory at 119 to 121 (kernel v10). These indices include profile_exports.h.
+ * then shared memory at 119 to 121 (kernel v10) and GraphicsReturn at 122 (kernel v11).
+ * These indices include profile_exports.h.
  * The kernel exports kernel calls only: the string functions,
  * malloc and its friends, abs, exit and abort are the C library's, which ld links into each
  * program (spec/abi/elf-v1.md#the-c-library). */
@@ -148,6 +149,7 @@ const KExport kernel_exports[] = {
     { "ShmCreate", &ShmCreate },
     { "ShmMap", &ShmMap },
     { "ShmClose", &ShmClose },
+    { "GraphicsReturn", &GraphicsReturn },
 };
 
 const uint32_t kernel_export_count = sizeof kernel_exports / sizeof kernel_exports[0];

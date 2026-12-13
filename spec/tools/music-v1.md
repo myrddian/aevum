@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # MUSIC piano roll and MUS1 game scores
 
-Run `music` in the MAIN shell of `make run-gui` for a two-bar starter.
+Run `music` in the floating shell of `make run-gui` for a two-bar starter.
 Saving writes `/WORK/TUNE.MUS`. The next launch opens that file. A named
 file such as `music /WORK/LEVEL1.MUS` starts empty if missing. In the WORK
 theme, press F10, enter `theme FRIENDLY` and click the piano roll for colour.

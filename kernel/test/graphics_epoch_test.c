@@ -23,6 +23,7 @@
 
 static volatile int32_t lender_ready, lender_lent, borrower_ready, borrower_go, lessee, lease_now;
 static volatile int32_t borrower_leased, lender_back, lender_go;
+static volatile bool explicit_return;
 static volatile uint32_t lender_checks, borrower_checks, woke_epoch, lend_epoch;
 
 static void mark_banks(void)
@@ -54,6 +55,7 @@ static void lender(void)
     check(&lender_checks, 2, GraphicsOwned() == 1);
     ProgramUnlock();
     check(&lender_checks, 3, GraphicsLend(1) == 0);
+    check(&lender_checks, 9, GraphicsReturn() == KERR_NOT_FOUND && GraphicsOwned() == 1);
     lend_epoch = GraphicsEpoch();
     check(&lender_checks, 8, SceneLease(lessee) == 0 && GraphicsEpoch() == lend_epoch);
     if (gfx_device_v2) {
@@ -74,7 +76,7 @@ static void lender(void)
 }
 
 /* The borrower finds the banks zero and the device stopped on V2, marks the banks, leases the
- * scene to the test's task and waits to be told to exit. */
+ * scene to the test's task and returns the screen explicitly or at exit. */
 static void borrower(void)
 {
     check(&borrower_checks, 0, GraphicsRestores(1) == KERR_NOT_FOUND);
@@ -90,6 +92,11 @@ static void borrower(void)
     check(&borrower_checks, 3, SceneLease(lessee) == 0 && GraphicsEpoch() == epoch);
     borrower_leased = 1;
     lend_fx_wait(&borrower_go, EVENT_MS);
+    if (explicit_return) {
+        check(&borrower_checks, 4, GraphicsReturn() == 0 && !GraphicsOwned());
+        check(&borrower_checks, 5, GraphicsReturn() == KERR_NOT_FOUND && !SceneLessee());
+        check(&borrower_checks, 6, lend_fx_wait(&lender_back, EVENT_MS));
+    }
     TaskExit(5);
 }
 
@@ -105,9 +112,10 @@ static void reset(void)
  * and an owner's end with no lender each add 1; a lease and its return add 0, and the borrow
  * ends the lender's lease. On V2 the lender asleep in GraphicsWait wakes at the borrow and finds
  * the epoch risen. */
-bool test_graphics_epoch_lend(void)
+static bool lend_cycle(bool give_back)
 {
     reset();
+    explicit_return = give_back;
     lend_fx_console_display();
     uint32_t start = GraphicsEpoch();
     bool unowned = GraphicsOwned() == 0;
@@ -129,7 +137,7 @@ bool test_graphics_epoch_lend(void)
     bool across = SceneLessee() == 0; /* the borrow ended the lender's lease to this task */
     lease_now = 1;
     bool leased = lend_fx_wait(&borrower_leased, EVENT_MS) && SceneLessee() == lessee &&
-                  SceneReturn() == 0 && GraphicsEpoch() == lent;
+                  (give_back || SceneReturn() == 0) && GraphicsEpoch() == lent;
     borrower_go = 1;
     /* On V2 the return ends in HOLD, which raises the epoch once the lender's frame is bound. */
     bool returned = TaskWait(b) == 5 && lend_fx_wait(&lender_back, EVENT_MS) &&
@@ -143,6 +151,11 @@ bool test_graphics_epoch_lend(void)
            claimed == start + 1u && lend_epoch == claimed && lent == claimed + 1u &&
            (!gfx_device_v2 || woke_epoch == lent) &&
            lender_checks == 0 && borrower_checks == 0;
+}
+
+bool test_graphics_epoch_lend(void)
+{
+    return lend_cycle(false) && lend_cycle(true);
 }
 
 static volatile int32_t frame_owner_ready;

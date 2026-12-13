@@ -14,12 +14,6 @@ build/liquid-bin: $(LIQUID)/main.c $(LIQUID_LIBS) $(COMPILER_RUNTIME) $(KERNEL_H
 build/LIQUID.DAT: $(LIQUID)/art.py | build
 	python3 -B $< $@
 
-build/liquid.img: build/system-v2.img build/liquid-bin build/LIQUID.DAT build/cons32-disk
-	cp $< $@.tmp
-	build/cons32-disk $@.tmp put build/liquid-bin /DEMO/LIQUID
-	build/cons32-disk $@.tmp put build/LIQUID.DAT /DEMO/LIQUID.DAT
-	mv $@.tmp $@
-
 build/liquid-demo.img: build/liquid.img
 	cp $< $@.tmp
 	printf 'SESSION=/DEMO/LIQUID\n' > $@.cfg

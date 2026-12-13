@@ -116,8 +116,8 @@ expect_lines() {
         (map(select(.id == 1000 + $n))[0].result.structuredContent.lines) as $lines |
         ($lines | indices($line) | last) as $i |
         ($ARGS.positional + [$prompt]) as $want |
-        # A full screen of output scrolls just the command off the top.
-        if ($want | length) == 30 then $lines == $want
+        # Long listings scroll off the top. Check every visible line.
+        if ($want | length) >= 30 then $lines == $want[-30:]
         else $i != null and $lines[$i + 1:$i + 1 + ($want | length)] == $want end
     ' "$out" --args "$@" >/dev/null ||
         fail "step $n, after '$line': $(jq -s -c "map(select(.id == 1000 + $n))[0].result.structuredContent.lines" "$out")"

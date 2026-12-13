@@ -11,6 +11,9 @@
 #include "output.h"
 #include "primitive_slots.h"
 #include "structures.h"
+#ifdef LISP_DESKTOP
+#include "desktop.h"
+#endif
 
 #define BUILTIN_SHIFT 16u
 #define BUILTIN_MISS 0xffffu
@@ -96,7 +99,11 @@ static const BuiltinEntry builtins[] = {
     {"%STRUCT-SLOT", lisp_struct_op, FAST_FIELD},
     {"%STRUCT-ACCESSOR", lisp_struct_op, FAST_NONE},
     {"%STRUCT-ACCESSOR-SET", lisp_struct_op, FAST_NONE},
+#ifdef LISP_DESKTOP
+    {"%METHOD-PUBLISH", lisp_desktop_method, FAST_NONE},
+#else
     {"%METHOD-PUBLISH", lisp_method_publish, FAST_NONE},
+#endif
     {"MAKE-HASH-TABLE", lisp_hash_op, FAST_NONE},
     {"GETHASH", lisp_hash_op, FAST_NONE},
     {"%HASH-SET", lisp_hash_op, FAST_NONE},
@@ -199,6 +206,9 @@ static const BuiltinEntry builtins[] = {
     {"CONSOLE-CLEAR", lisp_text_console, FAST_NONE},
     {"COPY-BYTE-RECT", lisp_byte_rect, FAST_NONE},
     {"FILL-BYTE-RECT", lisp_byte_rect, FAST_NONE},
+#ifdef LISP_DESKTOP
+    {"%DESKTOP", lisp_desktop_call, FAST_NONE},
+#endif
 };
 
 static const BuiltinEntry *find_builtin(LispWorld *world, LispValue name)

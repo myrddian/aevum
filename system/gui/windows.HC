@@ -15,6 +15,7 @@ static I32 stack_order[DESK_LIMIT];
 static I32 stack_size;
 static I32 desk_return;
 static I32 held_window = -1;
+static I32 held_object = -1;
 static Bool sizing, swallow;
 static I32 offset_x, offset_y;
 static CoreResource retired[GUI_PANES_MAX];
@@ -27,6 +28,7 @@ static I32 DeskClamp(I32 n, I32 low, I32 high)
 static U0 DeskCancel()
 {
     held_window = -1;
+    held_object = -1;
     swallow = false;
 }
 

@@ -79,6 +79,15 @@ static I32 CommandTheme(class GuiState *g, U8 *args)
 #ifdef GUI_V2
 static I32 CommandDesktop(class GuiState *g, U8 *args)
 {
+    if (!strncmp(args, "mkdir ", 6)) {
+        if (!ON_DESK(g)) {
+            FrameSwitch(g, DESK_NAME);
+        }
+        if (ON_DESK(g)) {
+            return FolderCreate(g, args + 6);
+        }
+        return COMMAND_FAILED;
+    }
     FrameSwitch(g, DESK_NAME);
     if (!ON_DESK(g)) {
         return COMMAND_FAILED;

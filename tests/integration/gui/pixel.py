@@ -103,7 +103,7 @@ def run(m):
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
     for graphics in ("v1", "v2"):
-        shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui.img", image)
+        shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img", image)
         subprocess.run(["build/cons32-disk", image, "put", "build/clip-probe", "/WORK/CLIP"], check=True)
         saved = str(Path(directory) / f"{graphics}.img")
         sprite = Path(directory) / f"{graphics}.px"

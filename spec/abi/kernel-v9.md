@@ -301,6 +301,8 @@ be a console's and kernel v6 already has a lender set its theme again.
 
 ## A borrower's return
 
+[Kernel v11](kernel-v11.md) also uses this procedure for a voluntary return.
+
 Replaces [the borrower's end](kernel-v6.md#lending-the-screen) on a V2 machine. When a borrower
 exits, is killed or traps while its lender is alive, its task end writes the release of
 [graphics task end](#graphics-task-end) and nobody owns: `GraphicsAcquire` returns -6, as while a

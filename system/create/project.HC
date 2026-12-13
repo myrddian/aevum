@@ -130,7 +130,10 @@ static Bool Save()
     return true;
 }
 
-// Capture compiler and linker diagnostics on a private virtual console.
+// The first child on a new console owns its input. Preserve the launcher's
+// foreground task because an icon-launched studio shares it with the compositor,
+// which must receive the graphics loan and return events even during play.
+// Capture compiler, linker and game diagnostics before freeing the console.
 static Bool Tool(const U8 *tool, const U8 *args)
 {
     I32 con = ConCreate(80, 18);
@@ -142,13 +145,7 @@ static Bool Tool(const U8 *tool, const U8 *args)
     }
     I32 id = TaskRunWith(tool, args, TASK_INTERACTIVE, 0);
     ConChildren(0);
-    if (id >= 0 && lisp) {
-        TaskForeground(id);
-    }
     I32 code = id < 0 ? id : TaskWait(id);
-    if (id >= 0 && lisp) {
-        TaskForeground(TaskId());
-    }
     if (ConCells(con, (U8 *)cells, sizeof(cells)) == sizeof(cells)) {
         for (I32 y = 0; y < 18; y++) {
             for (I32 x = 0; x < 80; x++) {
@@ -208,15 +205,7 @@ static U0 Build()
     if (!gui_pixels(&window)) {
         return;
     }
-    I32 child = TaskRun("PLAY", TASK_INTERACTIVE);
-    if (child < 0) {
-        notice = "CANNOT START PLAY";
-        return;
-    }
-    TaskForeground(child);
-    I32 status = TaskWait(child);
-    TaskForeground(TaskId());
-    notice = status ? "GAME EXITED WITH ERROR" : "BACK IN STUDIO";
+    notice = Tool("PLAY", NULL) ? "BACK IN STUDIO" : "GAME EXITED WITH ERROR";
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

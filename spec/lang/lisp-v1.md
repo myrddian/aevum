@@ -97,6 +97,62 @@ or prints an error and exits 1 at the first unhandled error. `run lisp` with no 
 starts the interactive world. `run lisp --repl SOURCE...` loads startup sources into a
 bootstrap REPL, and `--seed` and `--bootstrap` retain their compiler boot behavior.
 
+## Desktop Listener
+
+The V2 Listener icon starts `/BIN/LISP --desktop` with a fresh native world
+and the [desktop library](../../system/lisp/desktop/DESKTOP.LSP) from
+`/LISP/DESKTOP.LSP`. This mode skips saved world startup. You can enter
+forms interactively or use `:load /path/to/file.lsp` for a script.
+The GUI answers requests while DESKTOP is the active workspace. F10
+`desktop` rescans external filesystem changes. The ordinary Lisp prompt
+and embedded Lisp applications have no automatic desktop setup.
+
+| Form | Effect |
+| --- | --- |
+| `(desktop-add-sprite "hero" "/DEMO/HERO.PX")` | Create a new desktop descriptor for an existing sprite and return the object. Use an ID of 1–36 ASCII letters, digits, underscores or hyphens. |
+| `(defparameter *hero* (desktop-find "hero"))` | Look up a stable ID with ASCII case folding. An ordinary file uses its relative path prefixed by `@`. Missing IDs return NIL. |
+| `(desktop-info *hero*)` | Local snapshot as a list of ID, class, entry path, target, label and resolved ID. |
+| `(desktop-inspect *hero*)` | Open the GUI inspector. Dismiss it with Escape before the next action. |
+| `(desktop-invoke *hero* :open)` | Resolve the current object, following shadows, and dispatch to this world's `desktop-open`. |
+| `(desktop-invoke *hero* :edit)` | Start Pixel on a sprite or EMACS on a document. |
+| `(desktop-invoke *hero* :inspect)` | Inspect the selected object itself, even when it is a shadow. |
+| `(desktop-make-shadow *hero* "Games")` | Create and return a shadow in an existing folder relative to DESKTOP. Use `"/"` for the root. |
+| `(desktop-resolve *hero*)` | Read the current terminal object through the catalogue. |
+| `(desktop-default-open *hero*)` | Ask the GUI to perform its built-in open action without another callback. |
+
+Use `desktop-id`, `desktop-class`, `desktop-path`, `desktop-target` and
+`desktop-name` for individual fields. The inspector also supplies the earlier
+three-string `*object*` selection. Use `(desktop-find (desktop-id *object*))`
+for its full typed record. These values are snapshots. No Lisp pointers
+travel between tasks. A successful native launch reports task acceptance.
+The application can still reject invalid input. Ambiguous, changed, busy or
+invalid requests signal an error. An unknown `desktop-invoke` verb returns NIL.
+
+### Live open methods
+
+Each class maps to a Lisp struct. An exact `desktop-open` method for
+`sprite`, `document`, `folder`, `program`, `console` or `listener` also
+claims interactive opens for that class in the desktop session. A shadow
+has type `shadow` and opens through its target. For example, enter
+
+```lisp
+(defmethod desktop-open ((obj sprite)) (desktop-name obj))
+```
+
+Clicking a sprite prints its name. Replace the method live with
+
+```lisp
+(defmethod desktop-open ((obj sprite)) (pixel-edit obj))
+```
+
+Clicks now open Pixel. A second Listener cannot take a claimed class.
+Event processing waits for an empty top-level prompt, allowing a partial
+expression, a running form or a debugger session to finish. A full queue
+shows a busy message. Quitting the Listener releases its ports and drops
+pending events. New clicks use the built-in actions. Reload method source
+in a new Listener to install it again. See the
+[desktop protocol](../abi/libgui-v1.md#desktop-automation-port).
+
 ## Workbench commands
 
 At the REPL, `:describe NAME` prints the symbol's kind, implementation, and argument

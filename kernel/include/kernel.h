@@ -336,6 +336,9 @@ int32_t PaletteSet(int32_t index, uint32_t rgb);
  * caller lent to and lends it the screen again. Each queues a type-9 event for the lender. */
 int32_t GraphicsLend(int32_t on);
 int32_t GraphicsResume(int32_t task);
+/* Give a borrowed display back without ending this task. Returns -1 unless
+ * the caller is the current borrower and its lender is still alive. */
+int32_t GraphicsReturn(void);
 
 /* The scene lease on kernel ABI v6 (spec/abi/kernel-v6.md#the-scene-lease). SceneLease, from the
  * graphics owner, lends the scene engine to task, so a game can run in a pane; SceneReturn gives

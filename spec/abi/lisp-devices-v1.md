@@ -46,6 +46,9 @@ words left to right and uses the regular C calling convention.
   have a different owner in the same world. Closing retires its handles. A returning
   worker automatically schedules graphics cleanup and shuts down its sound session.
   The REPL retains its lease across forms until explicitly closed.
+  Releasing a graphics lease also [returns a borrowed display](kernel-v11.md).
+  The listener continues on its original console and may open graphics again.
+  A standalone graphics claim stays with the task.
 - Opaque bitmap, sample, channel, voice, effect and sample clip handles are checked against the
   current session's corresponding resource table. They print as `#<DEVICE-HANDLE>`.
   Band save requires closed sessions, drained cleanup and a world without reachable

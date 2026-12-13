@@ -7,7 +7,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CREATE game studio for Graphics V2
 
-Run `make run-gui-v2` and enter `create QUEST lisp` in MAIN. The editor opens
+Run `make run-gui`. Click CREATE for the default C project or enter
+`create QUEST lisp` in the floating shell. The editor opens
 on a map with five gems. Press F5 to play. Move with the arrow keys or WASD.
 Pick up a gem to hear the synth. Press Q to return, then F1. Change
 `(defparameter *x* 1)` to `(defparameter *x* 2)`, press F5 again and take
@@ -40,6 +41,11 @@ reuse PLAY after a map or asset change in the same editor session.
 Distribute PLAY and WORLD.DAT together for a compiled game, or GAME.LSP
 and WORLD.DAT for a Lisp game on a system with LISPCART. All three run
 native guest code with normal task privileges. Open only trusted projects.
+F5 starts the game on a private virtual console. Its first task owns that
+console's input. CREATE leaves the compositor's console foreground unchanged
+so the GUI receives the graphics loan and return events. Q or Escape returns
+to the studio, which frees the console after the game exits.
+
 A game must return from each update for the runtime to handle Q and Escape.
 
 ## Workspace

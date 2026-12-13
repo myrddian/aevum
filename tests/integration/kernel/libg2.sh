@@ -83,6 +83,7 @@ echo "libg2: the object exports only g2_ names and links beside LIBGFX"
 # v2_library_on_v1: on a V1 machine the open is refused and nothing is claimed or written.
 cp "$system_img" "$scratch/v1.img"
 "$disk_tool" "$scratch/v1.img" put "$session" /BIN/TST/G2SESS
+GRAPHICS_ARGS='--graphics v1'
 start v1
 cmd 'run /BIN/TST/G2SESS' 100000000
 finish "$scratch/v1.img"

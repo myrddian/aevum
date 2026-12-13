@@ -35,6 +35,7 @@ bool demo_wobble(uint32_t frame);
 int32_t demo_sine(uint32_t phase);
 bool demo_fill(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t color);
 bool demo_draw_object(uint32_t frame);
+int demo_solid_v2(bool (*quit)(void));
 
 #endif
 

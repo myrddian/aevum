@@ -91,6 +91,9 @@ static bool draw_frame(uint32_t frame)
 
 int main(void)
 {
+    if ((*CONS32_IRQ_ENABLE & (1u << 8)) && (*CONS32_SYSTEM_FEATURES & CONS32_FEATURE_GRAPHICS_V2)) {
+        return demo_solid_v2(&quit_requested);
+    }
     if (gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_HIDDEN) != CONS32_DEVICE_OK) {
         Print("COPBLIT: graphics device busy\n");
         return 1;

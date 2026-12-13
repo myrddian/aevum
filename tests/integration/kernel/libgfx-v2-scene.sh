@@ -50,7 +50,7 @@ probe() {
 
 probe 2 --graphics v2 --tram-input-kib 512 --tram-map-kib 64
 echo "libgfx v2: the sprite budget, scene admission, residency, shared frames and odd map entries passed"
-probe 1
+probe 1 --graphics v1
 echo "libgfx v1: the sprite budget and scene admission passed"
 
 # residency: on the minimum sizes, which --graphics v2 alone selects. A streamed frame takes
@@ -82,7 +82,7 @@ grep -q 'TRAP task [0-9]* GFXSCENE: reason 12' "$scratch/write.txt" ||
 if grep -F -q 'tile RAM written' "$scratch/write.txt"; then
     fail "the MOVER to tile RAM finished on the V2 machine"
 fi
-tile_write
+tile_write --graphics v1
 grep -F -q 'tile RAM written' "$scratch/write.txt" ||
     fail "the MOVER to tile RAM on the V1 machine: $(grep -v '^ *$' "$scratch/write.txt")"
 echo "libgfx v2: a MOVER to tile RAM is a bus error on the V2 machine"

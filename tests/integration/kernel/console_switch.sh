@@ -23,6 +23,8 @@ kernel=$2
 system_img=$3
 if [ "${4:-v1}" = v2 ]; then
     GRAPHICS_ARGS='--graphics v2'
+else
+    GRAPHICS_ARGS='--graphics v1'
 fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

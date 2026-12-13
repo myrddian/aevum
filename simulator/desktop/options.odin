@@ -22,14 +22,14 @@ Options :: struct {
 	once, volatile_disk:                             bool,
 	// Open the debugger at start, paused before the first instruction.
 	debug:                                           bool,
-	// The machine configuration (--graphics and the four V2 sizes); V1 unless asked.
+	// New machines use the minimum V2 sizes unless overridden by host options.
 	config:                                          machine.Machine_Config,
 	// Set only on a refused parse: the message naming the bad configuration option.
 	message:                                         string,
 }
 
 parse_options :: proc(args: []string) -> (Options, bool) {
-	options := Options{ram_bytes = cpu.RAM_BYTES, config = machine.V1_CONFIG}
+	options := Options{ram_bytes = cpu.RAM_BYTES}
 	config_parse: machine.Config_Parse
 	explicit_ram := false
 	index := 0

@@ -18,6 +18,7 @@
 #include "../libgui/protocol.h"
 #ifdef GUI_V2
 #include <cons32_draw.h>
+#include "desktop_protocol.h"
 #else
 #include <cons32_gfx.h>
 #endif
@@ -242,6 +243,9 @@ class GuiState {
 #define DESK_NAME "DESKTOP"
 #define ON_DESK(g) ((g)->frames[(g)->frame].desktop)
 static U0 ObjectRefresh(class GuiState *g);
+static U0 ObjectOpen(class GuiState *g, I32 slot);
+static Bool FolderHint(class GuiState *g);
+static I32 FolderCreate(class GuiState *g, U8 *name);
 static I32 ObjectInspect(class GuiState *g, U8 *id);
 static Bool InspectEvent(class GuiState *g, U32 event);
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args);

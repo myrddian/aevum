@@ -220,8 +220,8 @@ finish "$img"
 }' >"$scratch/bin-l"
 grep -q '^d          0 .* TST$' "$scratch/bin-l" || fail "no TST line: $(cat "$scratch/bin-l")"
 [ "$(grep -c '^- ' "$scratch/bin-l")" -ge 10 ] || fail "too few programs: $(cat "$scratch/bin-l")"
-# The programs' stamps rise in the order the Makefile installs them.
-grep '^- ' "$scratch/bin-l" | awk '{ if (NR > 1 && $3 <= last) exit 1; last = $3 }' ||
+# The V2 image replaces GUI in place. The remaining programs retain install order.
+grep '^- ' "$scratch/bin-l" | grep -v ' GUI$' | awk '{ if (NR > 1 && $3 <= last) exit 1; last = $3 }' ||
     fail "stamps out of install order: $(cat "$scratch/bin-l")"
 ls_long /BIN >"$scratch/bin-long"
 set --
@@ -244,7 +244,7 @@ expect_lines 6 '/> run MKDIR /T/A' '/>' "error: cannot make '/T/A': already exis
 expect_lines 7 '/> run MKDIR -p /T/A' '/>' "exit 0"
 
 expect_lines 8 '/> run CP /SYS/BOOT.CFG /T' '/>' "exit 0"
-expect_lines 9 '/> cat /T/BOOT.CFG' '/>' "$(cat "$(dirname "$0")/../../../system/BOOT.CFG")"
+expect_lines 9 '/> cat /T/BOOT.CFG' '/>' "SESSION=/BIN/SHELL" "DESKTOP=ON"
 expect_lines 10 '/> run CP /T/BOOT.CFG /t/boot.cfg' '/>' \
     "error: cannot copy '/T/BOOT.CFG': same file as '/t/boot.cfg'" "exit 1"
 expect_lines 11 '/> run /BIN/TST/OUTPIPE' '/>' "console" "exit 0"
@@ -252,7 +252,7 @@ expect_lines 12 '/> /BIN/TST/OUTPIPE | GREP p' '/>' "pipe"
 expect_lines 13 '/> /BIN/TST/OUTPIPE > /T/OUT.TXT' '/>'
 expect_lines 14 '/> cat /T/OUT.TXT' '/>' "pipe"
 expect_lines 15 '/> run /BIN/TST/OUTPIPE self' '/>' "self 1 0" "exit 0"
-expect 16 '/> run LS -l /T/BOOT.CFG' '(.[0] | test("^- 19  [0-9]+  /T/BOOT.CFG$")) and .[1] == "exit 0"'
+expect 16 '/> run LS -l /T/BOOT.CFG' '(.[0] | test("^- 30  [0-9]+  /T/BOOT.CFG$")) and .[1] == "exit 0"'
 expect_lines 17 '/> run CP /T/A /T/C' '/>' "error: cannot copy '/T/A': is a directory" "exit 1"
 
 expect_lines 19 "/L> run CP $long /T/A/B" '/L>' "exit 0"

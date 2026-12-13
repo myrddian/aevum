@@ -77,6 +77,25 @@ static Cons32DeviceStatus tunnel_list(void)
     return g2_raw_words(0, list, sizeof(list) / 4);
 }
 
+/* The previous program can leave pixels in both pages. The tunnel only
+ * covers the centre, so clear both pages once before entering raw mode. */
+static Cons32DeviceStatus clear_pages(void)
+{
+    Cons32G2Cmd clear = {0};
+    Cons32G2List list;
+    uint32_t fence;
+    clear.op = CONS32_G2_OP_FILL;
+    clear.w = 640;
+    clear.h = 480;
+    TRY(g2_list_init(&list));
+    list.first = &clear;
+    for (int i = 0; i < 2; i++) {
+        TRY(g2_submit(&list, CONS32_G2_FLIP, &fence));
+        TRY(g2_frame_wait(fence, CONS32_G2_PUBLISHED, WAIT_MS));
+    }
+    return CONS32_DEVICE_OK;
+}
+
 Cons32DeviceStatus flux_open(bool tunnel)
 {
     uint32_t bytes = tunnel ? FLUX_TUNNEL_BYTES : FLUX_TEXTURE;
@@ -87,6 +106,9 @@ Cons32DeviceStatus flux_open(bool tunnel)
     }
     TRY(g2_open(CONS32_G2_640, 0));
     TRY(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, flux_tables.palette, 256));
+    if (tunnel) {
+        TRY(clear_pages());
+    }
     TRY(load(bytes));
     return tunnel ? tunnel_list() : affine_list();
 }

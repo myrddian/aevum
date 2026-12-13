@@ -67,8 +67,10 @@ zero selection word means V1 (*ruling A2*).
 `cons32_machine_state_valid` returns 0 when they differ, and the machine entry points must not be
 called on such a pair.
 
-**The default.** Until the cut-over, hosts create V1 machines unless asked for V2. The option that
-asks belongs to each host tool (*ruling A3*).
+**Host default.** The desktop, monitor and standalone MCP server create a minimum-size V2
+machine unless given `--graphics v1`. Custom sizes require explicit `--graphics v2`.
+A monitor restore without a selection follows the saved configuration. Low-level reset and
+zero initialization retain the V1 contract. See [ADR 0045](../../docs/adr/0045-default-v2-hosts.md).
 
 ## Managed TRAM extension
 
@@ -373,7 +375,7 @@ The existing entry points, version check, device state and snapshot format stay 
 | --- | --- |
 | A1 | The configuration is written once by `cons32_devices_configure` and lives in the device array, in the reserved general register words 25 to 29. No structure crosses the ABI: the five values are scalars |
 | A2 | A zero selection word means V1, so storage prepared as under v21 is a valid V1 machine and no V1 host path changes |
-| A3 | The CPU carries its own bus contract, set by `cons32_cpu_configure`, and `cons32_machine_state_valid` checks that it agrees with the device selection. V1 is the host default until the cut-over |
+| A3 | The CPU carries its own bus contract, set by `cons32_cpu_configure`, and `cons32_machine_state_valid` checks that it agrees with the device selection. ADR 0045 changes the host default to V2 and retains explicit V1 |
 | A4 | `cons32_video_compose` keeps one signature and one implementation of the shared steps for both devices |
 | A5 | The C model exposes refresh counts as host-only signals. Stall and latency counters are FPGA-only and have no C entry point |
 | A6 | `cons32_gfx_read` uses the surface-descriptor space codes for VRAM and TRAM and codes 8 to 13 for the banks by role. No host write path is added |
