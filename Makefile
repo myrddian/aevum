@@ -809,6 +809,8 @@ test-libscene bench-libscene: build/scene-bench build/system-v2.img build/kernel
 
 include make/graphics-core.mk
 include make/managed-bench.mk
+include make/liquid.mk
+include make/afterglow.mk
 
 # The managed stack coexists with the standalone scene builder.
 build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \

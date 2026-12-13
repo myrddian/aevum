@@ -235,6 +235,22 @@ Cons32DeviceStatus core_palette(CoreContext ctx, uint32_t which, uint32_t first,
     return gc_result(g2_palette_set(which, first, rgb, count));
 }
 
+Cons32DeviceStatus core_copper_commit(CoreContext ctx, const uint32_t *moves, uint32_t count)
+{
+    if (!gc_context(ctx)) {
+        return CONS32_DEVICE_INVALID;
+    }
+    return gc_state.lost ? CONS32_DEVICE_LOST : gc_result(g2_copper_commit(moves, count));
+}
+
+Cons32DeviceStatus core_copper_disable(CoreContext ctx)
+{
+    if (!gc_context(ctx)) {
+        return CONS32_DEVICE_INVALID;
+    }
+    return gc_state.lost ? CONS32_DEVICE_LOST : gc_result(g2_copper_disable());
+}
+
 Cons32DeviceStatus gc_font_read(uint8_t *bytes)
 {
     if (gc_state.lost) {
