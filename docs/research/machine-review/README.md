@@ -97,13 +97,12 @@ refresh ceiling, make the two cold WAIT/action pairs runnable at least
 148 edges before release. This candidate leaves bulk COPY scavenging.
 It has no effect on the current machine or RTL.
 
-**Include repeated prefetch cancellation in the refresh tests.**
+**Prefetch cancellation — observation only, 13 December 2026.**
 The [CPU loop and SDRAM slot replay](../sequencer-pair.md#prefetch-cancellation-and-refresh)
-found that a redirect on every edge can prevent refresh. Check the guest
-age ceiling and the physical per-chip gap independently. The candidate
-keeps one history bit for consecutive first RAM prefetch presentations
-and suppresses immediate reissue on the second cancellation. Verify it
-with simultaneous DMA and audio before adopting it.
+show why guest refresh age and physical per-chip gaps matter separately.
+Repeated redirects can starve guest refresh. Physical board behaviour
+remains unverified. The owner deferred action on all three experimental
+guards. None is an RTL requirement.
 
 **Use CPU block moves for synchronous copies.** The [kernel policy](../../../kernel/seq_policy.c)
 keeps disk reads and console repaints on the CPU. In the [32 KiB FileRead trial](../sequencer-bench.md#ordinary-fileread),

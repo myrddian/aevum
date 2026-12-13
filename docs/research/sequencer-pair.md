@@ -239,6 +239,10 @@ conflicts rather than retired instructions.
 
 ## Prefetch cancellation and refresh
 
+**Owner decision, 13 December 2026 — observation only.** Leave production
+behaviour unchanged. No cancellation guard has been selected for the C
+model or RTL. The 16-edge list preparation experiment is a separate question.
+
 [Reproducer](../../tests/benchmarks/seqpair/cancel.c) ·
 [Candidate guards](../../tests/benchmarks/seqpair/cancel.h) ·
 [SDRAM slot replay](../../tests/benchmarks/seqpair/windows.c)
@@ -262,12 +266,12 @@ flushes the previous speculative RAM read and requests the same address.
    rejects the state. Widening the snapshot field would hide the bug.
 
 Each candidate changes only the bench. Guard 1 denies a replacement
-prefetch once refresh is due. Settle the refresh on the cancellation
+prefetch once refresh is due. It settles the refresh on the cancellation
 edge when the latch actually becomes free. An outstanding read that
 survives the edge still owns the port. Guard 2 additionally inhibits
 same-edge replacement on every first RAM presentation. Guard 3 applies
 that extra inhibition only on consecutive first presentations of RAM
-prefetches. Remember one bit across advancing edges, clear it on reset.
+prefetches. It remembers one bit across advancing edges and clears it on reset.
 A retained transaction continues normally under all three policies.
 
 | CPU loop, 4,096 edges | Read starts | Guest refreshes | Maximum stored age | Restore at 111 / 115 |
@@ -328,21 +332,19 @@ edge uses the saturated value. Budget the two list contexts separately.
 The compact board still needs any guest v9 age state it lacks (seven bits
 for 0–114). No second datapath, RAM block, multiplier or new address bus
 is required by the guard. The exact ALM count and timing slack require a
-fit. Check the enable path for a combinational loop through grant and
-cancellation. Preserve A[31:0].
+fit. The interaction between grant and cancellation on the enable path
+has yet to be checked for combinational loops.
 
-**Recommendation.** Keep the single executor, two waiting contexts and
-one timed reservation. Use the shared P=16 fallback for bounded preparation
-and leave bulk transfers scavenging. Take guard 3 into an RTL testbench
-with active audio, both chips, cancelled reads and forced refresh coincident
-with DMA. Require the winning grant to suppress every competing new issue.
-The current experiment does not fix the production CPU. A production
-change must cover scalar, batched, list and external bus paths, snapshot
-continuation and replay. If the history bit changes guest issue timing,
-save it or prove it can be reconstructed at every restore boundary.
-Decide how to admit bounded lists before changing
-the bus contract. A generic instruction fetch cannot know that its next
-word is a WAIT before reading it.
+**Open questions.** The microprogram reproduced the snapshot failure.
+The three games stayed within the guest refresh limit. The scheduling
+replay leaves open how both chips behave with simultaneous audio and DMA.
+Guard 3 also raises a replay question. If its history bit changes guest
+issue timing, can it be reconstructed at every restore boundary?
+
+The two-list experiment assumes one executor, two waiting contexts, one
+timed reservation and a shared P=16 fallback. Bulk transfers scavenge free
+edges. Admission remains open because a generic instruction fetch cannot
+know that its next word is a WAIT before reading it.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
