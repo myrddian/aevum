@@ -157,6 +157,86 @@ can precede the first frame. A line conservatively invalidates its destination s
 and a conditional write invalidates its entire clipped box. Tag and version updates
 occur in trace order. These records describe addresses and potential writes only.
 
+## Optional grouped PP bank trace v1
+
+Use `--bank-trace FILE` in place of `--tram-trace FILE` on the monitor or
+`cons32-gfxdiff`, alongside `--gfx-profile FILE`. The ordered byte stream lacks
+the group boundaries needed for lane conflicts. The grouped stream omits VRAM
+changes and cannot replay residency. Both are host-only observations.
+
+`cons32_gfx_profile_banks(void *profile, uint32_t *words, uint32_t capacity)`
+uses the same attachment, lifetime, byte order and overflow conventions as the TRAM
+trace. Supply at least two words. The CLI reserves 512 MiB on request. The header
+holds `0x424E4B01` and the total used word count, including the header.
+
+- A frame starts with `0xFFFFFFFF` followed by FRAME_STARTED. Include frames with no reads.
+- In each group emit one record per TEX, TILE or SPR in program order, even if all
+  lanes miss the surface bounds. Exclude NOP, DST, ROWTAB and ALU table reads.
+- Record header bits 23:20 hold CM and 19:16 hold FOP. Bits 15:12 and 11:8 count
+  successful map and input samples respectively. Bits 7:4 and 3:0 count distinct
+  map and input addresses respectively. All counts are 0–4. Other bits are zero.
+- Append the distinct **input** byte addresses, then distinct **map** entry start
+  addresses as native u32s. Each space records first occurrence order. Managed reads
+  use backing VRAM byte addresses and explicit reads use scratch offsets. A map sample
+  covers two bytes. Duplicate samples broadcast within a group and word only.
+
+Run `PATH="/usr/bin:$PATH" make bench-banks-v2`. For offline replay alone, run
+`python3 -B tests/benchmarks/banks-v2.py build/banks-v2` after capture with the
+bench executable built. Standalone synthetic cases run with `odin test tools/bankbench`.
+The [layout sweep](../../tools/bankbench/layout.odin) emits one row per frame,
+memory and layout. The driver checks the frame and sample counts and the original
+bank-conflict counters against the JSONL. The [measurement](../../docs/research/perf-log.md#pp-tram-banking)
+defines the timing assumptions and the paired layouts. No throughput threshold applies.
+
+## Optional PP refill trace v1
+
+Use `--refill-trace FILE` alongside `--gfx-profile FILE` on the monitor or gfxdiff.
+Select just one of the ordered, grouped and refill trace formats at a time.
+`cons32_gfx_profile_refills(void *profile, uint32_t *words, uint32_t capacity)`
+selects this format on the grouped capture buffer. Its lifetime, size, overflow
+and detach rules are identical. This observation adds no guest-facing state.
+
+The first two native u32s are `0x52464C01` and the used word count. Frame markers
+match the grouped trace. Within a frame the first word identifies the record.
+
+| Marker | Meaning |
+| --- | --- |
+| `0xE0000000` | End of a DRAW, DRAWD or LOAD, including an empty one |
+| `0xF0000000` with bits 21:0 supplied | Setup fill from a hint or ROWTAB. Bit 21 selects map (1) or input (0). Bits 20:0 give the VRAM line number. |
+| Group header | As in the grouped trace, with input fill count in 27:24 and map fill count in 31:28. Include every issued word, even NOP and DST. After both address lists append input then map fill line numbers, one u32 each. |
+
+Line numbers count 128-byte units. At most four input and eight map fills occur
+per word. A map pair can straddle a line. Collect charged fills while visiting
+the lanes, then emit each group's words in program order. The simulator's
+replacement decisions stay fixed. The replay consumes map data before texels.
+Keep independently requested fills of the same line, including after eviction.
+
+Run `PATH="/usr/bin:$PATH" make bench-refills-v2` or replay saved captures with
+`python3 -B tests/benchmarks/refills-v2.py build/refills-v2`. The program checks
+each variant against the host profile for issued words, barrier count and total
+charged fill bytes. In the CSV, `clocks` sums `issued`, `reads`, `latency`,
+`dependency`, `blocked` and `drain`. The `overlap` column counts clocks that
+service a read during a write. It is already included. The [experiment
+notes](../../docs/research/perf-log.md#pp-bank-refill-schedules) define the schedules.
+
+### Offline PP group replay
+
+Run `PATH="/usr/bin:$PATH" make bench-pp-groups-v2`. To repeat just the group sweep
+after the refill benchmark, run `python3 -B tests/benchmarks/pp-groups-v2.py build/refills-v2`.
+The script reconstructs group boundaries from the paired JSONL without changing capture.
+Its temporary `.grp` file starts with native u32 `0x47525001`. For each frame it stores
+the frame number, barrier count, then three u32s per LOAD, DRAW or DRAWD in event order.
+These are group count, words per group (zero for no groups) and a ROWTAB activity flag.
+The decoder checks command boundaries, group lengths and frame markers.
+
+`*.groups.csv` and `groups-summary.csv` report elapsed `clocks` for overlapping
+stages. The columns no longer sum to elapsed time. `isolated` counts groups held
+apart on misses or ROWTAB activity. `batches` counts sets of groups walked together,
+and `launch_wait` counts clocks waiting to reuse a slot or consume a map result.
+The [schedule comparison](../../docs/research/perf-log.md#pp-groups-in-flight)
+holds the captured cache decisions fixed and checks the serial control against the
+split refill replay for each frame and policy.
+
 ## Offline cache experiment
 
 Run `PATH="/usr/bin:$PATH" make bench-tram-v2` for all eight Phase 1 captures, or

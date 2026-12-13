@@ -14,26 +14,34 @@ import cpu "cons32:simulator/bindings"
 
 // A trace needs every LOAD and intervening write, so never export a partial history.
 // The optional storage belongs to the command-line caller for one uninterrupted run.
-tram_trace_start :: proc(m: ^Machine, path: string) -> ([]u32, bool) {
+tram_trace_start :: proc(m: ^Machine, path: string, kind: string) -> ([]u32, bool) {
 	if path == "" {
 		return nil, true
 	}
 	if m.gfx_profile == nil {
-		fmt.eprintln("--tram-trace requires --gfx-profile on Graphics V2")
+		fmt.eprintln("TRAM tracing requires --gfx-profile on Graphics V2")
 		return nil, false
 	}
-	words, err := make([]u32, 64 * 1024 * 1024)
+	mib := 256 if kind == "--tram-trace" else 512
+	words, err := make([]u32, mib * 1024 * 1024 / size_of(u32))
 	if err != nil {
-		fmt.eprintln("Could not allocate 256 MiB for TRAM trace")
+		fmt.eprintfln("Could not allocate %d MiB for TRAM trace", mib)
 		return nil, false
 	}
-	cpu.cons32_gfx_profile_trace(m.gfx_profile, raw_data(words), u32(len(words)))
+	if kind == "--refill-trace" {
+		cpu.cons32_gfx_profile_refills(m.gfx_profile, raw_data(words), u32(len(words)))
+	} else if kind == "--bank-trace" {
+		cpu.cons32_gfx_profile_banks(m.gfx_profile, raw_data(words), u32(len(words)))
+	} else {
+		cpu.cons32_gfx_profile_trace(m.gfx_profile, raw_data(words), u32(len(words)))
+	}
 	return words, true
 }
 
 tram_trace_stop :: proc(m: ^Machine, words: []u32) {
 	if len(words) != 0 {
 		cpu.cons32_gfx_profile_trace(m.gfx_profile, nil, 0)
+		cpu.cons32_gfx_profile_banks(m.gfx_profile, nil, 0)
 		delete(words)
 	}
 }
@@ -43,7 +51,7 @@ tram_trace_export :: proc(words: []u32, path: string) -> bool {
 		return true
 	}
 	if words[1] == 0 {
-		fmt.eprintln("TRAM trace exceeded 256 MiB. Reduce the capture interval.")
+		fmt.eprintln("TRAM trace exceeded its buffer. Reduce the capture interval.")
 		return false
 	}
 	if err := hostfile.write_replace(path, mem.slice_to_bytes(words[:words[1]])); err != nil {

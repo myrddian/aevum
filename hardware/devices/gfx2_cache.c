@@ -95,7 +95,9 @@ void gfx2_cache_invalidate(uint8_t *state, uint32_t first, uint32_t bytes)
     }
 }
 
-static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, bool hint)
+enum probe_kind { HINT, ROW_TABLE, SAMPLE };
+
+static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, enum probe_kind kind)
 {
     uint8_t *state = cp->memory;
     uint32_t ways = 1 + gfx2_word(state, GFX2_CACHE_TWO_WAY);
@@ -104,7 +106,7 @@ static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, bool hint)
     if (recent == block + 1) {
         return;
     }
-    if (hint && recent) {
+    if (kind == HINT && recent) {
         /* Fill only a vacant way, leaving demand recency intact. */
         if (ways == 1 || le_read(tag + 4)) {
             return;
@@ -123,13 +125,16 @@ static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, bool hint)
     uint32_t fills = gfx2_word(state, GFX2_CACHE_FILLS);
     if (fills < cp->fill_limit) {
         gfx2_word_write(state, GFX2_CACHE_FILLS, fills + 1);
+        if (cp->profile != NULL) {
+            gfx2_profile_refill(cp->profile, space, block, kind != SAMPLE);
+        }
     }
 }
 
 /* An advisory setup LOAD warms at most one empty line. Never evict for a hint. */
 void gfx2_cache_hint(const Gfx2Cp *cp, uint32_t space, uint32_t first)
 {
-    probe(cp, space, first / GFX2_CACHE_LINE, true);
+    probe(cp, space, first / GFX2_CACHE_LINE, HINT);
 }
 
 /* The caller checked the complete sample against its validated VRAM extent. */
@@ -137,7 +142,7 @@ const uint8_t *gfx2_cache_read(const Gfx2Cp *cp, uint32_t space, uint32_t first,
 {
     uint32_t last = (first + bytes - 1) / GFX2_CACHE_LINE;
     for (uint32_t block = first / GFX2_CACHE_LINE; block <= last; block++) {
-        probe(cp, space, block, false);
+        probe(cp, space, block, bytes == 4 ? ROW_TABLE : SAMPLE);
     }
     if (cp->profile != NULL) {
         gfx2_profile_read(cp->profile, space, first, bytes,

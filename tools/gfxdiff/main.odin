@@ -18,7 +18,8 @@ import "cons32:simulator/machine"
 // missed checkpoint, 2 on a usage or setup error.
 
 USAGE :: "Usage: cons32-gfxdiff [--tram-ways 1|2] [--minimum] [--self] [--skew-second] " +
-         "[--gfx-profile FILE [--tram-trace FILE]] KERNEL.c32n DISK.img COUNT"
+         "[--gfx-profile FILE [--tram-trace FILE | --bank-trace FILE | --refill-trace FILE]] " +
+         "KERNEL.c32n DISK.img COUNT"
 CHECKPOINT_BASE :: u32(0x4758_0000)
 CHECKPOINT_END :: u32(0x4758_FFFF)
 CHECKPOINT_LIMIT :: 0x7FFE
@@ -33,6 +34,7 @@ SETTLE_LIMIT :: 600
 
 Options :: struct {
 	minimum, self, skew: bool,
+	trace_kind: string,
 	kernel, disk, profile, trace: string,
 	tram_ways:           u32,
 	count:               int,
@@ -59,7 +61,7 @@ main :: proc() {
 		fmt.eprintln("Could not start Graphics V2 profile")
 		os.exit(2)
 	}
-	trace, started := machine.tram_trace_start(&pair.second, options.trace)
+	trace, started := machine.tram_trace_start(&pair.second, options.trace, options.trace_kind)
 	if !started {
 		os.exit(2)
 	}
@@ -83,7 +85,10 @@ parse_options :: proc(args: []string) -> (options: Options, ok: bool) {
 	for i := 0; i < len(args); i += 1 {
 		arg := args[i]
 		switch arg {
-		case "--gfx-profile", "--tram-trace":
+		case "--gfx-profile", "--tram-trace", "--bank-trace", "--refill-trace":
+			if arg != "--gfx-profile" {
+				options.trace_kind = arg
+			}
 			slot := &options.profile if arg == "--gfx-profile" else &options.trace
 			i += 1
 			if i == len(args) || slot^ != "" || args[i] == "" {

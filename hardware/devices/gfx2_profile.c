@@ -7,6 +7,7 @@
 #include "gfx2_profile.h"
 
 #include "cons32_machine.h"
+#include "gfx2_bank_trace.h"
 #include "graphics_layout.h"
 #include "video_internal.h"
 
@@ -30,18 +31,15 @@ typedef struct {
     uint32_t first, frame, commit, blank, cost, unique, count, phase;
 } Frame;
 
-/* One candidate port layout. Coalesce equal addresses within each SIMD fetch. */
-typedef struct {
-    uint32_t address[4], count;
-} Reads;
-
 struct Gfx2Profile {
+    Gfx2BankTrace banks;
+    uint32_t fetch[GFX2_PROGRAM_WORDS_MAX];
     uint32_t *trace;
     uint32_t capacity;
     Frame frames[FRAMES];
     Record events[EVENTS];
     uint32_t total, kept, next, used, band, word, words;
-    Reads input[GFX2_PROGRAM_WORDS_MAX], map[GFX2_PROGRAM_WORDS_MAX];
+    Gfx2Reads input[GFX2_PROGRAM_WORDS_MAX], map[GFX2_PROGRAM_WORDS_MAX];
     uint16_t seen[TRAM_INPUT_MAX + TRAM_MAP_MAX];
 };
 
@@ -51,6 +49,18 @@ _Static_assert(sizeof(Record) == CONS32_GFX_PROFILE_WORDS * sizeof(uint32_t), "p
 uint32_t cons32_gfx_profile_size(void)
 {
     return (uint32_t)sizeof(Gfx2Profile);
+}
+
+Gfx2BankTrace *gfx2_profile_bank_sink(void *profile)
+{
+    return &((Gfx2Profile *)profile)->banks;
+}
+
+void gfx2_profile_refill(Gfx2Profile *p, uint32_t space, uint32_t block, bool setup)
+{
+    bool map = space == GFX2_SPACE_MAP;
+    Gfx2Reads *reads = map ? &p->map[p->word] : &p->input[p->word];
+    gfx2_bank_fill(&p->banks, reads, block, map, setup);
 }
 
 uint32_t cons32_gfx_profile_read(const void *profile, uint32_t back, uint32_t *summary,
@@ -162,6 +172,7 @@ void gfx2_profile_begin(const Gfx2Cp *cp, uint32_t cost)
         emit(p, (uint32_t)TRACE_FRAME << 28);
         emit(p, current(p)->frame);
     }
+    gfx2_bank_frame(&p->banks, current(p)->frame);
     memset(p->seen, 0, sizeof p->seen);
 }
 
@@ -192,6 +203,7 @@ void gfx2_profile_finish(const Gfx2Cp *cp)
     }
     r->vram = (uint32_t)cp->bytes + fills * GFX2_CACHE_LINE - r->vram;
     if (r->opcode == GFX2_OP_DRAW || r->opcode == GFX2_OP_DRAWD || r->opcode == GFX2_OP_LOAD) {
+        gfx2_bank_barrier(&p->banks);
         r->lines64 += (r->vram - r->load) / LINE_BYTES;
     }
     if (r->opcode == GFX2_OP_ENDB || r->opcode == GFX2_OP_STORE) {
@@ -301,6 +313,7 @@ void gfx2_profile_draw(const Gfx2Cp *cp, const Gfx2Rect *rect, const Gfx2PpWord 
     p->words = cp->program.count;
     for (uint32_t j = 0; j < p->words; j++) {
         uint32_t f = words[j].fetch;
+        p->fetch[j] = f;
         uint32_t op = GFX2_FETCH_FOP(f);
         r->alu += GFX2_ALU_AOP(words[j].alu) != GFX2_AOP_NOP ? g : 0;
         r->word_cycles += g * gfx2_fetch_charge(f);
@@ -345,7 +358,8 @@ void gfx2_profile_read(Gfx2Profile *p, uint32_t space, uint32_t offset, uint32_t
     }
     r->map += map ? bytes : 0;
     r->input += map ? 0 : bytes;
-    Reads *reads = map ? &p->map[p->word] : &p->input[p->word];
+    Gfx2Reads *reads = map ? &p->map[p->word] : &p->input[p->word];
+    reads->samples++;
     for (uint32_t i = 0; i < reads->count; i++) {
         if (reads->address[i] == offset) {
             return;
@@ -367,21 +381,16 @@ void gfx2_profile_pixel(Gfx2Profile *p, bool wrote, bool end_group)
         return;
     }
     for (uint32_t j = 0; j < p->words; j++) {
-        Reads *read = &p->input[j];
-        uint32_t bank[4] = {0};
-        uint32_t rounds = 1;
-        for (uint32_t i = 0; i < read->count; i++) {
-            uint32_t n = ++bank[read->address[i] % 4];
-            if (rounds < n) {
-                rounds = n;
-            }
+        Gfx2Reads *read = &p->input[j];
+        if (p->banks.words != NULL) {
+            gfx2_bank_fetch(&p->banks, p->fetch[j], read, &p->map[j]);
         }
-        r->input_extra += rounds - 1;
+        r->input_extra += gfx2_bank_extra(read);
         if (p->map[j].count > 0) {
             r->map_extra += p->map[j].count - 1;
         }
-        read->count = 0;
-        p->map[j].count = 0;
+        read->count = read->samples = read->fills = 0;
+        p->map[j].count = p->map[j].samples = p->map[j].fills = 0;
     }
 }
 

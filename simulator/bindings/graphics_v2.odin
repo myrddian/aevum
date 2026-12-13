@@ -55,6 +55,8 @@ GFX_PROFILE_HEADER :: 9
 foreign cons32 {
 	cons32_gfx_profile_size :: proc "c" () -> u32 ---
 	cons32_gfx_profile_trace :: proc "c" (profile: rawptr, words: [^]u32, capacity: u32) ---
+	cons32_gfx_profile_banks :: proc "c" (profile: rawptr, words: [^]u32, capacity: u32) ---
+	cons32_gfx_profile_refills :: proc "c" (profile: rawptr, words: [^]u32, capacity: u32) ---
 	cons32_gfx_profile_read :: proc "c" (
 		profile: rawptr, back: u32, summary: ^[GFX_PROFILE_HEADER]u32, words: [^]u32, capacity: u32,
 	) -> u32 ---

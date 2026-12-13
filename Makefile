@@ -2381,13 +2381,39 @@ $(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/sy
 # Both compare the minimum and oracle machines on the small scene and Flux Tunnel.
 # bench-tram-v2 measures live fills beside demand-only replay and alternate prefetch policies.
 # Ordered traces and per-frame results go to build/tram-v2. Neither bench runs in test.
-.PHONY: bench-pp-v2 bench-tram-v2
-bench-pp-v2 bench-tram-v2: build/cons32-monitor build/cons32-gfxdiff build/kernel.c32n build/cons32-disk \
+# bench-banks-v2 replays four-lane FETCH groups across input and map layouts.
+# Keep grouped traces under build/banks-v2 for offline comparisons without a guest rerun.
+.PHONY: bench-pp-v2 bench-tram-v2 bench-banks-v2 capture-banks-v2
+# bench-refills-v2 compares synchronous split, dual and wide TRAM under 64-bit DDR return bursts.
+# Replay build/refills-v2 offline with python3 -B tests/benchmarks/refills-v2.py build/refills-v2.
+# bench-pp-groups-v2 compares sharing one PP among independent four-pixel groups.
+# Replay saved traces with python3 -B tests/benchmarks/pp-groups-v2.py build/refills-v2.
+.PHONY: bench-refills-v2 capture-refills-v2 bench-pp-groups-v2
+bench-pp-v2 bench-tram-v2 capture-banks-v2 capture-refills-v2: build/cons32-monitor build/cons32-gfxdiff \
+             build/kernel.c32n build/cons32-disk \
              build/system.img build/system-v2.img build/gfxid/scene build/gfxid/scene_small \
              build/libg2.o build/libc.o build/cons32cc build/cons32-ld build/flux-v2.img \
              build/flux-tunnel.img build/bench-soccer-v2.img
 bench-pp-v2:
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/pp-v2.sh
+
+capture-banks-v2:
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/pp-v2.sh --banks
+
+capture-refills-v2:
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/pp-v2.sh --refills
+
+bench-refills-v2: build/cons32-bankbench capture-refills-v2
+	python3 -B tests/benchmarks/refills-v2.py build/refills-v2
+
+bench-pp-groups-v2: bench-refills-v2
+	python3 -B tests/benchmarks/pp-groups-v2.py build/refills-v2
+
+build/cons32-bankbench: $(wildcard tools/bankbench/*.odin) | build
+	$(ODIN) build tools/bankbench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@
+
+bench-banks-v2: build/cons32-bankbench capture-banks-v2
+	python3 -B tests/benchmarks/banks-v2.py build/banks-v2
 
 build/cons32-trambench: $(wildcard tools/trambench/*.odin) | build
 	$(ODIN) build tools/trambench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@

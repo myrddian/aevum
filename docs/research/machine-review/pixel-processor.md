@@ -15,10 +15,45 @@ address calculations. PSX shows how a pixel pipeline handles a texture miss. Vor
 how to split shared instruction control from repeated integer logic. None of these cores
 implements the CONS-32 word. Keep the issue, forwarding and band commit rules local.
 
-## First experiment
+## Simulation baseline
 
-Replay **Flux affine @156** through a proposed synchronous memory schedule before sizing
-the arithmetic. The [software study](../perf-log.md#what-to-take-to-rtl) counted 76,800
+The [banking sweep](../perf-log.md#pp-tram-banking) replayed real groups against 300
+input and 214 map layouts. The split layout is the baseline for further PP simulation.
+All three candidates preserve the four logical input banks and four PP lanes.
+
+| Candidate | Input bank select for byte address A | 64-bit aligned fill beat |
+| --- | --- | --- |
+| Split each bank into two independent byte slices | `A[2:0] XOR A[8:6]` | One byte per slice. With one read and one write port per slice, a fill can coexist with unrelated hits. |
+| Four byte banks with two read ports each | `A[1:0] XOR A[8:7]` | Two bytes per bank. Writing the beat in one cycle takes both ports or a different write path. |
+| Four 16-bit banks with two shared ports each | `A[2:1] XOR A[8:7]` | Write one halfword per bank and keep one read available. Idle write ports can take a second read. |
+
+Pair split input with four 16-bit map banks selected by `A[2:1] XOR A[7:6]`.
+Allow a dependent read on the clock after its last required beat arrives. Keep the
+remaining line writes in flight and drain at command boundaries. The
+[refill replay](../perf-log.md#pp-bank-refill-schedules) found that split beat dual
+on the minimum tunnel. Four wider shared banks saved 0.49% across the pooled run
+at equal clock. Track them as a comparison until routing, inferred RAM geometry,
+tag bandwidth and clock rate are known. The guest contract is unchanged.
+
+### Hiding read latency on one array
+
+The [group replay](../perf-log.md#pp-groups-in-flight) favours **two groups for a
+one-clock read, three for a two-clock read**. Treat these as candidates for fitting.
+Keep one shared program sequencer, one four-lane ALU and one TRAM launch path.
+For a two-clock hit, group A launches at tick 0, B at 1 and C at 2. A consumes
+its result at 2 and can launch its next dependent word at 3. Rotate groups per
+word. Merely starting B while the final word of A retires misses most of the gain.
+
+Track the slot with each reply. Keep each group's predicate, registers, coordinates,
+active mask and pending OUT separate. For TILE wait for the corresponding map return
+before requesting the texel. Finish the draw before the next command observes the band.
+The replay uses advance knowledge of misses to isolate groups. A circuit needs a stall
+and a safe way to hold younger requests when a miss is discovered. Check this with
+delayed replies before accepting the schedule. Measure selector cost, write ports
+and clock rate alongside ALMs. A fourth slot saved only 0.4% of pooled replay clocks.
+
+Use **Flux affine** to check the synchronous memory schedule before sizing the
+arithmetic. The [software study](../perf-log.md#what-to-take-to-rtl) counted 76,800
 FETCH groups and a same-word dependency in every group. With four single-read byte banks
 selected by address modulo four and identical addresses broadcast, it estimated 126,772
 extra read rounds, or **2.65 rounds per group** including the first. This estimate belongs

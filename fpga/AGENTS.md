@@ -11,7 +11,9 @@ Before planning, generating or editing RTL, read the
 [whole-machine architecture review](../docs/research/machine-review/README.md)
 and inspect the relevant [block diagrams](../docs/research/machine-review/index.html).
 Identify the target profile, the applicable specification and ADRs, and the owners
-of the signals you will change. For Graphics V2 pixel work, also read the
+of the signals you will change. For Graphics V2 work, read
+[Intro to V2 and Architecture](graphic/README.md) before defining ports or pipelines.
+For pixel work, also read the
 [PP function and prior-art guide](../docs/research/machine-review/pixel-processor.md).
 Use the C model to check observable results and ordering. Derive the circuit from
 the interface contract, memory ports, timing and area budget. Keep simulator-only

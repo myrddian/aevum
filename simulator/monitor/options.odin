@@ -22,6 +22,7 @@ Options :: struct {
 	gfx_timeline_event: u32,
 	tram_ways: u32,
 	has_timeline_event: bool,
+	trace_kind: string,
 	explicit_clocks, trace_micro, volatile_disk, sequencer_state: bool,
 	// The graphics selection and sizes (--graphics and its four size options). config_explicit is
 	// set when --graphics was given, which restore reads (Stage 6 ruling N3).
@@ -82,7 +83,7 @@ parse_options :: proc(args: []string) -> (Options, string) {
 			continue
 		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-out",
 		     "--text", "--profile", "--hotspots", "--symbols", "--gfx-timeline",
-		     "--gfx-profile", "--tram-trace", "--gfx-timeline-detail":
+		     "--gfx-profile", "--tram-trace", "--bank-trace", "--refill-trace", "--gfx-timeline-detail":
 			if index == len(args) || args[index] == "" {
 				return {}, "Expected a non-empty file path"
 			}
@@ -179,7 +180,7 @@ config_argument :: proc(parse: ^machine.Config_Parse, name: string, rest: []stri
 validate_options :: proc(options: Options) -> (Options, string) {
 	options := options
 	if options.tram_trace != "" && options.tram_trace == options.gfx_profile {
-		return {}, "Use separate paths for --tram-trace and --gfx-profile"
+		return {}, "Use separate paths for TRAM traces and --gfx-profile"
 	}
 	if message := timeline_options_error(options); message != "" {
 		return {}, message
@@ -235,7 +236,8 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 		slot = &options.symbols
 	case "--hotspots":
 		slot = &options.hotspots
-	case "--tram-trace":
+	case "--tram-trace", "--bank-trace", "--refill-trace":
+		options.trace_kind = arg
 		slot = &options.tram_trace
 	case "--gfx-profile":
 		slot = &options.gfx_profile
