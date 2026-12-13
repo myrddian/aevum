@@ -9,8 +9,8 @@
 // pane's shadow, which keeps the console's ring order: shadow row g is grid row g, which holds
 // console row (g - top) modulo rows. The rows read are converted to glyph words in the colours of
 // pane_ink.HC. When the ring's top has moved by k, the console scrolled by k, so the pane's kept
-// rows are moved up k map rows with gfx_glyph_move, map to map, and only the rows read are
-// written, runs of them with one gfx_glyph_rows each. The cells along the pane's left, right and
+// rows are moved up k map rows with ScreenMove, map to map, and only the rows read are
+// written, runs of them with one ScreenRows each. The cells along the pane's left, right and
 // bottom edges are transparent where their background is the body colour, so the border that
 // look.HC draws on the raster under them (border.HC) shows through their clear glyph pixels.
 // Every shadow row keeps its first and last cells so, which a move leaves true, and the bottom
@@ -83,7 +83,7 @@ static U32 *RowWords(class Pane *p, I32 r)
 }
 
 // Writes the wanted rows from r: a run of them whose shadow rows follow on, without the bottom
-// row, by one gfx_glyph_rows, or the bottom row alone. Returns the row after those written.
+// row, by one ScreenRows, or the bottom row alone. Returns the row after those written.
 static I32 RowsWrite(class Pane *p, I32 r)
 {
     I32 left = p->x / GUI_CELL_W;
@@ -92,14 +92,14 @@ static I32 RowsWrite(class Pane *p, I32 r)
     I32 n = 1;
 
     if (r == p->rows - 1) {
-        gfx_glyph_cells(left, top + r, RowWords(p, r), p->columns);
+        ScreenCells(left, top + r, RowWords(p, r), p->columns);
         pane_written[r] = true;
         return r + 1;
     }
     while (r + n < p->rows - 1 && pane_wanted[r + n] && g + n < p->rows) {
         n++;
     }
-    gfx_glyph_rows(left, top + r, p->words + g * p->columns, p->columns, p->columns, n);
+    ScreenRows(left, top + r, p->words + g * p->columns, p->columns, p->columns, n);
     for (g = r; g < r + n; g++) {
         pane_written[g] = true;
     }
@@ -112,7 +112,7 @@ static U0 RowsMove(class Pane *p, I32 k)
     I32 left = p->x / GUI_CELL_W;
     I32 top = p->y / GUI_CELL_H + 1;
 
-    gfx_glyph_move(left, top, left, top + k, p->columns, p->rows - k);
+    ScreenMove(left, top, left, top + k, p->columns, p->rows - k);
     p->cursor_y -= k;
     if (p->cursor_y < 0) {
         p->cursor_x = -1;
@@ -171,13 +171,13 @@ static U0 PaneCursor(class Pane *p, I32 x, I32 y)
     }
     moved = x != p->cursor_x || y != p->cursor_y;
     if (p->cursor_y >= 0 && !pane_written[p->cursor_y] && moved) {
-        gfx_glyph_cells(left + p->cursor_x, top + p->cursor_y,
+        ScreenCells(left + p->cursor_x, top + p->cursor_y,
                         RowWords(p, p->cursor_y) + p->cursor_x, 1);
     }
     if (y >= 0 && (pane_written[y] || moved)) {
         cell = p->cells + (ShadowRow(p, y) * p->columns + x) * 2;
         word = cell[0] | pane_cursor[cell[1]];
-        gfx_glyph_cells(left + x, top + y, &word, 1);
+        ScreenCells(left + x, top + y, &word, 1);
     }
     p->cursor_x = x;
     p->cursor_y = y;

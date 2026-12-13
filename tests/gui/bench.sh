@@ -15,7 +15,7 @@
 #     console_type) to the GUI's ConPush of it to the focused pane's console;
 #   - pixels: a 320 x 240 pixel pane (BENCH=FULL) whose /BIN/TST/PAINTER F repaints and presents
 #     its whole surface every frame, the work of each GUI draw that copied it to the screen (the
-#     damage take and the MOVER, not the present's wait for the flip).
+#     damage take, transfer and copy recording). Excludes submission and the wait for the flip.
 set -eu
 
 mcp=$1

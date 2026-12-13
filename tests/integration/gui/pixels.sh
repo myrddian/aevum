@@ -131,6 +131,47 @@ is "$first" 10
 is $((first + 1)) 11
 is $((first + 2)) 01
 
+# V2 has no fixed scene lease. Verify the command refuses it without a new pane.
+if [ "${GRAPHICS_ARGS:-}" = "--graphics v2" ]; then
+    # Both panes share one allocation. The second upload must complete before
+    # either copy pins it. Only the upper pane has a pointer mark at (40, 20).
+    start pair
+    cmdline "pixels 128 64 /BIN/TST/PAINTER"
+    clocks "$LOAD_CLOCKS"
+    send 1 "$(motion 552 52)"
+    clocks "$STEP_CLOCKS"
+    cmdline "pixels 128 64 /BIN/TST/PAINTER"
+    clocks "$LOAD_CLOCKS"
+    read_at 552 52 raster
+    upper=$n
+    read_at 552 404 raster
+    lower=$n
+    read_at 635 443 raster
+    corner=$n
+    cmdline "close"
+    clocks "$STEP_CLOCKS"
+    read_at 552 52 raster
+    restored=$n
+    cells 1
+    log=$n
+    finish "$gui_img"
+    lacks_line "$log" 'GUI look error'
+    is "$upper" 18
+    isnt "$lower" 18
+    is "$corner" 17
+    is "$restored" 18
+
+    start scene
+    cmdline "scene /BIN/TST/SCENEPANE pane"
+    cells 1
+    log=$n
+    finish "$gui_img"
+    has_line "$log" 'GUI scene not available'
+    lacks_line "$log" 'GUI open 1 4 /BIN/TST/SCENEPANE'
+    echo "gui pixels v2: damage, pointer events, two panes, /SYS/PIXELS.TXT and scene refusal passed"
+    exit 0
+fi
+
 # A scene pane: SCENEPANE's scene is 320 x 240 of backdrop 00ff00 with a red ff0000 sprite of 8 x 8
 # at (16, 16). Outside the scene, (912, 332) is not the scene. After close, task_list has no
 # SCENEPANE, and a second scene pane leases the scene engine again. close, then Up Up recalling

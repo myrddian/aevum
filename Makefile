@@ -813,9 +813,17 @@ include make/liquid.mk
 include make/afterglow.mk
 
 # The managed stack coexists with the standalone scene builder.
-build/system-v2.img: build/system.img build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
+build/system-v2.img: build/system.img build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
+                     system/create/start.c system/create/start.lsp build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
                      build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o
 	cp build/system.img $@.tmp
+	build/cons32-disk $@.tmp write build/programs/GUI2 /BIN/GUI
+	build/cons32-disk $@.tmp put build/programs/CREATE /BIN/CREATE
+	build/cons32-disk $@.tmp put system/create/start.c /DEMO/START.C
+	build/cons32-disk $@.tmp put system/create/start.lsp /DEMO/START.LSP
+	build/cons32-disk $@.tmp put build/cart-main.o /SYS/LIB/CARTMAIN.O
+	build/cons32-disk $@.tmp put build/cart-runtime.o /SYS/LIB/CART.O
+	build/cons32-disk $@.tmp put build/lispcart /SYS/LIB/LISPCART
 	build/cons32-disk $@.tmp put build/libg2.o /SYS/LIB/LIBG2.O
 	build/cons32-disk $@.tmp put build/libg2-debug.o /SYS/LIB/LIBG2D.O
 	build/cons32-disk $@.tmp put build/libscene.o /SYS/LIB/LIBSCENE.O
@@ -869,11 +877,11 @@ test-copblit-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/syst
 	sh tests/integration/kernel/copblit_v2.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
 	    build/system.img build/system-v2.img build/copblit1
 
-# The system on a Graphics V2 machine: consoles, the GUI on LIBGFX's V2 driver, a scene pane not
+# The system on a Graphics V2 machine: consoles, the native CORE GUI, a scene pane not
 # available, and the GUI lending to a LIBG2 program, holding and resuming it.
 test-system-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system-v2.img
 	sh tests/integration/graphics-v2-system.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
-	    build/system-v2.img
+	    build/system-v2.img build/programs/GUI2
 
 # handover_race before every guarded span of the lender's work, 264 handovers in four sessions:
 # about 46 seconds, so it is in make test (plan ruling N12).
@@ -1374,7 +1382,7 @@ include make/gui.mk
 # the sources and MAKEFILE of the compile-link-run tests (tests/integration/kernel/cc_ld.sh and
 # make.sh).
 SYS_INCLUDE_FILES = $(wildcard compiler/runtime/include/*.h) kernel/include/kernel.h \
-                    system/include/cons32_block.h
+                    system/include/cons32_block.h system/create/cart.h
 # /SYS/HELP holds a page for each program in /BIN and the index (ADR 0015).
 SYS_HELP_FILES = $(wildcard system/help/*.TXT)
 SRC_T_FILES = $(wildcard tests/integration/kernel/src-t/*.*) tests/integration/kernel/src-t/MAKEFILE
@@ -1409,6 +1417,15 @@ RM_SCORES = $(RM_FLOOR_SCORES) $(LISP_DEMO_BUILD)/RMTITLE.MOD
 LISP_DEMO_OBJECTS = build/programs/ROBOMAZE build/programs/MAZE build/programs/ROBOLISP
 LISP_DEMO_MODULES = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.C32M VIEWS.C32M ROBO.C32M AV.C32M FACTORY.C32M EVOLVE.C32M)
 LISP_DEMO_SOURCE = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.LSP VIEWS.LSP ROBO.LSP AV.LSP FACTORY.LSP EVOLVE.LSP)
+CART_LIBS = build/libscene2.o build/libdraw.o build/libtext.o build/libgfxcore.o build/libg2-driver.o build/libsnd.o
+CART_LISP = $(LISP_CORE) $(wildcard system/lisp/program*.c)
+build/lispcart.o: system/create/lisp.c system/create/lisp_device_config.h system/create/runtime.h \
+                  system/create/cart.h $(CART_LISP) $(LISP_HEADERS) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/create -I system/lisp -o $@ $< $(CART_LISP)
+
+build/lispcart: build/lispcart.o build/cart-runtime.o $(CART_LIBS) build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/lispcart.o build/cart-runtime.o $(CART_LIBS)
+
 LISP_DEMO_COMMON = $(LISP_SOURCES) $(LISP_HEADERS) $(LISP_DEVICE_SOURCES) $(LISP_DEVICE_HEADERS) \
                    $(LISP_EXAMPLES)/build-demo-runtime.sh $(LISP_EXAMPLES)/demo-start.c \
                    $(LISP_EXAMPLES)/demo-start.h $(KERNEL_HEADERS) build/cons32cc build/cons32-ld \
@@ -1582,7 +1599,9 @@ build/lisp-device.img: build/system.img build/programs/LISP
 $(filter-out build/programs/COPBLIT build/programs/LISP,$(SYSTEM_PROGRAMS)): build/programs/%: \
         build/system-objs/%.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< $(filter $(HEXDUMP_ELF_OBJECTS),$^) $(SOUND_LIBRARY)
+	build/cons32-ld --libc build/libc.o -o $@ $< $(filter $(HEXDUMP_ELF_OBJECTS) build/libgui.o,$^) $(SOUND_LIBRARY)
+
+build/programs/SHELL: build/libgui.o
 
 SOUND_PROGRAMS = $(addprefix build/programs/,MODPLAY COPPER SYNTH)
 $(SOUND_PROGRAMS): SOUND_LIBRARY = build/libsnd.o
@@ -1729,7 +1748,7 @@ test-railball: build/cons32-mcp build/kernel.c32n build/system.img
 	python3 -B tests/integration/railball.py build/cons32-mcp build/kernel.c32n build/system.img
 
 build/system.img: Makefile $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
-                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI $(GUI_THEMES) build/cons32-disk build/libc.o build/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
+                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/cons32-disk build/libc.o build/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
                   $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(LISP_SEED) $(LISP_COMPILER) \
                   build/lisp-av-demo.lsp $(LISP_MEDIA) $(LISP_CACHE) $(LISP_DEMO_OBJECTS) \
                   $(LISP_DEMO_MODULES) $(LISP_DEMO_SOURCE) $(LISP_EXAMPLES)/demo-index.txt $(ROBO_MAZE)/guide.txt \
@@ -1766,6 +1785,10 @@ build/system.img: Makefile $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_P
 	build/cons32-disk $@.tmp put build/programs/LISP /BIN/LISP
 	build/cons32-disk $@.tmp put build/programs/EMACS /BIN/EMACS
 	build/cons32-disk $@.tmp put build/programs/GUI /BIN/GUI
+	build/cons32-disk $@.tmp put build/programs/MUSIC /BIN/MUSIC
+	build/cons32-disk $@.tmp put system/music/score.h /DEMO/SCORE.H
+	build/cons32-disk $@.tmp put examples/gui/loop.c /DEMO/LOOP.C
+	build/cons32-disk $@.tmp put build/programs/PIXEL /BIN/PIXEL
 	build/cons32-disk $@.tmp put system/README.TXT /README.TXT
 	build/cons32-disk $@.tmp mkdir /SYS
 	build/cons32-disk $@.tmp put system/BOOT.CFG /SYS/BOOT.CFG
@@ -1776,6 +1799,7 @@ build/system.img: Makefile $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_P
 	done
 	build/cons32-disk $@.tmp mkdir /SYS/LIB
 	build/cons32-disk $@.tmp put build/libc.o /SYS/LIB/LIBC.O
+	build/cons32-disk $@.tmp put build/libgui.o /SYS/LIB/LIBGUI.O
 	build/cons32-disk $@.tmp put build/libgfx.o /SYS/LIB/LIBGFX.O
 	build/cons32-disk $@.tmp put build/libsnd.o /SYS/LIB/LIBSND.O
 	build/cons32-disk $@.tmp put build/programs/MODPLAY /BIN/MODPLAY
@@ -1783,6 +1807,9 @@ build/system.img: Makefile $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_P
 	build/cons32-disk $@.tmp put build/programs/SYNTH /DEMO/SYNTH
 	build/cons32-disk $@.tmp put build/programs/COPBLIT /DEMO/COPBLIT
 	build/cons32-disk $@.tmp put build/programs/GFXDESK /DEMO/GFXDESK
+	build/cons32-disk $@.tmp put build/programs/SPRPLAY /DEMO/SPRPLAY
+	build/cons32-disk $@.tmp put examples/gui/sprplay.c /DEMO/SPRPLAY.C
+	build/cons32-disk $@.tmp put build/programs/SWATCHES /DEMO/SWATCHES
 	build/cons32-disk $@.tmp put build/programs/GFXPANEL /DEMO/GFXPANEL
 	build/cons32-disk $@.tmp put build/programs/RAILBALL /DEMO/RAILBALL
 	build/cons32-disk $@.tmp put build/railball/arena.snd /MUSIC/RAIL.SND
@@ -1899,6 +1926,15 @@ build/selfhost.img: build/system.img build/selfhost/MAKEFILE build/cons32-disk $
 		build/cons32-disk $@.tmp put "$$f" "/SRC/CC/$$(basename "$$f")" || exit 1; \
 	done
 	mv $@.tmp $@
+
+build/ipc-bench: tests/benchmarks/ipc/main.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
+                 build/cons32cc build/cons32-ld build/libc.o
+	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o
+
+.PHONY: bench-ipc
+bench-ipc: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img build/ipc-bench
+	PYTHONPATH=tests/integration python3 -B tests/benchmarks/ipc/run.py
 
 test-kernel: build/cons32-mcp build/cons32-monitor build/cons32cc build/kernel.c32n build/kernel-test.c32n \
 		build/cons32-disk build/system.img build/cons32-ld build/cons32-make build/kernel-panic.c32n \
@@ -2312,11 +2348,11 @@ bench-emulator-v2 bench-bus-idle-v2: build/cons32-emulatorbench build/kernel.c32
 bench-bus-idle: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 	CONS32_BUS_IDLE_RUNS=1 build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
-# The same GUI disk and guest edge counters as bench-gui, through the V2 compatibility driver.
+# The native compositor with the same guest edge counters as bench-gui.
 GFX_ORACLE = --graphics v2 --tram-input-kib 512 --tram-map-kib 64
 .PHONY: bench-gui-v2
-bench-gui-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
+bench-gui-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 
 # Measurements only. bench-libgfx runs the identical mixed frame on V1 and V2.
 # bench-libgfx-scenes times guest submissions and uploads, and reads the duel and panel costs.
@@ -2429,14 +2465,14 @@ check:
 # make test-slow holds the rest, and make test-all runs test, test-slow and test-desktop before a
 # branch is offered for merge. Every suite is in exactly one of test and test-slow.
 test: check test-core test-mcp test-workspace test-guest-run test-developer-workbench test-shell-workbench \
-      test-microcode test-memory test-native test-disk \
+      test-microcode test-memory test-native test-disk bench-ipc \
       test-devices test-console test-elf-text \
       test-compiler test-sound test-graphics test-graphics-v2-hosts test-copper-blitter compiler-selfcheck test-runtime test-ld \
       ld-selfcheck test-make make-selfcheck test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing \
       test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
       test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
       test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
-      test-gui test-tools test-tools-text \
+      test-gui test-gui-v2 test-libgui test-pixel test-music test-create test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
       test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \

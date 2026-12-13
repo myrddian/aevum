@@ -1,0 +1,80 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#ifndef CONS32_GUI_H
+#define CONS32_GUI_H
+
+#include <kernel.h>
+
+/* LIBGUI v1. One pixel window per task. Initialise to zero and close before reuse.
+ * The session owns the palette. Paint a complete indexed image before each present. */
+#define GUI_TITLE_BYTES 32
+
+typedef struct GuiWindow {
+    int32_t width;
+    int32_t height;
+    /* Private to LIBGUI. */
+    int32_t service;
+    int32_t events;
+    int32_t handle;
+    uint32_t server;
+    uint8_t *base;
+    uint32_t offset;
+} GuiWindow;
+
+int32_t gui_open(GuiWindow *window, const char *title, int32_t width, int32_t height);
+/* The writable page has width bytes per row. Reacquire after a successful present. */
+uint8_t *gui_pixels(GuiWindow *window);
+int32_t gui_present(GuiWindow *window);
+/* Returns 1 for an event, 0 for empty, or a negative KERR, including KERR_NOT_FOUND
+ * when the session or window closed. Motion coordinates are local to the pane body. */
+int32_t gui_poll(GuiWindow *window, uint32_t *event);
+int32_t gui_close(GuiWindow *window);
+
+/* Launch a normal GUI-owned text pane. A NULL path starts the shell, a NULL out
+ * leaves all control with the desktop. The pane survives the launcher's exit.
+ * The console and task IDs are snapshots. Initialise to zero before opening.
+ * Close or detach before reuse. Detach leaves the pane running. */
+typedef struct GuiConsole {
+    int32_t console;
+    int32_t task;
+    int32_t control;
+    int32_t service;
+} GuiConsole;
+
+int32_t gui_console_open(GuiConsole *out, const char *path, const char *args);
+int32_t gui_console_focus(const GuiConsole *pane);
+int32_t gui_console_close(GuiConsole *pane);
+int32_t gui_console_detach(GuiConsole *pane);
+
+/* One clipboard item can offer several representations of the same content.
+ * Tags are nonzero four-byte identifiers. A text payload excludes the final NUL. */
+#define GUI_CLIP_MAX 4u
+#define GUI_CLIP_TEXT 0x54455854u
+#define GUI_CLIP_PXL8 0x50584c38u
+
+typedef struct GuiClipPart {
+    uint32_t type;
+    uint32_t size;
+    const void *data;
+} GuiClipPart;
+
+typedef struct GuiClipFormat {
+    uint32_t type;
+    uint32_t size;
+} GuiClipFormat;
+
+int32_t gui_clip_copy(const GuiClipPart *parts, uint32_t count);
+int32_t gui_clip_list(GuiClipFormat *formats, uint32_t capacity);
+/* Returns the byte count. Pass NULL for a size query. No partial copies. */
+int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity);
+int32_t gui_clip_clear(void);
+
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

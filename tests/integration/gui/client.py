@@ -1,0 +1,138 @@
+# Copyright (c) 2026 Enzo Reyes.
+# Licensed under the GNU General Public License, version 3 or any later version.
+# Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+# See LICENSE for the terms governing use, modification, and redistribution.
+
+"""Exercise LIBGUI in the real desktop session from the original shell on console 3."""
+
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+from lisp_demos import Machine
+
+
+def lines(machine, number):
+    return [s for s in machine.tool("console_cells", id=number)["lines"] if s]
+
+
+def expect(machine, condition):
+    if not condition:
+        raise RuntimeError((lines(machine, 1), lines(machine, 3)))
+
+
+def pixel(machine, x, y, expected):
+    rows = machine.tool("frame_read", x=x, y=y, w=1, h=1)["rows"]
+    if rows != [expected]:
+        raise RuntimeError((x, y, expected, rows, lines(machine, 1), lines(machine, 3)))
+
+
+def shell_pane(machine):
+    def send(text="", events=()):
+        keys = list(events) + [0x07000000 | ord(ch) for ch in text]
+        machine.tool("console_send", id=1, events=keys)
+        machine.step(20_000_000)
+
+    def motion(x, y):
+        return 0x02000000 | (y << 10) | x
+
+    def check(rows):
+        panes = machine.tool("console_list")["consoles"]
+        expect(machine, len(panes) == 4 and panes[-1]["id"] == 4)
+        pane = panes[-1]
+        expect(machine, (pane["kind"], pane["w"], pane["h"]) == ("text", 64, rows))
+
+    # Launch from the live shared window. Its shell occupies the lower right.
+    send("t")
+    check(21)
+    pixel(machine, 584, 56, "7e2553")
+    send("run /BIN/TST/ARGV first\n")
+    expect(machine, "ARGV 2 /BIN/TST/ARGV first" in lines(machine, 4))
+    send("run /BIN/TST/ARGV par")
+    down, up = 0x03010001, 0x03000001
+    send(events=[motion(640, 368), down, motion(640, 304), up])
+    check(25)
+    # Quit the launcher. The console takes its space, keeps focus and finishes the draft.
+    send("q", [motion(642, 22), down, up])
+    check(43)
+    send("tial\n")
+    expect(machine, "/> run /BIN/TST/ARGV partial" in lines(machine, 4))
+    expect(machine, "ARGV 2 /BIN/TST/ARGV partial" in lines(machine, 4))
+
+    # Narrow a live draft from 64 to 32 columns. It should wrap across two rows.
+    send("run /BIN/TST/ARGV first second third fo")
+    send(events=[motion(512, 512), down, motion(768, 512), up])
+    expect(machine, machine.tool("console_list")["consoles"][-1]["w"] == 32)
+    send("urth\n")
+    wrapped = "".join(lines(machine, 4))
+    expect(machine, "/> run /BIN/TST/ARGV first second third fourth" in wrapped)
+    expect(machine, "ARGV 5 /BIN/TST/ARGV first second third fourth" in wrapped)
+    send("close\n", [0x01010043])
+    expect(machine, len(machine.tool("console_list")["consoles"]) == 3)
+
+
+def run(machine):
+    for _ in range(3):
+        machine.step(50_000_000)
+    consoles = machine.tool("console_list")["consoles"]
+    machine.tool("console_send", id=3, text="run /WORK/PROBE\n")
+    machine.step(45_000_000)
+    expect(machine, "exit 0" in lines(machine, 3))
+    machine.tool("console_send", id=3, text="run /DEMO/SWATCHES\n")
+    machine.step(35_000_000)
+    current = machine.tool("console_list")["consoles"]
+    expect(machine, [c["id"] for c in current] == [c["id"] for c in consoles])
+    # The second tile starts at (560, 32). Check composed RGB, including the glyph overlay.
+    pixel(machine, 584, 56, "1d2b53")
+    pixel(machine, 563, 56, "000000")
+    machine.tool("console_send", id=1, events=[0x02000000 | (56 << 10) | 584, 0x07000020])
+    machine.step(10_000_000)
+    pixel(machine, 563, 56, "fff1e8")
+    pixel(machine, 584, 56, "7e2553")
+    shell_pane(machine)
+    expect(machine, lines(machine, 3).count("exit 0") == 2)
+
+    # Close through the GUI. The application should observe closure and exit normally.
+    machine.tool("console_send", id=3, text="run /DEMO/SWATCHES\n")
+    machine.step(35_000_000)
+    pixel(machine, 584, 56, "1d2b53")
+    keys = [0x01010043] + [0x07000000 | ord(c) for c in "close\n"]
+    machine.tool("console_send", id=1, events=keys)
+    machine.step(15_000_000)
+    expect(machine, lines(machine, 3).count("exit 0") == 3)
+
+    # Kill a background client without a close call. Its mailbox disappears on task exit.
+    machine.tool("console_send", id=3, text="run /DEMO/SWATCHES &\n")
+    machine.step(35_000_000)
+    pixel(machine, 584, 56, "1d2b53")
+    started = next(line for line in lines(machine, 3) if re.fullmatch(r"task \d+ started", line))
+    task = started.split()[1]
+    machine.tool("console_send", id=3, text=f"kill {task}\n")
+    machine.step(40_000_000)
+    expect(machine, f"killed task {task}" in lines(machine, 3))
+    expect(machine, lines(machine, 1)[-2:] == ["GUI close 1", "GUI focus 0"])
+
+    # An explicitly detached console is independent of the client and the pixel path.
+    machine.tool("console_send", id=3, text="run /WORK/PROBE detach\n")
+    machine.step(35_000_000)
+    expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])
+    expect(machine, "/>" in lines(machine, 4))
+    machine.tool("console_send", id=1, events=keys)
+    machine.step(12_000_000)
+    expect(machine, len(machine.tool("console_list")["consoles"]) == 3)
+
+
+with tempfile.TemporaryDirectory() as directory:
+    image = str(Path(directory) / "gui.img")
+    for graphics in ("v1", "v2"):
+        shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui.img", image)
+        subprocess.run(["build/cons32-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
+        with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+                     "--graphics", graphics, "--disk-volatile") as machine:
+            run(machine)
+            print(f"LIBGUI {graphics} shared pages, consoles, resize, input and cleanup passed")
+
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later

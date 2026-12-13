@@ -34,7 +34,8 @@ I32 main()
                 return gfx_close() == CONS32_DEVICE_OK ? 0 : 1;
             }
         }
-        TaskYield();
+        // A resumed V2 borrower restores its static picture on the next graphics call.
+        gfx_wait_frame(0);
     }
 }
 

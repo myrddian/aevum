@@ -1,0 +1,181 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+// CORE owns the 1024 display session. Only raster work needs a draft.
+// Glyph rows, palette and Copper changes go straight to the display plane.
+static CoreContext display;
+static CoreFrame draft;
+static CoreView back, masks;
+static CoreResource pixels, icons;
+static Bool recording;
+static I32 failure;
+
+#include "staging.HC"
+
+// G2 has one claim per task. Restore it after a loan, retaining both
+// allocations but rebuilding every view and repopulating all display data.
+static I32 DisplayOpen(Bool boot)
+{
+    CoreSurface strip = {0, ICON_SIZE, ICON_SIZE * ICON_BITMAPS, ICON_STRIDE, 1, CORE_VRAM, 0, 0};
+    CoreSurface info;
+    I32 status = boot ? core_open(CORE_1024, 0, &display) : core_restore(display);
+
+    if (status) {
+        return status;
+    }
+    recording = false;
+    failure = 0;
+    copy_count = 0;
+    // A retry after rearming lending can still be in the same epoch.
+    // Keep live views so repeated attempts cannot exhaust CORE's view pool.
+    if (boot || core_view_info(display, back, &info)) {
+        image_count = 0;
+        status = core_backbuffer(display, CORE_RASTER_BACK, &back);
+    }
+    if (!status && boot) {
+        status = core_alloc(display, CORE_VRAM, GUI_WIDTH * GUI_HEIGHT, 0, &pixels);
+    }
+    if (!status && boot) {
+        status = core_alloc(display, CORE_VRAM, strip.height * strip.stride, 0, &icons);
+    }
+    if (!status && (boot || core_view_info(display, masks, &info))) {
+        status = core_view(display, icons, &strip, &masks);
+    }
+    return status;
+}
+
+static U0 ScreenWait()
+{
+    WaitFrame();
+}
+
+static I32 ScreenPlane()
+{
+    CoreGlyphs glyphs = {1, CORE_GLYPH_8X16, 0, 0, 0};
+    return core_glyphs(display, &glyphs);
+}
+
+static U0 ScreenPalette(class Theme *t)
+{
+    if (!failure) {
+        failure = core_palette(display, 0, 0, t->palette, THEME_COLOURS);
+    }
+}
+
+static U0 ScreenRows(I32 x, I32 y, U32 *words, I32 stride, I32 count, I32 rows)
+{
+    if (!failure) {
+        failure = core_glyph_rows(display, x, y, words, stride, count, rows);
+    }
+}
+
+static U0 ScreenCells(I32 x, I32 y, U32 *words, I32 count)
+{
+    ScreenRows(x, y, words, count, count, 1);
+}
+
+static U0 ScreenMove(I32 x, I32 y, I32 sx, I32 sy, I32 w, I32 h)
+{
+    if (!failure) {
+        failure = core_glyph_move(display, x, y, sx, sy, w, h);
+    }
+}
+
+static I32 ScreenFont(I32 first, U8 *bits, I32 bytes)
+{
+    return core_glyph_load(display, first, bits, bytes);
+}
+
+static I32 LookBand()
+{
+    U32 moves[] = {
+        CONS32_COPPER_MOVE(0, CONS32_COPPER_GLYPH_CONTROL), 1 | (CORE_GLYPH_16X16 << 1),
+        CONS32_COPPER_MOVE(0, CONS32_COPPER_GLYPH_FONT), LOOK_LARGE_FONT,
+        CONS32_COPPER_MOVE(GUI_CELL_H, CONS32_COPPER_GLYPH_CONTROL), 1,
+        CONS32_COPPER_MOVE(GUI_CELL_H, CONS32_COPPER_GLYPH_FONT), 0
+    };
+    return core_copper_commit(display, moves, 4);
+}
+
+static I32 ScreenDisable()
+{
+    return core_copper_disable(display);
+}
+
+static Bool ScreenDraft()
+{
+    if (!failure && !recording) {
+        failure = core_begin(display, &draft);
+        recording = !failure;
+    }
+    return !failure;
+}
+
+static U0 ScreenFill(I32 x, I32 y, I32 w, I32 h, U32 colour)
+{
+    CoreRect rect = {x, y, w, h};
+    if (ScreenDraft()) {
+        failure = draw_fill(&draft, back, rect, colour, 0);
+    }
+}
+
+#define BorderFill ScreenFill
+
+static U0 BorderLine(I32 x, I32 y, I32 right, I32 bottom, U32 colour)
+{
+    if (ScreenDraft()) {
+        failure = draw_line(&draft, back, x, y, right, bottom, colour, 0);
+    }
+}
+
+static I32 ScreenIcon(I32 i, U8 *bits)
+{
+    U32 size = ICON_SIZE * ICON_STRIDE;
+    return core_upload(display, icons, i * size, bits, size, NULL);
+}
+
+static U0 ScreenExpand(I32 i, I32 x, I32 y, U32 fg, U32 bg)
+{
+    CoreRect src = {0, i * ICON_SIZE, ICON_SIZE, ICON_SIZE};
+    CoreInk ink = {fg, bg, 1, 0};
+    if (ScreenDraft()) {
+        failure = draw_expand(&draft, back, x, y, masks, src, ink);
+    }
+}
+
+static Bool LookSubmit()
+{
+    return recording;
+}
+
+static U0 ScreenFinish(class GuiState *g)
+{
+    CoreFence fence;
+    g->presented = false;
+    if (recording && !failure) {
+        failure = core_submit(&draft, &fence);
+        if (!failure) {
+            recording = false;
+            failure = core_wait(display, fence, CORE_PUBLISHED, 1000);
+            g->presented = !failure;
+        }
+    }
+    if (failure) {
+        if (recording) {
+            core_discard(&draft);
+            recording = false;
+        }
+        // The type-9 loan event drives session reopen after an epoch change.
+        if (failure != CONS32_DEVICE_LOST && failure != CONS32_DEVICE_CONFLICT) {
+            LookError("frame", failure);
+        }
+        failure = 0;
+        g->dirty = GUI_DIRTY_ALL;
+    }
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

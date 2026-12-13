@@ -49,6 +49,35 @@ static int patch_refusal(void)
     return g2_raw_end() || g2_close();
 }
 
+static int plane(CoreContext ctx, uint32_t mode)
+{
+    CoreGlyphs cfg = {0, CORE_GLYPH_8X16, 0, 0, 0};
+    static const uint32_t cells[] = {10, 11, 99, 12, 13};
+    if (mode == CORE_640) {
+        if (core_glyphs(ctx, &cfg) != CONS32_DEVICE_INVALID ||
+            core_glyph_rows(ctx, 1, 1, cells, 3, 2, 2) != CONS32_DEVICE_INVALID) {
+            return __LINE__;
+        }
+        return 0;
+    }
+    if (core_glyphs(ctx, &cfg) || core_glyph_rows(ctx, 1, 1, cells, 3, 2, 2) ||
+        CONS32_GLYPH_MAP[2 * CONS32_GLYPH_COLUMNS + 2] != 13 ||
+        core_glyph_move(ctx, 1, 2, 1, 1, 2, 2) ||
+        CONS32_GLYPH_MAP[2 * CONS32_GLYPH_COLUMNS + 1] != 10 ||
+        CONS32_GLYPH_MAP[3 * CONS32_GLYPH_COLUMNS + 1] != 12) {
+        return __LINE__;
+    }
+    if (core_glyph_rows(ctx, 1, 2, cells, 1, 2, 2) != CONS32_DEVICE_INVALID ||
+        core_glyph_rows(ctx, 127, 1, cells, 2, 2, 1) != CONS32_DEVICE_INVALID ||
+        core_glyph_move(ctx, 2, 2, 1, 2, 2, 1) != CONS32_DEVICE_INVALID ||
+        core_glyph_move(ctx, 1, 95, 1, 2, 2, 2) != CONS32_DEVICE_INVALID ||
+        core_glyph_load(ctx, 2048, (const uint8_t *)cells, 16) != CONS32_DEVICE_INVALID ||
+        CONS32_GLYPH_MAP[2 * CONS32_GLYPH_COLUMNS + 2] != 11) {
+        return __LINE__;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     CoreContext ctx;
@@ -62,9 +91,10 @@ int main(int argc, char **argv)
     if (check("open", core_open(mode, 0, &ctx))) {
         return 1;
     }
-    if (check("core", test_core(ctx)) || check("draw", test_draw(ctx)) ||
-        check("scene", test_scene(ctx)) || check("text", test_text(ctx)) ||
-        (mode == CORE_640 && check("epoch", test_epoch(ctx))) || check("mixed", test_mixed(ctx))) {
+    if (check("plane", plane(ctx, mode)) || check("core", test_core(ctx)) ||
+        check("draw", test_draw(ctx)) || check("scene", test_scene(ctx)) ||
+        check("text", test_text(ctx)) || (mode == CORE_640 && check("epoch", test_epoch(ctx))) ||
+        check("mixed", test_mixed(ctx))) {
         core_close(ctx);
         return 1;
     }

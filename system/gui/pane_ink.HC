@@ -53,19 +53,19 @@ static U0 TextPaneInks(class Theme *t)
     I32 ink;
 
     pane_inks++;
-    pane_body = gfx_glyph_cell(0, 0, t->body, 0);
+    pane_body = ScreenCell(0, 0, t->body, 0);
     for (a = 0; a < PANE_ATTRS; a++) {
         fg = t->textmap[a & 15];
         bg = t->textmap[(a >> 4) & 15];
         if (SameColour(t, fg, bg)) {
             fg = Contrast(t, bg);
         }
-        pane_ink[a] = gfx_glyph_cell(0, fg, bg, 0);
+        pane_ink[a] = ScreenCell(0, fg, bg, 0);
         ink = SameColour(t, bg, t->cursor) ? fg : bg;
         if (SameColour(t, ink, t->cursor)) {
             ink = Contrast(t, t->cursor);
         }
-        pane_cursor[a] = gfx_glyph_cell(0, ink, t->cursor, 0);
+        pane_cursor[a] = ScreenCell(0, ink, t->cursor, 0);
     }
 }
 

@@ -72,7 +72,15 @@ typedef struct BuiltinEntry {
     enum FastPrimitive fast;
 } BuiltinEntry;
 
+#ifdef LISP_APPLICATION_PRIMITIVES
+LispValue lisp_application_call(LispWorld *, const char *, LispValue);
+#define APPLICATION_ENTRY(name) {name, lisp_application_call, FAST_NONE},
+#endif
+
 static const BuiltinEntry builtins[] = {
+#ifdef LISP_APPLICATION_PRIMITIVES
+    LISP_APPLICATION_PRIMITIVES(APPLICATION_ENTRY)
+#endif
     {"+", arithmetic, FAST_ADD},
     {"-", arithmetic, FAST_SUB},
     {"*", arithmetic, FAST_NONE},

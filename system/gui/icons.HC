@@ -6,17 +6,12 @@
 
 // Icons (GUI plan G2 Task 6, the GUI shell design section 2): a theme's icon.NAME pictures, 8 x 8
 // pixels drawn at 2x, so 16 x 16, in one theme colour on another. Each is a 1-bit bitmap in
-// graphics scratch with its rows and columns doubled, which an expand entry of look.HC's Blitter
-// queue draws onto the raster, under glyph cells left transparent for it. A frame's icon is the
+// graphics memory with its rows and columns doubled. The compositor expands it onto the raster,
+// under glyph cells left transparent for it. A frame's icon is the
 // one named for the frame, else shell. A pane's is the one named for its program, else lisp for a
 // program whose name holds LISP, paint for a pixel or scene pane, and shell for the rest. A theme
 // without that icon shows none. The icons for file types wait for a program that lists files.
 
-#define ICON_SIZE 16    // pixels, at 2x
-#define ICON_BITMAPS 16 // the icons a theme can show: later ones are never drawn
-#define ICON_STRIDE 4   // bytes a bitmap row: 2 are used, and the allocator rounds to 4
-
-static U32 icon_handles[ICON_BITMAPS]; // each icon's bitmap, or 0 for none yet
 static Bool icon_ready[ICON_BITMAPS];  // the bitmap holds the current theme's icon
 
 // The icon called name, ignoring case, or -1.
@@ -83,11 +78,8 @@ static U32 IconWide(U8 row)
     return wide;
 }
 
-// Puts the theme's icons into graphics scratch as 1-bit 16 x 16 bitmaps, allocating each slot's
-// bitmap once a session. fresh: the session is new, so the old handles are gone. Returns 0, or the
-// first failure's status. Only icons uploaded by this call are drawn: one that failed, or came
-// after a failure, is left undrawn, never shown with an earlier theme's bitmap.
-static I32 IconsUpload(class Theme *t, Bool fresh)
+// Each doubled mask is 16 pixels wide with a four-byte stride.
+static I32 IconsUpload(class Theme *t)
 {
     U8 bits[ICON_SIZE * ICON_STRIDE];
     U32 wide;
@@ -95,9 +87,6 @@ static I32 IconsUpload(class Theme *t, Bool fresh)
     I32 i;
     I32 r;
 
-    if (fresh) {
-        memset(icon_handles, 0, sizeof(icon_handles));
-    }
     memset(icon_ready, 0, sizeof(icon_ready));
     for (i = 0; i < t->icon_count && i < ICON_BITMAPS; i++) {
         memset(bits, 0, sizeof(bits));
@@ -106,14 +95,7 @@ static I32 IconsUpload(class Theme *t, Bool fresh)
             bits[r * ICON_STRIDE] = wide >> 8;
             bits[r * ICON_STRIDE + 1] = wide & 0xFF;
         }
-        if (icon_handles[i] == 0) {
-            status = gfx_bitmap_alloc(2, ICON_SIZE, &icon_handles[i]);
-            if (status != CONS32_DEVICE_OK) {
-                icon_handles[i] = 0;
-                return status;
-            }
-        }
-        status = gfx_bitmap_upload(icon_handles[i], bits, sizeof(bits), ICON_STRIDE);
+        status = ScreenIcon(i, bits);
         if (status != CONS32_DEVICE_OK) {
             return status;
         }
@@ -125,20 +107,9 @@ static I32 IconsUpload(class Theme *t, Bool fresh)
 // Queues icon i at x, y, set pixels in fg and the rest in bg, unless there is no such icon.
 static U0 IconQueue(I32 i, I32 x, I32 y, U32 fg, U32 bg)
 {
-    Cons32GfxBlit blit;
-
-    if (i < 0 || i >= ICON_BITMAPS || !icon_ready[i]) {
-        return;
+    if (i >= 0 && i < ICON_BITMAPS && icon_ready[i]) {
+        ScreenExpand(i, x, y, fg, bg);
     }
-    memset(&blit, 0, sizeof(blit));
-    blit.source = icon_handles[i];
-    blit.destination = CONS32_GFX_RASTER;
-    blit.destination_x = x;
-    blit.destination_y = y;
-    blit.width = ICON_SIZE;
-    blit.height = ICON_SIZE;
-    blit.key = fg | bg << 8;
-    LookAdd(&blit, CONS32_GFX_QUEUE_EXPAND);
 }
 
 // The pane's title icon, at the right end of its title strip, in the title's colours, inverse

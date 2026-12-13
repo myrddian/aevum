@@ -18,35 +18,6 @@ static U32 BorderColour(class Theme *t)
     return t->palette[t->title] == t->palette[t->body] ? t->title_text : t->title;
 }
 
-static U0 BorderFill(I32 x, I32 y, I32 w, I32 h, U32 colour)
-{
-    Cons32GfxBlit blit;
-
-    memset(&blit, 0, sizeof(blit));
-    blit.destination = CONS32_GFX_RASTER;
-    blit.destination_x = x;
-    blit.destination_y = y;
-    blit.width = w;
-    blit.height = h;
-    blit.key = colour;
-    LookAdd(&blit, CONS32_GFX_QUEUE_FILL);
-}
-
-// A line from (x0, y0) to (x1, y1), both included.
-static U0 BorderLine(I32 x0, I32 y0, I32 x1, I32 y1, U32 colour)
-{
-    Cons32GfxBlit blit;
-
-    memset(&blit, 0, sizeof(blit));
-    blit.destination = CONS32_GFX_RASTER;
-    blit.destination_x = x0;
-    blit.destination_y = y0;
-    blit.source_x = x1;
-    blit.source_y = y1;
-    blit.key = colour;
-    LookAdd(&blit, CONS32_GFX_QUEUE_LINE);
-}
-
 // Queues the text pane's border: the body colour under its edge cells, then the rules.
 static U0 BorderQueue(class Pane *p, class Theme *t)
 {

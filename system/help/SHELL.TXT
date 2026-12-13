@@ -1,5 +1,5 @@
 usage: SHELL has no arguments; it reads commands from the console
-
+In the GUI, Ctrl+C/X copies or cuts the draft. Ctrl+V pastes at the caret.
 Edit up to 512 characters. Left/Right move, Home/End jump, Delete erases.
 Up/Down recall 32 commands from this session. Down restores the draft.
 Addresses and values are hex. Counts and IDs are decimal.

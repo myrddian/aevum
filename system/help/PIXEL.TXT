@@ -1,0 +1,28 @@
+usage: PIXEL [file.SPR [8|16|32]] or PIXEL file.PX
+
+PIXEL   Sprite Studio
+Run pixel for the cat, or pixel /WORK/HERO.SPR 16 to start.
+Specify a size only when creating a new sprite. Default 16.
+For colour, press F10 and enter theme FRIENDLY.
+
+DRAW
+  P Pen    E Erase    L Line    F Flood fill    M Mark
+  Drag on the grid. Right-click picks a visible colour.
+  Click an ink or use 0-9. Zero is transparent in games.
+  A Select all    H Flip X    B Flip Y    N Clear
+  C Copy   X Cut   V Paste    Z Undo      Y Redo
+  Copy offers pixels and hex text. Ctrl+C/X/V also work.
+
+ANIMATE
+  J New frame    D Duplicate    R Remove    [ ] Step
+  Space Play or pause    O Onion skin    - + Frame time
+  Click a frame to edit. K cycles layers. I toggles visibility.
+  Each drawing tool edits one layer of the selected frame.
+  Up to 8 frames, 3 layers and 16 undo steps per project.
+
+SAVE AND EXPORT
+  S saves the project. Q quits, twice to discard changes.
+  T exports visible layers as game tiles, e.g. HERO.SPR.TIL.
+  Press T again to confirm replacement. Save separately.
+  Run sprplay /WORK/HERO.SPR to try it. Arrows move, Q quits.
+  Old .PX files stay single-layer 16x16 hex drawings.

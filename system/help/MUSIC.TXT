@@ -1,0 +1,25 @@
+usage: MUSIC [file.MUS] or MUSIC -play file.MUS
+
+MUSIC   Four-track piano roll
+In a GUI shell, run music for a tune or music /WORK/NEW.MUS
+for a blank score. Use F10 and theme FRIENDLY for colour.
+
+WRITE
+  Click a piano key to hear it. Drag right to hold a note.
+  Right-click a step to erase its note. One pitch per track.
+  Thick notes belong to this track. Thin ones show the others.
+  Arrows move. Enter writes and advances. Delete removes.
+  1-4 Track    W Waveform    M Mute    , . Octave down/up
+  Use -VOL and +VOL for the level. Zero is silent.
+
+ARRANGE
+  Each bar has 16 steps. A step is one sixteenth note.
+  Click a bar. [ and ] change the loop length (1 to 4 bars).
+  C X V Copy, cut or paste this track's bar. Z Y Undo or redo.
+  Space starts or stops the loop. - and + adjust tempo.
+  S Save    Q Quit    Q again discards unsaved changes.
+
+PLAY
+  The starter saves to /WORK/TUNE.MUS. After saving, try
+  music -play /WORK/TUNE.MUS from the shell. Q stops.
+  Games can use /DEMO/SCORE.H with LIBSND.

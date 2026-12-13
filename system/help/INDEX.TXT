@@ -17,11 +17,11 @@ Programs in /BIN:
   HEXDUMP  inspect an ELF object or show a file's bytes in hex
   MORE     page through a file
   VI       edit a file     EMACS    edit buffers in system Lisp
-  HELP     show these pages
+  HELP     show these pages    MUSIC    edit notes and play synth loops
   FSCK     check the disk for damage
   MEM      show memory usage   GUI      the GUI session and its themes
-  CC       compile C or HolyC32
+  CC       compile C or HolyC32  CREATE   make a game in the V2 GUI
   LD       link objects into a program
   MAKE     rebuild programs from a MAKEFILE
-  MODPLAY  play a MOD file
+  MODPLAY  play a MOD file     PIXEL    draw and animate game sprites
 Options come before operands, and "--" ends options in file and text tools.

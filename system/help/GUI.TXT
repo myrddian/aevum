@@ -21,7 +21,7 @@ Typing goes to the focused pane. F10 focuses the command line, F11 the next
 pane, and F12 shows the next frame. A click focuses a pane or shows a
 frame, and dragging the line between two panes resizes them. Commands:
   split          split the focused pane and run SHELL in the new half
-  close          close the focused pane, ending what runs in it
+  close          close the focused pane and end any program it launched
   frame NAME     show the frame NAME, making it if new
   save NAME      save the last command line as NAME
   forget NAME    remove the saved command NAME
@@ -41,6 +41,12 @@ A pixel pane shows its program's LIBGFX drawing; pointer moves and clicks
 over it reach the program. /SYS/PIXELS.TXT lists programs that always get
 one: a line PATH W H, a full path and the surface's size in pixels, W a
 multiple of 4 up to 1024 and H up to 768; # starts a comment line.
+A LIBGUI program can open its own window from an existing shell. Try
+pixel to edit sprites (help pixel), or run /DEMO/SWATCHES in MAIN.
+In Swatches, move the pointer over a colour,
+press Space to rotate the colours or T to open a separate shell pane.
+Click Swatches and press Q to quit. The shell stays open. Closing a
+LIBGUI pixel pane signals the application so it can clean up and exit.
 A program that takes the whole screen, such as /DEMO/GFXPANEL, gets it;
 Ctrl+Alt+F12 then holds it and asks on the command line: e ends it, k
 keeps it held for resume. Its end gives the screen back too.

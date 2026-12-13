@@ -14,6 +14,13 @@
 // gives the lease back, and the GUI then stops placing the scene. A hidden frame's scene pane is
 // not placed until its frame is shown again.
 
+#ifdef GUI_V2
+// V2 has no leasable fixed scene engine. Keep the command diagnostic.
+static Bool SceneUnavailable()
+{
+    return true;
+}
+#else
 #define SCENE_ON 1u
 
 // Writes the presentation registers: the scene in pane p's body, or nothing for p NULL. Returns
@@ -101,6 +108,8 @@ static Bool SceneUnavailable()
     Cons32GfxCaps caps;
     return gfx_caps(&caps) == CONS32_DEVICE_OK && caps.driver == CONS32_GFX_DRIVER_V2;
 }
+#endif
+
 // scene COMMAND [ARGS]: runs the program COMMAND names in a new scene pane and leases it the scene
 // engine. Logs GUI scene P T, or GUI scene error E when the lease is refused. A scene pane closed
 // in the same event drain no longer counts, though SceneFrame has not seen it yet.

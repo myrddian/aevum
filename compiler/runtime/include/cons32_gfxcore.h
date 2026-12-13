@@ -95,6 +95,23 @@ Cons32DeviceStatus core_copper_commit(CoreContext ctx, const uint32_t *moves, ui
 Cons32DeviceStatus core_copper_disable(CoreContext ctx);
 Cons32DeviceStatus core_palette(CoreContext ctx, uint32_t which, uint32_t first,
                                 const uint32_t *rgb, uint32_t count);
+/* Immediate display plane operations in CORE_1024. Row strides count cells. */
+#define CORE_GLYPH_8X16 0u
+#define CORE_GLYPH_8X8 1u
+#define CORE_GLYPH_16X16 2u
+typedef struct {
+    uint32_t enabled, cell, font;
+    int32_t origin_x, origin_y;
+} CoreGlyphs;
+
+Cons32DeviceStatus core_glyphs(CoreContext ctx, const CoreGlyphs *config);
+Cons32DeviceStatus core_glyph_rows(CoreContext ctx, uint32_t x, uint32_t y, const uint32_t *cells,
+                                  uint32_t stride, uint32_t count, uint32_t rows);
+Cons32DeviceStatus core_glyph_move(CoreContext ctx, uint32_t dx, uint32_t dy, uint32_t sx,
+                                  uint32_t sy, uint32_t w, uint32_t h);
+Cons32DeviceStatus core_glyph_load(CoreContext ctx, uint32_t first, const uint8_t *bits,
+                                  uint32_t bytes);
+
 Cons32DeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, uint32_t flags,
                               CoreResource *out);
 Cons32DeviceStatus core_release(CoreContext ctx, CoreResource res);

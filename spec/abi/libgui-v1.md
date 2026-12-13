@@ -1,0 +1,248 @@
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+
+# LIBGUI v1
+
+A program in an existing session can open a tiled window, paint its pixels
+and receive input. It can also start a shell or another program in a
+[virtual console](kernel-v5.md#virtual-consoles). Both operations preserve
+the caller's console and pipes. The GUI process owns the screen, layout, focus and palette. It uses
+[message ports and shared RAM](kernel-v10.md) to communicate with clients.
+The kernel sees ordinary messages and memory allocations.
+
+## Compositor
+
+Both images install the session at `/BIN/GUI` and use the same client
+protocol. The V1 image links LIBGFX. On V2 the compositor opens a
+[CORE](libgfxcore-v1.md) 1024 × 768 session. Console text and the cursor
+use the hardware glyph plane. Display Copper selects the wide title font.
+[LIBDRAW](libdraw-v1.md) draws borders, expands icon masks and copies
+pane images to the raster back page in a single draft. Text-only updates
+need no raster submission.
+
+Visible pane bodies share a screen-sized VRAM allocation. Layout changes
+repack them. Pixel consoles upload changed spans rounded out to whole
+words, and a shared window swap uploads its visible image. All uploads
+finish before the first copy pins the allocation. The next raster page
+reuses the same VRAM pixels. The compositor redraws both pages after
+restoring its session from a full-screen loan. V2 has no fixed scene
+engine to lease, so the legacy `scene` command remains unavailable.
+
+## Using the library
+
+Include [cons32_gui.h](../../compiler/runtime/include/cons32_gui.h) and link
+`/SYS/LIB/LIBGUI.O` with libc. Start with a zero-initialised `GuiWindow` in
+the task that will own it. The same task makes all calls. Do not copy a live
+window or change its fields. Each task can have one pixel window and multiple console panes.
+
+| Call | Result |
+| --- | --- |
+| `gui_open(&w, title, width, height)` | 0 once the GUI has mapped the images and focused the pane |
+| `gui_pixels(&w)` | Writable back image, or NULL for an empty window or one closed by the user |
+| `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
+| `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
+| `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
+
+The nonempty title is at most 31 bytes. Width is a multiple of four from
+4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
+per pixel and exactly `w.width` bytes per row. The first 16 colours follow
+the session theme. The GUI splits the focused pane along its longer side,
+or fills an empty frame. It clips the fixed image to the body under the title
+and fills any unused area in the theme's body colour. Resizing changes the
+viewport. It preserves the image dimensions.
+
+Write an entire image into the pointer returned by gui_pixels. A successful
+gui_present hands that image to the GUI. Stop writing through the old
+pointer and call gui_pixels again to get the other page. It may contain
+an older image. Only the application writes pixels. The GUI can read its
+front image again after a resize, frame switch or screen loan. The reply
+acknowledges the handoff. It makes no guarantee about scanout or whether a
+newer image will replace the current one before it becomes visible.
+
+Input uses the existing 32-bit keyboard, character, motion and button event
+words. Keyboard input follows focus. Motion is relative to the top left
+of the pane body. Check against the image dimensions before indexing because
+the pointer can be over the margin. GUI shortcuts remain with the session.
+The GUI coalesces motion between buttons or keys within a frame. The
+window receiving a left press gets its release even outside the pane.
+Drain input regularly. The port holds eight events. The GUI retries
+pending motion and a captured release, but can drop other input on overflow. Closing the pane sets a separate shared word so a full event queue
+cannot lose the close indication.
+
+## Virtual console panes
+
+Call `gui_console_open(NULL, NULL, NULL)` to open a shell and leave the pane
+under desktop control. There is no prerequisite pixel window. To control a
+console from the launching task, pass a zero-initialised `GuiConsole`.
+
+| Call | Effect on success |
+| --- | --- |
+| `gui_console_open(&pane, path, args)` | Start the program in a new, focused text pane |
+| `gui_console_focus(&pane)` | Show its frame and focus the pane |
+| `gui_console_close(&pane)` | Close the pane and its program tree using the desktop's close operation |
+| `gui_console_detach(&pane)` | Drop the caller's control and leave the pane running |
+
+All four calls return zero on success. A NULL path selects `/BIN/SHELL`.
+Otherwise pass an absolute program path of up to 127 bytes. The optional
+argument string is at most 255 bytes and uses [TaskRunWith](kernel-v1.md#programs)
+parsing. The GUI opens a text pane even for a program mentioned in
+`/SYS/PIXELS.TXT`. On launch failure the GUI returns the loader error,
+frees the provisional console and preserves the original layout and focus.
+
+The GUI owns the console. It launches the program with that console as its
+standard input and output, routes keyboard input there when focused, and
+draws the text grid and cursor. A divider drag changes the actual cell
+dimensions and generates the usual [resize event](kernel-v6.md#console-events).
+The shell reflows its pending edit. As with command-line panes, the contents
+remain visible with the exit status after the program ends. Closing the
+pane through the desktop ends its program tree. Closing the launcher's
+pixel window or exiting the launcher leaves the console running.
+
+`pane.console` and `pane.task` record the initial console and program IDs.
+Both IDs can be reused. Keep the complete record in the launching task and
+never edit or duplicate it. For a controlled launch the caller retains one
+4 KiB page until close, detach or task exit. Detach is local and works even
+if the GUI has stopped. Focus or close after the user removed the pane
+returns `KERR_NOT_FOUND`. Close releases the caller's reference on success
+and on that error. Detach or close before reusing the record.
+
+## Session clipboard
+
+Any task can use the clipboard while the GUI runs. No window is required.
+One item can carry up to four representations totalling at most 2 MiB.
+Each has a unique nonzero 32-bit type and a positive byte count. Applications
+can agree on new types without changing the GUI or kernel.
+
+| Call | Result on success |
+| --- | --- |
+| `gui_clip_copy(parts, count)` | 0 after replacing the entire item |
+| `gui_clip_list(formats, capacity)` | Number of formats in publication order, zero if empty |
+| `gui_clip_read(type, dst, capacity)` | Byte count of the requested representation |
+| `gui_clip_clear()` | 0 after releasing the current item |
+
+Each `GuiClipPart` gives the type, size in bytes and source address.
+LIBGUI copies these bytes once into a fresh shared allocation. The GUI
+retains the allocation before replying, so the publisher can reuse its buffers
+or exit. A failed publication leaves the previous item available. Only the
+directory crosses the port. The GUI neither parses nor copies the payload.
+A reader maps the snapshot briefly and copies the requested bytes into its
+own buffer. Clients must treat published memory as immutable. The system
+relies on cooperative tasks. Any session client can read, replace or clear
+the item. It expires when the GUI exits and stays local to the guest.
+
+List capacity counts `GuiClipFormat` entries (type and byte size). Read
+capacity counts bytes. Pass NULL as the output to query the required
+count. An undersized buffer returns `KERR_NO_SPACE` without partial output.
+An absent format or service returns `KERR_NOT_FOUND`. Malformed offers
+return `KERR_INVALID`. Each call sees the current item independently.
+If the item disappears before mapping, read returns `KERR_BUSY` and the
+caller can retry. Allocation and transport errors propagate.
+
+- `GUI_CLIP_TEXT` (0x54455854) holds text bytes without a terminating NUL.
+  The shell copies or cuts the draft with Ctrl+C or Ctrl+X. Ctrl+V inserts
+  at the caret, mapping CR, LF and tab to spaces. It rejects other bytes
+  outside printable ASCII or a result longer than 512 characters.
+- `GUI_CLIP_PXL8` (0x50584c38) holds two little-endian unsigned 32-bit
+  dimensions, width then height, followed by tightly packed rows of
+  one-byte session palette indices from top left. No palette is embedded.
+  [PIXEL Sprite Studio](../tools/pixel-v1.md) accepts rectangles up to the
+  current canvas dimensions (8, 16 or 32 per side) and indices 0 to 15. It publishes both PXL8 and uppercase hexadecimal
+  rows separated by LF. When PXL8 is absent it accepts rectangular hex text
+  in either case with an optional final LF. A saved `.PX` file is 16 rows
+  of 16 hex digits, each followed by LF.
+
+## Pixel window errors and lifetime
+
+- `KERR_INVALID` covers bad arguments, malformed requests and wrong owners.
+  `KERR_EXISTS` includes a second open by this task. `KERR_NO_SPACE` includes
+  exhausted ports, shared RAM or layout slots.
+- `KERR_BUSY` means the call could not be queued or could not sleep.
+  Retry later. For a busy present the same back image stays writable.
+  A busy close leaves local resources intact.
+- `KERR_NOT_FOUND` covers a missing GUI, a stale window and an observed
+  close. After any successful open, call gui_close even if the service
+  disappears. A close error other than busy still releases local resources
+  for an open window.
+- A GUI close leaves the client task running so it can wind down. A task
+  exit closes its mailbox and releases its references. The GUI checks for
+  missing or replaced mailboxes once per second and removes orphan panes.
+  A task slot alone cannot identify a window after task ID reuse.
+- Open, present and close are synchronous and can wait for the next session
+  turn. An unresponsive GUI can stall the caller. The GUI polls up to one
+  inbox depth per frame and continues serving requests while the screen
+  is on loan. Its input posts never wait on a client.
+
+## Protocol
+
+The client and server share [protocol.h](../../system/libgui/protocol.h).
+The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
+decimal task ID. The port handle changes on every creation. A client calls
+the service with a reply token. Replies carry a signed status in `type`. Successful console
+open, clipboard get and clipboard list also return data. One-way requests have no effect. Input travels in the
+other direction as a one-way post with the event word in `type`.
+
+| Type | Request payload in native 32-bit words |
+| --- | --- |
+| 1, open | Event port, fresh shared handle, width, height, then 32 bytes of zero-terminated title |
+| 2, present | `KSharedRange` with the handle, exact back image offset and image byte count |
+| 3, close | Pixel window handle |
+| 4, console open | Fresh shared handle for the launch record |
+| 5, console focus | Launch handle |
+| 6, console close | Launch handle |
+| 7, clipboard set | Fresh handle, count, four pairs of type and byte size |
+| 8, clipboard get | Type |
+| 9, clipboard list | Empty |
+| 10, clipboard clear | Empty |
+
+Clipboard set uses the first count pairs. Data starts at offset zero and
+follows directory order without alignment gaps. The handle must be dedicated
+to this item. Get returns a `KSharedRange` for that type. List returns only
+the active type and size pairs, with the count implied by the reply size.
+
+A console launch record contains two zero-terminated fields, a 128-byte path
+and 256-byte argument array. The GUI snapshots and releases the mapping
+before loading the program. On success it replies with four words giving
+the console ID, task ID, launch handle and service port. The client clears
+the launch record before retaining it. With NULL output it releases the
+page immediately. No event port is needed. Further control requires the
+original sender ID and a still-live launch handle. The kernel never reuses
+that handle during the boot. The GUI holds no reference between requests,
+so the launcher releasing its last reference ends control. As with pixel
+buffers, programs must keep these handles private to the protocol.
+
+For a pixel window the client creates one zeroed shared allocation. Word zero is the GUI's
+closed flag. Image A starts at byte 4, image B at byte `4 + width * height`.
+The GUI starts displaying A. The client starts writing B. The handle
+identifies the window and may only be used for that window. The GUI checks
+the sender, mailbox incarnation and the expected back image for a swap.
+As elsewhere on this machine, these checks rely on cooperative tasks.
+
+The client-to-GUI handoff copies only the small control message. The GUI
+still transfers visible pixels from main RAM to the display using its
+existing raster path, updating both buffered display pages. There is no
+per-window pixel console, device lease or graphics call in the client.
+
+## Verification
+
+Run `make test-pixel` to exercise [custom formats](../../tests/integration/gui/clipboard.c),
+invalid offers, replacement and release, then [drive PIXEL](../../tests/integration/gui/pixel.py)
+on both devices. The test checks the actual raster and shell contents across task exits.
+
+Run `make test-libgui` for both graphics devices. The [guest probe](../../tests/integration/gui/client.c)
+checks page rotation, request validation, ownership, close and reopen.
+The [integration test](../../tests/integration/gui/client.py) launches
+[Swatches](../../examples/gui/swatches.c) from the GUI shell and checks
+composed RGB, input, console IDs, user close and task death. It opens a shell,
+resizes it during an edit, quits the launcher and completes the command. For a manual
+run, start `make run-gui`, then enter `run /DEMO/SWATCHES` in the MAIN shell.
+Hover over a tile or press Space to rotate the colours. Press T to open a
+shell, click Swatches and press Q to quit. The shell remains available.
+
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->

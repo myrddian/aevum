@@ -1,0 +1,26 @@
+usage: CREATE [name [c|hc|lisp]]   Graphics V2 GUI
+
+CREATE   Game studio
+Try create GEMRUN lisp in MAIN. For HolyC32 try create ROBOT hc.
+Use create on its own for C. Reopen with create NAME.
+
+  F1 CODE   Edit GAME.C, GAME.HC or GAME.LSP. Click to move.
+            Ctrl+A selects all. Ctrl+C/X/V copy, cut or paste
+            the current line or selection. Ctrl+Z undoes.
+  F2 MAP    Paint the 20 x 15 map. Pick a tile or press 0-F.
+            Right-click erases. Z undoes a stroke.
+  F3 ART    Pick a slot, type a path, then click Load.
+            Tiles use 8x8 PIXEL .SPR frames or packed .TIL.
+            Sprites use .SPR. Scores use MUSIC .MUS files.
+  F4 LOG    Check compiler and linker output.
+  F5 RUN    Save, build and play. Q returns to the studio.
+  F6 SAVE   Save code and assets. Esc exits the editor.
+
+GEM RUN   Move with arrows or WASD. Collect all pink gems.
+Try changing the start or the wall rule in update.
+Lisp example   (spr 0 0 (* *x* 8) (* *y* 8) -1)
+C game API     cat /SYS/INCLUDE/cart.h
+
+Projects live in /WORK/name. Run only trusted games.
+C or HC   /WORK/ROBOT/PLAY
+Lisp      /SYS/LIB/LISPCART /WORK/GEMRUN

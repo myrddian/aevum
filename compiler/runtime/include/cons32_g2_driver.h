@@ -14,6 +14,10 @@
 
 /* Trusted V2 writes in an active raw session. The caller owns every bound,
  * pointer and flag. See spec/abi/libg2-driver-v1.md before using these calls. */
+Cons32DeviceStatus g2_driver_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells,
+                                        uint32_t stride, uint32_t count, uint32_t rows);
+Cons32DeviceStatus g2_driver_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy,
+                                        uint32_t w, uint32_t h);
 Cons32DeviceStatus g2_driver_words(uint32_t first, const uint32_t *words, uint32_t count);
 Cons32DeviceStatus g2_driver_slot(uint32_t slot, const uint32_t *words);
 Cons32DeviceStatus g2_driver_patch(const Cons32G2Patch *patches, uint32_t count);

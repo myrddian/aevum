@@ -118,7 +118,7 @@ static U0 CmdlineDraw(class Theme *t, class GuiState *g)
         x = RowText(0, " > ", t->bar_text, t->cmdline, false);
         x = RowText(x, g->cmdline, t->bar_text, t->cmdline, false);
         if (g->cmdline_focus && x < GUI_COLUMNS) {
-            chrome_row[x] = gfx_glyph_cell(CHROME_SPACE, t->cmdline, t->cursor, 0);
+            chrome_row[x] = ScreenCell(CHROME_SPACE, t->cmdline, t->cursor, 0);
         }
     }
     RowPut(GUI_CMDLINE_ROW);
