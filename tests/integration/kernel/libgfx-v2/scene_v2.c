@@ -33,38 +33,35 @@ static int32_t scene_inputs(void)
     return 0;
 }
 
-static int32_t cost_of_scene(uint32_t *cost)
+static int32_t hints_of_scene(uint32_t *bytes)
 {
     Cons32GfxFrame frame;
 
     PART(scene_shown());
     OK(gfx_frame_status(&frame));
     CHECK(frame.streamed == 0 && frame.cost == *FRAME_COST);
-    *cost = frame.cost;
+    *bytes = scene_hint_bytes();
     return 0;
 }
 
-/* resident_reuse: the first frame of a scene loads a tile block, a map and a sprite's tiles,
- * and the second loads nothing, so it costs less by more than the 4,096 edges that the block's
- * 32,768 bytes alone add to the memory term. A tile upload makes the block's frame load it
- * again, and an odd map entry the map's. */
+/* A tile upload repeats just the block hint, an odd map entry just the map hint. */
 static int32_t resident_reuse(void)
 {
     uint32_t first, second, third, block, map;
 
     PART(scene_inputs());
-    PART(cost_of_scene(&first));
-    PART(cost_of_scene(&second));
-    PART(cost_of_scene(&third));
-    CHECK(second + 4096u < first && third == second);
+    PART(hints_of_scene(&first));
+    PART(hints_of_scene(&second));
+    PART(hints_of_scene(&third));
+    CHECK(first > 32768u && second == 0 && third == second);
 
     OK(gfx_tile_upload(5, (const uint8_t *)tiles, 32));
-    PART(cost_of_scene(&block));
-    CHECK(block > second + 4096u && block < first);
+    PART(hints_of_scene(&block));
+    CHECK(block == 32768u);
     OK(gfx_map_upload(0, 1, entries, 2));
-    PART(cost_of_scene(&map));
-    CHECK(map > second && map < block);
-    PART(cost_of_scene(&third));
+    PART(hints_of_scene(&map));
+    CHECK(map == 2048u);
+    PART(hints_of_scene(&third));
     CHECK(third == second);
     return 0;
 }
@@ -78,17 +75,17 @@ static int32_t row_table_reuse(void)
     OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
     OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
     OK(gfx_copper_commit(NULL));
-    PART(cost_of_scene(&first));
+    PART(hints_of_scene(&first));
     OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
     OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 11));
-    PART(cost_of_scene(&kept));
+    PART(hints_of_scene(&kept));
     OK(gfx_copper_commit(NULL));
-    PART(cost_of_scene(&again));
+    PART(hints_of_scene(&again));
     CHECK(kept < first && kept == again);
     OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
     OK(gfx_copper_move(8, CONS32_COPPER_BACKDROP, 12));
     OK(gfx_copper_commit(NULL));
-    PART(cost_of_scene(&changed));
+    PART(hints_of_scene(&changed));
     CHECK(changed == first);
     OK(gfx_copper_disable(CONS32_GFX_COPPER_SCENE, NULL));
     return 0;
@@ -241,7 +238,7 @@ static int32_t low_eviction(void)
     OK(gfx_sprites_disable(0, 128));
     OK(gfx_scene_background(0, &ground));
     PART(scene_shown());
-    PART(cost_of_scene(&warm));
+    PART(hints_of_scene(&warm));
     ground.control = 0;
     OK(gfx_scene_background(0, &ground));
     OK(gfx_scene_sprite(0, &sprite));
@@ -257,7 +254,7 @@ static int32_t low_eviction(void)
     OK(gfx_sprites_disable(0, 1));
     ground.control = CONS32_BG_CTRL(1, 1, 0, 0, 0, 0, 0);
     OK(gfx_scene_background(0, &ground));
-    PART(cost_of_scene(&after));
+    PART(hints_of_scene(&after));
     CHECK(after == warm);
     return 0;
 }

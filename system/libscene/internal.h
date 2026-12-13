@@ -20,13 +20,10 @@
         }                                                                                          \
     } while (0)
 
-/* The load list and the render list reuse free slots after the load fence. */
 enum {
     SCENE_RASTER = 1,
     SCENE_TILES = 3,
     SCENE_MAP = 4,
-    SCENE_SOURCE = 6,
-    SCENE_LOAD = 32,
     SCENE_BASE = 32,
     SCENE_KEYED = 33,
     SCENE_SPR = 34,

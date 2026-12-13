@@ -57,6 +57,7 @@ A free slot has no type tag. The command that names it decides how it is read.
 | 3 | 2:0 | Format: 0 for 1 bpp, 2 for 4 bpp, 3 for 8 bpp |
 | 3 | 6:4 | Space: 0 VRAM, 1 input TRAM, 2 map RAM, 3 output buffer 0, 4 output buffer 1 |
 | 3 | 8 | Wrap, for pixel-processor fetches |
+| 3 | 9 | MANAGED, a read-only VRAM-backed input or map view |
 | 3 | 14:12 | Display role: 0 none, 1 raster back, 2 scene back, 3 raster front, 4 scene front |
 | 3 | 31 | VALID |
 | 4–15 | | Reserved, zero |
@@ -68,6 +69,13 @@ inside the space, whose size is VRAM_SIZE or the matching
 VRAM, its pair must be marked valid in the frame descriptor, and its extent must lie inside one
 page of that pair. A surface with VALID clear is ignored by reference masks and may not be named
 by a command.
+
+**Managed views.** With MANAGED set, the space selects the input or map cache.
+Any other space is DESCRIPTOR. BASE is an absolute VRAM byte address. Test the
+extent against VRAM_SIZE and exclude display pages exactly as for roleless VRAM.
+The extent takes upload locks even if no LOAD names it. Fetches, including
+ROWTAB, read the current backing bytes in command order. Cache contents never
+alias explicit scratch addresses. See [ADR 0041](../../docs/adr/0041-managed-tram.md).
 
 ### Frame descriptor and display targets
 
@@ -199,7 +207,7 @@ clips to nothing, costs `DRAW_BASE`.
 
 | Op | Command | Source space | Destination space | Operation |
 | --- | --- | --- | --- | --- |
-| `30` | `LOAD` | VRAM | Input TRAM or map RAM | Copy |
+| `30` | `LOAD` | VRAM | Input TRAM or map RAM | Copy to scratch, hint for MANAGED |
 | `31` | `STORE` | Any TRAM space | VRAM | Copy |
 | `32` | `MOVE` | Any TRAM space | Any TRAM space | Copy |
 | `33` | `COPY` | VRAM | VRAM | V1 copy |
@@ -237,6 +245,12 @@ with each surface in the place of a framebuffer operand
 It is zero for an empty transfer. Each transfer also adds to the frame's `bytes`: the retained
 bytes of each VRAM operand, with a destination counted twice in a logic mode, and for `LINE` the
 pixels drawn.
+
+**Managed LOAD.** Validate and clip as usual. A managed destination gives a
+cache selection and a clipping rectangle only. The retained VRAM source is
+an advisory prefetch range. It never changes any surface binding or scratch
+bytes. Reject managed MOVE or STORE operands with TRANSFER. A managed LOAD
+costs one decode edge and contributes zero explicit transfer bytes.
 
 ### Sync
 
@@ -352,7 +366,31 @@ The cost of a frame is additive (*ruling C6*):
 C = FRAME_BASE + Σ c + L_FRAME + ceil(bytes / R_MIN)
 ```
 
-The sum runs over every decoded command. `bytes` is the total the transfers and band stores add.
+This is the validation cost returned in COMMIT_COST. The sum runs over every
+decoded command. `bytes` includes explicit transfers and band stores.
+
+**Managed cache experiment.** The simulator starts cold on reset. Input and map
+have independent caches of 128-byte lines and retain tags across bands and
+frames. The default is two ways per set with least-recently-used replacement.
+The simulator also supports one way (direct mapping). Divide the region's
+line count by the way count to get the set count. Index by VRAM block modulo
+the set count. Probe each block touched by a sample in increasing address
+order, in the C walk's order. A demand hit makes that line most recent.
+A miss fills a vacant way first, otherwise replacing the least recent line,
+and makes the new line most recent. Outside a band a nonempty hint can fill
+its first source line only on a miss with a vacant way. Insert it as least
+recent. Hint hits leave order unchanged. Drop all band hints.
+Drained uploads, VRAM transfers and band stores invalidate matching blocks in
+both spaces, including the entire retained rectangle for conditional writes
+and the destination surface for LINE.
+
+Each charged fill adds eight setup edges and 128 bytes at eight bytes per
+edge. The simulator charges up to `floor((FRAME_COST_MAX − C) / 24)` fills.
+It continues updating tags and producing pixels beyond that limit. The timing
+and charged byte counters then understate traffic. FRAME_COST is C plus these
+charges once effects execute. Until a deferred effect walk runs, it holds C.
+Count elapsed edges from dispatch in both cases, flooring the remaining count
+at zero. This policy is experimental simulator timing only.
 
 | Constant | Value | Meaning |
 | --- | ---: | --- |
@@ -371,7 +409,7 @@ pool needs to move `bytes` when it guarantees a sustained rate `R_MIN` after at 
 stalls in total. Charging a worst-case latency to each burst instead would make every frame look
 many frames long. The V1 Blitter formula inside each transfer's `c` is charged as well.
 
-**Timing.** A submission dispatched on edge E exhausts its simulated work on E + C.
+**Timing.** A submission dispatched on edge E exhausts its simulated work on E + FRAME_COST.
 C is at least 4,161. Final drain can wait for a free presentation latch.
 
 For example, one plain 640 × 480 background drawn by a two-word program in ten bands of 48 rows

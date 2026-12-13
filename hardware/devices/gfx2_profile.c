@@ -82,7 +82,12 @@ enum trace_op {
     TRACE_LOAD_MAP,
     TRACE_WRITE,
     TRACE_UPLOAD,
-    TRACE_SCRATCH
+    TRACE_SCRATCH,
+    TRACE_MANAGED_INPUT,
+    TRACE_MANAGED_MAP,
+    TRACE_MANAGED_ROWTAB,
+    TRACE_HINT_INPUT,
+    TRACE_HINT_MAP
 };
 
 void cons32_gfx_profile_trace(void *profile, uint32_t *words, uint32_t capacity)
@@ -166,12 +171,13 @@ void gfx2_profile_command(const Gfx2Cp *cp, uint32_t opcode)
     if (opcode == GFX2_OP_BANDS) {
         p->band++;
     }
+    uint32_t fills = gfx2_word(cp->memory, GFX2_CACHE_FILLS);
     p->events[p->next] = (Record){
         .index = cp->index,
         .opcode = opcode,
         .band = cp->band.open || opcode == GFX2_OP_BANDS ? p->band : 0,
-        .edges = (uint32_t)cp->cost,
-        .vram = (uint32_t)cp->bytes,
+        .edges = (uint32_t)cp->cost + fills * GFX2_CACHE_SETUP,
+        .vram = (uint32_t)cp->bytes + fills * GFX2_CACHE_LINE,
     };
 }
 
@@ -179,10 +185,14 @@ void gfx2_profile_finish(const Gfx2Cp *cp)
 {
     Gfx2Profile *p = cp->profile;
     Record *r = &p->events[p->next];
-    r->edges = (uint32_t)cp->cost - r->edges;
-    r->vram = (uint32_t)cp->bytes - r->vram;
-    if (r->opcode == GFX2_OP_LOAD) {
-        r->load = r->vram;
+    uint32_t fills = gfx2_word(cp->memory, GFX2_CACHE_FILLS);
+    r->edges = (uint32_t)cp->cost + fills * GFX2_CACHE_SETUP - r->edges;
+    if (cp->ended) {
+        current(p)->cost += fills * GFX2_CACHE_COST;
+    }
+    r->vram = (uint32_t)cp->bytes + fills * GFX2_CACHE_LINE - r->vram;
+    if (r->opcode == GFX2_OP_DRAW || r->opcode == GFX2_OP_DRAWD || r->opcode == GFX2_OP_LOAD) {
+        r->lines64 += (r->vram - r->load) / LINE_BYTES;
     }
     if (r->opcode == GFX2_OP_ENDB || r->opcode == GFX2_OP_STORE) {
         r->store = r->vram;
@@ -231,9 +241,19 @@ void gfx2_profile_transfer(const Gfx2Cp *cp, uint32_t opcode, const Gfx2Transfer
         uint8_t *base = gfx2_surface_memory(cp, &transfer->source);
         uint32_t page = (uint32_t)(base - cp->memory) - gfx2_offset_vram(cp->memory);
         uint32_t src = page + b->source.offset;
-        gfx2_profile_rows(p, src, b->source.stride, b->width, b->height);
-        uint32_t op =
-            transfer->destination.space == GFX2_SPACE_MAP ? TRACE_LOAD_MAP : TRACE_LOAD_INPUT;
+        bool map = transfer->destination.space == GFX2_SPACE_MAP;
+        uint32_t op = map ? TRACE_LOAD_MAP : TRACE_LOAD_INPUT;
+        Record *r = &p->events[p->next];
+        if (transfer->destination.managed) {
+            op = map ? TRACE_HINT_MAP : TRACE_HINT_INPUT;
+            r->base = src;
+            r->stride = b->source.stride;
+            r->width = b->width;
+            r->rows = b->height;
+        } else {
+            gfx2_profile_rows(p, src, b->source.stride, b->width, b->height);
+            r->load = b->width * b->height;
+        }
         emit(p, op << 28 | src);
         emit(p, b->destination.offset);
         emit(p, b->source.stride);
@@ -303,16 +323,18 @@ void gfx2_profile_word(Gfx2Profile *p, uint32_t j)
     p->word = j;
 }
 
-void gfx2_profile_read(Gfx2Profile *p, uint32_t space, uint32_t offset, uint32_t bytes)
+void gfx2_profile_read(Gfx2Profile *p, uint32_t space, uint32_t offset, uint32_t bytes,
+                       uint32_t capacity)
 {
     Record *r = &p->events[p->next];
     Frame *f = current(p);
     bool map = space == GFX2_SPACE_MAP;
     uint32_t op = map ? TRACE_MAP : bytes == 4 ? TRACE_ROWTAB : TRACE_INPUT;
-    emit(p, op << 28 | offset);
-    uint32_t pos = offset + (map ? TRAM_INPUT_MAX : 0);
+    emit(p, (op + (capacity ? TRACE_MANAGED_INPUT : 0u)) << 28 | offset);
     uint16_t tag = (uint16_t)(f->count + 1);
-    for (uint32_t i = pos; i < pos + bytes; i++) {
+    for (uint32_t j = 0; j < bytes; j++) {
+        uint32_t pos = capacity ? (offset + j) & (capacity - 1) : offset + j;
+        uint32_t i = pos + (map ? TRAM_INPUT_MAX : 0);
         f->unique += p->seen[i] == 0;
         r->unique += p->seen[i] != tag;
         p->seen[i] = tag;

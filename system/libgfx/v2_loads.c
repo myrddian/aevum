@@ -8,21 +8,20 @@
 
 #include <cons32_gfx2.h>
 
-/* The LOADs of a scene part (spec/abi/libgfx-v3-frames.md#residency): each copies an extent,
- * whole rows of 256 bytes, from its store in VRAM to where the plan placed it in TRAM. They
- * come before the bands of a resident scene, at the head of each group in the band body of a
- * streamed one, and alone in a frame that only loads. */
+/* Preserve the existing residency planner and its list budgets. These LOADs
+ * are advisory, with a byte view used only for clipping. Each sampled surface
+ * independently names the actual VRAM bytes. */
 
 #define WORD3_STORE 0x80000003u /* VRAM bytes */
-#define WORD3_INPUT 0x80000013u /* input TRAM bytes */
-#define WORD3_MAP 0x80000023u /* map RAM bytes */
+#define WORD3_INPUT 0x80000213u /* input TRAM bytes */
+#define WORD3_MAP 0x80000223u   /* map RAM bytes */
 
 static uint32_t rows_of(uint32_t bytes)
 {
     return bytes / GFX2_EXTENT_ROW;
 }
 
-/* The surfaces a LOAD copies between: a store, and its TRAM space, each as rows of 256 bytes,
+/* The two views of a hint, a store and its clipping rectangle, each as rows of 256 bytes,
  * at most 4,096 of them. */
 static void load_surfaces(Gfx2Part *part, const Gfx2Extent *extent, uint32_t *source,
                           uint32_t *base)
@@ -40,7 +39,7 @@ static void load_surfaces(Gfx2Part *part, const Gfx2Extent *extent, uint32_t *so
     }
     gfx2_scene_surface(part, *source, *base, GFX2_EXTENT_ROW | rows_of(bytes) << 16,
                        GFX2_EXTENT_ROW, WORD3_STORE);
-    gfx2_scene_surface(part, map ? GFX2_SCENE_MAP_RAM : GFX2_SCENE_INPUT, 0,
+    gfx2_scene_surface(part, map ? GFX2_SCENE_MAP_RAM : GFX2_SCENE_INPUT, *base,
                        GFX2_EXTENT_ROW | rows_of(space) << 16, GFX2_EXTENT_ROW,
                        map ? WORD3_MAP : WORD3_INPUT);
 }

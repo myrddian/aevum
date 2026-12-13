@@ -4,7 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "v2_needs.h"
+#include "internal.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -156,46 +156,14 @@ uint32_t gfx2_stream_plan(Gfx2Plan *plan, const Gfx2Scene *scene, const Gfx2Pain
     return GFX2_PLAN_STREAMED;
 }
 
-/* Where a range of a store lies in TRAM while a group draws: in one of the group's extents. A
- * range in the part of a run that wrapped past the store's end is given alone. */
-void gfx2_stream_run(uint32_t group, uint32_t space, uint32_t source, uint32_t bytes,
-                     Gfx2Run *run)
-{
-    uint32_t delta;
-
-    run->source = source;
-    run->end = source + bytes;
-    run->offset = 0;
-    for (uint32_t i = layout.first[group]; i < layout.first[group + 1u]; i++) {
-        const Gfx2Extent *extent = &layout.extent[i];
-        if (extent->space != space ||
-            !gfx2_range_inside(source, bytes, extent->source, extent->bytes, &delta)) {
-            continue;
-        }
-        run->offset = extent->offset + delta;
-        if (source >= extent->source) {
-            run->source = extent->source;
-            run->end = extent->source + extent->bytes;
-            run->offset = extent->offset;
-        }
-        return;
-    }
-}
-
-/* The streamed band body: each group's loads of the rows that another group wrote
- * over, then its layers and its runs of sprites. Every sprite's slot is written, with the tile
- * base of its own group's layout, so each is marked dirty first, and is out of date again for
- * the scene after this one. */
+/* Each group hints the rows it would overwrite in scratch, then draws in painter order. */
 void gfx2_stream_body(Gfx2Build *build)
 {
     const Gfx2Plan *plan = build->plan;
     uint32_t group = 0;
 
-    memset(build->scene->dirty, 0xff, sizeof(build->scene->dirty));
     for (uint32_t item = 0; item < item_count;) {
         if (group < plan->groups && item == plan->group_item[group]) {
-            build->group = group;
-            build->run.end = 0;
             gfx2_part_loads(&build->part, plan, plan->group_first[group],
                             plan->group_first[group + 1u]);
             group++;
@@ -216,7 +184,6 @@ void gfx2_stream_body(Gfx2Build *build)
         gfx2_build_sprites(build, &items[ITEMS - end], end - item);
         item = end;
     }
-    gfx2_state.sprites_stale = true;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

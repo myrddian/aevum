@@ -53,6 +53,12 @@
 #define CONS32_G2_8BPP 8u
 #define CONS32_G2_PALETTE_RASTER 0u
 #define CONS32_G2_PALETTE_SCENE 1u
+/* Read-only, VRAM-backed PP views. WRAP is optional. */
+#define CONS32_G2_INPUT4 0x12u
+#define CONS32_G2_INPUT8 0x13u
+#define CONS32_G2_MAP8 0x23u
+#define CONS32_G2_WRAP 0x100u
+#define CONS32_G2_MANAGED 0x200u
 #define CONS32_G2_RAW_REPEAT 1u
 #define CONS32_G2_RAW_FLIP_RASTER 2u
 #define CONS32_G2_RAW_FLIP_SCENE 4u
@@ -169,6 +175,8 @@ typedef struct {
 Cons32DeviceStatus g2_raw_begin(void);
 Cons32DeviceStatus g2_raw_patch(const Cons32G2Patch *patches, uint32_t count);
 Cons32DeviceStatus g2_raw_words(uint32_t first, const uint32_t *words, uint32_t count);
+Cons32DeviceStatus g2_raw_managed(uint32_t slot, uint32_t asset, uint32_t offset, uint32_t width,
+                                  uint32_t height, uint32_t stride, uint32_t flags);
 Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words);
 Cons32DeviceStatus g2_raw_commit(uint32_t flags, uint32_t *fence);
 Cons32DeviceStatus g2_raw_result(uint32_t *code, uint32_t *index, uint32_t *cost);

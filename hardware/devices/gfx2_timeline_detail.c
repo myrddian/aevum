@@ -133,6 +133,10 @@ static void transfer_detail(const Gfx2TimelineEvent *event, Detail *detail)
         GFX2_VALID) {
         return;
     }
+    if (transfer.destination.managed) {
+        terms_detail(0, 0, 0, detail);
+        return;
+    }
     if (opcode == GFX2_OP_LINE) {
         line_detail(&transfer.blit, detail);
     } else {

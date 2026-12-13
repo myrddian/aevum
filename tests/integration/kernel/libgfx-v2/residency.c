@@ -8,11 +8,7 @@
 
 /* Residency under pressure (Graphics V2 Stage 7, Task 9), as the boot session of a V2 machine
  * with the minimum sizes: 65,536 bytes of input TRAM, which two tile blocks fill, and 16,384 of
- * map RAM. What a submit loaded is read from the frame's cost: a tile block's 32,768 bytes add
- * 4,096 edges to the memory term alone. The streamed scenes are residency_stream.c's.
- * cons32-gfxdiff compares what such scenes draw (libgfx-identity/scene_small.c). */
-
-#define BLOCK_EDGES 4096u
+ * map RAM. Measure the planner directly, separately from the actual frame cost. */
 
 uint32_t residency_tiles[8u * 4u];
 
@@ -64,23 +60,24 @@ static int32_t lru_order(void)
     Cons32GfxFrame first, other, kept, third, again, evicted;
 
     PART(block_shown(0, &first));
+    uint32_t first_hints = scene_hint_bytes();
     PART(block_shown(1, &other));
+    uint32_t other_hints = scene_hint_bytes();
     PART(block_shown(0, &kept));
-    CHECK(first.cost > kept.cost + BLOCK_EDGES && other.cost > kept.cost + BLOCK_EDGES);
+    CHECK(first_hints == 32768u + 2048u && other_hints == 32768u && scene_hint_bytes() == 0);
     PART(block_shown(2, &third));
-    CHECK(third.cost > kept.cost + BLOCK_EDGES);
+    CHECK(scene_hint_bytes() == 32768u);
     PART(block_shown(0, &again));
-    CHECK(again.cost == kept.cost);
+    CHECK(scene_hint_bytes() == 0);
     PART(block_shown(1, &evicted));
-    CHECK(evicted.cost > kept.cost + BLOCK_EDGES);
+    CHECK(scene_hint_bytes() == 32768u);
 
-    /* Block 0 is now the one used longest ago. A scene that needs it, and lists block 2 before
-     * it, keeps it and evicts block 1: it loads one block and a map, not two blocks. */
-    uint32_t block = third.cost - kept.cost;
+    /* Keep block 0 and evict block 1. One block and one map need hints. */
     PART(residency_ground(1, 0, 1));
     PART(block_shown(2, &first));
+    CHECK(scene_hint_bytes() == 32768u + 2048u);
     PART(block_shown(2, &other));
-    CHECK(first.cost - other.cost > block && first.cost - other.cost < block + block / 2u);
+    CHECK(scene_hint_bytes() == 0);
     return residency_ground(1, 0, 0);
 }
 

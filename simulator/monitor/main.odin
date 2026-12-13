@@ -23,6 +23,7 @@ main :: proc() {
 			fmt.eprintln("       [--rom FILE] [--save FILE] [--disk FILE] [--disk-out FILE | --disk-volatile] [--frame FILE]")
 			fmt.eprintln("      ", machine.CONFIG_USAGE)
 			fmt.eprintln("       [--gfx-profile FILE [--tram-trace FILE]]  (Graphics V2)")
+			fmt.eprintln("       [--tram-ways 1|2]  (fresh Graphics V2 machine)")
 			fmt.eprintln("       [--gfx-timeline FILE] [--gfx-timeline-event N --gfx-timeline-detail FILE]  (Graphics V2)")
 			fmt.eprintln("       [--wav FILE] [--text FILE] [--profile FILE] [--hotspots FILE] [--symbols KERNEL.o]")
 		}
@@ -44,6 +45,10 @@ run_program :: proc(options: Options) -> bool {
 		return false
 	}
 	defer machine.destroy(&system)
+	if options.tram_ways != 0 && !machine.set_tram_ways(&system, options.tram_ways) {
+		fmt.eprintln("Could not configure managed TRAM")
+		return false
+	}
 
 	if !load_run(&system, options) || !start_profiles(&system, options) {
 		return false

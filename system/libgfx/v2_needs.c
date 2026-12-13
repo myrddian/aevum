@@ -184,29 +184,5 @@ bool gfx2_needs_fit(void)
     return maps <= list.map && low <= area && high <= input - low;
 }
 
-/* The listed range that holds a range, and where it is resident. A range in the part of a need
- * that wrapped past the store's end is given alone. */
-void gfx2_need_run(uint32_t space, uint32_t source, uint32_t bytes, Gfx2Run *run)
-{
-    uint32_t delta = 0;
-
-    run->source = source;
-    run->end = source + bytes;
-    run->offset = 0;
-    for (uint32_t i = 0; i <= list.count && list.count != 0; i++) {
-        uint32_t n = i == 0 ? list.recent : i - 1u;
-        const Gfx2Need *need = &list.needs[n];
-        if (need_holds(need, space, source, bytes, &delta)) {
-            list.recent = n;
-            run->offset = need->offset + delta;
-            if (source >= need->source) {
-                held_range(need, run);
-                run->offset = need->offset;
-            }
-            return;
-        }
-    }
-}
-
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: LGPL-3.0-or-later

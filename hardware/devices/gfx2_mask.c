@@ -8,7 +8,7 @@
 
 /* A set's reference mask as byte extents (ruling P7), tested by page interval. */
 
-/* The extents of valid surface descriptors in slots 1 to 31 whose space is VRAM and that have
+/* The extents of valid surface descriptors in slots 1 to 31 that have VRAM backing and
  * no display role. A role's page is already covered by its pair. */
 static uint32_t surface_extents(const uint8_t *state, const uint8_t *set, Gfx2Extent *extents)
 {

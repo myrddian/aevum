@@ -6,14 +6,8 @@
 
 #include "residency.h"
 
-/* Streamed scenes on the minimum machine (Graphics V2 Stage 7, Tasks 9 and 9P), by what their
- * frames cost: a scene whose needs do not fit TRAM together is drawn in groups, and a band
- * loads again only the rows that another group wrote over. The rest is loaded once, before the
- * bands, and stays resident for the frames that follow. With them, the caps of a scene part. */
-
-/* A tile block's LOAD is 67,105 edges and 4,096 of the memory term. */
-#define BLOCK_LOAD 60000u
-#define PART_COST 8000000u
+/* Inspect the compatibility planner's advisory ranges including band replay. */
+#define STEADY_BYTES (2u * 3u * 256u * 10u)
 
 static int32_t scene_640(void)
 {
@@ -49,13 +43,12 @@ static int32_t reloads_overwritten_rows(Cons32GfxFrame *resident, Cons32GfxFrame
     }
     PART(residency_shown(&first));
     CHECK(first.streamed == 1 && first.sprites_drawn == 16);
-    CHECK(first.cost > resident->cost + 2u * BLOCK_LOAD);
-    CHECK(first.cost < resident->cost + 4u * BLOCK_LOAD);
+    uint32_t hints = scene_hint_bytes();
+    CHECK(hints > 65536u && hints < 4u * 32768u);
     PART(residency_shown(steady));
-    CHECK(steady->streamed == 1 && steady->cost > resident->cost);
-    CHECK(steady->cost < resident->cost + BLOCK_LOAD);
+    CHECK(steady->streamed == 1 && scene_hint_bytes() == STEADY_BYTES);
     PART(residency_shown(&repeat));
-    CHECK(repeat.streamed == 1 && repeat.cost == steady->cost);
+    CHECK(repeat.streamed == 1 && scene_hint_bytes() == STEADY_BYTES);
     return 0;
 }
 
@@ -63,24 +56,20 @@ static int32_t reloads_overwritten_rows(Cons32GfxFrame *resident, Cons32GfxFrame
  * upload to BG1's block makes the next frame load that block, once, and no other. The scene
  * without the sprites is resident again after a frame that loads BG0's block alone, whose
  * first rows the sprites' group wrote over: BG1's block and both maps were kept. */
-static int32_t keeps_what_it_loaded_once(const Cons32GfxFrame *resident,
-                                         const Cons32GfxFrame *steady)
+static int32_t keeps_what_it_loaded_once(void)
 {
     Cons32GfxFrame touched, repeat, back;
 
     OK(gfx_tile_upload(1029, (const uint8_t *)residency_tiles, 32));
     PART(residency_shown(&touched));
-    CHECK(touched.streamed == 1 && touched.cost > steady->cost + BLOCK_LOAD);
-    CHECK(touched.cost < steady->cost + 2u * BLOCK_LOAD);
+    CHECK(touched.streamed == 1 && scene_hint_bytes() == STEADY_BYTES + 32768u);
     PART(residency_shown(&repeat));
-    CHECK(repeat.cost == steady->cost);
-
+    CHECK(scene_hint_bytes() == STEADY_BYTES);
     OK(gfx_sprites_disable(0, 128));
     PART(residency_shown(&back));
-    CHECK(back.streamed == 0 && back.cost > resident->cost + BLOCK_LOAD);
-    CHECK(back.cost < resident->cost + 2u * BLOCK_LOAD);
+    CHECK(back.streamed == 0 && scene_hint_bytes() == 32768u);
     PART(residency_shown(&back));
-    CHECK(back.streamed == 0 && back.cost == resident->cost);
+    CHECK(back.streamed == 0 && scene_hint_bytes() == 0);
     return 0;
 }
 
@@ -90,7 +79,7 @@ int32_t residency_streamed(void)
 
     PART(scene_640());
     PART(reloads_overwritten_rows(&resident, &steady));
-    PART(keeps_what_it_loaded_once(&resident, &steady));
+    PART(keeps_what_it_loaded_once());
     return scene_320();
 }
 
@@ -113,9 +102,9 @@ static int32_t whole_tram_runs(uint32_t count)
     return 0;
 }
 
-/* The cost cap of a scene part, 8,000,000 edges. Five groups that each load all of input TRAM
- * in each of ten bands cost a little over seven million and are drawn. Six would cost eight
- * and a half: the scene is refused, nothing is committed, and the next scene is drawn. */
+/* The compatibility planner budgets 8,000,000 edges. Five groups that each load all of input TRAM
+ * in each of ten bands are budgeted at a little over seven million and are drawn. Six would cost
+ * eight and a half: the scene is refused, nothing is committed, and the next scene is drawn. */
 static int32_t cost_cap(void)
 {
     Cons32GfxFrame frame;
@@ -123,7 +112,7 @@ static int32_t cost_cap(void)
     PART(whole_tram_runs(5));
     PART(residency_shown(&frame));
     CHECK(frame.streamed == 1 && frame.sprites_drawn == 5);
-    CHECK(frame.cost > PART_COST - PART_COST / 8u && frame.cost < PART_COST);
+    CHECK(scene_hint_bytes() == 5u * 10u * 65536u);
     PART(whole_tram_runs(6));
     PART(residency_refused());
     PART(whole_tram_runs(1));

@@ -88,8 +88,7 @@ bool soccer_display_wait(void)
     return true;
 }
 
-/* Upload once. The raw LOADs copy the tiles into input TRAM and the padded
- * 64 by 32 map into map RAM. EXPAND reads the 8 by 16 font directly in VRAM. */
+/* Retain the font, tiles and padded map together until the session closes. */
 typedef struct {
     uint8_t font[4096];
     uint8_t tiles[sizeof(soccer_tiles)];
@@ -99,18 +98,9 @@ typedef struct {
 static bool load_art(void)
 {
     static Art art;
-    uint32_t handle, done, fence;
+    uint32_t handle, done;
     Cons32G2Asset asset;
-    uint32_t tile_size = XY(32, sizeof(art.tiles) / 32);
-    uint32_t map_size = XY(128, 32);
     uint32_t font[16] = {0, XY(8, 4096), 1, 0x80000000};
-    uint32_t tiles[16] = {0, tile_size, 32, 0x80000003};
-    uint32_t map[16] = {0, map_size, 128, 0x80000003};
-    uint32_t input[16] = {0, tile_size, 32, 0x80000013};
-    uint32_t cells[16] = {0, map_size, 128, 0x80000023};
-    uint32_t load_tiles[16] = {4, 6, 0, 0, 0, 0, tile_size};
-    uint32_t load_map[16] = {5, 7, 0, 0, 0, 0, map_size};
-    static const uint32_t loads[] = {0x30000020, 0x30000021, 0};
 
     memcpy(art.tiles, soccer_tiles, sizeof(art.tiles));
     for (uint32_t y = 0; y < SOCCER_MAP_HEIGHT; y++) {
@@ -122,21 +112,17 @@ static bool load_art(void)
         return false;
     }
     font[0] = asset.vram;
-    tiles[0] = font[0] + sizeof(art.font);
-    map[0] = tiles[0] + sizeof(art.tiles);
-    return OK(g2_raw_begin()) && OK(g2_raw_slot(3, font)) && OK(g2_raw_slot(4, tiles)) &&
-           OK(g2_raw_slot(5, map)) && OK(g2_raw_slot(6, input)) && OK(g2_raw_slot(7, cells)) &&
-           OK(g2_raw_slot(32, load_tiles)) && OK(g2_raw_slot(33, load_map)) &&
-           OK(g2_raw_words(0, loads, 3)) && OK(g2_raw_commit(0, &fence)) &&
-           OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 1000));
+    return OK(g2_raw_begin()) && OK(g2_raw_slot(3, font)) &&
+           OK(g2_raw_managed(6, handle, sizeof(art.font), 64, sizeof(art.tiles) / 32, 32,
+                             CONS32_G2_INPUT4)) &&
+           OK(g2_raw_managed(7, handle, sizeof(art.font) + sizeof(art.tiles), 128, 32, 128,
+                             CONS32_G2_MAP8));
 }
 
 /* Backdrop index zero lets TILE write every pixel. Sprite texel zero is
  * transparent. Reverse slot order puts the ball and noses above the bodies. */
 static bool install_pitch(void)
 {
-    static const uint32_t disabled[16] = {0};
-    static const uint32_t tiles[16] = {0, XY(64, sizeof(soccer_tiles) / 32), 32, 0x80000012};
     static const uint32_t scene[16] = {0, SCENE_SIZE, 640, 0x80002003};
     static const uint32_t background[16] = {0x20020000, 0x5C000000}; /* TILE S0,S1 | OUT */
     static const uint32_t player[16] = {0x30000000, 0x40080000, 0, 0x5C000000}; /* SPR | KEY, OUT */
@@ -148,10 +134,8 @@ static bool install_pitch(void)
         0x11000121,                                     /* two-word sprite program */
         0x21000026, 0x21000025, 0x21000024, 0x21000023, 0x21000022, 0x23000000, 0, /* ENDB, END */
     };
-    return OK(g2_raw_slot(4, disabled)) && OK(g2_raw_slot(5, disabled)) &&
-           OK(g2_raw_slot(6, tiles)) && OK(g2_raw_slot(8, scene)) &&
-           OK(g2_raw_slot(32, background)) && OK(g2_raw_slot(33, player)) &&
-           OK(g2_raw_words(SCENE_LIST, list, sizeof(list) / 4));
+    return OK(g2_raw_slot(8, scene)) && OK(g2_raw_slot(32, background)) &&
+           OK(g2_raw_slot(33, player)) && OK(g2_raw_words(SCENE_LIST, list, sizeof(list) / 4));
 }
 
 bool soccer_display_open(const uint32_t *colors, uint32_t count)

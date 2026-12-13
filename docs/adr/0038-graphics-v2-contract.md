@@ -9,6 +9,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Status:** Proposed. The owner decided the direction on 2026-12-10, after an architecture exploration and an independent review. Items marked *ruling* were decided by the writer and are open to the owner's correction.
 
+The [managed TRAM experiment](0041-managed-tram.md) amends the explicit-only
+residency rule for VRAM-backed PP views. Unmarked scratch keeps its original semantics.
+
 ## Context
 
 Graphics V1 ([ADR 0013](0013-graphics-device.md), [0017](0017-copper-blitter.md), [0030](0030-glyph-plane.md), [0031](0031-blitter-v2.md)) guarantees pixel throughput:

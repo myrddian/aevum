@@ -13,7 +13,8 @@ static Cons32DeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src
 {
     CoreSurface d, s;
     if (!gc_frame(frame) || gc_in_bands() || !gc_view(dst, &d) || !gc_view(src, &s) ||
-        (d.flags & CORE_READ_ONLY) || d.height != s.height ||
+        ((d.flags & CORE_READ_ONLY) && !(d.flags & CORE_MANAGED)) || (s.flags & CORE_MANAGED) ||
+        d.height != s.height ||
         (load ? s.space != CORE_VRAM || d.space == CORE_VRAM
               : s.space == CORE_VRAM || d.space != CORE_VRAM)) {
         return CONS32_DEVICE_INVALID;
@@ -28,6 +29,10 @@ static Cons32DeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src
     transfer.words[6] = width | (s.height << 16);
     transfer.edges = 33u + 8u * s.height + 2u * (reads + writes);
     transfer.bytes = width * s.height;
+    if (d.flags & CORE_MANAGED) {
+        transfer.edges = 1;
+        transfer.bytes = 0;
+    }
     return gc_record_transfer(load ? 0x30u : 0x31u, dst, src, &transfer);
 }
 

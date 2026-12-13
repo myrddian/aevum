@@ -69,6 +69,8 @@ foreign cons32 {
 	cons32_devices_config    :: proc "c" (state: ^u8, words: ^[5]u32) -> u32 ---
 	// Graphics V2 only: each returns 0 on a V1 array. Spaces: 0 VRAM, 1 input TRAM, 2 map RAM,
 	// 3 and 4 the band buffers, 8-13 the working, pending and active list and descriptor banks.
+	cons32_gfx_cache_ways     :: proc "c" (state: ^u8) -> u32 ---
+	cons32_gfx_set_cache_ways :: proc "c" (state: ^u8, ways: u32) -> u32 ---
 	cons32_gfx_read          :: proc "c" (state: ^u8, space, address: u32, bytes: ^u8, count: u32) -> u32 ---
 	cons32_gfx_frame         :: proc "c" (state: ^u8, words: ^[GFX_FRAME_WORDS]u32) -> u32 ---
 	// Set 8 working, 10 pending, 12 active. Return the total count and write one window of it;

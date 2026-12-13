@@ -189,5 +189,20 @@ config_text :: proc(config: Machine_Config, allocator := context.temp_allocator)
 	)
 }
 
+// Monitor and gfxdiff only. Snapshots carry the selection in device state.
+parse_tram_ways :: proc(value: string) -> u32 {
+	switch value {
+	case "1":
+		return 1
+	case "2":
+		return 2
+	}
+	return 0
+}
+
+set_tram_ways :: proc(m: ^Machine, ways: u32) -> bool {
+	return cpu.cons32_gfx_set_cache_ways(&m.devices[0], ways) == 1
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later

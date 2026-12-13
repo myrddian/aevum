@@ -91,9 +91,15 @@ Bytes 0 to A − 1 keep the offsets and rules of payload v10: the raster palette
 sector buffer, text and font RAM, the general registers, the sound registers, the sample buffer
 and sound RAM. Three things differ.
 
-- **The legacy framebuffer.** Bytes 0–307,199 held the 640 × 480 framebuffer. A V2 machine has
-  none, and the bytes are zero (*ruling S3*). Keeping the range gives every later byte of part 1
-  its v10 offset.
+- **Managed cache tags.** The retired framebuffer remains unmapped. Bytes
+  0–32,767 store 8,192 input tags, followed by 2,048 map tags in bytes
+  32,768–40,959. A little-endian word is zero if invalid or outside configured
+  capacity. Otherwise it is the VRAM block number plus one. The block must be
+  inside VRAM and map to this set modulo the configured set count (line count
+  divided by ways). Each set occupies consecutive words in most-recent-first
+  order. Valid words precede empty words. Duplicate blocks are invalid. Bytes
+  40,960–307,199 remain zero. An earlier zero-filled payload starts cold.
+  All offsets and lengths are unchanged (*ruling S3*).
 - **Interrupt registers.** General register words 22 and 23, PENDING and ENABLE, hold 11 sources:
   bit 9 is FRAME_START and bit 10 is FRAME_PUBLISHED. PENDING bit 7, BLIT, is zero, because that
   source never rises in peripherals v14. Bits 31:11 are zero. A snapshot with bit 10 set is valid
@@ -200,7 +206,9 @@ Each register word holds the value a read of that register would return.
 | 67 | PUBLISHED_COMMIT |
 | 68–69 | Refresh count and accumulator at latest dispatch. Phase is below 16,000,000 |
 | 70 | One when the effect walk must wait for the saved flip, otherwise zero |
-| 71–255 | Reserved |
+| 71 | Charged managed fills of the active execution, zero before its effect walk |
+| 72 | Simulator managed cache ways minus one. Zero preserves direct mapping on earlier files. One selects two-way LRU, the default on new machines. Reset retains this choice and clears the tags. |
+| 73–255 | Reserved |
 
 **Times are stored as distances** (*ruling S6*). The payload has no absolute edge counter, so no
 field holds an edge number.
@@ -265,7 +273,7 @@ nothing.
 
 **A V2 file** passes the v18 checks for part 1, the v10 rules of each kept section, and these:
 
-- The legacy framebuffer bytes, the retired video and extension words and every reserved word are
+- The unused bytes after the cache tags, the retired video and extension words and every reserved word are
   zero. A stored presentation, glyph, region or DISPLAY_COPPER value that a bus write would refuse
   is refused.
 - **Frame.** GFX_CONTROL is 0–3. The frame state is 0–2. FRAME_REMAINING is 1 through
@@ -273,8 +281,9 @@ nothing.
   It is zero outside RUNNING. `FRAME_STARTED − FRAME_PUBLISHED` modulo 2^32 equals
   word 65 plus one if RUNNING. Both front indices and DEFERRED are 0 or 1.
 - **Sets.** The active set passes the [pre-pass](../graphics/command-list-v1.md#validation). While
-  a frame is RUNNING or COMPLETE, FRAME_COST equals the active set's pre-pass cost. FRAME_COST is
-  otherwise that cost or 0.
+  a frame is RUNNING or COMPLETE, FRAME_COST equals the active set's pre-pass cost
+  plus 24 times word 71. The result cannot exceed 16,000,000. While idle the
+  cost can also be zero with no charged fills. Word 70 set implies word 71 zero.
 - **Commit.** The copy-window distance is 1 to 5,120 exactly when the commit state is VALIDATING,
   and word 17 is zero in every other state. With PENDING, the pending set passes the
   pre-pass, COMMIT_RESULT is 0 and COMMIT_COST is its cost. With REFUSED, COMMIT_RESULT holds a
@@ -336,7 +345,7 @@ are host profiling, window state or the host's idle and refresh counters.
 | --- | --- |
 | S1 | The selection and the TRAM and VRAM sizes are recorded in the file header, after R, so a reader can size and refuse a file before reading its payload |
 | S2 | The CPU block grows by eight words for both selections. It holds the bus contract and REFRESH_AGE, because the bus unit owns the map and the refresh rule |
-| S3 | A V2 payload keeps the legacy framebuffer's byte range, zeroed, so that every device outside graphics keeps its v10 offset |
+| S3 | A V2 payload keeps the legacy framebuffer's byte range for cache tags and zero padding, so that every device outside graphics keeps its v10 offset |
 | S4 | General register words 25 to 29 hold the selection and sizes. Zero means V1, so a v18 payload is a valid V1 payload unchanged |
 | S5 | The V2 payload drops the V1 memories and zeroes the V1 engine words. The display-side sections keep their v10 contents at new offsets |
 | S6 | Remaining work, the copy-window end and the next drain are stored as distances from the snapshot edge, not as edge numbers |

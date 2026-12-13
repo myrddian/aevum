@@ -717,6 +717,7 @@ device does, at COMMIT.
 | `g2_raw_begin(void)` | Waits for the last frame's publication and enters raw mode; BUSY while a scene lease is held |
 | `g2_raw_words(uint32_t first, const uint32_t *words, uint32_t count)` | Writes list words of the working bank |
 | `g2_raw_slot(uint32_t slot, const uint32_t *words)` | Writes the 16 words of descriptor slot 1 to 254 |
+| `g2_raw_managed(slot, asset, offset, width, height, stride, flags)` | Binds a VRAM-backed PP view. All arguments are uint32_t. |
 | `g2_raw_patch(const Cons32G2Patch *patches, uint32_t count)` | Writes individual words in free slots 32 to 254 |
 | `g2_raw_commit(uint32_t flags, uint32_t *fence)` | Commits, in a guarded span, and finishes the PENDING span before it returns. `CONS32_G2_RAW_REPEAT` (1) free-runs; `CONS32_G2_RAW_FLIP_RASTER` (2), `CONS32_G2_RAW_FLIP_SCENE` (4) |
 | `g2_raw_result(uint32_t *code, uint32_t *index, uint32_t *cost)` | COMMIT_RESULT and COMMIT_COST of the last commit |
@@ -729,8 +730,16 @@ device does, at COMMIT.
   and `g2_frame_status` keep working.
 - A refused commit returns INVALID, the previous list stays in force and `g2_raw_result` tells
   why. An upload to memory that a free-running list names returns REFUSED at once.
-- TRAM is the program's. This is the only way to tile maps, sprites and pixel programs in this
-  version of the library ([not in this design](../../docs/superpowers/specs/2026-12-11-v2-library-design.md#not-in-this-design)).
+- For a managed view use slots 1–31 and a live asset. Choose `CONS32_G2_INPUT4`,
+  `CONS32_G2_INPUT8` or `CONS32_G2_MAP8`, optionally OR with `CONS32_G2_WRAP`.
+  Offset and stride are bytes. Width and height are pixels, each 1–4,096.
+  Invalid arguments, short rows and views extending past the asset return INVALID.
+  A lost backing returns LOST. The asset may exceed physical TRAM capacity.
+  Sampling needs no LOAD. A LOAD to such a slot is an optional prefetch.
+  `g2_raw_slot` also accepts the MANAGED bit (`CONS32_G2_MANAGED`) in word 3.
+  Both paths protect the backing extent for uploads and frees like a VRAM
+  surface. Keep the asset live for every intended replay. Unmarked scratch
+  continues to support explicit copies.
 - `LOST` ends raw mode: `g2_restore` leaves it, and the program enters it again.
 
 **The calls in detail.**
@@ -765,7 +774,7 @@ device does, at COMMIT.
   (slots 1 to 31 hold upload locks), leaves raw mode, commits the bind frame and waits for its
   publication. It is BUSY with interrupts off.
 - Outside raw mode the raw calls other than `g2_raw_begin` return INVALID.
-- **What a raw list names**, for `g2_asset_free`: a VRAM surface with VALID set and no display
+- **What a raw list names**, for `g2_asset_free`: a VRAM or managed surface with VALID set and no display
   role in slots 1 to 31 whose extent overlaps the asset. Track up to three unpublished
   submissions (saved presentation, running list and queued list). A free-running list
   also counts while it can repeat, until stopped or its successor starts. The library

@@ -67,7 +67,9 @@ static void publish(uint8_t *state, void *profile)
      * work elapsed from dispatch. A blocked final write can now drain. */
     if (gfx2_word(state, GFX2_WAIT_PAGE)) {
         gfx2_word_write(state, GFX2_WAIT_PAGE, 0);
-        gfx2_execute(state, profile);
+        uint32_t phase = gfx2_word(state, GFX2_START_PHASE);
+        gfx2_execute(state, profile,
+                     (VIDEO_CLOCK_HZ - phase + VIDEO_REFRESH_HZ - 1) / VIDEO_REFRESH_HZ);
     }
     finish(state);
 }
@@ -102,6 +104,7 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
         gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_NONE);
     }
     gfx2_word_write(state, GFX2_FRAME_STATE, GFX2_FRAME_RUNNING);
+    gfx2_word_write(state, GFX2_CACHE_FILLS, 0);
     gfx2_word_write(state, GFX2_FRAME_COST, cost);
     gfx2_word_write(state, GFX2_FRAME_REMAINING, cost);
     gfx2_word_write(state, GFX2_FRAME_STARTED, gfx2_word(state, GFX2_FRAME_STARTED) + 1);
@@ -110,7 +113,7 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
     if (gfx2_word(state, GFX2_READY) && gfx2_page_wait(state, set)) {
         gfx2_word_write(state, GFX2_WAIT_PAGE, 1);
     } else {
-        gfx2_execute(state, profile);
+        gfx2_execute(state, profile, 0);
     }
     irq_raise(state, IRQ_FRAME_START);
     if (control & GFX2_CONTROL_ONCE) {

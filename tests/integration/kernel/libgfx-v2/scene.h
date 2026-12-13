@@ -9,6 +9,7 @@
 
 #include <cons32.h>
 #include <cons32_gfx.h>
+#include <cons32_gfx2.h>
 #include <kernel.h>
 
 /* The scene probe uses LIBGFX's public calls alone and is linked with /SYS/LIB/LIBGFX.O's own
@@ -25,6 +26,32 @@
 #define FRAME_COST V2_REGISTER(0x328u)
 #define COMMIT_REFUSALS V2_REGISTER(0x330u)
 #define UPLOAD_DEST V2_REGISTER(0x340u)
+
+/* Inspect the submitted planner hints directly. A cache hit can make a
+ * large range free. Account for the one band loop in a scene part. */
+static inline uint32_t scene_hint_bytes(void)
+{
+    uint32_t bytes = 0, repeat = 1;
+    for (uint32_t i = 513; i < 1023;) {
+        uint32_t header = CONS32_GFX2_LIST[i];
+        uint32_t op = header >> 24;
+        if (op <= 1u) {
+            break;
+        }
+        if (op == 0x22u) {
+            uint32_t height = CONS32_GFX2_SLOT(header & 255u)[1] >> 16;
+            uint32_t rows = CONS32_GFX2_LIST[i + 1u];
+            repeat = (height + rows - 1u) / rows;
+        } else if (op == 0x23u) {
+            repeat = 1;
+        } else if (op == 0x30u) {
+            uint32_t size = CONS32_GFX2_SLOT(header & 255u)[6];
+            bytes += (size >> 16) * (size & 65535u) * repeat;
+        }
+        i += 1u + ((header >> 16) & 255u);
+    }
+    return bytes;
+}
 
 /* scene.c: a submit and the wait for its publication. scene_v2.c: the V2 driver's own tests. */
 int32_t scene_shown(void);

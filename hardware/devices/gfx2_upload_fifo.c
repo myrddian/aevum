@@ -62,6 +62,7 @@ static void drain_word(uint8_t *state, void *profile)
         if (profile != NULL) {
             gfx2_profile_upload(profile, (uint32_t)address);
         }
+        gfx2_cache_invalidate(state, (uint32_t)address, 4);
         le_write(state + gfx2_offset_vram(state) + address, gfx2_word(state, GFX2_UPLOAD_FIFO));
     }
 }

@@ -10,40 +10,25 @@
 #include <cons32_gfx2.h>
 
 #define SIZE(w, h) CONS32_PACK_XY(w, h)
-#define INPUT 0x80000013u
-#define TEXTURE 0x80000112u /* wrapping 4 bpp in input TRAM */
 #define BACK 0x80001003u
 #define WAIT_MS 2000u
 
 static uint32_t staging[FLUX_TUNNEL_BYTES / 4];
 static bool polar;
 
-/* One LOAD from the asset's VRAM allocation. View the packed texture and
- * optional angle/depth fields as a single rectangle of bytes for the move. */
+static uint32_t asset;
+
+/* The texture and fields can exceed physical input TRAM. */
 static Cons32DeviceStatus load(uint32_t bytes)
 {
-    uint32_t asset, done, fence;
-    Cons32G2Asset info;
-    uint32_t shape = SIZE(512, bytes / 512);
-    uint32_t source[16] = {0, shape, 512, 0x80000003};
-    uint32_t target[16] = {0, shape, 512, INPUT};
-    uint32_t transfer[16] = {3, 4, 0, 0, 0, 0, shape};
-    static const uint32_t list[] = {0x30000020, 0};
-
+    uint32_t done;
     TRY(g2_asset_alloc(bytes, 0, &asset));
     TRY(g2_asset_upload(asset, 0, (const uint8_t *)staging, bytes, &done));
     if (done != bytes) {
         return CONS32_DEVICE_IO;
     }
-    TRY(g2_asset_info(asset, &info));
-    source[0] = info.vram;
     TRY(g2_raw_begin());
-    TRY(g2_raw_slot(3, source));
-    TRY(g2_raw_slot(4, target));
-    TRY(g2_raw_slot(32, transfer));
-    TRY(g2_raw_words(0, list, 2));
-    TRY(g2_raw_commit(0, &fence));
-    return g2_frame_wait(fence, CONS32_G2_PUBLISHED, WAIT_MS);
+    return g2_raw_managed(3, asset, 0, 256, 256, 128, CONS32_G2_INPUT4 | CONS32_G2_WRAP);
 }
 
 /* S0 holds the texture. UNIL reads the six matrix words from slot 33.
@@ -67,8 +52,6 @@ static Cons32DeviceStatus affine_list(void)
  * Slot 6 draws between two 64-line borders on the cleared raster pages. */
 static Cons32DeviceStatus tunnel_list(void)
 {
-    static const uint32_t angle[16] = {FLUX_TEXTURE, SIZE(640, 352), 640, INPUT};
-    static const uint32_t depth[16] = {FLUX_TEXTURE + FLUX_FIELD, SIZE(640, 352), 640, INPUT};
     static const uint32_t view[16] = {64 * 640, SIZE(640, 352), 640, BACK};
     static const uint32_t program[16] = {
         0x10100000, 0x51080000, /* TEX.LIN R0,S1 | LDU R2,U0 */
@@ -87,8 +70,8 @@ static Cons32DeviceStatus tunnel_list(void)
         0x20020000, 0,          SIZE(640, 352), /* DRAW */
         0x23000000, 0,                          /* ENDB, END */
     };
-    TRY(g2_raw_slot(4, angle));
-    TRY(g2_raw_slot(5, depth));
+    TRY(g2_raw_managed(4, asset, FLUX_TEXTURE, 640, 352, 640, CONS32_G2_INPUT8));
+    TRY(g2_raw_managed(5, asset, FLUX_TEXTURE + FLUX_FIELD, 640, 352, 640, CONS32_G2_INPUT8));
     TRY(g2_raw_slot(6, view));
     TRY(g2_raw_slot(32, program));
     return g2_raw_words(0, list, sizeof(list) / 4);
@@ -96,22 +79,15 @@ static Cons32DeviceStatus tunnel_list(void)
 
 Cons32DeviceStatus flux_open(bool tunnel)
 {
-    static const uint32_t texture[16] = {0, SIZE(256, 256), 128, TEXTURE};
     uint32_t bytes = tunnel ? FLUX_TUNNEL_BYTES : FLUX_TEXTURE;
-    Cons32G2Caps caps;
     polar = tunnel;
     if (FileReadAt(FLUX_ART, (uint8_t *)staging, bytes,
                    sizeof(flux_tables) + (tunnel ? FLUX_TEXTURE : 0)) < 0) {
         return CONS32_DEVICE_IO;
     }
     TRY(g2_open(CONS32_G2_640, 0));
-    TRY(g2_caps(&caps));
-    if (caps.tram_input < bytes) {
-        return CONS32_DEVICE_NO_SPACE;
-    }
     TRY(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, flux_tables.palette, 256));
     TRY(load(bytes));
-    TRY(g2_raw_slot(3, texture));
     return tunnel ? tunnel_list() : affine_list();
 }
 

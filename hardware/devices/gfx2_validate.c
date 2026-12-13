@@ -96,12 +96,14 @@ uint32_t gfx2_validate(const uint8_t *set, const uint8_t *state, uint32_t *cost,
 
 /* The immutable active list was checked at dispatch or on snapshot restore.
  * Apply its effects exactly once, after any wait for the preceding page flip. */
-void gfx2_execute(uint8_t *state, void *profile)
+void gfx2_execute(uint8_t *state, void *profile, uint32_t elapsed)
 {
     uint32_t index = 0;
     const uint8_t *set = gfx2_set_const(state, GFX2_ACTIVE);
     Gfx2Cp cp;
     gfx2_cp_reset(&cp, set);
+    uint32_t base = gfx2_word(state, GFX2_FRAME_COST);
+    cp.fill_limit = (GFX2_FRAME_COST_MAX - base) / GFX2_CACHE_COST;
     cp.memory = state;
     cp.profile = profile;
     if (profile != NULL) {
@@ -112,6 +114,9 @@ void gfx2_execute(uint8_t *state, void *profile)
     if (gfx2_walk(&cp, state, &index) != GFX2_VALID) {
         abort(); /* The effect walk disagrees with the check walk: a model fault (ruling T13). */
     }
+    uint32_t cost = base + gfx2_word(state, GFX2_CACHE_FILLS) * GFX2_CACHE_COST;
+    gfx2_word_write(state, GFX2_FRAME_COST, cost);
+    gfx2_word_write(state, GFX2_FRAME_REMAINING, cost > elapsed ? cost - elapsed : 0);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

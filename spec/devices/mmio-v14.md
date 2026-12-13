@@ -129,6 +129,12 @@ and a snapshot records them.
 A program written for the minimum runs on every machine. The C17 model is configured with the
 sizes of the machine it models.
 
+The [managed surface bit](../graphics/command-list-v1.md#surface-descriptor)
+selects VRAM-backed PP reads. Input and map sizes also set the capacities of
+the two simulated caches. LOAD to a managed view is a hint. The simulator
+accounts for [line fills](../graphics/command-list-v1.md#frame-cost) during
+execution. RTL retains the completion-driven profile and zero cost registers.
+
 ## Register page
 
 The Graphics V2 registers occupy `F005C300–F005C3FF`, which v11 left unmapped (*ruling R2*). They
@@ -143,11 +149,11 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | `30C` | COMMIT | W | — | Write 1 to commit the working banks |
 | `310` | COMMIT_SEQ | R | 0 | Accepted commits since reset, modulo 2^32 |
 | `314` | COMMIT_RESULT | R | 0 | Result of the last validated commit: code in bits 7:0, list word index in bits 25:16 |
-| `318` | COMMIT_COST | R | 0 | Frame cost C of the last commit that validated, in edges |
+| `318` | COMMIT_COST | R | 0 | Validation cost C of the last accepted list, before demand fills |
 | `31C` | FRAME_COMMIT | R | 0 | The COMMIT_SEQ value of the active set |
 | `320` | FRAME_STARTED | R | 0 | Frames started since reset, modulo 2^32 |
 | `324` | FRAME_PUBLISHED | R | 0 | Frames published since reset, modulo 2^32 |
-| `328` | FRAME_COST | R | 0 | Cost C of the frame in flight, or of the last one started |
+| `328` | FRAME_COST | R | 0 | Simulated frame cost including charged fills once effects run |
 | `32C` | FRAME_REMAINING | R | 0 | Simulated work remaining. Zero while awaiting the presentation latch or when idle |
 | `330` | COMMIT_REFUSALS | R | 0 | Commits refused by validation, modulo 2^32 |
 | `334` | UPLOAD_REFUSALS | R | 0 | Upload opens refused, modulo 2^32 |
@@ -220,7 +226,7 @@ bytes. A frozen write or another COMMIT receives Busy and changes no byte or sta
 The bus transaction precedes the tick. Only steps 4, 5 and 7 require a vertical blank.
 
 1. Drain the upload FIFO if due.
-2. Advance the renderer. In simulation the countdown reaches zero at dispatch + C.
+2. Advance the renderer. In simulation the countdown reaches zero at dispatch + FRAME_COST.
    If the presentation latch is free, save descriptor 0 words 0–5 and FRAME_COMMIT,
    then mark COMPLETE. If occupied, hold RUNNING at zero until the result can drain.
 3. Advance validation, including any result due on this edge.
@@ -354,7 +360,8 @@ continues to cover the upload guarantees.
 ## Reset and device state
 
 Reset sets GFX_CONTROL to 1, clears every counter and status field, zeroes both slots of
-both banks, empties the upload FIFO and zeroes VRAM and TRAM. Both front indices become 0. The
+both banks, empties the upload FIFO, invalidates all cache tags and zeroes VRAM and TRAM.
+Both front indices become 0. The
 display bindings become raster pages at VRAM `00000000` and `000C0000` and scene pages at
 `00180000` and `001CB000`, with scene size 640 × 480. A reset machine shows a black raster until
 its first publication. The text plane needs no VRAM and works at once.

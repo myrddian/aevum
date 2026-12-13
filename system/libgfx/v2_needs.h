@@ -9,7 +9,7 @@
 
 #include "internal.h"
 
-/* For the files that compare ranges of the stores: v2_needs.c, v2_residency.c and v2_stream.c.
+/* For the files that compare ranges of the stores: v2_needs.c and v2_residency.c.
  * It is not in v2_scene.h, which every file of the library includes: the compiler emits an
  * inline function in each object that sees it. */
 

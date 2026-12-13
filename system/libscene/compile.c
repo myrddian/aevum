@@ -35,9 +35,6 @@ static Cons32DeviceStatus programs(const Cons32Scene *config)
     static const uint32_t upper[16] = {TILE_UPPER, KEY_ZERO, 0, OUT};
     static const uint32_t sprite[16] = {SPR, KEY_ZERO, 0, OUT};
     uint32_t background[16] = {0, 0x4c080000u | config->backdrop, 0, OUT};
-    /* The LOAD used a byte surface. The same extent is now 4 bpp. */
-    uint32_t atlas[16] = {0, CONS32_SCENE_XY(64, config->tile_count), 32, 0x80000012u};
-    SCENE_TRY(g2_raw_slot(SCENE_TILES, atlas));
     SCENE_TRY(g2_raw_slot(SCENE_BASE, opaque));
     SCENE_TRY(g2_raw_slot(SCENE_KEYED, keyed));
     SCENE_TRY(g2_raw_slot(SCENE_KEYED_UPPER, upper));

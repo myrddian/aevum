@@ -117,6 +117,9 @@ static uint32_t descriptor_code(const Gfx2Cp *cp, const TransferRow *row, const 
  * destination. A display role lies in VRAM. */
 static uint32_t space_code(const TransferRow *row, const Gfx2Transfer *transfer)
 {
+    if (transfer->source.managed || (transfer->destination.managed && row->source != SPACES_VRAM)) {
+        return GFX2_TRANSFER;
+    }
     if (row->source != 0 && !(row->source & SPACE(transfer->source.space))) {
         return GFX2_TRANSFER;
     }
@@ -272,6 +275,18 @@ uint32_t gfx2_cp_transfer(Gfx2Cp *cp, const uint8_t *state, uint32_t header, con
     uint32_t code = gfx2_transfer_resolve(cp, GFX2_OPCODE(header), GFX2_IMM(header), &transfer);
     if (code != GFX2_VALID) {
         return code;
+    }
+    if (transfer.destination.managed) {
+        gfx2_cp_charge(cp, 1, 0);
+        if (cp->profile != NULL) {
+            gfx2_profile_transfer(cp, GFX2_OP_LOAD, &transfer);
+        }
+        if (cp->memory != NULL && !cp->band.open && transfer.blit.width && transfer.blit.height) {
+            uint8_t *source = gfx2_surface_memory(cp, &transfer.source);
+            uint32_t page = (uint32_t)(source - cp->memory) - gfx2_offset_vram(cp->memory);
+            gfx2_cache_hint(cp, transfer.destination.space, page + transfer.blit.source.offset);
+        }
+        return GFX2_VALID;
     }
     gfx2_cp_charge(cp, 1 + video_blit_cost(&transfer.blit), vram_bytes(&transfer));
     if (cp->memory != NULL) {

@@ -10,7 +10,7 @@
  * §Frame descriptor and display targets). Every check reads set data and machine parameters
  * only, never a front index or device memory (ruling T13). */
 
-#define WORD3_FIELDS UINT32_C(0x80007177) /* Format, space, wrap, role and VALID. */
+#define WORD3_FIELDS UINT32_C(0x80007377) /* Format, space, wrap, role and VALID. */
 #define SURFACE_SIDE_MAX UINT32_C(4096)
 
 /* Bits per pixel by format. Formats 1 and 4-7 are invalid; 8 makes their extent conservative. */
@@ -33,6 +33,7 @@ bool gfx2_surface_read(const uint8_t *set, uint32_t slot, Gfx2Surface *surface)
     surface->format = (uint8_t)(word3 & 7u);
     surface->space = (uint8_t)((word3 >> 4) & 7u);
     surface->role = (uint8_t)((word3 >> 12) & 7u);
+    surface->managed = (word3 >> 9) & 1u;
     surface->wrap = (word3 >> 8) & 1u;
     surface->row_bytes = (surface->width * format_bpp[surface->format] + 7) / 8;
     return true;
@@ -72,6 +73,10 @@ static uint32_t descriptor_code(const uint8_t *set, uint32_t slot, const Gfx2Sur
         if (gfx2_slot_word(set, slot, word) != 0) {
             return GFX2_DESCRIPTOR;
         }
+    }
+    if (surface->managed && surface->space != GFX2_SPACE_INPUT &&
+        surface->space != GFX2_SPACE_MAP) {
+        return GFX2_DESCRIPTOR;
     }
     if (surface->format == 1 || surface->format > 3 || surface->space > GFX2_SPACE_OUTPUT1 ||
         surface->role > GFX2_ROLE_SCENE_FRONT) {
@@ -129,10 +134,11 @@ static uint32_t bounds_code(const uint8_t *state, const uint8_t *set, const Gfx2
     if (surface->role != GFX2_ROLE_NONE) {
         return end > role_page_bytes(surface->role) ? GFX2_BOUNDS : GFX2_VALID;
     }
-    if (end > space_bytes(state, surface->space)) {
+    uint32_t space = surface->managed ? GFX2_SPACE_VRAM : surface->space;
+    if (end > space_bytes(state, space)) {
         return GFX2_BOUNDS;
     }
-    if (surface->space == GFX2_SPACE_VRAM && hits_display_page(set, surface->base, end)) {
+    if (space == GFX2_SPACE_VRAM && hits_display_page(set, surface->base, end)) {
         return GFX2_BOUNDS;
     }
     return GFX2_VALID;
@@ -163,8 +169,9 @@ bool gfx2_surface_extent(const uint8_t *state, const uint8_t *set, uint32_t slot
                          Gfx2Extent *extent)
 {
     Gfx2Surface surface;
-    if (!gfx2_surface_read(set, slot, &surface) || surface.space != GFX2_SPACE_VRAM ||
-        surface.role != GFX2_ROLE_NONE || surface.width == 0 || surface.height == 0) {
+    if (!gfx2_surface_read(set, slot, &surface) ||
+        (!surface.managed && surface.space != GFX2_SPACE_VRAM) || surface.role != GFX2_ROLE_NONE ||
+        surface.width == 0 || surface.height == 0) {
         return false;
     }
     uint64_t vram = reg_read(state, VRAM_BYTES);

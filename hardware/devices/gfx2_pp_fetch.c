@@ -11,9 +11,9 @@
 #include <stddef.h>
 
 /* The FETCH slot (pixel-processor ISA v1, §FETCH slot, §TEX, §TILE, §SPR, §Residency). A sample
- * reads TRAM through a raw V2 pointer, formed only after its bytes are checked in 64 bits
- * against the surface's extent and the size of the space. V2 operands never pass through V1's
- * surface resolution. A sample that fails a guard is transparent. */
+ * reads scratch or managed backing through a raw V2 pointer, formed only after its bytes are
+ * checked in 64 bits against the surface's extent and the size of the space. V2 operands never pass
+ * through V1's surface resolution. A sample that fails a guard is transparent. */
 
 #define FORMAT_4BPP 2u
 #define FORMAT_8BPP 3u
@@ -62,11 +62,14 @@ static const uint8_t *resident_bytes(const Gfx2PpRow *row, const Gfx2Surface *su
     default:
         return NULL;
     }
+    if (surface->managed) {
+        return gfx2_cache_read(row->cp, surface->space, (uint32_t)first, bytes);
+    }
     if (first >= size || bytes > size - first) {
         return NULL;
     }
     if (row->cp->profile != NULL) {
-        gfx2_profile_read(row->cp->profile, surface->space, (uint32_t)first, bytes);
+        gfx2_profile_read(row->cp->profile, surface->space, (uint32_t)first, bytes, 0);
     }
     return memory + space + first;
 }

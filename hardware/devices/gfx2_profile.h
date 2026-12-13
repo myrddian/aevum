@@ -19,7 +19,8 @@ void gfx2_profile_command(const Gfx2Cp *cp, uint32_t opcode);
 void gfx2_profile_finish(const Gfx2Cp *cp);
 void gfx2_profile_draw(const Gfx2Cp *cp, const Gfx2Rect *rect, const Gfx2PpWord *words);
 void gfx2_profile_word(Gfx2Profile *p, uint32_t j);
-void gfx2_profile_read(Gfx2Profile *p, uint32_t space, uint32_t offset, uint32_t bytes);
+void gfx2_profile_read(Gfx2Profile *p, uint32_t space, uint32_t offset, uint32_t bytes,
+                       uint32_t capacity);
 void gfx2_profile_pixel(Gfx2Profile *p, bool wrote, bool end_group);
 void gfx2_profile_rows(Gfx2Profile *p, uint32_t offset, uint32_t stride, uint32_t width,
                        uint32_t rows);

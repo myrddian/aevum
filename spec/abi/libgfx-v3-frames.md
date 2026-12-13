@@ -107,7 +107,7 @@ pre-pass follows control flow, so a disarmed part is never decoded and may be ha
   | 17, 18, 19 | The tile store, the map store and scene staging, each as rows of 256 bytes | VRAM |
   | 20, 21 | Input TRAM and map RAM as rows of 256 bytes: the destinations of `LOAD` | TRAM |
   | 22, 23 | BG0's and BG1's resident tile block, 4 bpp, 128 pixels by 512 rows | Input TRAM |
-  | 24 | The sprites' tiles: the first 262,144 bytes of input TRAM, 4 bpp | Input TRAM |
+  | 24 | The sprites’ tiles in the full 262,144-byte VRAM tile store, 4 bpp | Input TRAM |
   | 25, 26 | BG0's and BG1's resident map, `2 × mw` bytes by `mh` rows | Map RAM |
   | 27–29 | The row tables | Input TRAM |
 
@@ -230,7 +230,15 @@ drawing, flushing and presenting calls return `CONS32_DEVICE_CONFLICT` (*ruling 
 
 ## Residency
 
-TRAM contents persist between frames, so the driver keeps a table of what is resident and loads
+**Managed TRAM amendment, 13 December 2026.** The V2 compatibility driver
+retains the planner below for scene admission, streaming flags, list layout
+and the legacy budget. Here "resident" and "loaded" describe that planner's
+bookkeeping and the advisory ranges it emits. A LOAD is a hint. Word 3
+bit 9 of each managed surface selects demand access to its backing store.
+Hardware can ignore every hint. Physical tags, hits and evictions are
+independent of this table. See [ADR 0041](../../docs/adr/0041-managed-tram.md).
+
+The planner keeps a table of what is resident and hints
 only what a scene lacks (*ruling F4*). The table belongs to the session that holds scene
 authority and is emptied at open and when a lease changes hands. A streamed
 frame empties it too, and then enters what the frame itself left in place ([the plan](#the-plan)).
@@ -239,13 +247,13 @@ frame empties it too, and then enters what the frame itself left in place ([the 
 
 | Need | Unit | Space | How the scene names it |
 | --- | --- | --- | --- |
-| A background's tiles | Its whole 1,024-tile block, 32,768 bytes | Input TRAM | A 4 bpp tileset surface whose BASE is the block's resident offset. The LAYER uniform carries tile base block 0, so `TILE` reads the same tile bytes as V1 |
-| A background's map | The whole map at the size its control word selects: `2 × mw × mh` bytes | Map RAM | A map surface at its resident offset |
-| A sprite's tiles | The run of `W × H` tiles from its tile base, taken modulo 8,192 | Input TRAM | One tileset surface over the first 262,144 bytes of input TRAM, or all of it if smaller. The descriptor's tile base is rewritten to the run's resident offset divided by 32 |
+| A background's tiles | Its whole 1,024-tile block, 32,768 bytes | Input TRAM | A 4 bpp tileset surface whose BASE is the block’s VRAM address. The LAYER uniform carries tile base block 0, so `TILE` reads the same tile bytes as V1 |
+| A background's map | The whole map at the size its control word selects: `2 × mw × mh` bytes | Map RAM | A managed map at its VRAM address |
+| A sprite's tiles | The run of `W × H` tiles from its tile base, taken modulo 8,192 | Input TRAM | One managed view of the entire tile store, using the original V1 tile base |
 | A row table | `4 × k × height` bytes | Input TRAM | The surface `ROWTAB` binds |
 
-A sprite run that wraps past tile 8,191 is loaded as two pieces placed end to end, so the
-rewritten base never wraps. Runs that overlap or touch share one resident extent. A sprite whose
+A sprite run that wraps past tile 8,191 can issue two hints. SPR wraps the
+original index modulo 8,192. Runs that overlap or touch share one resident extent. A sprite whose
 tiles lie inside a resident background block uses the block, when the block lies in the first
 262,144 bytes of input TRAM.
 
@@ -285,7 +293,7 @@ of these that works.
    and the output buffer carries the picture from one group to the next (*ruling F18*).
    - A group has TRAM to itself while it draws: what its sprites sample is placed from the start
      of input TRAM upwards, and its blocks, row tables and maps from the end of their space downwards.
-     A layer's surfaces and a sprite's rewritten tile base are those of its own group.
+     The same managed surfaces and tile bases apply in every group.
    - A solid backdrop is drawn before the first group's loads. A backdrop with a row table
      starts the first group and is drawn after its loads.
    - **A band loads only what was written over** (*ruling F20*). The groups' extents lie over
@@ -326,8 +334,8 @@ returns `CONS32_DEVICE_BUSY`, and the submit after the frame's publication goes 
 so every retry makes progress (*ruling F19*). The frame carries the batch's drawing, as a
 scene's frame does.
 
-The pixel processors treat a tile or map entry outside its surface as transparent. The plan never
-relies on that: every sampled byte of an accepted scene is resident.
+Out-of-bounds samples remain transparent. A missing cache line fetches the
+corresponding VRAM block before sampling.
 
 ## Building a scene
 
@@ -349,12 +357,11 @@ The scene part renders the scene record into the scene back page and sets the sc
   SCROLL, LAYER, the matrix and the reference point with `UNIL` from slot 165, and issues one
   `DRAW` of the whole target. A disabled layer is not drawn. Slot 165 holds BG0's SCROLL and
   LAYER in words 0 and 1 and BG1's eight uniforms, U16 to U23, in words 2 to 9.
-- **Sprites.** The driver writes each accepted sprite's words to its slot with the rewritten
-  tile base and issues one `DRAWD`. It writes the words that `DRAWD` reads: 0 to 3 of a plain
-  sprite and 0 to 9 of an affine one. A slot is written only when it is out of date: after a
-  call that set the sprite, after a batch that used slots 32 to 159 for transfers, and after a
-  change of what is resident, which may move the sprite's tiles. It selects the plain or affine program with `PROG` only when
-  the kind changes. Dropped and disabled sprites are not emitted, so the list holds no `SKIPZ`.
+- **Sprites.** Each accepted sprite keeps its original tile base. The driver
+  writes words 0–3 of a plain sprite or 0–9 of an affine sprite when changed
+  or when a batch reused the slot. It switches programs when the kind changes
+  and emits one `DRAWD` per accepted sprite. Dropped and disabled sprites
+  contribute no commands.
 - **The sprite budget** is applied first, by the
   [rule](libgfx-v3.md#the-sprite-budget) of LIBGFX v3.
 
