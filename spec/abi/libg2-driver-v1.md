@@ -67,10 +67,13 @@ slot. The caller checks geometry before entry.
   the map, working bottom up when the destination starts below the source.
   Rectangles starting on the same row must be disjoint.
 
-Each row is one guarded MOVEW of at most 128 cells. The guard checks
-ownership and epoch before the instruction. A source overlapping data
-stack homes uses the checked scalar path in spans of up to 16 words.
-A handover may leave earlier transfers visible.
+One guard covers at most 256 cells and at most eight rows. Each group
+contains whole rows. A single RAM row uses MOVEW. A multi-row RAM upload
+uses a fresh MOVER descriptor for each group. Map moves use MOVEW in
+dependency order because adjacent source and destination rows may overlap.
+A source overlapping data stack homes uses the checked scalar path in
+spans of up to 16 words. Every guard checks ownership and epoch before
+writing. A handover may leave earlier groups visible.
 
 ## Commit and recovery
 
