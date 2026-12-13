@@ -29,9 +29,9 @@ system image (`build/system-v2.img`) installs them at `/SYS/LIB/LIBG2.O` and
 
 - The calls are named `g2_`, the types `Cons32G2` and the constants `CONS32_G2_`. The library
   exports the `g2_` calls and nothing else.
-- A program links LIBG2 or LIBGFX, never both. The two can be linked into one program, since
-  each keeps its internals private, but `g2_open` refuses with `CONS32_DEVICE_BUSY` a task that
-  already owns graphics, which is what a program that opened LIBGFX first gets.
+- Use one graphics library per claim. A launcher may link LIBGFX alongside one G2
+  implementation for separate claims under [ADR 0047](../../docs/adr/0047-graphics-sessions.md).
+  `g2_open` returns `CONS32_DEVICE_BUSY` if the task already owns graphics.
 - LIBG2 is built from `system/libg2/` and six of LIBGFX's V2 driver objects
   (`v2_set.o`, `v2_commit.o`, `v2_fence.o`, `v2_upload.o`, `v2_cost.o`, `v2_flight.o`) as LIBGFX
   builds them. `system/libg2/host.c` defines the seven names those objects take from the rest of
@@ -126,7 +126,7 @@ committed frame is unpublished, and closes nothing.
 | Call | Result |
 | --- | --- |
 | `g2_open(uint32_t mode, uint32_t flags)` | Opens the session; OK, FAULT_UNAVAILABLE, BUSY, INVALID |
-| `g2_close(void)` | Waits for the last committed frame's publication and restores the display controls; the graphics claim stays the task's until it exits |
+| `g2_close(void)` | Waits for the last committed frame's publication and restores the display controls; the task retains the claim until exit or explicit loan return |
 | `g2_caps(Cons32G2Caps *out)` | Reports the machine and the session |
 | `g2_restore(void)` | Acknowledges `LOST` and re-establishes the session on the device |
 
@@ -137,9 +137,8 @@ committed frame is unpublished, and closes nothing.
   1. It reads SYSTEM_FEATURES. With bit 3 clear it returns
      `CONS32_DEVICE_FAULT_UNAVAILABLE` before it takes the claim, reads another register or
      changes any state. This is the only thing the library does on a V1 machine.
-  2. It returns BUSY if the task already owns graphics (`GraphicsOwned()` is 1), which is what
-     a program that linked both libraries and opened LIBGFX first gets: ADR 0038 §10 allows one
-     library, and the loader cannot refuse the pair, since each exports only its own names.
+  2. It returns BUSY if a G2 session is open, interrupts are off or the task already owns
+     graphics (`GraphicsOwned()` is 1). This includes a claim taken by LIBGFX.
      Otherwise it takes the kernel claim with `GraphicsAcquire`, as LIBGFX v1 does, and declares
      itself with `GraphicsRestores(1)` ([the kernel](../../docs/superpowers/specs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2)). A hold key
      pressed between those two calls ends the program, as it ends any borrower that has not
@@ -157,10 +156,10 @@ committed frame is unpublished, and closes nothing.
 - **`Cons32G2Caps`** is eight words: the library version (1), TRAM_INPUT_SIZE, TRAM_MAP_SIZE,
   TRAM_OUTPUT_SIZE, VRAM_SIZE, the bytes free in the asset heap, the transfers one pass holds
   (223) and the session's epoch.
-- **One session per program.** The graphics claim that `g2_open` takes is the task's until it
-  exits, so a second `g2_open` in the same program returns BUSY, also after `g2_close`. A
-  program cannot switch between the 1024 and 640 modes by reopening. (LIBGFX v1 allows a
-  reopen after `gfx_close`; LIBG2 does not.)
+- **One G2 session per claim.** Closing the session leaves the claim in place. While the task
+  holds it, another `g2_open` returns BUSY. A borrower may close and then explicitly return
+  the loan with [`GraphicsReturn`](kernel-v11.md). Its next open requires a new acquisition.
+  Old resources and fences expire with the session. Standalone claims last until task exit.
 
 ## Frames, fences and waits
 

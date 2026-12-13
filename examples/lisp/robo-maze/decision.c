@@ -8,6 +8,7 @@
 #include "condition.h"
 #include "control.h"
 #include "music.h"
+#include "view.h"
 
 #include <kernel.h>
 #include <string.h>
@@ -119,6 +120,7 @@ static bool decide(LispWorld *world, LispValue *action, char *report)
     bool interrupted = false, warned = false;
     while (pilot->state != LISP_DONE) {
         bool advanced = lisp_run_ready(world);
+        rm_motion_tick();
         if (pilot->state == LISP_DONE) {
             break;
         }
@@ -145,14 +147,16 @@ static bool decide(LispWorld *world, LispValue *action, char *report)
 
 static LispValue commit(LispWorld *world, LispValue action)
 {
-    /* Command keywords are interned; no player expression is evaluated twice. */
+    /* Construct the call with the already evaluated keyword. Never
+     * evaluate arbitrary lists returned by the user as source code. */
     static const char *names[] = {"FORWARD", "BACK", "LEFT", "RIGHT", "WAIT"};
-    static const char *forms[] = {"(rm-commit :forward)", "(rm-commit :back)", "(rm-commit :left)",
-                                  "(rm-commit :right)", "(rm-commit :wait)"};
     static const uint32_t sizes[] = {7, 4, 4, 5, 4};
     for (uint32_t i = 0; i < 5; i++) {
         if (action == lisp_keyword(world, names[i], sizes[i])) {
-            return rm_eval(world, forms[i]);
+            LispValue fn = lisp_intern(world, "RM-COMMIT", 9);
+            LispValue args = lisp_cons(world, action, LISP_NIL);
+            LispValue form = lisp_cons(world, fn, args);
+            return world->error == NULL ? lisp_eval(world, form, LISP_NIL, 0) : LISP_NIL;
         }
     }
     return lisp_error(world, "BOT must return :forward, :back, :left, :right or :wait");
@@ -183,6 +187,7 @@ int rm_decision(LispWorld *world, char *message)
     LispValue action = LISP_NIL, result = LISP_NIL;
     lisp_assign(world, probe, LISP_NIL, lisp_fixnum(250));
     if (lisp_execution_init(world) && decide(world, &action, report)) {
+        rm_motion_tick();
         result = commit(world, action);
     }
     if (world->error != NULL || (result & 3u) != 0 || (uint32_t)lisp_number(result) > 8u) {

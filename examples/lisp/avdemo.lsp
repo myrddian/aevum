@@ -9,9 +9,8 @@
 (setq *av-playing* nil)
 
 ; End the worker loops through their surrounding condition handlers.
-(defun av-check-stop ()
-  (when *av-stop*
-    (error (make-condition 'control-error :report "Demo stopped"))))
+(defun av-stopped ()
+  (error (make-condition 'control-error :report "Demo stopped")))
 
 (defun av-drawing ()
   (device-call :gfx-open 2 1)
@@ -19,17 +18,13 @@
   (device-call :gfx-palette-set 21 15762773)
   (handler-case
       (dotimes (i 4000)
-        (av-check-stop)
+        (when *av-stop* (av-stopped))
         (device-call :gfx-fill 24 176 176 64 20)
         (device-call :gfx-fill (+ 32 (mod (* i 4) 128)) 192 32 32 21)
         (device-call :gfx-present))
     (control-error () nil))
   (device-call :gfx-close)
   :graphics-closed)
-
-(defun av-sound-wait ()
-  (unless (device-call :snd-await)
-    (%sleep 10)))
 
 (defun av-sound ()
   (device-call :snd-init)
@@ -47,9 +42,10 @@
                                (vector sample 0 8 0 8 65536 90 240 0) 1 0)))
       (handler-case
           (dotimes (i 8000)
-            (av-check-stop)
+            (when *av-stop* (av-stopped))
             (device-call :snd-update)
-            (av-sound-wait))
+            (unless (device-call :snd-await)
+              (%sleep 10)))
         (control-error () nil))
       (device-call :snd-effect-cancel effect)))
   (device-call :snd-shutdown)

@@ -37,8 +37,10 @@ program is retained. The robot has 64 moves per trial.
 
 ## First-person 3D with graphics and sound
 
-The first-person viewer in `maze-3d.lsp` runs as a compiled Lisp module. The device bridge draws depth-shaded walls, a goal
-portal, an overhead trail, and the current Lisp program. The sound library plays
+The compiled Lisp viewer in `maze-3d.lsp` selects the route, heading and controls.
+For recorded V2 playback, `maze-view.c` sends 24 pairs of heights and shades to the
+pixel processor and draws the trail, goal portal and program with LIBDRAW and LIBTEXT.
+V1 and live evolution use the Lisp device bridge. The sound library plays
 a low cue for a timeout and an ascending cue for a goal. The asset generator
 projects the maze from each tile and heading and reconstructs the recorded
 milestone routes from their winning programs. The launcher loads the compiled maze and viewer modules from `/DEMO/LISP`.
@@ -54,8 +56,9 @@ After a graphical demo returns to Lisp, choose another view at the prompt.
 Recorded playback starts at the first tile. Space starts or pauses it, R restarts
 from the beginning, and Q or Escape returns to Lisp. Space starts it again from
 the last frame. Star Seeker interpolates the sprite between tiles and accepts an
-optional speed multiplier from 1 to 8. The first-person view samples the route
-every eight moves by default. Pass `1` to draw every move in first person. The
+optional speed multiplier from 1 to 8. Menu option 2 shows every move on V2.
+The V1 menu and the Lisp replay functions default to every eighth move.
+Pass `1` to draw every move from the listener. The
 fresh-evolution demonstration runs automatically and accepts Q followed by Enter
 at the final frame.
 

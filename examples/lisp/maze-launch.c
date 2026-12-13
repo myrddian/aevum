@@ -37,8 +37,16 @@ static bool run_demo(LispWorld *world, int32_t choice)
     if (choice == '1') {
         return lisp_demo_call(world, "(mz-demo 81 8 6)");
     }
-    return lisp_demo_load(world, "/DEMO/LISP/VIEWS.C32M") &&
-           lisp_demo_call(world, choice == '2' ? "(mz3-winner)" : "(mz3-cute)");
+    if (!lisp_demo_load(world, "/DEMO/LISP/VIEWS.C32M")) {
+        return false;
+    }
+    if (choice == '3') {
+        return lisp_demo_call(world, "(mz3-cute)");
+    }
+    /* The native camera can show every move. Keep the explicit Lisp
+     * stride and the legacy V1 launcher behaviour available. */
+    bool native = (*CONS32_IRQ_ENABLE & (1u << 8)) && (*CONS32_SYSTEM_FEATURES & CONS32_FEATURE_GRAPHICS_V2);
+    return lisp_demo_call(world, native ? "(mz3-winner 1)" : "(mz3-winner)");
 }
 
 bool lisp_application_start(LispWorld *world, bool prepare_only)
