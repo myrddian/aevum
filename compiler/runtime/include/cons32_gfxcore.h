@@ -9,6 +9,7 @@
 #define CONS32_GFXCORE_H
 
 #include <cons32_device.h>
+#include <cons32_gfx_values.h>
 
 #define CORE_VERSION 1u
 #define CORE_1024 0u
@@ -89,6 +90,9 @@ Cons32DeviceStatus core_close(CoreContext ctx);
 Cons32DeviceStatus core_restore(CoreContext ctx);
 Cons32DeviceStatus core_caps(CoreContext ctx, CoreCaps *out);
 Cons32DeviceStatus core_status(CoreContext ctx, CoreStatus *out);
+/* Synchronous Display Copper selection, independent of any frame draft. */
+Cons32DeviceStatus core_copper_commit(CoreContext ctx, const uint32_t *moves, uint32_t count);
+Cons32DeviceStatus core_copper_disable(CoreContext ctx);
 Cons32DeviceStatus core_palette(CoreContext ctx, uint32_t which, uint32_t first,
                                 const uint32_t *rgb, uint32_t count);
 Cons32DeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, uint32_t flags,

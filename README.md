@@ -97,6 +97,15 @@ compiled submission. `make profile-scene2` breaks down
 [guest CPU time](docs/research/perf-log.md#compiled-core-lists).
 Use `make bench-scene2-pp` for the [1024 × 768 pixel processor trace](docs/research/perf-log.md#compiled-scene-throughput).
 
+AFTERGLOW and LIQUID run on the minimum V2 configuration with 64 KiB of
+hardware-managed input TRAM.
+Run `make demo-afterglow` for [AFTERGLOW](examples/graphics/afterglow/README.md),
+a three-minute V2 production with nine scenes driven by the audio playback cursor.
+Use the number keys to jump between scenes.
+Run `make demo-liquid` for [LIQUID](examples/graphics/liquid/README.md), a moving
+refractive lens over a skyline with PP water ripples and Display Copper gradients.
+Run `make bench-afterglow bench-liquid` to check publication cadence at 60 Hz.
+
 The built-in boot demo halts at `uPC=009` after 9 clocks with `A2=3`. The Phase 1 demo assembles [dispatch.uasm](examples/dispatch.uasm), selects table entry `0x21`, calls and returns from a micro-subroutine and halts at `uPC=006` after 8 clocks with `A2=1`.
 
 The Phase 2 demo assembles [memory.uasm](examples/memory.uasm), traces a full RAM write, a masked write and a readback, and halts after 13 clocks with `A2=0xFFFF01FF`.

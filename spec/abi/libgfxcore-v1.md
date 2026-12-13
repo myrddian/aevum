@@ -133,6 +133,18 @@ recreate views of retained allocations, re-upload assets, reload resident
 data and rebind programs and scenes. CPU program words, scene edits and
 text content survive. Text rebuilds its views and atlas on demand.
 
+## Display Copper
+
+Use `core_copper_commit(ctx, moves, count)` to select a complete list of
+`CONS32_COPPER_MOVE(line, target)` and value pairs. Count moves, up to
+1,023 in ascending scanline order with ties allowed and at most eight per
+line. Use `core_copper_disable(ctx)` to restore baseline display settings.
+Both calls are synchronous and independent of the draft and compiled lists.
+They check ownership and wait for the display latch using the
+[G2 display rules](libg2-v1.md#palette-and-display). Install a repeating
+list once and submit it again after restoring a lost session. A discard
+does not undo display changes. For per-row PP uniforms use `core_bind_rows`.
+
 ## Optional compiled lists
 
 A `CoreList` is an opaque, context-local handle. Compile the invariant

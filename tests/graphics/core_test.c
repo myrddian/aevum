@@ -102,6 +102,13 @@ static int lists(CoreContext ctx, CoreView dst, CoreBinding effect)
 
 int test_core(CoreContext ctx)
 {
+    uint32_t moves[] = {CONS32_COPPER_MOVE(1, CONS32_COPPER_RASTER_RGB(1)), 0x234567,
+                        CONS32_COPPER_MOVE(0, CONS32_COPPER_RASTER_RGB(1)), 0xabcdef};
+    INVALID(core_copper_commit(0, moves, 1));
+    INVALID(core_copper_disable(0));
+    INVALID(core_copper_commit(ctx, moves, 2));
+    OK(core_copper_commit(ctx, moves, 1));
+    OK(core_copper_disable(ctx));
     CoreProgram code;
     int failed = programs(ctx, &code);
     if (failed) {
