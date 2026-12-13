@@ -11,6 +11,12 @@
 #define INSPECT_W 86
 #define INSPECT_ACTIONS 13
 
+static U0 InspectDamage()
+{
+    CoreRect card = {INSPECT_X * 8, INSPECT_Y * 16, INSPECT_W * 8, (INSPECT_ACTIONS + 1) * 16};
+    Mark(&glyph_damage, card);
+}
+
 static U0 InspectLine(class Theme *t, I32 row, U8 *field, U8 *value)
 {
     RowClear(t->icon, t->icon_back);
@@ -66,7 +72,7 @@ static U0 InspectAction(class GuiState *g, U32 key)
 {
     I32 slot = inspected;
     inspected = -1;
-    DeskDirty(g);
+    InspectDamage();
     if (key == 'l') {
         ObjectListen(g, slot);
     } else if (!objects[slot].error && key == 's') {

@@ -90,8 +90,46 @@ static int detached(void)
     return 0;
 }
 
+/* Leave a poisoned back page behind a tiny unaligned update. */
+static int patches(void)
+{
+    if (gui_open(&window, "Patch", 64, 32)) {
+        return 10;
+    }
+    memset(gui_pixels(&window), 1, 64 * 32);
+    if (gui_present(&window)) {
+        return 11;
+    }
+    uint8_t *page = gui_pixels(&window);
+    memset(page, 8, 64 * 32);
+    GuiPatch bad = {{window.handle, window.offset, 64 * 32}, 63, 0, 2, 1};
+    if (!rejected(GUI_PRESENT_RECT, &bad, sizeof bad, KERR_INVALID) ||
+        gui_present_rect(&window, 0, 0, 0, 1) != KERR_INVALID ||
+        gui_present_rect(&window, 0x7fffffff, 0, 2, 1) != KERR_INVALID) {
+        return 12;
+    }
+    bad.x = 0;
+    bad.page.offset = GUI_HEADER_BYTES + 64 * 32;
+    if (!rejected(GUI_PRESENT_RECT, &bad, sizeof bad, KERR_INVALID) ||
+        gui_present_rect(&window, 3, 4, 5, 2) || gui_pixels(&window) != page) {
+        return 13;
+    }
+    memset(page, 12, 64 * 32);
+    if (gui_present_rect(&window, 63, 31, 1, 1)) {
+        return 14;
+    }
+    memset(page, 15, 64 * 32);
+    while (gui_pixels(&window)) {
+        TaskSleep(20);
+    }
+    return gui_close(&window);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "patch")) {
+        return patches();
+    }
     if (argc > 1 && !strcmp(argv[1], "detach")) {
         return detached();
     }

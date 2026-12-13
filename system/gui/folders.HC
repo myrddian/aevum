@@ -136,6 +136,36 @@ static Bool FolderHint(class GuiState *g)
     return true;
 }
 
+// Carry a compact label beside the pointer. Invert it over a valid
+// destination. The command line gives the full name and intended action.
+static U0 ObjectTag(class GuiState *g)
+{
+    if (held_object < 0 || visible || failure || ObjectHit(g) == held_object) {
+        return;
+    }
+    class DeskObject *o = &objects[held_object];
+    if (o->error || o->id[0] == '@') {
+        return;
+    }
+    class Theme *t = &g->theme;
+    I32 dest = FolderDestination(g);
+    U32 fg = dest == NO_FOLDER ? t->icon : t->icon_back;
+    U32 bg = dest == NO_FOLDER ? t->icon_back : t->icon;
+    I32 w = DeskClamp(strlen(o->label) + 3, 4, 22);
+    I32 x = DeskClamp(g->pointer_x / 8 + 2, 0, GUI_COLUMNS - w);
+    I32 y = DeskClamp(g->pointer_y / 16 + 1, 1, GUI_CMDLINE_ROW - 1);
+    shown.x = x;
+    shown.y = y;
+    shown.w = w;
+    shown.h = 1;
+    __builtin_movew(upper, (U32 *)CONS32_GLYPH_MAP + y * GUI_COLUMNS + x, w);
+    RowClear(fg, bg);
+    RowText(0, dest == NO_FOLDER ? "- " : "> ", fg, bg, false);
+    RowText(2, o->label, fg, bg, t->upper);
+    ScreenCells(x, y, chrome_row, w);
+    visible = true;
+}
+
 static U0 FolderRelease(class GuiState *g)
 {
     I32 dest = FolderDestination(g);

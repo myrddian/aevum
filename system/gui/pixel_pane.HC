@@ -118,7 +118,10 @@ static U0 PixelPaneDraw(class Pane *p, class Theme *t)
         if (p->shared_dirty) {
             PixelsShown(p, &now[2], &now[3]);
             p->shared_dirty = false;
+        } else {
+            memcpy(now, p->patch, sizeof(now));
         }
+        memset(p->patch, 0, sizeof(p->patch));
     } else if (ConDamageTake(p->console, now) != 1) {
         memset(now, 0, sizeof(now));
     }

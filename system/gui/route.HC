@@ -34,6 +34,12 @@ static U0 FocusSet(class GuiState *g, I32 pane)
 {
     Bool moved = pane != g->focus;
 
+#ifdef GUI_V2
+    if (moved && ON_DESK(g)) {
+        DeskFocus(g, g->focus);
+        g->dirty |= GUI_DIRTY_DOC;
+    }
+#endif
     if (g->focus >= 0) {
         g->panes[g->focus].focused = false;
         g->panes[g->focus].title_dirty = true;
@@ -47,6 +53,9 @@ static U0 FocusSet(class GuiState *g, I32 pane)
 #ifdef GUI_V2
     if (ON_DESK(g)) {
         DeskRaise(g, pane);
+        if (moved) {
+            DeskFocus(g, pane);
+        }
     }
 #endif
     g->panes[pane].focused = true;
@@ -327,7 +336,7 @@ static U0 RouteEvent(class GuiState *g, U32 event)
     } else if (g->lent) {
         return;
 #ifdef GUI_V2
-    } else if (ON_DESK(g) && InspectEvent(g, event)) {
+    } else if (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event))) {
         return;
 #endif
     } else if (type == ROUTE_KEY) {

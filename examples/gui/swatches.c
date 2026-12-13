@@ -19,26 +19,58 @@ static GuiWindow window;
 static int32_t selected = -1;
 static uint32_t shift;
 
+static int32_t painted = -1;
+static uint32_t painted_shift = 16;
+
+static void swatch(uint8_t *pixels, int32_t i)
+{
+    uint8_t *tile = pixels + (i / COLS) * SIDE * WIDTH + (i % COLS) * SIDE;
+    for (int32_t y = 2; y < SIDE - 2; y++) {
+        uint8_t *row = tile + y * WIDTH;
+        memset(row + 2, i == selected ? 7 : 0, SIDE - 4);
+        if (y >= 5 && y < SIDE - 5) {
+            memset(row + 5, (i + shift) % 16, SIDE - 10);
+        }
+    }
+}
+
+static int32_t patch(uint8_t *pixels, int32_t i)
+{
+    swatch(pixels, i);
+    return gui_present_rect(&window, (i % COLS) * SIDE + 2, (i / COLS) * SIDE + 2, SIDE - 4,
+                            SIDE - 4);
+}
+
 static int32_t draw(void)
 {
     uint8_t *pixels = gui_pixels(&window);
+    int32_t result = 0;
     if (!pixels) {
         return KERR_NOT_FOUND;
     }
-    memset(pixels, 0, WIDTH * HEIGHT);
-    for (int32_t i = 0; i < 16; i++) {
-        uint8_t *tile = pixels + (i / COLS) * SIDE * WIDTH + (i % COLS) * SIDE;
-        for (int32_t y = 2; y < SIDE - 2; y++) {
-            uint8_t *row = tile + y * WIDTH;
-            if (i == selected) {
-                memset(row + 2, 7, SIDE - 4);
+    if (painted_shift != shift) {
+        memset(pixels, 0, WIDTH * HEIGHT);
+        for (int32_t i = 0; i < 16; i++) {
+            swatch(pixels, i);
+        }
+        result = gui_present(&window);
+    } else if (painted != selected) {
+        if (painted >= 0) {
+            result = patch(pixels, painted);
+            if (result) {
+                return result;
             }
-            if (y >= 5 && y < SIDE - 5) {
-                memset(row + 5, (i + shift) % 16, SIDE - 10);
-            }
+            painted = -1;
+        }
+        if (selected >= 0) {
+            result = patch(pixels, selected);
         }
     }
-    return gui_present(&window);
+    if (!result) {
+        painted = selected;
+        painted_shift = shift;
+    }
+    return result;
 }
 
 static int32_t interact(void)

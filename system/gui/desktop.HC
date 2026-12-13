@@ -25,6 +25,16 @@ static U0 DeskTitle(class Pane *p, class Theme *t)
     I32 at = cols - 12;
     U8 label[GUI_PATH_MAX + 20];
 
+    // The text ring reserves one extra row for the title. Reuse it
+    // when a covering window moves away or an inspector closes.
+    U32 *saved = NULL;
+    if (p->kind == PANE_TEXT && p->words && cols == p->columns) {
+        saved = p->words + p->rows * cols;
+        if (!p->title_dirty && p->inks == pane_inks) {
+            ScreenCells(p->x / 8, p->y / 16, saved, cols);
+            return;
+        }
+    }
     // Workstation uses the same white for icons and inactive titles.
     if (p->focused && SameColour(t, paper, t->title)) {
         ink = t->title;
@@ -39,6 +49,9 @@ static U0 DeskTitle(class Pane *p, class Theme *t)
     RowText(2, label, ink, paper, t->upper);
     RowText(at, p->zoomed ? "   [_][=]" : "[#][_][+]", ink, paper, false);
     RowText(cols - 3, "[X]", t->bar_text, t->bar, false);
+    if (saved) {
+        __builtin_movew(saved, chrome_row, cols);
+    }
     ScreenCells(p->x / 8, p->y / 16, chrome_row, cols);
     p->title_dirty = false;
 }
@@ -126,9 +139,9 @@ static U0 DeskSelect(class GuiState *g, I32 slot)
     if (g->focus != slot || g->panes[slot].hidden) {
         FocusSet(g, slot);
     } else {
+        WindowDamage(g, &g->panes[slot]);
         g->panes[slot].hidden = true;
         FocusSet(g, DeskTop(g));
-        DeskDirty(g);
     }
 }
 
@@ -166,10 +179,7 @@ static U0 DeskPress(class GuiState *g, I32 slot)
     } else if (right <= 3 * DESK_BUTTON) {
         DeskSelect(g, slot);
     } else if (!p->zoomed) {
-        held_window = slot;
-        sizing = right <= 4 * DESK_BUTTON;
-        offset_x = x - (sizing ? p->w : p->x);
-        offset_y = y - (sizing ? p->h : p->y);
+        DragBegin(p, slot, right <= 4 * DESK_BUTTON, x, y);
     }
 }
 
@@ -199,7 +209,7 @@ static Bool DeskPointer(class GuiState *g, U32 event)
             inspected = ObjectHit(g);
             if (inspected >= 0) {
                 CmdlineFocus(g, false);
-                DeskDirty(g);
+                InspectDamage();
                 return true;
             }
         }
@@ -211,7 +221,7 @@ static Bool DeskPointer(class GuiState *g, U32 event)
                 g->dirty |= GUI_DIRTY_CMDLINE;
                 FolderRelease(g);
             } else {
-                DeskDrag(g);
+                DragEnd(g);
             }
             DeskCancel();
             return true;

@@ -7,7 +7,7 @@
 # HolyC32 session with the CORE and LIBDRAW backend. The desktop images
 # select SESSION=/BIN/GUI while shell.img retains SESSION=/BIN/SHELL.
 
-LIBGUI_NAMES = gui_open gui_pixels gui_present gui_poll gui_close \
+LIBGUI_NAMES = gui_open gui_pixels gui_present gui_present_rect gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
 
@@ -156,6 +156,18 @@ test-gui-v2-automation: build/cons32-mcp build/kernel.c32n build/desktop-v2.img
 .PHONY: test-gui-v2-objects
 test-gui-v2-objects: build/cons32-mcp build/kernel.c32n build/cons32-disk build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py
+
+DRAG_DEPS = build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
+.PHONY: bench-gui-drag test-gui-drag
+bench-gui-drag: $(DRAG_DEPS)
+	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py $(DRAG_ARGS)
+
+test-gui-drag: $(DRAG_DEPS) build/gui-probe
+	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --check
+	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --live --check
+	PYTHONPATH=tests/integration python3 -B tests/gui/damage.py
+
+test-gui-v2: test-gui-drag
 
 .PHONY: test-gui-v2-desktop
 test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img
