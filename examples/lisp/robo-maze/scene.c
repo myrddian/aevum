@@ -6,12 +6,27 @@
 
 #include "factory-art.h"
 #include "view.h"
+#include <cons32.h>
 #include <cons32_gfx.h>
 #include <kernel.h>
 #include <string.h>
 
+/* A decision can move one tile and then ride a belt. Only coordinates
+ * and the sprite index survive the call into Lisp, never a board pointer. */
+static struct {
+    int x[8], y[8], art;
+    uint32_t next, count, blank;
+    bool pipeline, failed;
+} motion;
+
 bool rm_scene_open(void)
 {
+    Cons32GfxCaps caps;
+    memset(&motion, 0, sizeof(motion));
+    if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
+        return false;
+    }
+    motion.pipeline = caps.driver == CONS32_GFX_DRIVER_V2;
     Cons32GfxBackground factory = {0}, off = {0};
     factory.control = 1u | (3u << 1) | (2u << 4) | (1u << 6);
     Cons32GfxComposition window = {1, BAY_X, BAY_Y, {BAY_X, BAY_Y, 640, 480}, BAY_KEY};
@@ -107,7 +122,7 @@ bool rm_scene_idle(void)
            gfx_scene_wait(fence) == CONS32_DEVICE_OK;
 }
 
-static bool slide(uint32_t from, uint32_t to, int art)
+static void slide(uint32_t from, uint32_t to)
 {
     int x = (int)(from % FLOOR_W) * 32 + 16;
     int y = (int)(from / FLOOR_W) * 32 + 16;
@@ -115,19 +130,51 @@ static bool slide(uint32_t from, uint32_t to, int art)
     int dy = (int)(to / FLOOR_W) * 32 + 16 - y;
     int frames = from == to ? 1 : 4;
     for (int i = 1; i <= frames; i++) {
-        uint32_t fence;
-        if (!sprite(0, x + dx * i / frames, y + dy * i / frames, art, 4) ||
-            gfx_scene_submit(&fence) != CONS32_DEVICE_OK ||
-            gfx_scene_wait(fence) != CONS32_DEVICE_OK) {
-            return false;
-        }
+        motion.x[motion.count] = x + dx * i / frames;
+        motion.y[motion.count] = y + dy * i / frames;
+        motion.count++;
     }
-    return true;
+}
+
+static bool advance(void)
+{
+    uint32_t fence;
+    uint32_t i = motion.next++;
+    if (!sprite(0, motion.x[i], motion.y[i], motion.art, 4)) {
+        return false;
+    }
+    if (motion.pipeline) {
+        uint32_t event = motion.next < motion.count ? CONS32_GFX_FRAME_STARTED : CONS32_GFX_FRAME_PUBLISHED;
+        return gfx_scene_submit_next(0, &fence) == CONS32_DEVICE_OK &&
+               gfx_frame_wait(fence, event, 1000) == CONS32_DEVICE_OK;
+    }
+    return gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
+           gfx_scene_wait(fence) == CONS32_DEVICE_OK;
+}
+
+/* Let the HUD and the next pilot evaluation run between positions. The
+ * last position is published before switching floors or entering an editor. */
+void rm_motion_tick(void)
+{
+    if (!motion.failed && motion.next < motion.count && motion.blank != *CONS32_VIDEO_FRAME) {
+        motion.failed = !advance();
+        motion.blank = *CONS32_VIDEO_FRAME;
+    }
+}
+
+bool rm_motion_finish(void)
+{
+    while (!motion.failed && motion.next < motion.count) {
+        motion.failed = !advance();
+    }
+    return !motion.failed;
 }
 
 bool rm_scene_draw(const FactoryView *view, uint32_t previous)
 {
     static const int step[] = {-FLOOR_W, 1, FLOOR_W, -1};
+    motion.next = 0;
+    motion.count = 0;
     int goal = view->target == 1 ? relay_cell : lift_cell;
     int art = view->facing == 0 ? 160 : 208 + 32 * ((int)view->facing - 1);
     parked_cell = view->cell;
@@ -155,13 +202,18 @@ bool rm_scene_draw(const FactoryView *view, uint32_t previous)
         }
         if (via >= 0 && via < FLOOR_CELLS && view->board[via] != WALL &&
             (uint32_t)via != previous && (uint32_t)via != view->cell) {
-            if (!slide(previous, (uint32_t)via, art)) {
-                return false;
-            }
+            slide(previous, (uint32_t)via);
             previous = (uint32_t)via;
         }
     }
-    return slide(previous, view->cell, art);
+    slide(previous, view->cell);
+    motion.art = art;
+    if (!view->running || !motion.pipeline) {
+        return rm_motion_finish();
+    }
+    motion.blank = *CONS32_VIDEO_FRAME - 1;
+    rm_motion_tick();
+    return !motion.failed;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

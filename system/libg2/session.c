@@ -7,10 +7,9 @@
 #include "internal.h"
 #include "atlas.h"
 
-/* Sessions (spec/abi/libg2-v1.md#sessions). One session for each program: the graphics claim
- * that the open takes is the task's until it ends, so a second open is BUSY even after a close,
- * as it is for a task that GraphicsOwned reports as the owner. Every device write is in a
- * guarded span. */
+/* Sessions (spec/abi/libg2-v1.md#sessions). One session per graphics claim. Closing
+ * leaves the claim with the task until it ends or explicitly returns a loan.
+ * Every device write is in a guarded span. */
 
 G2State g2_state;
 
@@ -141,7 +140,6 @@ static Cons32DeviceStatus bind(void)
  * interrupts on, so the spans only call through the pointers. */
 static void session_begin(uint32_t mode, uint32_t flags)
 {
-    g2_state.claimed = true;
     g2_state.open = true;
     g2_state.opening = true;
     g2_state.raw = false;
@@ -183,7 +181,9 @@ Cons32DeviceStatus g2_open(uint32_t mode, uint32_t flags)
         (flags != 0 && mode == CONS32_G2_1024)) {
         return CONS32_DEVICE_INVALID;
     }
-    if (__builtin_rdctx(7) == 0 || g2_state.claimed) {
+    /* A closed, explicitly returned loan is no longer a claim. The
+     * ownership check below still rejects a retained standalone claim. */
+    if (__builtin_rdctx(7) == 0 || g2_state.open) {
         return CONS32_DEVICE_BUSY;
     }
     if (!exports_found()) {

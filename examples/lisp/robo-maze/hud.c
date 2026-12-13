@@ -194,6 +194,24 @@ bool rm_scan_example(int top, int square)
     return scan_reading(top + SCAN_SIDE + 1, 2 - row, col - 2, scan_tiles[row][col]);
 }
 
+/* Repaint fixed headings after editing or a floor change. During a run
+ * the scanner, telemetry and action remain live on every decision. */
+static bool headings(const FactoryView *v)
+{
+    static uint32_t floor, seed;
+    static bool active;
+    bool same = active && v->running && floor == v->floor && seed == v->seed;
+    floor = v->floor;
+    seed = v->seed;
+    active = v->running;
+    return same || (line(45, 4, 38, MUTED, "SAVE SLOT  %u", (uint32_t)rm_active_slot()) &&
+                    line(45, 3, 38, MUTED, "SEED  %u", v->seed) &&
+                    line(90, 3, 30, AMBER, "FLOOR  %u", v->floor) &&
+                    line(5, 7, 70, TYPE, "%s", factory_name(v->floor)) &&
+                    line(90, 7, 30, MINT, "%s", v->running ? "AUTONOMOUS" : "PAUSED") &&
+                    line(7, 41, 72, MINT, "#  WALL     !  PIT     +  GEAR     ^ > v <  CONVEYORS"));
+}
+
 bool rm_hud_draw(const FactoryView *v)
 {
     static const char *events[] = {
@@ -202,21 +220,18 @@ bool rm_hud_draw(const FactoryView *v)
     static const char *heading[] = {"NORTH", "EAST", "SOUTH", "WEST"};
     int probe = v->probe;
     bool sensed = probe < 250;
-    return line(45, 4, 38, MUTED, "SAVE SLOT  %u", (uint32_t)rm_active_slot()) &&
-           line(45, 3, 38, MUTED, "SEED  %u", v->seed) &&
-           line(90, 3, 30, AMBER, "FLOOR  %u", v->floor) &&
-           line(5, 7, 70, TYPE, "%s", factory_name(v->floor)) &&
-           line(90, 7, 30, MINT, "%s", v->running ? "AUTONOMOUS" : "PAUSED") &&
-           line(90, 12, 30, TYPE, "POS      %u, %u", v->cell % FLOOR_W, v->cell / FLOOR_W) &&
+    if (!headings(v) || !scanner(v)) {
+        return false;
+    }
+    rm_motion_tick();
+    return line(90, 12, 30, TYPE, "POS      %u, %u", v->cell % FLOOR_W, v->cell / FLOOR_W) &&
            line(90, 14, 30, TYPE, "FACING   %s", heading[v->facing]) &&
            line(90, 16, 30, AMBER, "TARGET   %s", v->target == 1 ? "01 / RELAY" : "02 / LIFT") &&
-           scanner(v) &&
            (sensed ? scan_reading(26, probe / 50 - 2, (probe / 10) % 5 - 2, probe % 10)
                    : line(90, 26, 31, MINT, "") && line(90, 27, 31, MUTED, "NO SENSOR READ")) &&
            line(90, 32, 32, TYPE, "BOT  >  %s", v->action) &&
            line(90, 34, 32, AMBER, "%s", v->event < 0 ? "READY" : events[v->event]) &&
            line(90, 37, 32, MUTED, "TICKS %u    REBOOTS %u", v->turns, v->reboots) &&
-           line(7, 41, 72, MINT, "#  WALL     !  PIT     +  GEAR     ^ > v <  CONVEYORS") &&
            line(89, 41, 33, TYPE, "%s", rm_track_name());
 }
 

@@ -18,6 +18,9 @@ static bool polar;
 
 static uint32_t asset;
 
+#define ANGLE_ADD 0x04080000u /* ADD R0,R0,imm */
+#define DEPTH_ADD 0x04980000u /* ADD R1,R1,imm */
+
 /* The texture and fields can exceed physical input TRAM. */
 static Cons32DeviceStatus load(uint32_t bytes)
 {
@@ -54,18 +57,15 @@ static Cons32DeviceStatus tunnel_list(void)
 {
     static const uint32_t view[16] = {64 * 640, SIZE(640, 352), 640, BACK};
     static const uint32_t program[16] = {
-        0x10100000, 0x51080000, /* TEX.LIN R0,S1 | LDU R2,U0 */
-        0x12200000, 0x04020000, /* TEX.LIN R1,S2 | ADD R0,R0,R2 */
-        0,          0x1E980004, /* SHR R5,R1,4 */
-        0,          0x51880001, /* LDU R3,U1 */
-        0,          0x04930000, /* ADD R1,R1,R3 */
+        0x12200000, 0x1E980004, /* TEX.LIN R1,S2 | SHR R5,R1,4 */
+        0x10100000, ANGLE_ADD,  /* TEX.LIN R0,S1 | scroll angle */
+        0,          DEPTH_ADD,  /* advance depth */
         0x19000800, 0x46450000, /* TEX.REG R4,S0,R0,R1 | BANK R4,R4,R5 */
         0,          0x5C400000, /* OUT R4 */
     };
     static const uint32_t list[] = {
         0x10000300, 0x10000401, 0x10000502,     /* SURF S0..S2 */
-        0x11000620,                             /* PROG 32,7 */
-        0x13010021, 0x100,                      /* UNIL U0..U1 */
+        0x11000420,                             /* PROG 32,5 */
         0x22010006, 48,                         /* BANDS viewport */
         0x20020000, 0,          SIZE(640, 352), /* DRAW */
         0x23000000, 0,                          /* ENDB, END */
@@ -115,14 +115,20 @@ Cons32DeviceStatus flux_open(bool tunnel)
 
 Cons32DeviceStatus flux_submit(uint32_t n, uint32_t *fence)
 {
-    int32_t uniforms[16] = {0};
     if (polar) {
-        uniforms[0] = flux_tables.sine[(2u * n) & 1023u] / 1024;
-        uniforms[1] = (int32_t)((2u * n) & 255u);
+        /* Patching the two immediates once replaces two uniform loads per
+         * group. The texture wraps on both axes, including negative angles. */
+        uint32_t angle = (uint32_t)(flux_tables.sine[(2u * n) & 1023u] / 1024);
+        Cons32G2Patch scroll[2] = {
+            {32, 3, ANGLE_ADD | (angle & 255u)},
+            {32, 5, DEPTH_ADD | ((2u * n) & 255u)}
+        };
+        TRY(g2_raw_patch(scroll, 2));
     } else {
+        int32_t uniforms[16] = {0};
         flux_matrix(n, uniforms);
+        TRY(g2_raw_slot(33, (const uint32_t *)uniforms));
     }
-    TRY(g2_raw_slot(33, (const uint32_t *)uniforms));
     return g2_raw_commit(CONS32_G2_RAW_FLIP_RASTER, fence);
 }
 

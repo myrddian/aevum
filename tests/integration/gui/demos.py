@@ -115,16 +115,21 @@ def show(machine, name):
     print("V2 desktop demo:", name, "presented and returned to the shell")
 
 
-with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img", "--disk-volatile") as m:
-    for _ in range(3):
-        m.step(50_000_000)
-    command(m, "help demos")
-    m.step(20_000_000)
-    guide = lines(m, 4)
-    for demo in ("liquid", "flux2", "tunnel", "duel", "afterglow", "copblit", "copblit2"):
-        assert any(line.startswith("run " + demo + " ") for line in guide), guide
-        show(m, demo)
-    star_seeker(m)
+def main():
+    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img", "--disk-volatile") as m:
+        for _ in range(3):
+            m.step(50_000_000)
+        command(m, "help demos")
+        m.step(20_000_000)
+        guide = lines(m, 4)
+        for demo in ("liquid", "flux2", "tunnel", "duel", "afterglow", "copblit", "copblit2"):
+            assert any(line.startswith("run " + demo + " ") for line in guide), guide
+            show(m, demo)
+        star_seeker(m)
+
+
+if __name__ == "__main__":
+    main()
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

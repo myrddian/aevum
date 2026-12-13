@@ -120,6 +120,7 @@ Use `make bench-scene2-pp` for the [1024 × 768 pixel processor trace](docs/rese
 disk or in the floating shell. Try `run afterglow`, `run liquid`, `run flux2`,
 `run tunnel` or `run duel`. Press Q to return. Use `more /DEMO/README.TXT`
 for the full catalogue. The V1-only FLUX renderer has its own `make demo-flux-v1` target.
+Run `make test-gui-demo-rates` to check [visible frame rates on V2 with 64 KiB input TRAM](docs/research/gui-demo-rates-2026-12-13.md).
 
 AFTERGLOW and LIQUID run on the minimum V2 configuration with 64 KiB of
 hardware-managed input TRAM.

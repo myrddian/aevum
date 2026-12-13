@@ -1747,7 +1747,9 @@ build/programs/ROBOMAZE: $(LISP_DEMO_COMMON) $(wildcard $(ROBO_MAZE)/*.c $(ROBO_
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh factory $@.tmp && mv $@.tmp $@
 
-build/programs/MAZE: $(LISP_DEMO_COMMON) $(wildcard $(LISP_EXAMPLES)/maze-*.c $(LISP_EXAMPLES)/maze-*.h)
+build/programs/MAZE: $(LISP_DEMO_COMMON) build/libdraw.o build/libtext.o build/libpp.o \
+                     build/libgfxcore.o build/libg2-driver.o \
+                     $(wildcard $(LISP_EXAMPLES)/maze-*.c $(LISP_EXAMPLES)/maze-*.h)
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh maze $@.tmp && mv $@.tmp $@
 

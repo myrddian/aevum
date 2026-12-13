@@ -30,7 +30,7 @@ import sys
 builtins = {
     "factory": [("%RM-MAP", "rm_map"), ("%RM-FRAME", "rm_frame"),
                 ("%RM-INPUT", "rm_input"), ("%RM-CLOSE", "rm_close")],
-    "maze": [("%MAZE-KEY", "maze_key"), ("%MAZE-PLAY", "maze_play")],
+    "maze": [("%MAZE-VIEW", "maze_view"), ("%MAZE-KEY", "maze_key"), ("%MAZE-PLAY", "maze_play")],
     "robo": [("%SOCCER-EVAL", "robo_soccer_eval"), ("%SOCCER-REPLAY", "robo_soccer_replay"),
              ("%SOCCER-SCREEN", "robo_soccer_screen")],
 }[sys.argv[1]]
@@ -57,7 +57,7 @@ case "$flavor" in
         ;;
     maze)
         set -- "$demo/maze-launch.c" "$demo/maze-3d-input.c" "$demo/maze-cute-play.c" \
-               "$demo/maze-cute-scene.c"
+               "$demo/maze-cute-scene.c" "$demo/maze-view.c"
         ;;
     robo)
         python3 "$demo/robo-soccer/pitch-art.py" > "$scratch/pitch-art.h"
@@ -111,7 +111,11 @@ else
 fi
 build/cons32cc --compile-all -c -I kernel/include -I "$scratch" -I "$includes" -I system/lisp \
     -I "$demo" -o "$scratch/runtime.o" "$@"
-build/cons32-ld --libc build/libc.o -o "$output" "$scratch/runtime.o" "build/lib$graphics.o" build/libsnd.o
+set -- "$scratch/runtime.o" "build/lib$graphics.o" build/libsnd.o
+if [ "$flavor" = maze ]; then
+    set -- "$@" build/libdraw.o build/libtext.o build/libpp.o build/libgfxcore.o build/libg2-driver.o
+fi
+build/cons32-ld --libc build/libc.o -o "$output" "$@"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

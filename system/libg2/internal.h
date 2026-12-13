@@ -45,7 +45,6 @@ typedef struct {
 typedef struct {
     bool open; /* a session exists, from the claim to the close */
     bool opening; /* the open has not yet published its bind frame */
-    bool claimed; /* the library took the graphics claim, which is the task's until it ends */
     int32_t owner; /* the task that opened */
     uint32_t mode; /* CONS32_G2_1024 or CONS32_G2_640 */
     uint32_t raster; /* RASTER and MODE as the session set them */

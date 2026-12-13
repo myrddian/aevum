@@ -13,33 +13,39 @@
 
 enum DevicePhase { DEVICE_READY, DEVICE_PROGRESS };
 
-static bool keyword(LispWorld *world, LispValue key, const char *name)
+/* Cache only immutable C descriptors. Lisp values can move at a GC
+ * or be replaced on a band restore, so verify the current spelling on
+ * every hit. The first letter after GFX-/SND- separates common calls. */
+static bool matches(const LispValue *text, const char *name)
 {
-    const LispValue *symbol = lisp_object(world, key, LISP_SYMBOL);
-    if (symbol == NULL || symbol[LISP_SYM_PACKAGE] != LISP_KEYWORD_PACKAGE) {
-        return false;
-    }
-    const LispValue *text = lisp_object(world, symbol[LISP_SYM_NAME], LISP_STRING);
-    uint32_t count = (uint32_t)strlen(name);
-    if (text == NULL || text[0] != count) {
-        return false;
-    }
-    for (uint32_t i = 0; i < count; i++) {
-        if (text[i + 1u] != (uint8_t)name[i]) {
+    for (uint32_t i = 0; i < text[0]; i++) {
+        if (!name[i] || text[i + 1u] != (uint8_t)name[i]) {
             return false;
         }
     }
-    return true;
+    return name[text[0]] == 0;
 }
 
 static const DeviceSignature *find_signature(LispWorld *world, LispValue key)
 {
-    const DeviceSignature *tables[] = {lisp_device_gfx, lisp_device_sound};
-    for (uint32_t table = 0; table < sizeof(tables) / sizeof(tables[0]); table++) {
-        for (const DeviceSignature *row = tables[table]; row->name != NULL; row++) {
-            if (keyword(world, key, row->name)) {
-                return row;
-            }
+    static const DeviceSignature *recent[32];
+    const LispValue *symbol = lisp_object(world, key, LISP_SYMBOL);
+    if (!symbol || symbol[LISP_SYM_PACKAGE] != LISP_KEYWORD_PACKAGE) {
+        return NULL;
+    }
+    const LispValue *text = lisp_object(world, symbol[LISP_SYM_NAME], LISP_STRING);
+    if (!text || text[0] < 5 || (text[1] != 'G' && text[1] != 'S')) {
+        return NULL;
+    }
+    uint32_t index = (text[0] * 7u + text[5]) & 31u;
+    if (recent[index] && matches(text, recent[index]->name)) {
+        return recent[index];
+    }
+    const DeviceSignature *row = text[1] == 'G' ? lisp_device_gfx : lisp_device_sound;
+    for (; row->name; row++) {
+        if (matches(text, row->name)) {
+            recent[index] = row;
+            return row;
         }
     }
     return NULL;

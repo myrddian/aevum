@@ -4,7 +4,7 @@
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
 ; First-person viewer for the maze robot. Load MAZE.LSP and SCENE.LSP first.
-; GFX and SND both run through the stock LispAV DEVICE-CALL bridge.
+; V2 recorded playback uses %MAZE-VIEW. Sound and the fallback use DEVICE-CALL.
 
 (defparameter *mz3-colors*
   #(#x090f1e #x111d2c #x21364a #x345166
@@ -17,6 +17,7 @@
     #x705e86 #x836f99 #x9b86ad #xb5a0c3
     #x126a63 #x32ad98 #x9cf6dc #xf0fffa))
 (defparameter *mz3-open* nil)
+(defparameter *mz3-native* nil)
 (defparameter *mz3-revealed* nil)
 (defparameter *mz3-controls* nil)
 (defparameter *mz3-state* :ready)
@@ -56,17 +57,19 @@
 
 (defun mz3-open ()
   (unless *mz3-open*
-    (device-call :gfx-open 2 2)
-    (setq *mz3-open* t *mz3-revealed* nil)
-    (dotimes (i (length *mz3-colors*))
-      (device-call :gfx-palette-set (+ 16 i) (aref *mz3-colors* i)))
+    (setq *mz3-native* (and *mz3-controls* (%maze-view *mz3-colors*)))
+    (unless *mz3-native*
+      (device-call :gfx-open 2 2)
+      (dotimes (i (length *mz3-colors*))
+        (device-call :gfx-palette-set (+ 16 i) (aref *mz3-colors* i))))
+    (setq *mz3-open* t *mz3-revealed* *mz3-native*)
     (device-call :snd-init)
     (device-call :snd-master 142 142)))
 
 (defun mz3-close ()
   (when *mz3-open*
     (device-call :snd-shutdown)
-    (device-call :gfx-close)
+    (if *mz3-native* (%maze-view) (device-call :gfx-close))
     (setq *mz3-open* nil *mz3-revealed* nil))
   :closed)
 
@@ -188,6 +191,10 @@
   (when (or (= step 0) (mz3-wait-for-play))
     (mz3-present)))
 
+(defun mz3-native-frame (path old step layout)
+  (let ((view (aref *mz3-views* (aref path step))))
+    (%maze-view (aref view (mz3-heading path step)) path old step layout)))
+
 (defun mz3-stage (generation solved size program path moves stride replay last)
   (let ((success (= (aref path moves) *mz-goal*))
         (step 0) (previous 0) (older 0))
@@ -198,12 +205,16 @@
       (mz3-present))
     (dotimes (page 2)
       (when (mz3-draw-p)
-        (mz3-layout generation solved size program replay)
-        (mz3-frame path 0 0 moves success nil)))
+        (if *mz3-native*
+            (mz3-native-frame path 0 0 (vector generation solved program *mz3-map-runs*))
+            (progn (mz3-layout generation solved size program replay)
+                   (mz3-frame path 0 0 moves success nil)))))
     (dotimes (i (truncate (+ moves (1- stride)) stride))
       (when (mz3-wait-for-play)
         (setq step (mz-min (+ step stride) moves))
-        (mz3-frame path older step moves success last)
+        (if *mz3-native*
+            (mz3-native-frame path older step nil)
+            (mz3-frame path older step moves success last))
         (setq older previous previous step)))
     (when (mz3-draw-p)
       (mz3-cue success last)

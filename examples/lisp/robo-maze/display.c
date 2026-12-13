@@ -39,6 +39,9 @@ bool rm_show(const FactoryView *view)
         }
         rm_audio_open();
     }
+    if (!rm_motion_finish()) {
+        return false;
+    }
     if (floor_shown != view->floor || seed_shown != view->seed) {
         if (!rm_scene_board(view->board)) {
             return false;
@@ -56,6 +59,7 @@ bool rm_show(const FactoryView *view)
     shown.event = last_event;
     bool drawn = rm_scene_draw(&shown, robot_cell) && rm_hud_draw(&shown);
     robot_cell = view->cell;
+    rm_motion_tick();
     return drawn;
 }
 

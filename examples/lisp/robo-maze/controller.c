@@ -147,6 +147,9 @@ int rm_game(LispWorld *world, bool warm)
     while (rm_render_world(world, event, running) && rm_notice(notice)) {
         event = -1;
         int key = rm_read_control(running);
+        if (key != 0 && !rm_motion_finish()) {
+            break;
+        }
         if (running && (key == 'e' || key == 't' || key == 'g' || key == 'h' || key == 's')) {
             running = false;
             if (!rm_render_world(world, -1, false)) {
