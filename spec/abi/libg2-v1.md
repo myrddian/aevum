@@ -285,16 +285,15 @@ device write safe (*ruling V16*). No shared file changes for it.
   the handover has already discarded that commit. `settling` is therefore
   false whenever `gfx2_wait` or an upload runs, so the shared code's own unguarded settle never
   writes GFX_CONTROL for the library.
-- **Uploads.** Assets and text go through `gfx2_upload_step` and `gfx2_pack_send(false)`, one
-  chunk and no sleep, in the library's own loop with one guarded span for each chunk. The
-  library does not call `gfx2_upload` or `gfx2_upload_rows`, whose loops sleep between
-  unguarded chunks. With `false` the shared `send` returns BUSY for a busy or locked window
-  instead of reaching `lock_wait`, so its unguarded settle never runs; the library's loop waits
-  between chunks with the FRAME hint for a lock and the NONE hint for a busy window, then tests
-  again. Bytes that are word-aligned outside the data-stack homes go through
-  `gfx2_upload_step`. Others are packed with `gfx2_pack_begin` and `gfx2_pack_add` before the
-  span opens, so the span holds only the OPEN and the block store, and are sent with
-  `gfx2_pack_send(false)` inside it.
+- **Uploads.** Once per upload, the library checks whether a block store can
+  read the entire source in place. For aligned RAM outside the data-stack homes, each
+  guard opens the [upload window](../devices/mmio-v14-upload.md) and pushes up
+  to 1,024 bytes with one MOVEW. A refused push aborts the window. Other sources
+  use `gfx2_pack_begin` and `gfx2_pack_add` before the guard, then
+  `gfx2_pack_send(false)` inside it. Both paths sample a busy or locked
+  window before restoring interrupts. Wait outside the guard with the FRAME
+  hint for a lock and the NONE hint for a busy window. Every retry checks
+  ownership and epoch again. Progress counts only complete chunks.
 - **Everything else the library writes** is in a guarded span too: `gfx2_set_init` (five list
   words and two slots, one span), the bind frame's slots, each run of at most 16 palette, region,
   glyph or Display Copper words, the presentation and glyph control registers, and
@@ -322,9 +321,9 @@ the ones after it were not.
 **What has been checked against the code.** `gfx2_commit_start` (`v2_commit.c`) tests only
 `part_owned`, which is OK for an owner with no scene. `gfx2_commit_settle` writes
 GFX_CONTROL = ONCE whenever the commit state is PENDING and `settling` is set. `gfx2_wait`
-(`v2_fence.c`) and `lock_wait` (`v2_upload.c`) call that settle. `chunk()` makes no ownership
-test, and `gfx2_upload` and `gfx2_upload_rows` sleep between chunks. `gfx2_upload_step` and
-`gfx2_pack_send` reach `send` with `sleeps` false. `gfx2_set_init` and `gfx2_slot_write` write
+(`v2_fence.c`) and `lock_wait` (`v2_upload.c`) call that settle. The packed upload path
+uses `gfx2_pack_send(false)` so that `send` never waits inside the guard.
+The direct path handles the OPEN result and block store itself. `gfx2_set_init` and `gfx2_slot_write` write
 the bank with no test. Each nests its own `gfx_irq_save`, which `host.c` defines, so the
 library's outer span holds across them. None of these functions needs to change.
 
@@ -427,8 +426,8 @@ with its rulings (L17) and these changes.
     at the asset's VRAM address. It does not wait.
   - `g2_asset_upload` takes an `offset` and `length` that are multiples of 4 with
     `offset + length` inside the asset's bytes, and a source inside RAM; `done` may be NULL. It
-    sends chunks of at most 1,024 bytes, each in one [guarded span](#guarded-spans): a source a
-    block store reads in place goes by `gfx2_upload_step`, any other is packed before the span
+    sends chunks of at most 1,024 bytes, each in one [guarded span](#guarded-spans). A source
+    suitable for a direct block store goes straight to the window. Other input is packed before the span
     and goes by `gfx2_pack_send(false)`. A locked page is waited one vertical blank at a time,
     at most 64, then I/O; a page that a list running freely (neither STOP nor ONCE) locks is
     REFUSED at once; a busy window is yielded, at most 1,024 times, then BUSY. With interrupts

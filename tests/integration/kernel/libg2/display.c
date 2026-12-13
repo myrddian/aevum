@@ -6,6 +6,7 @@
 
 #include "probe.h"
 
+#include <cons32_g2_driver.h>
 #include <string.h>
 
 /* LIBG2's palette and display calls (spec/abi/libg2-v1.md#palette-and-display) on a V2 machine:
@@ -145,6 +146,42 @@ static bool returned_event(void)
     return false;
 }
 
+/* At 80 columns a guard covers three rows. A refusal at the second
+ * guard must leave the next row intact, even when scrolling bottom up. */
+static int32_t glyph_batches(void)
+{
+    static uint32_t cells[7 * 81];
+    for (uint32_t i = 0; i < 7 * 81; i++) {
+        cells[i] = 1000u + i;
+    }
+    OK(g2_raw_begin());
+    uint32_t original = GLYPH_MAP[23 * 128];
+    g2_probe_fail_from(2);
+    CHECK(g2_driver_glyph_rows(0, 20, cells, 81, 80, 7) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_probe_spans() == 2 && GLYPH_MAP[22 * 128 + 79] == cells[2 * 81 + 79]);
+    CHECK(GLYPH_MAP[23 * 128] == original);
+    g2_probe_fail_from(0);
+    OK(g2_driver_glyph_rows(0, 20, cells, 81, 80, 7));
+    CHECK(g2_probe_spans() == 3 && GLYPH_MAP[26 * 128] == cells[6 * 81]);
+
+    g2_probe_fail_from(2);
+    CHECK(g2_driver_glyph_move(0, 21, 0, 20, 80, 7) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_probe_spans() == 2 && GLYPH_MAP[27 * 128] == cells[6 * 81]);
+    CHECK(GLYPH_MAP[25 * 128] == cells[4 * 81] && GLYPH_MAP[24 * 128] == cells[4 * 81]);
+    g2_probe_fail_from(0);
+    OK(g2_driver_glyph_rows(0, 20, cells, 81, 80, 7));
+    OK(g2_driver_glyph_move(0, 21, 0, 20, 80, 7));
+    OK(g2_driver_glyph_move(0, 20, 0, 21, 80, 7));
+    for (uint32_t r = 0; r < 7; r++) {
+        CHECK(GLYPH_MAP[(20 + r) * 128 + 79] == cells[r * 81 + 79]);
+    }
+    g2_probe_fail_from(0);
+    OK(g2_driver_glyph_rows(127, 87, cells, 1, 1, 9));
+    CHECK(g2_probe_spans() == 2 && GLYPH_MAP[96 * 128 - 1] == cells[8]);
+    OK(g2_raw_end());
+    return 0;
+}
+
 static void borrower(void)
 {
     if (GraphicsAcquire() != 0) {
@@ -191,8 +228,9 @@ int32_t main(void)
     if (g2_open(CONS32_G2_1024, 0) != CONS32_DEVICE_OK) {
         result = __LINE__;
     }
-    int32_t (*const tests[])(void) = {palette, present_region, glyphs, probe_copper, reads, lent};
-    for (uint32_t i = 0; result == 0 && i < 6u; i++) {
+    int32_t (*const tests[])(void) = {palette, present_region, glyphs, probe_copper,
+                                      reads,   glyph_batches,  lent};
+    for (uint32_t i = 0; result == 0 && i < sizeof(tests) / sizeof(tests[0]); i++) {
         result = tests[i]();
     }
     if (result == 0 && g2_close() != CONS32_DEVICE_OK) {

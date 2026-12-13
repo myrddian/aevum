@@ -8,7 +8,7 @@
 
 /* LIBG2's assets (spec/abi/libg2-v1.md#assets), as the boot session of a V2 machine with the
  * oracle sizes. The tests run in one session, each on an empty heap. The last, upload_and_read,
- * leaves 4,100 bytes in the asset at 800000, which the host reads from VRAM in a snapshot
+ * leaves aligned and packed uploads at 800000, which the host reads from VRAM in a snapshot
  * (libg2.sh), and the probe then parks: a second run would open no session. */
 
 #define UPLOAD_REFUSALS GFX_REGISTER(0x334u)
@@ -225,6 +225,14 @@ static int32_t upload_and_read(void)
     CHECK(g2_asset_upload(asset, 4096, image, 8, &done) == CONS32_DEVICE_INVALID);
     CHECK(g2_asset_upload(asset, FOREVER - 3u, image, 8, &done) == CONS32_DEVICE_INVALID);
     CHECK(*UPLOAD_DEST == HEAP + 4096u && *UPLOAD_LENGTH == 4u);
+
+    /* The packed source uses the same five spans, including a four-byte tail. */
+    uint32_t packed = 0;
+    OK(g2_asset_alloc(CHUNKED_BYTES, 0, &packed));
+    CHECK(vram_of(packed) == HEAP + CHUNKED_BYTES);
+    g2_probe_fail_from(0);
+    OK(g2_asset_upload(packed, 0, image + 2, CHUNKED_BYTES, &done));
+    CHECK(g2_probe_spans() == 5 && done == CHUNKED_BYTES);
     return 0;
 }
 

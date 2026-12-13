@@ -4403,6 +4403,57 @@ ports and selection delay in synthesis before choosing a board policy. This
 experiment omits DDR arbitration, hit latency and contention with scratch.
 It establishes neither ALM use nor achievable clock frequency.
 
+## Native V2 GUI transfers
+
+13 December 2026. Baseline `c2eec74e`. Run
+`PATH="/usr/bin:$PATH" make GFX_ORACLE="--graphics v2" bench-gui-v2` for
+64/16/32 KiB TRAM and `make bench-gui-v2` for 512/64/32 KiB. The updated
+driver returned the same measurements on both. The guest clock is 16 MHz
+and the desktop is 1024 × 768 at 60 Hz.
+
+| Guest benchmark | Before | After |
+| --- | ---: | ---: |
+| Idle, edges per frame | 4,002 | 4,002 |
+| FLOOD 80 × 30, edges per drawn frame | 69,550 | 64,206 |
+| Forced 128 × 48 text repaint, edges | 176,762 | 163,568 |
+| Key to console, edges | 71,924 | 71,924 |
+| PAINTER F 320 × 240, edges per copy | 355,960 | 291,106 |
+| Copies in the last two guest reports | 40 | 60 |
+
+The copy timer includes damage handling, upload and recording. It ends
+before submission and the publication wait. The FLOOD windows include
+initial output before the first scroll. In two reports after warmup,
+118 scrolling frames averaged 78,371 edges before and 71,371 after.
+A scroll of 29 rows now takes ten guarded groups at 80 columns. RAM
+rectangles use MOVER and overlapping scrolls keep directional MOVEW.
+The remaining guard and descriptor work still costs more than the
+compatibility compositor's 64,034 edges per steady scrolling frame.
+
+### Where the pixel deadline went
+
+In a separate fixed window, start PAINTER F with the benchmark command,
+allow its 10 million command clocks and another 32 million for warmup,
+then capture 32 million clocks with MCP `gfx_profile`. Use the default
+V2 sizes. Sample the guest IR every edge and resolve the raw addresses
+against the GUI executable's ELF symbols before grouping them. The
+following medians include preemption. Device execution overlaps CPU work.
+
+| Measurement | LIBGFX on V2 | Native before | Native after |
+| --- | ---: | ---: | ---: |
+| Upload API, edges | 298,795 | 344,888 | 280,086 |
+| ScreenCopy entry to dispatch, edges | 317,901 | 366,395 | 301,204 |
+| Dispatch since previous blank, edges | 60,579 | 107,659 | 42,468 |
+| Device list cost, edges | 178,917 | 178,914 | 178,914 |
+| Margin to following blank, edges | +27,171 | −19,906 | +45,285 |
+| Device starts within budget / total | 56/58 | 0/40 | 59/59 |
+
+Each upload moved 76,800 bytes with 75 block stores costing a total
+of 220,875 edges. Direct G2 uploads check source suitability once per
+range, down from 150 checks per image. The 75 ownership and epoch guards
+remain. The earlier dispatch lets the same device COPY publish one
+refresh sooner. Median copy spacing fell from 800,000 to 533,333 edges.
+The fixed trace and guest counters have different window boundaries.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

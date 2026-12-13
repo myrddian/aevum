@@ -1,62 +1,57 @@
 /* Copyright (c) 2026 Enzo Reyes.
  * Licensed under the GNU Lesser General Public License, version 3 or any later version.
- * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
- * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
  */
 
-#include "internal.h"
 #include "atlas.h"
+#include "internal.h"
 
-/* An asset's bytes and description (spec/abi/libg2-v1.md#assets). An upload is the library's
- * own loop over chunks of at most 1,024 bytes (design, Guarded spans; plan ruling N2): each
- * chunk is one guarded span around gfx2_upload_step or gfx2_pack_send(false), which never
- * sleep, and the waits of host.c come between spans. gfx2_upload and gfx2_upload_rows are not
- * called: their loops sleep between unguarded chunks. */
-
+/* Classify the whole upload once. Every chunk still needs its own ownership
+ * and epoch guard, including every retry after sleeping. */
 #define CHUNK_BYTES CONS32_GFX2_UPLOAD_CHUNK
+#define OPEN_RANGE 3u
 #define OPEN_LOCKED 4u
-#define BUSY_YIELDS 1024u /* a busy window is a copy window or a draining chunk: edges long */
+#define BUSY_YIELDS 1024u
 #define MAX_SIDE 4096u
 
-/* What one span saw: the send's status, and the OPEN result and GFX_CONTROL read inside it. */
-typedef struct {
-    Cons32DeviceStatus status;
-    uint32_t result, control;
-} Sent;
-
-/* One chunk in one guarded span. A packed chunk was packed before the span opened, so the span
- * holds only the OPEN and the block store. */
-static Sent chunk_span(uint32_t vram, const uint8_t *bytes, uint32_t count, bool direct)
+/* The caller holds the guard. See spec/devices/mmio-v14-upload.md. */
+static Cons32DeviceStatus push_words(uint32_t vram, const uint8_t *bytes, uint32_t count)
 {
-    Sent sent = {CONS32_DEVICE_OK, 0, 0};
-    uint32_t enabled = g2_guard_begin(&sent.status);
-
-    if (sent.status == CONS32_DEVICE_OK) {
-        sent.status = direct ? gfx2_upload_step(vram, bytes, count) : gfx2_pack_send(false);
-        sent.result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
-        sent.control = *CONS32_GFX2_CONTROL;
+    *CONS32_GFX2_UPLOAD_DEST = vram;
+    *CONS32_GFX2_UPLOAD_LENGTH = count;
+    *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_OPEN;
+    uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+    if (result) {
+        return result == OPEN_RANGE ? CONS32_DEVICE_IO : CONS32_DEVICE_BUSY;
     }
-    g2_guard_end(enabled);
-    return sent;
+    if (__builtin_movew((volatile uint32_t *)CONS32_GFX2_UPLOAD_WINDOW, (const uint32_t *)bytes,
+                        count / 4u)) {
+        *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_ABORT;
+        return CONS32_DEVICE_REFUSED;
+    }
+    return CONS32_DEVICE_OK;
 }
 
 /* The wait after a refused OPEN. A lock ends at the latest when the frame in flight is
  * published, so it is waited a frame at a time, at most G2_SETTLE_FRAMES; a list that runs
  * freely, with neither STOP nor ONCE, keeps its lock, and the upload is REFUSED at once. A busy
  * window is yielded. Where the task cannot sleep the upload is BUSY. */
-static Cons32DeviceStatus refused_wait(const Sent *sent, uint32_t *frames, uint32_t *yields)
+static Cons32DeviceStatus refused_wait(uint32_t result, uint32_t control, uint32_t *frames,
+                                       uint32_t *yields)
 {
     if (__builtin_rdctx(7) == 0) {
         return CONS32_DEVICE_BUSY;
     }
-    if (sent->result != OPEN_LOCKED) {
+    if (result != OPEN_LOCKED) {
         if (++*yields > BUSY_YIELDS) {
             return CONS32_DEVICE_BUSY;
         }
         gfx_wait(CONS32_GFX_WAIT_NONE);
         return CONS32_DEVICE_OK;
     }
-    if ((sent->control & (CONS32_GFX2_STOP | CONS32_GFX2_ONCE)) == 0) {
+    if ((control & (CONS32_GFX2_STOP | CONS32_GFX2_ONCE)) == 0) {
         return CONS32_DEVICE_REFUSED;
     }
     if (++*frames > G2_SETTLE_FRAMES) {
@@ -66,27 +61,54 @@ static Cons32DeviceStatus refused_wait(const Sent *sent, uint32_t *frames, uint3
     return CONS32_DEVICE_OK;
 }
 
-/* One chunk, sent when the device takes it. Bytes a block store cannot read in place (not
- * word-aligned, or in the data-stack homes) are packed first. */
+/* Pack outside the guard if the block operation cannot read the source.
+ * Snapshot a refusal before restoring interrupts. Only a completed chunk
+ * advances the caller's progress, so a handover leaves an exact prefix. */
+static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t length,
+                                 uint32_t *done)
+{
+    bool direct = gfx2_upload_direct(bytes, length);
+    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    uint32_t sent = 0;
+    while (sent < length) {
+        uint32_t count = length - sent > CHUNK_BYTES ? CHUNK_BYTES : length - sent;
+        uint32_t frames = 0, yields = 0;
+        if (!direct) {
+            gfx2_pack_begin(vram + sent);
+            gfx2_pack_add(bytes + sent, count, 0);
+        }
+        for (;;) {
+            uint32_t enabled = g2_guard_begin(&status);
+            if (!status) {
+                status =
+                    direct ? push_words(vram + sent, bytes + sent, count) : gfx2_pack_send(false);
+            }
+            if (status != CONS32_DEVICE_BUSY) {
+                g2_guard_end(enabled);
+                break;
+            }
+            uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+            uint32_t control = *CONS32_GFX2_CONTROL;
+            g2_guard_end(enabled);
+            status = refused_wait(result, control, &frames, &yields);
+            if (status) {
+                break;
+            }
+        }
+        if (status) {
+            break;
+        }
+        sent += count;
+    }
+    if (done) {
+        *done = sent;
+    }
+    return status;
+}
+
 Cons32DeviceStatus g2_upload_chunk(uint32_t vram, const uint8_t *bytes, uint32_t count)
 {
-    bool direct = gfx2_upload_direct(bytes, count);
-    uint32_t frames = 0, yields = 0;
-
-    if (!direct) {
-        gfx2_pack_begin(vram);
-        gfx2_pack_add(bytes, count, 0);
-    }
-    for (;;) {
-        Sent sent = chunk_span(vram, bytes, count, direct);
-        if (sent.status != CONS32_DEVICE_BUSY) {
-            return sent.status;
-        }
-        Cons32DeviceStatus status = refused_wait(&sent, &frames, &yields);
-        if (status != CONS32_DEVICE_OK) {
-            return status;
-        }
-    }
+    return upload(vram, bytes, count, NULL);
 }
 
 /* The session first, then the arguments: a call that returns INVALID has sent nothing. *done
@@ -95,7 +117,6 @@ Cons32DeviceStatus g2_asset_upload(uint32_t asset, uint32_t offset, const uint8_
                                    uint32_t length, uint32_t *done)
 {
     Cons32DeviceStatus status = g2_access();
-    uint32_t sent = 0;
 
     if (status != CONS32_DEVICE_OK) {
         return status;
@@ -106,18 +127,9 @@ Cons32DeviceStatus g2_asset_upload(uint32_t asset, uint32_t offset, const uint8_
         (done != NULL && !g2_word_buffer(done, sizeof(*done)))) {
         return CONS32_DEVICE_INVALID;
     }
-    while (sent < length && status == CONS32_DEVICE_OK) {
-        uint32_t count = length - sent > CHUNK_BYTES ? CHUNK_BYTES : length - sent;
-        status = g2_upload_chunk(entry->vram + offset + sent, bytes + sent, count);
-        if (status == CONS32_DEVICE_OK) {
-            sent += count;
-        }
-    }
+    status = upload(entry->vram + offset, bytes, length, done);
     if (status == CONS32_DEVICE_OK && length != 0) {
         entry->lost = false;
-    }
-    if (done != NULL) {
-        *done = sent;
     }
     return status;
 }
