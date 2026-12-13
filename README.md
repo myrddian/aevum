@@ -45,6 +45,8 @@ third-party material and dependencies.
 Run `make run-gui` to boot the **Graphics V2 object desktop** at 1024 × 768.
 The image is volatile. Copy `build/gui.img` to a personal disk for persistent work.
 A plain `make` builds the host tools, kernel and V2 images without requiring SDL.
+Both `build/system.img` and `build/gui.img` include [Logo](spec/tools/logo-v1.md).
+Type `LOGO` at the shell or click **LOGO** at the top right of the desktop.
 `make desktop` also builds the SDL launcher.
 
 | Command | Boot |
@@ -711,6 +713,23 @@ Press **T** to launch a virtual console alongside the pixel window with
 Swatches and press **Q** to quit. The new shell stays open.
 [Swatches source](examples/gui/swatches.c) shows the complete client.
 `make test-libgui` exercises the session on V1 and V2.
+
+**[Logo turtle graphics](spec/tools/logo-v1.md).** Type `LOGO` on either
+the V1 or V2 system disk. It opens full screen at the shell and in a window
+when the desktop is running. The desktop also has a **LOGO** button.
+
+Press **Step** (F6) on an empty page to try the growing spiral. Watch the
+highlighted word and see `SIDE` change from 20 to 24. Use F3 to see the
+whole drawing, F5 to continue and Escape to stop. F1 opens the illustrated
+book and F2 edits your program. **Learn** offers six drawing challenges.
+
+For a [personal disk](spec/tools/logo-v1.md#keeping-your-work) use
+`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for V1. Both modes
+share **My work** (Ctrl+G) on the same graphics version. Wait for the green
+save light before closing the simulator. The general-purpose `run-gui`
+targets discard changes on exit. `make test-logo` checks both graphics devices.
+The [Logo roadmap](docs/superpowers/plans/2026-12-13-logo-roadmap.md) tracks
+the seven milestones from personal workspaces to games, music and language support.
 
 **[CREATE game studio](spec/tools/create-v1.md).** Start `make run-gui-v2`
 and enter `create QUEST lisp` in MAIN for a native Lisp game. Use

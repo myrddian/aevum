@@ -1,0 +1,52 @@
+# Copyright (c) 2026 Enzo Reyes.
+# Licensed under the GNU General Public License, version 3 or any later version.
+# Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+# See LICENSE for the terms governing use, modification, and redistribution.
+
+
+LOGO_SOURCES = $(wildcard system/logo/*.c)
+LOGO_HEADERS = $(wildcard system/logo/*.h) system/gui/paint.HC system/libgui/protocol.h
+
+build/system-objs/LOGO.o: build/logo-art.h $(LOGO_SOURCES) $(LOGO_HEADERS) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	mkdir -p $(@D)
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I build -o $@ $(LOGO_SOURCES)
+
+build/programs/LOGO: build/system-objs/LOGO.o build/libgui.o build/libgfx.o build/libsnd.o build/libc.o build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --libc build/libc.o -o $@ $< build/libgui.o build/libgfx.o build/libsnd.o
+
+.PHONY: run-logo run-logo-v2 run-logo-gui run-logo-gui-v2 test-logo
+
+run-logo run-logo-gui: build/cons32-desktop build/kernel.c32n build/system-v1.img
+	sh tools/logo-session.sh v1 $(if $(findstring gui,$@),gui,studio)
+
+run-logo-v2 run-logo-gui-v2: build/cons32-desktop build/kernel.c32n build/system-v2.img
+	sh tools/logo-session.sh v2 $(if $(findstring gui,$@),gui,studio)
+
+LOGO_LANGUAGE = $(addprefix system/logo/,arithmetic.c control.c engine.c io.c lessons.c lists.c numbers.c \
+                reader.c targets.c turtle.c values.c watch.c words.c)
+
+build/logo-art.h: build/logo-book
+	$< > $@.tmp
+	mv $@.tmp $@
+
+build/logo-book: tools/logo-book.c $(LOGO_LANGUAGE) $(LOGO_HEADERS) | build
+	$(CC) $(CFLAGS) $(C99_FLAGS) -Isystem/logo $< $(LOGO_LANGUAGE) -o $@
+
+build/logo-language: tests/logo/language.c $(LOGO_LANGUAGE) $(LOGO_HEADERS) | build
+	$(CC) $(CFLAGS) $(C99_FLAGS) -Isystem/logo $< $(LOGO_LANGUAGE) -o $@
+
+.PHONY: test-logo-workspace
+test-logo-workspace: build/cons32-mcp build/kernel.c32n build/system-v1.img build/system-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_workspace.py
+
+.PHONY: test-logo-debug
+test-logo-debug: build/cons32-mcp build/kernel.c32n build/system-v1.img build/system-v2.img build/gui-v1.img build/gui-v2.img build/system.img build/gui.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_debug.py
+
+test-logo: test-logo-workspace test-logo-debug build/logo-language
+	build/logo-language
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo.py
+
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later

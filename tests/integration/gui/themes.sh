@@ -206,9 +206,9 @@ for n in "$as_work" "$back"; do
     [ "$(result "$n" | jq -c .lines)" = "$(result "$before" | jq -c .lines)" ] ||
         fail "the switch changed console 3: $(result "$n" | jq -c .lines)"
 done
-live_is "$before" 6 1 "   MAIN" true
-live_is "$as_work" 0 15 "  MAIN" false
-live_is "$back" 6 1 "   MAIN" true
+live_is "$before" 6 1 "$(friendly_bar '   MAIN')" true
+live_is "$as_work" 0 15 "$(printf '%-123sLogo' '  MAIN')" false
+live_is "$back" 6 1 "$(friendly_bar '   MAIN')" true
 
 if [ "${GRAPHICS_ARGS:-}" != "--graphics v2" ]; then
     # A scene pane through a switch: its composition key follows the body colour, so SCENEPANE's

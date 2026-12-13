@@ -1404,6 +1404,7 @@ demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o 
 	build/cons32-desktop --disk build/system.img --symbols build/demo-copper-blitter.o $<
 
 include make/gui.mk
+include make/logo.mk
 
 # Old register, bus and snapshot fixtures take an executable path and no extra options.
 # Keep their reference machine explicit even when they spawn another copy of the host.
@@ -1790,7 +1791,8 @@ play-railball: build/cons32-desktop build/kernel.c32n build/system.img
 test-railball: build/cons32-mcp-v1 build/kernel.c32n build/system.img
 	python3 -B tests/integration/railball.py build/cons32-mcp-v1 build/kernel.c32n build/system.img
 
-build/system-v1.img: Makefile $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
+build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
+                  $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
                   system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/cons32-disk build/libc.o build/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
                   $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(LISP_SEED) $(LISP_COMPILER) \
                   build/lisp-av-demo.lsp $(LISP_MEDIA) $(LISP_CACHE) $(LISP_DEMO_OBJECTS) \
@@ -1832,6 +1834,7 @@ build/system-v1.img: Makefile $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUES
 	build/cons32-disk $@.tmp put system/music/score.h /DEMO/SCORE.H
 	build/cons32-disk $@.tmp put examples/gui/loop.c /DEMO/LOOP.C
 	build/cons32-disk $@.tmp put build/programs/PIXEL /BIN/PIXEL
+	build/cons32-disk $@.tmp put build/programs/LOGO /BIN/LOGO
 	build/cons32-disk $@.tmp put system/README.TXT /README.TXT
 	build/cons32-disk $@.tmp mkdir /SYS
 	build/cons32-disk $@.tmp put system/BOOT.CFG /SYS/BOOT.CFG
@@ -2539,7 +2542,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
       test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
       test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
-      test-gui test-libgui test-pixel test-music test-create test-tools test-tools-text \
+      test-gui test-libgui test-pixel test-music test-logo test-create test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
       test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \

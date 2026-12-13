@@ -47,6 +47,7 @@
 #define GUI_WHO_ROW 47
 
 #define GUI_SHELL "/BIN/SHELL" // what a new pane runs
+#define GUI_LOGO "/BIN/LOGO"
 #define GUI_NAME_MAX 40  // a user, theme or frame name, as a FAT name's 40 bytes
 #define GUI_PATH_MAX 128
 #define GUI_FRAMES_MAX 16
@@ -268,9 +269,14 @@ static U0 DocDraw(class Theme *t, class GuiState *g);
 static U0 DocCheck(class GuiState *g);
 
 // icons.HC and look.HC
+static I32 IconFind(class Theme *t, U8 *name);
 static I32 IconOfFrame(class Theme *t, class GuiFrame *f);
 static I32 IconOfPane(class Theme *t, class Pane *p);
 static U0 LookError(U8 *what, I32 status);
+
+// launcher.HC
+static I32 LaunchLogo(class GuiState *g);
+static Bool LogoClient(I32 task);
 
 // pane_ink.HC
 static U0 TextPaneInks(class Theme *t);

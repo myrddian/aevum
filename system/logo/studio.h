@@ -1,0 +1,111 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+#ifndef LOGO_STUDIO_H
+#define LOGO_STUDIO_H
+
+#include "lessons.h"
+#include "logo.h"
+#include <cons32.h>
+#include <cons32_gui.h>
+
+#define HISTORY 32
+#define ROWS 48
+#define COLUMNS 56
+#define VISIBLE 16
+#define PATH "/WORK/LOGO/"
+enum { DRAW, EDIT, BOOK, FILES, SAVE_AS, OPEN, PICTURE, CONFIRM, HISTORY_VIEW, GALLERY };
+enum { OPEN_NEW, LEAVE, CLEAR_ALL, REPLACE };
+
+typedef struct {
+    char code[SOURCE + 1], undo[SOURCE + 1], redo[SOURCE + 1];
+    int point, anchor, top;
+    bool undoable, redoable, modified;
+} Editor;
+
+typedef struct {
+    World lang;
+    Sheet page, previous;
+    Editor editor;
+    char history[HISTORY][LINE], messages[ROWS][61];
+    int entries, log, scroll;
+    char draft[LINE], file[41];
+    int cursor, recall;
+    bool undo_reset, art, unkept, kept[HISTORY];
+    uint32_t stamp;
+} Project;
+
+extern Project *project;
+extern int panel, mx, my, lesson, choice, focus;
+extern bool standalone, session, quitting, inspect, trial;
+extern char filename[41], files[10][41], notice[64];
+extern int file_count, pending;
+extern char listing[SOURCE + 1];
+
+void message(const char *s);
+void select_project(bool sample);
+void new_project(void);
+void change_panel(int next);
+void undo_reset(void);
+void stop_run(void);
+void type_answer(int c);
+int left_column(void);
+int history_top(void);
+void scheduled_file(void);
+bool file_requested(void);
+void press(int x, int y);
+void input(uint32_t event);
+void run(bool step);
+void debug_step(void);
+bool debug_key(int scan);
+void debug_click(int x, int y);
+void debug_draw(void);
+void tick(void);
+void render(uint8_t *page);
+void file_menu(int mode);
+void choose_file(void);
+void confirm(int action);
+void recovery(void);
+void edit_key(int scan, bool shift, bool ctrl);
+void edit_char(int c);
+int line_start(int row);
+int line_number(int pos);
+void edit_click(int x, int y, bool extend);
+void replace_text(const char *s);
+void keep(const char *s);
+void history(int move);
+void keep_history(bool all);
+void edit_error(int row);
+void book_action(int action);
+void pause_sound(bool pause);
+void reset_drawing(void);
+void finish_run(void);
+const int *menu_positions(void);
+void menu_click(int x);
+void toolbar(int index);
+bool storage(void);
+void resume_work(void);
+void edited(void);
+bool checkpoint(void);
+void autosave(void);
+int save_colour(void);
+void fresh_page(void);
+void copy_page(void);
+void gallery(void);
+void gallery_open(void);
+void gallery_move(int step);
+void gallery_click(int x, int y);
+void gallery_view(uint8_t *screen);
+extern bool learning, solved;
+void learn(void);
+void coach_check(void);
+void coach_action(int index);
+void coach_draw(void);
+void coach_bar(void);
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

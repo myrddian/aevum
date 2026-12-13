@@ -181,7 +181,7 @@ result "$log" | jq -e '.lines | map(select(startswith("GUI frame"))) ==
     ["GUI frame MAIN", "GUI frame TOOLS", "GUI frame MAIN"]' >/dev/null ||
     fail "frame switches: $(result "$log" | jq -c .lines)"
 has_line "$log" 'GUI open 1 4 /BIN/SHELL'
-result "$bar" | jq -e '.lines == ["   MAIN    TOOLS"]' >/dev/null || fail "frame bar: $(result "$bar" | jq -c .lines)"
+has_line "$bar" "$(friendly_bar '   MAIN    TOOLS')"
 only "$main_in_tools" 6 7e2553
 only "$tools_in_tools" 6 fff1e8
 only "$main_in_main" 6 fff1e8

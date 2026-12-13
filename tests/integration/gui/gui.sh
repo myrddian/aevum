@@ -14,6 +14,11 @@
 BOOT_CLOCKS=${BOOT_CLOCKS:-150000000}
 STEP_CLOCKS=${STEP_CLOCKS:-10000000}
 
+# The Friendly bar has 64 cells. Its last seven hold the turtle icon and " LOGO ".
+friendly_bar() {
+    printf '%-59sLOGO' "$1"
+}
+
 # shellcheck source=tests/integration/kernel/session.sh
 . "${gui_tests:-$(dirname "$0")}/../kernel/session.sh"
 

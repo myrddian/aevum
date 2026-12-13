@@ -1,0 +1,28 @@
+usage: LOGO
+
+Type LOGO for full screen at the shell or a window on the desktop.
+You can also click LOGO at the top right or press F10 and enter LOGO.
+Click LOGO again to return to your drawing. F11 switches panes.
+
+Type FD 100 and press Enter. Try REPEAT 4 [FD 60 RT 90].
+Up recalls your last command. CS clears the paper and returns home.
+
+F1 Book    F2 Editor    F3 Inspect    F4 History    F5 Run/Pause
+F6 Step    F7 Stop      F8 Speed      Esc Stop/Back
+Ctrl+R Reset drawing    Ctrl+Z Undo reset
+Ctrl+S Save program     Ctrl+O Open   Ctrl+Q Quit
+Ctrl+G My work         Ctrl+Shift+S Copy project
+Ctrl+T Learn           Try six drawings. Hint shows a clue, then code.
+
+Press Step with an empty prompt and editor to try the growing spiral.
+F6 steps through your code. Watch the yellow word and variable change.
+G means global. L means local. Click a name or use arrows for details.
+F3 shows the whole drawing. F5 continues. Stop then Back leaves the spiral.
+
+My work saves your picture and program automatically on the guest disk.
+Yellow means waiting, green means saved, red means the save failed.
+Choose New for fresh paper. Click a picture to continue it.
+Practice in Learn has its own paper. Back returns to your drawing.
+
+History lets you keep a command in the editor.
+Files live in /WORK/LOGO. Use a personal disk to keep them after shutdown.
