@@ -50,7 +50,9 @@ static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 #include "console_service.HC"
 #include "service.HC"
 #ifdef GUI_V2
+#include "damage.HC"
 #include "windows.HC"
+#include "drag.HC"
 #include "objects.HC"
 #include "folders.HC"
 #include "object_actions.HC"
@@ -58,6 +60,7 @@ static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "wallpaper.HC"
+#include "repair.HC"
 #include "compose.HC"
 #endif
 #include "launcher.HC"
@@ -118,8 +121,24 @@ static U0 RescueStart(class GuiState *g)
 // in the frame the GUI takes it; then a dragged divider moves.
 static U0 EventsDrain(class GuiState *g)
 {
+    // Preserve button/key boundaries and every application stroke.
+    U32 last = 0;
     while (EventAvail()) {
-        RouteEvent(g, GetEvent());
+        U32 event = GetEvent();
+#ifdef GUI_V2
+        if (swallow && event >> 24 == ROUTE_MOTION) {
+            last = event;
+            continue;
+        }
+#endif
+        if (last) {
+            RouteEvent(g, last);
+            last = 0;
+        }
+        RouteEvent(g, event);
+    }
+    if (last) {
+        RouteEvent(g, last);
     }
     RouteFrame(g);
 }
@@ -174,7 +193,9 @@ static U0 GuiStart(class GuiState *g)
     ConPointer(1, 1);
     FrameSwitch(g, "MAIN");
 #ifdef GUI_V2
-    U8 mode[4];
+    U8 mode[5];
+    live_move = ConfigValue(gui_config, "DRAG=", mode, 4) && !strcmp(mode, "LIVE");
+    live_size = ConfigValue(gui_config, "RESIZE=", mode, 4) && !strcmp(mode, "LIVE");
     if (!g->bench && ConfigValue(gui_config, "DESKTOP=", mode, 3) && !strcmp(mode, "ON")) {
         FrameSwitch(g, DESK_NAME);
     }

@@ -54,7 +54,7 @@ static U0 ObjectOpen(class GuiState *g, I32 slot)
     class DeskObject *o = &objects[slot];
     if (o->error) {
         inspected = slot;
-        DeskDirty(g);
+        InspectDamage();
         return;
     }
     o = &objects[o->resolved];

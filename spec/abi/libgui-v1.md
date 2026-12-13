@@ -61,12 +61,32 @@ dragging `[#]` changes its size. The controls `[_]`, `[+]`, `[=]` and
 running and its button on row 46 restores it. The compositor consumes
 title controls and the corresponding button releases.
 
-The desktop caches full pixel images in VRAM on demand. A shared swap
-updates the entire image. Pixel consoles upload the damaged rectangle
-rounded out to words. Movement and stacking reuse the images. Each
-raster page is redrawn from the lowest changed window upwards, or from
-the wallpaper after a layout change. Friendly uses palette entries 32–63
-for its wallpaper. Workstation uses its solid background.
+The default drag shows a glyph outline. Resize includes the proposed pixel
+dimensions. Release applies the final snapped rectangle once. Escape cancels
+the gesture and consumes the following release. The first matching
+`DRAG=LIVE` or `RESIZE=LIVE` line in `/SYS/BOOT.CFG` independently enables
+continuous placement or resizing. Other values select outlines. Live mode
+applies at most one pending position per input batch plus the final release.
+Escape restores the starting bounds. A live resize can already have sent
+resize events and discarded text outside a smaller console. Object drags
+show a label which inverts over an eligible folder.
+
+The desktop keeps full pixel images in VRAM on demand. Shared swaps
+replace the image. Rectangle presents and pixel-console updates upload
+the damaged area rounded out to words. The GUI defers cached pixel updates
+while an outline moves and retains pending damage while the window is
+minimised or completely covered. Tasks and IPC continue. Exposing or
+moving a window reuses its texture and applies any pending changes.
+
+Each raster page accumulates damage independently. Moving adds the
+destination and the exposed pieces of the old rectangle. The compositor
+clips repairs against the current stack from front to back. It retains a
+copy of the launcher strip in VRAM. Opaque terminal interiors need no
+underlying raster content. Only the exposed edges and borders use it.
+A layout change updates the matching glyphs after the raster publishes.
+A theme or workspace change, display restoration or an overflow of the
+24 rectangles per damage list triggers a full repaint. Friendly uses
+palette entries 32–63 for its wallpaper. Workstation uses its solid background.
 
 The glyph plane is single-buffered. A lower terminal repaints from its
 console shadow with the rectangles of higher windows subtracted from
@@ -203,6 +223,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_open(&w, title, width, height)` | 0 once the GUI has mapped the images and focused the pane |
 | `gui_pixels(&w)` | Writable back image, or NULL for an empty window or one closed by the user |
 | `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
+| `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 
@@ -220,13 +241,25 @@ directly and lets it open a single shared window. In tiled frames the
 compositor can shift the divider or use the other split direction to fit the requested
 image and title. Other clients retain the ordinary half split.
 
-Write an entire image into the pointer returned by gui_pixels. A successful
+For a full swap, write an entire image through gui_pixels. A successful
 gui_present hands that image to the GUI. Stop writing through the old
 pointer and call gui_pixels again to get the other page. It may contain
-an older image. Only the application writes pixels. The GUI can read its
-front image again after a resize, frame switch or screen loan. The reply
-acknowledges the handoff. It makes no guarantee about scanout or whether a
-newer image will replace the current one before it becomes visible.
+an older image.
+
+For a partial update, write the relevant pixels at their normal positions
+in the writable page and call gui_present_rect. Use nonnegative coordinates
+and positive dimensions wholly within the image. No alignment is required.
+The server copies just those bytes into the current front before replying.
+The client keeps its writable page and can immediately reuse it. Bytes
+outside the rectangle on that page can be stale. Rebuild the full page
+before a subsequent full swap. Invalid rectangles return KERR_INVALID
+without changing either page. An older GUI that does not recognise the
+request also returns KERR_INVALID.
+
+The GUI can read its front image again after a resize, frame switch or
+screen loan. Both replies acknowledge acceptance. They make no guarantee
+about scanout or whether a newer image will replace the current one
+before it becomes visible.
 
 Input uses the existing 32-bit keyboard, character, motion and button event
 words. Keyboard input follows focus. Motion is relative to the top left
@@ -362,6 +395,7 @@ other direction as a one-way post with the event word in `type`.
 | 8, clipboard get | Type |
 | 9, clipboard list | Empty |
 | 10, clipboard clear | Empty |
+| 11, present rectangle | Same `KSharedRange` as type 2 followed by signed x, y, width and height |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -383,15 +417,20 @@ For a pixel window the client creates one zeroed shared allocation. Word zero is
 closed flag. Image A starts at byte 4, image B at byte `4 + width * height`.
 The GUI starts displaying A. The client starts writing B. The handle
 identifies the window and may only be used for that window. The GUI checks
-the sender, mailbox incarnation and the expected back image for a swap.
+the sender, mailbox incarnation and expected back image for both kinds of present.
 As elsewhere on this machine, these checks rely on cooperative tasks.
 
-The client-to-GUI handoff copies only the small control message. The GUI
+A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its
 existing raster path, updating both buffered display pages. There is no
 per-window pixel console, device lease or graphics call in the client.
 
 ## Verification
+
+Run `make test-gui-drag` for the [motion benchmarks](../../tests/gui/drag.py)
+and [pixel comparisons](../../tests/gui/damage.py). The latter compare
+incremental placement with full redraws and exercise Escape, both themes,
+overlapping windows, hidden producers and unaligned partial updates.
 
 Run `make test-pixel` to exercise [custom formats](../../tests/integration/gui/clipboard.c),
 invalid offers, replacement and release, then [drive PIXEL](../../tests/integration/gui/pixel.py)

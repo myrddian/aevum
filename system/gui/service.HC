@@ -91,9 +91,39 @@ static I32 ClientOpen(class GuiState *g, KMessage *msg)
     return 0;
 }
 
+// A patch leaves ownership unchanged. Copy before acknowledging so the
+// client can immediately reuse its back page, even while hidden or lent.
+static I32 ClientPatch(class Pane *p, GuiPatch *patch)
+{
+    I32 x = patch->x;
+    I32 y = patch->y;
+    I32 w = patch->width;
+    I32 h = patch->height;
+    I32 stride = p->surface_w;
+    if (x < 0 || y < 0 || w < 1 || h < 1 || x > stride - w || y > p->surface_h - h) {
+        return KERR_INVALID;
+    }
+    I32 at = y * stride + x;
+    U8 *src = p->shared_base + patch->page.offset;
+    if (w == stride) {
+        __builtin_moveb(p->surface + at, src + at, w * h);
+    } else {
+        for (I32 row = 0; row < h; row++) {
+            __builtin_moveb(p->surface + at, src + at, w);
+            at += stride;
+        }
+    }
+    I32 rect[4] = {x, y, w, h};
+    I32 merged[4];
+    PixelsUnion(rect, p->patch, merged);
+    memcpy(p->patch, merged, sizeof(merged));
+    return 0;
+}
+
 static I32 ClientRequest(class GuiState *g, KMessage *msg)
 {
     KSharedRange range;
+    GuiPatch patch;
     I32 i;
     class Pane *p;
     U32 bytes;
@@ -103,6 +133,9 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
     }
     if (msg->type == GUI_CLOSE && msg->size == sizeof(I32)) {
         memcpy(&range.handle, msg->data, sizeof(I32));
+    } else if (msg->type == GUI_PRESENT_RECT && msg->size == sizeof(patch)) {
+        memcpy(&patch, msg->data, sizeof(patch));
+        range = patch.page;
     } else if (msg->type == GUI_PRESENT && msg->size == sizeof(range)) {
         memcpy(&range, msg->data, sizeof(range));
     } else {
@@ -126,6 +159,10 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             p->surface == p->shared_base + range.offset) {
             return KERR_INVALID;
         }
+        if (msg->type == GUI_PRESENT_RECT) {
+            return ClientPatch(p, &patch);
+        }
+        memset(p->patch, 0, sizeof(p->patch));
         p->surface = p->shared_base + range.offset;
         p->shared_dirty = true;
         return 0;

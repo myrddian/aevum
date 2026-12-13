@@ -812,7 +812,10 @@ It opens DESKTOP with a floating shell. Click the icons down the left
 to open a shell, list files in `/BIN`, start PIXEL, MUSIC or CREATE, or
 open a native Lisp Listener.
 Click a window to raise it. Drag its title to move it or drag `[#]` to
-resize. Click `[_]` to minimise, `[+]` to maximise, `[=]` to restore or
+resize. An outline follows the pointer until release. Press **Escape** to cancel.
+For continuous updates, add `DRAG=LIVE` or `RESIZE=LIVE` to `/SYS/BOOT.CFG`.
+A live resize can discard text when the console shrinks.
+Click `[_]` to minimise, `[+]` to maximise, `[=]` to restore or
 `[X]` to close. The strip below the command line brings hidden windows back.
 
 **F9** switches between DESKTOP and a tiled workspace. **F10** focuses
@@ -861,11 +864,16 @@ The V2 image installs [the CORE compositor](spec/abi/libgui-v1.md#compositor)
 at `/BIN/GUI`. It uses LIBDRAW for pane copies, icons and borders, the
 hardware glyph plane for console text and Copper for the wide title bar.
 Run `make test-gui-v2` for the guest integration tests and `make bench-gui-v2`
-for edge counts. The V1 desktop remains available with `make run-gui-v1`.
+for edge counts. Run `make bench-gui-drag` for floating windows, or
+`make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
+placement in Workstation. See the [desktop measurements](docs/research/gui-drag.md).
+The V1 desktop remains available with `make run-gui-v1`.
 
 **Application windows.** [LIBGUI](spec/abi/libgui-v1.md) lets a running
 task open a window in the current GUI workspace. It draws into a shared back
 image and hands it to the compositor with a 12-byte message payload.
+Use `gui_present_rect` for a partial update which keeps the same writable
+page. Swatches uses this to change its hover highlight.
 Enter `run /DEMO/SWATCHES` in the MAIN shell on either desktop.
 Press **T** to launch a virtual console alongside the pixel window with
 [`gui_console_open`](spec/abi/libgui-v1.md#virtual-console-panes). Click

@@ -114,6 +114,16 @@ def run(machine):
     expect(machine, f"killed task {task}" in lines(machine, 3))
     expect(machine, lines(machine, 1)[-2:] == ["GUI close 1", "GUI focus 0"])
 
+    machine.tool("console_send", id=3, text="run /WORK/PROBE patch\n")
+    machine.step(35_000_000)
+    pixel(machine, 514, 36, "1d2b53")
+    pixel(machine, 515, 36, "ff004d")
+    pixel(machine, 519, 37, "ff004d")
+    pixel(machine, 520, 37, "1d2b53")
+    pixel(machine, 575, 63, "29adff")
+    machine.tool("console_send", id=1, events=keys)
+    machine.step(15_000_000)
+
     # An explicitly detached console is independent of the client and the pixel path.
     machine.tool("console_send", id=3, text="run /WORK/PROBE detach\n")
     machine.step(35_000_000)

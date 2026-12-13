@@ -321,6 +321,13 @@ static U0 TextPaneDraw(class Pane *p, class Theme *t, I32 force)
     p->changed = pane_read.since;
     p->inks = pane_inks;
     ConCursor(p->console, &x, &y);
+#ifdef GUI_V2
+    // Only a ring rotation needs the entire clipped shadow. Ordinary
+    // writes and cursor moves behind another window keep their row mask.
+    if (clip_gui && pane_read.top != p->top) {
+        force = true;
+    }
+#endif
     PaneRows(p, force || fresh, fresh);
     PaneCursor(p, x, y);
 }

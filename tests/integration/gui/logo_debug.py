@@ -25,6 +25,11 @@ def glyphs(app, x, y):
     return [pixel != bg for row in rows for pixel in bytes.fromhex(row)]
 
 
+def turtle_pixel(app):
+    # The opaque shell glyphs can cover retained Logo pixels on the raster.
+    return app.m.tool("frame_read", x=app.x + 240, y=app.y + 162, w=1, h=1)["rows"][0]
+
+
 def step(app):
     app.send(events=key(63), clocks=14_000_000)
 
@@ -104,10 +109,11 @@ with tempfile.TemporaryDirectory() as directory:
         app = Logo(machine, "desktop")
         app.send("FD 30\n", clocks=25_000_000)
         app.expect(240, 162, 11)
+        assert turtle_pixel(app) == "00e436"
         app.click(420, -8)
-        assert app.pixel(240, 162) != 11
+        assert turtle_pixel(app) == "1d2b53"
         app.click(960 - app.x, 8 - app.y)
-        app.expect(240, 162, 11)
+        assert turtle_pixel(app) == "00e436"
         assert sum(t["name"] == "LOGO" for t in machine.tool("task_list")["tasks"]) == 1
         app.quit()
 

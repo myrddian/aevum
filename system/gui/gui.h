@@ -148,6 +148,7 @@ class Pane {
     I32 events;     // a shared pane's client-owned event port
     I32 shared_id;  // handle to both images, unique for the lifetime of this pane
     U8 *shared_base;
+    I32 patch[4]; // pending shared damage, merged until the next visible upload
     Bool shared_dirty; // a new front image awaits its first copy
     U8 *surface;    // a pixel pane's surface, surface_w x surface_h bytes (ConSurface)
     I32 surface_w;
@@ -248,14 +249,17 @@ static U0 ObjectOpen(class GuiState *g, I32 slot);
 static Bool FolderHint(class GuiState *g);
 static I32 FolderCreate(class GuiState *g, U8 *name);
 static I32 ObjectInspect(class GuiState *g, U8 *id);
+static U0 InspectDamage();
 static Bool InspectEvent(class GuiState *g, U32 event);
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args);
 static U0 DeskClose(class GuiState *g, I32 slot);
+static U0 DeskFocus(class GuiState *g, I32 slot);
 static U0 DeskRaise(class GuiState *g, I32 slot);
 static U0 DeskToggle(class GuiState *g);
 static U0 DeskCancel();
 static I32 DeskHit(class GuiState *g);
 static Bool DeskPointer(class GuiState *g, U32 event);
+static Bool DragEscape(class GuiState *g, U32 event);
 static U0 DeskDrag(class GuiState *g);
 static U0 DeskTasks(class GuiState *g);
 static U0 DeskTitle(class Pane *p, class Theme *t);

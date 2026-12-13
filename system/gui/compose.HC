@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+static Bool covered[GUI_PANES_MAX], patching;
+
 // Subtract higher windows from an upload to the single-buffered map.
 // The four remaining strips are disjoint. Depth is bounded by DESK_LIMIT.
 // The original stride is retained, including for a partial bottom edge.
@@ -35,50 +37,106 @@ static U0 ClipRows(I32 z, I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
         }
         return;
     }
-    if (!failure) {
+    if (!failure && patching) {
+        CoreRect row = {x * 8, y * 16, w * 8, h * 16};
+        for (I32 i = 0; i < glyph_damage.count && !failure; i++) {
+            CoreRect hit;
+            if (Intersect(row, glyph_damage.area[i], &hit)) {
+                I32 left = hit.x / 8;
+                I32 top = hit.y / 16;
+                U32 *src = words + (top - y) * stride + left - x;
+                failure = core_glyph_rows(display, left, top, src, stride, hit.w / 8, hit.h / 16);
+            }
+        }
+    } else if (!failure) {
         failure = core_glyph_rows(display, x, y, words, stride, w, h);
     }
 }
 
-// Never scroll the visible map behind a window. Replay the changed
-// console from its own ring through the clipper instead. The top console
-// retains the ordinary incremental scroll path.
-static U0 DeskGlyphs(class GuiState *g, Bool repaint)
+// A clipped replay of a retained ring must not scroll or fill outside
+// the patch. Normal console changes still reach all visible rows.
+static Bool Touches(CoreRect r)
 {
-    I32 top = DeskTop(g);
-    U32 clear = ScreenCell(CHROME_SPACE, 0, 0, 1);
-    if (repaint) {
-        DeskLabels(g);
+    CoreRect hit;
+    for (I32 i = 0; i < glyph_damage.count; i++) {
+        if (Intersect(glyph_damage.area[i], r, &hit)) {
+            return true;
+        }
     }
-    for (I32 z = 0; z < stack_size; z++) {
-        I32 slot = stack_order[z];
-        class Pane *p = &g->panes[slot];
-        if (p->hidden) {
+    return false;
+}
+
+static U0 ClearExposed(class GuiState *g)
+{
+    U32 clear = ScreenCell(CHROME_SPACE, 0, 0, 1);
+    Bool labels = false;
+    I32 top = DeskTop(g);
+    for (I32 i = 0; i < glyph_damage.count; i++) {
+        CoreRect r = glyph_damage.area[i];
+        // The top terminal will overwrite its title and every body cell.
+        CoreRect hit;
+        if (top >= 0 && g->panes[top].kind == PANE_TEXT &&
+            Intersect(r, Bounds(&g->panes[top]), &hit) && hit.w == r.w && hit.h == r.h) {
             continue;
         }
-        if (slot != top) {
-            if (!repaint && !p->title_dirty &&
-                (p->kind != PANE_TEXT || ConChanged(p->console) == p->changed)) {
-                continue;
-            }
-            clip_gui = g;
-            clip_start = z + 1;
-        }
-        if (p->kind == PANE_TEXT) {
-            TextPaneDraw(p, &g->theme, repaint || slot != top);
-        } else if (repaint || p->title_dirty) {
-            DeskTitle(p, &g->theme);
-            if (repaint) {
-                ScreenGlyphFill(p->x / 8, p->y / 16 + 1, p->w / 8, p->h / 16 - 1, clear, clear);
-            }
-        }
+        ScreenGlyphFill(r.x / 8, r.y / 16, r.w / 8, r.h / 16, clear, clear);
+        labels = labels || r.x < 200;
+    }
+    if (labels) {
+        clip_gui = g;
+        clip_start = 0;
+        patching = true;
+        DeskLabels(g);
+        patching = false;
         clip_gui = NULL;
     }
 }
 
+static U0 DeskGlyphs(class GuiState *g, Bool repaint)
+{
+    I32 top = DeskTop(g);
+    if (repaint) {
+        clip_gui = g;
+        clip_start = 0;
+        DeskLabels(g);
+        clip_gui = NULL;
+    } else if (glyph_damage.count) {
+        ClearExposed(g);
+    }
+    for (I32 z = 0; z < stack_size; z++) {
+        I32 slot = stack_order[z];
+        class Pane *p = &g->panes[slot];
+        if (p->hidden || covered[slot]) {
+            continue;
+        }
+        Bool exposed = glyph_damage.count && Touches(Bounds(p));
+        Bool text = p->kind == PANE_TEXT;
+        Bool changed = text && (p->inks != pane_inks || ConChanged(p->console) != p->changed);
+        if (!repaint && !exposed && !changed && !p->title_dirty) {
+            continue;
+        }
+        if (visible) {
+            DragRestore(false);
+        }
+        patching = exposed && !changed && !p->title_dirty;
+        if (slot != top || patching) {
+            clip_gui = g;
+            clip_start = z + 1;
+        }
+        if (text) {
+            TextPaneDraw(p, &g->theme, repaint || exposed);
+        } else {
+            DeskTitle(p, &g->theme);
+        }
+        clip_gui = NULL;
+        patching = false;
+    }
+    glyph_damage.count = 0;
+}
+
 // A desktop window keeps its full image. Neither moving it nor exposing
 // a previously covered part needs an upload. All uploads precede the draft.
-static Bool DeskUpload(class Pane *p)
+static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
 {
     I32 dirty[4];
     I32 w = p->surface_w;
@@ -87,6 +145,13 @@ static Bool DeskUpload(class Pane *p)
     CoreSurface s = {0, w, h, w, 8, CORE_VRAM, 0, 0};
     Bool damage = p->kind == PANE_PIXELS && ConDamageTake(p->console, dirty) == 1;
     Bool update = p->shared_dirty;
+    if (p->kind == PANE_SHARED && p->patch[2]) {
+        memcpy(dirty, p->patch, sizeof(dirty));
+        damage = true;
+    }
+    if (p->image && !update && !damage && !(g->dirty & GUI_DIRTY_DESKTOP) && !glyph_damage.count) {
+        return;
+    }
     if (!p->texture) {
         failure = core_alloc(display, CORE_VRAM, w * h, 0, &p->texture);
     }
@@ -95,17 +160,24 @@ static Bool DeskUpload(class Pane *p)
         update = true;
     }
     if (!failure && update) {
-        ScreenUpload(p, 0, 0, w, h);
-    } else if (!failure && damage) {
+        dirty[0] = 0;
+        dirty[1] = 0;
+        dirty[2] = w;
+        dirty[3] = h;
+    }
+    if (!failure && (update || damage)) {
         ScreenUpload(p, dirty[0], dirty[1], dirty[2], dirty[3]);
+        CoreRect area = {p->x + dirty[0], p->y + 16 + dirty[1], dirty[2], dirty[3]};
+        CoreRect hit;
+        if (Intersect(area, Bounds(p), &hit)) {
+            DamageVisible(g, z + 1, hit);
+        }
     }
     p->shared_dirty = failure != 0;
-    return update || damage;
+    memset(p->patch, 0, sizeof(p->patch));
 }
 
-// Each back page needs every changed body and the windows above it.
-// Keep the wallpaper and lower windows untouched between layout changes.
-static I32 DeskImages(class GuiState *g)
+static U0 DeskImages(class GuiState *g)
 {
     for (I32 i = 0; i < GUI_PANES_MAX && !failure; i++) {
         if (retired[i]) {
@@ -115,81 +187,76 @@ static I32 DeskImages(class GuiState *g)
             }
         }
     }
-    I32 first = stack_size;
     for (I32 z = 0; z < stack_size && !failure; z++) {
-        class Pane *p = &g->panes[stack_order[z]];
-        if (p->hidden || !p->surface) {
+        I32 slot = stack_order[z];
+        class Pane *p = &g->panes[slot];
+        if (p->hidden) {
             continue;
         }
-        if (DeskUpload(p)) {
-            p->pages = GUI_RASTER_PAGES;
+        if (glyph_damage.count || (g->dirty & GUI_DIRTY_DESKTOP)) {
+            covered[slot] = !Repair(g, stack_size - 1, Bounds(p), z);
         }
-        if (p->pages > 0) {
-            p->pages--;
-            if (first == stack_size) {
-                first = z;
-            }
+        // Keep the last complete pixel image during a rubber-band drag.
+        // Do not consume pending damage until the image can be refreshed.
+        if (preview && p->image && !glyph_damage.count && !(g->dirty & GUI_DIRTY_DESKTOP)) {
+            continue;
         }
-    }
-    return first;
-}
-
-static U0 DeskBody(class Pane *p, class Theme *t)
-{
-    I32 top = p->y + GUI_CELL_H;
-    I32 h = p->h - GUI_CELL_H;
-    I32 w = p->w;
-    U32 edge = p->focused && !SameColour(t, t->icon, t->body) ? t->icon : BorderColour(t);
-    if (p->kind == PANE_TEXT) {
-        ScreenFill(p->x, top, w, h, edge);
-        ScreenFill(p->x + 1, top, w - 2, h - 1, t->body);
-        return;
-    }
-    PixelsShown(p, &w, &h);
-    if (w < p->w || h < p->h - GUI_CELL_H) {
-        ScreenFill(p->x, top, p->w, p->h - GUI_CELL_H, t->body);
-    }
-    CoreRect rect = {0, 0, w, h};
-    if (p->image && ScreenDraft()) {
-        failure = draw_copy(&draft, back, p->x, top, p->image, rect, 0);
+        if (!covered[slot] && p->surface) {
+            DeskUpload(g, p, z);
+        }
     }
 }
 
 static Bool DeskDraw(class GuiState *g)
 {
+    if (glyph_damage.count > DAMAGE_MAX) {
+        DeskDirty(g);
+    }
+    DeskImages(g);
+    if (pages[0].count > DAMAGE_MAX || pages[1].count > DAMAGE_MAX) {
+        DeskDirty(g);
+    }
     Bool force = (g->dirty & GUI_DIRTY_DESKTOP) != 0;
     if (force) {
         g->raster_pages = GUI_RASTER_PAGES;
+        glyph_damage.count = 0;
+        pages[0].count = 0;
+        pages[1].count = 0;
         ScreenLayout();
+        RailPrepare();
         if (!strcmp(g->theme.name, "FRIENDLY")) {
             SkyPrepare();
         }
     }
-    I32 first = DeskImages(g);
-    Bool raster = g->raster_pages > 0;
-    Bool drew = g->dirty || raster;
-    if (drew) {
+    Bool drew = g->dirty || g->raster_pages || glyph_damage.count;
+    if (g->dirty || g->raster_pages) {
         ChromeDraw(&g->theme, g);
     }
-    if (inspected < 0 || force) {
+    RepairPage(g);
+    g->presented = false;
+    ScreenSubmit();
+    // Keep the old text and preview until the matching raster is ready.
+    // Ordinary application redraws can overlap the device's raster work.
+    if (force || glyph_damage.count) {
+        ScreenPublish(g);
+    }
+    if (force || glyph_damage.count || !preview || shown.x * 8 != target.x ||
+        shown.y * 16 != target.y || shown.w * 8 != target.w || shown.h * 16 != target.h) {
+        DragRestore(force);
+    }
+    if (inspected < 0 || force || glyph_damage.count) {
         DeskGlyphs(g, force);
         if (inspected >= 0) {
             InspectDraw(&g->theme);
         }
     }
-    if (raster) {
-        DeskBackground(&g->theme);
-        LookBar(g);
-        first = 0;
-        g->raster_pages--;
+    DragPaint(&g->theme);
+    ObjectTag(g);
+    ScreenPublish(g);
+    ScreenRecover(g);
+    if (g->presented) {
+        draw_page ^= 1;
     }
-    for (I32 z = first; z < stack_size; z++) {
-        class Pane *p = &g->panes[stack_order[z]];
-        if (!p->hidden) {
-            DeskBody(p, &g->theme);
-        }
-    }
-    ScreenFinish(g);
     return drew || g->presented;
 }
 

@@ -11,7 +11,7 @@
 #include <kernel.h>
 
 /* LIBGUI v1. One pixel window per task. Initialise to zero and close before reuse.
- * The session owns the palette. Paint a complete indexed image before each present. */
+ * The session owns the palette. Images contain one palette index per pixel. */
 #define GUI_TITLE_BYTES 32
 
 typedef struct GuiWindow {
@@ -30,6 +30,8 @@ int32_t gui_open(GuiWindow *window, const char *title, int32_t width, int32_t he
 /* The writable page has width bytes per row. Reacquire after a successful present. */
 uint8_t *gui_pixels(GuiWindow *window);
 int32_t gui_present(GuiWindow *window);
+/* Copy this part of the writable page to the front. The writable page stays put. */
+int32_t gui_present_rect(GuiWindow *window, int32_t x, int32_t y, int32_t width, int32_t height);
 /* Returns 1 for an event, 0 for empty, or a negative KERR, including KERR_NOT_FOUND
  * when the session or window closed. Motion coordinates are local to the pane body. */
 int32_t gui_poll(GuiWindow *window, uint32_t *event);

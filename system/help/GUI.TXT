@@ -4,8 +4,13 @@ The GUI session. SESSION=/BIN/GUI in /SYS/BOOT.CFG starts it at boot, and
 more lines choose the user, the theme and the bench:
   USER=NAME      the home directory /HOME/NAME/, with BIN/; USER by default
   THEME=NAME     /SYS/THEMES/NAME.THM (WORK when omitted)
+  DESKTOP=ON     start with floating windows on V2
+  DRAG=LIVE      move the whole window while dragging its title
+  RESIZE=LIVE    resize the window continuously when dragging [#]
   BENCH=FULL     or BENCH=WxH: log make bench-gui's measurements
 The standard V2 disk boots the FRIENDLY desktop. On shell.img type GUI.
+By default the outline follows the pointer. Release to apply or press
+Escape to cancel. Live resizing can discard text when the console shrinks.
 Themes: WORK, black and white, and FRIENDLY, the PICO-8 colours. A theme
 file holds key=value lines and # comments: name, palette (16 RRGGBB
 words), the colour roles and textmap (palette indices), border=line or

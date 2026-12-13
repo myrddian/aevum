@@ -167,19 +167,38 @@ static Bool LookSubmit()
     return recording;
 }
 
-static U0 ScreenFinish(class GuiState *g)
+// Submit the single raster draft before doing independent glyph work.
+// Keep all referenced resources pinned up to publication.
+static CoreFence pending;
+
+static U0 ScreenSubmit()
 {
-    CoreFence fence;
-    g->presented = false;
     if (recording && !failure) {
+        CoreFence fence;
         failure = core_submit(&draft, &fence);
         if (!failure) {
             recording = false;
-            failure = core_wait(display, fence, CORE_PUBLISHED, 1000);
-            g->presented = !failure;
+            pending = fence;
         }
     }
+}
+
+static U0 ScreenPublish(class GuiState *g)
+{
+    if (pending) {
+        I32 status = core_wait(display, pending, CORE_PUBLISHED, 1000);
+        pending = 0;
+        if (!failure) {
+            failure = status;
+        }
+        g->presented = !failure;
+    }
+}
+
+static U0 ScreenRecover(class GuiState *g)
+{
     if (failure) {
+        g->presented = false;
         if (recording) {
             core_discard(&draft);
             recording = false;
@@ -191,6 +210,14 @@ static U0 ScreenFinish(class GuiState *g)
         failure = 0;
         g->dirty = GUI_DIRTY_ALL;
     }
+}
+
+static U0 ScreenFinish(class GuiState *g)
+{
+    g->presented = false;
+    ScreenSubmit();
+    ScreenPublish(g);
+    ScreenRecover(g);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

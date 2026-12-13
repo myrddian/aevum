@@ -110,6 +110,19 @@ int32_t gui_present(GuiWindow *w)
     return result;
 }
 
+int32_t gui_present_rect(GuiWindow *w, int32_t x, int32_t y, int32_t width, int32_t height)
+{
+    if (!w || !w->base || x < 0 || y < 0 || width < 1 || height < 1 ||
+        x > w->width - width || y > w->height - height) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    GuiPatch patch = {{w->handle, w->offset, w->width * w->height}, x, y, width, height};
+    return call(w, GUI_PRESENT_RECT, &patch, sizeof patch);
+}
+
 int32_t gui_poll(GuiWindow *w, uint32_t *event)
 {
     KMessage msg;

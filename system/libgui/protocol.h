@@ -22,6 +22,12 @@
 #define GUI_CLIP_GET 8u
 #define GUI_CLIP_LIST 9u
 #define GUI_CLIP_CLEAR 10u
+#define GUI_PRESENT_RECT 11u
+
+typedef struct GuiPatch {
+    KSharedRange page;
+    int32_t x, y, width, height;
+} GuiPatch;
 
 typedef struct GuiClipOffer {
     int32_t handle;
