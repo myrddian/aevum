@@ -150,8 +150,11 @@ the caller's console. A task whose console no longer exists reads the system con
 - **Delivery.** The input FIFO's key and character events go to the shown console's queue, after
   the rescue key below has been taken out. Its pointer events (types 2 and 3) go there too while
   that console has opted in with `ConPointer`, and are discarded otherwise, so a program that
-  never opts in never sees one. Other event types are discarded. An event that finds the queue
-  full, or the console without a foreground task, is dropped. `ConPush` queues an event as the
+  never opts in never sees one. Controller buttons, axes and presence (types 4 to 6)
+  go to the shown console only while its foreground task owns graphics. These events
+  come directly from the FIFO and remain outside the accepted types for `ConPush`.
+  Other FIFO event types are discarded. An event that finds the queue
+  full, or the console without a foreground task, is dropped. `ConPush` queues a supported event as the
   FIFO's delivery would, on the console it names. `GetChar` and `KeyAvail` skip pointer events as
   they skip key events. A task that waits in `GetChar` or `GetEvent` is woken by an event for the
   console whose foreground task it is, and by no other.

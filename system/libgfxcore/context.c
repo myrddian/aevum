@@ -8,6 +8,7 @@
 #include "storage.h"
 
 #include <cons32.h>
+#include <cons32_g2_driver.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -144,7 +145,7 @@ Cons32DeviceStatus core_open(uint32_t mode, uint32_t flags, CoreContext *out)
     if (!id) {
         return CONS32_DEVICE_NO_SPACE;
     }
-    Cons32DeviceStatus status = g2_open(mode, flags);
+    Cons32DeviceStatus status = g2_driver_open(mode, flags);
     if (status != CONS32_DEVICE_OK) {
         return status;
     }

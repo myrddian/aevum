@@ -94,6 +94,9 @@ static void feed(void)
 
     kernel_lock();
     input_queue_put(MOUSE_EVENT);
+    input_queue_put(0x04010000u); /* Controller input stays out of a text reader's queue. */
+    input_queue_put(0x05007fffu);
+    input_queue_put(0x06000001u);
     for (i = 0; i < 3u * KEYSTROKES; i++) {
         input_queue_put(fed(i));
     }

@@ -172,7 +172,8 @@ int32_t GraphicsRestores(int32_t on);
 
 /* Console input: key and character events go to the foreground task, in one queue
  * (spec/abi/kernel-v1.md#console-input). GetChar takes the next character and skips key events,
- * GetEvent takes the next event word of either kind. GetEvent readers poll with EventAvail, which
+ * GetEvent also receives pointer events on request and controller events while the foreground
+ * task owns graphics (kernel-v5). GetEvent readers poll with EventAvail, which
  * drops nothing, not KeyAvail. */
 int32_t GetChar(void);
 bool KeyAvail(void);

@@ -17,6 +17,8 @@ path = [
     "docs/research/**/*.patch",
     "docs/research/**/*.tsv",
     "docs/superpowers/specs/2026-11-28-gui-shell-concept.svg",
+    "examples/basic/*.BAS",
+    "examples/basic/*.PX",
     "examples/lisp/demo-index.txt",
     "examples/lisp/robo-maze/concept.png",
     "examples/lisp/robo-maze/guide.txt",

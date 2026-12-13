@@ -12,6 +12,9 @@
 
 #define CONS32_G2_DRIVER_VERSION 1u
 
+/* CORE can rebind a closed managed session for the same task and mode. */
+Cons32DeviceStatus g2_driver_open(uint32_t mode, uint32_t flags);
+
 /* Trusted V2 writes in an active raw session. The caller owns every bound,
  * pointer and flag. See spec/abi/libg2-driver-v1.md before using these calls. */
 Cons32DeviceStatus g2_driver_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells,
