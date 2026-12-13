@@ -20,7 +20,10 @@ writer=$4
 kernel_object=$5
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-trap 'exit 1' HUP INT TERM
+trap 'exit 1' INT TERM
+if [ "${OS:-}" != Windows_NT ]; then
+    trap 'exit 1' HUP
+fi
 
 fail() {
     echo "desktop.sh: $*" >&2
@@ -67,7 +70,7 @@ for mode in "" "--vblanks 3"; do
     cmp "$scratch/plain.ppm" "$scratch/debug.ppm" || fail "the debug window changed the frame ($mode)"
 done
 
-head -c 100 /dev/zero > "$scratch/unaligned.img"
+head -c 100 "$scratch/source.img" > "$scratch/unaligned.img"
 expect_exit 1 "absent.img" --once --disk "$scratch/absent.img" "$program"
 expect_exit 1 "is 100 bytes, but it must be 33554432 bytes (32 MiB)" \
     --once --disk "$scratch/unaligned.img" "$program"

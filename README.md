@@ -60,6 +60,91 @@ For a V1 shell use `build/system-v1.img` and `--graphics v1`. Existing personal 
 keep their installed programs and boot configuration. Back up any work kept on generated
 images before rebuilding.
 
+### Windows x64
+
+#### Setup on a new PC
+
+To run a packaged build, extract the entire ZIP and double-click
+`Start Desktop.cmd`. The emulator needs no compiler. Choose the regular x64
+package for a PC without AVX2.
+
+To build from source, install PowerShell 7.3 or later and Visual Studio 2022
+Build Tools with **Desktop development with C++** and a Windows SDK.
+Open **x64 Native Tools Command Prompt for VS 2022** in the source directory.
+For the portable x64 build run
+
+```powershell
+pwsh -NoProfile -File .\scripts\setup-windows.ps1 -Build
+```
+
+For the AVX2 build run
+
+```powershell
+pwsh -NoProfile -File .\scripts\setup-windows.ps1 -Build -Avx2
+```
+
+The [setup helper](scripts/setup-windows.ps1) downloads about 520 MB on first use.
+It verifies SHA-256 checksums, extracts Clang 21.1.8, LLVM profile tools,
+Odin, xPack GNU Make and BusyBox, and Python 3.12.10, and reuses them on
+subsequent builds. It uses Windows curl and tar. The default cache is
+`%LOCALAPPDATA%\CONS-32\tools`. Use `-ToolsDirectory` to select another parent.
+It leaves the global PATH unchanged. Run without switches for tools only.
+
+`-Avx2` requires AVX2 on the build and target PCs. It uses Clang with
+`-O3 /arch:AVX2` for every C emulator source, including CPU, memory and
+devices. Only the CPU and memory use profile feedback. MSVC still builds the
+guest development tools and Odin builds the desktop. The AVX2 package uses
+its own directory and ZIP, `build/CONS-32-Windows-x64-AVX2.zip`.
+
+#### Using existing tools
+
+Run [the Windows build](scripts/build-windows.ps1) from the repository root in
+PowerShell 7.3 or newer with the x64 Visual Studio C++ developer environment
+loaded. Use a checkout with LF line endings. The script needs MSVC with C17
+support, Windows SDK libraries, Odin with its bundled SDL2 DLL and import
+library, native GNU Make for Windows, BusyBox for Windows and Python 3.
+Tested with VS 2022, Odin `dev-2026-06`, GNU Make 4.4 and Python 3.12.
+
+With `cl.exe`, `lib.exe`, `odin.exe`, `make.exe`, `busybox.exe` and `python3.exe`
+on PATH, run
+
+```powershell
+pwsh -File .\scripts\build-windows.ps1
+& ".\build\CONS-32 Windows\Start Desktop.cmd"
+```
+
+Alternatively pass `-OdinRoot` for the directory containing `odin.exe`,
+`-BuildTools` for the directory containing `make.exe` and `busybox.exe`, and
+`-Python` for the full path to a standard CPython `python.exe`. Use
+`-OutputDirectory` to choose a different parent for the package and ZIP.
+Close any instance running from the destination before rebuilding.
+
+For a faster simulator, pass `-LlvmRoot` with an LLVM installation containing
+`bin/clang-cl.exe`, `bin/llvm-profdata.exe` and the x64 profile runtime
+(tested with LLVM 21.1.8). The build trains the CPU and memory code on
+Robo-Soccer and the graphics panel and recompiles it with the resulting profile.
+Without this option the CPU uses MSVC. The resulting executable needs no LLVM
+installation. See [Windows Robo Maze measurements](docs/research/windows-robo-maze.md).
+
+The Windows launchers select SDL software rendering unless `SDL_RENDER_DRIVER`
+is already set. They pass `--fast-boot` to skip pacing delays for up to 120
+initial silent frames. Audio, the debugger or a halt ends this interval early.
+The emulator still runs every guest clock and presents each frame. Batch runs
+with `--once` ignore this option.
+
+The script builds the desktop, kernel and both disk images, runs the desktop
+unit and integration tests, and boots each image for 300 frames with dummy SDL
+drivers. Use `-TestOnly` to rerun these checks. Logs and frame captures are in
+`build/`. The default portable archive is `build/CONS-32-Windows-x64.zip`.
+
+The graphical and console launchers create separate writable copies named
+`gui-work.img` and `system-work.img`. Rebuilds preserve these files and exclude
+them from the ZIP. To start with a newer guest disk, close the emulator and
+move the corresponding work image to a backup first. Only open one instance
+per work image. Unix socket attachment via `--listen` is unavailable on Windows.
+
+### Unix builds
+
 The reference configuration is macOS arm64 with Xcode 27.2 (27B52), Apple Clang 21.0.0 (clang-2100.4.1.1), Odin `dev-2026-06:285f6d87b` and GNU Make 3.81. Protocol tests use jq 1.7.1. Compatible toolchains can be selected with `CC`, `AR` and `ODIN`. The desktop target also needs `sdl2-config` and a system SDL2-compatible library. The core builds without SDL2. The system disk build also uses Python 3 to generate demo art and music.
 
 ```sh

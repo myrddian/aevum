@@ -10,15 +10,21 @@
 #include "sys.h"
 
 #include <errno.h>
-#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <process.h>
+#else
+#include <spawn.h>
 #include <sys/wait.h>
 
 extern char **environ;
+#endif
 
 #define READ_CHUNK 4096u
 
@@ -72,6 +78,12 @@ int sys_write_file(const char *path, const void *data, size_t size)
     if (file == NULL) {
         return 1;
     }
+#ifdef _WIN32
+    /* A redirected object file must not gain a CR before each LF byte. */
+    if (to_stdout && _setmode(_fileno(stdout), _O_BINARY) == -1) {
+        return 1;
+    }
+#endif
     failed = size != 0 && fwrite(data, 1, size, file) != size;
     if ((to_stdout ? fflush(file) : fclose(file)) != 0) {
         failed = 1;
@@ -107,6 +119,14 @@ int sys_stamp(const char *path, unsigned int *stamp)
 
 int sys_run(char *const *argv)
 {
+#ifdef _WIN32
+    intptr_t status;
+
+    fflush(stdout);
+    fflush(stderr);
+    status = _spawnvp(_P_WAIT, argv[0], (const char *const *)argv);
+    return status == -1 ? SYS_RUN_FAILED : (int)status;
+#else
     pid_t pid;
     int status;
 
@@ -127,6 +147,7 @@ int sys_run(char *const *argv)
         return 128 + WTERMSIG(status);
     }
     return SYS_RUN_FAILED;
+#endif
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

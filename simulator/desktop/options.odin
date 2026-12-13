@@ -14,12 +14,12 @@ import "cons32:simulator/machine"
 USAGE :: "Usage: cons32-desktop [--once] [--vblanks N] [--frame FILE] [--debug] [--ram-mib N] " +
 	machine.CONFIG_USAGE + " " +
 	"[--listen SOCKET] [--disk FILE [--disk-out FILE | --disk-volatile]] [--symbols KERNEL.o] " +
-	"[--hotspots FILE] PROGRAM.c32n"
+	"[--fast-boot] [--hotspots FILE] PROGRAM.c32n"
 
 Options :: struct {
 	program, frame, disk, disk_out, symbols, listen, hotspots: string,
 	vblanks, ram_bytes:                              u32,
-	once, volatile_disk:                             bool,
+	once, volatile_disk, fast_boot:                  bool,
 	// Open the debugger at start, paused before the first instruction.
 	debug:                                           bool,
 	// New machines use the minimum V2 sizes unless overridden by host options.
@@ -37,6 +37,11 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 		arg := args[index]
 		index += 1
 		switch arg {
+		case "--fast-boot":
+			if options.fast_boot {
+				return {}, false
+			}
+			options.fast_boot = true
 		case "--once":
 			if options.once {
 				return {}, false

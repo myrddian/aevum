@@ -8,7 +8,9 @@ package disk
 
 import "core:encoding/endian"
 import "core:fmt"
+import "core:io"
 import "core:os"
+import "core:time"
 
 // The sizes that format and upgrade choose. Every other command takes its geometry from the boot
 // block (geometry.odin). FAT v1 and v2 media are 8 MiB, which only upgrade reads.
@@ -129,6 +131,17 @@ save_image :: proc(path: string, disk: Disk) -> string {
 		return fmt.tprintf("%s: %s", temp, os.error_string(write_error))
 	}
 	rename_error := os.rename(temp, path)
+	if ODIN_OS == .Windows {
+		// A sync client can briefly hold the previous image open without
+		// delete sharing. Retry the replacement, never the guest operation.
+		for _ in 0 ..< 10 {
+			if rename_error != io.Error.Permission_Denied {
+				break
+			}
+			time.sleep(50 * time.Millisecond)
+			rename_error = os.rename(temp, path)
+		}
+	}
 	if rename_error != nil {
 		os.remove(temp)
 		return fmt.tprintf("%s: %s", path, os.error_string(rename_error))
