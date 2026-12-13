@@ -22,7 +22,7 @@ install_probe() {
     build/cons32cc --isa=6 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
     build/cons32-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/$2.o"
     system_img=$scratch/$1.img
-    cp build/system.img "$system_img"
+    cp build/shell.img "$system_img"
     build/cons32-disk "$system_img" put "$scratch/GB" /BIN/GB
 }
 
@@ -68,7 +68,7 @@ case $1 in
     scenes)
         install_probe panel-cost libgfx HC
         measure oracle "$STEP_CLOCKS"
-        cp build/system.img "$scratch/duel.img"
+        cp build/shell.img "$scratch/duel.img"
         system_img=$scratch/duel.img
         build/cons32-disk "$system_img" put build/bench-soccer/COST /BIN/GB
         measure oracle "$STEP_CLOCKS"

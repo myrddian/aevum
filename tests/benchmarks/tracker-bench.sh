@@ -31,7 +31,7 @@ fi
 
 build/cons32cc --isa=6 -I kernel/include -o "$scratch/guest.o" tests/benchmarks/tracker-bench-guest.c
 build/cons32-ld --libc build/libc.o -o "$scratch/MODBENCH" "$scratch/guest.o" "$library"
-cp build/system.img "$scratch/tracker.img"
+cp build/shell.img "$scratch/tracker.img"
 build/cons32-disk "$scratch/tracker.img" put "$scratch/MODBENCH" /BIN/MODBENCH
 build/cons32-disk "$scratch/tracker.img" put "$module" /MUSIC/TRACKER.MOD
 "${ODIN:-odin}" build tools/trackerbench -collection:cons32=. -o:speed \

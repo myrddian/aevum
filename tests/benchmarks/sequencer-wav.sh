@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Run from the repository root with both kernel images and system.img built.
+# Run from the repository root with both kernel images and shell.img built.
 set -eu
 
 results=${1:-build/seqwav}
@@ -76,7 +76,7 @@ for file_layout in aligned standard; do
     if [ "$layout" != both ] && [ "$layout" != "$file_layout" ]; then
         continue
     fi
-    cp build/system.img "$results/$file_layout.img"
+    cp build/shell.img "$results/$file_layout.img"
     build/cons32-disk "$results/$file_layout.img" put "$results/SEQWAV" /BIN/SEQWAV
     build/cons32-disk "$results/$file_layout.img" put "$results/$file_layout.wav" /STREAM.WAV
     for disk_policy in native trial; do

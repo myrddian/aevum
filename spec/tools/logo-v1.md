@@ -14,8 +14,8 @@ examples with editable code. It uses the same
 See the [Logo roadmap](../../docs/superpowers/plans/2026-12-13-logo-roadmap.md)
 for completed milestones and planned features.
 
-Plain `make` installs the same `/BIN/LOGO` in the default V2 shell and desktop
-images, `build/system.img` and `build/gui.img`. The legacy V1 images also
+Plain `make` installs the same `/BIN/LOGO` in the V2 desktop and shell
+images, `build/default.img` and `build/shell.img`. The legacy V1 images also
 include it. Type **LOGO** in either shell. The program looks for the live
 `gui.v1` service, so it also opens a window after you start `GUI` by hand.
 If the desktop is out of space, Logo reports the problem and leaves it running.

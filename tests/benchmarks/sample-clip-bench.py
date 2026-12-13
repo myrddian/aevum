@@ -47,7 +47,7 @@ def build_fixtures(scratch):
         program = scratch / 'SAMPLECL'
         run(BUILD / 'cons32-ld', '--libc', BUILD / 'libc.o', '-o', program, obj, BUILD / library)
         disk = scratch / f'{policy}.img'
-        shutil.copyfile(BUILD / 'system.img', disk)
+        shutil.copyfile(BUILD / 'shell.img', disk)
         run(BUILD / 'cons32-disk', disk, 'put', program, '/BIN/SAMPLECL')
         images[policy] = disk
     return runner, images

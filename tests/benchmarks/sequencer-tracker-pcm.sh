@@ -43,7 +43,7 @@ odin build tools/seqbench -collection:cons32=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do "-out:$results/seqbench"
 build/cons32cc --isa=6 -I kernel/include -o "$results/tracker-pcm.o" tests/benchmarks/sequencer-tracker-pcm.c
 build/cons32-ld --libc build/libc.o -o "$results/TRKPCM" "$results/tracker-pcm.o"
-cp build/system.img "$results/tracker-pcm.img"
+cp build/shell.img "$results/tracker-pcm.img"
 build/cons32-disk "$results/tracker-pcm.img" put "$results/TRKPCM" /BIN/TRKPCM
 build/cons32-disk "$results/tracker-pcm.img" put "$results/tracker.pcm" /TRACKER.PCM
 

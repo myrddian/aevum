@@ -166,7 +166,7 @@ def test(lang):
 def desktop_game():
     # Use the physical input queue. Pushing directly into console 1 would bypass
     # the switch to the game's console, and could conceal a lost foreground.
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img", "--disk-volatile") as m:
+    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img", "--disk-volatile") as m:
         def push(*events):
             for event in events:
                 m.tool("input_push", word=event)

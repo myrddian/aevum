@@ -18,7 +18,7 @@ import "cons32:simulator/machine"
 @(private)
 KERNEL_IMAGE :: "build/kernel.c32n"
 @(private)
-SYSTEM_DISK :: "build/system.img"
+SYSTEM_DISK :: "build/shell.img"
 @(private)
 KERNEL_OBJECT :: "build/kernel.o"
 

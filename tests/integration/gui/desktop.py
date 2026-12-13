@@ -5,6 +5,8 @@
 
 """Exercise the V2 desktop through console 1 and inspect actual composed output."""
 
+import filecmp
+
 from demos import desktop
 from lisp_demos import Machine
 
@@ -42,6 +44,12 @@ def run(m):
 
     for _ in range(3):
         m.step(50_000_000)
+    # No user input before these assertions. Check both the kernel session and scanout.
+    log = lines(1)
+    assert "boot: launching /BIN/GUI" in log and "GUI theme FRIENDLY" in log, log
+    assert "GUI frame DESKTOP" in log, log
+    assert lines(4)[-1:] == ["/>"], lines(4)
+    desktop(m)
     assert size(3) == (128, 43) and size(4) == (68, 20)
     title(144, 96, "SHELL")
     send(text="run /DEMO/SWATCHES\n", clocks=35_000_000)
@@ -117,18 +125,21 @@ def run(m):
     assert not any("error" in s or "TRAP" in s for s in lines(1)), lines(1)
 
 
-# The standard disk has its own boot configuration. Exercise the shell command
-# and check the composed wallpaper and floating shell just as on the GUI disk.
-with Machine("build/cons32-mcp", "build/kernel.c32n", "build/system.img", "--disk-volatile") as machine:
+# The compatibility names must ship the same bytes as the default image.
+for alias in ("build/system.img", "build/gui.img"):
+    assert filecmp.cmp("build/default.img", alias, shallow=False), alias
+
+# The explicit shell image still supports starting the desktop by hand.
+with Machine("build/cons32-mcp", "build/kernel.c32n", "build/shell.img", "--disk-volatile") as machine:
     machine.await_prompt("/>")
     machine.line("gui")
     for _ in range(3):
         machine.step(50_000_000)
     assert "GUI theme FRIENDLY" in machine.console(), machine.console()
     desktop(machine)
-print("V2 system image launched the FRIENDLY object desktop from the shell")
+print("V2 shell image launched the FRIENDLY object desktop from the shell")
 
-with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img", "--disk-volatile") as machine:
+with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img", "--disk-volatile") as machine:
     run(machine)
 print("V2 desktop: overlap, input, repaint, resize, restore, switch, close and launch passed")
 
