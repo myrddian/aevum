@@ -74,6 +74,10 @@ uint32_t cons32_gfx_profile_size(void);
 /* Optional native u32 TRAM trace v1. Caller retains storage until detach (NULL, 0).
  * Word 1 counts used words including the header, or zero after overflow. */
 void cons32_gfx_profile_trace(void *profile, uint32_t *words, uint32_t capacity);
+/* Grouped PP bank trace v1. Same caller ownership and overflow convention. */
+void cons32_gfx_profile_banks(void *profile, uint32_t *words, uint32_t capacity);
+/* Alternative bank capture with all issued words and live line fills. */
+void cons32_gfx_profile_refills(void *profile, uint32_t *words, uint32_t capacity);
 uint32_t cons32_gfx_profile_read(const void *profile, uint32_t back, uint32_t *summary,
                                  uint32_t *words, uint32_t capacity);
 

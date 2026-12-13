@@ -4495,6 +4495,289 @@ Solid rows use guarded FILLW. Repaints still write all visible cells.
 Dense lines or different trailing colours can require full-width moves,
 so the scrolling reduction depends on the console content.
 
+## PP TRAM banking
+
+13 December 2026, host experiment on `4097b2ac` with grouped capture added locally.
+Run `PATH="/usr/bin:$PATH" make bench-banks-v2`. The [host trace](../../spec/abi/gfx-profile-v1.md#optional-grouped-pp-bank-trace-v1)
+and [replay](../../tools/bankbench/layout.odin) leave the guest and FRAME_COST unchanged.
+The 16 MHz guest uses one four-lane PP array, 16 MiB VRAM, 128-byte lines and two ways.
+Oracle input/map sizes are 512/64 KiB. Minimum uses 64/16 KiB. Both use 32 KiB per output band.
+
+**Recommendation for the next simulation.** Compare a split bank with a dedicated fill port
+against two read ports sharing the refill duty. The split layout cut read rounds by 25.52%
+and came within 1.54% of the minimum observed rounds. Each aligned 64-bit return beat
+can place one byte in each of its eight slices. The next question is whether the tag and
+routing paths can sustain that schedule within the Cyclone V budget.
+
+### What a round measures
+
+One request here is a group of up to four lanes at one FETCH word accessing one memory.
+Only groups with a successful read in that memory enter its mean. TEX and SPR can read
+input. TILE can read the map, then input. Collect both separately. Drop duplicate aligned
+words within each request and steer bytes to their consumers. Split a map pair straddling
+a word. Service time is the largest number of distinct words in any bank, divided by
+the number of available read ports and rounded up. No cross-group combining is assumed.
+
+For byte address A, B banks, W bytes per word and tap S, select
+`((A / W) XOR (A >> S)) & (B - 1)` with integer division. Omit XOR for tap zero.
+The high word bits above the bank selector still address the row. Taps stay below the
+minimum cache way boundary and never overlap the bank bits. Coalescing uses complete
+addresses. Physical bank select never truncates a system address before decode.
+
+Sweep 1, 2, 4, 8 or 16 banks, 1–16 bytes per word (map ≥2), plain or XOR taps 5–11
+and one or two reads per bank. All sizes are powers of two. Limit a stripe to one
+128-byte line. These 300 input and 214 map configurations describe physical partitions
+of fixed data capacity. Eight input slices can be arranged as four pairs. Neither port
+replication nor a change in visible bank count is assumed to be free.
+
+### Input and map results
+
+All 936 recorded starts count, including 708 with input reads. Totals are request-weighted,
+including both runs of the small scene and tunnel. The two tunnel runs account for 59.3%
+of the 45,029,232 input requests. Read width below is per bank. A retry is any request
+taking more than one round. A tap of 6 on eight byte slices means `A[2:0] XOR A[8:6]`.
+
+| Input banks × bits | Tap | Read ports per bank | Mean rounds | Retry | Flux affine | Tunnel oracle | Scene | Soccer |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 × 8 | — | 1 | 1.408742 | 30.127% | 1.9923 | 1.3680 | 1.1064 | 1.0000 |
+| 4 × 32 | — | 1 | 1.516677 | 33.458% | 2.3880 | 1.4012 | 1.2422 | 1.0107 |
+| 4 × 8 | 6 | 1 | 1.115704 | 10.858% | 1.2906 | 1.0803 | 1.1441 | 1.0037 |
+| 4 × 16 | 7 | 1 | 1.071827 | 7.172% | 1.2591 | 1.0274 | 1.0753 | 1.0021 |
+| 4 × 32 | 7 | 1 | 1.044849 | 4.479% | 1.1723 | 1.0190 | 1.0275 | 1.0070 |
+| 4 × 64 | 7 | 1 | 1.034250 | 3.420% | 1.1290 | 1.0148 | 1.0251 | 1.0070 |
+| 8 × 8 | 6 | 1 | 1.018589 | 1.857% | 1.0344 | 1.0075 | 1.0682 | 1.0021 |
+| 4 × 8 | 7 | 2 | 1.000472 | 0.047% | 1.0000 | 1.0005 | 1.0036 | 1.0000 |
+| 16 × 8 | 6 | 2 | 1.000000 | 0% | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Wider words alone made the control worse. Equal low bits repeat down a texture column.
+For instance byte offsets 0, 128, 256 and 384 all hit plain bank 0 and reach four
+different banks with four byte banks and tap 7. The diagonal 0, 129, 258, 387 does the
+reverse. A conflict-free trace cannot guarantee conflict-free programs.
+
+The [previous affine example](#what-to-take-to-rtl) recurs at frame 82, start blank 154
+on this build. The control exactly reproduces 203,572 rounds for 76,800 requests,
+including 126,772 extra rounds. The split input uses 77,636 and the dual-read input
+76,800. At blank 156 the control instead needs 208,936. Treat the animation phase
+as part of a comparison.
+
+| Map banks × bits | Tap | Reads per bank | Requests | Extra rounds | Mean rounds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 × 16 | — | 1 | 9,535,064 | 1,411,842 | 1.148068 |
+| 2 × 16 | 7 | 1 | 9,535,064 | 24,636 | 1.002584 |
+| 4 × 16 | 6 | 1 | 9,535,064 | 561 | 1.000059 |
+| 2 × 16 | — | 2 | 9,535,064 | 0 | 1.000000 |
+
+### Combined read demand and the refill tradeoff
+
+Sum dependent map and input rounds with no overlap between requests. The control pairs
+plain four-byte banking with a single map port. Split pairs eight byte slices and four
+16-bit map banks, each with tap 6 and one read. Dual pairs four byte banks at tap 7
+with two plain 16-bit map banks, all dual-read. Wide-dual changes the input to sixteen
+dual-read byte slices at tap 6. The latter reaches the one-round floor on this sample.
+
+| Run | Charged fill bytes | Control rounds | Split | Dual | Wide-dual |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Scene | 64,896 | 3,350,855 | 2,902,427 | 2,805,068 | 2,799,640 |
+| Small oracle | 156,416 | 4,275,512 | 3,715,814 | 3,594,841 | 3,593,740 |
+| Small minimum | 184,064 | 4,275,512 | 3,715,814 | 3,594,841 | 3,593,740 |
+| Flux affine | 32,768 | 16,219,115 | 8,420,799 | 8,140,800 | 8,140,800 |
+| Flux tunnel oracle | 483,328 | 19,877,840 | 14,639,586 | 14,537,976 | 14,530,560 |
+| Flux tunnel minimum | 34,219,136 | 16,641,936 | 12,256,146 | 12,171,344 | 12,165,120 |
+| Robo-Soccer | 6,784 | 9,740,696 | 9,751,328 | 9,740,696 | 9,740,696 |
+| COPBLIT2 and LIBG2 TEXT | 0 | 0 | 0 | 0 | 0 |
+| Pooled | 35,147,392 | 74,381,466 | 55,401,914 | 54,585,566 | 54,564,296 |
+
+At equal clock the split design offers **1.343× read-service throughput** versus
+the control. Adding one serial execution round per issued word (101,522,836 words,
+including ALU-only words) reduces that sensitivity to **1.121×**. This simple schedule
+assumes the ALU can consume the final read on the next cycle. It omits pipeline overlap,
+tag lookup, setup, ROWTAB, remap reads, DST, output and DDR time. It cannot predict FPS.
+Soccer already uses one round in the control. Splitting costs it 0.11% more reads.
+
+The minimum tunnel issued 72 sampled frames and the oracle 86. Minimum charged fills
+on all 72. Oracle charged only the first. On minimum, dual saves 84,802 read rounds
+over split but must accommodate 4,277,392 incoming 64-bit beats. If even 2% of those
+beats impose one **additional** blocked round on dual relative to split, the read advantage
+disappears. This is a crossover calculation. Neither timing nor overlap was measured.
+Even split can stall on the requested line or a read/write collision. Test with burst
+gaps and conflicting reads before accepting either design. Budget tags, way selection,
+bank arbitration, byte steering, RAM packing, ALMs and timing in that comparison.
+
+`build/banks-v2/summary.csv` holds all layouts by workload and `pairs.csv` the totals.
+Two complete sweeps gave identical summaries. Sample counts, group counts and control
+conflicts reconciled with the existing profiler. All 68 gfxdiff checkpoints matched.
+An affine run through blank 158 gave byte-identical guest snapshots, logs and JSONL
+with profile alone, ordered trace or grouped trace. No RTL or guest behaviour changed.
+
+## PP bank refill schedules
+
+13 December 2026. Branch `codex/pp-tram-banks` at `bcbdaa17` plus the refill capture and
+offline simulator. Run `PATH="/usr/bin:$PATH" make bench-refills-v2`. The same nine cases,
+guest configurations and 936 starts as the [banking sweep](#pp-tram-banking) produced
+101,522,836 issued words, 54,564,296 active memory stages and 274,589 charged 128-byte fills.
+Of those fills, 177 were hints or ROWTAB, 274,244 input and 168 map. The new [trace
+format](../../spec/abi/gfx-profile-v1.md#optional-pp-refill-trace-v1) captures the live
+model's miss decisions. Each layout receives identical work. No guest timing changes.
+
+**Keep split with early restart as the simulation baseline.** Wide used 0.49% fewer
+clocks overall. A clock frequency loss of that size would consume its entire advantage.
+The next useful comparison is whether independent groups can hide a synchronous read
+stage while preserving forwarding and ordered band writes. No second PP is assumed.
+
+### Port and timing assumptions
+
+- Split uses eight byte slices and four 16-bit map banks, tap 6 for both. Each slice
+  supports one read plus one write. The independent write path accepts an aligned
+  64-bit beat without consuming a read port.
+- Dual uses four byte banks at tap 7 and two plain 16-bit map banks. Each bank has two
+  shared ports. One beat occupies both ports of every bank in the selected memory.
+- Wide uses four 16-bit banks in each memory, tap 7 input and tap 6 map. It also has two
+  shared ports, so a beat leaves one read per bank available. The second read path costs
+  extra steering. All selectors are permutations within each aligned beat.
+- [Service](../../tools/bankbench/service.odin) uses a common illustrative 100 MHz port
+  and PP clock. One 128-byte line can be outstanding. Wait 25 clocks (250 ns), then
+  write 16 aligned beats in ascending order. Each beat becomes readable the following
+  clock. Blocking waits until all 16 writes complete. Early restart waits until the
+  last byte required by the whole request is visible, including any split map entry.
+  Subsequent reads to an unfinished line check readiness again. Drain before a new
+  miss, at DRAW, DRAWD and LOAD ends, and at frame end. Setup fills are blocking.
+- Serial issue orders map before input before one execution clock per word, including
+  NOP and DST. A synchronous read returns on the next clock. Extra conflicts issue on
+  consecutive available clocks. Registered reads add one clock after the last request
+  of each active memory stage. No other group can hide this dependency here.
+
+### Clocks for the PP and its fills
+
+These are replay clocks, excluding other machine and renderer work. Totals pool all
+starts rather than weighting programs equally. The minimum tunnel has 72 active starts
+versus 86 on the oracle. Compare columns within a row.
+
+| Early restart, 25 clocks to first beat | Split | Dual | Wide |
+| --- | ---: | ---: | ---: |
+| Scene | 10,250,016 | 10,158,787 | 10,147,235 |
+| Small oracle | 13,001,904 | 12,896,911 | 12,879,841 |
+| Small minimum | 13,009,477 | 12,905,767 | 12,887,481 |
+| Flux affine | 16,571,780 | 16,292,096 | 16,291,783 |
+| Flux tunnel oracle | 48,668,363 | 48,597,432 | 48,562,265 |
+| Flux tunnel minimum | 49,428,018 | 51,517,441 | 49,355,859 |
+| Robo-Soccer | 15,008,036 | 14,998,117 | 14,997,406 |
+| COPBLIT2 and LIBG2 TEXT | 0 | 0 | 0 |
+| Pooled | **165,937,594** | 167,366,551 | 165,121,870 |
+
+Minimum tunnel accounts for 267,337 input fills. Dual saves 84,802 ideal read clocks
+over split but loses 3,830,978 clocks directly to returning beats. Split instead has
+651,526 clocks reading concurrently with writes. The pending line must still drain
+before another fill. Accounting for those drains, split saves 2,089,423 clocks against
+dual. On this trace, early restart without a free read port saves nothing for contiguous
+bursts. Wide spends only 16,625 extra clocks in port contention.
+
+| Minimum tunnel sensitivity | Split | Dual | Wide |
+| --- | ---: | ---: | ---: |
+| Blocking, 25 | 51,602,243 | 51,517,441 | 51,513,459 |
+| Early, 10 | 45,417,963 | 47,507,386 | 45,345,804 |
+| Early, 25 | 49,428,018 | 51,517,441 | 49,355,859 |
+| Early, 60 | 58,784,813 | 60,874,236 | 58,712,654 |
+| Early, 25 with gaps | 50,273,992 | 51,600,939 | 50,201,790 |
+| Early, variable with gaps | 50,898,381 | 52,225,328 | 50,826,179 |
+| Early, 25 with registered reads | 61,465,477 | 63,682,561 | 61,393,318 |
+
+Gaps insert two idle clocks between each four-beat run. Variable wait is a synthetic
+stress pattern. For zero-based fill ordinal n in each frame, wait 10 + ((17n + 3) mod 31)
+clocks and add 75 every 32nd fill. Across all traces, registering reads changes split
+from 165,937,594 to 220,372,139 clocks (+32.8%) with serial issue. Compare clocks and
+attainable frequency together before placing registers.
+
+The experiment holds the functional model's lane-order cache decisions fixed while
+issuing the recorded requests in word order. It does not recompute LRU in hardware
+order or model tag bandwidth, address generation, scratch transfers, remap and band
+ports, DDR arbitration, clock crossings, scanout or the memory controller's actual
+latency distribution. Keep the results separate from FRAME_COST, delivered FPS and
+post-fit figures. No fit or board measurement was made.
+
+The replay reconciles the issued words, barriers and fill bytes of every frame against
+the JSONL profile. On the same build, Flux affine snapshots and logs through blank 158
+were byte-identical across profile-only, ordered, grouped and refill capture. The two
+older binary trace formats still match their earlier captures.
+
+## PP groups in flight
+
+13 December 2026. `codex/pp-tram-banks` at `a7bee818` plus the offline group replay.
+Run `PATH="/usr/bin:$PATH" make bench-pp-groups-v2`. The nine cases and configurations
+from the [refill benchmark](#pp-bank-refill-schedules) produced 936 frame starts and
+34,956,442 four-pixel groups. The one-group control reproduced the split schedule's
+elapsed clocks, dependencies, drain and overlap for every frame under all three policies.
+All variants replayed 101,522,836 words, 55,401,914 read rounds and 274,589 fills.
+
+**Try two groups for a one-cycle TRAM hit and three for a registered two-cycle hit.**
+At equal clock the registered three-group schedule uses 44.44% fewer PP clocks than
+registered serial issue, or 26.21% fewer than the original one-cycle serial baseline.
+Four groups save a further 0.40% over three with registered reads. Keep one array for
+the next experiment. The replay gives no area or throughput measurement for a second.
+
+### Schedule and controls
+
+Each [schedule](../../tools/bankbench/interleave.odin) has a single TRAM launch path,
+one four-lane ALU, split input and map banks and one outstanding 128-byte DDR line
+with early restart. A bank conflict consumes extra launch rounds. The ALU can retire
+one word per clock in issue order while a different group launches a read. A word
+without a TRAM read takes one launch slot and can use the ALU that same clock.
+Each group waits for its previous word to retire before issuing again.
+
+Ordered 3 rotates three register sets but issues all words of A before starting B.
+The other multi-group schedules issue word 0 across adjacent groups, then word 1,
+and so on. TILE launches map reads first, then dependent input reads. No command
+overlaps the next. The [replay](../../spec/abi/gfx-profile-v1.md#offline-pp-group-replay)
+isolates 220,041 groups containing fills or belonging to a draw with ROWTAB reads.
+It lets earlier writes finish in the background and waits for requested beats.
+
+| Pooled PP clocks | Serial | Ordered 3 | 2 groups | 3 groups | 4 groups | 8 groups |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| One-cycle hit | 165,937,594 | 153,057,157 | 121,739,853 | 121,737,880 | 121,498,578 | 121,495,245 |
+| Two-cycle hit | 220,372,139 | 194,611,240 | 144,447,793 | 122,446,713 | 121,960,432 | 121,946,656 |
+| One-cycle hit, variable DDR and gaps | 167,440,495 | 154,560,088 | 123,256,556 | 123,254,523 | 123,010,888 | 123,011,936 |
+
+Totals weight each captured start once. The first two rows use 25 clocks to the first
+beat and 16 consecutive 64-bit beats. The third repeats the earlier synthetic jitter
+and gap pattern. With three groups, adding a read register costs 708,833 clocks instead
+of 54,434,545, hiding 98.70% of the extra latency. Against two groups with one-cycle
+reads, three with registered reads need only 0.58% more clocks. Compare fitted clocks
+and rerun with DDR latency in real time before choosing between them.
+
+| Two-cycle hit, clocks | Serial | Ordered 3 | 2 groups | 3 groups | 4 groups | Serial / 3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scene | 13,049,617 | 13,049,617 | 9,501,338 | 8,749,125 | 8,749,193 | 1.49× |
+| Small oracle | 16,595,593 | 16,595,593 | 12,085,411 | 11,165,398 | 11,165,823 | 1.49× |
+| Small minimum | 16,603,023 | 16,603,023 | 12,093,917 | 11,173,882 | 11,174,854 | 1.49× |
+| Flux affine | 24,712,547 | 8,434,066 | 12,415,216 | 8,434,066 | 8,434,066 | 2.93× |
+| Flux tunnel oracle | 63,197,158 | 63,197,158 | 41,419,056 | 34,160,596 | 34,153,618 | 1.85× |
+| Flux tunnel minimum | 61,465,477 | 61,465,477 | 44,420,868 | 38,747,371 | 38,267,353 | 1.59× |
+| Robo-Soccer | 24,748,724 | 15,266,306 | 12,511,987 | 10,016,275 | 10,015,525 | 2.47× |
+| COPBLIT2 and LIBG2 TEXT | 0 | 0 | 0 | 0 | 0 | No PP work |
+
+Affine's single-word program gets the full gain from ordered issue. The seven-word
+minimum tunnel gains nothing from ordered issue. With three interleaved groups it
+still spends 7,060,180 clocks waiting for needed beats and 1,598,751 draining fills,
+22.3% of its time. Compare a second outstanding line here before adding more groups.
+Changing batch size shifts fill alignment and partial batches, so a larger batch
+can occasionally take more clocks.
+
+### What to budget
+
+One extra full copy of [lane state](../../spec/graphics/pixel-processor-v1.md#lane-state)
+uses 4 × (8 × 32 + 1 + 2 × 52) = 1,444 bits for registers, predicates and affine
+numerators. Adding four active bits, a packed OUT and four enables gives 1,484 bits
+per extra group, or 2,968 extra bits for three groups over serial. This illustrative
+count excludes coordinates, reply tags, operand and result queues, steering and
+ports. Affine state could be derived from shared row seeds. These bits do not predict
+ALMs, RAM blocks or fitted frequency.
+
+This is a fixed-trace scheduling estimate. It assumes the controller can isolate misses
+in advance, holds replacement decisions fixed despite reordered hits and gives no
+overlap credit across miss groups. Tag lookup, forwarding paths, band and REMAP ports,
+address setup, SDRAM contention and other renderer work remain unpriced. Test actual
+backpressure and same-word forwarding before relying on the gain. No RTL, guest
+timing, ABI, snapshot or replay format changed. These ratios apply to PP service only.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

@@ -22,7 +22,7 @@ main :: proc() {
 			fmt.eprintln("       [--sequencer-state] [PROGRAM.c32u | --native PROGRAM.c32n | --restore FILE]")
 			fmt.eprintln("       [--rom FILE] [--save FILE] [--disk FILE] [--disk-out FILE | --disk-volatile] [--frame FILE]")
 			fmt.eprintln("      ", machine.CONFIG_USAGE)
-			fmt.eprintln("       [--gfx-profile FILE [--tram-trace FILE]]  (Graphics V2)")
+			fmt.eprintln("       [--gfx-profile FILE [--tram-trace FILE | --bank-trace FILE | --refill-trace FILE]]")
 			fmt.eprintln("       [--tram-ways 1|2]  (fresh Graphics V2 machine)")
 			fmt.eprintln("       [--gfx-timeline FILE] [--gfx-timeline-event N --gfx-timeline-detail FILE]  (Graphics V2)")
 			fmt.eprintln("       [--wav FILE] [--text FILE] [--profile FILE] [--hotspots FILE] [--symbols KERNEL.o]")
@@ -53,7 +53,7 @@ run_program :: proc(options: Options) -> bool {
 	if !load_run(&system, options) || !start_profiles(&system, options) {
 		return false
 	}
-	trace, started := machine.tram_trace_start(&system, options.tram_trace)
+	trace, started := machine.tram_trace_start(&system, options.tram_trace, options.trace_kind)
 	if !started {
 		return false
 	}

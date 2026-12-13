@@ -8,6 +8,10 @@ set -eu
 out=build/pp-v2
 if [ "${1:-}" = "--tram" ]; then
     out=build/tram-v2
+elif [ "${1:-}" = "--banks" ]; then
+    out=build/banks-v2
+elif [ "${1:-}" = "--refills" ]; then
+    out=build/refills-v2
 fi
 mkdir -p "$out"
 scratch=$(mktemp -d)
@@ -25,6 +29,10 @@ profile_run() {
     shift
     if [ "$out" = build/tram-v2 ]; then
         set -- "$@" --tram-trace "$out/$case_name.tram"
+    elif [ "$out" = build/banks-v2 ]; then
+        set -- "$@" --bank-trace "$out/$case_name.bnk"
+    elif [ "$out" = build/refills-v2 ]; then
+        set -- "$@" --refill-trace "$out/$case_name.rfl"
     fi
     "$@" --tram-ways "${TRAM_WAYS:-2}" --gfx-profile "$out/$case_name.jsonl"
 }
