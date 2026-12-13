@@ -36,7 +36,7 @@ const busBlocks=[
  'Keep fetch and execute ordering. Audit inferred RAM and read-during-write semantics.'],
  ['cpu',461,86,'CPU datapath','A[31:0] · D[31:0]','b','read dma io',
  'A two-stage microengine drives the 32-bit ALU, stacks, dispatch and instruction prefetch. Control and dispatch stores stay local.',
- 'A committed DMA write invalidates conflicting prefetch. Stress back-to-back redirects and check both guest refresh age and the physical gap for each SDRAM chip.'],
+ 'A committed DMA write invalidates conflicting prefetch. Repeated redirects starved guest refresh in a CPU experiment. Observation only. No guard selected.'],
  ['dma',145,202,'DMA sequencer','Compact build · ch 0','b','dma',
  'Full v12 has four channels. This compact build uses one list to control area. COPY fetches four descriptor words and advances 19-bit progress on completed writes.',
  'One held word and one address adder suffice for the transfer. Preserve STOP, errors and list ownership.'],
