@@ -20,6 +20,7 @@
 #define CORE_MAP 2u
 #define CORE_WRAP 1u
 #define CORE_READ_ONLY 2u
+#define CORE_MANAGED 4u /* input or map view of a VRAM allocation */
 #define CORE_PAGE 4u
 #define CORE_RASTER_BACK 1u
 #define CORE_SCENE_BACK 2u

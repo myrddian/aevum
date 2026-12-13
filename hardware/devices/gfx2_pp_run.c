@@ -17,7 +17,7 @@
 #define ROWTAB_WORD_BYTES 4
 
 /* Row y of the table holds k words at BASE + y x STRIDE. ROWTAB kept 4 x k within the row's
- * bytes, and the surface check kept the extent inside input TRAM; a word that failed either
+ * bytes, and the surface check kept the extent inside its backing space; a word that failed either
  * guard would leave its uniform alone. A word may sit at any byte address (ruling D11). */
 static void row_override(const Gfx2Cp *cp, uint32_t y, uint32_t *uniform)
 {
@@ -34,10 +34,15 @@ static void row_override(const Gfx2Cp *cp, uint32_t y, uint32_t *uniform)
     for (uint32_t j = 0; j < cp->rowtab.count; j++) {
         uint64_t end = row + ROWTAB_WORD_BYTES * (uint64_t)(j + 1);
         uint32_t target = cp->rowtab.first + j;
-        if (end <= extent && end <= space && target < GFX2_UNIFORMS) {
+        if (end > extent || target >= GFX2_UNIFORMS) {
+            continue;
+        }
+        if (table.managed) {
+            uniform[target] = le_read(gfx2_cache_read(cp, table.space, (uint32_t)end - 4, 4));
+        } else if (end <= space) {
             if (cp->profile != NULL) {
                 gfx2_profile_read(cp->profile, GFX2_SPACE_INPUT, (uint32_t)end - ROWTAB_WORD_BYTES,
-                                  ROWTAB_WORD_BYTES);
+                                  ROWTAB_WORD_BYTES, 0);
             }
             uniform[target] = le_read(input + end - ROWTAB_WORD_BYTES);
         }

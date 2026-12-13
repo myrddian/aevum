@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "graphics_layout.h"
+#include "gfx2_internal.h"
 
 #define TRAM_INPUT_MIN UINT32_C(0x10000)
 #define TRAM_MAP_MIN UINT32_C(0x4000)
@@ -65,6 +65,7 @@ uint32_t cons32_devices_configure(uint8_t *state, uint32_t capacity, uint32_t gr
         reg_write(state, TRAM_MAP_BYTES, tram_map);
         reg_write(state, TRAM_OUTPUT_BYTES, tram_output);
         reg_write(state, VRAM_BYTES, vram);
+        gfx2_word_write(state, GFX2_CACHE_TWO_WAY, 1);
     }
     return bytes;
 }

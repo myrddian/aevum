@@ -4284,6 +4284,125 @@ already needs 147,456 extra service rounds on average. Those rounds are a
 port sensitivity metric, outside FRAME_COST. Test map bandwidth alongside
 any wider issue experiment. The hardware timing model is unchanged.
 
+## Live managed TRAM against the oracle
+
+13 December 2026. Local branch `codex/graphics-v2-tram` from `2f46d22f`.
+I captured the explicit baseline on that revision after correcting the Stage 7
+scene checkpoint count to 18. The live runs use the same 16 MHz, 60 Hz C17
+machine, 16 MiB VRAM and 32 KiB per output band. Input/map capacity is
+64/16 KiB on minimum and 512/64 KiB on oracle. Both use direct-mapped
+128-byte lines. Run `PATH="/usr/bin:$PATH" make TRAM_WAYS=1 bench-pp-v2 bench-tram-v2`.
+The [earlier replay](#minimum-versus-oracle-with-128-byte-cache-lines) projected
+cost from a fixed trace. The [live implementation](../adr/0041-managed-tram.md)
+changes FRAME_COST during execution. Measurements stay outside the test gate.
+
+### Same small scene as the earlier replay
+
+Sum all 31 effect walks from boot including setup and intermediate passes.
+Both machines matched all 25 V1 image checkpoints. The separate Stage 7
+scene matched another 18. Numbers are simulated edges, lower is faster.
+
+| Machine | Explicit baseline | Earlier demand-only replay | Live managed | Change vs explicit | Live fill bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Oracle | 6,018,520 | 5,034,316 | 5,034,488 | −16.35% | 156,416 |
+| Minimum | 11,132,737 | 5,048,884 | 5,049,625 | −54.64% | 233,856 |
+
+The minimum result is **0.015% above the earlier direct-cache projection**.
+The **live gap is 0.301%**, close to the projected 0.29%. Minimum uses
+86.1% less input and map capacity but moves **49.5% more fill bytes**.
+Checkpoint 21 has the largest relative gap, 207,689 versus 206,133 edges
+(+0.755%). There are no changes to PP issue width or overlap credit.
+
+The demand-only projection reproduces exactly from the fresh trace. Oracle
+executes 100 hint decodes and fills 1,222 lines, three more than projected.
+Minimum executes 717 hint decodes and fills 1,827 lines, one more than
+projected. That explains the entire 172 and 741 extra edges respectively.
+A setup hint fills at most one empty slot. Band hints are dropped.
+
+| Checkpoint 13 | Explicit edges | Live edges | Explicit bytes | Live fill bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Oracle | 369,151 | 236,871 | 67,072 | 66,176 |
+| Minimum | 2,512,051 | 238,499 | 1,059,840 | 74,496 |
+
+Minimum now spends 224,461 common edges, 70 hint decodes and 582 × 24
+fill edges. This is a 10.53× device speedup for that checkpoint. The
+compatibility planner still builds and budgets the hints. LIBG2 users
+can bind managed assets without submitting any LOAD.
+
+### Working sets beyond cache capacity
+
+Flux Tunnel uses LIBG2 to bind a 483,328-byte texture and two-field asset
+directly. The old guest rejected minimum at open. The new guest runs at
+both sizes. Compare the first 60 rendered frames in 180 refreshes, including
+cold fills and excluding setup-only lists. Replay alternatives use the same
+minimum addresses in the same order. Each fill costs 8 + line bytes / 8.
+
+| Machine and policy | Fills | Fill bytes | Mean simulated edges per draw frame |
+| --- | ---: | ---: | ---: |
+| Oracle 128 B direct, live | 3,776 | 483,328 | 234,783.4 |
+| Minimum 128 B direct, live | 387,712 | 49,627,136 | 388,357.8 |
+| Minimum 128 B two-way, replay | 222,877 | 28,528,256 | 322,423.8 |
+| Minimum 256 B direct, replay | 354,046 | 90,635,776 | 469,303.7 |
+| Minimum 256 B two-way, replay | 111,326 | 28,499,456 | 307,490.3 |
+
+Here minimum costs **65.41% more** than oracle. Two ways at 128 B reduce
+traffic by 42.5% on the same trace. Doubling line size alone makes this
+case worse. Test associativity and burst service before sizing another PP.
+The model gives hits zero latency, grants scratch and managed views independent
+capacity and omits DDR arbitration with CPU, uploads and scanout. These
+projections give no board timing or ALM guarantee.
+
+COPBLIT2 and LIBG2 TEXT each retain their explicit totals of 21,276,146
+and 412,018 edges on this baseline. Neither issues managed samples. The V1 stepped probes match the
+existing main results, batch `1500 5625 4630 1708 3439` and raster copy
+`1501 3775 3199 3660 3272`. These supersede the original handover figures.
+The minimum Tunnel snapshot after 150 refreshes and another 30 after restore
+matched the uninterrupted 180-refresh image byte for byte, including warm tags.
+
+## Two-way managed TRAM
+
+13 December 2026. Local changes on `codex/graphics-v2-tram` from `2f46d22f`.
+Same 16 MHz C17 model, 60 Hz display, 16 MiB VRAM and 32 KiB output bands
+as the [direct baseline](#live-managed-tram-against-the-oracle). Both live
+policies use 128-byte lines, 24 simulated edges per charged fill, free hits
+and the same advisory setup hints. Minimum has 64/16 KiB input/map, oracle
+512/64 KiB. The simulator now defaults to two-way LRU. Reproduce with
+`PATH="/usr/bin:$PATH" make bench-pp-v2 bench-tram-v2` and add `TRAM_WAYS=1`
+for direct mapping. Both write their results to the same directories.
+
+| Workload and machine | Direct fill bytes | Two-way fill bytes | Direct edges | Two-way edges |
+| --- | ---: | ---: | ---: | ---: |
+| Small scene minimum, 31 walks | 233,856 | 184,064 | 5,049,625 | 5,040,289 |
+| Small scene oracle, 31 walks | 156,416 | 156,416 | 5,034,488 | 5,034,488 |
+| Small scene minimum, checkpoint 13 alone | 74,496 | 70,656 | 238,499 | 237,779 |
+| Flux Tunnel minimum, first 60 drawn frames, mean edges | 49,627,136 | 28,528,256 | 388,357.8 | 322,423.8 |
+| Flux Tunnel oracle, same window and mean | 483,328 | 483,328 | 234,783.4 | 234,783.4 |
+
+Fill bytes are totals. Small scene includes setup. All 25 small checkpoints
+at each size and 18 full scene checkpoints matched V1. Minimum is **0.115%**
+above oracle overall, down from 0.301%. The worst checkpoint is 21 at
++0.499%. Live two-way matches the 1,438 fills of demand-only replay. Its
+717 hint decodes account for all 717 edges above the projected 5,039,572.
+
+Flux Tunnel is a LIBG2 managed workload with no hints. Compare the first
+60 frames containing DRAWs, including cold fills. The live minimum matches
+the replay's 222,877 fills and 322,423.8 mean edges exactly. Two ways cut
+traffic by **42.5%** and cost by **17.0%**. Minimum still costs **37.33%**
+more than oracle. Over 180 refreshes from boot the minimum published count
+rose from 60 to 72. At publication 60 (refresh 180 direct, 165 two-way),
+the monitor RGB exports matched byte for byte. Both policies resumed at
+refresh 150 and reached the identical snapshot as their uninterrupted run
+at 180. COPBLIT2, TEXT, affine, the full scene and Robo-Soccer had unchanged
+totals between policies at oracle size.
+
+The [logical tag budget](graphics-v2-rtl-map.md#tram-cache-prototype-for-one-pp)
+rises by 120 bytes on minimum and 864 bytes on oracle. Data capacity stays
+fixed. Snapshot words encode recency by position. A physical cache can keep
+one replacement bit per pair. Measure tag comparison, RAM packing, access
+ports and selection delay in synthesis before choosing a board policy. This
+experiment omits DDR arbitration, hit latency and contention with scratch.
+It establishes neither ALM use nor achievable clock frequency.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

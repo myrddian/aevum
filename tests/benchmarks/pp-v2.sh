@@ -26,7 +26,7 @@ profile_run() {
     if [ "$out" = build/tram-v2 ]; then
         set -- "$@" --tram-trace "$out/$case_name.tram"
     fi
-    "$@" --gfx-profile "$out/$case_name.jsonl"
+    "$@" --tram-ways "${TRAM_WAYS:-2}" --gfx-profile "$out/$case_name.jsonl"
 }
 
 identity() {
@@ -45,7 +45,7 @@ capture() {
 
 boot build/system.img /BIN/TST/GFXID
 build/cons32-disk "$scratch/session.img" put build/gfxid/scene /BIN/TST/GFXID
-identity scene 17
+identity scene 18
 boot build/system.img /BIN/TST/GFXID
 build/cons32-disk "$scratch/session.img" put build/gfxid/scene_small /BIN/TST/GFXID
 identity small 25
@@ -61,6 +61,8 @@ capture text "$scratch/session.img" 200
 capture affine build/flux-v2.img 180
 capture tunnel build/flux-tunnel.img 180
 capture soccer build/bench-soccer-v2.img 480
+profile_run tunnel-min build/cons32-monitor --native build/kernel.c32n --graphics v2 \
+    --disk build/flux-tunnel.img --disk-volatile --vblanks 180 >"$out/tunnel-min.log"
 if [ "$out" = build/pp-v2 ]; then
     python3 -B tests/benchmarks/pp-v2.py "$out"
 fi

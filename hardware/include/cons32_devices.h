@@ -107,6 +107,10 @@ uint32_t cons32_devices_configure(uint8_t *state, uint32_t capacity, uint32_t gr
                                   uint32_t tram_output, uint32_t vram);
 /* Writes the five configuration words, selection first, and returns 1, or returns 0. */
 uint32_t cons32_devices_config(const uint8_t *state, uint32_t *words);
+
+/* Simulator only. Select one or two ways on a fresh V2 machine. V1 reports zero. */
+uint32_t cons32_gfx_cache_ways(const uint8_t *state);
+uint32_t cons32_gfx_set_cache_ways(uint8_t *state, uint32_t ways);
 /* Device state is a canonical byte array of CONS32_DEVICE_BYTES bytes. */
 /* Zero-initialize storage at cold creation. Reset preserves the disk and sample RAM. */
 /* ram_bytes is the size RAM_SIZE reports, a valid RAM size of cons32.h. */

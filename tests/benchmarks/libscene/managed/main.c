@@ -15,38 +15,21 @@ static SceneId scene;
 static bool prepared;
 static CoreList list;
 
-/* Stage the same packed atlas and two tilemaps as the raw guest. */
+/* Views retain their VRAM backing. Exercise demand without setup hints. */
 static int32_t load(SceneConfig *cfg)
 {
-    CoreResource staging, tiles, maps;
-    CoreSurface bytes = {0, 32, 8, 32, 8, CORE_VRAM, 0, 0};
-    CoreSurface atlas = {0, 64, 8, 32, 4, CORE_INPUT, 0, 0};
-    CoreSurface map = {0, 64, 32, 64, 8, CORE_MAP, 0, 0};
+    CoreResource art_store;
+    CoreSurface atlas = {0, 64, 8, 32, 4, CORE_INPUT, CORE_MANAGED, 0};
+    CoreSurface map = {0, 64, 32, 64, 8, CORE_MAP, CORE_MANAGED, 0};
     uint32_t done;
-    CoreView src;
-    CoreFrame frame;
-    CoreFence fence;
-    OK(core_alloc(ctx, CORE_VRAM, sizeof(art), 0, &staging));
-    OK(core_alloc(ctx, CORE_INPUT, sizeof(art.tiles), 0, &tiles));
-    OK(core_alloc(ctx, CORE_MAP, sizeof(art.maps), 0, &maps));
-    OK(core_upload(ctx, staging, 0, (const uint8_t *)&art, sizeof(art), &done));
+    OK(core_alloc(ctx, CORE_VRAM, sizeof(art), 0, &art_store));
+    OK(core_upload(ctx, art_store, 0, (const uint8_t *)&art, sizeof(art), &done));
     REQUIRE(done == sizeof(art));
-    OK(core_view(ctx, tiles, &atlas, &cfg->tiles));
-    OK(core_view(ctx, staging, &bytes, &src));
-    OK(core_begin(ctx, &frame));
-    OK(core_load(&frame, cfg->tiles, src));
+    OK(core_view(ctx, art_store, &atlas, &cfg->tiles));
     for (uint32_t i = 0; i < 2; i++) {
-        map.offset = i * sizeof(art.maps[0]);
-        bytes = map;
-        bytes.space = CORE_VRAM;
-        bytes.offset += sizeof(art.tiles);
-        OK(core_view(ctx, maps, &map, &cfg->layers[i].cells));
-        OK(core_view(ctx, staging, &bytes, &src));
-        OK(core_load(&frame, cfg->layers[i].cells, src));
+        map.offset = sizeof(art.tiles) + i * sizeof(art.maps[0]);
+        OK(core_view(ctx, art_store, &map, &cfg->layers[i].cells));
     }
-    OK(core_submit(&frame, &fence));
-    OK(core_wait(ctx, fence, CORE_PUBLISHED, 1000));
-    OK(core_release(ctx, staging));
     return 0;
 }
 
@@ -104,7 +87,7 @@ int32_t bench_wait(uint32_t fence, bool publish)
     if (!publish) {
         CoreStatus status;
         OK(core_status(ctx, &status));
-        REQUIRE(status.cost == *CONS32_GFX2_FRAME_COST);
+        REQUIRE(status.cost == *CONS32_GFX2_COMMIT_COST);
     }
     return 0;
 }

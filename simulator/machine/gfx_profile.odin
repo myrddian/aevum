@@ -32,6 +32,7 @@ Gfx_Profile :: struct {
 	captured, kept, frame, commit, blank, cost, unique, commands: u32,
 	start_edge: u64,
 	config: Machine_Config,
+	tram_ways: u32,
 	total: Gfx_Profile_Total,
 	one, two: Gfx_Schedule,
 	bands: []Gfx_Band,
@@ -125,6 +126,7 @@ gfx_profile_read :: proc(m: ^Machine, back: u32) -> (p: Gfx_Profile, ok: bool) {
 	defer delete(raw)
 	cpu.cons32_gfx_profile_read(m.gfx_profile, back, &h, cast([^]u32)raw_data(raw), n)
 	p.config = m.config
+	p.tram_ways = cpu.cons32_gfx_cache_ways(&m.devices[0])
 	p.captured, p.kept, p.frame, p.commit = h[0], h[1], h[2], h[3]
 	p.blank, p.cost, p.unique, p.commands = h[4], h[5], h[6], h[7]
 	p.start_edge = (u64(p.blank) * 16_000_000 + u64(h[8])) / 60

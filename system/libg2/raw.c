@@ -105,6 +105,38 @@ Cons32DeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words)
     return g2_driver_slot(slot, words);
 }
 
+/* Bind a checked view. A LOAD can warm the cache but never supplies its address. */
+Cons32DeviceStatus g2_raw_managed(uint32_t slot, uint32_t asset, uint32_t offset, uint32_t width,
+                                  uint32_t height, uint32_t stride, uint32_t flags)
+{
+    Cons32DeviceStatus status = raw_access();
+    Cons32G2Asset info;
+    uint32_t kind = flags & ~CONS32_G2_WRAP;
+    if (status != CONS32_DEVICE_OK) {
+        return status;
+    }
+    if (slot == 0 || slot > G2_RAW_NAMING_SLOTS || width == 0 || width > 4096u || height == 0 ||
+        height > 4096u ||
+        (kind != CONS32_G2_INPUT4 && kind != CONS32_G2_INPUT8 && kind != CONS32_G2_MAP8) ||
+        !g2_asset_resolve(asset, &info)) {
+        return CONS32_DEVICE_INVALID;
+    }
+    uint32_t row = kind == CONS32_G2_INPUT4 ? (width + 1u) / 2u : width;
+    if (stride < row || offset > info.bytes || row > info.bytes - offset ||
+        height - 1u > (info.bytes - offset - row) / stride) {
+        return CONS32_DEVICE_INVALID;
+    }
+    if (info.lost) {
+        return CONS32_DEVICE_LOST;
+    }
+    uint32_t words[16] = {0};
+    words[0] = info.vram + offset;
+    words[1] = height << 16 | width;
+    words[2] = stride;
+    words[3] = 0x80000000u | CONS32_G2_MANAGED | flags;
+    return g2_driver_slot(slot, words);
+}
+
 /* Only the free slots: partial surface writes would bypass upload lock tracking.
  * Check the whole batch before the first write, then guard short groups as in raw_words. */
 Cons32DeviceStatus g2_raw_patch(const Cons32G2Patch *patches, uint32_t count)

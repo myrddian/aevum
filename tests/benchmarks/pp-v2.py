@@ -47,7 +47,7 @@ def ratio(n, d, scale=1):
 
 
 def source_bytes(events):
-    """Union of VRAM LOAD source intervals, including duplicates across bands only once."""
+    """Union of VRAM LOAD and hint source intervals, including duplicates across bands only once."""
     intervals = []
     for event in events:
         w = event["work"]
@@ -66,11 +66,13 @@ def summary(label, p):
     t = p["total"]
     samples = t["input"] + t["map_bytes"] + t["rowtab"]
     two = p["two"]
+    fills = sum(e["work"]["vram"] for e in p["events"]
+                if e["op"] in ("DRAW", "DRAWD", "LOAD")) - t["load"]
     return (
         label, p["frame"], p["cost"], len(p["bands"] or []), t["draws"] - t["empty"],
         t["cycles"], t["idle"], ratio(t["cycles"], 4 * p["cost"], 100),
         ratio(t["pixels"], 4 * t["groups"], 100), ratio(t["fetch"], t["issued"], 100),
-        ratio(t["alu"], t["issued"], 100), t["load"], source_bytes(p["events"]),
+        ratio(t["alu"], t["issued"], 100), t["load"], fills, source_bytes(p["events"]),
         samples, ratio(samples, p["unique"]),
         ratio(samples, t["load"]), t["vram"], t["lines64"], t["input_extra"], t["map_extra"],
         p["one"]["edges"], two["edges"], two["hazard"], two["capacity"], two["drain"], two["parallel"],
@@ -81,7 +83,7 @@ def compare_workers(root):
     count = commands = 0
     best = (0, "", 0, 0, 0)
     soccer = [0, 0]
-    for name in ("scene", "small", "minimum", "copblit", "text", "affine", "tunnel", "soccer"):
+    for name in ("scene", "small", "minimum", "copblit", "text", "affine", "tunnel", "tunnel-min", "soccer"):
         trace = frames(root, name)
         if trace[-1]["captured"] != len(trace):
             print(f"{name} retained {len(trace)} of {trace[-1]['captured']} frame starts")
@@ -102,14 +104,30 @@ def compare_workers(root):
               f"({1 - soccer[1] / soccer[0]:.3%} reduction).")
 
 
+def compare_tunnel(root):
+    scenes = [[p for p in frames(root, name) if p["total"]["draws"]]
+              for name in ("tunnel", "tunnel-min")]
+    count = min(60, *map(len, scenes))
+    if not count:
+        print("Tunnel comparison unavailable, no matching draws")
+        return
+    oracle, minimum = [sum(p["cost"] for p in scene[:count]) / count for scene in scenes]
+    print(f"Tunnel first {count} drawn frames, mean edges minimum {minimum:.1f}, "
+          f"oracle {oracle:.1f} ({minimum / oracle - 1:+.2%}).")
+
+
 def main(root):
-    header = ("case frame C bands draws busy idle busy% lanes% fetch% alu% LOAD sources samples per_distinct "
+    ways = frames(root, "minimum")[0].get("tram_ways", 1)
+    print(f"Live managed TRAM, 128 B lines, {ways}-way. One and two below refer to DRAW workers.")
+    header = ("case frame C bands draws busy idle busy% lanes% fetch% alu% LOAD fill_B requested_sources "
+              "samples per_distinct "
               "per_LOAD VRAM lines64 extra_input extra_map one two hazard capacity drain parallel")
     rows = [header.split()] + [list(map(str, summary(label, p))) for label, p in examples(root)]
     widths = [max(map(len, column)) for column in zip(*rows)]
     for row in rows:
         print(" ".join(cell.rjust(width) for cell, width in zip(row, widths)))
     compare_workers(root)
+    compare_tunnel(root)
     print(f"Per-frame, band and command reports in {root}/*.jsonl. One and two are host estimates.")
 
 

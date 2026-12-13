@@ -52,8 +52,8 @@ VRAM is divided into pages of `UPLOAD_PAGE_BYTES`. Lock tests work on whole page
 The *reference mask* of a set is the set of pages touched by any of these in its descriptor bank:
 
 - each page of a valid display pair in the frame descriptor, slot 0;
-- the byte extent of each valid surface descriptor in slots 1 to 31 whose space is VRAM and that
-  has no display role. A surface with a role lies inside a page of its pair, which is already in
+- the byte extent of each valid roleless surface in slots 1 to 31 with VRAM space or
+  with MANAGED set. A surface with a role lies inside a page of its pair, which is already in
   the mask, and its BASE is a page offset rather than a VRAM address.
 
 The [command-list ISA](../graphics/command-list-v1.md#descriptors) defines both layouts and the
@@ -198,7 +198,7 @@ Reset clears the registers, empties the FIFO and sets the state to IDLE.
 | Ruling | Decision |
 | --- | --- |
 | U1 | The drain rate is one word every 2 edges. The architectural FIFO holds 16 words. Both are provisional |
-| U2 | Locks are tested on 64 KiB pages, and a set's references are taken from its descriptor bank alone: the frame descriptor and the VRAM surfaces in slots 1 to 31. The test is conservative and takes one edge |
+| U2 | Locks are tested on 64 KiB pages, and a set's references are taken from its descriptor bank alone: the frame descriptor and the VRAM and managed surfaces in slots 1 to 31. The test is conservative and takes one edge |
 | U3 | An upload is a linear byte range with word pushes. Lengths are multiples of 4, and the window ignores its address bits. There is no rectangle form: software uploads packed rows and places them with a `COPY` |
 | U4 | An unfinished upload defers dispatch until the conflict clears or left to software |
 | U5 | OPEN reports a result and always returns READY. Upload completion is polled and raises no interrupt |

@@ -28,7 +28,7 @@ back into the machine. They have no MMIO address, interrupt, snapshot field or r
   Start again to clear history. `{"action":"stop"}` releases it. Reset and restore clear history.
 - `PATH="/usr/bin:$PATH" make bench-pp-v2` runs the measurement suite. The table and
   `build/pp-v2/*.jsonl` use the same records. The table's draws exclude clipped or disabled draws.
-  A dash means no denominator. `sources` counts the union of VRAM LOAD source byte intervals
+  A dash means no denominator. `requested_sources` counts the union of VRAM LOAD source byte intervals
   in the frame, even if the same addresses hold different data later.
 
 ## Capture storage
@@ -48,7 +48,12 @@ The header in order is `captured, kept, frame, commit, blank, cost, unique, comm
 `frame` is FRAME_STARTED, `commit` is FRAME_COMMIT at start, `blank` is the starting VIDEO_FRAME
 and `cost` is FRAME_COST. The refresh accumulator `phase` disambiguates starts in the same
 interval. JSON reports `start_edge = (blank × 16,000,000 + phase) / 60` up to blank-counter wrap.
-JSON adds `config` with device selection and memory sizes in bytes.
+JSON adds `config` with device selection and memory sizes in bytes, and
+`tram_ways` with the live managed cache associativity. The monitor and
+gfxdiff accept `--tram-ways 1|2` on a fresh V2 machine. The default is two.
+Restore uses the saved choice. The PP and TRAM benchmarks accept
+`TRAM_WAYS=1` for the direct-mapped baseline. The replay sweeps both
+policies independently of the live selection.
 
 The raw record is the JSON event's `work` in the following order. All counters are unsigned.
 An event also carries the opcode name, residual cycles and two host issue estimates.
@@ -66,6 +71,14 @@ An event also carries the opcode name, residual cycles and two host issue estima
 | 32–35 | base, stride, width, rows | Resolved VRAM byte geometry of LOAD source or ENDB destination |
 
 ## Accounting
+
+For managed samples, `unique` counts distinct cache byte positions modulo
+each configured capacity. The command's `vram` includes charged fill bytes.
+The PP benchmark's `fill_B` is the sum of DRAW, DRAWD and LOAD VRAM bytes
+less explicit `load`. A hint records its requested source geometry even
+when dropped. Each charged line adds two to `lines64` and eight setup
+edges to the triggering command. The rate term remains at frame level.
+The active timeline groups all fill charges into its two memory spans.
 
 - The event stream follows executed list order including repeated indices, excluding skipped
   instructions. `total.edges` sums command charges. The [cost model](../graphics/command-list-v1.md#frame-cost)
@@ -136,6 +149,8 @@ for both pitches and width. Rows advance from the clipped first byte.
 | 6 | VRAM destination of transfer or band store | Pitch, width, rows |
 | 7 | Upload word actually drained to VRAM | None |
 | 8 | Zero | None. MOVE or STORE requires explicit scratch semantics |
+| 9, 10, 11 | Managed input byte, map pair or row word at VRAM address | None |
+| 12, 13 | LOAD hint for input or map | Same six fields as 4, 5. Ignore destination for residency |
 
 Only successful samples appear. The order is the C walk's lane order. Upload writes
 can precede the first frame. A line conservatively invalidates its destination surface,
@@ -165,9 +180,11 @@ Standalone decoder and cache checks run with `odin test tools/trambench`.
 - The control ignores every hint (0). The two-way trials eagerly prefetch each
   aligned line covered by LOAD (1) or accept only those outside a band loop (2).
   A prefetch hit refreshes LRU. There is no pinning or guaranteed residency.
-  The simulator continues to execute the original LOADs in all captures.
+  Managed samples already have VRAM addresses. Hints never install mappings.
+  Live execution warms at most one empty setup line per hint.
 - `comparison.csv` reports the original frame cost and `other`, computed by
-  subtracting LOAD command edges and replacing `ceil(vram/8)` with
+  removing the live fill charges (24 edges per charged line), subtracting
+  explicit LOAD charges and hint decodes, and replacing `ceil(vram/8)` with
   `ceil((vram − load)/8)`. For a line size L, `cacheN` adds
   `(misses + prefetched) × (N + L/8)` to `other`. N is 0, 8 or 32 guest edges.
   `explicitN` prices the original LOADs at that same rate per aligned source line

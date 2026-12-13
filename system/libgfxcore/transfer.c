@@ -34,7 +34,7 @@ Cons32DeviceStatus gc_record_transfer(uint32_t op, CoreView dst, CoreView src, G
         return CONS32_DEVICE_NO_SPACE;
     }
     t->words[0] = src ? gc_surface(src, 0) : 0;
-    t->words[1] = gc_surface(dst, 1);
+    t->words[1] = gc_surface(dst, op != 0x30u);
     if (!t->words[1] || (src && !t->words[0])) {
         gc_rollback(&mark);
         return CONS32_DEVICE_NO_SPACE;

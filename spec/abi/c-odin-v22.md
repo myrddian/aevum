@@ -70,6 +70,24 @@ called on such a pair.
 **The default.** Until the cut-over, hosts create V1 machines unless asked for V2. The option that
 asks belongs to each host tool (*ruling A3*).
 
+## Managed TRAM extension
+
+The V2 payload reuses [retired bytes](../snapshots/format-v19.md#part-1-the-devices-outside-graphics)
+for cache tags. The array size, five configuration fields and host offsets stay
+unchanged. Two additive host functions control simulator policy. Both return
+`uint32_t`. `cons32_gfx_cache_ways(const uint8_t *state)` returns zero for V1
+and one or two for V2. `cons32_gfx_set_cache_ways(uint8_t *state, uint32_t ways)`
+selects one or two ways on a fresh V2 machine before submitting any list.
+It clears tags and returns one on success, zero on rejection. New V2 machines
+default to two. Reset retains this choice. Snapshot restore takes it from
+V2 word 72.
+
+Working and pending timelines give validation cost. For the active set the
+timeline adds the stored fill count times eight to MEM_LATENCY and 128 bytes
+per fill to MEM_TRANSFER. Its total agrees with FRAME_COST after execution.
+Managed LOAD has one DECODE span. The [profile](gfx-profile-v1.md) attributes
+fills to the individual commands that incurred them.
+
 ## Canonical device state
 
 Device state stays one canonical byte array that the caller owns.
@@ -222,9 +240,9 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
 
 - **`cons32_gfx_timeline`** reads a command set's frame cost C as a timeline: one event per
   decoded command, between a `FRAME_BASE` span and two memory spans, placed at edge offsets from
-  the frame's start edge (*rulings A8 to A10*). It is a pure function of the set and the
-  machine's configuration words, computed on each call by re-walking the set with no memory
-  attached, as the COMMIT pre-pass does. The timeline describes work charged from
+  the frame's start edge (*rulings A8 to A10*). It re-walks the set with the
+  machine's configuration words and no memory attached. For the active set it
+  also reads the saved charged fill count. The timeline describes work charged from
   dispatch. The [frame model](../devices/mmio-v14.md#frame-model) can defer the atomic
   memory effects until a display page is free.
 
@@ -264,9 +282,9 @@ uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t
   | 7 | Detail span count: what `cons32_gfx_timeline_detail` returns for the event |
 
   Event 0 is `FRAME_BASE`, 64 edges at offset 0. The command events follow in decode order, each
-  lasting the `c` it charged and starting where the previous one ended. `MEM_LATENCY` (4,096
-  edges) and `MEM_TRANSFER` (`ceil(bytes / R_MIN)` edges) close the list, and the last ends at
-  C exactly. A loop body replayed n times gives n events with one list index, a band body gives
+  lasting the `c` it charged and starting where the previous one ended. `MEM_LATENCY`
+  (4,096 edges plus eight per charged fill) and `MEM_TRANSFER` (`ceil(bytes / R_MIN)` edges)
+  close the list at the reported cost. A loop body replayed n times gives n events with one list index, a band body gives
   its events once per band, `BANDS` is one event lasting its band count and `ENDB` is one event
   per band, the band store. `SKIPZ` is one event of 2 edges; when it skips, the skipped command
   follows as a `SKIPPED` event with its own index and header, no duration and no bytes. For the
@@ -360,7 +378,7 @@ The existing entry points, version check, device state and snapshot format stay 
 | A5 | The C model exposes refresh counts as host-only signals. Stall and latency counters are FPGA-only and have no C entry point |
 | A6 | `cons32_gfx_read` uses the surface-descriptor space codes for VRAM and TRAM and codes 8 to 13 for the banks by role. No host write path is added |
 | A7 | `CONS32_DEVICE_BYTES` keeps naming the V1 size. The V2 size is always computed by `cons32_devices_bytes` |
-| A8 | The frame timeline is computed on demand, never recorded. Each call re-walks the named set with no memory attached and takes each event's duration from the walker's own charge, so it can never disagree with COMMIT_COST. It takes `const` state, writes only caller buffers and is called from no tick, bus or snapshot path: it has no guest-visible effect, nothing of it is in a snapshot, and the same set and configuration give the same words whether the machine ran batched or one edge at a time. Snapshot format v19 and `CONS32_ABI_VERSION` 22 are unchanged |
+| A8 | The frame timeline is computed on demand, never recorded. Each call re-walks the named set with no memory attached and takes each event's duration from the walker's own charge, giving COMMIT_COST before the active set’s managed fill charges. It takes `const` state, writes only caller buffers and is called from no tick, bus or snapshot path: it has no guest-visible effect, nothing of it is in a snapshot, and the same set, configuration and charged fill count give the same words for batched and single-edge runs. Snapshot format v19 and `CONS32_ABI_VERSION` 22 are unchanged |
 | A9 | Timeline order: `FRAME_BASE` at 0, the commands back to back in decode order, then `MEM_LATENCY` and `MEM_TRANSFER` at the tail. The memory term is never spread over commands: an event's bytes are an annotation with no duration. One event per decode, a skipped command is a `SKIPPED` event of no duration, and the band word is the band open before the command ran. The order presents an additive bound and claims nothing about hardware overlap |
 | A10 | No structures cross the ABI for the timeline: an event is eight `uint32_t` words. The caller passes `first` and `capacity` and gets the total back, so a window never writes past `capacity` events. A set that does not validate has no partial timeline |
 | A11 | Level 2 is in PP cycles, a quarter of an edge. A group costs `N × r` PP cycles, not a whole number of edges, so detail starts and durations are in quarter edges from the frame's start edge. C is at most 16,000,000, so every value fits 32 bits. Level 1 stays in edges |

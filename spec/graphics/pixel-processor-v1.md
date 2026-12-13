@@ -201,7 +201,10 @@ sprite size in tiles from U26:
 
 ### Residency
 
-V1 held 8,192 tiles. TRAM holds what software loaded. A map entry or a tile whose bytes lie
+V1 held 8,192 tiles. Explicit scratch holds what software loaded. For
+[managed views](command-list-v1.md#surface-descriptor), TEX, TILE, SPR and
+ROWTAB fetch from the VRAM extent on demand. A cache miss is transparent to
+pixel arithmetic. A missing hint never makes a texel transparent. A map entry or a tile whose bytes lie
 outside the extent of its bound surface is transparent (*ruling P2*). A program whose tiles and
 maps are all resident therefore matches V1 exactly, and a missing tile shows as a hole, never as
 other memory.

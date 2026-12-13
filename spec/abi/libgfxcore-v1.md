@@ -50,6 +50,8 @@ for the complete working set. Never mix direct writes into a CORE session.
   driver interruption. An invalid range sends no bytes.
 - `core_view` borrows storage. Supply an offset and stride in bytes, pixel
   dimensions from 1 to 4,096, bpp of 1, 4 or 8, matching space and role zero.
+  With CORE_MANAGED (4), use a VRAM allocation and set the view space to
+  CORE_INPUT or CORE_MAP. This binds the backing allocation for PP reads.
   CORE_WRAP enables texture wrapping and CORE_READ_ONLY forbids destination
   use. A view must fit through its last row. `core_view_info` returns its
   description. `core_subview` inherits stride, role and flags and requires
@@ -69,7 +71,10 @@ for the complete working set. Never mix direct writes into a CORE session.
 
 Open one draft with `core_begin`. Record operations in application order.
 A rejected contribution leaves earlier operations intact. `core_load`
-copies VRAM to input or map RAM. `core_store` copies in the reverse direction.
+copies VRAM to explicit input or map RAM. For a managed destination it
+records an advisory prefetch. `core_store` copies explicit scratch in the
+reverse direction and rejects managed sources. CoreStatus.cost reports
+validation cost. FRAME_COST includes charged cache fills once effects run.
 Both require equal heights and equal row byte counts and preserve the
 two pitches. Neither call translates pixels. Record transfers outside
 [band groups](libgfxcore-pp-v1.md#recording-and-composition).

@@ -15,19 +15,23 @@ fits :: proc(base, stride, width, rows: u32, length: int) -> bool {
 	return u64(base) + u64(rows - 1) * u64(stride) + u64(width) <= u64(length)
 }
 
-load_rows :: proc(r: ^Replay, space, src: u32, args: []u32, stamp: u32) -> bool {
+load_rows :: proc(r: ^Replay, space, src: u32, args: []u32, stamp: u32, hint := false) -> bool {
 	s := &r.spaces[space]
 	dst, ss, ds, width, rows := args[0], args[1], args[2], args[3], args[4]
 	if !fits(src, ss, width, rows, len(r.written)) ||
-	   !fits(dst, ds, width, rows, len(s.origins)) {
+	   (!hint && !fits(dst, ds, width, rows, len(s.origins))) {
 		return false
 	}
 	r.has_load = true
-	s.loaded += u64(width) * u64(rows)
+	if !hint {
+		s.loaded += u64(width) * u64(rows)
+	}
 	for y in 0 ..< rows {
 		start := src + y * ss
-		for x in 0 ..< width {
-			s.origins[dst + y * ds + x] = {start + x, stamp}
+		if !hint {
+			for x in 0 ..< width {
+				s.origins[dst + y * ds + x] = {start + x, stamp}
+			}
 		}
 		for &c in s.caches {
 			if c.hints == .All || (c.hints == .Outside_Bands && args[5] == 0) {
@@ -71,6 +75,25 @@ consume :: proc(r: ^Replay, words: []u32, stamp: u32) -> int {
 	case 0, 1, 2:
 		if sample(r, u32(op == 1), base, 1 << op) {
 			return 1
+		}
+	case 9, 10, 11:
+		// Managed PP samples carry the backing address directly.
+		width := u32(1) << (op - 9)
+		if base + width > u32(len(r.written)) {
+			return 0
+		}
+		r.has_load = true
+		s := &r.spaces[int(op == 10)]
+		s.samples += u64(width)
+		for &c in s.caches {
+			for block in (base >> c.shift) ..= ((base + width - 1) >> c.shift) {
+				access(&c, block, false)
+			}
+		}
+		return 1
+	case 12, 13:
+		if len(words) >= 7 && words[6] <= 1 && load_rows(r, op - 12, base, words[1:7], stamp, true) {
+			return 7
 		}
 	case 4, 5:
 		if len(words) >= 7 && words[6] <= 1 && load_rows(r, op - 4, base, words[1:7], stamp) {

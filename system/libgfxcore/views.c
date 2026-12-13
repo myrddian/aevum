@@ -75,9 +75,14 @@ static Cons32DeviceStatus publish(CoreView *out, CoreView id)
 
 static bool fits(const GcAllocation *a, const CoreSurface *s)
 {
+    bool managed = (s->flags & CORE_MANAGED) != 0;
+    if (managed && (s->space != CORE_INPUT && s->space != CORE_MAP)) {
+        return false;
+    }
     if (!s->width || !s->height || s->width > SIDE_MAX || s->height > SIDE_MAX ||
-        (s->bpp != 1 && s->bpp != 4 && s->bpp != 8) || s->role || s->space != a->space ||
-        (s->flags & ~(CORE_WRAP | CORE_READ_ONLY)) || s->offset >= a->bytes) {
+        (s->bpp != 1 && s->bpp != 4 && s->bpp != 8) || s->role ||
+        (managed ? CORE_VRAM : s->space) != a->space ||
+        (s->flags & ~(CORE_WRAP | CORE_READ_ONLY | CORE_MANAGED)) || s->offset >= a->bytes) {
         return false;
     }
     uint32_t row = (s->width * s->bpp + 7u) / 8u;

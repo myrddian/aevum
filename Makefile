@@ -664,7 +664,7 @@ LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_f
               g2_present g2_region_set g2_glyphs g2_glyph_cells g2_glyph_rows g2_glyph_move \
               g2_glyph_load g2_glyph_read g2_font_read g2_copper_commit g2_copper_disable \
               g2_asset_alloc g2_asset_free g2_asset_info g2_asset_upload g2_asset_surface \
-              g2_raw_begin g2_raw_words g2_raw_slot g2_raw_commit g2_raw_result g2_raw_stop g2_raw_end \
+              g2_raw_begin g2_raw_words g2_raw_managed g2_raw_slot g2_raw_commit g2_raw_result g2_raw_stop g2_raw_end \
               g2_list_measure g2_text_atlas g2_font_reload g2_restore g2_raw_patch
 # The library's commit and owner part, and the probe build's switch (system/libg2/probe/), exported
 # for its probes only by build/libg2-core.o.
@@ -2338,7 +2338,9 @@ $(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/sy
 
 # bench-pp-v2 captures PP, TRAM and band work plus independent-DRAW scheduling estimates.
 # Keeps per-frame JSON lines and identity checkpoint maps under build/pp-v2. Measurement only.
-# bench-tram-v2 replays the same workloads with demand caches and advisory prefetch.
+# Set TRAM_WAYS=1 on either target for direct mapping. The default is two-way LRU.
+# Both compare the minimum and oracle machines on the small scene and Flux Tunnel.
+# bench-tram-v2 measures live fills beside demand-only replay and alternate prefetch policies.
 # Ordered traces and per-frame results go to build/tram-v2. Neither bench runs in test.
 .PHONY: bench-pp-v2 bench-tram-v2
 bench-pp-v2 bench-tram-v2: build/cons32-monitor build/cons32-gfxdiff build/kernel.c32n build/cons32-disk \

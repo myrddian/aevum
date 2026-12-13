@@ -29,6 +29,17 @@ void gfx2_transfer_run(const Gfx2Cp *cp, const Gfx2Transfer *transfer)
     if (cp->memory == NULL || blit->width == 0 || blit->height == 0) {
         return;
     }
+    if (transfer->destination.space == GFX2_SPACE_VRAM) {
+        const Gfx2Surface *dst = &transfer->destination;
+        uint8_t *origin = gfx2_surface_memory(cp, dst);
+        uint32_t page = (uint32_t)(origin - cp->memory) - gfx2_offset_vram(cp->memory);
+        bool line = blit->operation == VIDEO_BLIT_LINE;
+        uint32_t base = page + (line ? dst->base : blit->destination.offset);
+        for (uint32_t y = 0; y < (line ? dst->height : blit->height); y++) {
+            gfx2_cache_invalidate(cp->memory, base + y * dst->stride,
+                                  line ? dst->row_bytes : blit->width);
+        }
+    }
     /* A line writes only the pixels its stepper finds inside the extent, so every write lies
      * inside the destination surface. */
     if (blit->operation == VIDEO_BLIT_LINE) {

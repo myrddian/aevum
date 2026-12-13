@@ -20,10 +20,10 @@ of `floor(output TRAM bytes / raster width)` rows. The raster flip publishes the
 The fixed 640-stride composition plane stays unused. V1 scene records, sprite sample
 limits and drop rules belong to LIBGFX.
 
-Opening loads the atlas and maps through a temporary VRAM asset, waits for the LOADs to
-publish, then releases that asset. The input arrays can be reused on return. The library
-installs the render list and programs once. It keeps the assets in TRAM until close or
-loss of the session. No atlas streaming, map edits, affine transforms or offscreen
+Opening uploads the atlas and maps once. The raw session keeps the backing
+VRAM asset alive until close or loss. The input arrays can be reused on
+return. The library installs the managed views, render list and programs once.
+No atlas streaming, map edits, affine transforms or offscreen
 destinations are provided in v1.
 
 ## Records

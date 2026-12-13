@@ -164,6 +164,9 @@ static uint32_t install(CoreView id, const CoreSurface *s)
     words[2] = s->stride;
     words[3] =
         0x80000000u | (s->role << 12) | ((s->flags & CORE_WRAP) << 8) | (s->space << 4) | format;
+    if (s->flags & CORE_MANAGED) {
+        words[3] |= CONS32_G2_MANAGED;
+    }
     gc_state.bank.length[slot] = 4;
     return slot;
 }

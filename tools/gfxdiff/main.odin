@@ -17,7 +17,7 @@ import "cons32:simulator/machine"
 // machine is the oracle. Exit 0 when every checkpoint matches, 1 at the first difference or
 // missed checkpoint, 2 on a usage or setup error.
 
-USAGE :: "Usage: cons32-gfxdiff [--minimum] [--self] [--skew-second] " +
+USAGE :: "Usage: cons32-gfxdiff [--tram-ways 1|2] [--minimum] [--self] [--skew-second] " +
          "[--gfx-profile FILE [--tram-trace FILE]] KERNEL.c32n DISK.img COUNT"
 CHECKPOINT_BASE :: u32(0x4758_0000)
 CHECKPOINT_END :: u32(0x4758_FFFF)
@@ -34,6 +34,7 @@ SETTLE_LIMIT :: 600
 Options :: struct {
 	minimum, self, skew: bool,
 	kernel, disk, profile, trace: string,
+	tram_ways:           u32,
 	count:               int,
 }
 
@@ -89,6 +90,15 @@ parse_options :: proc(args: []string) -> (options: Options, ok: bool) {
 				return {}, false
 			}
 			slot^ = args[i]
+		case "--tram-ways":
+			i += 1
+			if i == len(args) || options.tram_ways != 0 {
+				return {}, false
+			}
+			options.tram_ways = machine.parse_tram_ways(args[i])
+			if options.tram_ways == 0 {
+				return {}, false
+			}
 		case "--minimum":
 			options.minimum = true
 		case "--self":
@@ -99,7 +109,7 @@ parse_options :: proc(args: []string) -> (options: Options, ok: bool) {
 			append(&positional, arg)
 		}
 	}
-	if len(positional) != 3 || (options.self && (options.minimum || options.profile != "")) {
+	if len(positional) != 3 || (options.self && (options.minimum || options.profile != "" || options.tram_ways != 0)) {
 		return {}, false
 	}
 	if options.trace != "" && (options.profile == "" || options.trace == options.profile) {
@@ -136,6 +146,9 @@ start_pair :: proc(pair: ^Pair, options: Options) -> bool {
 	if !machine.init(&pair.first, config = machine.V1_CONFIG) ||
 	   !machine.init(&pair.second, config = second_config(options)) {
 		fmt.eprintln("Could not initialize the machines")
+		return false
+	}
+	if options.tram_ways != 0 && !machine.set_tram_ways(&pair.second, options.tram_ways) {
 		return false
 	}
 	for system in ([]^machine.Machine{&pair.first, &pair.second}) {

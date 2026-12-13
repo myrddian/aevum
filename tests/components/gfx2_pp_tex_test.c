@@ -7,6 +7,7 @@
 #include "gfx2_draw_test.h"
 
 #include "../../hardware/devices/gfx2_pp.h"
+#include "../../hardware/devices/gfx2_timeline.h"
 
 /* TEX and its three coordinate modes (pixel-processor ISA v1, §Coordinates, §Affine
  * accumulators, §TEX, §Residency). S0 is bound to slot 2, an input-TRAM surface that is 8 x 8 at
@@ -317,6 +318,61 @@ static void tex_guards(void)
     gfx2_free(state);
 }
 
+/* An unaligned view spanning two cache lines outside minimum TRAM.
+ * A hint from a different VRAM region must never redirect the sample. */
+static void managed_tex(void)
+{
+    uint32_t base = 0x80007c;
+    tex_set(GFX2_CM_LIN, WORD3_8BPP | 0x200, 0, 0);
+    set.slot[TEXELS][0] = base;
+    uint8_t *state = tex_machine(0);
+    gfx2_vram(state)[base] = 67;
+    assert(gfx2_commit(state) == 0);
+    uint32_t cost = gfx2_reg(state, COMMIT_COST);
+    gfx2_run_frame(state);
+    assert(pixel(state, 0, 0) == 67);
+    assert(gfx2_reg(state, FRAME_COST) == cost + 48);
+    uint32_t summary[CONS32_GFX_TIMELINE_SUMMARY_WORDS];
+    assert(cons32_gfx_timeline(state, GFX2_READ_ACTIVE_LIST, 0, NULL, 0, summary));
+    assert(summary[GFX2_TL_COST] == cost + 48 && summary[GFX2_TL_TOTAL_BYTES] == 384);
+    assert(cons32_devices_valid(state));
+    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    run_frame(state);
+    assert(pixel(state, 0, 0) == 67);
+    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+
+    assert(gfx2_write(state, GFX2_PAGE + 0x340, base) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x344, 4) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x348, 1) == CONS32_BUS_READY);
+    assert(cons32_video_bus(state, CONS32_BUS_WRITE, 0xf0270000, 97, 15, 1) == CONS32_BUS_READY);
+    gfx2_ticks(state, 8);
+    assert(gfx2_commit(state) == 0);
+    gfx2_run_frame(state);
+    assert(pixel(state, 0, 0) == 97);
+    assert(gfx2_reg(state, FRAME_COST) == cost + 24);
+    gfx2_free(state);
+}
+
+static void managed_hint(void)
+{
+    tex_set(GFX2_CM_LIN, WORD3_8BPP | 0x200, 0, 0);
+    set.slot[TEXELS][0] = 0x800000;
+    draw_set_surface(&set, 3, 0x900000, SIZE(8, 8), 8, SURFACE_VRAM);
+    set.slot[33][0] = 3;
+    set.slot[33][1] = TEXELS;
+    set.slot[33][6] = SIZE(8, 8);
+    const uint32_t list[] = {
+        SURF(0, TEXELS), PROG36(2), BANDS1, 8, 0x30000021, DRAW, 0, FULL, ENDB, 0};
+    draw_set_list(&set, list, 10);
+    uint8_t *state = tex_machine(0);
+    gfx2_vram(state)[0x800000] = 123;
+    assert(gfx2_commit(state) == 0);
+    gfx2_run_frame(state);
+    assert(pixel(state, 0, 0) == 123);
+    assert(gfx2_reg(state, FRAME_COST) == gfx2_reg(state, COMMIT_COST) + 24);
+    gfx2_free(state);
+}
+
 void test_gfx2_pp_tex(void)
 {
     tex_lin();
@@ -326,6 +382,8 @@ void test_gfx2_pp_tex(void)
     tex_aff_scale();
     tex_last_byte();
     tex_guards();
+    managed_tex();
+    managed_hint();
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

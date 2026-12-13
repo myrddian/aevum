@@ -29,7 +29,7 @@
 #define GFX2_SCENE_INPUT 20u /* input TRAM and */
 #define GFX2_SCENE_MAP_RAM 21u /* map RAM as such rows, for LOAD */
 #define GFX2_SCENE_TILES 22u /* and 23: each background's resident tile block, 4 bpp */
-#define GFX2_SCENE_SPRITE_TILES 24u /* the first 262,144 bytes of input TRAM, 4 bpp */
+#define GFX2_SCENE_SPRITE_TILES 24u /* the full managed sprite tile store, 4 bpp */
 #define GFX2_SCENE_MAPS 25u /* and 26: each background's resident map */
 #define GFX2_SCENE_ROWS 27u /* backdrop, BG0 and BG1 row tables */
 
@@ -55,7 +55,6 @@ typedef struct {
     uint32_t layer[2][8];
     uint32_t enabled[GFX2_SPRITES / 32u]; /* a bit for each enabled sprite */
     uint32_t dirty[GFX2_SPRITES / 32u]; /* a bit for each sprite whose slot is out of date */
-    uint32_t layout; /* the residency layout that the clean slots were written for */
     uint32_t sprites[GFX2_SPRITES][GFX2_SPRITE_WORDS];
     uint32_t cost[GFX2_SPRITES];
     uint32_t source[GFX2_SPRITES], end[GFX2_SPRITES];
@@ -174,7 +173,7 @@ typedef struct {
  * the listed range that holds it. It is false when the list is full. gfx2_needs gives the list.
  * gfx2_needs_fit tells whether the listed needs fit TRAM together, laid out with nothing else
  * in it. gfx2_need_pieces is the transfers that load a need: two for a run that wraps.
- * gfx2_need_run gives where a listed range is resident, after a resident plan. The files that
+ * The files that
  * compare ranges of the stores share gfx2_range_inside, in v2_needs.h. */
 typedef struct {
     uint32_t space, source, bytes, extent, offset;
@@ -186,7 +185,6 @@ bool gfx2_need(uint32_t space, uint32_t source, uint32_t bytes, bool low, Gfx2Ru
 Gfx2Need *gfx2_needs(uint32_t *count);
 bool gfx2_needs_fit(void);
 uint32_t gfx2_need_pieces(uint32_t space, uint32_t source, uint32_t bytes);
-void gfx2_need_run(uint32_t space, uint32_t source, uint32_t bytes, Gfx2Run *run);
 
 /* v2_residency.c, the plan (spec/abi/libgfx-v3-frames.md#the-plan). gfx2_plan takes the listed
  * needs. When they fit TRAM together it makes them resident: it keeps what is resident, evicts
@@ -199,16 +197,13 @@ void gfx2_need_run(uint32_t space, uint32_t source, uint32_t bytes, Gfx2Run *run
  * TRAM unknown: an open and a close. A streamed frame's bands write over TRAM, so after it the
  * table is reset too, by gfx2_residency_keep, which then enters the ranges that the frame left
  * where the caller says: the rows that no group wrote anything else over. gfx2_residency_holds
- * tells whether a range of a store is resident at exactly its `offset`.
- * gfx2_residency_layout changes whenever an extent is placed or given up, so what was worked
- * out from the earlier layout is stale. */
+ * tells whether a range of a store is resident at exactly its `offset`. */
 uint32_t gfx2_plan(Gfx2Plan *plan, const Gfx2Scene *scene, const Gfx2Painter *painter);
 void gfx2_plan_done(bool committed);
 void gfx2_residency_touch(uint32_t source, uint32_t bytes);
 void gfx2_residency_reset(void);
 void gfx2_residency_keep(const Gfx2Extent *kept, uint32_t count);
 bool gfx2_residency_holds(const Gfx2Extent *range);
-uint32_t gfx2_residency_layout(void);
 
 /* v2_scene_part.c: the scene part as it is written, words 513 to 1,022 with its transfers in
  * slots 166 to 191, and the bounds the driver keeps it in: the decoded commands and the edges. */
@@ -246,9 +241,7 @@ typedef struct {
     Gfx2Scene *scene;
     const Gfx2Plan *plan;
     Gfx2Part part;
-    Gfx2Run run; /* the resident range that the last sprite's slot was written from */
     uint32_t program; /* the program the body selected last */
-    uint32_t group; /* the group being drawn, of a streamed plan */
 } Gfx2Build;
 
 bool gfx2_scene_build(Gfx2Scene *scene, const Gfx2Painter *painter, const Gfx2Plan *plan);
@@ -262,13 +255,11 @@ void gfx2_part_loads(Gfx2Part *part, const Gfx2Plan *plan, uint32_t first, uint3
 
 /* v2_stream.c: the streamed plan and its band body. gfx2_stream_plan cuts painter's order into
  * the fewest consecutive groups whose needs each fit TRAM, and is GFX2_PLAN_REFUSED for an item
- * that does not fit alone and for more extents than a part has transfers. gfx2_stream_run gives
- * where a range is resident while a group draws. gfx2_stream_body is the streamed band body:
+ * that does not fit alone and for more extents than a part has transfers.
+ * gfx2_stream_body is the streamed band body:
  * each group's loads and then its draws. gfx2_layer_needs (v2_scene.c) lists what a
  * layer samples: its tile block, its map and any row table. */
 uint32_t gfx2_stream_plan(Gfx2Plan *plan, const Gfx2Scene *scene, const Gfx2Painter *painter);
-void gfx2_stream_run(uint32_t group, uint32_t space, uint32_t source, uint32_t bytes,
-                     Gfx2Run *run);
 void gfx2_stream_body(Gfx2Build *build);
 bool gfx2_layer_needs(const Gfx2Scene *scene, uint32_t layer);
 

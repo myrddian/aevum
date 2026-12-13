@@ -86,7 +86,8 @@ static bool set_names(const RawSet *set, uint32_t vram, uint32_t bytes)
 {
     for (uint32_t slot = 1; slot <= G2_RAW_NAMING_SLOTS; slot++) {
         const RawSurface *s = &set->surfaces[slot];
-        if ((s->word3 & WORD3_VALID) == 0 || (s->word3 & WORD3_SPACE_ROLE) != 0) {
+        if ((s->word3 & WORD3_VALID) == 0 ||
+            (!(s->word3 & CONS32_G2_MANAGED) && (s->word3 & WORD3_SPACE_ROLE) != 0)) {
             continue;
         }
         uint32_t end = extent_end(s);

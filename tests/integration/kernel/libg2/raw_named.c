@@ -50,6 +50,14 @@ int32_t probe_raw_begin_withdraws(void)
     OK(g2_raw_commit(CONS32_G2_RAW_REPEAT, &fence));
     OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
     OK(g2_asset_upload(second, 0, bytes, 64, &done));
+    CHECK(g2_raw_managed(32, second, 0, 64, 64, 64, CONS32_G2_INPUT8) == CONS32_DEVICE_INVALID);
+    CHECK(g2_raw_managed(5, second, 1, 64, 64, 64, CONS32_G2_INPUT8) == CONS32_DEVICE_INVALID);
+    OK(g2_raw_managed(5, second, 0, 64, 64, 64, CONS32_G2_INPUT8));
+    CHECK(SLOT(5)[0] == vram && SLOT(5)[3] == 0x80000213u);
+    OK(g2_raw_commit(CONS32_G2_RAW_REPEAT, &fence));
+    OK(g2_frame_wait(fence, CONS32_G2_STARTED, FOREVER));
+    CHECK(g2_asset_free(second) == CONS32_DEVICE_BUSY);
+    CHECK(g2_asset_upload(second, 0, bytes, 64, &done) == CONS32_DEVICE_REFUSED);
     OK(g2_raw_end());
     OK(g2_asset_free(second));
     return 0;

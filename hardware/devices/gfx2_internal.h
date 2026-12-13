@@ -55,6 +55,8 @@ enum gfx2_word {
     GFX2_START_BLANK,
     GFX2_START_PHASE,
     GFX2_WAIT_PAGE,
+    GFX2_CACHE_FILLS,
+    GFX2_CACHE_TWO_WAY,
 };
 
 enum gfx2_upload_state { GFX2_UPLOAD_IDLE, GFX2_UPLOAD_OPEN, GFX2_UPLOAD_DRAINING };
@@ -77,6 +79,15 @@ enum gfx2_commit_state { GFX2_COMMIT_NONE, GFX2_COMMIT_VALIDATING, GFX2_COMMIT_P
 #define GFX2_L_FRAME UINT32_C(4096)
 #define GFX2_R_MIN UINT32_C(8)
 #define GFX2_FRAME_COST_MAX UINT32_C(16000000)
+
+#define GFX2_CACHE_LINE UINT32_C(128)
+/* Tags use the beginning of the retired framebuffer in the V2 payload. */
+#define GFX2_CACHE_BYTES (4 * ((TRAM_INPUT_MAX + TRAM_MAP_MAX) / GFX2_CACHE_LINE))
+#define GFX2_CACHE_SETUP UINT32_C(8)
+#define GFX2_CACHE_COST (GFX2_CACHE_SETUP + GFX2_CACHE_LINE / GFX2_R_MIN)
+
+void gfx2_cache_invalidate(uint8_t *state, uint32_t first, uint32_t bytes);
+bool gfx2_cache_valid(const uint8_t *state);
 
 /* Validation codes, reported in COMMIT_RESULT bits 7:0 with the word index in bits 25:16. */
 enum gfx2_code {
@@ -236,7 +247,7 @@ void gfx2_commit_release(uint8_t *state);
  * index of the offending command, and when valid *cost is the frame cost C. Pure in the set and
  * the machine parameters. gfx2_execute applies the validated active list once. */
 uint32_t gfx2_validate(const uint8_t *set, const uint8_t *state, uint32_t *cost, uint32_t *index);
-void gfx2_execute(uint8_t *state, void *profile);
+void gfx2_execute(uint8_t *state, void *profile, uint32_t elapsed);
 
 /* The graphics block-RAM window of bus memory v9 (gfx2_window.c). */
 uint64_t gfx2_window_access(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,

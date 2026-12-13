@@ -23,7 +23,7 @@ static void reset_bindings(void)
     assert(gfx2_le(gfx2_gfx_word(state, 24)) == ((480u << 16) | 640u));
     for (uint32_t word = 1; word < CONS32_V2_GFX_WORDS; word++) {
         if (word < 20 || word > 24) {
-            assert(gfx2_le(gfx2_gfx_word(state, word)) == (word == 64));
+            assert(gfx2_le(gfx2_gfx_word(state, word)) == (word == 64 || word == 72));
         }
     }
     /* V1 engine words stay zero: scene size, render state, back and front sizes. */

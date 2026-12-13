@@ -123,8 +123,13 @@ uint32_t gfx2_timeline_walk(const uint8_t *state, const uint8_t *set, Gfx2Timeli
         }
     }
     uint32_t end = out.event.index;
+    uint32_t fills =
+        set == gfx2_set_const(state, GFX2_ACTIVE) ? gfx2_word(state, GFX2_CACHE_FILLS) : 0;
+    uint32_t setup = fills * GFX2_CACHE_SETUP;
+    cp.bytes += fills * GFX2_CACHE_LINE;
+    cost += fills * GFX2_CACHE_COST;
     uint32_t transfer = (uint32_t)((cp.bytes + GFX2_R_MIN - 1) / GFX2_R_MIN);
-    if (!emit(&out, &cp, GFX2_TL_MEM_LATENCY, GFX2_L_FRAME, 0, 0) ||
+    if (!emit(&out, &cp, GFX2_TL_MEM_LATENCY, GFX2_L_FRAME + setup, 0, 0) ||
         !emit(&out, &cp, GFX2_TL_MEM_TRANSFER, transfer, 0, cp.bytes)) {
         return 0;
     }
@@ -132,6 +137,7 @@ uint32_t gfx2_timeline_walk(const uint8_t *state, const uint8_t *set, Gfx2Timeli
         abort(); /* The spans do not sum to C: a model fault (ruling F2). */
     }
     fill_summary(summary, &cp, &out, end);
+    summary[GFX2_TL_MEMORY] += setup;
     return out.ordinal;
 }
 

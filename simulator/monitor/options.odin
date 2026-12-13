@@ -20,6 +20,7 @@ Options :: struct {
 	// The Graphics V2 timeline exports (--gfx-timeline, --gfx-timeline-detail, --gfx-timeline-event).
 	gfx_timeline, gfx_timeline_detail, gfx_profile, tram_trace: string,
 	gfx_timeline_event: u32,
+	tram_ways: u32,
 	has_timeline_event: bool,
 	explicit_clocks, trace_micro, volatile_disk, sequencer_state: bool,
 	// The graphics selection and sizes (--graphics and its four size options). config_explicit is
@@ -37,34 +38,10 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		arg := args[index]
 		index += 1
 		switch arg {
-		case "--clocks":
-			if options.explicit_clocks || index == len(args) {
-				return {}, "Expected one clock budget"
-			}
-			value, message := parse_clock_budget(args[index])
-			if message != "" {
+		case "--clocks", "--max-clocks", "--vblanks":
+			if message := set_budget(&options, arg, args[index:]); message != "" {
 				return {}, message
 			}
-			options.clocks = value
-			options.explicit_clocks = true
-		case "--max-clocks":
-			if options.max_clocks != 0 || index == len(args) {
-				return {}, "Expected one maximum clock budget"
-			}
-			value, message := parse_max_clocks(args[index])
-			if message != "" {
-				return {}, message
-			}
-			options.max_clocks = value
-		case "--vblanks":
-			if options.vblanks != 0 || index == len(args) {
-				return {}, "Expected one vblank count"
-			}
-			value, ok := parse_vblanks(args[index])
-			if !ok {
-				return {}, "Vblank count must be an integer from 1 to 100000"
-			}
-			options.vblanks = value
 		case "--ram-mib":
 			if explicit_ram || index == len(args) {
 				return {}, "Expected one RAM size"
@@ -78,6 +55,14 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		case "--graphics", "--tram-input-kib", "--tram-map-kib", "--tram-output-kib", "--vram-mib":
 			if message := config_argument(&config_parse, arg, args[index:]); message != "" {
 				return {}, message
+			}
+		case "--tram-ways":
+			if options.tram_ways != 0 || index == len(args) {
+				return {}, "Expected one --tram-ways value"
+			}
+			options.tram_ways = machine.parse_tram_ways(args[index])
+			if options.tram_ways == 0 {
+				return {}, "--tram-ways takes 1 or 2"
 			}
 		case "--gfx-timeline-event":
 			if message := set_timeline_event(&options, args[index:]); message != "" {
@@ -119,9 +104,51 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		}
 		index += 1
 	}
+	return finish_options(options, config_parse)
+}
+
+set_budget :: proc(options: ^Options, arg: string, rest: []string) -> string {
+	switch arg {
+	case "--clocks":
+		if options.explicit_clocks || len(rest) == 0 {
+			return "Expected one clock budget"
+		}
+		value, message := parse_clock_budget(rest[0])
+		if message != "" {
+			return message
+		}
+		options.clocks = value
+		options.explicit_clocks = true
+	case "--max-clocks":
+		if options.max_clocks != 0 || len(rest) == 0 {
+			return "Expected one maximum clock budget"
+		}
+		value, message := parse_max_clocks(rest[0])
+		if message != "" {
+			return message
+		}
+		options.max_clocks = value
+	case "--vblanks":
+		if options.vblanks != 0 || len(rest) == 0 {
+			return "Expected one vblank count"
+		}
+		value, ok := parse_vblanks(rest[0])
+		if !ok {
+			return "Vblank count must be an integer from 1 to 100000"
+		}
+		options.vblanks = value
+	}
+	return ""
+}
+
+finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (Options, string) {
+	options := parsed
 	config, message := machine.config_finish(config_parse)
 	if message != "" {
 		return {}, message
+	}
+	if options.tram_ways != 0 && (config.graphics != cpu.GRAPHICS_V2 || options.restore != "") {
+		return {}, "--tram-ways requires a fresh --graphics v2 machine"
 	}
 	options.config = config
 	options.config_explicit = machine.config_explicit(config_parse)

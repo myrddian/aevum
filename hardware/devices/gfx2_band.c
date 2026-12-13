@@ -127,6 +127,9 @@ static void band_store(const Gfx2Cp *cp, const Gfx2Surface *target, uint32_t row
                           target->stride, target->width, rows);
     }
     for (uint64_t row = 0; row < rows; row++) {
+        uint32_t base = (uint32_t)(destination - cp->memory) - gfx2_offset_vram(cp->memory);
+        gfx2_cache_invalidate(cp->memory, base + (uint32_t)(top + row) * target->stride,
+                              target->width);
         memcpy(destination + (top + row) * target->stride, source + row * pitch, target->width);
     }
 }

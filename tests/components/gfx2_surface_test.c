@@ -149,6 +149,42 @@ static void surface_order(void)
     gfx2_free(state);
 }
 
+static void managed_surfaces(void)
+{
+    assert(surface_result(3, 0x00800000, 0x04000400, 1024, 0x80000213) == 0);
+    assert(surface_result(3, 0x00FFFFE0, 0x00020010, 16, 0x80000223) == 0);
+    assert(surface_result(3, 0x00FFFFF0, 0x00020010, 16, 0x80000223) == BOUNDS);
+    assert(surface_result(3, 0x000BFFF0, 0x00010010, 16, 0x80000213) == BOUNDS);
+    assert(surface_result(0, 0, 0x00010010, 16, 0x80000203) == DESCRIPTOR);
+    assert(surface_result(0, 0, 0x00010010, 16, 0x80000233) == DESCRIPTOR);
+}
+
+/* LOAD into a managed view is legal. A scratch readback or MOVE is not. */
+static void managed_transfers(void)
+{
+    const uint32_t size = 0x00010010;
+    uint8_t *state = gfx2_machine();
+    put_surface(state, 1, 0x800000, size, 16, 0x80000213);
+    put_surface(state, 2, 0x900000, size, 16, 0x80000003);
+    put_surface(state, 3, 0, size, 16, 0x80000013);
+    gfx2_put_slot(state, 32, 0, 1);
+    gfx2_put_slot(state, 32, 1, 2);
+    gfx2_put_slot(state, 32, 6, size);
+    gfx2_put_list(state, 0, 0x31000020);
+    assert(gfx2_commit(state) == 7);
+    gfx2_put_slot(state, 32, 0, 3);
+    gfx2_put_slot(state, 32, 1, 1);
+    gfx2_put_list(state, 0, 0x32000020);
+    assert(gfx2_commit(state) == 7);
+    gfx2_put_slot(state, 32, 0, 2);
+    gfx2_put_list(state, 0, 0x30000020);
+    gfx2_put_list(state, 1, 0x30000020);
+    assert(gfx2_commit(state) == 0);
+    gfx2_run_frame(state);
+    assert(gfx2_reg(state, 0x328) == gfx2_reg(state, 0x318) + 24);
+    gfx2_free(state);
+}
+
 void test_gfx2_surface(void)
 {
     surface_accept();
@@ -156,6 +192,8 @@ void test_gfx2_surface(void)
     surface_row_bytes();
     surface_bounds();
     surface_order();
+    managed_surfaces();
+    managed_transfers();
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

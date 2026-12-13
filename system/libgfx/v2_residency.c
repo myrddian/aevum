@@ -23,7 +23,6 @@ typedef struct {
     uint32_t fresh[EXTENTS / 32u]; /* the entries that the plan in hand placed, */
     uint32_t late[EXTENTS / 32u]; /* and of them those whose loads wait for a later frame */
     uint32_t top; /* no entry from here on is in use */
-    uint32_t layout; /* counts the changes of what is resident */
     uint32_t clock; /* counts the plans */
 } Residency;
 
@@ -31,15 +30,7 @@ static Residency table;
 
 void gfx2_residency_reset(void)
 {
-    uint32_t layout = table.layout + 1u;
-
     memset(&table, 0, sizeof(table));
-    table.layout = layout;
-}
-
-uint32_t gfx2_residency_layout(void)
-{
-    return table.layout;
 }
 
 /* After a streamed frame, whose bands wrote over TRAM: nothing that was resident is known to
@@ -172,7 +163,6 @@ static bool evict(const Gfx2Need *need, bool any)
         return false;
     }
     table.extents[oldest].bytes = 0;
-    table.layout++;
     return true;
 }
 
@@ -201,7 +191,6 @@ static bool place(Gfx2Need *need, Gfx2Plan *plan, uint32_t *later)
     }
     uint32_t pieces = gfx2_need_pieces(need->space, need->source, need->bytes);
     Gfx2Extent extent = {need->space, need->source, need->bytes, offset, table.clock};
-    table.layout++;
     table.extents[entry] = extent;
     table.top = entry == table.top ? entry + 1u : table.top;
     table.fresh[entry / 32u] |= BIT(entry);
@@ -251,7 +240,6 @@ static void release(bool late)
         for (uint32_t i = 32u * word; given != 0; i++, given >>= 1) {
             if ((given & 1u) != 0 && table.extents[i].bytes != 0) {
                 table.extents[i].bytes = 0;
-                table.layout++;
             }
         }
         table.fresh[word] = 0;
@@ -270,7 +258,6 @@ static uint32_t resident_plan(Gfx2Plan *plan)
         memset(table.fresh, 0, sizeof(table.fresh));
         memset(table.late, 0, sizeof(table.late));
         table.top = 0;
-        table.layout++;
         plan->transfers = taken;
         plan->loads = 0;
         later = 0;
@@ -318,7 +305,6 @@ void gfx2_residency_touch(uint32_t source, uint32_t bytes)
             ((source < end && extent->source < source + bytes) ||
              (wraps && source < end - GFX2_TILE_STORE_BYTES))) {
             extent->bytes = 0;
-            table.layout++;
         }
     }
 }

@@ -194,6 +194,17 @@ static bool valid_with_register(uint8_t *state, uint32_t index, uint32_t value)
 static void valid_retired_zero(void)
 {
     uint8_t *state = gfx2_machine();
+    assert(!valid_with(state, 71, 1));
+    assert(!valid_with(state, 72, 2));
+    assert(!valid_with_field(state, state + 4, 257));
+    state[0] = 1;
+    assert(!valid_with_field(state, state + 4, 1));
+    assert(valid_with_field(state, state + 4, 257));
+    state[0] = 0;
+    assert(valid_with_field(state, state, 1));
+    assert(!valid_with_field(state, state, 2));             /* wrong set index */
+    assert(!valid_with_field(state, state + 4 * 512, 513)); /* beyond configured input */
+    assert(!valid_with_field(state, state, 1 + GFX2_MIN_VRAM / 128));
     state[307199] = 1;
     assert(cons32_devices_valid(state) == 0);
     state[307199] = 0;
@@ -206,7 +217,7 @@ static void valid_retired_zero(void)
         assert(!valid_with_field(state, gfx2_extension_word(state, extension[i]), 1));
     }
     assert(!valid_with_field(state, state + CONS32_V2_SEQ_DEVICE_OFFSET + 4 * 264, 1));
-    const uint32_t reserved[] = {19, 25, 42, 71};
+    const uint32_t reserved[] = {19, 25, 42, 73};
     for (uint32_t i = 0; i < 4; i++) {
         assert(!valid_with(state, reserved[i], 1));
     }

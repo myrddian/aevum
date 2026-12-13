@@ -21,7 +21,7 @@
 #define OP_ROWTAB 0x14010000u
 #define ROW_ENABLE 0x100u
 #define ROW_BINDING 3u
-#define WORD3_ROWS 0x80000013u /* input TRAM bytes */
+#define WORD3_ROWS 0x80000213u /* input TRAM bytes */
 #define OP_DRAW 0x20020000u
 #define OP_DRAWD 0x21000000u
 #define OP_BANDS 0x22010000u
@@ -34,21 +34,9 @@
 #define SPRITE_AFFINE 2u
 #define SCENE_STRIDE 640u
 #define WORD3_TARGET 0x80002003u /* VRAM, the scene back page, 8 bpp */
-#define WORD3_MAP 0x80000023u /* map RAM bytes */
-#define WORD3_TILES 0x80000012u /* input TRAM, 4 bpp */
+#define WORD3_MAP 0x80000223u    /* map RAM bytes */
+#define WORD3_TILES 0x80000212u  /* input TRAM, 4 bpp */
 #define DRAW_EDGES 5u /* DRAW_BASE, and the rounding of a band's share of the pixel cycles */
-
-/* Where a range of a store is resident: by the table for a resident plan, and in the loads of
- * the group being drawn for a streamed one. */
-static void resident_run(Gfx2Build *build, uint32_t space, uint32_t source, uint32_t bytes,
-                         Gfx2Run *run)
-{
-    if (build->plan->groups == 0) {
-        gfx2_need_run(space, source, bytes, run);
-    } else {
-        gfx2_stream_run(build->group, space, source, bytes, run);
-    }
-}
 
 static void bind(Gfx2Build *build, uint32_t binding, uint32_t slot)
 {
@@ -77,11 +65,9 @@ static void row_begin(Gfx2Build *build, uint32_t index, const Gfx2RowTable *tabl
 {
     uint32_t stride = 4u * table->words;
     uint32_t slot = GFX2_SCENE_ROWS + index;
-    Gfx2Run run;
 
-    resident_run(build, GFX2_SPACE_INPUT, table->source, stride * table->height, &run);
-    gfx2_scene_surface(&build->part, slot, run.offset + (table->source - run.source),
-                       CONS32_PACK_XY(stride, table->height), stride, WORD3_ROWS);
+    gfx2_scene_surface(&build->part, slot, table->source, CONS32_PACK_XY(stride, table->height),
+                       stride, WORD3_ROWS);
     bind(build, ROW_BINDING, slot);
     gfx2_part_command(&build->part, OP_ROWTAB | ROW_ENABLE | ROW_BINDING, 2);
     gfx2_part_argument(&build->part, (table->words - 1u) << 8 | (index == 0 ? 0u : U_SCROLL));
@@ -106,8 +92,7 @@ static void draw_scene(Gfx2Build *build, uint32_t index, bool affine)
     }
 }
 
-/* The surfaces a layer's program samples: its map and its tile block where the plan made them
- * resident. The block may lie inside a longer range that sprites' runs made of it. */
+/* Samples always address the canonical store. A planner may omit any hint. */
 static void layer_surfaces(Gfx2Build *build, uint32_t layer)
 {
     uint32_t control = build->scene->layer[layer][1];
@@ -115,14 +100,11 @@ static void layer_surfaces(Gfx2Build *build, uint32_t layer)
     uint32_t tall = 32u << ((control >> 6) & 3u);
     uint32_t tiles = GFX2_TILE_STORE + GFX2_MAP_BYTES * ((control >> 8) & 7u);
     uint32_t map = GFX2_MAP_STORE + GFX2_MAP_BYTES * layer;
-    Gfx2Run run;
 
-    resident_run(build, GFX2_SPACE_INPUT, tiles, GFX2_MAP_BYTES, &run);
-    gfx2_scene_surface(&build->part, GFX2_SCENE_TILES + layer, run.offset + (tiles - run.source),
-                       128u | 512u << 16, 64, WORD3_TILES);
-    resident_run(build, GFX2_SPACE_MAP, map, row * tall, &run);
-    gfx2_scene_surface(&build->part, GFX2_SCENE_MAPS + layer, run.offset + (map - run.source),
-                       row | tall << 16, row, WORD3_MAP);
+    gfx2_scene_surface(&build->part, GFX2_SCENE_TILES + layer, tiles, 128u | 512u << 16, 64,
+                       WORD3_TILES);
+    gfx2_scene_surface(&build->part, GFX2_SCENE_MAPS + layer, map, row | tall << 16, row,
+                       WORD3_MAP);
 }
 
 /* A background: its map and its tile block bound, its uniforms loaded from slot 165, and one
@@ -142,22 +124,16 @@ void gfx2_build_background(Gfx2Build *build, uint32_t layer)
     draw_scene(build, layer + 1u, affine);
 }
 
-/* A sprite's words in its slot, with the tile base rewritten to where its run is resident: the
- * four that DRAWD reads of a plain sprite, and all ten of an affine one. */
+/* Bind the whole tile store so SPR uses the original 13-bit tile index, including wrap. */
 static void sprite_slot(Gfx2Build *build, uint32_t index)
 {
     const Gfx2Scene *scene = build->scene;
     const uint32_t *words = scene->sprites[index];
     volatile uint32_t *slot = CONS32_GFX2_SLOT(GFX2_SLOT_SPRITES + index);
-    uint32_t source = scene->source[index];
 
-    if (source < build->run.source || scene->end[index] > build->run.end) {
-        resident_run(build, GFX2_SPACE_INPUT, source, scene->end[index] - source, &build->run);
-    }
     slot[0] = words[0];
     slot[1] = words[1];
-    slot[2] = (words[2] & ~0x1fffu) |
-              (build->run.offset + (source - build->run.source)) / GFX_TILE_BYTES;
+    slot[2] = words[2];
     slot[3] = words[3];
     for (uint32_t word = 4; (words[3] & SPRITE_AFFINE) != 0 && word < GFX2_SPRITE_WORDS; word++) {
         slot[word] = words[word];
@@ -278,32 +254,23 @@ static void uniforms(Gfx2Build *build)
     gfx2_slot_write(GFX2_SLOT_UNIFORMS, words);
 }
 
-/* Every sprite's slot is out of date once a batch has used the slots for transfers, or what is
- * resident has moved since the slots were written. */
+/* Batch transfers can reuse the sprite slots. Hint placement cannot move sprites. */
 static void slots_check(Gfx2Scene *scene)
 {
-    uint32_t layout = gfx2_residency_layout();
-
-    if (gfx2_state.sprites_stale || scene->layout != layout) {
+    if (gfx2_state.sprites_stale) {
         for (uint32_t word = 0; word < GFX2_SPRITES / 32u; word++) {
             scene->dirty[word] = 0xffffffffu;
         }
         gfx2_state.sprites_stale = false;
-        scene->layout = layout;
     }
 }
 
 bool gfx2_scene_build(Gfx2Scene *scene, const Gfx2Painter *painter, const Gfx2Plan *plan)
 {
     Gfx2Build build;
-    uint32_t input = *CONS32_GFX2_TRAM_INPUT_SIZE;
 
     build.scene = scene;
     build.plan = plan;
-    build.group = 0;
-    build.run.source = 0;
-    build.run.end = 0;
-    build.run.offset = 0;
     gfx2_part_begin(&build.part);
     if (gfx2_state.programs_stale) {
         gfx2_programs_write();
@@ -316,9 +283,8 @@ bool gfx2_scene_build(Gfx2Scene *scene, const Gfx2Painter *painter, const Gfx2Pl
     uniforms(&build);
     if ((painter->count[0] | painter->count[1] | painter->count[2] | painter->count[3]) != 0) {
         slots_check(scene);
-        input = input > GFX2_SPRITE_AREA ? GFX2_SPRITE_AREA : input;
-        gfx2_scene_surface(&build.part, GFX2_SCENE_SPRITE_TILES, 0, 128u | (input / 64u) << 16, 64,
-                           WORD3_TILES);
+        gfx2_scene_surface(&build.part, GFX2_SCENE_SPRITE_TILES, GFX2_TILE_STORE,
+                           128u | (GFX2_TILE_STORE_BYTES / 64u) << 16, 64, WORD3_TILES);
         bind(&build, GFX2_BIND_SPRITE_TILES, GFX2_SCENE_SPRITE_TILES);
     }
     gfx2_part_command(&build.part, OP_UNI, 1);

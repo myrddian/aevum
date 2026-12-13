@@ -63,6 +63,7 @@ typedef struct {
     const uint8_t *set; /* The list bank, then the descriptor bank. */
     uint8_t *memory;    /* The device array while a frame executes. NULL in the pre-pass. */
     struct Gfx2Profile *profile; /* Optional observation, owned by the host for this run. */
+    uint32_t fill_limit;         /* Remaining frame budget expressed in line fills. */
     uint32_t front[2];  /* Raster and scene front indices at the frame's start. */
     uint32_t surface[GFX2_SURFACE_BINDINGS]; /* S0-S7: a surface slot, or 0 when unbound. */
     uint32_t uniform[GFX2_UNIFORMS];
@@ -150,11 +151,14 @@ const Gfx2Command *gfx2_command(uint32_t opcode);
  * run past the bank. On success *command is the command. */
 uint32_t gfx2_decode(uint32_t header, uint32_t index, const Gfx2Command **command);
 
+const uint8_t *gfx2_cache_read(const Gfx2Cp *cp, uint32_t space, uint32_t first, uint32_t bytes);
+void gfx2_cache_hint(const Gfx2Cp *cp, uint32_t space, uint32_t first);
+
 /* A surface descriptor, slots 1-31 (§Surface descriptor). Row bytes are ceil(width x bpp / 8). */
 typedef struct {
     uint32_t base, width, height, stride, row_bytes;
     uint8_t format, space, role;
-    bool wrap;
+    bool wrap, managed;
 } Gfx2Surface;
 
 #define GFX2_SURFACE_VALID UINT32_C(0x80000000)

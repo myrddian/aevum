@@ -71,6 +71,13 @@ bool gfx2_frame_valid(const uint8_t *state)
         gfx2_word(state, GFX2_SCENE_FRONT) > 1 || !set_cost(state, GFX2_ACTIVE, &active_cost)) {
         return false;
     }
+    uint32_t fills = gfx2_word(state, GFX2_CACHE_FILLS);
+    if ((fills && !gfx2_word(state, GFX2_FRAME_COST)) ||
+        fills > (GFX2_FRAME_COST_MAX - active_cost) / GFX2_CACHE_COST ||
+        (fills && gfx2_word(state, GFX2_WAIT_PAGE))) {
+        return false;
+    }
+    active_cost += fills * GFX2_CACHE_COST;
     uint32_t cost = gfx2_word(state, GFX2_FRAME_COST);
     uint32_t remaining = gfx2_word(state, GFX2_FRAME_REMAINING);
     uint32_t in_flight = gfx2_word(state, GFX2_FRAME_STARTED) - gfx2_word(state, GFX2_FRAME_PUBLISHED);
@@ -142,11 +149,11 @@ static bool extension_word_kept(uint32_t word)
            word == VIDEO_DISPLAY_COPPER_ERROR;
 }
 
-/* Graphics V2 words 19, 25-31, 42-47 and 71-255 are reserved. */
+/* Graphics V2 words 19, 25-31, 42-47 and 73-255 are reserved. */
 static bool gfx2_word_reserved(uint32_t word)
 {
     return word == 19 || (word >= 25 && word <= 31) || (word >= 42 && word <= 47) ||
-           word > GFX2_WAIT_PAGE;
+           word > GFX2_CACHE_TWO_WAY;
 }
 
 static bool retired_video_zero(const uint8_t *state)
@@ -165,12 +172,13 @@ static bool retired_video_zero(const uint8_t *state)
     return true;
 }
 
-/* The legacy framebuffer, the retired video and extension words, the Blitter queue claim in the
- * sequencer suffix (words 264-269), the reserved Graphics V2 words, PENDING bit 7 (BLIT never
- * rises in peripherals v14) and bits 31:11 of PENDING and ENABLE are zero. */
+/* The retired framebuffer after the tags, the retired video and extension words, the Blitter queue
+ * claim in the sequencer suffix (words 264-269), the reserved Graphics V2 words, PENDING bit 7
+ * (BLIT never rises in peripherals v14) and bits 31:11 of PENDING and ENABLE are zero. */
 bool gfx2_retired_zero(const uint8_t *state)
 {
-    if (!bytes_zero(state, CONS32_FRAME_BYTES) || !retired_video_zero(state)) {
+    if (!bytes_zero(state + GFX2_CACHE_BYTES, CONS32_FRAME_BYTES - GFX2_CACHE_BYTES) ||
+        !retired_video_zero(state)) {
         return false;
     }
     for (uint32_t word = VIDEO_LIST_QUEUE_CHANNEL; word <= VIDEO_LIST_QUEUE_ORPHAN; word++) {
@@ -209,6 +217,7 @@ static uint32_t gfx2_word_limit(uint32_t word)
     switch (word) {
     case GFX2_UPLOAD_STATE:
         return 2;
+    case GFX2_CACHE_TWO_WAY:
     case GFX2_LONG_ACCESS:
         return 1;
     case GFX2_UPLOAD_RESULT:
@@ -251,9 +260,9 @@ static bool bindings_valid(const uint8_t *state)
 /* The cheap word checks run first, so a bad word never reaches a pre-pass walk. */
 bool gfx2_valid(const uint8_t *state)
 {
-    return gfx2_retired_zero(state) && gfx2_words_in_range(state) && kept_values_valid(state) &&
-           bindings_valid(state) && gfx2_commit_valid(state) && gfx2_frame_valid(state) &&
-           gfx2_upload_valid(state);
+    return gfx2_cache_valid(state) && gfx2_retired_zero(state) && gfx2_words_in_range(state) &&
+           kept_values_valid(state) && bindings_valid(state) && gfx2_commit_valid(state) &&
+           gfx2_frame_valid(state) && gfx2_upload_valid(state);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

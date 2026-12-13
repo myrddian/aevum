@@ -26,7 +26,10 @@ flowchart TB
     FIFO --> DRAIN[Upload drain] --> VR[(VRAM)]
     CP -->|transfer commands| BLIT[CP blitter]
     BLIT <-->|copies and raster operations| VR
-    BLIT -->|LOAD| IN[(Input TRAM and map RAM)]
+    BLIT -->|explicit LOAD| IN[(Input TRAM and map scratch)]
+    CP -.->|optional managed LOAD| CACHE[Read-only input and map caches]
+    VR -->|demand fills| CACHE
+    CACHE -->|managed samples and row overrides| PP
     IN -->|STORE| BLIT
     CP -->|program, uniforms, clipped DRAW| PP[One four-lane PP]
     IN -->|samples and row overrides| PP
@@ -49,8 +52,9 @@ flowchart TB
     TEXT[Text and glyph planes] --> COMP --> VIDEO[Display]
 ```
 
-A CPU upload reaches VRAM through a FIFO. A LOAD subsequently moves VRAM data to local
-memory. The distinction matters when attributing costs. LIBG2 TEXT lowers to CP EXPAND
+A CPU upload reaches VRAM through a FIFO. A scratch LOAD copies bytes.
+A managed LOAD may warm a line. The PP can fetch with every hint omitted.
+LIBG2 TEXT lowers to CP EXPAND
 and can do substantial work with the PP idle. The scanout text plane is a separate path.
 For clarity the diagram omits MOVE within TRAM, display bindings and upload page interlocks.
 
@@ -101,16 +105,27 @@ software. The profiler, address tags, JSON, scheduler and timeline generator con
 
 ## TRAM cache prototype for one PP
 
-The [minimum versus oracle replay](perf-log.md#minimum-versus-oracle-with-128-byte-cache-lines)
-supports trying **128-byte direct-mapped lines** first. Use separate 64 KiB input
-and 16 KiB map caches. Keep output bands explicit. The experiment leaves the current
-LOAD contract intact. In the proposed cache path, demand reads must work with every
-hint ignored. A hint cannot pin a line or guarantee residency.
+[Live measurements](perf-log.md#two-way-managed-tram) compare direct mapping
+and two-way LRU at **128 bytes per line**. The simulator defaults to two ways.
+Input and map have separate tags. Minimum models 64 and 16 KiB respectively.
+Demand reads work with every hint ignored. The diagram leaves shared data
+RAM, uncached fallback and port scheduling open.
+[ADR 0041](../adr/0041-managed-tram.md) describes the simulator boundary.
+
+At 16 MiB VRAM, a block address is 17 bits. Two ways give 256 input sets
+and 64 map sets. Store 9 and 11 tag bits respectively, plus a valid bit per
+line and a replacement bit per set. That is 6,976 logical bits versus 6,016
+direct. Keep the data stationary. The C model reorders tag words to encode
+recency in snapshots. In RTL update a single bit for a demand access.
+Compare both tags in parallel per lookup and select a narrow data beat,
+or pipeline the tag decision ahead of a single data read. Check the cost
+of simultaneous lookup, fill and invalidate before assuming zero hit stalls.
+Logical bits alone cannot predict RAM block packing or ALMs.
 
 Before considering a second PP, measure how many lookups the four lanes can sustain.
 Exercise dependent map-to-tile reads, conflicting addresses and refills concurrent
-with hits. Compare a burst-capable explicit LOAD path, two-way 128-byte lines and
-direct-mapped 256-byte lines. Record stalled cycles, DDR traffic, ALMs, M10Ks and
+with hits. Compare a burst-capable explicit LOAD path and both 128-byte policies.
+Record stalled cycles, DDR traffic, ALMs, M10Ks and
 timing slack. The replay's byte-by-byte source history is an offline analysis aid.
 Leave it out of RTL.
 
@@ -177,7 +192,7 @@ ports, replicated logic and the timing critical path in the review.
 | Start, completion, publication, interrupts and lock waits under the selected profile | A sequencer and bounded execution units. The C frame-start walk does not require a single-cycle frame |
 | Accepted lists, refusal codes and indices for that profile, absence of partial effects on refusal | Reuse a decoder and arithmetic across validation and execution. Avoid expanding a bounded loop into thousands of copies |
 | [Pixel ISA](../../spec/graphics/pixel-processor-v1.md) arithmetic, clipping, row overrides, masking, same-word results and DST | Derive required intermediate widths. Schedule synchronous RAM reads, forwarding, multiplies and writes within budget |
-| Explicit LOAD visibility, ordered output bytes, both band buffers and display pages | Infer banked RAM, test broadcast and port arbitration, and account for read-during-write behaviour |
+| Explicit scratch copies, coherent managed reads independent of hints, ordered output bytes, both band buffers and display pages | Infer banked RAM, test broadcast and port arbitration, and account for read-during-write behaviour |
 | Frozen LIBGFX interface and LIBG2 fences | Exercise guest workloads and compare published pixels, fence order and exceptional cases |
 
 For the first synthesis experiment, isolate one PP with its local memories. Include programs
