@@ -46,6 +46,79 @@ the upper byte across a stalled request and a change of bus owner. See the
 [bus map](../../../spec/bus/memory-v9.md#address-map) and
 [interrupt registers](../../../spec/devices/mmio-v2.md#interrupt-controller).
 
+## DMA sequencer
+
+The CPU bus unit runs programmable lists independently of the CPU instruction stream.
+The CPU remains the sole external bus master. The sequencer shares its transaction
+latch. Graphics V2's two submission slots belong to a separate command processor.
+
+| Scope | List capacity | What it establishes |
+| --- | --- | --- |
+| [Full v12](../../../spec/devices/mmio-v12.md) | Four channels | The software model and full sequencer contract. |
+| [Compact MiSTer](../../adr/0043-copy-only-fpga.md) | Channel 0 | A deliberate reduction to control implementation area and prove one working path. |
+| [Expansion candidate](../../../fpga/mister/README.md#software-concurrency) | Two independently waiting lists | Share a decoder, word-transfer datapath and CPU bus latch. Measure before committing to this profile. |
+
+Keep the number of lists separate from the instruction set. Even the earlier
+[COPY/END design](../../../fpga/mister/README.md#single-list-cpu-bus-checkpoint)
+let software chain descriptor copies without CPU intervention between transfers.
+The dispatcher reads commands and retires END. The word DMA advances only on a
+successful destination write. The compact build has since gained more commands.
+
+**The CPU arms work early. The sequencer owns the promised timing.** For a note
+change, the musician cares which sample first hears it. The CPU can be executing
+unrelated instructions when that sample is mixed. Specify what must happen by
+which edge, how early software must arm it and what a missed deadline does.
+
+| [Full v12 operation](../../../spec/devices/mmio-v12.md#wait-and-timing) | Guarantee once armed |
+| --- | --- |
+| WAIT followed by SIGNAL | The local event bit is set on the qualifying edge. |
+| Ordinary WAIT followed by MOVE | Urgent priority only. There is no completion bound. |
+| Timed sound MOVE, mode 5 | With release edge R, the reserved write completes in R through R+11. |
+| Timed sound MOVE, mode 6 | Release at T−12 for sample edge T. The new value affects that sample if the owner preserves the voice settings. |
+
+For these sound MOVEs, full v12 allows one active reservation and requires at
+least 16 edges between admitted release edges. A missed arm cutoff suppresses
+the write. Two list contexts do not create two reservations. Test a busy CPU bus,
+a late arm and competing lists. Compare actual event and sample edges with the
+requested ones. Record misses separately from transfer throughput.
+
+The [compact clock-wait option](../../adr/0043-copy-only-fpga.md#command-timing-checks)
+implements modes 0 and 5. Its recorded trace has SIGNAL on edge 520 and a timed
+MOVE released at 720 completing at 721. The default compact build omits WAIT.
+Sample-clock mode 6 belongs to the full profile.
+
+The [two-list simulation](../sequencer-pair.md) reproduced a timed write at R+4
+with ROM and forced refresh while the other list signalled exactly on R. A CPU
+that continuously requests the bus can starve instruction fetch before either
+list arms. The [live guest experiment](../sequencer-pair.md#live-guest-impact)
+scavenges first and gives one instruction read priority after 16 edges
+without a grant. Each free fetch restarts the shared timer. With the v9
+refresh ceiling, make the two cold WAIT/action pairs runnable at least
+148 edges before release. This candidate leaves bulk COPY scavenging.
+It has no effect on the current machine or RTL.
+
+**Include repeated prefetch cancellation in the refresh tests.**
+The [CPU loop and SDRAM slot replay](../sequencer-pair.md#prefetch-cancellation-and-refresh)
+found that a redirect on every edge can prevent refresh. Check the guest
+age ceiling and the physical per-chip gap independently. The candidate
+keeps one history bit for consecutive first RAM prefetch presentations
+and suppresses immediate reissue on the second cancellation. Verify it
+with simultaneous DMA and audio before adopting it.
+
+**Use CPU block moves for synchronous copies.** The [kernel policy](../../../kernel/seq_policy.c)
+keeps disk reads and console repaints on the CPU. In the [32 KiB FileRead trial](../sequencer-bench.md#ordinary-fileread),
+native MOVEW took 211,009 guest edges against 768,863 for 64 sequencer jobs.
+The [console scroll trial](../sequencer-bench.md#existing-programs-and-native-transfer-controls)
+took 412,406 edges per scroll with a job per row, versus 41,197 for the native path.
+Those results include software overhead.
+
+The [audio/video fixture](../../../tests/benchmarks/sequencer-av.c) drives a PCM
+stream and a display list together. It starts only two lists. Use it to measure
+overlap, then check a blocked list alongside a runnable one, worst service gaps
+and fitted area. The fixture needs operations beyond COPY/END. A two-channel
+profile also needs matching kernel admission or support for all four logical
+channels. Keep the four-channel ABI intact until that decision is made.
+
 ## Start with these sheets
 
 | Sheet | Read for |

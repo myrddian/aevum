@@ -2387,6 +2387,31 @@ bench-emulator-v2 bench-bus-idle-v2: build/cons32-emulatorbench build/kernel.c32
 	CONS32_BUS_IDLE_RUNS="$(CONS32_BUS_IDLE_RUNS)" CONS32_EMULATOR_GRAPHICS=v2 \
 	    build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
+# Two independently waiting lists on one shared sequencer and bus. Offline timing study only.
+.PHONY: bench-seq-pair
+SEQ_PAIR = tests/benchmarks/seqpair
+bench-seq-pair: build/seq-pair
+	build/seq-pair
+
+build/seq-pair: $(wildcard $(SEQ_PAIR)/*.c $(SEQ_PAIR)/*.h) tests/components/cpu_harness.c \
+                tests/components/cpu_list_bus_test.h tests/components/cpu_test.h build/libcons32.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Itests/components -Ihardware/devices \
+	    $(SEQ_PAIR)/*.c tests/components/cpu_harness.c build/libcons32.a -o $@
+
+# Run the paired sequencer against live V2 guest CPUs, with and without a 16-edge fallback.
+.PHONY: bench-seq-load
+bench-seq-load: build/cons32-seqload build/kernel.c32n build/bench-soccer-v2.img build/flux-v2.img build/flux-tunnel.img
+	build/cons32-seqload build/kernel.c32n build/bench-soccer-v2.img build/flux-v2.img build/flux-tunnel.img
+
+build/libseqload.a: tests/benchmarks/seqload/live.c $(SEQ_PAIR)/pair.c $(SEQ_PAIR)/pair.h \
+                    $(SEQ_PAIR)/cancel.h build/libcons32.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -I$(SEQ_PAIR) -c $< -o build/seqload.o
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -c $(SEQ_PAIR)/pair.c -o build/seqload-pair.o
+	$(AR) rcs $@ build/seqload.o build/seqload-pair.o
+
+build/cons32-seqload: $(MACHINE_SOURCES) $(wildcard tools/seqload/*.odin) build/libseqload.a
+	$(ODIN) build tools/seqload $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@
+
 # The same workloads with 30 frames each traced edge by edge for the free-edge run lengths.
 bench-bus-idle: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 	CONS32_BUS_IDLE_RUNS=1 build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
