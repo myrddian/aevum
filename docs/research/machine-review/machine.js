@@ -16,11 +16,11 @@ const units=[
  'Each slot holds 256 × 16 descriptor words plus 1,024 command words. The producer writes the free slot and COMMIT freezes it for validation.',
  'Release a slot on completion. Snapshot padding and copying do not imply a third physical bank.'],
  ['cp',1115,76,'Command processor','32-bit list words','p','draw',
- 'Decode lists in order. The CP issues pixel programs and owns blits, fills, transfers and band stores. The general DMA list runs separately.',
+ 'Decode lists in order. The CP issues pixel programs and owns blits, fills, transfers and band stores. The CPU’s DMA sequencer runs independently.',
  'Share decoding and address generation where possible. Count unfinished writes before declaring completion.'],
- ['dma',145,187,'Single-list DMA','32-bit words · 1 context','b','ram',
- 'Channel zero requests a free guest bus slot. COPY fetches four descriptor words and alternates source reads with destination writes.',
- 'The compact profile polls events. Check software admission, terminal edges and CPU coherence.'],
+ ['dma',145,187,'DMA sequencer','A[31:0] · D32','b','ram',
+ 'The CPU arms timed work early. The sequencer delivers the event without waiting for software to reach the right instruction. Compact MiSTer needs the ClockWait option.',
+ 'Check the promised event edge under CPU contention. Full v12 allows one timed sound reservation even with four list channels.'],
  ['port',461,187,'Bus owner','A[31:0] · 72 out / 37 in','b','ram io upload sound draw',
  'CPU and sequencer share one downstream bus. Request includes byte address, data, command, wait age and byte enables.',
  'Keep the owner stable through waits. A DMA store becomes visible to CPU prefetch on successful completion.'],
@@ -97,19 +97,19 @@ const bg=txt(28,24,'01   GUEST DOMAIN    /    IMPLEMENTED RTL','tiny',blue,'star
   txt(28,576,'CPU ADDRESS   /   ALL 32 LINES THROUGH DECODE','tiny',mint,'start')+
   txt(650,576,'No direct CPU → VRAM reads   ·   Widths denote payloads','tiny',gray,'start')
 diagram(system,594,bg,units,net,{
- all:['All paths','The left half follows the compact MiSTer build. The right half shows the intended V2 data paths. A is address, D is data and BE is byte enable.',
+ all:['All paths','The sequencer handles timed work. Full v12 has four channels. Compact MiSTer has one, with optional clock waits. Two lists sharing one executor are under study.',
  'Preserve A[31:0] at CPU pins and through arbitration. Truncating to 24 bits maps IRQ ENABLE at 0xF005A004 onto RAM at 0x0005A004.'],
  boot:['Boot','The microcode loader assembles a 64-bit control word from 16-bit host data. The processor waits for valid loading and SDRAM initialization.',
  'Native and ROM installations take a separate path into the RAM controller under reset. The highlighted path is microcode only.'],
  io:['I/O','The address decoder selects disk, timers, text or input. The device drives the chosen response. Its own state stays local.',
  'The disk uses a 32-bit LBA and 16-bit buffer data. Keep sector transfers distinct from the CPU byte lane mask.'],
- ram:['CPU / DMA','One byte address and one word share the guest bus. A 32-bit RAM word crosses the 16-bit pins in two beats.','Prove a read and a write during refresh. Confirm the reply edge before optimizing throughput.'],
+ ram:['CPU / DMA','Arm timed actions ahead of their deadline. In full v12, a timed sound MOVE can target the sample that hears the change. The compact option uses CPU edges only.','Test a busy CPU and a late arm. A generic WAIT gives MOVE priority only. A timed MOVE reserves service.'],
  sound:['Sound','The CPU changes audio state over MMIO. A separate word port serves samples in the SDRAM pool.','Eight PCM channels share one stepper. Inspect sheet 03 for the sample deadline.'],
  upload:['Upload','The CPU writes a word into the upload FIFO. Physical staging packs bursts for DDR3.','The logical FIFO drains independently of burst service. Track the visibility of each accepted write.'],
  draw:['Render','The processor fills a slot. The CP issues DRAW. Local TRAM supplies samples and collects the band. The blitter stores it to VRAM.','Trace data hazards through completion. The PP can stall on a miss while unrelated resident work remains local.'],
  display:['Display','Composition reads the published surfaces. The selected front pages stay protected until released at a display boundary.','Check a late render. The current picture repeats and the next list can dispatch independently.']
 })
-refs(system,[['Board top','fpga/mister/cons32_machine.sv'],['MiSTer port widths',template],['V2 contract',adr],['Graphics implementation map','docs/research/graphics-v2-rtl-map.md']])
+refs(system,[['Sequencer timing','spec/devices/mmio-v12.md#wait-and-timing'],['Compact profile','docs/adr/0043-copy-only-fpga.md'],['Board top','fpga/mister/cons32_machine.sv'],['MiSTer port widths',template],['V2 contract',adr],['Graphics implementation map','docs/research/graphics-v2-rtl-map.md']])
 /* SPDX-FileCopyrightText: 2026 Enzo Reyes
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
