@@ -205,6 +205,9 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
     I32 pane;
 
     if (g->opening.kind == PANE_TEXT) {
+        if (strlen(path) == strlen(GUI_LOGO) && CompleteSame(path, GUI_LOGO, strlen(path))) {
+            return LaunchLogo(g);
+        }
         PixelsListed(path, &g->opening);
     }
     pane = PaneSplit(g, focused, path, *args ? args : NULL);

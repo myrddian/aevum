@@ -60,6 +60,7 @@ static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 #include "wallpaper.HC"
 #include "compose.HC"
 #endif
+#include "launcher.HC"
 
 #define GUI_SECOND_MS 1000
 
@@ -311,6 +312,7 @@ I32 main()
 #ifdef GUI_V2
         DesktopDrain(&gui);
 #endif
+        LogoCheck(&gui);
         second = StatusTick(&gui, &since, &frames);
         if (second) {
             SecondChecks(&gui);

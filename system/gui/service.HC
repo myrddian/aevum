@@ -68,7 +68,11 @@ static I32 ClientOpen(class GuiState *g, KMessage *msg)
     g->opening.w = req.width;
     g->opening.h = req.height;
     p = g->focus < 0 ? NULL : &g->panes[g->focus];
-    slot = PaneSplit(g, p, req.title, NULL);
+    if (strcmp(req.title, "Logo") == 0 && LogoClient(msg->sender)) {
+        slot = PaneFit(g, p, req.title, req.width, req.height);
+    } else {
+        slot = PaneSplit(g, p, req.title, NULL);
+    }
     g->opening.kind = PANE_TEXT;
     if (slot < 0) {
         ShmClose(req.handle);

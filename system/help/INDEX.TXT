@@ -1,7 +1,7 @@
 CONS-32 help. help NAME prints a page. Try help demos for V2 shows.
 Programs in /BIN:
   SHELL    the console shell and its built-in commands
-  LISP     start the Lisp world
+  LISP     start the Lisp world    LOGO    draw and learn with a turtle
   LS       list directories
   CAT      read files or copy incoming pipeline text
   STAT     show a path's type, size and version

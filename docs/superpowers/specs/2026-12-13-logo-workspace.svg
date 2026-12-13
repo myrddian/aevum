@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1040" height="540" viewBox="0 0 1040 540" role="img" aria-labelledby="title desc">
+  <title id="title">Logo on CONS-32 · two moments at the same prompt</title>
+  <desc id="desc">On the left, a little green turtle waits at home. On the right, after five
+  steps of a square, it faces down and the next instruction is a right turn.</desc>
+  <defs>
+    <style>
+      text { font: 14px monospace; fill: #fff1e8 }
+      .title { font: bold 18px monospace; fill: #1d2b53 }
+      .bold { font-weight: bold }
+      .night { fill: #1d2b53 }
+      .blue { fill: #29adff }
+      .green { fill: #00e436 }
+      .yellow { fill: #ffec27 }
+      .paper { fill: #fff1e8 }
+      .centre { text-anchor: middle }
+    </style>
+    <g id="turtle" shape-rendering="crispEdges">
+      <path class="night" d="M-4 -14H4V-12H6V-6H8V-8H13V-2H10V5H12V10H6V8H3V11H1V14H-1V11H-3V8H-6V10H-12V5H-10V-2H-13V-8H-8V-6H-6V-12H-4Z"/>
+      <path class="green" d="M-3 -12H3V-10H4V-6H-4V-10H-3Z M-11 -6H-8V-4H-11Z M8 -6H11V-4H8Z M-10 6H-7V8H-10Z M7 6H10V8H7Z"/>
+      <path class="night" d="M-3 -10H-1V-8H-3Z M1 -10H3V-8H1Z"/>
+      <path fill="#008751" stroke="#00e436" stroke-width="2" d="M-4 -5H4L7 -2V4L4 7H-4L-7 4V-2Z"/>
+      <path class="green" d="M-2 -2H2V0H4V3H2V4H-2V3H-4V0H-2Z"/>
+    </g>
+    <g id="workspace">
+      <rect class="night" width="480" height="448"/>
+      <rect class="paper" y="32" width="480" height="320"/>
+      <text x="12" y="22" class="bold green">LOGO</text>
+      <text x="86" y="22">File</text>
+      <text x="156" y="22">Book</text>
+      <text x="226" y="22">Editor</text>
+      <use xlink:href="#turtle" transform="translate(456,16) scale(.72)"/>
+      <rect x="8" y="416" width="66" height="26" rx="3" class="green"/>
+      <rect x="81" y="416" width="66" height="26" rx="3" class="blue"/>
+      <rect x="154" y="416" width="66" height="26" rx="3" fill="#ff77a8"/>
+      <rect x="227" y="416" width="66" height="26" rx="3" class="paper"/>
+      <g class="centre">
+        <text x="41" y="434" class="night bold">Run</text>
+        <text x="114" y="434" class="night bold">Step</text>
+        <text x="187" y="434" class="night bold">Stop</text>
+        <text x="260" y="434" class="night bold">Reset</text>
+      </g>
+      <text x="306" y="434">Walk</text>
+      <path stroke="#c2c3c7" stroke-width="3" d="M350 429H403"/>
+      <rect x="347" y="421" width="8" height="16" class="yellow"/>
+      <text x="413" y="434">Instant</text>
+    </g>
+  </defs>
+  <rect width="1040" height="540" fill="#e7ebee"/>
+  <text x="26" y="40" class="title">01   Ready to draw</text>
+  <text x="534" y="40" class="title">02   What comes next?</text>
+  <g transform="translate(26,64)">
+    <use xlink:href="#workspace"/>
+    <use xlink:href="#turtle" transform="translate(240,192)"/>
+    <text x="12" y="370">Hello! Try typing <tspan class="yellow">FD 100</tspan></text>
+    <text x="12" y="389">Press Enter to walk forward.</text>
+    <text x="12" y="408" class="green bold">?</text>
+    <rect x="29" y="395" width="8" height="15" class="paper"/>
+  </g>
+  <g transform="translate(534,64)">
+    <use xlink:href="#workspace"/>
+    <path d="M240.5 192.5V132.5H300.5V192.5" fill="none" stroke="#000" stroke-linecap="square"/>
+    <use xlink:href="#turtle" transform="translate(300,192) rotate(180)"/>
+    <text x="12" y="370" class="yellow">Paused  /  Repeat 3 of 4</text>
+    <text x="12" y="389">Next up is RIGHT 90</text>
+    <text x="12" y="408" class="green bold">?</text>
+    <text x="29" y="408">REPEAT 4 [FD 60 <tspan class="yellow bold" text-decoration="underline">RT 90</tspan>]</text>
+    <rect x="79" y="414" width="70" height="30" rx="4" fill="none" stroke="#ffec27" stroke-width="2"/>
+  </g>
+</svg>
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->

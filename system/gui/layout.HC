@@ -221,6 +221,38 @@ static I32 PaneSplit(class GuiState *g, class Pane *p, U8 *path, U8 *args)
     return PaneSplitAt(g, p, kind, size / 2, path, args);
 }
 
+// Give an application's fixed image enough room for its controls. Keep the usual
+// half split when possible, then try the other axis before accepting clipping.
+static I32 PaneFit(class GuiState *g, class Pane *p, U8 *title, I32 width, I32 height)
+{
+    I32 cols = (width + GUI_CELL_W - 1) / GUI_CELL_W;
+    I32 rows = 1 + (height + GUI_CELL_H - 1) / GUI_CELL_H;
+    I32 w;
+    I32 h;
+    Bool across;
+    Bool down;
+
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        return DeskOpen(g, title, NULL);
+    }
+#endif
+    if (p == NULL) {
+        return PaneFill(g, title, NULL);
+    }
+    w = p->w / GUI_CELL_W;
+    h = p->h / GUI_CELL_H;
+    across = w >= cols + PANE_MIN_COLUMNS && h >= rows;
+    down = h >= rows + PANE_MIN_ROWS && w >= cols;
+    if (across && (!down || p->w >= p->h)) {
+        return PaneSplitAt(g, p, NODE_COLUMNS, w / 2 < w - cols ? w / 2 : w - cols, title, NULL);
+    }
+    if (down) {
+        return PaneSplitAt(g, p, NODE_ROWS, h / 2 < h - rows ? h / 2 : h - rows, title, NULL);
+    }
+    return PaneSplit(g, p, title, NULL);
+}
+
 // The first pane, leftmost and topmost, of subtree n.
 static I32 NodeFirstPane(class GuiState *g, I32 n)
 {

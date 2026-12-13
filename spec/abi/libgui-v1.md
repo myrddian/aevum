@@ -215,6 +215,11 @@ empty frame. It clips the fixed image to the body under the title
 and fills any unused area in the theme's body colour. Resizing changes the
 viewport. It preserves the image dimensions.
 
+The desktop's [Logo shortcut](../tools/logo-v1.md) launches the client
+directly and lets it open a single shared window. In tiled frames the
+compositor can shift the divider or use the other split direction to fit the requested
+image and title. Other clients retain the ordinary half split.
+
 Write an entire image into the pointer returned by gui_pixels. A successful
 gui_present hands that image to the GUI. Stop writing through the old
 pointer and call gui_pixels again to get the other page. It may contain
