@@ -1,0 +1,26 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; Leave 0 through 62 on the stack. Stop the loop at 60 so the temporary
+; operands for the termination test also fit in the 64-entry register file.
+    LIT 0
+again:
+    DUP
+    LIT 1
+    ADD
+    DUP
+    LIT 60
+    SUB
+    JZ filled
+    JMP again
+filled:
+    LIT 61
+    LIT 62
+    PICK 62
+    XCH 62
+    PUT 1
+    XCH 0
+    PICK 0
+    PUT 0
+    SWAP
+    HALT

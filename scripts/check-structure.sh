@@ -18,8 +18,10 @@ FUNC_HARD=100
 LINE_HARD=120
 
 files=$(find hardware simulator microcode native toolchain mcp compiler kernel boot system examples tools tests \
-    scripts -type f \( -name '*.c' -o -name '*.h' -o -name '*.HC' -o -name '*.odin' -o -name '*.sh' \
-    -o -name '*.uasm' -o -name '*.s32' \) 2>/dev/null | sort)
+    scripts fpga \( -path 'fpga/sys' -o -path 'fpga/*/sys' \) -prune -o -type f \
+    \( -name '*.c' -o -name '*.h' -o -name '*.HC' -o -name '*.odin' -o -name '*.sh' -o -name '*.cpp' \
+    -o -name '*.uasm' -o -name '*.s32' -o -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' \) \
+    -print 2>/dev/null | sort)
 if [ -z "$files" ]; then
     echo "check-structure: no source files found under $root" >&2
     exit 2
@@ -48,13 +50,15 @@ function finish_file() {
         report("warning", current ": " lines " lines, consider splitting past " file_soft)
     }
 }
+{ sub(/\r$/, "") }
 FNR == 1 {
     finish_file()
     current = FILENAME
     lines = 0
     start = 0
     pending = ""
-    is_c = current ~ /\.([ch]|HC)$/
+    is_c = current ~ /\.([ch]|cpp|HC)$/
+    is_hdl = current ~ /\.(sv|v)h?$/
     is_odin = current ~ /\.odin$/
 }
 {
@@ -84,7 +88,20 @@ is_odin && pending != "" && /^\).*\{$/ {
     start = FNR
     pending = ""
 }
-/^\}/ && start {
+# HDL blocks use aligned start/end keywords. Single-statement processes need no span.
+is_hdl && !start {
+    process = $1 ~ /^(always|always_ff|always_comb|always_latch|initial)$/
+    header = $0
+    sub(/[[:space:]]*\/\/.*/, "", header)
+}
+is_hdl && !start && ($1 ~ /^(function|task)$/ ||
+    (process && header ~ /[[:space:]]begin([[:space:]]*:[[:space:]]*[[:alnum:]_]+)?[[:space:]]*$/)) {
+    start = FNR
+    name = $1
+    indent = substr($0, 1, match($0, /[^[:space:]]/) - 1)
+    closing = (name == "function" || name == "task") ? "end" name : "end"
+}
+(start && !is_hdl && /^\}/) || (start && is_hdl && $1 == closing && index($0, indent closing) == 1) {
     size = FNR - start + 1
     where = current ":" start
     if (size > func_hard) {

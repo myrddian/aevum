@@ -1,0 +1,34 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Voice 0 at F005B400. A0 stays zero. Select a 344.53 Hz sawtooth.
+    NOT A0 ZERO -> M0
+    DEPOSIT A0 M0 28 4 -> A5
+    DEPOSIT A5 ONE 18 1 -> A5
+    DEPOSIT A5 ONE 16 1 -> A5
+    DEPOSIT A5 ONE 15 1 -> A5
+    DEPOSIT A5 M0 12 2 -> A5
+    PASS_L A5 ZERO STORE              ; seek sample word zero
+    ADD A5 FOUR -> A6
+    PASS_L A6 M0 STORE                ; write all ones and advance
+    PASS_L A5 ZERO STORE
+    PASS_L A6 ZERO LOAD -> A2         ; read back on the sound MMIO edge
+    DEPOSIT A5 ONE 10 1 -> A5
+    DEPOSIT A0 ONE 17 1 -> M1
+    PASS_L A5 M1 STORE
+    ADD A5 FOUR -> A5
+    ADD A5 FOUR -> A5
+    DEPOSIT A0 ONE 5 1 -> A1
+    OR A1 ONE -> M1
+    PASS_L A5 M1 STORE
+    ADD A5 FOUR -> A5
+    ADD A5 FOUR -> A5
+    DEPOSIT A0 M0 4 4 -> M1
+    PASS_L A5 M1 STORE
+    ADD A5 FOUR -> A5
+    DEPOSIT A0 M0 0 8 -> M1
+    PASS_L A5 M1 STORE
+    ADD A5 FOUR -> A5
+    DEPOSIT A0 ONE 7 1 -> M1
+    PASS_L A5 M1 STORE
+playing:
+    JMP playing

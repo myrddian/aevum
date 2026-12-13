@@ -136,6 +136,15 @@ The general graphics upload path uses COPY. MOVE is restricted to valid voice
 parameters, the stage alias, Copper select, scene SUBMIT and the guarded queue
 kick described below.
 
+The [single-list FPGA profile](../../docs/adr/0042-software-admitted-copy.md) takes
+software-admitted COPY descriptors. Before START, software checks both full spans,
+alignment, direction and count on the immutable descriptor. Each bus address is in
+bytes and advances by four per completed word. Software uses a CPU byte copy for
+odd byte lengths or unaligned addresses. This profile preserves the bus and completion
+edges of valid descriptors and propagates live endpoint faults. Submitting a malformed
+raw COPY descriptor directly to this profile has unspecified behavior.
+The [compact FPGA profile](../../docs/adr/0043-copy-only-fpga.md) defines its smaller channel bank and command subset.
+
 STREAM descriptor is `{ram_address, capacity_words, final_word_count, 0}`.
 Capacity is a power of two in 64..65,536. A zero final count means continuous.
 Otherwise the final count is 1..capacity, with exactly that many words to publish.

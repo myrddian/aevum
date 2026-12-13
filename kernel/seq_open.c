@@ -9,6 +9,7 @@
 #if __CONS32_PROFILE__
 #include "console_switch.h"
 #include "gfx_device.h"
+#include "seq_copy.h"
 #include "timing.h"
 
 #include <string.h>
@@ -52,27 +53,22 @@ static bool config_valid(const SeqConfig *config)
            config->scratch_bytes <= 262144u && offset <= 262144u - config->scratch_bytes;
 }
 
-/* Test every descriptor's storage extent after copying it to the kernel's pool run. The
- * device still validates the opcode and endpoint when it fetches the immutable descriptor. */
+/* Validate the private descriptor before publishing its aligned RAM address. */
 static bool rebase_descriptors(const SeqConfig *config, uint32_t *desc, uint32_t data,
                                bool immutable_data)
 {
     for (uint32_t i = 0; i < config->descriptor_count; i++, desc += 4) {
         uint32_t offset = desc[0];
-        uint32_t words = desc[2];
         if (config->authority & SEQ_AUTH_SOUND) {
-            words = desc[1];
+            uint32_t words = desc[1];
             if (words < 64 || words > 65536u || (words & (words - 1u)) ||
                 desc[2] > words || desc[3] != 0) {
                 return false;
             }
-        } else if (words == 0 || words > SEQ_MAX_DATA / 4u || desc[3] > 1 ||
-                   (immutable_data && desc[3] != 0) ||
-                   (desc[1] & 3u)) {
-            return false;
-        }
-        if ((offset & 3u) || offset > config->data_bytes ||
-            words > (config->data_bytes - offset) / 4u) {
+            if ((offset & 3u) != 0 || !seq_contains_bytes(0, config->data_bytes, offset, words * 4u)) {
+                return false;
+            }
+        } else if (!seq_copy_admitted(config, desc, gfx_device_v2) || (immutable_data && desc[3] != 0)) {
             return false;
         }
         desc[0] = data + offset;
