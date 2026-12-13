@@ -22,6 +22,12 @@ desktop_options :: proc(t: ^testing.T) {
 	testing.expect(t, legacy_ok)
 	testing.expect_value(t, legacy.config, machine.V1_CONFIG)
 
+	testing.expect(t, !plain.fast_boot)
+	quick, quick_ok := parse_options({"--fast-boot", "p.c32n"})
+	testing.expect(t, quick_ok && quick.fast_boot)
+	_, duplicate := parse_options({"--fast-boot", "--fast-boot", "p.c32n"})
+	testing.expect(t, !duplicate)
+
 	v2, v2_ok := parse_options({"--graphics", "v2", "--once", "p.c32n"})
 	testing.expect(t, v2_ok)
 	testing.expect_value(t, v2.config, machine.V2_MIN_CONFIG)
@@ -39,4 +45,12 @@ desktop_options :: proc(t: ^testing.T) {
 	testing.expect(t, !bad_ok)
 	_, missing_ok := parse_options({"--once", "p.c32n", "--graphics"})
 	testing.expect(t, !missing_ok)
+}
+
+@(test)
+fast_boot_stops_at_first_audible_frame :: proc(t: ^testing.T) {
+	audio := Audio_Output{fast_boot = true}
+	testing.expect(t, skip_boot_silence(&audio, []i16{0, 0}))
+	testing.expect(t, !skip_boot_silence(&audio, []i16{0, 0, 0, -1}))
+	testing.expect(t, !skip_boot_silence(&audio, []i16{0, 0}))
 }

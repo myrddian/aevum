@@ -21,7 +21,10 @@ output=$2
 demo=examples/lisp
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-trap 'exit 1' HUP INT TERM
+trap 'exit 1' INT TERM
+if [ "${OS:-}" != Windows_NT ]; then
+    trap 'exit 1' HUP
+fi
 
 python3 - "$flavor" "$scratch/primitives.c" <<'PY'
 from pathlib import Path

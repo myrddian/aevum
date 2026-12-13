@@ -15,6 +15,7 @@ AUDIO_PREROLL_FRAMES :: machine.SAMPLE_RATE / 20 // 50 ms
 Audio_Output :: struct {
 	id:      sdl.AudioDeviceID,
 	started: bool,
+	fast_boot: bool,
 }
 
 start_audio :: proc() -> Audio_Output {
@@ -37,9 +38,27 @@ start_audio :: proc() -> Audio_Output {
 	return {id = id}
 }
 
+// Never queue accelerated silence ahead of the first audible frame. Once a
+// sound starts the normal preroll owns the queue for the rest of the session.
+skip_boot_silence :: proc(audio: ^Audio_Output, samples: []i16) -> bool {
+	if !audio.fast_boot {
+		return false
+	}
+	for sample in samples {
+		if sample != 0 {
+			audio.fast_boot = false
+			return false
+		}
+	}
+	return true
+}
+
 play_samples :: proc(system: ^machine.Machine, audio: ^Audio_Output, terminal: bool) -> bool {
 	frames: [machine.SAMPLE_CHANNELS * machine.SAMPLE_CAPACITY]i16
 	count := machine.read_audio(system, frames[:])
+	if skip_boot_silence(audio, frames[:count * machine.SAMPLE_CHANNELS]) {
+		return true
+	}
 	queued := sdl.GetQueuedAudioSize(audio.id) / AUDIO_FRAME_BYTES
 	if count != 0 {
 		if audio.started && (queued == 0 || queued > machine.SAMPLE_CAPACITY) {

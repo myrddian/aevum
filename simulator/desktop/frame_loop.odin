@@ -30,6 +30,8 @@ run_frames :: proc(
 	remaining := options.vblanks
 	frame_deadline := sdl.GetTicks()
 	meter: Host_Capacity
+	output.audio.fast_boot = options.fast_boot && !options.once
+	boot_frames := 2 * REFRESH_HZ
 	for {
 		start := time.tick_now()
 		if !poll_input(system, controllers, debugger) {
@@ -66,6 +68,9 @@ run_frames :: proc(
 		}
 
 		edges := machine.clock_count(system) - before
+		if boot_frames == 0 || terminal || debugger_active(debugger) {
+			output.audio.fast_boot = false
+		}
 		if !present_frame(system, output, paused, terminal) {
 			return false
 		}
@@ -78,7 +83,12 @@ run_frames :: proc(
 				output.display.width, output.display.height, machine.inspect(system).clocks)
 			break
 		}
-		if !options.once {
+		if output.audio.fast_boot {
+			// Only drop wall-clock waits. Each vblank still polls input,
+			// runs every guest edge and presents the complete frame.
+			boot_frames -= 1
+			frame_deadline = sdl.GetTicks()
+		} else if !options.once {
 			wait_for_frame(&frame_ms, &frame_deadline)
 		}
 	}
