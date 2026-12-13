@@ -5,6 +5,7 @@
 
 """Exercise the V2 desktop through console 1 and inspect actual composed output."""
 
+from demos import desktop
 from lisp_demos import Machine
 
 F9, F10, F11 = 0x01010042, 0x01010043, 0x01010044
@@ -115,6 +116,17 @@ def run(m):
     pixel(40, 58, "000000")
     assert not any("error" in s or "TRAP" in s for s in lines(1)), lines(1)
 
+
+# The standard disk has its own boot configuration. Exercise the shell command
+# and check the composed wallpaper and floating shell just as on the GUI disk.
+with Machine("build/cons32-mcp", "build/kernel.c32n", "build/system.img", "--disk-volatile") as machine:
+    machine.await_prompt("/>")
+    machine.line("gui")
+    for _ in range(3):
+        machine.step(50_000_000)
+    assert "GUI theme FRIENDLY" in machine.console(), machine.console()
+    desktop(machine)
+print("V2 system image launched the FRIENDLY object desktop from the shell")
 
 with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img", "--disk-volatile") as machine:
     run(machine)

@@ -124,9 +124,10 @@ with tempfile.TemporaryDirectory() as directory:
                     machine.step(50_000_000)
                     machine.step(50_000_000)
                     machine.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in "GUI\n"])
-                    # BOOT.CFG still names SHELL. WORK needs the alternate palette.
+                    # V1 defaults to WORK and needs the alternate palette.
+                    # V2 starts FRIENDLY, which already has Logo's colours.
                     mode = "desktop" if version == "v2" else "gui"
-                    debug(Logo(machine, mode, fresh=False), 240)
+                    debug(Logo(machine, mode, fresh=False), 0 if version == "v2" else 240)
                 else:
                     app = Logo(machine, "system")
                     sample(app)

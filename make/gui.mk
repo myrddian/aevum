@@ -155,7 +155,7 @@ test-gui-v2-objects: build/cons32-mcp build/kernel.c32n build/cons32-disk build/
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py
 
 .PHONY: test-gui-v2-desktop
-test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n build/gui.img
+test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n build/gui.img build/system.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img

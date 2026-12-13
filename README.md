@@ -55,7 +55,8 @@ Type `LOGO` at the shell or click **LOGO** at the top right of the desktop.
 | `make run-gui-v2-tiled` | V2 tiled MAIN workspace |
 | `make run-gui-v1` | Legacy V1 GUI |
 
-The standard `build/system.img` starts the shell. Run `gui` there for the V2 desktop.
+The standard `build/system.img` starts the shell. Run `gui` there for the same
+FRIENDLY colour desktop as `make run-gui`.
 For a V1 shell use `build/system-v1.img` and `--graphics v1`. Existing personal images
 keep their installed programs and boot configuration. Back up any work kept on generated
 images before rebuilding.

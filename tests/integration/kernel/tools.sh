@@ -244,7 +244,7 @@ expect_lines 6 '/> run MKDIR /T/A' '/>' "error: cannot make '/T/A': already exis
 expect_lines 7 '/> run MKDIR -p /T/A' '/>' "exit 0"
 
 expect_lines 8 '/> run CP /SYS/BOOT.CFG /T' '/>' "exit 0"
-expect_lines 9 '/> cat /T/BOOT.CFG' '/>' "SESSION=/BIN/SHELL" "DESKTOP=ON"
+expect_lines 9 '/> cat /T/BOOT.CFG' '/>' "SESSION=/BIN/SHELL" "DESKTOP=ON" "THEME=FRIENDLY"
 expect_lines 10 '/> run CP /T/BOOT.CFG /t/boot.cfg' '/>' \
     "error: cannot copy '/T/BOOT.CFG': same file as '/t/boot.cfg'" "exit 1"
 expect_lines 11 '/> run /BIN/TST/OUTPIPE' '/>' "console" "exit 0"
@@ -252,7 +252,9 @@ expect_lines 12 '/> /BIN/TST/OUTPIPE | GREP p' '/>' "pipe"
 expect_lines 13 '/> /BIN/TST/OUTPIPE > /T/OUT.TXT' '/>'
 expect_lines 14 '/> cat /T/OUT.TXT' '/>' "pipe"
 expect_lines 15 '/> run /BIN/TST/OUTPIPE self' '/>' "self 1 0" "exit 0"
-expect 16 '/> run LS -l /T/BOOT.CFG' '(.[0] | test("^- 30  [0-9]+  /T/BOOT.CFG$")) and .[1] == "exit 0"'
+boot_size=$(ls_rows /SYS | awk '$1 == "BOOT.CFG" { print $2 }')
+expect 16 '/> run LS -l /T/BOOT.CFG' \
+    '(.[0] | test("^- '"$boot_size"'  [0-9]+  /T/BOOT[.]CFG$")) and .[1] == "exit 0"'
 expect_lines 17 '/> run CP /T/A /T/C' '/>' "error: cannot copy '/T/A': is a directory" "exit 1"
 
 expect_lines 19 "/L> run CP $long /T/A/B" '/L>' "exit 0"
