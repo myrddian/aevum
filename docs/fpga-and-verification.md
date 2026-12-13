@@ -7,6 +7,15 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # FPGA migration and verification
 
+Start a MiSTer design review with the [whole-machine diagrams and bit widths](research/machine-review/README.md).
+The review distinguishes the compact board baseline from the proposed Graphics V2 path,
+compares existing MiSTer implementations and lists the evidence needed before choosing a circuit.
+
+**CPU address pins are always 32 bits.** Preserve `A[31:0]` from the CPU through arbitration,
+request storage, waits and device selection. `RAM_BITS = 24` sizes a 16 MiB RAM window only.
+Derive a narrower device-local index only after full address decode.
+See the [address alias check](research/machine-review/README.md#cpu-address-lines).
+
 ## First target
 
 Translate the [CPU v1](../spec/microarchitecture/processor-v1.md) controller and datapath to handwritten SystemVerilog. The controller issues a microword per edge, so the control store needs a synchronous read that returns the next word on the following edge. A 4,096 × 64-bit control store holds 262,144 payload bits before implementation overhead. The dispatch memory is 1,024 entries of 13 bits, enough for a target below 4,096 and the unset sentinel 4,096. The A scratchpad is 256 words, the M scratchpad 16, and the micro-return stack 32 entries. Only the control store is synchronous block RAM ([ADR 0009](adr/0009-cpu-v1.md)). The A and M scratchpads, dispatch memory, micro-return stack and 64-entry data stack buffer are asynchronous LUT or distributed RAM, because the two-stage pipeline reads them on the execute edge. The 2-word prefetch queue is registers. Start with resettable registers for state the reset contract clears so reset does not depend on clearing block RAM at once. Test reset in each phase, entry writes at valid boundaries, fault suppression, stack spill and fill ordering, and prefetch flush on a matching bus write.

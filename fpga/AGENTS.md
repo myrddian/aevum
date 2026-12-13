@@ -5,6 +5,29 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # FPGA development
 
+## Read before any RTL work
+
+Before planning, generating or editing RTL, read the
+[whole-machine architecture review](../docs/research/machine-review/README.md)
+and inspect the relevant [block diagrams](../docs/research/machine-review/index.html).
+Identify the target profile, the applicable specification and ADRs, and the owners
+of the signals you will change. For Graphics V2 pixel work, also read the
+[PP function and prior-art guide](../docs/research/machine-review/pixel-processor.md).
+Use the C model to check observable results and ordering. Derive the circuit from
+the interface contract, memory ports, timing and area budget. Keep simulator-only
+traces and predictive cost calculations out of the RTL.
+
+**CPU address pins are always 32 bits, A[31:0].** Preserve the full guest byte
+address through the CPU and SoC ports, CPU/DMA arbitration, request latches,
+waits, retries, decode, snooping and fault reporting. Never size these paths
+from installed RAM. `RAM_BITS = 24` describes a 16 MiB RAM region. Only after
+full address decode may a selected endpoint derive a narrower local index.
+
+For bus changes, check the elaborated address port widths and run the
+[address alias check](../docs/research/machine-review/README.md#cpu-address-lines).
+On the 16 MiB machine, `0x0005A004` selects RAM, `0xF005A004` selects IRQ ENABLE
+and `0x0105A004` must fault. All three have identical low 24 bits.
+
 Follow the [project coding standard](../docs/coding-standard.md) for all project-owned
 RTL, simulation drivers and test programs.
 
@@ -66,8 +89,6 @@ RTL, simulation drivers and test programs.
 - Every production interface signal needs a hardware consumer. Share existing buses for
   infrequent operations when doing so preserves execution timing. Put register dumps, trace
   buses and test-only read ports in `fpga/test/`.
-- Carry the full 32-bit byte address through arbitration and device selection. Use a narrower
-  index only inside a decoded region or for a transfer already constrained to that region.
 - Use the shared memory transaction for CPU reads and writes of MMIO registers. Keep register
   state with its device and return the selected value on the existing 32-bit read bus. Expose
   a dedicated signal only when a hardware action requires it, such as an interrupt or a bus grant.
