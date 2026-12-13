@@ -62,22 +62,26 @@ build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o 
 
 CREATE_TESTS = test-create-c test-create-hc test-create-lisp
 .PHONY: test-create $(CREATE_TESTS)
-test-create: $(CREATE_TESTS)
+test-create: $(CREATE_TESTS) test-create-desktop
+
+.PHONY: test-create-desktop
+test-create-desktop: build/cons32-mcp build/kernel.c32n build/gui.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py desktop
 
 $(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
 
 .PHONY: test-music
-test-music: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img build/gui-v2.img
+test-music: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/music.py
 
 .PHONY: test-pixel
-test-pixel: build/clip-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img build/gui-v2.img
+test-pixel: build/clip-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/pixel.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/studio.py
 
 .PHONY: test-libgui
-test-libgui: build/gui-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img build/gui-v2.img
+test-libgui: build/gui-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
 
 GUI_SOURCES = system/libgui/protocol.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
@@ -100,7 +104,7 @@ build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)
 
-build/gui.img build/gui-v2.img: build/gui%.img: build/system%.img build/cons32-disk
+build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/cons32-disk
 	cp $< $@.tmp
 	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
@@ -114,48 +118,67 @@ build/desktop-v2.img: build/gui-v2.img build/cons32-disk
 	rm -f $@.cfg
 	mv $@.tmp $@
 
-.PHONY: run-gui-v2 run-gui-v2-tiled
+.PHONY: run-gui-v1 run-gui-v2 run-gui-v2-tiled
+run-gui: build/cons32-desktop build/kernel.c32n build/gui.img
+	build/cons32-desktop --disk build/gui.img --disk-volatile build/kernel.c32n
+
+run-gui-v1: build/cons32-desktop build/kernel.c32n build/gui-v1.img
+	build/cons32-desktop --graphics v1 --disk build/gui-v1.img --disk-volatile build/kernel.c32n
+
 run-gui-v2: build/cons32-desktop build/kernel.c32n build/desktop-v2.img
 	build/cons32-desktop --graphics v2 --disk build/desktop-v2.img --disk-volatile build/kernel.c32n
 
 run-gui-v2-tiled: build/cons32-desktop build/kernel.c32n build/gui-v2.img
 	build/cons32-desktop --graphics v2 --disk build/gui-v2.img --disk-volatile build/kernel.c32n
 
-run-gui: build/cons32-desktop build/kernel.c32n build/gui.img
-	build/cons32-desktop --disk build/gui.img --disk-volatile build/kernel.c32n
-
 # The session program, its themes and chrome, its text panes, its layout, its command line, its pixel and
 # scene panes, full-screen programs and switching themes, through MCP (tests/integration/gui).
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
-test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects
+test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos
+
+.PHONY: test-gui-demos
+test-gui-demos: build/cons32-mcp build/kernel.c32n build/gui.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demos.py
+
+.PHONY: test-gui-v2-automation
+test-gui-v2-automation: build/cons32-mcp build/kernel.c32n build/desktop-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/automation.py
 
 .PHONY: test-gui-v2-objects
 test-gui-v2-objects: build/cons32-mcp build/kernel.c32n build/cons32-disk build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py
 
 .PHONY: test-gui-v2-desktop
-test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n build/desktop-v2.img
+test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n build/gui.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	GRAPHICS_ARGS="--graphics v2" sh tests/integration/gui/$*.sh \
 	    build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 
-test-gui: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/session.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/text_pane.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/layout.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/route.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/cmdline.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/pixels.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/fullscreen.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/integration/gui/themes.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
+.PHONY: test-gui-v1
+test-gui: test-gui-v2 test-gui-v1
+test-gui-v1: export GRAPHICS_ARGS = --graphics v1
+test-gui-v1: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/session.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/text_pane.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/layout.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/route.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/cmdline.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/pixels.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/fullscreen.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	sh tests/integration/gui/themes.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
 
 # The GUI's frame costs, measured and reported, never checked (tests/gui/bench.sh). Not part of
 # make test.
-bench-gui: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
-	sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
+.PHONY: bench-gui-v1
+bench-gui-v1: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	GRAPHICS_ARGS="--graphics v1" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+
+bench-gui: export GRAPHICS_ARGS = --graphics v2
+bench-gui: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+	sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

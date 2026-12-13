@@ -6,6 +6,7 @@
 
 #include "internal.h"
 
+#include <kernel.h>
 #include <string.h>
 
 bool lisp_device_handle_type(char type, DeviceResource *kind)
@@ -79,6 +80,10 @@ void lisp_device_release(LispWorld *world, DeviceDomain domain)
     uint32_t end = domain == DEVICE_GFX ? DEVICE_SAMPLE : DEVICE_RESOURCE_COUNT;
     for (uint32_t i = first; i < end; i++) {
         memset(world->devices->resources[i], 0, sizeof(world->devices->resources[i]));
+    }
+    if (domain == DEVICE_GFX) {
+        /* A listener outlives its demo. A standalone claim stays with the task. */
+        (void)GraphicsReturn();
     }
 }
 

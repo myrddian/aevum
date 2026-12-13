@@ -79,11 +79,14 @@ memory layout are the same in both kinds of frame.
 The V2 GUI creates `/HOME/<user>/DESKTOP` on first entry to DESKTOP.
 Only a newly created folder receives the six defaults. Removing one
 or keeping an empty folder is valid. Re-entering the frame or running
-`desktop` at F10 scans the folder in directory order. `desktop ID`
-also opens the named inspector. The cache holds 32 entries, eight per
-page. Click Next to cycle pages. An unreadable or oversized directory
-shows a diagnostic and no objects, since partial lookup could hide
-duplicate IDs. Drawing never reads the directory.
+`desktop` at F10 scans the whole DESKTOP tree and returns to its root.
+`desktop ID` also selects the containing folder and page and opens the
+inspector. The cache holds up to 128 entries across all folders. Each
+page shows eight siblings in disk order. Click Next to cycle pages.
+Absolute entry paths must fit in 127 bytes. An unreadable directory,
+an overlong path or a tree over capacity shows a diagnostic and no
+objects, since partial lookup could hide duplicate IDs. Drawing never
+reads the directory.
 
 A regular file with a case-insensitive `.OBJ` suffix is a descriptor.
 It holds five nonempty printable ASCII fields in the following order,
@@ -99,7 +102,7 @@ TARGET=/BIN/PIXEL
 ```
 
 ID and NAME each hold up to 40 bytes. ID excludes spaces, slash and
-an initial `@`. IDs compare with ASCII case folding within this folder.
+an initial `@`. IDs compare with ASCII case folding across this user’s desktop tree.
 CLASS and ICON hold up to 15 bytes each. A missing theme icon falls
 back to the initial of NAME. TARGET holds up to 127 bytes.
 
@@ -110,17 +113,32 @@ back to the initial of NAME. TARGET holds up to 127 bytes.
 | `listener` | `/BIN/LISP` | Start a fresh native REPL |
 | `folder` | Absolute directory path | List its entries in a console with LS |
 | `document` | Absolute file path | Open in EMACS |
+| `sprite` | Absolute sprite path | Start Pixel with the path as one packed argument |
 | `shadow` | Object ID | Follow references to the final object's action |
 
-Directories and other files appear directly as folders and documents.
-Their IDs are `@` followed by the on-disk name. Renaming them changes
-that ID. To preserve identity across renames use a descriptor and keep
-its ID stable. A descriptor's own filename and label can both change.
-Moving it outside this directory breaks references until the ID returns.
+Ordinary `.SPR` and `.PX` files are sprites. Other ordinary files are documents.
+Physical subdirectories open in the desktop icon column. A folder
+descriptor such as Files still lists its target in LS. The desktop never
+follows descriptors during enumeration. Click Up to return to the parent.
+New folder fills an empty command line with `desktop mkdir `. Type one
+valid name and press Return to create it in the displayed folder.
+Directory and ordinary file IDs are `@` followed by their path relative
+to DESKTOP. Renaming these entries changes their IDs.
+
+A descriptor keeps its ID across renames and moves within the tree.
+Drag a valid descriptor onto a visible subdirectory or Up to move it
+and show its destination. Dropping over a window cancels the drag.
+The GUI checks the source and destination directory change stamps
+against the scan before calling FileRename. The stamp checks and
+rename are separate kernel calls. An occupied destination is refused.
+Moving an entry outside the desktop tree breaks references until the ID
+returns. The GUI does not drag ordinary files or directories.
 
 Click to open. Right-click an exposed object to inspect it. The modal
 inspector consumes input until an action or Escape. Choose Open (`o` or
-Return), Make shadow (`s`) or Lisp Listener (`l`). A shadow has a `>`
+Return), Make shadow (`s`) in the current folder or Lisp Listener (`l`).
+In a subfolder Pin to desktop (`p`) creates a shadow at the root and
+switches to its page. A shadow has a `>`
 badge and a separate `LINKn.OBJ` entry with a new ID and the resolved
 target's ID, name and icon. Name and icon are snapshots. Malformed entries,
 duplicate IDs, missing references and cycles have a `!` badge and offer
@@ -132,8 +150,46 @@ The elements are the selected ID, class and absolute **entry** path.
 A shadow supplies its own metadata. A malformed descriptor supplies
 an empty ID and class `invalid`. Quotes and backslashes are escaped.
 An initialisation longer than the 256-event console queue is refused.
-The Listener icon starts an ordinary REPL with no selection. There are
-no new kernel calls or LIBGUI messages.
+The Listener icon starts the [desktop REPL](../lang/lisp-v1.md#desktop-listener)
+without an initial selection.
+
+### Desktop automation port
+
+The V2 GUI owns `desktop.v1`, separate from the LIBGUI window port.
+It accepts one synchronous request per frame. The caller creates a fresh
+shared [DesktopRecord](../../system/gui/desktop_protocol.h), zeroes it,
+fills the inputs and sends the four-byte handle. It keeps the mapping
+unchanged until the reply. The GUI snapshots inputs, rejects handles
+retained for clipboard or windows and closes its mapping before replying.
+The reply type is a signed kernel-style result, zero on success, with no
+payload. On success the record holds the selected object's current data.
+Release the caller's shared handle on every path.
+
+| Request | Input | Result |
+| --- | --- | --- |
+| 1 Find | ID | Object snapshot |
+| 2 Inspect | ID | Select the containing page and open the inspector |
+| 3 Open | ID | Built-in action of the resolved target |
+| 4 Shadow | ID and folder | New shadow snapshot |
+| 5 Event | Entry change stamp | Current snapshot of the clicked target if the revision still matches |
+| 6 Edit | ID | Built-in document or sprite editor |
+| 7 Add sprite | ID and absolute .SPR or .PX path | New root sprite descriptor and snapshot |
+
+The record has two 128-byte strings for ID and folder, a 32-bit stamp,
+then class, path, target, label and resolved ID in arrays of 16, 128,
+128, 41 and 128 bytes. Strings are NUL terminated. Requests use the
+[existing kernel primitives](kernel-v10.md). The GUI accepts actions on the
+active desktop and defers to pointer capture, modal inspection and display
+loans by returning busy where appropriate.
+
+Interactive opens resolve shadows before checking for a named port
+`desk.<class>` in lower case. A live handler gets a one-way type 5 post
+with a four-byte stamp. It uses request 5 to retrieve the object.
+An entry edited, removed or moved after the click cannot silently redirect
+that event to a new entry at the same slot. If the queue is full the GUI
+reports busy. If the handler is absent the native action runs. The GUI
+never waits for a callback. Ports are cooperative session resources and
+do not authenticate tasks.
 
 ## Using the library
 
@@ -342,7 +398,7 @@ The [integration test](../../tests/integration/gui/client.py) launches
 [Swatches](../../examples/gui/swatches.c) from the GUI shell and checks
 composed RGB, input, console IDs, user close and task death. It opens a shell,
 resizes it during an edit, quits the launcher and completes the command. For a manual
-run, start `make run-gui`, then enter `run /DEMO/SWATCHES` in the MAIN shell.
+run, start `make run-gui`, then enter `run /DEMO/SWATCHES` in the floating shell.
 Hover over a tile or press Space to rotate the colours. Press T to open a
 shell, click Swatches and press Q to quit. The shell remains available.
 

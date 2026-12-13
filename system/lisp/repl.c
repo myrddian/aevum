@@ -13,12 +13,15 @@
 #include "device_bridge.h"
 #include "repl_start.h"
 #include "workbench.h"
+#ifdef LISP_DESKTOP
+#include "desktop.h"
+#endif
 
 #include <cons32.h>
 #include <kernel.h>
 #include <string.h>
 
-typedef enum LineResult { LINE_OK, LINE_INVALID, LINE_QUIT } LineResult;
+typedef enum LineResult { LINE_OK, LINE_INVALID, LINE_QUIT, LINE_EVENT } LineResult;
 
 static LispWorld world;
 
@@ -44,9 +47,24 @@ static void erase_echoed_char(void)
     }
 }
 
-static int32_t next_character(void)
+static int32_t next_character(bool events)
 {
-    while (!KeyAvail() && (lisp_workers_pending(&world) || lisp_gc_pending(&world))) {
+    while (!KeyAvail()) {
+        bool background = lisp_workers_pending(&world) || lisp_gc_pending(&world);
+#ifdef LISP_DESKTOP
+        if (events && lisp_desktop_listening()) {
+            if (lisp_desktop_poll()) {
+                return -2;
+            }
+            if (!background) {
+                TaskSleep(8);
+                continue;
+            }
+        }
+#endif
+        if (!background) {
+            break;
+        }
         if (!lisp_run_ready(&world)) {
             if (lisp_gc_pending(&world)) {
                 lisp_gc_poll(&world);
@@ -62,12 +80,15 @@ static int32_t next_character(void)
     return GetChar();
 }
 
-static LineResult read_line(char *line)
+static LineResult read_line(char *line, bool events)
 {
     uint32_t length = 0;
     bool invalid = false;
     for (;;) {
-        int32_t c = next_character();
+        int32_t c = next_character(events && !length && !invalid);
+        if (c == -2) {
+            return LINE_EVENT;
+        }
         if (c < 0 || c == 3) {
             cons32_putc('\n');
             return LINE_QUIT;
@@ -103,7 +124,7 @@ static LineResult read_line(char *line)
 
 static bool read_debug_line(char *line)
 {
-    LineResult result = read_line(line);
+    LineResult result = read_line(line, false);
     if (result == LINE_INVALID) {
         line[0] = 0;
     }
@@ -152,7 +173,12 @@ static int repl_loop(void)
     for (;;) {
         char line[LISP_LINE];
         cons32_puts("LISP> ");
-        LineResult result = read_line(line);
+        LineResult result = read_line(line, true);
+        if (result == LINE_EVENT) {
+            cons32_puts("[desktop open]\n");
+            evaluate_line("(%desktop-dispatch)");
+            continue;
+        }
         if (result == LINE_QUIT || (result == LINE_OK && strcmp(line, ":quit") == 0)) {
             return 0;
         }
@@ -186,10 +212,35 @@ static bool start_warm_entry(LispValue entry)
     return true;
 }
 
+static int enter_listener(bool debugger, bool warm, LispValue entry)
+{
+    if (debugger) {
+        lisp_condition_start(&world);
+        world.debugger = debug_world;
+        world.resume_trap = resume_world;
+    }
+    if (warm) {
+        if (!start_warm_entry(entry)) {
+            return 1;
+        }
+        cons32_puts("CONS-32 Lisp warm REPL. Type :quit to leave.\n");
+    } else {
+        cons32_puts(lisp_native_definitions(&world) ? "CONS-32 Lisp native REPL. Type :quit to leave.\n"
+                                                     : "CONS-32 Lisp bootstrap REPL. Type :quit to leave.\n");
+    }
+    return repl_loop();
+}
+
 int main(void)
 {
     int32_t argc;
     char **argv = TaskArgv(&argc);
+#ifdef LISP_DESKTOP
+    bool desktop = argc == 2 && strcmp(argv[1], "--desktop") == 0;
+    if (desktop) {
+        argc = 1;
+    }
+#endif
     LispReplOptions options;
     if (!lisp_repl_options(argc, argv, &options)) {
         return 1;
@@ -200,8 +251,12 @@ int main(void)
     bool prepare_only = first + 1 == argc && strcmp(argv[first], "--prepare") == 0;
     application = first == argc || prepare_only;
 #endif
-    LispValue entry;
-    bool warm = !application && first == argc && lisp_band_resume(&world, options.pages, &entry) == BAND_WARM;
+    LispValue entry = LISP_NIL;
+    bool warm = !application && first == argc;
+#ifdef LISP_DESKTOP
+    warm = warm && !desktop;
+#endif
+    warm = warm && lisp_band_resume(&world, options.pages, &entry) == BAND_WARM;
     if (!warm && !lisp_init_with_pages(&world, options.pages)) {
         cons32_puts("LISP: cannot allocate its arenas\n");
         return 1;
@@ -228,21 +283,13 @@ int main(void)
         }
     }
 #endif
-    if (options.debugger) {
-        lisp_condition_start(&world);
-        world.debugger = debug_world;
-        world.resume_trap = resume_world;
+#ifdef LISP_DESKTOP
+    if (desktop && !lisp_desktop_start(&world)) {
+        Print("Desktop library: %s\n", world.error);
+        return 1;
     }
-    if (warm) {
-        if (!start_warm_entry(entry)) {
-            return 1;
-        }
-        cons32_puts("CONS-32 Lisp warm REPL. Type :quit to leave.\n");
-    } else {
-        cons32_puts(lisp_native_definitions(&world) ? "CONS-32 Lisp native REPL. Type :quit to leave.\n"
-                                                     : "CONS-32 Lisp bootstrap REPL. Type :quit to leave.\n");
-    }
-    return repl_loop();
+#endif
+    return enter_listener(options.debugger, warm, entry);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

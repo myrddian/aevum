@@ -16,7 +16,11 @@ desktop_options :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
 	plain, plain_ok := parse_options({"--once", "p.c32n"})
 	testing.expect(t, plain_ok)
-	testing.expect_value(t, plain.config, machine.V1_CONFIG)
+	testing.expect_value(t, plain.config, machine.V2_MIN_CONFIG)
+
+	legacy, legacy_ok := parse_options({"--graphics", "v1", "--once", "p.c32n"})
+	testing.expect(t, legacy_ok)
+	testing.expect_value(t, legacy.config, machine.V1_CONFIG)
 
 	v2, v2_ok := parse_options({"--graphics", "v2", "--once", "p.c32n"})
 	testing.expect(t, v2_ok)

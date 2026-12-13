@@ -8,6 +8,24 @@
 
 #include <string.h>
 
+/* The shell preserves the spelling of a bare name or relative path. */
+static bool tunnel_name(const char *path)
+{
+    const char *name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    const char *wanted = "TUNNEL";
+    while (*wanted) {
+        char c = *name++;
+        if (c >= 'a' && c <= 'z') {
+            c -= 'a' - 'A';
+        }
+        if (c != *wanted++) {
+            return false;
+        }
+    }
+    return !*name;
+}
+
 static bool quit(void)
 {
     while (KeyAvail()) {
@@ -49,7 +67,7 @@ static Cons32DeviceStatus animate(bool bench, uint32_t setup)
 int main(int argc, char **argv)
 {
     /* The V2 executable has two names so both can be boot sessions. */
-    bool tunnel = argc > 0 && strcmp(argv[0], "/DEMO/TUNNEL") == 0;
+    bool tunnel = argc > 0 && tunnel_name(argv[0]);
     bool bench = argc > 1 && strcmp(argv[argc - 1], "bench") == 0;
     uint32_t before = TimeEdges();
     Cons32DeviceStatus status = flux_start(tunnel);

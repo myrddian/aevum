@@ -42,6 +42,22 @@ third-party material and dependencies.
 
 ## Build and run
 
+Run `make run-gui` to boot the **Graphics V2 object desktop** at 1024 × 768.
+The image is volatile. Copy `build/gui.img` to a personal disk for persistent work.
+A plain `make` builds the host tools, kernel and V2 images without requiring SDL.
+`make desktop` also builds the SDL launcher.
+
+| Command | Boot |
+| --- | --- |
+| `make run-gui` or `make run-gui-v2` | V2 desktop with a floating shell and application icons |
+| `make run-gui-v2-tiled` | V2 tiled MAIN workspace |
+| `make run-gui-v1` | Legacy V1 GUI |
+
+The standard `build/system.img` starts the shell. Run `gui` there for the V2 desktop.
+For a V1 shell use `build/system-v1.img` and `--graphics v1`. Existing personal images
+keep their installed programs and boot configuration. Back up any work kept on generated
+images before rebuilding.
+
 The reference configuration is macOS arm64 with Xcode 27.2 (27B52), Apple Clang 21.0.0 (clang-2100.4.1.1), Odin `dev-2026-06:285f6d87b` and GNU Make 3.81. Protocol tests use jq 1.7.1. Compatible toolchains can be selected with `CC`, `AR` and `ODIN`. The desktop target also needs `sdl2-config` and a system SDL2-compatible library. The core builds without SDL2. The system disk build also uses Python 3 to generate demo art and music.
 
 ```sh
@@ -68,13 +84,13 @@ The profile merge uses `xcrun llvm-profdata`; set `LLVM_PROFDATA` to select a ma
 `make test-emulator-performance` measures 120 warm vblanks each of a fixed Robo-Soccer duel and the
 1024 × 768 panel. It reports guest MHz and p99 host time per vblank. Run it on its own for comparable
 timings. Set `CONS32_EMULATOR_MIN_MHZ=16` to enforce the real-time throughput floor on a dedicated host.
-`CONS32_EMULATOR_GRAPHICS=v2` or `make bench-emulator-v2` runs both workloads through LIBGFX's
+By default the benchmark runs both workloads through LIBGFX's
 compatibility driver at the [oracle sizes](spec/abi/libgfx-v3.md#residency-and-capacity).
 It counts scene flips separately from total V2 publications and checks the panel's raster flip.
 `make bench-libgfx-scenes` reports device costs for both programs, measures streamed scene
 submission on two TRAM sizes and times bitmap uploads through LIBGFX.
-Use `make bench-bus-idle-v2` for the corresponding bus trace. The selector accepts only
-`v1` (the default) and `v2`. The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
+Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=v1` to measure the legacy device. The selector accepts only
+`v1` and `v2` (the default). The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
 cover both machines and include the guest benchmarks.
 [Proposed reference host and desktop criteria](docs/adr/0025-emulator-realtime.md)
 
@@ -97,6 +113,11 @@ to submit a prepared scene directly or start a frame with it and add a HUD.
 compiled submission. `make profile-scene2` breaks down
 [guest CPU time](docs/research/perf-log.md#compiled-core-lists).
 Use `make bench-scene2-pp` for the [1024 × 768 pixel processor trace](docs/research/perf-log.md#compiled-scene-throughput).
+
+**Bundled demos.** Type `help demos` at the shell prompt on the standard V2
+disk or in the floating shell. Try `run afterglow`, `run liquid`, `run flux2`,
+`run tunnel` or `run duel`. Press Q to return. Use `more /DEMO/README.TXT`
+for the full catalogue. The V1-only FLUX renderer has its own `make demo-flux-v1` target.
 
 AFTERGLOW and LIQUID run on the minimum V2 configuration with 64 KiB of
 hardware-managed input TRAM.
@@ -417,9 +438,11 @@ display bank on a chosen vertical blank. [Runnable graphics use cases](examples/
 Run `make demo-copper-blitter` to launch the desktop and start the system disk's `/DEMO/COPBLIT`.
 From the CONS-32 shell, enter `run copblit`. Press Q or Ctrl-C to return to the shell.
 
-The display Copper draws the sky gradient and splits the screen at the stage. The scene Copper
-scrolls the logo by row. The Blitter fills the rotating vector object on a draw page, which the
-guest publishes with an explicit vertical-blank flip.
+The display Copper draws the sky gradient and splits the screen at the stage. On V2
+the pixel processor takes the projected face boundaries and logo offsets from row
+tables. On V1 the scene Copper scrolls the logo and the Blitter fills the faces.
+Both paths use the same mesh and edge rounding. For the V2 wireframe version, run
+`run copblit2`.
 
 `make test` checks the showcase pixels, animation and snapshot replay. `make test-desktop` compares
 the monitor export with the SDL-presented bytes for the same scene. `make bench-video`
@@ -624,7 +647,7 @@ into [shared RAM](spec/abi/kernel-v10.md#shared-memory) and send a 12-byte
 range descriptor. Run `make bench-ipc` to compare reading in place with
 copying the buffer between two independently loaded programs.
 
-**V2 desktop.** Run `make run-gui-v2` for the native 1024 × 768 GUI.
+**V2 desktop.** Run `make run-gui` for the native 1024 × 768 GUI.
 It opens DESKTOP with a floating shell. Click the icons down the left
 to open a shell, list files in `/BIN`, start PIXEL, MUSIC or CREATE, or
 open a native Lisp Listener.
@@ -637,7 +660,7 @@ the GUI command line, **F11** cycles windows and **F12** cycles workspaces.
 Run `make run-gui-v2-tiled` to start on MAIN. In an existing V2 session
 use F9 or enter `desktop` on the GUI command line. To start there on your
 own disk, add `DESKTOP=ON` to `/SYS/BOOT.CFG` alongside `SESSION=/BIN/GUI`.
-The two run targets use volatile copies of the disk.
+All GUI run targets use volatile copies of the disk.
 
 **Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
 Choose **Make shadow**. The new icon with a `>` badge opens the same program.
@@ -647,15 +670,37 @@ The original ID appears in its `TARGET` field.
 
 Each user gets a [desktop folder](spec/abi/libgui-v1.md#v2-desktop-objects)
 under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
-at **F10** to refresh. Click the file to edit it in EMACS. The
+at **F10** to refresh. Click the file to edit it in EMACS.
+
+Choose **New folder**, type `Projects` and press Return. Drag the Pixel
+icon onto Projects. Right-click Pixel inside that folder and choose
+**Pin to desktop**. The new shadow follows Pixel across folders. Click
+**Up** to go to the parent folder or drag an object onto **Up** to move it
+there. Dragging moves valid `.OBJ` entries only. The
 [object desktop design](docs/superpowers/specs/2026-12-13-object-desktop-design.md)
-covers identity, actions and the proposed Lisp integration.
+covers identity, actions and the Lisp integration.
+
+**Program the desktop.** Open Listener from a fresh V2 desktop. Enter each
+form on one line. The first form creates an object for the supplied sprite.
+
+```lisp
+(desktop-add-sprite "hero" "/DEMO/HERO.PX")
+(defparameter *sprite* (desktop-find "hero"))
+(defmethod desktop-open ((obj sprite)) (desktop-name obj))
+```
+
+Click Hero. The Listener prints `"hero"`. Now enter
+`(defmethod desktop-open ((obj sprite)) (pixel-edit obj))` and click
+Hero again. Pixel opens the same image. The method handles every sprite
+and its shadows while this Listener is running. Use `:quit` to return
+clicks to the GUI. See the [Lisp desktop API](spec/lang/lisp-v1.md#desktop-listener)
+for inspection, invocation and making shadows.
 
 The V2 image installs [the CORE compositor](spec/abi/libgui-v1.md#compositor)
 at `/BIN/GUI`. It uses LIBDRAW for pane copies, icons and borders, the
 hardware glyph plane for console text and Copper for the wide title bar.
 Run `make test-gui-v2` for the guest integration tests and `make bench-gui-v2`
-for edge counts. The V1 desktop remains available with `make run-gui`.
+for edge counts. The V1 desktop remains available with `make run-gui-v1`.
 
 **Application windows.** [LIBGUI](spec/abi/libgui-v1.md) lets a running
 task open a window in the current GUI workspace. It draws into a shared back
@@ -677,7 +722,7 @@ in `/WORK`. The launch target is volatile. For a persistent project,
 [use a personal copy of the V2 disk](spec/tools/create-v1.md).
 Run `make -j3 test-create` to exercise all three languages.
 
-**[PIXEL Sprite Studio](spec/tools/pixel-v1.md).** In the MAIN shell of
+**[PIXEL Sprite Studio](spec/tools/pixel-v1.md).** In the floating shell of
 `make run-gui`, run `pixel` for the animated cat or `pixel /WORK/HERO.SPR 16`
 for a blank sprite. Draw on three layers, duplicate a pose with D and press
 Space to preview the animation. Ctrl+C copies a selection as both pixels and
@@ -864,7 +909,7 @@ build/cons32-monitor --restore build/pending.c32s
 
 Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. The monitor, the desktop and MCP take `--ram-mib N` for a RAM of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The [memory map](spec/bus/memory-v5.md) defines addresses and wait states. The [snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
 
-The monitor, the desktop and MCP take the same graphics options. `--graphics v1` is the default. `--graphics v2` creates a [Graphics V2](docs/adr/0038-graphics-v2-contract.md) machine and accepts four optional sizes, which default to the guaranteed minimums: `--tram-input-kib` (64 to 1024), `--tram-map-kib` (16 to 256), `--tram-output-kib` (32 to 256) and `--vram-mib` (16 to 256), each a power of two. A size option without `--graphics v2`, a repeated option or an out-of-range size is a usage error that names the option, and nothing is allocated. `cons32-monitor --restore FILE` without `--graphics` creates the machine the file was saved from; with `--graphics` it creates what was asked and the restore refuses a file of another configuration. `cons32-mcp --attach SOCKET` takes no graphics option, because the desktop owns the machine. The desktop, the monitor's frame export, MCP `frame_read` and the debugger show a V2 machine's published picture through the same compositor as V1. The monitor's `Video:` line on V2 reads `Video: frames=N started=N published=N frame_cost=N commit_refusals=N upload_refusals=N`. On a V2 machine `--gfx-timeline FILE` writes the modelled frame timeline of the active command set as CSV (one row per event, in edges from the frame's start, after the run), and `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes the spans inside event N in quarter edges. They change nothing in the run, a V1 machine or an event outside the list is an error that names the option, and the times are the cost model's, modelled and not physical.
+The monitor, the desktop and MCP take the same graphics options. Fresh machines default to `--graphics v2`. Use `--graphics v1` for legacy ROMs, disks and direct V1 register programs. The default creates a [Graphics V2](docs/adr/0038-graphics-v2-contract.md) machine and accepts four optional sizes, which default to the guaranteed minimums: `--tram-input-kib` (64 to 1024), `--tram-map-kib` (16 to 256), `--tram-output-kib` (32 to 256) and `--vram-mib` (16 to 256), each a power of two. A size option without `--graphics v2`, a repeated option or an out-of-range size is a usage error that names the option, and nothing is allocated. `cons32-monitor --restore FILE` without `--graphics` creates the machine the file was saved from; with `--graphics` it creates what was asked and the restore refuses a file of another configuration. `cons32-mcp --attach SOCKET` takes no graphics option, because the desktop owns the machine. The desktop, the monitor's frame export, MCP `frame_read` and the debugger show a V2 machine's published picture through the same compositor as V1. The monitor's `Video:` line on V2 reads `Video: frames=N started=N published=N frame_cost=N commit_refusals=N upload_refusals=N`. On a V2 machine `--gfx-timeline FILE` writes the modelled frame timeline of the active command set as CSV (one row per event, in edges from the frame's start, after the run), and `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes the spans inside event N in quarter edges. They change nothing in the run, a V1 machine or an event outside the list is an error that names the option, and the times are the cost model's, modelled and not physical.
 
 V2 uses [two list slots](spec/devices/mmio-v14.md#frame-model). The renderer can start a
 queued list as soon as its predecessor completes. At each VBlank the display presents

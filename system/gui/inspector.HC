@@ -35,9 +35,14 @@ static U0 InspectDraw(class Theme *t)
     InspectLine(t, 2, ":name", o->label);
     InspectLine(t, 3, ":class", o->kind);
     InspectLine(t, 4, ":id", o->id);
-    InspectLine(t, 5, ":directory", object_dir);
+    U8 *dir = ObjectDirectory(o->parent);
+    InspectLine(t, 5, ":directory", strlen(dir) > 68 ? dir + strlen(dir) - 68 : dir);
     InspectLine(t, 6, ":entry", o->file);
-    InspectLine(t, 7, "", "");
+    if (!o->error && !strcmp(o->kind, "shadow")) {
+        InspectLine(t, 7, ":location", ObjectDirectory(p->parent));
+    } else {
+        InspectLine(t, 7, "", "");
+    }
     InspectLine(t, 8, ":reference", !strcmp(o->kind, "shadow") ? o->target : (U8 *)"-");
     InspectLine(t, 9, o->error ? ":error" : ":resolves-to", o->error ? o->error : p->id);
     InspectLine(t, 10, ":target", target);
@@ -49,7 +54,11 @@ static U0 InspectDraw(class Theme *t)
         RowText(13, "[Make shadow]", t->bar_text, t->bar, false);
     }
     RowText(30, "[Lisp Listener]", t->bar_text, t->bar, false);
-    RowText(49, "*object*  =  (id class path)", t->icon_back, t->icon, false);
+    if (!o->error && o->parent >= 0) {
+        RowText(49, "[Pin to desktop]", t->bar_text, t->bar, false);
+    } else {
+        RowText(49, "*object*  =  (id class path)", t->icon_back, t->icon, false);
+    }
     ScreenCells(INSPECT_X, INSPECT_Y + INSPECT_ACTIONS, chrome_row, INSPECT_W);
 }
 
@@ -61,7 +70,9 @@ static U0 InspectAction(class GuiState *g, U32 key)
     if (key == 'l') {
         ObjectListen(g, slot);
     } else if (!objects[slot].error && key == 's') {
-        ObjectShadow(g, slot);
+        ObjectShadow(g, slot, object_parent);
+    } else if (!objects[slot].error && key == 'p' && object_parent >= 0) {
+        ObjectShadow(g, slot, -1);
     } else if (!objects[slot].error && key == 'o') {
         ObjectOpen(g, slot);
     }
@@ -90,6 +101,8 @@ static Bool InspectEvent(class GuiState *g, U32 event)
                 InspectAction(g, 'o');
             } else if (x >= 13 && x < 26) {
                 InspectAction(g, 's');
+            } else if (x >= 49 && x < 65 && object_parent >= 0) {
+                InspectAction(g, 'p');
             }
         }
         swallow = inspected < 0;
@@ -97,7 +110,8 @@ static Bool InspectEvent(class GuiState *g, U32 event)
         InspectAction(g, 0);
     } else if (type == ROUTE_CHAR) {
         U32 c = event & 0x1FFFFF;
-        if (c == 's' || c == 'o' || c == 'l' || c == 27 || c == '\n' || c == '\r') {
+        if ((c == 'p' && object_parent >= 0) || c == 's' || c == 'o' || c == 'l' ||
+            c == 27 || c == '\n' || c == '\r') {
             InspectAction(g, c == '\n' || c == '\r' ? 'o' : c);
         }
     }

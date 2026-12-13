@@ -200,6 +200,7 @@ session_device() {
         "$out" >/dev/null || fail "video_inspect with GRAPHICS_ARGS '${GRAPHICS_ARGS:-}': $(cat "$out")"
 }
 
+GRAPHICS_ARGS='--graphics v1'
 session_device 1
 GRAPHICS_ARGS='--graphics v2'
 session_device 2

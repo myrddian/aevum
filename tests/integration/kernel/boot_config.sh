@@ -43,7 +43,8 @@ image() {
 
 # The system disk names the shell, and boots as it always did.
 "$disk_tool" "$system_img" get /SYS/BOOT.CFG "$scratch/system.cfg"
-[ "$(cat "$scratch/system.cfg")" = "SESSION=/BIN/SHELL" ] ||
+[ "$(cat "$scratch/system.cfg")" = "SESSION=/BIN/SHELL
+DESKTOP=ON" ] ||
     fail "the system disk's /SYS/BOOT.CFG does not name /BIN/SHELL"
 start shell
 screen

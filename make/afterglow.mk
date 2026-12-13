@@ -18,13 +18,6 @@ build/GLOW.DAT: $(GLOW)/art.py | build
 build/GLOW.PCM: $(GLOW)/score.py | build
 	python3 -B $< $@
 
-build/afterglow.img: build/system-v2.img build/glow-bin build/GLOW.DAT build/GLOW.PCM build/cons32-disk
-	cp $< $@.tmp
-	build/cons32-disk $@.tmp put build/glow-bin /DEMO/AFTERGLOW
-	build/cons32-disk $@.tmp put build/GLOW.DAT /DEMO/GLOW.DAT
-	build/cons32-disk $@.tmp put build/GLOW.PCM /DEMO/GLOW.PCM
-	mv $@.tmp $@
-
 build/afterglow-demo.img: build/afterglow.img
 	cp $< $@.tmp
 	printf 'SESSION=/DEMO/AFTERGLOW\n' > $@.cfg

@@ -210,23 +210,14 @@ static U0 FullscreenEvent(class GuiState *g, U32 event)
     }
 }
 
-// Once a second while lent, for a lost type-9 event (kernel-v6, A lost event): a borrower that
-// still runs, not held, has the screen. Otherwise GraphicsAcquire is the race-free probe. The
-// borrower's task entry alone is not, as it shows held while the hold still saves the screen. The
-// GUI's call returns 0 only once the GUI owns graphics again; while the borrower owns them, a hold
-// still saving included, it is a borrow from a task that does not lend, which the kernel refuses
-// with -6 and changes nothing. Then the screen is back: held asks End or Keep, as the held event
-// would, and an ended borrower is returned. Logs GUI lost T.
+// Once a second while lent, recover a lost type-9 event. The borrower may still
+// be running after GraphicsReturn, or already held while HOLD is still saving.
+// Ownership changes only once the screen is back.
 static U0 FullLost(class GuiState *g)
 {
-    KTaskInfo info;
     I32 task = g->lent_task;
-    Bool known = TaskInfo(task, &info) == 0;
 
-    if (known && info.state != TASK_HELD) {
-        return;
-    }
-    if (GraphicsAcquire() != 0) {
+    if (!GraphicsOwned()) {
         return;
     }
     "GUI lost %d\n", task;

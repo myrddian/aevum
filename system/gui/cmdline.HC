@@ -112,6 +112,12 @@ static U0 CmdlineDraw(class Theme *t, class GuiState *g)
     I32 x;
 
     RowClear(t->bar_text, t->cmdline);
+#ifdef GUI_V2
+    if (ON_DESK(g) && FolderHint(g)) {
+        RowPut(GUI_CMDLINE_ROW);
+        return;
+    }
+#endif
     if (!g->cmdline_focus && !g->cmdline[0] && g->cmdline_message[0]) {
         RowText(1, g->cmdline_message, t->bar_text, t->cmdline, false);
     } else {

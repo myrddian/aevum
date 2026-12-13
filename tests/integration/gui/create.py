@@ -103,7 +103,7 @@ class Studio:
         self.send(command, [] if command else key(62))
         for _ in range(18):
             self.m.step(50_000_000)
-            if self.m.tool("video_inspect")["raster_640"]["active"] and self.rgb(80, 48) == "00e436":
+            if self.m.tool("video_inspect")["width"] == 640 and self.rgb(80, 48) == "00e436":
                 break
         self.m.step(25_000_000)
         assert self.rgb(80, 48) == "00e436", (self.rgb(80, 48), self.shell())
@@ -163,9 +163,54 @@ def test(lang):
         print("CREATE", lang, "passed")
 
 
+def desktop_game():
+    # Use the physical input queue. Pushing directly into console 1 would bypass
+    # the switch to the game's console, and could conceal a lost foreground.
+    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img", "--disk-volatile") as m:
+        def push(*events):
+            for event in events:
+                m.tool("input_push", word=event)
+
+        def log():
+            return m.tool("console_cells", id=1)["lines"]
+
+        def tasks():
+            return [t["name"] for t in m.tool("task_list")["tasks"]]
+
+        studio = Studio(m)
+        push(0x02000000 | (388 << 10) | 60, 0x03010001, 0x03000001)
+        m.step(50_000_000)
+        assert "CREATE" in tasks(), log()
+        consoles = len(m.tool("console_list")["consoles"])
+        for quit_keys in ([0x01010014, 0x07000071, 0x01000014], key(41)):
+            push(*key(62))
+            for _ in range(18):
+                m.step(25_000_000)
+                if m.tool("video_inspect")["width"] == 640:
+                    break
+            assert m.tool("video_inspect")["width"] == 640, log()
+            assert "PLAY" in tasks(), log()
+            loan = next(s for s in reversed(log()) if s.startswith("GUI lent "))
+            push(*quit_keys)
+            m.step(50_000_000)
+            assert "PLAY" not in tasks() and "CREATE" in tasks(), log()
+            assert loan.replace("lent", "returned") in log(), log()
+            assert m.tool("video_inspect")["width"] == 1024
+            assert studio.rgb(50, 380) == "1d2b53"
+            assert len(m.tool("console_list")["consoles"]) == consoles
+        push(*key(41))
+        m.step(50_000_000)
+        assert "CREATE" not in tasks(), log()
+        assert [s for s in log() if s][-1] == "GUI focus 1", log()
+        print("CREATE desktop: Gem Run returned on Q and Escape, studio closed and shell regained focus")
+
+
 if __name__ == "__main__":
     for language in sys.argv[1:] or ("c", "hc", "lisp"):
-        test(language)
+        if language == "desktop":
+            desktop_game()
+        else:
+            test(language)
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

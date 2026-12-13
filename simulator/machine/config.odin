@@ -23,7 +23,7 @@ Machine_Config :: struct {
 	vram:        u32,
 }
 
-// The default of every host until the cut-over (ABI v22 ruling A3).
+// The legacy device and differential reference.
 V1_CONFIG :: Machine_Config{graphics = cpu.GRAPHICS_V1}
 
 // A V2 machine with the guaranteed minimum sizes of peripherals v14.

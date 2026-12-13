@@ -79,6 +79,12 @@ static U0 DeskTasks(class GuiState *g)
 static U0 DeskLabels(class GuiState *g)
 {
     class Theme *t = &g->theme;
+    if (object_parent >= 0) {
+        RowClear(t->icon_back, t->icon);
+        RowText(1, "[Up]", t->icon_back, t->icon, false);
+        RowText(6, objects[object_parent].label, t->icon_back, t->icon, t->upper);
+        ScreenCells(1, 1, chrome_row, 14);
+    }
     for (I32 i = 0; i < ObjectVisible(); i++) {
         class DeskObject *o = &objects[object_start + i];
         if (IconFind(t, o->icon) < 0) {
@@ -97,17 +103,22 @@ static U0 DeskLabels(class GuiState *g)
     RowClear(t->icon, t->icon_back);
     if (object_problem) {
         RowText(1, object_problem, t->icon, t->icon_back, false);
-    } else if (object_count > OBJECT_PAGE) {
+    } else if (object_end - object_first > OBJECT_PAGE) {
         U8 page[20];
         strcpy(page, " [Next]  ");
-        AppendDecimal(page, 1 + object_start / OBJECT_PAGE);
+        AppendDecimal(page, 1 + (object_start - object_first) / OBJECT_PAGE);
         strcat(page, "/");
-        AppendDecimal(page, (object_count + OBJECT_PAGE - 1) / OBJECT_PAGE);
+        AppendDecimal(page, (object_end - object_first + OBJECT_PAGE - 1) / OBJECT_PAGE);
         RowText(0, page, t->icon, t->icon_back, false);
     } else {
         RowText(1, "RMB  Inspect", t->icon, t->icon_back, false);
     }
     ScreenCells(1, 43, chrome_row, object_problem ? 24 : 14);
+    if (!object_problem) {
+        RowClear(t->icon_back, t->icon);
+        RowText(1, "[New folder]", t->icon_back, t->icon, false);
+        ScreenCells(1, 44, chrome_row, 14);
+    }
 }
 
 static U0 DeskSelect(class GuiState *g, I32 slot)
@@ -140,16 +151,7 @@ static U0 DeskPress(class GuiState *g, I32 slot)
         return;
     }
     if (slot < 0) {
-        I32 hit = ObjectHit(g);
-        if (hit >= 0) {
-            ObjectOpen(g, hit);
-        } else if (x >= 8 && x < 120 && y / 16 == 43 && object_count > OBJECT_PAGE) {
-            object_start += OBJECT_PAGE;
-            if (object_start >= object_count) {
-                object_start = 0;
-            }
-            DeskDirty(g);
-        }
+        FolderPress(g);
         return;
     }
     class Pane *p = &g->panes[slot];
@@ -181,6 +183,9 @@ static Bool DeskPointer(class GuiState *g, U32 event)
         }
         g->pointer_x = event & 1023;
         g->pointer_y = (event >> 10) & 1023;
+        if (held_object >= 0) {
+            g->dirty |= GUI_DIRTY_CMDLINE;
+        }
         if (capture_port && !swallow) {
             I32 hit = DeskHit(g);
             if (hit >= 0 && g->panes[hit].events == capture_port) {
@@ -202,7 +207,12 @@ static Bool DeskPointer(class GuiState *g, U32 event)
     }
     if (!(event & ROUTE_PRESSED)) {
         if (swallow) {
-            DeskDrag(g);
+            if (held_object >= 0) {
+                g->dirty |= GUI_DIRTY_CMDLINE;
+                FolderRelease(g);
+            } else {
+                DeskDrag(g);
+            }
             DeskCancel();
             return true;
         }

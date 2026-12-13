@@ -52,8 +52,10 @@ static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 #ifdef GUI_V2
 #include "windows.HC"
 #include "objects.HC"
+#include "folders.HC"
 #include "object_actions.HC"
 #include "inspector.HC"
+#include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "wallpaper.HC"
 #include "compose.HC"
@@ -291,6 +293,9 @@ I32 main()
     }
     LookScreen(&gui, true);
     ServiceStart();
+#ifdef GUI_V2
+    DesktopStart();
+#endif
     since = TimeMs();
     while (true) {
         if (gui.lent) {
@@ -303,6 +308,9 @@ I32 main()
         }
         EventsDrain(&gui);
         ServiceDrain(&gui);
+#ifdef GUI_V2
+        DesktopDrain(&gui);
+#endif
         second = StatusTick(&gui, &since, &frames);
         if (second) {
             SecondChecks(&gui);

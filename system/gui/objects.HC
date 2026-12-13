@@ -7,47 +7,63 @@
 // The directory is authoritative. Rebuild the cache on entry and explicit
 // refresh, never in the drawing loop. The inspector retains a slot only
 // while the cache is unchanged.
-#define OBJECT_LIMIT 32
+#define OBJECT_LIMIT 128
 #define OBJECT_PAGE 8
 #define OBJECT_BYTES 320
 #define OBJECT_LISP "/BIN/LISP"
 
 class DeskObject {
     U8 file[GUI_NAME_MAX + 1];
-    U8 id[GUI_NAME_MAX + 2];
+    U8 id[GUI_PATH_MAX]; // @relative/path for ordinary entries
     U8 kind[16];
     U8 label[GUI_NAME_MAX + 1];
     U8 icon[16];
     U8 target[GUI_PATH_MAX];
     U8 *error;
+    I32 parent; // directory slot, -1 for DESKTOP
+    Bool duplicate;
+    Bool directory; // physical directory, never follow a descriptor during scan
+    U32 stamp; // revision of the descriptor or physical directory at scan time
     I32 link;     // direct edge for a shadow, or a lookup failure
     I32 resolved; // terminal object after following the chain
 };
 
 static class DeskObject objects[OBJECT_LIMIT];
-static I32 object_count, object_start;
+static I32 object_count;
+static I32 object_parent, object_first, object_start, object_end;
 static I32 inspected = -1;
 static U8 object_dir[GUI_PATH_MAX];
 static U8 *object_problem;
+static U32 desktop_stamp;
 
 static Bool ObjectEqual(U8 *a, U8 *b)
 {
     return strlen(a) == strlen(b) && CompleteSame(a, b, strlen(a));
 }
 
-static U0 ObjectPath(U8 *path, U8 *file)
+static U8 *ObjectDirectory(I32 parent)
 {
-    strcpy(path, object_dir);
-    strcat(path, "/");
-    strcat(path, file);
+    return parent < 0 ? object_dir : objects[parent].target;
 }
 
-static Bool ObjectWrite(U8 *file, U8 *data)
+static Bool ObjectPath(U8 *path, I32 parent, U8 *file)
+{
+    U8 *dir = ObjectDirectory(parent);
+    if (strlen(dir) + 1 + strlen(file) >= GUI_PATH_MAX) {
+        return false;
+    }
+    strcpy(path, dir);
+    strcat(path, "/");
+    strcat(path, file);
+    return true;
+}
+
+static Bool ObjectWrite(I32 parent, U8 *file, U8 *data)
 {
     KFileStat stat;
     U8 path[GUI_PATH_MAX];
-    ObjectPath(path, file);
-    return FileStat(path, &stat) == KERR_NOT_FOUND && FileWrite(path, data, strlen(data)) == 0;
+    return ObjectPath(path, parent, file) && FileStat(path, &stat) == KERR_NOT_FOUND &&
+           FileWrite(path, data, strlen(data)) == 0;
 }
 
 static U0 ObjectSeed()
@@ -63,7 +79,7 @@ static U0 ObjectSeed()
         "ID=listener\nCLASS=listener\nNAME=Listener\nICON=lisp\nTARGET=/BIN/LISP\n"
     };
     for (I32 i = 0; i < 6; i++) {
-        if (!ObjectWrite(files[i], data[i])) {
+        if (!ObjectWrite(-1, files[i], data[i])) {
             object_problem = "Cannot seed desktop";
             return;
         }
@@ -121,10 +137,10 @@ static Bool ObjectParse(class DeskObject *o, U8 *path)
         return !strcmp(o->target, OBJECT_LISP);
     }
     return o->target[0] == '/' && (!strcmp(o->kind, "program") || !strcmp(o->kind, "console") ||
-           !strcmp(o->kind, "folder") || !strcmp(o->kind, "document"));
+           !strcmp(o->kind, "folder") || !strcmp(o->kind, "document") || !strcmp(o->kind, "sprite"));
 }
 
-static U0 ObjectRead(class DeskObject *o, U8 *file)
+static Bool ObjectRead(class DeskObject *o, I32 parent, U8 *file)
 {
     U8 path[GUI_PATH_MAX];
     U8 *ext = strrchr(file, '.');
@@ -133,39 +149,86 @@ static U0 ObjectRead(class DeskObject *o, U8 *file)
     if (folder) {
         file[n - 1] = 0;
     }
-    ObjectPath(path, file);
+    if (!ObjectPath(path, parent, file)) {
+        return false;
+    }
+    o->parent = parent;
+    o->directory = folder;
     strcpy(o->file, file);
+    if (folder) {
+        KFileStat dir;
+        if (FileStat(path, &dir) || !dir.is_dir) {
+            return false;
+        }
+        o->stamp = dir.stamp;
+    }
     if (!folder && ext && ObjectEqual(ext, ".OBJ")) {
-        if (ObjectParse(o, path)) {
-            return;
+        KFileStat stat;
+        if (FileStat(path, &stat) == 0 && ObjectParse(o, path)) {
+            o->stamp = stat.stamp;
+            return true;
         }
         o->error = "Malformed object";
         strcpy(o->kind, "invalid");
         o->id[0] = 0;
     } else {
+        KFileStat file_info;
+        if (!folder && FileStat(path, &file_info) == 0) {
+            o->stamp = file_info.stamp;
+        }
         strcpy(o->kind, folder ? "folder" : "document");
+        if (!folder && ext && (ObjectEqual(ext, ".SPR") || ObjectEqual(ext, ".PX"))) {
+            strcpy(o->kind, "sprite");
+        }
         strcpy(o->id, "@");
-        strcat(o->id, file);
+        strcat(o->id, path + strlen(object_dir) + 1);
     }
-    strcpy(o->icon, "files");
+    strcpy(o->icon, !strcmp(o->kind, "sprite") ? "paint" : "files");
     strcpy(o->label, file);
     strcpy(o->target, path);
+    return true;
 }
 
-// A duplicate invalidates every claimant, even the first. Never select a
-// different target just because directory order changed.
+// Index the whole desktop tree. A duplicate invalidates every claimant,
+// including the first one. Store slot + 1 so zero means an unused bucket.
+#define OBJECT_BUCKETS (2 * OBJECT_LIMIT)
+static I32 object_index[OBJECT_BUCKETS];
+
+static I32 ObjectBucket(U8 *id)
+{
+    U32 h = 0;
+    for (I32 i = 0; id[i]; i++) {
+        h = 33 * h + CompleteLower(id[i]);
+    }
+    h &= OBJECT_BUCKETS - 1;
+    while (object_index[h] && !ObjectEqual(objects[object_index[h] - 1].id, id)) {
+        h = (h + 1) & (OBJECT_BUCKETS - 1);
+    }
+    return h;
+}
+
 static I32 ObjectFind(U8 *id)
 {
-    I32 found = -1;
+    I32 slot = object_index[ObjectBucket(id)] - 1;
+    return slot >= 0 && objects[slot].duplicate ? -2 : slot;
+}
+
+static U0 ObjectIndex()
+{
+    memset(object_index, 0, sizeof(object_index));
     for (I32 i = 0; i < object_count; i++) {
-        if (ObjectEqual(objects[i].id, id)) {
-            if (found >= 0) {
-                return -2;
-            }
-            found = i;
+        if (!objects[i].id[0]) {
+            continue;
+        }
+        I32 bucket = ObjectBucket(objects[i].id);
+        I32 other = object_index[bucket] - 1;
+        if (other >= 0) {
+            objects[other].duplicate = true;
+            objects[i].duplicate = true;
+        } else {
+            object_index[bucket] = i + 1;
         }
     }
-    return found;
 }
 
 static U0 ObjectResolve(class DeskObject *o)
@@ -186,36 +249,75 @@ static U0 ObjectResolve(class DeskObject *o)
     o->error = "Shadow cycle";
 }
 
-static U0 ObjectRefresh(class GuiState *g)
+// Breadth-first enumeration keeps siblings contiguous. No recursive
+// directory buffers on the GUI stack and no filesystem calls on redraw.
+static U8 object_names[OBJECT_LIMIT * (GUI_NAME_MAX + 2) + 1];
+
+static Bool ObjectScan(I32 parent)
+{
+    I32 count = DirList(ObjectDirectory(parent), object_names, sizeof(object_names));
+    if (count < 0 || count > OBJECT_LIMIT - object_count) {
+        object_problem = count == KERR_NO_SPACE || count > 0 ? "Over 128 entries" : "Cannot read folder";
+        return false;
+    }
+    U8 *s = object_names;
+    for (I32 i = 0; i < count; i++) {
+        U8 *end = strchr(s, '\n');
+        *end = 0;
+        class DeskObject *o = &objects[object_count++];
+        memset(o, 0, sizeof(*o));
+        if (!ObjectRead(o, parent, s)) {
+            object_problem = "Check desktop paths";
+            return false;
+        }
+        s = end + 1;
+    }
+    return true;
+}
+
+static U0 ObjectView(class GuiState *g, I32 parent, I32 selected)
 {
     inspected = -1;
-    object_count = 0;
-    object_start = 0;
-    object_problem = NULL;
+    held_object = -1;
+    g->dirty |= GUI_DIRTY_CMDLINE;
+    object_parent = parent;
+    object_first = 0;
+    while (object_first < object_count && objects[object_first].parent != parent) {
+        object_first++;
+    }
+    object_end = object_first;
+    while (object_end < object_count && objects[object_end].parent == parent) {
+        object_end++;
+    }
+    object_start = object_first;
+    if (selected >= object_first && selected < object_end) {
+        object_start += (selected - object_first) / OBJECT_PAGE * OBJECT_PAGE;
+    }
     DeskDirty(g);
+}
+
+static U0 ObjectRefresh(class GuiState *g)
+{
+    object_count = 0;
+    object_problem = NULL;
     strcpy(object_dir, g->home);
     strcat(object_dir, "/DESKTOP");
     if (DirMake(object_dir) == 0) {
         ObjectSeed();
     }
-    // Reuse the command completer's scratch buffer between commands.
-    I32 count = DirList(object_dir, complete_list, COMPLETE_LIST_MAX);
-    if (count < 0 || count > OBJECT_LIMIT) {
-        object_problem = count == KERR_NO_SPACE || count > OBJECT_LIMIT ? "Over 32 entries" : "Cannot read folder";
-        return;
+    KFileStat root;
+    desktop_stamp = FileStat(object_dir, &root) == 0 ? root.stamp : 0;
+    for (I32 i = -1; i < object_count; i++) {
+        if ((i < 0 || objects[i].directory) && !ObjectScan(i)) {
+            object_count = 0;
+            break;
+        }
     }
-    memset(objects, 0, sizeof(objects));
-    U8 *s = complete_list;
-    while (object_count < count) {
-        U8 *end = strchr(s, '\n');
-        *end = 0;
-        ObjectRead(&objects[object_count++], s);
-        s = end + 1;
-    }
+    ObjectIndex();
     // Look up each edge once. Walking a chain then only follows indices.
     for (I32 i = 0; i < object_count; i++) {
         class DeskObject *o = &objects[i];
-        if (!o->error && ObjectFind(o->id) == -2) {
+        if (o->duplicate) {
             o->error = "Duplicate ID";
         } else if (!strcmp(o->kind, "shadow")) {
             o->link = ObjectFind(o->target);
@@ -226,6 +328,7 @@ static U0 ObjectRefresh(class GuiState *g)
             ObjectResolve(&objects[i]);
         }
     }
+    ObjectView(g, -1, -1);
 }
 
 static I32 ObjectInspect(class GuiState *g, U8 *id)
@@ -235,15 +338,14 @@ static I32 ObjectInspect(class GuiState *g, U8 *id)
         CmdlineMessage(g, slot == -2 ? "Duplicate ID " : "No desktop object ", id);
         return COMMAND_FAILED;
     }
-    object_start = slot / OBJECT_PAGE * OBJECT_PAGE;
+    ObjectView(g, objects[slot].parent, slot);
     inspected = slot;
-    DeskDirty(g);
     return COMMAND_NO_PANE;
 }
 
 static I32 ObjectVisible()
 {
-    return DeskClamp(object_count - object_start, 0, OBJECT_PAGE);
+    return DeskClamp(object_end - object_start, 0, OBJECT_PAGE);
 }
 
 static I32 ObjectHit(class GuiState *g)

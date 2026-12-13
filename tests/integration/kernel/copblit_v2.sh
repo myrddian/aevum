@@ -64,7 +64,7 @@ cmd 'run /DEMO/COPBLIT2 bench' 100000000
 finish "$system_v2_img"
 echo "copblit v2: $(line_of 1001 'COPBLIT2 submit')"
 
-unset GRAPHICS_ARGS
+GRAPHICS_ARGS='--graphics v1'
 cp "$system_img" "$scratch/v1.img"
 "$disk_tool" "$scratch/v1.img" put "$copblit1" /BIN/TST/COPBLIT1
 start v1

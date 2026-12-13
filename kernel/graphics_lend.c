@@ -15,7 +15,7 @@
 /* Lending the screen (spec/abi/kernel-v6.md#lending-the-screen, ADR 0028 §3 and Amendment 1).
  * The graphics owner that has GraphicsLend(1) set lets one other task's GraphicsAcquire borrow
  * the screen: the borrower becomes the owner and its console is shown, and the lender gets a
- * type-9 event. When the borrower ends, or the hold key holds it (graphics_hold.c), the lender's
+ * type-9 event. When the borrower returns, ends or is held (graphics_hold.c), the lender's
  * seven display registers come back and it is the owner again. A lender that ends while lent
  * leaves the borrower the owner until it ends, and then nobody owns. Called with the lock held. */
 
@@ -273,7 +273,7 @@ void lend_return_finish(void)
     kernel_unlock();
 }
 
-/* The screen goes back from task, which ends or is held, with event LEND_RETURNED or LEND_HELD
+/* The screen goes back from task, which returns, ends or is held, with LEND_RETURNED or LEND_HELD
  * and its flags: the release restores the lender's display, the lender owns graphics again and
  * its console is shown. With the lender gone the console's display comes back and nobody owns. */
 void lend_return(Task *task, uint32_t event)
@@ -296,6 +296,25 @@ void lend_return(Task *task, uint32_t event)
     }
     vcon_show(to->vcon);
     post(to, event, task);
+}
+
+/* End only a loan. A long-lived task can continue on its console after closing
+ * its graphics session. HOLD performs the same V2 rebind as on task exit. */
+int32_t GraphicsReturn(void)
+{
+    kernel_lock();
+    Task *task = sched_current();
+    if (task != borrower || task != graphics_owner() || borrow_lender == NULL) {
+        kernel_unlock();
+        return KERR_NOT_FOUND;
+    }
+    seq_task_hold(task, SEQ_AUTH_GRAPHICS);
+    scene_lease_drop(task);
+    graphics_restores_end(task);
+    console_switch_end();
+    lend_return(task, LEND_RETURNED);
+    kernel_unlock();
+    return 0;
 }
 
 /* GraphicsResume's steps (graphics_hold.c): it keeps the lender's display, gives it back if the

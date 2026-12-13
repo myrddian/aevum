@@ -31,7 +31,7 @@ expect_pixel() {
 }
 
 # monitor_v2_export
-"$monitor" --graphics v2 --native "$fixture" --vblanks 4 --frame "$scratch/f.ppm" > "$scratch/run"
+"$monitor" --native "$fixture" --vblanks 4 --frame "$scratch/f.ppm" > "$scratch/run"
 test "$(wc -c < "$scratch/f.ppm" | tr -d '[:space:]')" = 2359312
 for point in "4 5" "11 5" "4 8" "11 8"; do
     # shellcheck disable=SC2086
@@ -48,7 +48,7 @@ test -n "$line"
 test "$line" -gt 4161
 
 # monitor_v1_refuses_fixture
-if "$monitor" --native "$fixture" --vblanks 4 > "$scratch/v1" 2>&1; then
+if "$monitor" --graphics v1 --native "$fixture" --vblanks 4 > "$scratch/v1" 2>&1; then
     exit 1
 fi
 grep -q '^Faulted at ' "$scratch/v1"
@@ -105,7 +105,7 @@ mcp_session() {
 }
 
 # mcp_v2_inspect, mcp_v2_frame_read, mcp_inspection_is_pure, mcp_reset_keeps_config
-mcp_session "$fixture" --graphics v2 > "$scratch/mcp"
+mcp_session "$fixture" > "$scratch/mcp"
 jq -e -s '
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
     ($r["3"].structuredContent | .device == 2 and .v2.frame_published == 1 and
@@ -124,7 +124,7 @@ jq -e -s '
 ' "$scratch/mcp" > /dev/null
 
 # mcp_v1_unchanged
-mcp_session "$fixture" > "$scratch/mcp1"
+mcp_session "$fixture" --graphics v1 > "$scratch/mcp1"
 jq -e -s '
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
     ($r["3"].structuredContent | .device == 1 and (has("v2") | not)) and
@@ -209,7 +209,7 @@ cmp "$scratch/p.ppm" "$scratch/q.ppm"
 test "$(wc -l < "$scratch/t.csv" | tr -d '[:space:]')" = 6
 test "$(awk -F, 'NR > 1 { sum += $3 } END { print sum }' "$scratch/t.csv")" = 4262
 test "$(wc -l < "$scratch/d.csv" | tr -d '[:space:]')" = 5
-if "$monitor" --native "$fixture" --vblanks 4 --gfx-timeline "$scratch/x.csv" > /dev/null 2> "$scratch/err"; then
+if "$monitor" --graphics v1 --native "$fixture" --vblanks 4 --gfx-timeline "$scratch/x.csv" > /dev/null 2> "$scratch/err"; then
     exit 1
 fi
 grep -q -- '--gfx-timeline' "$scratch/err"
@@ -230,7 +230,7 @@ test ! -e "$scratch/e.csv"
 # desktop_v2_once: the desktop's headless export of a V2 machine equals the monitor's, byte for
 # byte, because both compose through cons32_video_compose.
 if [ -n "$desktop" ]; then
-    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --once --graphics v2 --vblanks 4 \
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --once --vblanks 4 \
         --frame "$scratch/d.ppm" "$fixture"
     cmp "$scratch/f.ppm" "$scratch/d.ppm"
     for bad in "--graphics v3" "--vram-mib 16" "--graphics v2 --vram-mib 17"; do

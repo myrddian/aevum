@@ -28,7 +28,7 @@ run_options :: proc(pairs: []Pair) -> (parse: Config_Parse, config: Machine_Conf
 @(test)
 config_default :: proc(t: ^testing.T) {
 	parse, config, message := run_options({})
-	testing.expect_value(t, config, V1_CONFIG)
+	testing.expect_value(t, config, V2_MIN_CONFIG)
 	testing.expect_value(t, message, "")
 	testing.expect(t, !config_explicit(parse))
 }

@@ -76,7 +76,7 @@ spin:
     JMP spin
 PROGRAM
 "$2" asm "$scratch/vblank.s32" > "$scratch/vblank.c32n"
-"$1" --native "$scratch/vblank.c32n" --vblanks 8 --wav "$scratch/vblank.wav" \
+"$1" --graphics v1 --native "$scratch/vblank.c32n" --vblanks 8 --wav "$scratch/vblank.wav" \
     --save "$scratch/vblank.c32s" > "$scratch/out"
 grep -q ' after 2133334 clocks ' "$scratch/out"
 grep -qx 'Video: frames=8 published=0 render_edges=0 sprite_samples=0 dropped=0' "$scratch/out"

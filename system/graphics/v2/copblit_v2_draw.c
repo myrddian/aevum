@@ -135,7 +135,12 @@ void demo2_stage_list(Cons32G2List *list, uint32_t asset)
     fill(stage, STAGE_MAX, 0, 452, RASTER_WIDTH, 1, LINE_INDEX);
     fill(stage, STAGE_MAX, 0, 460, RASTER_WIDTH, 2, LINE_INDEX);
     fill(stage, STAGE_MAX, 0, 472, RASTER_WIDTH, 1, LINE_INDEX);
-    logo(stage, STAGE_MAX, asset);
+    if (asset) {
+        logo(stage, STAGE_MAX, asset);
+    } else {
+        /* The solid demo redraws only the object and logo, leaving the shadow fixed. */
+        shadow(stage, STAGE_MAX);
+    }
     list->first = &stage[0];
 }
 

@@ -116,8 +116,7 @@ def run(m):
     assert not any("error" in s or "TRAP" in s for s in lines(1)), lines(1)
 
 
-with Machine("build/cons32-mcp", "build/kernel.c32n", "build/desktop-v2.img",
-             "--graphics", "v2", "--disk-volatile") as machine:
+with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img", "--disk-volatile") as machine:
     run(machine)
 print("V2 desktop: overlap, input, repaint, resize, restore, switch, close and launch passed")
 
