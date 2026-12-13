@@ -109,6 +109,46 @@ int32_t TaskRunArgs(const char *path, const char *args, uint32_t length,
 char **TaskArgv(int32_t *argc);
 const char *KernelRelease(void);
 
+/* Task message ports (spec/abi/kernel-v10.md). A NULL name creates an anonymous port.
+ * The kernel supplies sender and token. A NULL reply posts without waiting. */
+#define PORT_NAME_SIZE 16u
+#define PORT_CAPACITY 16u
+#define PORT_DEPTH 8u
+#define MSG_BYTES 48u
+#define MSG_POLL 0
+#define MSG_WAIT 1
+
+typedef struct KMessage {
+    uint32_t sender;
+    uint32_t token;
+    uint32_t type;
+    uint32_t size;
+    uint8_t data[MSG_BYTES];
+} KMessage;
+
+int32_t PortCreate(const char *name);
+int32_t PortFind(const char *name);
+int32_t PortClose(int32_t port);
+int32_t MsgSend(int32_t port, const KMessage *request, KMessage *reply);
+int32_t MsgReceive(int32_t port, KMessage *out, int32_t wait);
+int32_t MsgReply(uint32_t token, const KMessage *reply);
+
+/* Shared main RAM. Create and the first successful map each establish the same single
+ * holding per task. Close once per task, after all its uses of this handle are finished.
+ * A range fits in KMessage.data. Keep a holding until the peer confirms its map. */
+#define SHM_CAPACITY 32u
+#define SHM_MAX_BYTES 2097152u
+
+typedef struct KSharedRange {
+    int32_t handle;
+    uint32_t offset;
+    uint32_t size;
+} KSharedRange;
+
+int32_t ShmCreate(uint32_t bytes);
+void *ShmMap(int32_t handle, uint32_t offset, uint32_t bytes);
+int32_t ShmClose(int32_t handle);
+
 /* Text pipelines. Zero as a TaskRunPipe endpoint selects the console. */
 int32_t PipeCreate(void);
 int32_t PipeClose(int32_t id);

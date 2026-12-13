@@ -8,7 +8,8 @@
 MANAGED_LIBS = libpp libgfxcore libdraw libscene2 libtext
 MANAGED_OBJECTS = $(addprefix build/,$(addsuffix .o,$(MANAGED_LIBS)))
 MANAGED_HEADERS = $(foreach lib,$(MANAGED_LIBS),$(wildcard system/$(lib)/*.h))
-G2_DRIVER_NAMES = g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
+G2_DRIVER_NAMES = g2_glyphs g2_driver_glyph_rows g2_driver_glyph_move g2_glyph_load \
+                  g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
                   g2_copper_commit g2_copper_disable \
                   g2_open g2_close g2_restore g2_caps g2_palette_set g2_font_read \
                   g2_frame_wait g2_frame_status g2_asset_alloc g2_asset_info g2_asset_free \
@@ -28,7 +29,8 @@ libscene2_exports = scene_attach scene_rebind scene_set_scroll scene_set_sprite 
                     scene_render scene_detach
 libtext_exports = text_open text_reload text_reserve text_set text_measure text_revision \
                   text_draw text_mask text_release text_close
-libgfxcore_exports = core_copper_commit core_copper_disable \
+libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_move core_glyph_load \
+                     core_copper_commit core_copper_disable \
                      core_open core_close core_restore core_caps core_status core_palette core_alloc \
                      core_release core_view core_view_info core_backbuffer core_subview core_drop_view \
                      core_upload core_begin core_compile core_begin_list core_submit_list core_drop_list \

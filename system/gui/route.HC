@@ -75,12 +75,65 @@ static U0 CmdlineFocus(class GuiState *g, Bool on)
     g->dirty |= GUI_DIRTY_CMDLINE;
 }
 
+// Keep only the latest motion between buttons or keys. A full client queue
+// must not leave a pen down, even if the pointer leaves the window.
+static I32 capture_port;
+
+static Bool PostInput(class Pane *p, U32 event)
+{
+    KMessage msg;
+
+    msg.type = event;
+    msg.size = 0;
+    return MsgSend(p->events, &msg, NULL) != KERR_BUSY;
+}
+
+static U0 FlushPointer(class Pane *p)
+{
+    if (p->motion && PostInput(p, p->motion)) {
+        p->motion = 0;
+    }
+    if (p->release && !p->motion && PostInput(p, p->release)) {
+        p->release = 0;
+    }
+}
+
+static U0 PaneInput(class Pane *p, U32 event)
+{
+    if (p->kind != PANE_SHARED) {
+        ConPush(p->console, event);
+    } else if (event >> 24 == ROUTE_MOTION) {
+        if (!p->release) {
+            p->motion = event;
+        }
+    } else {
+        FlushPointer(p);
+        if (!p->release && !p->motion && PostInput(p, event) &&
+            event >> 24 == ROUTE_BUTTON && (event & 255) == ROUTE_LEFT && (event & ROUTE_PRESSED)) {
+            capture_port = p->events;
+        }
+    }
+}
+
+static U0 EndStroke(class GuiState *g, U32 event)
+{
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (p->used && p->kind == PANE_SHARED && p->events == capture_port) {
+            p->release = event;
+            FlushPointer(p);
+            break;
+        }
+    }
+    capture_port = 0;
+}
+
 static U0 RouteToPane(class GuiState *g, U32 event)
 {
     if (g->focus < 0) {
         return;
     }
-    ConPush(g->panes[g->focus].console, event);
+    PaneInput(&g->panes[g->focus], event);
     if (g->bench) {
         BenchKey();
     }
@@ -196,7 +249,7 @@ static U0 RouteToPixels(class GuiState *g, U32 event)
     if (event >> 24 == ROUTE_MOTION) {
         event = (ROUTE_MOTION << 24) | ((g->pointer_y - top) << 10) | (g->pointer_x - p->x);
     }
-    ConPush(p->console, event);
+    PaneInput(p, event);
 }
 
 // Pointer motion and buttons. A drag moves its divider once a frame (RouteFrame) and at the
@@ -217,15 +270,23 @@ static U0 RoutePointer(class GuiState *g, U32 event)
         }
         return;
     }
-    if (g->drag < 0) {
-        RouteToPixels(g, event);
-    }
     if ((event & 0xFFu) != ROUTE_LEFT) {
+        if (g->drag < 0) {
+            RouteToPixels(g, event);
+        }
         return;
     }
     if (event & ROUTE_PRESSED) {
         RoutePress(g);
+        if (g->drag < 0) {
+            RouteToPixels(g, event);
+        }
         return;
+    }
+    if (capture_port) {
+        EndStroke(g, event);
+    } else if (g->drag < 0) {
+        RouteToPixels(g, event);
     }
     RouteFrame(g);
     g->drag = -1;
@@ -254,6 +315,12 @@ static U0 RouteEvent(class GuiState *g, U32 event)
 // After a frame's events: a divider being dragged moves to where the pointer took it.
 static U0 RouteFrame(class GuiState *g)
 {
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (p->used && p->kind == PANE_SHARED) {
+            FlushPointer(p);
+        }
+    }
     if (g->drag >= 0 && g->drag_at >= 0) {
         PaneResize(g, g->drag, g->drag_at);
     }

@@ -19,8 +19,10 @@
  * profile build, the only one cons32cc makes: as main's, the GUI calls stay outside the profile
  * `#if`, since their code is built in either, and a build without the profile would move them
  * back by the entries the `#if` blocks hold. `PipeOutputAttached` follows `ConRows`
- * (spec/abi/kernel-v8.md#exports), and the kernel v9 exports follow it as entries 100 to 103
- * (spec/abi/kernel-v9.md#exports). The kernel exports kernel calls only: the string functions,
+ * (spec/abi/kernel-v8.md#exports), and the kernel v9 exports follow it as entries 109 to 112
+ * (spec/abi/kernel-v9.md#exports). Message ports follow at entries 113 to 118,
+ * then shared memory at 119 to 121 (kernel v10). These indices include profile_exports.h.
+ * The kernel exports kernel calls only: the string functions,
  * malloc and its friends, abs, exit and abort are the C library's, which ld links into each
  * program (spec/abi/elf-v1.md#the-c-library). */
 const KExport kernel_exports[] = {
@@ -137,6 +139,15 @@ const KExport kernel_exports[] = {
     { "GraphicsOwned", &GraphicsOwned },
     { "GraphicsWait", &GraphicsWait },
     { "GraphicsRestores", &GraphicsRestores },
+    { "PortCreate", &PortCreate },
+    { "PortFind", &PortFind },
+    { "PortClose", &PortClose },
+    { "MsgSend", &MsgSend },
+    { "MsgReceive", &MsgReceive },
+    { "MsgReply", &MsgReply },
+    { "ShmCreate", &ShmCreate },
+    { "ShmMap", &ShmMap },
+    { "ShmClose", &ShmClose },
 };
 
 const uint32_t kernel_export_count = sizeof kernel_exports / sizeof kernel_exports[0];

@@ -1,0 +1,245 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#include "protocol.h"
+
+static void detach(GuiWindow *w)
+{
+    if (w->handle > 0) {
+        ShmClose(w->handle);
+    }
+    PortClose(w->events);
+    memset(w, 0, sizeof(*w));
+}
+
+static bool closed(GuiWindow *w)
+{
+    return *(volatile uint32_t *)w->base != 0;
+}
+
+/* All replies carry one signed status in type. */
+static int32_t call(GuiWindow *w, uint32_t op, const void *payload, uint32_t bytes)
+{
+    KMessage msg = {0};
+    msg.type = op;
+    msg.size = bytes;
+    memcpy(msg.data, payload, bytes);
+    int32_t result = MsgSend(w->service, &msg, &msg);
+    if (result < 0) {
+        return result;
+    }
+    if (msg.size || (w->server && msg.sender != w->server)) {
+        return KERR_INVALID;
+    }
+    w->server = msg.sender;
+    return (int32_t)msg.type;
+}
+
+int32_t gui_open(GuiWindow *w, const char *title, int32_t width, int32_t height)
+{
+    GuiOpenRequest request = {0};
+    char name[PORT_NAME_SIZE];
+    if (!w || w->base || !title || !*title || strlen(title) >= GUI_TITLE_BYTES || width < 4 ||
+        width > 1024 || width % 4 || height < 1 || height > 768) {
+        return KERR_INVALID;
+    }
+    int32_t service = PortFind(GUI_SERVICE);
+    if (service < 0) {
+        return service;
+    }
+    gui_mailbox(name, TaskId());
+    int32_t events = PortCreate(name);
+    if (events < 0) {
+        return events;
+    }
+    w->service = service;
+    w->events = events;
+    uint32_t bytes = GUI_HEADER_BYTES + 2 * width * height;
+    int32_t handle = ShmCreate(bytes);
+    if (handle < 0) {
+        detach(w);
+        return handle;
+    }
+    w->handle = handle;
+    w->base = ShmMap(handle, 0, bytes);
+    if (!w->base) {
+        detach(w);
+        return KERR_NOT_FOUND;
+    }
+    request.events = events;
+    request.handle = handle;
+    request.width = width;
+    request.height = height;
+    strcpy(request.title, title);
+    int32_t status = call(w, GUI_OPEN, &request, sizeof request);
+    if (status != 0) {
+        detach(w);
+        return status;
+    }
+    w->width = width;
+    w->height = height;
+    w->offset = GUI_HEADER_BYTES + width * height;
+    return 0;
+}
+
+uint8_t *gui_pixels(GuiWindow *w)
+{
+    return w && w->base && !closed(w) ? w->base + w->offset : NULL;
+}
+
+int32_t gui_present(GuiWindow *w)
+{
+    if (!w || !w->base) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    KSharedRange range;
+    range.handle = w->handle;
+    range.offset = w->offset;
+    range.size = w->width * w->height;
+    int32_t result = call(w, GUI_PRESENT, &range, sizeof range);
+    if (result == 0) {
+        w->offset = GUI_HEADER_BYTES + (w->offset == GUI_HEADER_BYTES ? range.size : 0);
+    }
+    return result;
+}
+
+int32_t gui_poll(GuiWindow *w, uint32_t *event)
+{
+    KMessage msg;
+    if (!w || !w->base || !event) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    int32_t result = MsgReceive(w->events, &msg, MSG_POLL);
+    if (result == KERR_BUSY) {
+        return PortFind(GUI_SERVICE) == w->service ? 0 : KERR_NOT_FOUND;
+    }
+    if (result < 0) {
+        return result;
+    }
+    if (msg.sender != w->server || msg.token || msg.size) {
+        if (msg.token) {
+            msg.type = (uint32_t)KERR_INVALID;
+            msg.size = 0;
+            MsgReply(msg.token, &msg);
+        }
+        return KERR_INVALID;
+    }
+    *event = msg.type;
+    return 1;
+}
+
+int32_t gui_close(GuiWindow *w)
+{
+    if (!w || !w->base) {
+        return KERR_INVALID;
+    }
+    int32_t result = closed(w) ? 0 : call(w, GUI_CLOSE, &w->handle, sizeof w->handle);
+    if (result == KERR_BUSY) {
+        return result;
+    }
+    detach(w);
+    return result;
+}
+
+/* Only a client that requests control retains the launch page. Its non-reused
+ * handle gives the GUI a lifetime check independent of the launcher's task ID. */
+int32_t gui_console_open(GuiConsole *out, const char *path, const char *args)
+{
+    GuiConsoleLaunch *launch;
+    KMessage msg = {0};
+    if (!path) {
+        path = "/BIN/SHELL";
+    }
+    if ((out && out->control) || path[0] != '/' || strlen(path) >= sizeof launch->path ||
+        (args && strlen(args) >= sizeof launch->args)) {
+        return KERR_INVALID;
+    }
+    int32_t service = PortFind(GUI_SERVICE);
+    if (service < 0) {
+        return service;
+    }
+    int32_t handle = ShmCreate(sizeof *launch);
+    if (handle < 0) {
+        return handle;
+    }
+    launch = ShmMap(handle, 0, sizeof *launch);
+    if (!launch) {
+        ShmClose(handle);
+        return KERR_NOT_FOUND;
+    }
+    strcpy(launch->path, path);
+    if (args) {
+        strcpy(launch->args, args);
+    }
+    msg.type = GUI_CONSOLE_OPEN;
+    msg.size = sizeof handle;
+    memcpy(msg.data, &handle, sizeof handle);
+    int32_t result = MsgSend(service, &msg, &msg);
+    if (!result) {
+        result = (int32_t)msg.type;
+    }
+    if (!result && msg.size != sizeof(GuiConsole)) {
+        result = KERR_INVALID;
+    }
+    if (result || !out) {
+        ShmClose(handle);
+    } else {
+        memset(launch, 0, sizeof *launch);
+        memcpy(out, msg.data, sizeof *out);
+        out->service = service;
+        out->control = handle;
+    }
+    return result;
+}
+
+static int32_t console_control(const GuiConsole *pane, uint32_t op)
+{
+    KMessage msg = {0};
+    if (!pane || !pane->control || pane->service <= 0) {
+        return KERR_INVALID;
+    }
+    msg.type = op;
+    msg.size = sizeof pane->control;
+    memcpy(msg.data, &pane->control, msg.size);
+    int32_t result = MsgSend(pane->service, &msg, &msg);
+    return result ? result : (int32_t)msg.type;
+}
+
+int32_t gui_console_focus(const GuiConsole *pane)
+{
+    return console_control(pane, GUI_CONSOLE_FOCUS);
+}
+
+int32_t gui_console_detach(GuiConsole *pane)
+{
+    if (!pane || pane->control <= 0) {
+        return KERR_INVALID;
+    }
+    int32_t result = ShmClose(pane->control);
+    if (!result) {
+        memset(pane, 0, sizeof *pane);
+    }
+    return result;
+}
+
+int32_t gui_console_close(GuiConsole *pane)
+{
+    int32_t result = console_control(pane, GUI_CONSOLE_CLOSE);
+    if (!result || result == KERR_NOT_FOUND) {
+        gui_console_detach(pane);
+    }
+    return result;
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

@@ -133,6 +133,31 @@ recreate views of retained allocations, re-upload assets, reload resident
 data and rebind programs and scenes. CPU program words, scene edits and
 text content survive. Text rebuilds its views and atlas on demand.
 
+## Hardware glyph plane
+
+In `CORE_1024` the single-buffered glyph plane sits above the raster.
+These operations take effect immediately, independent of any frame draft.
+They return INVALID in `CORE_640`. For text drawn into a surface use
+[LIBTEXT](libtext-v1.md).
+
+- `core_glyphs(ctx, &cfg)` sets the plane enable (0 or 1), cell size
+  (`CORE_GLYPH_8X16`, `CORE_GLYPH_8X8` or `CORE_GLYPH_16X16`), font
+  (0–4095) and signed 16-bit pixel origin.
+- `core_glyph_rows(ctx, x, y, cells, stride, count, rows)` writes packed
+  glyph words from word-aligned RAM. Stride counts words and must be
+  between count and 65,536 inclusive. A single row uses stride equal to count.
+- `core_glyph_move(ctx, dx, dy, sx, sy, w, h)` copies a rectangle in
+  the glyph map. Vertical overlap scrolls safely in either direction.
+  On the same row, source and destination must coincide or be disjoint.
+- `core_glyph_load(ctx, first, bits, bytes)` uploads bytes into the 32 KiB
+  glyph RAM. The offset is first times the current glyph size in bytes,
+  initially 16. The start and the whole transfer must fit.
+
+Both map rectangles must fit the 128 × 96 cell map, with origins inside
+it. Empty rectangles transfer nothing. A handover may interrupt a transfer
+after a prefix. Refresh the map and custom glyph data after restoring the
+context. See the [driver transfer rules](libg2-driver-v1.md#glyph-transfers).
+
 ## Display Copper
 
 Use `core_copper_commit(ctx, moves, count)` to select a complete list of

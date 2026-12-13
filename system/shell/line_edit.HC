@@ -144,6 +144,53 @@ static U0 StartEdit(class EditableLine *edit)
     }
 }
 
+// ConResize keeps bottom rows and clips each row at the right edge. Follow the
+// prompt with those rows and reflow the draft when a divider changes the width.
+// Several queued resizes can already have taken effect by the time we wake.
+static U0 ResizeEdit(class EditableLine *edit)
+{
+    I32 width, height, x, y;
+    I32 position = edit->prefix + edit->caret;
+
+    ConSize(&width, &height);
+    if (width == edit->width && height == edit->height) {
+        return;
+    }
+    edit->row += height - edit->height;
+    ConWhere(&x, &y);
+    I32 expected_x = EditColumn(edit, position);
+    I32 expected_y = EditRow(edit, position);
+    if (x != (expected_x < width ? expected_x : width - 1) ||
+        y != (expected_y > 0 ? expected_y : 0)) {
+        // Another writer moved the cursor. Keep its output and resume below it.
+        edit->width = width;
+        edit->height = height;
+        if (x != 0) {
+            cons32_putc('\n');
+        }
+        StartEdit(edit);
+        return;
+    }
+    if (width != edit->width) {
+        for (I32 i = 0; i < edit->prefix + edit->length; i++) {
+            I32 row = EditRow(edit, i);
+            I32 col = EditColumn(edit, i);
+            if (row >= 0 && row < height && col < width) {
+                ConPutAt(col, row, ' ', LINE_ATTR);
+            }
+        }
+    }
+    edit->width = width;
+    edit->height = height;
+    if (edit->column >= width) {
+        edit->column = 0;
+    }
+    if (edit->row < 0) {
+        edit->row = 0;
+    }
+    DrawEdit(edit, 0, edit->length);
+}
+
 // If a background task printed, leave its text intact and resume the edit at a fresh prompt.
 static U0 SyncEdit(class EditableLine *edit)
 {
@@ -227,9 +274,12 @@ static U0 EditKey(class EditableLine *edit, U32 key)
     DrawEdit(edit, edit->prefix + edit->length, edit->length);
 }
 
+#include "clipboard.HC"
+
 static U0 ReadLine(U8 *line)
 {
     class EditableLine edit = {0};
+    U32 control = 0;
     edit.text = line;
     edit.directory = DirCurrent;
     edit.directory_length = strlen(edit.directory);
@@ -239,7 +289,12 @@ static U0 ReadLine(U8 *line)
     StartEdit(&edit);
     for (;;) {
         U32 event = GetEvent();
-        if (event >> 24 == EVENT_KEY && (event & KEY_PRESS) != 0) {
+        if (event >> 24 == EVENT_KEY && ClipboardKey(&edit, event, &control)) {
+            continue;
+        }
+        if (event >> 24 == CONS32_EVENT_RESIZE) {
+            ResizeEdit(&edit);
+        } else if (event >> 24 == EVENT_KEY && (event & KEY_PRESS) != 0) {
             U32 key = event & 0xFFFFu;
             if (key == KEY_HOME || key == KEY_DELETE || key == KEY_END ||
                 (key >= KEY_RIGHT && key <= KEY_UP)) {

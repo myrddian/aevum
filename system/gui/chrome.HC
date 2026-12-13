@@ -6,7 +6,7 @@
 
 // The chrome (GUI plan G2): the frame bar on row 0, the desktop under the panes, and the command
 // line, the mouse-documentation line and the who line on rows 45 to 47. Text is glyph-plane
-// cells built in a RAM row and written with gfx_glyph_cells. The raster under them is filled with
+// cells built in a RAM row and written with ScreenCells. The raster under them is filled with
 // the same colours, so the raster layer shows the chrome too, and the desktop's cells are
 // transparent so its raster, and later the icons drawn there, show through.
 
@@ -17,10 +17,8 @@ static U32 chrome_row[GUI_COLUMNS];
 
 static U0 RowClear(U32 fg, U32 bg)
 {
-    U32 blank = gfx_glyph_cell(CHROME_SPACE, fg, bg, 0);
-    I32 i;
-
-    for (i = 0; i < GUI_COLUMNS; i++) {
+    U32 blank = ScreenCell(CHROME_SPACE, fg, bg, 0);
+    for (I32 i = 0; i < GUI_COLUMNS; i++) {
         chrome_row[i] = blank;
     }
 }
@@ -36,14 +34,14 @@ static I32 RowText(I32 x, U8 *text, U32 fg, U32 bg, Bool upper)
         if (upper && c >= 'a' && c <= 'z') {
             c = c - 'a' + 'A';
         }
-        chrome_row[x++] = gfx_glyph_cell(c, fg, bg, 0);
+        chrome_row[x++] = ScreenCell(c, fg, bg, 0);
     }
     return x;
 }
 
 static U0 RowPut(I32 row)
 {
-    gfx_glyph_cells(0, row, chrome_row, GUI_COLUMNS);
+    ScreenCells(0, row, chrome_row, GUI_COLUMNS);
 }
 
 // n in decimal at the end of out, which has room.
@@ -66,10 +64,10 @@ static U0 AppendDecimal(U8 *out, U32 n)
 // The raster under the chrome: the bar, the desktop, the command line, then the two bars below.
 static U0 ChromeRaster(class Theme *t)
 {
-    gfx_fill(0, 0, GUI_WIDTH, GUI_CELL_H, t->bar);
-    gfx_fill(0, GUI_PANE_TOP * GUI_CELL_H, GUI_WIDTH, GUI_PANE_ROWS * GUI_CELL_H, t->desktop);
-    gfx_fill(0, GUI_CMDLINE_ROW * GUI_CELL_H, GUI_WIDTH, GUI_CELL_H, t->cmdline);
-    gfx_fill(0, GUI_DOC_ROW * GUI_CELL_H, GUI_WIDTH, 2 * GUI_CELL_H, t->bar);
+    ScreenFill(0, 0, GUI_WIDTH, GUI_CELL_H, t->bar);
+    ScreenFill(0, GUI_PANE_TOP * GUI_CELL_H, GUI_WIDTH, GUI_PANE_ROWS * GUI_CELL_H, t->desktop);
+    ScreenFill(0, GUI_CMDLINE_ROW * GUI_CELL_H, GUI_WIDTH, GUI_CELL_H, t->cmdline);
+    ScreenFill(0, GUI_DOC_ROW * GUI_CELL_H, GUI_WIDTH, 2 * GUI_CELL_H, t->bar);
 }
 
 // The frame bar's cell width in pixels: 16 while the large font shows (look.HC), else 8.
@@ -112,7 +110,7 @@ static U0 ChromeBar(class Theme *t, class GuiState *g)
     for (i = 0; i < g->frame_count && x < GUI_COLUMNS; i++) {
         BarColours(g, i, &fg, &bg);
         if (BarIcon(g, i) >= 0) {
-            chrome_row[x++] = gfx_glyph_cell(CHROME_SPACE, fg, bg, 1);
+            chrome_row[x++] = ScreenCell(CHROME_SPACE, fg, bg, 1);
         }
         x = RowText(x, " ", fg, bg, false);
         x = RowText(x, g->frames[i].name, fg, bg, t->upper);
@@ -126,10 +124,8 @@ static I32 ChromeBarFrame(class GuiState *g, I32 x)
 {
     I32 left = 1;
     I32 right;
-    I32 i;
-
     x /= BarUnit(g);
-    for (i = 0; i < g->frame_count; i++) {
+    for (I32 i = 0; i < g->frame_count; i++) {
         right = left + BarWidth(g, i);
         if (x >= left && x < right) {
             return i;
@@ -142,7 +138,7 @@ static I32 ChromeBarFrame(class GuiState *g, I32 x)
 // Transparent blank cells over the desktop, so the raster shows.
 static U0 ChromeDesktop()
 {
-    U32 clear = gfx_glyph_cell(CHROME_SPACE, 0, 0, 1);
+    U32 clear = ScreenCell(CHROME_SPACE, 0, 0, 1);
     I32 i;
     I32 row;
 
@@ -196,15 +192,11 @@ static U0 ChromeWho(class Theme *t, class GuiState *g)
 // The mouse-documentation line is doc.HC's.
 static U0 ChromeDraw(class Theme *t, class GuiState *g)
 {
-    I32 i;
-
     if (g->dirty & (GUI_DIRTY_POINTER | GUI_DIRTY_BAR | GUI_DIRTY_DESKTOP)) {
         DocCheck(g);
     }
     if (g->dirty & GUI_DIRTY_PALETTE) {
-        for (i = 0; i < THEME_COLOURS; i++) {
-            gfx_palette_set(i, t->palette[i]);
-        }
+        ScreenPalette(t);
     }
     if (g->raster_pages > 0) {
         ChromeRaster(t);

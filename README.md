@@ -34,6 +34,7 @@ The LGPLv3 incorporates the terms of the GPLv3.
 - [Indexed drawing (LIBDRAW)](system/libdraw/LICENSE.md)
 - [Text and glyph masks (LIBTEXT)](system/libtext/LICENSE.md)
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
+- [GUI client library (LIBGUI)](system/libgui/LICENSE.md)
 
 Assets and files that need to stay byte-for-byte intact carry their notices in
 [REUSE.toml](REUSE.toml). See [source provenance](docs/provenance/sources.md) for
@@ -615,6 +616,63 @@ The file tools ([ADR 0015](docs/adr/0015-system-utilities.md#utilities-in-build-
 `make test-tools`, part of `make test`, runs them from the shell through MCP on a copy of the system disk, with a 40-byte mixed-case name and a 2 MiB file.
 
 `help [NAME]` prints `/SYS/HELP/NAME.TXT`, or `INDEX.TXT` without a NAME, and `error: no help for 'NAME'` for a missing page. `system/help` holds one page for each program in `/BIN`, `SHELL` for its built-in commands too, with the usage line first and lines of at most 78 columns, and the system disk carries them as `/SYS/HELP`. `make test-tools-help`, part of `make test`, lists `/BIN` and fails for a program without a page.
+
+**Task IPC.** [Kernel v10 message ports](spec/abi/kernel-v10.md) let programs
+find a service by name, post a message or wait for a reply. Each task keeps
+its normal console and pipe bindings. For large payloads, write directly
+into [shared RAM](spec/abi/kernel-v10.md#shared-memory) and send a 12-byte
+range descriptor. Run `make bench-ipc` to compare reading in place with
+copying the buffer between two independently loaded programs.
+
+**V2 desktop.** Run `make run-gui-v2` for the native 1024 × 768 GUI.
+The V2 image installs [the CORE compositor](spec/abi/libgui-v1.md#compositor)
+at `/BIN/GUI`. It uses LIBDRAW for pane copies, icons and borders, the
+hardware glyph plane for console text and Copper for the wide title bar.
+Run `make test-gui-v2` for the guest integration tests and `make bench-gui-v2`
+for edge counts. The V1 desktop remains available with `make run-gui`.
+
+**Application windows.** [LIBGUI](spec/abi/libgui-v1.md) lets a running
+task open a tiled window in the GUI session. It draws into a shared back
+image and hands it to the compositor with a 12-byte message payload.
+Enter `run /DEMO/SWATCHES` in the MAIN shell on either desktop.
+Press **T** to launch a virtual console alongside the pixel window with
+[`gui_console_open`](spec/abi/libgui-v1.md#virtual-console-panes). Click
+Swatches and press **Q** to quit. The new shell stays open.
+[Swatches source](examples/gui/swatches.c) shows the complete client.
+`make test-libgui` exercises the session on V1 and V2.
+
+**[CREATE game studio](spec/tools/create-v1.md).** Start `make run-gui-v2`
+and enter `create QUEST lisp` in MAIN for a native Lisp game. Use
+`create ROBOT hc` for HolyC32 or `create` for C. Edit syntax-highlighted
+source with F1, paint the map with F2 and import PIXEL art or MUSIC scores
+with F3. F5 builds and runs the game on LIBGFXCORE, LIBSCENE2, LIBDRAW
+and LIBTEXT. Use arrows or WASD to collect gems and Q to return. F6 saves
+in `/WORK`. The launch target is volatile. For a persistent project,
+[use a personal copy of the V2 disk](spec/tools/create-v1.md).
+Run `make -j3 test-create` to exercise all three languages.
+
+**[PIXEL Sprite Studio](spec/tools/pixel-v1.md).** In the MAIN shell of
+`make run-gui`, run `pixel` for the animated cat or `pixel /WORK/HERO.SPR 16`
+for a blank sprite. Draw on three layers, duplicate a pose with D and press
+Space to preview the animation. Ctrl+C copies a selection as both pixels and
+hex text to the [session clipboard](spec/abi/libgui-v1.md#session-clipboard).
+Press S to save, T to export packed game tiles and Q to quit. Enter
+`sprplay /WORK/HERO.SPR` (or `sprplay /WORK/PIXEL.SPR` for the cat) and
+move with the arrows. Press Q to return to the GUI. The [game loop](examples/gui/sprplay.c)
+is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
+
+The run target
+uses a volatile disk. To keep files between launches, copy `build/gui.img`
+once to a personal disk image and run `build/cons32-desktop --disk my.img build/kernel.c32n`
+with that copy. `make test-pixel` checks editing and clipboard transfers on V1 and V2.
+
+**[MUSIC piano roll](spec/tools/music-v1.md).** Enter `music` in the MAIN
+shell for a starter tune, or `music /WORK/LEVEL1.MUS` for a new score.
+Drag notes across the grid and press Space to hear the loop. Choose one of
+four synth tracks with 1–4, press W to change its waveform, S to save and
+Q to quit. Replay with `music -play /WORK/LEVEL1.MUS`. Games can use the
+same [player](system/music/score.h) as the editor. The guest includes
+`/DEMO/SCORE.H` and [`/DEMO/LOOP.C`](examples/gui/loop.c).
 
 **Virtual consoles.** Every task writes and reads a console, a grid of up to 128 × 64 text cells with its own cursor and a 256-event input queue ([ADR 0027](docs/adr/0027-virtual-consoles.md), [kernel ABI v5](spec/abi/kernel-v5.md)). The kernel, the shell and the programs it runs share the 80 × 30 system console, console 1, so the text screen looks as it always has. The screen shows one console, and keys go to it. `ConCreate` makes another console, whose grid takes up to 4 pages of the page pool, owned by the calling task and freed when that task ends. `ConChildren` starts later tasks on it, `ConCells` and `ConChanged` read it back, `ConPush` queues input on it, `ConShow` puts it on the screen and `ConPointer` lets it receive pointer events. Ctrl+Alt+F1 always brings back the system console, and Ctrl+Alt+F2 to F9 show consoles 2 to 9; over a graphics program they switch the screen to text mode, and Ctrl+Alt+F12 gives the program its display back ([console switching](spec/abi/kernel-v6.md#console-switching), `make test-console-switch`). `make test-vcon`, part of `make test`, drives these calls from the shell through MCP.
 

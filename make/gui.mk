@@ -3,11 +3,84 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# The GUI session program, /BIN/GUI (GUI plan G2). It is one HolyC32 program object built from
-# system/gui/gui.HC, which includes the other system/gui files, linked with the C library and
-# LIBGFX. Its themes go into /SYS/THEMES of system.img. build/gui.img is system.img with
-# /SYS/BOOT.CFG naming /BIN/GUI, so system.img keeps SESSION=/BIN/SHELL.
-GUI_SOURCES = $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
+# Both images install /BIN/GUI. The V1 build links LIBGFX. GUI2 includes the same
+# HolyC32 session with the CORE and LIBDRAW backend. Only the gui images override
+# SESSION=/BIN/SHELL in /SYS/BOOT.CFG.
+
+LIBGUI_NAMES = gui_open gui_pixels gui_present gui_poll gui_close \
+               gui_console_open gui_console_focus gui_console_close gui_console_detach \
+               gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
+
+build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+
+build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+
+build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
+
+CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+
+build/cart-%.o: system/create/%.c system/create/runtime.h system/create/cart.h $(CREATE_FILES) build/cons32cc
+	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+
+build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) \
+                       system/gui/paint.HC build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o build/create.o $<
+	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libgui.o
+
+build/programs/MUSIC: system/music/music.HC $(wildcard system/music/*.HC) system/music/score.h \
+                     system/gui/paint.HC build/libgui.o build/libsnd.o build/libc.o build/cons32cc build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o build/music.o $<
+	build/cons32-ld --libc build/libc.o -o $@ build/music.o build/libgui.o build/libsnd.o
+
+build/programs/PIXEL: system/pixel/pixel.HC system/gui/paint.HC $(wildcard system/pixel/*.HC) build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o build/pixel.o $<
+	build/cons32-ld --libc build/libc.o -o $@ build/pixel.o build/libgui.o
+
+build/programs/SPRPLAY: examples/gui/sprplay.c build/libgfx.o build/libc.o build/cons32cc build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o build/sprplay.o $<
+	build/cons32-ld --libc build/libc.o -o $@ build/sprplay.o build/libgfx.o
+
+build/programs/SWATCHES: examples/gui/swatches.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o build/swatches.o $<
+	build/cons32-ld --libc build/libc.o -o $@ build/swatches.o build/libgui.o
+
+build/gui-probe: tests/integration/gui/client.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	build/cons32cc --isa=6 -I kernel/include -I system/libgui -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
+build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	build/cons32cc --isa=6 -I kernel/include -I system/libgui -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
+CREATE_TESTS = test-create-c test-create-hc test-create-lisp
+.PHONY: test-create $(CREATE_TESTS)
+test-create: $(CREATE_TESTS)
+
+$(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
+
+.PHONY: test-music
+test-music: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img build/gui-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/music.py
+
+.PHONY: test-pixel
+test-pixel: build/clip-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img build/gui-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/pixel.py
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/studio.py
+
+.PHONY: test-libgui
+test-libgui: build/gui-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img build/gui-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
+
+GUI_SOURCES = system/libgui/protocol.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
 GUI_THEMES = $(wildcard system/themes/*.THM)
 
 build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
@@ -18,18 +91,39 @@ build/programs/GUI: build/system-objs/GUI.o build/libgfx.o build/libc.o build/co
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
 
-build/gui.img: build/system.img build/cons32-disk
+build/system-objs/GUI2.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	mkdir -p $(@D)
+	build/cons32cc --isa=6 -I kernel/include -o $@ system/gui/gui_v2.HC
+
+GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/libg2-driver.o
+build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)
+
+build/gui.img build/gui-v2.img: build/gui%.img: build/system%.img build/cons32-disk
 	cp $< $@.tmp
 	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	mv $@.tmp $@
 
+.PHONY: run-gui-v2
+run-gui-v2: build/cons32-desktop build/kernel.c32n build/gui-v2.img
+	build/cons32-desktop --graphics v2 --disk build/gui-v2.img --disk-volatile build/kernel.c32n
+
 run-gui: build/cons32-desktop build/kernel.c32n build/gui.img
 	build/cons32-desktop --disk build/gui.img --disk-volatile build/kernel.c32n
 
 # The session program, its themes and chrome, its text panes, its layout, its command line, its pixel and
 # scene panes, full-screen programs and switching themes, through MCP (tests/integration/gui).
+GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
+.PHONY: test-gui-v2 $(GUI_V2_TESTS)
+test-gui-v2: $(GUI_V2_TESTS)
+
+$(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+	GRAPHICS_ARGS="--graphics v2" sh tests/integration/gui/$*.sh \
+	    build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+
 test-gui: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 	sh tests/integration/gui/session.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 	sh tests/integration/gui/text_pane.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img

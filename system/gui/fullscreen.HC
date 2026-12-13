@@ -8,9 +8,9 @@
 // lends its screen (GraphicsLend), so a program that opens graphics on a text console, such as a
 // LIBGFX DEFAULT or BUFFERED_1024 program run from the command line, borrows it. The kernel tells
 // the GUI with event type 9 on console 1: subtype 1 lent, 2 held, 3 returned, the borrower's task
-// id in bits 15:8. While lent the GUI makes no LIBGFX or graphics MMIO call. Ctrl+Alt+F12 holds
+// id in bits 15:8. While lent the GUI makes no graphics call. Ctrl+Alt+F12 holds
 // the borrower and gives the screen back (held), and the borrower's end gives it back too
-// (returned); either way the GUI reopens its LIBGFX session, retrying each turn while that fails,
+// (returned); either way the GUI reopens its graphics session, retrying each turn while that fails,
 // and redraws everything. After a hold
 // the command line asks End or Keep: e ends the program, k keeps it held, and held lists the kept
 // ones, which resume ID gives the screen again. A held program that ends, killed from the rescue
@@ -26,11 +26,10 @@
 
 // Graphics in buffered 1024 x 768, lent to full-screen programs, with the glyph plane in 8 x 16.
 // At boot (boot set) each failure is logged and a failed lend is not fatal. Returns 0, or the
-// first failure's status with the session closed again, so a later call starts afresh.
+// first failure status. V2 holds its original CORE context across loans.
 static I32 ScreenOpen(Bool boot)
 {
-    Cons32GfxGlyphs glyphs;
-    I32 status = gfx_open(CONS32_GFX_BUFFERED_1024, 0);
+    I32 status = DisplayOpen(boot);
 
     if (status != CONS32_DEVICE_OK) {
         if (boot) {
@@ -42,20 +41,19 @@ static I32 ScreenOpen(Bool boot)
     if (status != 0 && boot) {
         "GUI lend error %d\n", status;
     } else if (status != 0) {
-        gfx_close();
+#ifndef GUI_V2
+        ScreenClose();
+#endif
         return status;
     }
-    glyphs.enabled = 1;
-    glyphs.cell = CONS32_GFX_GLYPH_8X16;
-    glyphs.font = 0;
-    glyphs.origin_x = 0;
-    glyphs.origin_y = 0;
-    status = gfx_glyphs(&glyphs);
+    status = ScreenPlane();
     if (status != CONS32_DEVICE_OK) {
         if (boot) {
             "GUI glyphs error %d\n", status;
         }
-        gfx_close();
+#ifndef GUI_V2
+        ScreenClose();
+#endif
         return status;
     }
     return 0;
@@ -90,17 +88,21 @@ static U0 ScreenReopen(class GuiState *g)
     g->dirty = GUI_DIRTY_ALL;
     g->raster_pages = GUI_RASTER_PAGES;
     LookScreen(g, true);
+#ifndef GUI_V2
     SceneRenew(g);
+#endif
 }
 
 // The screen is back: the borrower left the GUI's display registers and nothing else, so the GUI
-// closes its stale LIBGFX session and opens it again (ScreenReopen).
+// restores its CORE epoch on V2 or reopens the session on V1 (ScreenReopen).
 static U0 ScreenBack(class GuiState *g)
 {
     if (g->reopen) {
         return;
     }
-    gfx_close();
+#ifndef GUI_V2
+    ScreenClose();
+#endif
     g->reopen = true;
     g->reopen_failed = false;
     ScreenReopen(g);

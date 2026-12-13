@@ -7,7 +7,7 @@
 // make bench-gui's measurements (GUI plan G2 Task 2, ruling R7; tests/gui/bench.sh). They are
 // taken only when /SYS/BOOT.CFG has a BENCH= line, FULL for the full-area MAIN pane or WxH for a
 // MAIN pane whose console is W x H cells, and are only ever reported, never checked. The work of a
-// frame is the TimeEdges from gfx_wait_frame's return to the end of its drawing. Once a second
+// frame is the TimeEdges from the frame wait to the end of its drawing. Once a second
 // console 1 gets
 //   GUI bench F IDLE IDLE_EDGES IDLE_MAX DRAW DRAW_EDGES DRAW_MAX
 // for the F frames of that second: IDLE frames that drew nothing and DRAW frames that drew, each
@@ -17,7 +17,8 @@
 // pixel panes copied to the screen also logs
 //   GUI bench pixels COPIES EDGES MAX BYTES
 // for those draws: their number, their total and largest work in edges (the damage take, the
-// MOVER and any margin fill, not the present's wait for the flip) and the bytes they copied.
+// transfer, any margin fill and copy recording) and bytes copied. This excludes frame submission
+// and the wait for publication.
 
 class GuiBench {
     U32 start;

@@ -7,8 +7,8 @@
 // Pixel panes (GUI plan G2 Task 5, ADR 0028 section 2 and Amendment 1 section A2): a pixel console
 // the GUI owns, whose program draws on its surface, usually through a LIBGFX pane session, and
 // marks what it drew with ConDamage. Each draw takes the damage with ConDamageTake and copies that
-// rectangle of the surface to the draw page with gfx_raster_copy, LIBGFX's MOVER in route-checked
-// bands (ruling R16), so a borrow that lands mid-draw stops it unwritten, at the pane's body
+// rectangle to the draw page. V2 keeps the latest visible image in VRAM and
+// copies damage from there to both pages. Each pane draws its surface
 // under its title strip, clipped to the pane: a surface larger than the pane is cut off at its
 // right and bottom, and the body beyond a smaller one is the theme's body colour. The glyph plane
 // is transparent over the body, as over the desktop. A buffered page keeps its old contents after
@@ -60,9 +60,9 @@ static U0 PixelsShown(class Pane *p, I32 *w, I32 *h)
     *h = p->surface_h < body ? p->surface_h : body;
 }
 
-// Copies rect of the surface, clipped to what shows, to the draw page (gfx_raster_copy). Returns
-// false when LIBGFX refused, after a borrow say, so the caller copies everything again.
-static Bool PixelsCopy(class Pane *p, I32 *rect)
+// Copies rect of the surface, clipped to what shows, to the draw page. Returns
+// false on a graphics failure, after a borrow say, so the caller copies everything again.
+static Bool PixelsCopy(class Pane *p, I32 *rect, I32 *now)
 {
     I32 w;
     I32 h;
@@ -76,8 +76,7 @@ static Bool PixelsCopy(class Pane *p, I32 *rect)
         return true;
     }
     p->presented = true;
-    return gfx_raster_copy(p->x + x, p->y + GUI_CELL_H + y, p->surface + y * p->surface_w + x,
-                           p->surface_w, w, h) == CONS32_DEVICE_OK;
+    return ScreenCopy(p, x, y, w, h, now);
 }
 
 // The body beyond the surface, right of it and under it, in the theme's body colour.
@@ -89,10 +88,10 @@ static U0 PixelsMargin(class Pane *p, class Theme *t)
 
     PixelsShown(p, &w, &h);
     if (w < p->w) {
-        gfx_fill(p->x + w, top, p->w - w, p->h - GUI_CELL_H, t->body);
+        ScreenFill(p->x + w, top, p->w - w, p->h - GUI_CELL_H, t->body);
     }
     if (h < p->h - GUI_CELL_H) {
-        gfx_fill(p->x, top + h, w, p->h - GUI_CELL_H - h, t->body);
+        ScreenFill(p->x, top + h, w, p->h - GUI_CELL_H - h, t->body);
     }
     p->presented = true;
 }
@@ -113,7 +112,14 @@ static U0 PixelPaneDraw(class Pane *p, class Theme *t)
     if (p->surface == NULL) {
         return;
     }
-    if (ConDamageTake(p->console, now) != 1) {
+    // A shared page swap damages the image only. Repaint the margin on layout changes.
+    if (p->kind == PANE_SHARED) {
+        memset(now, 0, sizeof(now));
+        if (p->shared_dirty) {
+            PixelsShown(p, &now[2], &now[3]);
+            p->shared_dirty = false;
+        }
+    } else if (ConDamageTake(p->console, now) != 1) {
         memset(now, 0, sizeof(now));
     }
     if (p->pages > 0) {
@@ -125,12 +131,16 @@ static U0 PixelPaneDraw(class Pane *p, class Theme *t)
     } else {
         PixelsUnion(now, p->last, rect);
     }
-    if (!PixelsCopy(p, rect)) {
+    if (!PixelsCopy(p, rect, now)) {
         p->pages = GUI_RASTER_PAGES;
     }
     memcpy(p->last, now, sizeof(now));
     if (p->presented) {
+#ifdef GUI_V2
+        ScreenCopyTiming(TimeEdges() - start);
+#else
         BenchPixels(TimeEdges() - start, rect[2] * rect[3]);
+#endif
     }
 }
 

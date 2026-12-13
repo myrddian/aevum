@@ -15,7 +15,12 @@
 #define GUI_H
 
 #include <cons32.h>
+#include "../libgui/protocol.h"
+#ifdef GUI_V2
+#include <cons32_draw.h>
+#else
 #include <cons32_gfx.h>
+#endif
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +28,11 @@
 // The screen: 1024 x 768 in buffered mode, glyph-plane cells of 8 x 16, so 128 x 48 cells. Row 0
 // is the frame bar, rows 1 to 44 hold the panes, and rows 45, 46 and 47 are the command line, the
 // mouse-documentation line and the who line.
+#define LOOK_LARGE_FONT 256 // the set's first glyph in 16 x 16 glyphs of 32 bytes: byte 8,192
+#define ICON_SIZE 16    // pixels, at 2x
+#define ICON_BITMAPS 16 // the icons a theme can show: later ones are never drawn
+#define ICON_STRIDE 4   // bytes a bitmap row: 2 are used, and the allocator rounds to 4
+
 #define GUI_WIDTH 1024
 #define GUI_HEIGHT 768
 #define GUI_CELL_W 8
@@ -84,10 +94,13 @@ class GuiFrame {
 #define PANE_TEXT 0
 #define PANE_PIXELS 1
 #define PANE_SCENE 2
+#define PANE_SHARED 3
 
 // The kind of pane a command opens, and a pixel pane's surface size in pixels.
 class PaneKind {
     I32 kind;
+    Bool require_task; // refuse the split if TaskRunWith fails
+    I32 error;
     I32 w;
     I32 h;
 };
@@ -100,6 +113,8 @@ class Pane {
     Bool resize_pending; // ConResize failed; PaneCheck tries again
     I32 console;   // its console id, made by the GUI
     I32 task;      // the program's task id, or a negative error from TaskRunWith
+    U32 launcher;  // sender of GUI_CONSOLE_OPEN, distinct from the program in the pane
+    I32 control;   // launch handle, kept alive only by a controlling client
     I32 x;         // the rectangle in pixels, on cell boundaries
     I32 y;
     I32 w;
@@ -117,10 +132,19 @@ class Pane {
     I32 cursor_y;
     U8 *cells;
     U32 *words;
-    I32 kind;       // PANE_TEXT, PANE_PIXELS or PANE_SCENE
+    I32 kind;       // PANE_TEXT, PANE_PIXELS, PANE_SCENE or PANE_SHARED
+    U32 motion, release; // coalesced pointer position and pending end of a drag
+    I32 events;     // a shared pane's client-owned event port
+    I32 shared_id;  // handle to both images, unique for the lifetime of this pane
+    U8 *shared_base;
+    Bool shared_dirty; // a new front image awaits its first copy
     U8 *surface;    // a pixel pane's surface, surface_w x surface_h bytes (ConSurface)
     I32 surface_w;
     I32 surface_h;
+#ifdef GUI_V2
+    CoreView image; // visible area in the compositor's staging allocation
+    U32 image_offset;
+#endif
     I32 pages;      // a raster pane's raster passes still to draw in full, one a draw page
     I32 last[4];    // a pixel pane's rectangle copied to the other draw page only: x, y, w, h
     Bool presented; // its raster was drawn in this draw, so the GUI presents
@@ -210,7 +234,7 @@ static U0 DocCheck(class GuiState *g);
 // icons.HC and look.HC
 static I32 IconOfFrame(class Theme *t, class GuiFrame *f);
 static I32 IconOfPane(class Theme *t, class Pane *p);
-static U0 LookAdd(Cons32GfxBlit *blit, U32 op);
+static U0 LookError(U8 *what, I32 status);
 
 // pane_ink.HC
 static U0 TextPaneInks(class Theme *t);
@@ -227,7 +251,6 @@ static U0 TextPaneDraw(class Pane *p, class Theme *t, I32 force);
 
 // pixel_pane.HC, scene_pane.HC and fullscreen.HC
 static U0 PixelPaneDraw(class Pane *p, class Theme *t);
-static U0 ScenePaneDraw(class Pane *p, class Theme *t);
 static U0 FullscreenEvent(class GuiState *g, U32 event);
 
 // layout.HC

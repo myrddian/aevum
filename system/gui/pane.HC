@@ -90,8 +90,14 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
     p->h = h;
     p->title_dirty = true;
     strncpy(p->title, path, GUI_PATH_MAX - 1);
+    if (kind->kind == PANE_SHARED) {
+        p->kind = PANE_SHARED;
+        p->used = true;
+        return 0;
+    }
     p->console = PaneConsole(p, kind);
     if (p->console < 0) {
+        kind->error = p->console;
         "GUI pane error %d\n", p->console;
         PaneShadowFree(p);
         return -1;
@@ -99,6 +105,12 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
     ConChildren(p->console);
     p->task = TaskRunWith(path, args, TASK_INTERACTIVE, 0);
     ConChildren(0);
+    if (p->task < 0 && kind->require_task) {
+        kind->error = p->task;
+        ConFree(p->console);
+        PaneShadowFree(p);
+        return -1;
+    }
     if (p->task < 0) {
         p->done = true;
         p->code = p->task;
@@ -188,6 +200,13 @@ static U0 PaneTasksEnd(class Pane *p, I32 number)
 // Ends pane number: its tasks, its console and its shadows. The slot is then free.
 static U0 PaneEnd(class Pane *p, I32 number)
 {
+    if (p->kind == PANE_SHARED) {
+        // The application owns its lifetime. Leave it a close indication even with a full inbox.
+        *(volatile U32 *)p->shared_base = 1;
+        ShmClose(p->shared_id);
+        p->used = false;
+        return;
+    }
     PaneTasksEnd(p, number);
     ConFree(p->console);
     PaneShadowFree(p);
@@ -242,7 +261,7 @@ static U0 PaneTitle(class Pane *p, class Theme *t)
     RowClear(fg, bg);
     RowText(0, text, fg, bg, t->upper);
     if (columns >= 4 && IconOfPane(t, p) >= 0) {
-        clear = gfx_glyph_cell(CHROME_SPACE, fg, bg, 1);
+        clear = ScreenCell(CHROME_SPACE, fg, bg, 1);
         chrome_row[columns - 2] = clear;
         chrome_row[columns - 1] = clear;
         if (p->icon_focus != p->focused) {
@@ -250,7 +269,7 @@ static U0 PaneTitle(class Pane *p, class Theme *t)
             p->icon_pages = GUI_RASTER_PAGES;
         }
     }
-    gfx_glyph_cells(p->x / GUI_CELL_W, p->y / GUI_CELL_H, chrome_row, columns);
+    ScreenCells(p->x / GUI_CELL_W, p->y / GUI_CELL_H, chrome_row, columns);
     p->title_dirty = false;
 }
 

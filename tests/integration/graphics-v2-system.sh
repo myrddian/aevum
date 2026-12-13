@@ -4,10 +4,9 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: graphics-v2-system.sh MCP KERNEL.c32n DISK-TOOL SYSTEM-V2-IMG
-# The system on a Graphics V2 machine with the oracle sizes (V2 library plan Task 15, the owner's
-# scope cut of 2026-12-12: the GUI stays on LIBGFX and runs through the Stage 7 compatibility
-# layer). SYSTEM-V2-IMG boots /BIN/GUI with THEME=FRIENDLY. consoles_v2: console 1 logs the
+# Usage: graphics-v2-system.sh MCP KERNEL.c32n DISK-TOOL SYSTEM-V2-IMG GUI2
+# The native CORE compositor on a Graphics V2 machine with the oracle sizes.
+# SYSTEM-V2-IMG boots /BIN/GUI with THEME=FRIENDLY. consoles_v2: console 1 logs the
 # theme and the rescue SHELL on console 2 lists /HOME/USER. gui_v2: the GUI's frame bar is
 # drawn, MAIN's text pane runs /BIN/SHELL and shows a command's output, and the presents publish
 # (FRAME_PUBLISHED advances). hold_resume_v2: COPBLIT2, the demo on LIBG2, run from the GUI's
@@ -22,6 +21,9 @@ system_img=$4
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
+
+"$disk_tool" "$system_img" get /BIN/GUI "$scratch/GUI"
+cmp "$scratch/GUI" "$5"
 
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"graphics-v2-system-test","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'

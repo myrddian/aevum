@@ -5,6 +5,7 @@
  */
 
 #include "kernel.h"
+#include "ipc.h"
 #include "seq_internal.h"
 #include "pipe.h"
 #include "timing.h"
@@ -37,7 +38,7 @@ static void wake_waiters(int32_t id, int32_t code)
 }
 
 /* The release's first step: task leaves the scheduler and every wait list and gives up its sound,
- * graphics and pipes, so nothing an interrupt does in a later window reaches it. */
+ * graphics, pipes, ports and shared memory before its task slot can be reused. */
 static void detach(Task *task, int32_t code)
 {
     task->ending = true;
@@ -56,6 +57,8 @@ static void detach(Task *task, int32_t code)
     graphics_task_end(task);
     kernel_window();
     pipe_task_end(task, code);
+    ipc_task_end(task);
+    shm_task_end(task);
 }
 
 /* Ends task with code without switching: it leaves the scheduler, its program is unloaded (which

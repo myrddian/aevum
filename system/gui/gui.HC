@@ -12,6 +12,18 @@
 // one log line per event, which MCP console_cells 1 reads, and takes the keyboard and the pointer.
 // The main loop waits for a frame, routes console 1's events, draws what changed and presents.
 #include "gui.h"
+#ifdef GUI_V2
+#include "display_v2.HC"
+#else
+#include "display_v1.HC"
+#endif
+
+// Both devices use the same packed hardware glyph entries.
+static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
+{
+    return (glyph & 4095) | (fg & 255) << 12 | (bg & 255) << 20 | (transparent != 0) << 28;
+}
+
 #include "config.HC"
 #include "theme.HC"
 #include "chrome.HC"
@@ -34,6 +46,9 @@
 #include "history.HC"
 #include "saved.HC"
 #include "commands.HC"
+#include "clipboard.HC"
+#include "console_service.HC"
+#include "service.HC"
 
 #define GUI_SECOND_MS 1000
 
@@ -161,10 +176,12 @@ static Bool PaneDraw(class Pane *p, class Theme *t, I32 force)
         p->pages = GUI_RASTER_PAGES;
         p->title_dirty = true;
     }
-    if (p->kind == PANE_PIXELS) {
+    if (p->kind == PANE_PIXELS || p->kind == PANE_SHARED) {
         PixelPaneDraw(p, t);
+#ifndef GUI_V2
     } else {
         ScenePaneDraw(p, t);
+#endif
     }
     return force || p->presented;
 }
@@ -182,6 +199,9 @@ static Bool Draw(class GuiState *g)
 
     if (force) {
         g->raster_pages = GUI_RASTER_PAGES;
+#ifdef GUI_V2
+        ScreenLayout();
+#endif
     }
     drew = g->dirty != 0 || g->raster_pages > 0;
     g->presented = g->raster_pages > 0;
@@ -195,14 +215,16 @@ static Bool Draw(class GuiState *g)
             icons = icons || g->panes[i].icon_pages > 0;
         }
     }
+#ifdef GUI_V2
+    ScreenCopies();
+#else
     SceneFrame(g);
+#endif
     if (LookDraw(g, icons)) {
         g->presented = true;
         drew = true;
     }
-    if (g->presented) {
-        gfx_present(NULL);
-    }
+    ScreenFinish(g);
     if (g->raster_pages > 0) {
         g->raster_pages--;
     }
@@ -217,7 +239,11 @@ static U0 SecondChecks(class GuiState *g)
 
     for (i = 0; i < GUI_PANES_MAX; i++) {
         if (g->panes[i].used) {
-            PaneCheck(&g->panes[i], i);
+            if (g->panes[i].kind == PANE_SHARED) {
+                ClientCheck(g, i);
+            } else {
+                PaneCheck(&g->panes[i], i);
+            }
         }
     }
     if (pane_ended) {
@@ -244,17 +270,19 @@ I32 main()
         return 1;
     }
     LookScreen(&gui, true);
+    ServiceStart();
     since = TimeMs();
     while (true) {
         if (gui.lent) {
             WaitFrame();
         } else if (!gui.presented) {
-            gfx_wait_frame(NULL);
+            ScreenWait();
         }
         if (gui.bench) {
             BenchStart();
         }
         EventsDrain(&gui);
+        ServiceDrain(&gui);
         second = StatusTick(&gui, &since, &frames);
         if (second) {
             SecondChecks(&gui);

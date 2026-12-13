@@ -131,8 +131,8 @@ done
 "$disk_tool" "$img" put "$scratch/long.txt" "/LST/V/$long"
 
 start tools
-line 'run LS -l /BIN'
-line 'run LS -1 /BIN'
+line 'LS -l /BIN'
+line 'LS -1 /BIN'
 line 'run LS -l /SYS/BOOT.CFG'
 line 'run LS -1 /NOPE /SYS'
 line 'run MKDIR -p /T/A/B'
@@ -228,9 +228,9 @@ set --
 while IFS= read -r entry; do
     set -- "$@" "$entry"
 done <"$scratch/bin-long"
-expect_lines 1 '/> run LS -l /BIN' '/>' "$@" "exit 0"
+expect_lines 1 '/> LS -l /BIN' '/>' "$@"
 # shellcheck disable=SC2046
-expect_lines 2 '/> run LS -1 /BIN' '/>' $(ls_names /BIN) "exit 0"
+expect_lines 2 '/> LS -1 /BIN' '/>' $(ls_names /BIN)
 expect_lines 3 '/> run LS -l /SYS/BOOT.CFG' '/>' \
     "$("$disk_tool" "$img" ls -l /SYS | awk -F '\t' "$LS_AWK"'$1 == "BOOT.CFG" {
         printf "- %s  %s  /SYS/BOOT.CFG", size_text($2 + 0), $3 }')" \

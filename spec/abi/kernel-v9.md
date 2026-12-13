@@ -61,15 +61,15 @@ ruling K3.
 
 The four exports follow `PipeOutputAttached`, the last [kernel v8](kernel-v8.md#exports)
 export, in this order, so no earlier shim moves. In the profile build, the only one `cons32cc`
-makes, `PipeOutputAttached` is entry 99 of `kernel_exports` counted from 0, and these are
-entries 100 to 103. Their prototypes are in `<kernel.h>`.
+makes, `PipeOutputAttached` is entry 108 of `kernel_exports` counted from 0, and these are
+entries 109 to 112, including the nine entries from `profile_exports.h`. Their prototypes are in `<kernel.h>`.
 
 | # | Export | Contract | With interrupts off |
 | ---: | --- | --- | --- |
-| 100 | `U32 GraphicsEpoch(void)` | The [epoch](#the-epoch): changes of the graphics owner since boot, modulo 2^32. One word read without the lock. Both machines | Allowed |
-| 101 | `I32 GraphicsOwned(void)` | 1 when the calling task is the graphics owner now, else 0. One compare without the lock. A thread of the owner's program reads 0. Both machines | Allowed |
-| 102 | `U32 GraphicsWait(U32 published)` | See [GraphicsWait](#graphicswait). On a V1 machine it is `WaitFrame` and returns 0 | Returns at once, never sleeps |
-| 103 | `I32 GraphicsRestores(I32 on)` | The owner declares, with 1, that it handles `LOST` itself, so a [hold](#the-hold) may keep it; 0 withdraws that. Returns 0, -1 from a task that is not the owner, -4 for an `on` other than 0 or 1. The flag is the calling task's, survives a hold and a resume, and is cleared at the task's end. On a V1 machine it is kept and has no effect | Allowed: one compare and one store |
+| 109 | `U32 GraphicsEpoch(void)` | The [epoch](#the-epoch): changes of the graphics owner since boot, modulo 2^32. One word read without the lock. Both machines | Allowed |
+| 110 | `I32 GraphicsOwned(void)` | 1 when the calling task is the graphics owner now, else 0. One compare without the lock. A thread of the owner's program reads 0. Both machines | Allowed |
+| 111 | `U32 GraphicsWait(U32 published)` | See [GraphicsWait](#graphicswait). On a V1 machine it is `WaitFrame` and returns 0 | Returns at once, never sleeps |
+| 112 | `I32 GraphicsRestores(I32 on)` | The owner declares, with 1, that it handles `LOST` itself, so a [hold](#the-hold) may keep it; 0 withdraws that. Returns 0, -1 from a task that is not the owner, -4 for an `on` other than 0 or 1. The flag is the calling task's, survives a hold and a resume, and is cleared at the task's end. On a V1 machine it is kept and has no effect | Allowed: one compare and one store |
 
 `GraphicsEpoch` and `GraphicsOwned` change together in one span under the lock
 ([the epoch](#the-epoch)), so a caller that reads both with interrupts off sees both from
@@ -470,7 +470,7 @@ Stage 8 rulings are those of [the Stage 8 plan](../../docs/superpowers/plans/202
 
 | Ruling | Decision | Cost if wrong |
 | --- | --- | --- |
-| E1 | The four exports are entries 100 to 103, after `PipeOutputAttached`. Accepted by the owner 2026-12-12 | None: appending moves no shim |
+| E1 | The four exports follow `PipeOutputAttached`. The original 100 to 103 numbering omitted nine profile entries. Order accepted by the owner 2026-12-12 | None: appending moves no shim |
 | E2 | `GraphicsRestores` returns -4 for an `on` other than 0 or 1, as `GraphicsLend` does. Accepted by the owner 2026-12-12 | One compare |
 | E3 | `GraphicsWait` with interrupts off returns FRAME_PUBLISHED at once, as from the idle task. Accepted by the owner 2026-12-12 | A caller that waits with interrupts off would spin; `LIBG2` returns BUSY first and never does |
 | E4 | At a borrow, GRAPHICS_RELEASE and the change of owner and epoch are one span, before the settle, so a lender's commit after the release is never started. Accepted by the owner 2026-12-12 | None found |

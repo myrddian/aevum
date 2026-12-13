@@ -55,6 +55,23 @@ leaves earlier spans applied. The caller must recover partial writes.
 Surface slots require whole writes because a partial patch would leave
 the recorded asset references stale.
 
+## Glyph transfers
+
+These immediate operations require an owned 1024 session and nonempty
+rectangles within the 128 × 96 glyph map. They bypass the list and commit
+slot. The caller checks geometry before entry.
+
+- `g2_driver_glyph_rows(x, y, cells, stride, count, rows)` writes a
+  rectangle from aligned RAM. Stride is in words from count to 65,536.
+- `g2_driver_glyph_move(dx, dy, sx, sy, w, h)` moves a rectangle inside
+  the map, working bottom up when the destination starts below the source.
+  Rectangles starting on the same row must be disjoint.
+
+Each row is one guarded MOVEW of at most 128 cells. The guard checks
+ownership and epoch before the instruction. A source overlapping data
+stack homes uses the checked scalar path in spans of up to 16 words.
+A handover may leave earlier transfers visible.
+
 ## Commit and recovery
 
 Commit waits for the previous submission to start and for uploads to
