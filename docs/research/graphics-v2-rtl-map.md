@@ -78,6 +78,10 @@ RTL must preserve both pictures and account for actual write acceptance and drai
 
 ## One PP and the observations
 
+See the [pixel processor diagram](machine-review/index.html#pixel) and
+[implementation references by function](machine-review/pixel-processor.md)
+for the fetch, arithmetic and band-write paths.
+
 ```mermaid
 flowchart LR
     D[Clipped rectangle] --> G[Row and group issue]
