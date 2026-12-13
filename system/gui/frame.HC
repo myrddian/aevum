@@ -30,13 +30,22 @@ static U0 FrameSwitch(class GuiState *g, U8 *name)
 
     g->cmdline_focus = false;
     g->dirty |= GUI_DIRTY_CMDLINE;
-    if (i == g->frame && i < g->frame_count) {
-        return;
-    }
     if (i == g->frame_count && (i == GUI_FRAMES_MAX || strlen(name) > GUI_NAME_MAX || !*name)) {
         "GUI frame refused\n";
         return;
     }
+#ifdef GUI_V2
+    if (!strcmp(name, DESK_NAME)) {
+        ObjectRefresh(g);
+    }
+#endif
+    if (i == g->frame && i < g->frame_count) {
+        return;
+    }
+#ifdef GUI_V2
+    DeskCancel();
+    g->dirty |= GUI_DIRTY_DOC;
+#endif
     g->frame = i;
     g->drag = -1;
     g->dirty |= GUI_DIRTY_BAR | GUI_DIRTY_DESKTOP;
@@ -46,6 +55,9 @@ static U0 FrameSwitch(class GuiState *g, U8 *name)
         g->frames[i].root = -1;
         g->frames[i].focus = -1;
         g->frame_count++;
+#ifdef GUI_V2
+        g->frames[i].desktop = strcmp(name, DESK_NAME) == 0;
+#endif
         g->frames[i].focus = PaneSplit(g, NULL, GUI_SHELL, NULL);
     }
     FocusSet(g, g->frames[i].focus);

@@ -79,6 +79,9 @@ static U0 ScreenReopen(class GuiState *g)
     if (g->reopen_failed) {
         "GUI reopen done\n";
     }
+#ifdef GUI_V2
+    DeskCancel();
+#endif
     g->reopen = false;
     g->reopen_failed = false;
     g->lent = false;

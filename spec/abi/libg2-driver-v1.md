@@ -63,6 +63,9 @@ slot. The caller checks geometry before entry.
 
 - `g2_driver_glyph_rows(x, y, cells, stride, count, rows)` writes a
   rectangle from aligned RAM. Stride is in words from count to 65,536.
+- `g2_driver_glyph_fill(x, y, w, h, cell, edge)` writes the packed word
+  `edge` at both ends of every row and uses FILLW for the interior
+  `cell` words. A width of one or two writes only `edge`.
 - `g2_driver_glyph_move(dx, dy, sx, sy, w, h)` moves a rectangle inside
   the map, working bottom up when the destination starts below the source.
   Rectangles starting on the same row must be disjoint.

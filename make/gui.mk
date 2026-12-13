@@ -107,8 +107,18 @@ build/gui.img build/gui-v2.img: build/gui%.img: build/system%.img build/cons32-d
 	rm -f $@.cfg
 	mv $@.tmp $@
 
-.PHONY: run-gui-v2
-run-gui-v2: build/cons32-desktop build/kernel.c32n build/gui-v2.img
+build/desktop-v2.img: build/gui-v2.img build/cons32-disk
+	cp $< $@.tmp
+	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\n' > $@.cfg
+	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
+	rm -f $@.cfg
+	mv $@.tmp $@
+
+.PHONY: run-gui-v2 run-gui-v2-tiled
+run-gui-v2: build/cons32-desktop build/kernel.c32n build/desktop-v2.img
+	build/cons32-desktop --graphics v2 --disk build/desktop-v2.img --disk-volatile build/kernel.c32n
+
+run-gui-v2-tiled: build/cons32-desktop build/kernel.c32n build/gui-v2.img
 	build/cons32-desktop --graphics v2 --disk build/gui-v2.img --disk-volatile build/kernel.c32n
 
 run-gui: build/cons32-desktop build/kernel.c32n build/gui.img
@@ -118,7 +128,15 @@ run-gui: build/cons32-desktop build/kernel.c32n build/gui.img
 # scene panes, full-screen programs and switching themes, through MCP (tests/integration/gui).
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
-test-gui-v2: $(GUI_V2_TESTS)
+test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects
+
+.PHONY: test-gui-v2-objects
+test-gui-v2-objects: build/cons32-mcp build/kernel.c32n build/cons32-disk build/desktop-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py
+
+.PHONY: test-gui-v2-desktop
+test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n build/desktop-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	GRAPHICS_ARGS="--graphics v2" sh tests/integration/gui/$*.sh \

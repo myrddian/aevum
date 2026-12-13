@@ -76,6 +76,9 @@ class GuiNode {
 
 class GuiFrame {
     U8 name[GUI_NAME_MAX + 1];
+#ifdef GUI_V2
+    Bool desktop;
+#endif
     I32 root;  // its tree's root node, or -1 when it has no pane
     I32 focus; // its focused pane, or -1
 };
@@ -99,6 +102,7 @@ class GuiFrame {
 // The kind of pane a command opens, and a pixel pane's surface size in pixels.
 class PaneKind {
     I32 kind;
+    U32 arg_bytes; // packed arguments when nonzero
     Bool require_task; // refuse the split if TaskRunWith fails
     I32 error;
     I32 w;
@@ -131,6 +135,11 @@ class Pane {
     I32 cursor_x;  // the cell the cursor is drawn in, or -1
     I32 cursor_y;
     U8 *cells;
+#ifdef GUI_V2
+    // The final run of matching packed glyphs in each shadow row, before edge transparency.
+    U32 tail[PANE_ROWS_MAX];
+    U8 prefix[PANE_ROWS_MAX];
+#endif
     U32 *words;
     I32 kind;       // PANE_TEXT, PANE_PIXELS, PANE_SCENE or PANE_SHARED
     U32 motion, release; // coalesced pointer position and pending end of a drag
@@ -142,6 +151,9 @@ class Pane {
     I32 surface_w;
     I32 surface_h;
 #ifdef GUI_V2
+    Bool hidden, zoomed;
+    I32 saved_x, saved_y, saved_w, saved_h;
+    CoreResource texture;
     CoreView image; // visible area in the compositor's staging allocation
     U32 image_offset;
 #endif
@@ -224,6 +236,26 @@ class GuiState {
     I32 doc_item;  // the item under the pointer the mouse-documentation line describes (doc.HC)
     I32 who_task;  // the focused pane's running task the who line shows, or 0 for none
 };
+
+#ifdef GUI_V2
+#define DESK_LIMIT 6
+#define DESK_NAME "DESKTOP"
+#define ON_DESK(g) ((g)->frames[(g)->frame].desktop)
+static U0 ObjectRefresh(class GuiState *g);
+static I32 ObjectInspect(class GuiState *g, U8 *id);
+static Bool InspectEvent(class GuiState *g, U32 event);
+static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args);
+static U0 DeskClose(class GuiState *g, I32 slot);
+static U0 DeskRaise(class GuiState *g, I32 slot);
+static U0 DeskToggle(class GuiState *g);
+static U0 DeskCancel();
+static I32 DeskHit(class GuiState *g);
+static Bool DeskPointer(class GuiState *g, U32 event);
+static U0 DeskDrag(class GuiState *g);
+static U0 DeskTasks(class GuiState *g);
+static U0 DeskTitle(class Pane *p, class Theme *t);
+static Bool DeskDraw(class GuiState *g);
+#endif
 
 // chrome.HC and doc.HC
 static U0 ChromeDraw(class Theme *t, class GuiState *g);

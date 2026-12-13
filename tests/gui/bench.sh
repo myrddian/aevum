@@ -9,7 +9,8 @@
 # is 266,666 edges. It only reports; nothing here is a test (owner rule). /SYS/BOOT.CFG's BENCH=
 # line makes /BIN/GUI log its measurements on console 1 (system/gui/bench.HC):
 #   - idle: the full-area MAIN pane with nothing changing, work edges a frame;
-#   - scroll: an 80 x 30 pane (BENCH=80x30) with /BIN/TST/FLOOD printing one line a frame;
+#   - scroll: an 80 x 30 pane (BENCH=80x30) with /BIN/TST/FLOOD printing one line a frame,
+#     sampled again once the output fills the pane, including forced repaints of the populated pane;
 #   - repaint: a forced repaint of the whole screen of text, 128 x 48 cells (BENCH=FULL);
 #   - key: from a character entering the input FIFO (crash_report's clock just before
 #     console_type) to the GUI's ConPush of it to the focused pane's console;
@@ -52,6 +53,16 @@ tagged() {
         tail -n "$3"
 }
 
+scroll_cost() {
+    seconds "$1" 2 | awk '{ d += $7; e += $8; if ($9 > m) m = $9 } END {
+        printf "%d edges a frame (max %d) over %d drawn frames", d ? e / d : 0, m, d }'
+}
+
+repaint_cost() {
+    tagged "$1" 'GUI bench repaint ' 2 | awk '{ s += $1; if ($1 > m) m = $1; n++ } END {
+        printf "%d edges (max %d) over %d repaints", s / n, m, n }'
+}
+
 # The full-area pane: idle for 3 s, then the repaint lines.
 gui_disk full FRIENDLY FULL
 start full
@@ -60,8 +71,7 @@ call console_cells '{"id":1}'
 finish "$scratch/full.img"
 idle=$(seconds 1 2 | awk '{ f += $4; e += $5; if ($6 > m) m = $6 } END {
     printf "%d edges a frame (max %d) over %d idle frames", f ? e / f : 0, m, f }')
-repaint=$(tagged 1 'GUI bench repaint ' 2 | awk '{ s += $1; if ($1 > m) m = $1; n++ } END {
-    printf "%d edges (max %d) over %d repaints", s / n, m, n }')
+repaint=$(repaint_cost 1)
 
 # An 80 x 30 pane: keys while idle, then FLOOD at one line a frame for 5 s, measured over 2 s.
 gui_disk scroll FRIENDLY 80x30
@@ -75,9 +85,16 @@ call console_cells '{"id":1}'
 call console_send "{\"id\":$PANE,\"text\":\"\\n/BIN/TST/FLOOD 300 1\\n\"}"
 clocks $((3 * SECOND))
 call console_cells '{"id":1}'
+initial=$calls
+# Preserve the original window, then take the latest two reports after
+# four seconds of output. The producer runs for five seconds.
+clocks "$SECOND"
+call console_cells '{"id":1}'
+populated=$calls
 finish "$scratch/scroll.img"
-scroll=$(seconds $((KEYS + 3)) 2 | awk '{ d += $7; e += $8; if ($9 > m) m = $9 } END {
-    printf "%d edges a frame (max %d) over %d drawn frames", d ? e / d : 0, m, d }')
+scroll=$(scroll_cost "$initial")
+steady=$(scroll_cost "$populated")
+filled=$(repaint_cost "$populated")
 key=$(
     for n in $(seq "$KEYS"); do
         result "$n" | jq -r '.cpu.clocks'
@@ -101,6 +118,8 @@ pixels=$(tagged "$log" 'GUI bench pixels ' 2 | awk '{ n += $1; e += $2; if ($3 >
 
 echo "bench-gui: idle, full-area pane: $idle"
 echo "bench-gui: one 80 x 30 pane scrolling a line a frame: $scroll"
+echo "bench-gui: steady scrolling in the populated pane: $steady"
+echo "bench-gui: full repaint with the populated 80 x 30 pane: $filled"
 echo "bench-gui: full repaint of 128 x 48 cells of text: $repaint"
 echo "bench-gui: key to the focused console: $key"
 echo "bench-gui: 320 x 240 pixel pane fully presented: $pixels"

@@ -160,6 +160,10 @@ static int32_t glyph_batches(void)
     CHECK(g2_driver_glyph_rows(0, 20, cells, 81, 80, 7) == CONS32_DEVICE_CONFLICT);
     CHECK(g2_probe_spans() == 2 && GLYPH_MAP[22 * 128 + 79] == cells[2 * 81 + 79]);
     CHECK(GLYPH_MAP[23 * 128] == original);
+    g2_probe_fail_from(2);
+    CHECK(g2_driver_glyph_fill(0, 20, 80, 7, 77, 88) == CONS32_DEVICE_CONFLICT);
+    CHECK(g2_probe_spans() == 2 && GLYPH_MAP[22 * 128 + 79] == 88);
+    CHECK(GLYPH_MAP[22 * 128 + 78] == 77 && GLYPH_MAP[23 * 128] == original);
     g2_probe_fail_from(0);
     OK(g2_driver_glyph_rows(0, 20, cells, 81, 80, 7));
     CHECK(g2_probe_spans() == 3 && GLYPH_MAP[26 * 128] == cells[6 * 81]);

@@ -625,6 +625,32 @@ range descriptor. Run `make bench-ipc` to compare reading in place with
 copying the buffer between two independently loaded programs.
 
 **V2 desktop.** Run `make run-gui-v2` for the native 1024 × 768 GUI.
+It opens DESKTOP with a floating shell. Click the icons down the left
+to open a shell, list files in `/BIN`, start PIXEL, MUSIC or CREATE, or
+open a native Lisp Listener.
+Click a window to raise it. Drag its title to move it or drag `[#]` to
+resize. Click `[_]` to minimise, `[+]` to maximise, `[=]` to restore or
+`[X]` to close. The strip below the command line brings hidden windows back.
+
+**F9** switches between DESKTOP and a tiled workspace. **F10** focuses
+the GUI command line, **F11** cycles windows and **F12** cycles workspaces.
+Run `make run-gui-v2-tiled` to start on MAIN. In an existing V2 session
+use F9 or enter `desktop` on the GUI command line. To start there on your
+own disk, add `DESKTOP=ON` to `/SYS/BOOT.CFG` alongside `SESSION=/BIN/GUI`.
+The two run targets use volatile copies of the disk.
+
+**Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
+Choose **Make shadow**. The new icon with a `>` badge opens the same program.
+Right-click that icon and choose **Lisp Listener**. At the prompt, evaluate
+`(read-text-file (car (cdr (cdr *object*))))` to see the shadow's own file.
+The original ID appears in its `TARGET` field.
+
+Each user gets a [desktop folder](spec/abi/libgui-v1.md#v2-desktop-objects)
+under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
+at **F10** to refresh. Click the file to edit it in EMACS. The
+[object desktop design](docs/superpowers/specs/2026-12-13-object-desktop-design.md)
+covers identity, actions and the proposed Lisp integration.
+
 The V2 image installs [the CORE compositor](spec/abi/libgui-v1.md#compositor)
 at `/BIN/GUI`. It uses LIBDRAW for pane copies, icons and borders, the
 hardware glyph plane for console text and Copper for the wide title bar.
@@ -632,7 +658,7 @@ Run `make test-gui-v2` for the guest integration tests and `make bench-gui-v2`
 for edge counts. The V1 desktop remains available with `make run-gui`.
 
 **Application windows.** [LIBGUI](spec/abi/libgui-v1.md) lets a running
-task open a tiled window in the GUI session. It draws into a shared back
+task open a window in the current GUI workspace. It draws into a shared back
 image and hands it to the compositor with a 12-byte message payload.
 Enter `run /DEMO/SWATCHES` in the MAIN shell on either desktop.
 Press **T** to launch a virtual console alongside the pixel window with

@@ -203,6 +203,11 @@ static I32 PaneSplit(class GuiState *g, class Pane *p, U8 *path, U8 *args)
     I32 size;
     I32 least;
 
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        return DeskOpen(g, path, args);
+    }
+#endif
     if (p == NULL) {
         return PaneFill(g, path, args);
     }
@@ -233,6 +238,12 @@ static U0 PaneClose(class GuiState *g, I32 pane)
     class Pane *p = &g->panes[pane];
     class GuiFrame *f = &g->frames[p->frame];
     I32 n = p->node;
+#ifdef GUI_V2
+    if (f->desktop) {
+        DeskClose(g, pane);
+        return;
+    }
+#endif
     I32 parent = g->nodes[n].parent;
     I32 sibling;
     I32 grand;

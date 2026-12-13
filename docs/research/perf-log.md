@@ -4454,6 +4454,47 @@ remain. The earlier dispatch lets the same device COPY publish one
 refresh sooner. Median copy spacing fell from 800,000 to 533,333 edges.
 The fixed trace and guest counters have different window boundaries.
 
+## Native V2 GUI text
+
+13 December 2026. Baseline `e515765f`. Build both images and run both
+compositors on the V2 machine at 16 MHz with 64/16/32 KiB TRAM.
+
+```sh
+PATH="/usr/bin:$PATH" make build/gui.img build/gui-v2.img build/cons32-mcp build/kernel.c32n build/cons32-disk
+for image in build/gui.img build/gui-v2.img; do
+    GRAPHICS_ARGS="--graphics v2" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk "$image"
+done
+```
+
+Both columns include the shared chrome row clear and the replay of
+unchanged console shadows. Values are mean guest CPU edges per drawn
+frame or per forced repaint, including scheduling during the interval.
+
+| Workload | LIBGFX on V2 | Native V2 | Fewer edges |
+| --- | ---: | ---: | ---: |
+| 80 × 30 FLOOD, original window | 59,876 | 42,479 | 29.1% |
+| 80 × 30 FLOOD, steady scroll | 63,808 | 37,954 | 40.5% |
+| Forced repaint with populated 80 × 30 pane | 84,559 | 83,615 | 1.1% |
+| Forced 128 × 48 repaint with shell prompt | 117,794 | 105,182 | 10.7% |
+
+The original window includes output before scrolling. The steady window
+uses the last two reports after four seconds of `FLOOD 300 1` (118 drawn
+frames with LIBGFX and 120 native). Each repaint mean covers two draws.
+The small lead on the populated repaint is sensitive to scheduling.
+
+In a separate per-edge guest PC trace, a representative steady frame
+spent 29,752 edges in the native `move_rows` loop before this change.
+It now spends 3,993 there and 1,838 in `ScrollWidth`. The old loop moved
+29 whole rows. With matching trailing cells the new loop moves the
+changing columns and the cursor across 28 rows. The former bottom row
+is rewritten because it loses its transparent bottom edge.
+
+The native compositor caches the packed title, five bytes of suffix
+metadata per possible pane row and the existing ring of converted cells.
+Solid rows use guarded FILLW. Repaints still write all visible cells.
+Dense lines or different trailing colours can require full-width moves,
+so the scrolling reduction depends on the console content.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

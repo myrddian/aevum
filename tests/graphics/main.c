@@ -49,12 +49,50 @@ static int patch_refusal(void)
     return g2_raw_end() || g2_close();
 }
 
+static int fill_cells(CoreContext ctx)
+{
+    CoreRect area = {123, 94, 5, 2};
+    uint32_t last = 96 * CONS32_GLYPH_COLUMNS - 1;
+    uint32_t before = CONS32_GLYPH_MAP[last - 5];
+    if (core_glyph_fill(ctx, area, 7, 8) || CONS32_GLYPH_MAP[last - 5] != before ||
+        CONS32_GLYPH_MAP[last - 4] != 8 || CONS32_GLYPH_MAP[last - 1] != 7 ||
+        CONS32_GLYPH_MAP[last] != 8 || CONS32_GLYPH_MAP[last - CONS32_GLYPH_COLUMNS] != 8) {
+        return __LINE__;
+    }
+    area.w = 1;
+    if (core_glyph_fill(ctx, area, 9, 10) || CONS32_GLYPH_MAP[last - 4] != 10 ||
+        CONS32_GLYPH_MAP[last - 3] != 7) {
+        return __LINE__;
+    }
+    area.w = 2;
+    if (core_glyph_fill(ctx, area, 11, 12) || CONS32_GLYPH_MAP[last - 4] != 12 ||
+        CONS32_GLYPH_MAP[last - 3] != 12 || CONS32_GLYPH_MAP[last - 2] != 7) {
+        return __LINE__;
+    }
+    area.w = 0;
+    if (core_glyph_fill(ctx, area, 1, 2)) {
+        return __LINE__;
+    }
+    area.w = -1;
+    if (core_glyph_fill(ctx, area, 1, 2) != CONS32_DEVICE_INVALID) {
+        return __LINE__;
+    }
+    area.w = 6;
+    if (core_glyph_fill(ctx, area, 1, 2) != CONS32_DEVICE_INVALID ||
+        CONS32_GLYPH_MAP[last - 4] != 12) {
+        return __LINE__;
+    }
+    return 0;
+}
+
 static int plane(CoreContext ctx, uint32_t mode)
 {
     CoreGlyphs cfg = {0, CORE_GLYPH_8X16, 0, 0, 0};
     static const uint32_t cells[] = {10, 11, 99, 12, 13};
     if (mode == CORE_640) {
+        CoreRect cell = {1, 1, 1, 1};
         if (core_glyphs(ctx, &cfg) != CONS32_DEVICE_INVALID ||
+            core_glyph_fill(ctx, cell, 1, 2) != CONS32_DEVICE_INVALID ||
             core_glyph_rows(ctx, 1, 1, cells, 3, 2, 2) != CONS32_DEVICE_INVALID) {
             return __LINE__;
         }
@@ -75,7 +113,7 @@ static int plane(CoreContext ctx, uint32_t mode)
         CONS32_GLYPH_MAP[2 * CONS32_GLYPH_COLUMNS + 2] != 11) {
         return __LINE__;
     }
-    return 0;
+    return fill_cells(ctx);
 }
 
 int main(int argc, char **argv)

@@ -49,6 +49,15 @@ static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 #include "clipboard.HC"
 #include "console_service.HC"
 #include "service.HC"
+#ifdef GUI_V2
+#include "windows.HC"
+#include "objects.HC"
+#include "object_actions.HC"
+#include "inspector.HC"
+#include "desktop.HC"
+#include "wallpaper.HC"
+#include "compose.HC"
+#endif
 
 #define GUI_SECOND_MS 1000
 
@@ -161,6 +170,12 @@ static U0 GuiStart(class GuiState *g)
     g->raster_pages = GUI_RASTER_PAGES;
     ConPointer(1, 1);
     FrameSwitch(g, "MAIN");
+#ifdef GUI_V2
+    U8 mode[4];
+    if (!g->bench && ConfigValue(gui_config, "DESKTOP=", mode, 3) && !strcmp(mode, "ON")) {
+        FrameSwitch(g, DESK_NAME);
+    }
+#endif
 }
 
 // Draws pane p of the shown frame, all of it for force. Returns whether anything was drawn.
@@ -194,6 +209,11 @@ static Bool Draw(class GuiState *g)
 {
     I32 force = (g->dirty & GUI_DIRTY_DESKTOP) != 0;
     Bool drew;
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        return DeskDraw(g);
+    }
+#endif
     Bool icons = false;
     I32 i;
 

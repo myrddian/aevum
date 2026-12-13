@@ -121,6 +121,12 @@ static U0 CmdlineDraw(class Theme *t, class GuiState *g)
             chrome_row[x] = ScreenCell(CHROME_SPACE, t->cmdline, t->cursor, 0);
         }
     }
+#ifdef GUI_V2
+    if (ON_DESK(g) && !g->cmdline_focus && !g->cmdline[0] && !g->cmdline_message[0]) {
+        RowText(3, "F10 Command    F11 Next window    F9 Switch workspace", t->bar_text, t->cmdline, false);
+        RowText(72, "Drag title to move   [#] Resize   [_] Hide   [+] Zoom", t->bar_text, t->cmdline, false);
+    }
+#endif
     RowPut(GUI_CMDLINE_ROW);
 }
 
