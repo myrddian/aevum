@@ -1,0 +1,7 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+    LIT 2
+    LIT 3
+    ADD
+    HALT

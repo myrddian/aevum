@@ -87,6 +87,12 @@ virtual time across about six frame intervals. The host measurements exercise th
 
 ## Sequencer and shared bus
 
+The default MiSTer CPU SoC implements one list with END, MOVE, COPY, SIGNAL, LOOP and JUMP.
+The clock-wait option adds WAIT modes 0 and 5. The CPU decodes the channel MMIO bank
+before downstream arbitration and performs the committed RAM-write snoop inside the SoC.
+[Compact FPGA boundary and register map](adr/0043-copy-only-fpga.md).
+
+The full v12 model and legacy four-channel FPGA profile use the following arbitration contract.
 The CPU remains the sole external master. CPU own, stack and prefetch requests share one
 physical transaction latch with the four list channels. Keep a logical CPU retry record
 when an eligible timed or critical transfer borrows the port. A qualified Blitter operand

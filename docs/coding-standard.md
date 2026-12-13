@@ -16,10 +16,10 @@ Each file owns one responsibility and is named for it, for example `snapshot.c` 
 | Limit | Warning | Error |
 | --- | --- | --- |
 | Lines per source file | 400 | 450 |
-| Lines per C function or Odin procedure | 60 | 100 |
+| Lines per C/C++ function, Odin procedure or HDL procedural block | 60 | 100 |
 | Columns per line outside `tests/` and URLs | — | 120 |
 
-`make check` enforces these limits, and `make test` runs it first. The limits cover C, headers, Odin, shell, microassembly and native assembly under the source directories. Specifications and documentation are exempt.
+`make check` enforces these limits, and `make test` runs it first. The limits cover C, headers, Odin, shell, microassembly and native assembly under the source directories, plus project-owned FPGA RTL and verification sources. FPGA contributors also follow the [FPGA rules](../fpga/AGENTS.md). Specifications and documentation are exempt.
 
 - Split a file at its responsibility boundaries before it reaches the error limit, not after. Move whole cohesive groups, such as a subsystem's state, transfer or validation. When a split needs private types, share them through an internal header or package-private declarations rather than widening the public ABI.
 - Split a long routine into named steps that each do one thing. A large dispatch `switch` over a fixed encoding may approach the warning limit when every case is short.

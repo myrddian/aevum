@@ -1,0 +1,20 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; Leave 0..70 on the stack. The far handlers access homes in RAM.
+    LIT 0
+again:
+    DUP
+    LIT 1
+    ADD
+    DUP
+    LIT 70
+    SUB
+    JZ filled
+    JMP again
+filled:
+    PICK 70
+    XCH 69
+    PUT 70
+    PICK 69
+    HALT

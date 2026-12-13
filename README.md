@@ -997,7 +997,7 @@ build/cons32-disk old-v2.img upgrade
 | Compiler | `cons32cc` for C and [HolyC32](spec/lang/holyc32-v1.md), the [C builtins](spec/lang/c-builtins-v1.md) for the kernel, the [C calling convention](spec/abi/c-calling-v1.md), [ELF relocatable objects](spec/abi/elf-v1.md) checked by the `elflink` test linker, the `ld` object linker, the freestanding runtime and the self-check |
 | Kernel | [Interface v2](spec/abi/kernel-v2.md), on [v1](spec/abi/kernel-v1.md): boot, the null page, the system heap, the page pool, the symbol table and shims, the info block, tasks, the file system, the loader, console input and the HolyC32 shell, and the kernel-aware MCP tools `crash_report`, `task_list` and `symbol_lookup`. [Interface v5](spec/abi/kernel-v5.md) adds virtual consoles |
 | Later machine work | Self-hosted compiler and HolyC32 REPL, Lisp, MCP resources and remote/multi-client control |
-| Hardware work | [FPGA migration and verification plan](docs/fpga-and-verification.md). RTL and physical testing remain future milestones. |
+| Hardware work | [FPGA migration and verification plan](docs/fpga-and-verification.md). The [standalone processor RTL and simulation guide](fpga/processor/README.md) covers cycle checks against the C CPU and Cyclone V fitting. |
 
 The v1 encoding and capacities are provisional. The C and Odin test suites use independent expected values and exercise both taken and untaken branches, edge-level visibility, reset/replay and the stdio protocol.
 

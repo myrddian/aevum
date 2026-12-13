@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later
+set_global_assignment -name VERILOG_MACRO CONS32_QUARTUS
+foreach dir {processor memory sound io} {
+    foreach src [lsort [glob core/$dir/*.sv]] {set_global_assignment -name SYSTEMVERILOG_FILE $src}
+}
+foreach src {cons32_download cons32_machine emu} {
+    set_global_assignment -name SYSTEMVERILOG_FILE core/mister/$src.sv
+}
+set_global_assignment -name SDC_FILE core/mister/cons32.sdc
+set_global_assignment -name TIMEQUEST_MULTICORNER_ANALYSIS ON
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 4

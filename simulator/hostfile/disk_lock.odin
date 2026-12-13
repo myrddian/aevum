@@ -30,7 +30,7 @@ lock_directory :: proc(path: string) -> (^os.File, os.Error) {
 		return nil, err
 	}
 	if flock(c.int(os.fd(dir)), LOCK_EX) != 0 {
-		err = os.Error(posix.errno())
+		err = os.Platform_Error(i32(posix.errno()))
 		os.close(dir)
 		return nil, err
 	}
