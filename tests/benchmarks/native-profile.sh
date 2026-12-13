@@ -64,7 +64,7 @@ system_img=$scratch/disk.img
 . "$here/../integration/kernel/session.sh"
 
 run_lisp() {
-    cp "$build/system.img" "$system_img"
+    cp "$build/shell.img" "$system_img"
     "$disk_tool" "$system_img" put "$here/lisp.lsp" /LISP/BENCH.LSP
     lisp_ready discover
     call task_list

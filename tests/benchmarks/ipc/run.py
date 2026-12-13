@@ -15,7 +15,7 @@ from lisp_demos import Machine
 
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "ipc.img")
-    shutil.copyfile("build/system.img", image)
+    shutil.copyfile("build/shell.img", image)
     subprocess.run(["build/cons32-disk", image, "put", "build/ipc-bench", "/WORK/IPC"], check=True)
     for graphics in ("v1", "v2"):
         options = ("--disk-volatile", "--graphics", graphics)

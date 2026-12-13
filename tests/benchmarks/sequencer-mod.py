@@ -14,7 +14,8 @@ baseline = Path(sys.argv[1]).resolve() / "build"
 selected = Path.cwd() / 'build'
 
 def measure(build):
-    with subprocess.Popen([build / 'cons32-mcp', '--disk', build / 'system.img',
+    disk = build / 'shell.img' if (build / 'shell.img').exists() else build / 'system.img'
+    with subprocess.Popen([build / 'cons32-mcp', '--disk', disk,
                            build / 'kernel.c32n'], text=True, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as server:
         def send(method, params, ident=None):

@@ -4,8 +4,8 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Both images install /BIN/GUI. The V1 build links LIBGFX. GUI2 includes the same
-# HolyC32 session with the CORE and LIBDRAW backend. Only the gui images override
-# SESSION=/BIN/SHELL in /SYS/BOOT.CFG.
+# HolyC32 session with the CORE and LIBDRAW backend. The desktop images
+# select SESSION=/BIN/GUI while shell.img retains SESSION=/BIN/SHELL.
 
 LIBGUI_NAMES = gui_open gui_pixels gui_present gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
@@ -65,7 +65,7 @@ CREATE_TESTS = test-create-c test-create-hc test-create-lisp
 test-create: $(CREATE_TESTS) test-create-desktop
 
 .PHONY: test-create-desktop
-test-create-desktop: build/cons32-mcp build/kernel.c32n build/gui.img
+test-create-desktop: build/cons32-mcp build/kernel.c32n build/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py desktop
 
 $(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
@@ -118,9 +118,12 @@ build/desktop-v2.img: build/gui-v2.img build/cons32-disk
 	rm -f $@.cfg
 	mv $@.tmp $@
 
-.PHONY: run-gui-v1 run-gui-v2 run-gui-v2-tiled
-run-gui: build/cons32-desktop build/kernel.c32n build/gui.img
-	build/cons32-desktop --disk build/gui.img --disk-volatile build/kernel.c32n
+.PHONY: run-gui-v1 run-gui-v2 run-gui-v2-tiled run-shell
+run-shell: build/cons32-desktop build/kernel.c32n build/shell.img
+	build/cons32-desktop --disk build/shell.img --disk-volatile build/kernel.c32n
+
+run-gui: build/cons32-desktop build/kernel.c32n build/default.img
+	build/cons32-desktop --disk build/default.img --disk-volatile build/kernel.c32n
 
 run-gui-v1: build/cons32-desktop build/kernel.c32n build/gui-v1.img
 	build/cons32-desktop --graphics v1 --disk build/gui-v1.img --disk-volatile build/kernel.c32n
@@ -139,11 +142,11 @@ test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2
              test-gui-demo-rates
 
 .PHONY: test-gui-demo-rates
-test-gui-demo-rates: build/cons32-mcp build/kernel.c32n build/gui.img
+test-gui-demo-rates: build/cons32-mcp build/kernel.c32n build/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demo_rates.py
 
 .PHONY: test-gui-demos
-test-gui-demos: build/cons32-mcp build/kernel.c32n build/gui.img
+test-gui-demos: build/cons32-mcp build/kernel.c32n build/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demos.py
 
 .PHONY: test-gui-v2-automation
@@ -155,7 +158,7 @@ test-gui-v2-objects: build/cons32-mcp build/kernel.c32n build/cons32-disk build/
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/objects.py
 
 .PHONY: test-gui-v2-desktop
-test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n build/gui.img build/system.img
+test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img

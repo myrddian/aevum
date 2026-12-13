@@ -8,8 +8,8 @@ set. They skip the pacing delays during the first two seconds of silent guest
 boot. Sound or opening the debugger ends fast boot early. Remove --fast-boot
 from a launcher to retain normal pacing from the first frame.
 
-Each launcher copies its initial disk on first use. Desktop sessions use
-gui-work.img and shell sessions use system-work.img. Close the window normally
+Start Desktop copies default.img to gui-work.img on first use.
+Start Shell copies shell.img to system-work.img. Close the window normally
 to finish saving. Open only one session per working disk.
 
 Rebuilding keeps existing work images. To use a new system disk, close the

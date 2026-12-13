@@ -78,8 +78,8 @@ edit, `gfx_scene_palette_set` has less setup. [Frame publication benchmark](../.
 ## Run the guest example
 
 ```sh
-make build/gfx-prepared build/cons32-desktop build/kernel.c32n build/system.img
-cp build/system.img build/gfx-prepared.img
+make build/gfx-prepared build/cons32-desktop build/kernel.c32n build/shell.img
+cp build/shell.img build/gfx-prepared.img
 build/cons32-disk build/gfx-prepared.img put build/gfx-prepared /BIN/GFXPREP
 build/cons32-desktop --disk build/gfx-prepared.img build/kernel.c32n
 ```

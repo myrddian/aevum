@@ -9,7 +9,7 @@ set -eu
 
 mcp=build/cons32-mcp
 kernel=build/kernel.c32n
-system_img=build/system.img
+system_img=build/shell.img
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM

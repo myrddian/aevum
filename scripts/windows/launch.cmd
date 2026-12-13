@@ -4,10 +4,10 @@ rem SPDX-License-Identifier: GPL-3.0-or-later
 setlocal
 if not defined SDL_RENDER_DRIVER set "SDL_RENDER_DRIVER=software"
 pushd "%~dp0" || exit /b 1
-if not exist "@IMAGE@-work.img" (
-    copy /b /-y "@IMAGE@.img" "@IMAGE@-work.img" >nul || goto failed
+if not exist "@WORK@.img" (
+    copy /b /-y "@IMAGE@.img" "@WORK@.img" >nul || goto failed
 )
-".\cons32-desktop.exe" --fast-boot --disk "@IMAGE@-work.img" --symbols kernel.o %* kernel.c32n
+".\cons32-desktop.exe" --fast-boot --disk "@WORK@.img" --symbols kernel.o %* kernel.c32n
 if errorlevel 1 goto failed
 popd
 exit /b 0

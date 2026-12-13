@@ -25,7 +25,7 @@ def prepare(directory):
                    check=True)
     subprocess.run([BUILD / "cons32-ld", "--libc", BUILD / "libc.o", "-o", guest, obj],
                    check=True)
-    shutil.copyfile(BUILD / "system.img", image)
+    shutil.copyfile(BUILD / "shell.img", image)
     subprocess.run([BUILD / "cons32-disk", image, "put", guest, "/BIN/SEQUP"], check=True)
     return image
 

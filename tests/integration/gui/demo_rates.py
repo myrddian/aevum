@@ -24,7 +24,7 @@ def seconds(m, count):
 
 @contextmanager
 def launch(name):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/gui.img",
+    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
                  "--disk-volatile", "--graphics", "v2", "--tram-input-kib", "64") as m:
         for _ in range(3):
             m.step(50_000_000)

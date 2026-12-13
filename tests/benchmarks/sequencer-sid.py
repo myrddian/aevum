@@ -43,7 +43,7 @@ def build(output):
     run(BUILD / 'cons32cc', '--isa=6', '-I', 'kernel/include', '-o', obj,
         'tests/benchmarks/sequencer-sid.c')
     run(BUILD / 'cons32-ld', '--libc', BUILD / 'libc.o', '-o', program, obj, BUILD / 'libsnd.o')
-    shutil.copyfile(BUILD / 'system.img', image)
+    shutil.copyfile(BUILD / 'shell.img', image)
     run(BUILD / 'cons32-disk', image, 'put', program, '/BIN/SIDBENCH')
     run(os.environ.get('ODIN', 'odin'), 'build', 'tools/sidbench', '-collection:cons32=.',
         '-o:speed', '-warnings-as-errors', '-strict-style', '-vet-tabs', '-disallow-do', '-vet',

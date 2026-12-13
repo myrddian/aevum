@@ -60,8 +60,12 @@ MACHINE_SOURCES = $(MICROCODE_SOURCES) $(NATIVE_SOURCES) build/native-stack-v6.c
         test-debugview test-debugui demo-graphics export-graphics force-graphics-export demo-copper-steps \
         demo-synth demo-copper-blitter play-railball run-gui test-gui bench-gui test-railball test-robo-soccer test-emulator-performance bench-bus-idle bench-emulator-v2 test-emulatorbench-env
 
+# One desktop image with two compatibility filenames. Explicit shell
+# sessions remain available for guest automation and console development.
+DESKTOP_IMAGES = build/default.img build/system.img build/gui.img
+
 all: build/cons32-monitor build/cons32-mcp build/cons32-microasm build/cons32-native build/cons32-disk build/cons32cc \
-     build/cons32-ld build/cons32-make build/system.img build/gui.img build/kernel.c32n
+     build/cons32-ld build/cons32-make $(DESKTOP_IMAGES) build/shell.img build/kernel.c32n
 
 build:
 	mkdir -p $@
@@ -159,7 +163,7 @@ VIDEO_TEST_SOURCES = $(wildcard tests/components/video_*.c)
 build/video-tests: $(VIDEO_TEST_SOURCES) $(wildcard tests/components/video_*.h) build/libcons32.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) $(VIDEO_TEST_SOURCES) build/libcons32.a -o $@
 
-desktop: build/cons32-desktop build/kernel.c32n build/gui.img build/system.img
+desktop: build/cons32-desktop build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img
 
 DESKTOP_SOURCES = $(filter-out %_test.odin,$(wildcard simulator/desktop/*.odin simulator/debugview/*.odin \
                   simulator/debugui/*.odin))
@@ -178,7 +182,7 @@ bench-video: build/cons32-videobench
 	build/cons32-videobench
 
 # Raster text against expand and queue calls made by the program: guest edges, never asserted.
-bench-gfx-text: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img build/libgfx.o \
+bench-gfx-text: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img build/libgfx.o \
                 build/libc.o build/cons32cc build/cons32-ld
 	sh tests/benchmarks/gfx-text.sh build/libgfx.o
 
@@ -236,8 +240,8 @@ build/cons32-stackbench: $(MACHINE_SOURCES) $(wildcard tools/stackbench/*.odin) 
 	$(ODIN) build tools/stackbench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@
 
 bench-stacks: build/cons32-stackbench build/kernel-test.c32n build/kernel-console-bench.c32n \
-              build/kernel-loader-bench.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/fat.sh checkpoint build/cons32-disk build/system.img build/stackbench-disk.img
+              build/kernel-loader-bench.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/fat.sh checkpoint build/cons32-disk build/shell.img build/stackbench-disk.img
 	build/cons32-stackbench build/kernel-test.c32n:build/stackbench-disk.img \
 	    build/kernel-console-bench.c32n build/kernel-loader-bench.c32n
 
@@ -312,20 +316,20 @@ test-mcp: build/cons32-mcp-v1 build/cons32-disk build/memory-demo.c32u build/dis
 	sh tests/integration/mcp.sh build/cons32-mcp-v1 build/memory-demo.c32u build/display-demo.c32n \
 		build/disk-read.c32n build/cons32-disk build/cons32-native
 
-test-workspace: build/cons32-mcp build/kernel.c32n build/system.img build/cons32-disk build/cons32cc
+test-workspace: build/cons32-mcp build/kernel.c32n build/shell.img build/cons32-disk build/cons32cc
 	python3 tests/integration/workspace.py headless build/cons32-mcp build/kernel.c32n \
-	    build/system.img build/cons32-disk build/cons32cc
+	    build/shell.img build/cons32-disk build/cons32cc
 
-test-guest-run: build/cons32-mcp build/kernel.c32n build/system.img
-	python3 -B tests/integration/guest_run.py build/cons32-mcp build/kernel.c32n build/system.img
+test-guest-run: build/cons32-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/guest_run.py build/cons32-mcp build/kernel.c32n build/shell.img
 
-test-developer-workbench: build/cons32-mcp build/kernel.c32n build/system.img build/cons32cc
+test-developer-workbench: build/cons32-mcp build/kernel.c32n build/shell.img build/cons32cc
 	python3 -B tests/integration/developer_workbench.py build/cons32-mcp build/kernel.c32n \
-	    build/system.img build/cons32cc
+	    build/shell.img build/cons32cc
 
 .PHONY: test-shell-workbench
-test-shell-workbench: build/cons32-mcp build/kernel.c32n build/system.img
-	python3 -B tests/integration/shell_workbench.py build/cons32-mcp build/kernel.c32n build/system.img
+test-shell-workbench: build/cons32-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/shell_workbench.py build/cons32-mcp build/kernel.c32n build/shell.img
 
 test-microcode: build/cons32-monitor build/cons32-microasm build/dispatch-demo.c32u
 	$(ODIN) test toolchain/microassembler $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/microassembler-test
@@ -450,7 +454,7 @@ build/profile-fib.c32n: tests/compiler/programs/fib.c build/cons32cc $(COMPILER_
 
 bench-native-profile: build/cons32-monitor build/cons32-mcp build/profile-mix.c32n \
                       build/profile-fib.c32n build/sound-channel.c32n build/kernel.c32n \
-                      build/cons32-disk build/system.img build/programs/LISP build/ld-symbols
+                      build/cons32-disk build/shell.img build/programs/LISP build/ld-symbols
 	sh tests/benchmarks/native-profile.sh build
 
 build/graphics-fixture.c32n: tests/integration/graphics/fixture.c build/cons32cc $(COMPILER_RUNTIME)
@@ -469,7 +473,7 @@ GRAPHICS_GUEST_PROGRAMS = build/programs/GFXDESK build/programs/GFXPANEL
 build/graphics-demo.c32n: $(GRAPHICS_DEMO_SOURCES) examples/graphics/demo.h build/cons32cc $(COMPILER_RUNTIME)
 	build/cons32cc --compile-all $(GRAPHICS_DEMO_SOURCES) -o $@
 
-build/graphics-demo.img: build/system.img
+build/graphics-demo.img: build/shell.img
 	cp $< $@.tmp
 	printf 'SESSION=/DEMO/GFXDESK\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
@@ -504,7 +508,7 @@ test-gfx-demos: build/cons32-monitor-v1 build/cons32-desktop-v1 build/graphics-d
 
 # At blank N the raw V1 demo has published animation frame N - 1. The guest demo's
 # animation repeats after 512 frames. Let gfxdiff rendezvous on that exact picture.
-build/graphics-check.img: build/system.img $(GRAPHICS_GUEST_SOURCES) \
+build/graphics-check.img: build/shell.img $(GRAPHICS_GUEST_SOURCES) \
                           tests/integration/kernel/libgfx/checkpoint.h force-graphics-export
 	printf '#define GFX_DEMO_FRAME %su\n#include "desktop.c"\n' $$(( $(GRAPHICS_VBLANKS) - 1 )) > $@.c
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I examples/graphics/guest \
@@ -522,8 +526,8 @@ test-gfx-demos-v2: build/cons32-monitor build/cons32-desktop build/cons32-gfxdif
 	    build/kernel.c32n build/cons32-disk build/cons32-gfxdiff build/graphics-check.img \
 	    build/graphics-export.ppm $(GRAPHICS_VBLANKS) $(GRAPHICS_GUEST_VBLANKS) $(GFX_ORACLE)
 
-test-copper-blitter: build/cons32-monitor build/demo-copper-blitter.c32n build/system.img
-	sh tests/integration/copper-blitter.sh build/cons32-monitor build/demo-copper-blitter.c32n build/system.img
+test-copper-blitter: build/cons32-monitor build/demo-copper-blitter.c32n build/shell.img
+	sh tests/integration/copper-blitter.sh build/cons32-monitor build/demo-copper-blitter.c32n build/shell.img
 
 build/cons32cc-self.c32n: build/cons32cc $(COMPILER_SELF_SOURCES) $(COMPILER_HEADERS) $(COMPILER_RUNTIME)
 	build/cons32cc --compile-all -std=c -I compiler -I compiler/runtime/include $(COMPILER_SELF_SOURCES) -o $@
@@ -813,10 +817,11 @@ include make/managed-bench.mk
 include make/liquid.mk
 include make/afterglow.mk
 
-# Copy each default image so writes to a mounted disk cannot alter its source.
-build/system.img build/liquid.img build/afterglow.img: build/system-v2.img
-build/gui.img: build/desktop-v2.img
-build/system.img build/gui.img build/liquid.img build/afterglow.img:
+# Copy from the same prepared disk independently. A saved session in one
+# public image must never become the template for another.
+$(DESKTOP_IMAGES): build/desktop-v2.img
+build/shell.img build/liquid.img build/afterglow.img: build/system-v2.img
+$(DESKTOP_IMAGES) build/shell.img build/liquid.img build/afterglow.img:
 	cp $< $@.tmp
 	mv $@.tmp $@
 
@@ -904,10 +909,10 @@ build/copblit1: build/copblit1.o build/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
 
 # COPBLIT2 on a V2 machine: 120 frames at 60 Hz, a golden last frame, and the measurements.
-test-copblit-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img \
+test-copblit-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img \
                  build/system-v2.img build/copblit1
 	sh tests/integration/kernel/copblit_v2.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
-	    build/system.img build/system-v2.img build/copblit1
+	    build/shell.img build/system-v2.img build/copblit1
 
 # The system on a Graphics V2 machine: consoles, the native CORE GUI, a scene pane not
 # available, and the GUI lending to a LIBG2 program, holding and resuming it.
@@ -969,18 +974,18 @@ build/gfx-pane.o: $(PANE_TEST_SOURCES) tests/integration/graphics/pane.h $(KERNE
 build/gfx-pane: build/gfx-pane.o build/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/gfx-pane.o build/libgfx.o
 
-test-libgfx: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/system.img build/libgfx-probe \
+test-libgfx: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/shell.img build/libgfx-probe \
              build/gfx-glyphs build/gfx-pane build/gfx-prepared build/gfx-prepared-lease
 	sh tests/integration/kernel/libgfx.sh build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk \
-	    build/system.img build/libgfx.o build/libgfx-probe
+	    build/shell.img build/libgfx.o build/libgfx-probe
 	sh tests/integration/kernel/libgfx_glyphs.sh build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk \
-	    build/system.img build/gfx-glyphs
+	    build/shell.img build/gfx-glyphs
 	sh tests/integration/kernel/libgfx_pane.sh build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk \
-	    build/system.img build/gfx-pane
+	    build/shell.img build/gfx-pane
 	sh tests/integration/kernel/gfx_seq.sh build/cons32-mcp-v1 build/kernel.c32n build/cons32cc \
-	    build/cons32-ld build/cons32-disk build/system.img build/libc.o build/libgfx.o
+	    build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/libgfx.o
 	sh tests/integration/kernel/libgfx-prepared.sh build/cons32-mcp-v1 build/kernel.c32n \
-	    build/cons32-disk build/system.img build/libgfx.o build/gfx-prepared build/gfx-prepared-lease
+	    build/cons32-disk build/shell.img build/libgfx.o build/gfx-prepared build/gfx-prepared-lease
 
 # LIBGFX v3 on a Graphics V2 machine (spec/abi/libgfx-v3.md): the V2 driver's sessions, batch
 # and filled drawing, its core below a session, the V1 suite's probes for the calls the driver
@@ -1043,17 +1048,17 @@ build/libgfx-v2-tile-write: tests/integration/kernel/libgfx-v2/tile_write.c $(KE
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
 test-libgfx-v2: build/cons32-mcp build/cons32-monitor build/kernel.c32n build/cons32-disk \
-                build/system.img build/libgfx-v2-session build/libgfx-v2-core \
+                build/shell.img build/libgfx-v2-session build/libgfx-v2-core \
                 build/libgfx-v2-upload build/libgfx-v2-scene build/libgfx-v2-tile-write \
                 build/libgfx-v2-residency \
                 build/gfx-pane build/libgfx.o build/libgfx-probe
 	sh tests/integration/kernel/libgfx-v2.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
-	    build/system.img build/libgfx-v2-session build/libgfx-v2-core build/gfx-pane \
+	    build/shell.img build/libgfx-v2-session build/libgfx-v2-core build/gfx-pane \
 	    build/libgfx.o build/libgfx-probe
 	sh tests/integration/kernel/libgfx-v2-upload.sh build/cons32-monitor build/kernel.c32n \
-	    build/cons32-disk build/system.img build/libgfx-v2-upload
+	    build/cons32-disk build/shell.img build/libgfx-v2-upload
 	sh tests/integration/kernel/libgfx-v2-scene.sh build/cons32-monitor build/kernel.c32n \
-	    build/cons32-disk build/system.img build/libgfx-v2-scene build/libgfx-v2-tile-write \
+	    build/cons32-disk build/shell.img build/libgfx-v2-scene build/libgfx-v2-tile-write \
 	    build/libgfx-v2-residency
 
 # The LIBGFX identity check (spec/abi/libgfx-v3.md, The identity rule). cons32-gfxdiff boots one
@@ -1120,9 +1125,9 @@ build/gfxid/launch: build/gfxid/launch.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $<
 
 test-libgfx-identity: build/cons32-gfxdiff build/cons32-mcp build/kernel.c32n build/cons32-disk \
-                      build/system.img $(GFXID_PROGRAMS) $(G2ID_PROGRAMS) build/gfx-pane
+                      build/shell.img $(GFXID_PROGRAMS) $(G2ID_PROGRAMS) build/gfx-pane
 	sh tests/integration/kernel/libgfx_identity.sh build/cons32-gfxdiff build/cons32-mcp \
-	    build/kernel.c32n build/cons32-disk build/system.img build/gfxid build/gfx-pane
+	    build/kernel.c32n build/cons32-disk build/shell.img build/gfxid build/gfx-pane
 
 build/libgfx-view.o: tests/integration/kernel/libgfx-view.HC $(KERNEL_HEADERS) \
                     $(COMPILER_RUNTIME) build/cons32cc
@@ -1134,9 +1139,9 @@ build/libgfx-view: build/libgfx-view.o build/libgfx.o build/libc.o build/cons32-
 test-libgfx-video: graphics = --graphics v1
 test-libgfx-video-v2: graphics = $(GFX_ORACLE)
 test-libgfx-video test-libgfx-video-v2: build/cons32-monitor build/cons32-desktop build/kernel.c32n \
-                  build/cons32-disk build/system.img build/libgfx-view
+                  build/cons32-disk build/shell.img build/libgfx-view
 	sh tests/integration/kernel/libgfx_video.sh build/cons32-monitor build/cons32-desktop \
-	    build/kernel.c32n build/cons32-disk build/system.img build/libgfx-view $(graphics)
+	    build/kernel.c32n build/cons32-disk build/shell.img build/libgfx-view $(graphics)
 
 # The guest sound library uses the ordinary explicit library-object convention.
 LIBSND_SOURCES = $(wildcard system/libsnd/*.c)
@@ -1397,11 +1402,11 @@ $(LOADER_BENCH_OBJECTS):
 $(eval $(call kernel_image,kernel-loader-bench,$(KERNEL_CORE_SOURCES) tests/kernel/loader_bench.c \
                             $(LOADER_BENCH_OBJECTS)))
 
-demo-copper-steps demo-synth: demo-%: build/demo-%.c32n build/demo-%.o build/cons32-desktop build/system.img
-	build/cons32-desktop --disk build/system.img --symbols build/demo-$*.o $<
+demo-copper-steps demo-synth: demo-%: build/demo-%.c32n build/demo-%.o build/cons32-desktop build/shell.img
+	build/cons32-desktop --disk build/shell.img --symbols build/demo-$*.o $<
 
-demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o build/cons32-desktop build/system.img
-	build/cons32-desktop --disk build/system.img --symbols build/demo-copper-blitter.o $<
+demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o build/cons32-desktop build/shell.img
+	build/cons32-desktop --disk build/shell.img --symbols build/demo-copper-blitter.o $<
 
 include make/gui.mk
 include make/logo.mk
@@ -1635,7 +1640,7 @@ build/programs/LISP: build/system-objs/LISP.o build/libgfx.o build/libsnd.o buil
 	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
 
 # Give the Lisp device tests a second command name to exercise multiple native images.
-build/lisp-device.img: build/system.img build/programs/LISP
+build/lisp-device.img: build/shell.img build/programs/LISP
 	cp $< $@.tmp
 	build/cons32-disk $@.tmp put build/programs/LISP /BIN/LISPAV
 	mv $@.tmp $@
@@ -1786,12 +1791,12 @@ build/programs/RAILBALL: build/system-objs/RAILBALL.o build/libgfx.o build/libsn
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
 
-play-railball: build/cons32-desktop build/kernel.c32n build/system.img
+play-railball: build/cons32-desktop build/kernel.c32n build/shell.img
 	@printf 'At the guest prompt, enter: run railball\n'
-	build/cons32-desktop --disk build/system.img --disk-volatile build/kernel.c32n
+	build/cons32-desktop --disk build/shell.img --disk-volatile build/kernel.c32n
 
-test-railball: build/cons32-mcp-v1 build/kernel.c32n build/system.img
-	python3 -B tests/integration/railball.py build/cons32-mcp-v1 build/kernel.c32n build/system.img
+test-railball: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
+	python3 -B tests/integration/railball.py build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 
 build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
                   $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
@@ -1893,8 +1898,8 @@ build/lisp-av-demo.lsp: examples/lisp/avdemo.lsp | build
 	cat $^ > $@.tmp
 	mv $@.tmp $@
 
-demo-lisp-av: build/cons32-desktop build/kernel.c32n build/kernel.o build/system.img
-	build/cons32-desktop --graphics v1 --disk build/system.img --disk-out build/lisp-av-session.img \
+demo-lisp-av: build/cons32-desktop build/kernel.c32n build/kernel.o build/shell.img
+	build/cons32-desktop --graphics v1 --disk build/shell.img --disk-out build/lisp-av-session.img \
 	    --symbols build/kernel.o build/kernel.c32n
 
 build/device-profile.o: tests/integration/kernel/device-profile.c $(KERNEL_HEADERS) \
@@ -1905,9 +1910,9 @@ build/device-profile: build/device-profile.o build/libc.o build/libgfx.o \
                       build/libsnd.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
 
-test-device-profile: build/cons32-mcp-v1 build/kernel.c32n build/system.img build/device-profile
+test-device-profile: build/cons32-mcp-v1 build/kernel.c32n build/shell.img build/device-profile
 	sh tests/integration/kernel/device_profile.sh build/cons32-mcp-v1 build/kernel.c32n \
-	    build/cons32-disk build/system.img build/device-profile build/libc.o \
+	    build/cons32-disk build/shell.img build/device-profile build/libc.o \
 	    build/libgfx.o build/libsnd.o build/programs/LISP
 
 
@@ -1929,17 +1934,17 @@ build/lisp-media-sample-fault.o: tests/integration/lisp/media-sample-fault.c \
 build/lisp-media-sample-fault: build/lisp-media-sample-fault.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $<
 
-test-lisp-media: build/cons32-mcp-v1 build/kernel.c32n build/system.img build/lisp-media-sample-fault
+test-lisp-media: build/cons32-mcp-v1 build/kernel.c32n build/shell.img build/lisp-media-sample-fault
 	sh tests/integration/lisp_media.sh build/cons32-mcp-v1 build/kernel.c32n \
-	    build/cons32-disk build/system.img seed sequencer build/lisp-media-sample-fault
+	    build/cons32-disk build/shell.img seed sequencer build/lisp-media-sample-fault
 
-test-lisp-media-native: build/cons32-mcp-v1 build/kernel.c32n build/system.img build/lisp-media-sample-fault
+test-lisp-media-native: build/cons32-mcp-v1 build/kernel.c32n build/shell.img build/lisp-media-sample-fault
 	sh tests/integration/lisp_media.sh build/cons32-mcp-v1 build/kernel.c32n \
-	    build/cons32-disk build/system.img native sequencer build/lisp-media-sample-fault
+	    build/cons32-disk build/shell.img native sequencer build/lisp-media-sample-fault
 
-test-lisp-av: test-device-profile build/cons32-mcp-v1 build/kernel.c32n build/system.img
+test-lisp-av: test-device-profile build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 	sh tests/integration/lisp_av.sh build/cons32-mcp-v1 build/kernel.c32n \
-	    build/cons32-disk build/system.img
+	    build/cons32-disk build/shell.img
 
 build/lisp-av-band.o: tests/kernel/lisp_av_band.c tests/kernel/lispband_module.c \
                         tests/kernel/lispband_module.h $(LISP_CORE) $(LISP_HEADERS) \
@@ -1951,9 +1956,9 @@ build/lisp-av-band: build/lisp-av-band.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $<
 
 build/lisp-av-capture.img: test-lisp-band build/cons32-mcp-v1 build/kernel.c32n \
-                            build/system.img build/lisp-av-band
+                            build/shell.img build/lisp-av-band
 	sh tests/integration/lisp_av.sh build/cons32-mcp-v1 build/kernel.c32n \
-	    build/cons32-disk build/system.img $@ build/lisp-band.img build/lisp-av-band
+	    build/cons32-disk build/shell.img $@ build/lisp-band.img build/lisp-av-band
 
 test-lisp-av-desktop: build/cons32-monitor-v1 build/cons32-desktop-v1 build/lisp-av-capture.img
 	sh tests/integration/lisp_av_frames.sh build/cons32-monitor-v1 build/cons32-desktop-v1 \
@@ -1966,9 +1971,9 @@ build/selfhost/MAKEFILE: tests/selfhost/makefile.sh Makefile $(CONS32_CC_SOURCES
 
 SELFHOST_CC_SOURCES = $(subst compiler/options.c,$(GUEST_OPTIONS_SOURCE),$(CONS32_CC_SOURCES))
 
-build/selfhost.img: build/system.img build/selfhost/MAKEFILE build/cons32-disk $(SELFHOST_CC_SOURCES) \
+build/selfhost.img: build/shell.img build/selfhost/MAKEFILE build/cons32-disk $(SELFHOST_CC_SOURCES) \
                     $(COMPILER_HEADERS)
-	cp build/system.img $@.tmp
+	cp build/shell.img $@.tmp
 	build/cons32-disk $@.tmp mkdir /SRC/CC
 	for f in $(SELFHOST_CC_SOURCES) $(COMPILER_HEADERS) build/selfhost/MAKEFILE; do \
 		build/cons32-disk $@.tmp put "$$f" "/SRC/CC/$$(basename "$$f")" || exit 1; \
@@ -1981,29 +1986,29 @@ build/ipc-bench: tests/benchmarks/ipc/main.c $(KERNEL_HEADERS) $(COMPILER_RUNTIM
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
 .PHONY: bench-ipc
-bench-ipc: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img build/ipc-bench
+bench-ipc: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img build/ipc-bench
 	PYTHONPATH=tests/integration python3 -B tests/benchmarks/ipc/run.py
 
 test-kernel: build/cons32-mcp-v1 build/cons32-monitor-v1 build/cons32cc build/kernel.c32n build/kernel-test.c32n \
-		build/cons32-disk build/system.img build/cons32-ld build/cons32-make build/kernel-panic.c32n \
+		build/cons32-disk build/shell.img build/cons32-ld build/cons32-make build/kernel-panic.c32n \
 		build/kernel.o $(BOOT_SOURCES)
 	sh tests/integration/kernel.sh build/cons32-mcp-v1 build/cons32-monitor-v1 build/cons32cc build/kernel.c32n \
-		build/kernel-test.c32n kernel/exports.c build/cons32-disk build/system.img build/cons32-ld \
+		build/kernel-test.c32n kernel/exports.c build/cons32-disk build/shell.img build/cons32-ld \
 		build/cons32-make build/kernel-panic.c32n build/kernel.o
 
 # The test kernel's suite on a Graphics V2 machine: V1-only tests report `skipped on V2`.
-test-kernel-v2: build/cons32-monitor build/kernel-test.c32n build/cons32-disk build/system.img
+test-kernel-v2: build/cons32-monitor build/kernel-test.c32n build/cons32-disk build/shell.img
 	sh tests/integration/kernel_v2.sh build/cons32-monitor build/kernel-test.c32n build/cons32-disk \
-	    build/system.img kernel/test/main_test.c
+	    build/shell.img kernel/test/main_test.c
 
 # The test kernel's checkpoint run, split from test-kernel to keep each under 60 seconds.
-test-kernel-checkpoint: build/cons32-monitor-v1 build/kernel-test.c32n build/cons32-disk build/system.img
+test-kernel-checkpoint: build/cons32-monitor-v1 build/kernel-test.c32n build/cons32-disk build/shell.img
 	sh tests/integration/kernel_checkpoint.sh build/cons32-monitor-v1 build/kernel-test.c32n build/cons32-disk \
-		build/system.img
+		build/shell.img
 
 # The kernel scripts that drive the real kernel through MCP, each target under 60 seconds.
 KERNEL_DEPS = build/cons32-mcp build/cons32-monitor build/cons32cc build/kernel.c32n build/cons32-disk \
-              build/system.img build/cons32-ld
+              build/shell.img build/cons32-ld
 
 build/kernel-profile-task.o: tests/integration/kernel/profile-task.HC $(KERNEL_HEADERS) \
                              $(COMPILER_RUNTIME) build/cons32cc
@@ -2019,110 +2024,110 @@ test-kernel-timing: build/kernel-timing-test.c32n build/kernel-timing-upper-test
                     build/memory-demo.c32u build/pairs-demo.c32n
 	$(ODIN) test tests/timing $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/timing-test
 
-test-kernel-profile: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/system.img \
+test-kernel-profile: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/shell.img \
                   build/kernel-profile-task
 	sh tests/integration/kernel/profile.sh build/cons32-mcp-v1 build/kernel.c32n \
-	    build/cons32-disk build/system.img build/kernel-profile-task
+	    build/cons32-disk build/shell.img build/kernel-profile-task
 
 test-block-access: build/cons32-mcp build/kernel.c32n build/cons32cc build/cons32-ld \
-                   build/cons32-disk build/system.img build/libc.o build/programs/LISP \
+                   build/cons32-disk build/shell.img build/libc.o build/programs/LISP \
                    build/cons32-native
 	sh tests/integration/kernel/block_access.sh build/cons32-mcp build/kernel.c32n \
-	    build/cons32cc build/cons32-ld build/cons32-disk build/system.img build/libc.o \
+	    build/cons32cc build/cons32-ld build/cons32-disk build/shell.img build/libc.o \
 	    build/programs/LISP build/cons32-native
 	sh tests/integration/kernel/block_rect.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
-	    build/cons32-ld build/cons32-disk build/system.img build/libc.o build/cons32-native
+	    build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/cons32-native
 
 # Every Lisp byte-vector range case against its byte loop; over a billion guest clocks.
-test-block-lisp-ranges: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img \
+test-block-lisp-ranges: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img \
                         build/programs/LISP
 	sh tests/integration/kernel/block_lisp_ranges.sh build/cons32-mcp build/kernel.c32n \
-	    build/cons32-disk build/system.img build/programs/LISP
+	    build/cons32-disk build/shell.img build/programs/LISP
 
 test-kernel-tools: $(KERNEL_DEPS) build/kernel.o build/kernel-panic.o $(BOOT_SOURCES)
 	sh tests/integration/kernel_tools.sh build/cons32-mcp build/cons32-monitor build/cons32cc \
-		build/kernel.c32n kernel/exports.c build/cons32-disk build/system.img build/cons32-ld build/kernel.o \
+		build/kernel.c32n kernel/exports.c build/cons32-disk build/shell.img build/cons32-ld build/kernel.o \
 		build/kernel-panic.o
 
 # The file and text tools in /BIN, run from the shell.
-test-tools: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 # Virtual consoles on the real kernel, from the shell.
-test-vcon: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/kernel/vcon.sh build/cons32-mcp build/kernel.c32n build/system.img
+test-vcon: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/vcon.sh build/cons32-mcp build/kernel.c32n build/shell.img
 
 # Pixel consoles, damage and PaletteSet on the real kernel, from the shell.
-test-pixels: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/kernel/pixels.sh build/cons32-mcp build/kernel.c32n build/system.img
+test-pixels: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/pixels.sh build/cons32-mcp build/kernel.c32n build/shell.img
 
 # Screen lending, the hold key and GraphicsResume on the real kernel, from the shell. Its last line
 # reports the measured save and restore edges; bench-lend measures both page cases (ADR 0028 A3).
-test-lend: build/cons32-mcp-v1 build/kernel.c32n build/system.img
-	sh tests/integration/kernel/lend.sh build/cons32-mcp-v1 build/kernel.c32n build/system.img
+test-lend: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/lend.sh build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 
 # The graphics claim's end, a borrow, a return and the hold key on a Graphics V2 machine, which
 # must write no retired V1 register.
-test-graphics-claim-v2: build/cons32-mcp build/kernel.c32n build/system.img
+test-graphics-claim-v2: build/cons32-mcp build/kernel.c32n build/shell.img
 	sh tests/integration/kernel/graphics_claim_v2.sh build/cons32-mcp build/kernel.c32n \
-	    build/system.img
+	    build/shell.img
 
 # A LIBGFX lender on a Graphics V2 machine draws again after its borrower returns (kernel v9).
-test-gfx-lend-v2: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/kernel/gfx_lend_v2.sh build/cons32-mcp build/kernel.c32n build/system.img
+test-gfx-lend-v2: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/gfx_lend_v2.sh build/cons32-mcp build/kernel.c32n build/shell.img
 
 # Text consoles and the graphics console (Ctrl+Alt+F1 to F9 and F12) on the real kernel, from the
 # shell, over a graphics program that keeps running.
-test-console-switch: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/kernel/console_switch.sh build/cons32-mcp build/kernel.c32n build/system.img
+test-console-switch: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/console_switch.sh build/cons32-mcp build/kernel.c32n build/shell.img
 
 # The same on a Graphics V2 machine (kernel v9 §Console switching).
-test-console-switch-v2: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/kernel/console_switch.sh build/cons32-mcp build/kernel.c32n build/system.img v2
+test-console-switch-v2: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/console_switch.sh build/cons32-mcp build/kernel.c32n build/shell.img v2
 
 # The scene lease, a game in a pane, on the real kernel, from the shell (ADR 0028 A4).
-test-scene-lease: build/cons32-mcp-v1 build/kernel.c32n build/system.img
-	sh tests/integration/kernel/scene_lease.sh build/cons32-mcp-v1 build/kernel.c32n build/system.img
+test-scene-lease: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/scene_lease.sh build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 
-test-libgfx-hold: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img build/gfxid/hold
+test-libgfx-hold: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img build/gfxid/hold
 	sh tests/integration/kernel/libgfx_hold.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
-	    build/system.img build/gfxid/hold
+	    build/shell.img build/gfxid/hold
 
-test-scene-lease-v2: build/cons32-mcp build/kernel.c32n build/system.img
+test-scene-lease-v2: build/cons32-mcp build/kernel.c32n build/shell.img
 	GRAPHICS_ARGS='--graphics v2' sh tests/integration/kernel/scene_lease.sh \
-	    build/cons32-mcp build/kernel.c32n build/system.img
+	    build/cons32-mcp build/kernel.c32n build/shell.img
 
-bench-lend: build/cons32-mcp-v1 build/kernel.c32n build/system.img
-	sh tests/integration/kernel/lend.sh build/cons32-mcp-v1 build/kernel.c32n build/system.img
-	sh tests/integration/kernel/lend.sh build/cons32-mcp-v1 build/kernel.c32n build/system.img direct
+bench-lend: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/lend.sh build/cons32-mcp-v1 build/kernel.c32n build/shell.img
+	sh tests/integration/kernel/lend.sh build/cons32-mcp-v1 build/kernel.c32n build/shell.img direct
 
-test-consoles-mcp: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/system.img build/gfx-glyphs
+test-consoles-mcp: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/shell.img build/gfx-glyphs
 	sh tests/integration/kernel/consoles_mcp.sh build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk \
-	    build/system.img build/gfx-glyphs
+	    build/shell.img build/gfx-glyphs
 
 # The text tools in /BIN, run from the shell.
-test-tools-text: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools_text.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools-text: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools_text.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
-test-project-workbench: build/cons32-mcp build/kernel.c32n build/system.img
-	python3 -B tests/integration/project_workbench.py build/cons32-mcp build/kernel.c32n build/system.img
+test-project-workbench: build/cons32-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/project_workbench.py build/cons32-mcp build/kernel.c32n build/shell.img
 
 # The pager in /BIN, run from the shell.
-test-tools-more: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools_more.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools-more: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools_more.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 # FSCK on the system disk and on a disk with crafted damage, run from the shell.
-test-tools-fsck: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools_fsck.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools-fsck: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools_fsck.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 # The editor in /BIN, run from the shell.
-test-emacs: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/emacs.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-emacs: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/emacs.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 build/cons32-emacsbench: $(MACHINE_SOURCES) tools/emacsbench/main.odin build/libcons32.a
 	$(ODIN) build tools/emacsbench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@
 
-build/bench-emacs.img: build/system.img build/cons32-disk Makefile
+build/bench-emacs.img: build/shell.img build/cons32-disk Makefile
 	cp $< $@.tmp
 	awk 'BEGIN { for (i = 0; i < 160; ++i) printf "Line %03d  abcdefghijklmnopqrstuvwxyz 0123456789.\n", i }' > $@.txt
 	build/cons32-disk $@.tmp put $@.txt /WORK/LARGE
@@ -2131,43 +2136,43 @@ build/bench-emacs.img: build/system.img build/cons32-disk Makefile
 bench-emacs: build/cons32-emacsbench build/kernel.c32n build/bench-emacs.img
 	build/cons32-emacsbench build/kernel.c32n build/bench-emacs.img
 
-test-emacs-editing: build/cons32-mcp build/kernel.c32n build/system.img
-	python3 -B tests/integration/emacs_editing.py build/cons32-mcp build/kernel.c32n build/system.img
+test-emacs-editing: build/cons32-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/emacs_editing.py build/cons32-mcp build/kernel.c32n build/shell.img
 
-test-tools-vi: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools_vi.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools-vi: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools_vi.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 # The editor's insert mode and edits, run from the shell.
-test-tools-vi-edit: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools_vi_edit.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools-vi-edit: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools_vi_edit.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 # The editor's undo and search, run from the shell.
-test-tools-vi-undo: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools_vi_undo.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools-vi-undo: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools_vi_undo.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 # HELP and the pages in /SYS/HELP, run from the shell.
-test-tools-help: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/kernel/tools_help.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-tools-help: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/kernel/tools_help.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 
 test-kernel-make: $(KERNEL_DEPS) build/cons32-make build/libc.o
-	sh tests/integration/kernel/make.sh build/cons32-mcp build/kernel.c32n build/system.img \
+	sh tests/integration/kernel/make.sh build/cons32-mcp build/kernel.c32n build/shell.img \
 		build/cons32-make build/cons32cc build/cons32-ld build/libc.o
 
 # The shared guest device-library ABI with real host and guest CC/LD.
 test-device-abi: $(KERNEL_DEPS) build/libc.o
 	sh tests/integration/kernel/device_abi.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
-		build/cons32-ld build/cons32-disk build/system.img build/libc.o
+		build/cons32-ld build/cons32-disk build/shell.img build/libc.o
 
 # The kernel scripts that together take over 60 seconds: the shell, session boot, the page pool and
 # the compiler and linker on CONS-32.
 test-kernel-slow: $(KERNEL_DEPS) build/libc.o
 	sh tests/integration/kernel_slow.sh build/cons32-mcp build/cons32-monitor build/cons32cc \
-		build/kernel.c32n build/cons32-ld build/cons32-disk build/system.img kernel/exports.c build/libc.o
+		build/kernel.c32n build/cons32-ld build/cons32-disk build/shell.img kernel/exports.c build/libc.o
 
-test-sound-software: build/cons32-mcp build/kernel.c32n build/system.img $(SOUND_DEMO_IMAGES)
+test-sound-software: build/cons32-mcp build/kernel.c32n build/shell.img $(SOUND_DEMO_IMAGES)
 	sh tests/integration/modgen.sh build/cons32-modgen build/test.mod
-	sh tests/integration/sound_kernel.sh build/cons32-mcp build/kernel.c32n build/system.img build/cons32-disk
-	sh tests/integration/sound/demos.sh build/cons32-mcp build/system.img $(SOUND_DEMO_IMAGES)
+	sh tests/integration/sound_kernel.sh build/cons32-mcp build/kernel.c32n build/shell.img build/cons32-disk
+	sh tests/integration/sound/demos.sh build/cons32-mcp build/shell.img $(SOUND_DEMO_IMAGES)
 
 # The guest compiler selects the precise kernel clock. Exercise the millisecond fallback on the host.
 build/snd-clock-fixture: tests/integration/kernel/snd-music/clock_fixture.c system/libsnd/clock.c \
@@ -2178,15 +2183,15 @@ build/snd-clock-fixture: tests/integration/kernel/snd-music/clock_fixture.c syst
 test-libsnd: $(KERNEL_DEPS) build/libc.o build/libsnd.o build/snd-clock-fixture
 	build/snd-clock-fixture
 	sh tests/integration/kernel/snd_core.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
-		build/cons32-ld build/cons32-disk build/system.img build/libc.o build/libsnd.o
+		build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/libsnd.o
 	sh tests/integration/kernel/snd_music.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
-		build/cons32-ld build/cons32-disk build/system.img build/libc.o build/libsnd.o
+		build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/libsnd.o
 	sh tests/integration/kernel/snd_seq.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
-		build/cons32-ld build/cons32-disk build/system.img build/libc.o build/libsnd.o
+		build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/libsnd.o
 	sh tests/integration/kernel/snd_clip.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
-		build/cons32-ld build/cons32-disk build/system.img build/libc.o build/libsnd.o
+		build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/libsnd.o
 	sh tests/integration/kernel/snd_sample_clip.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
-		build/cons32-ld build/cons32-disk build/system.img build/libc.o build/libsnd.o
+		build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/libsnd.o
 
 # The debug view's tests run the fixtures in tests/debugview and boot the kernel from the system disk.
 DEBUGVIEW_FIXTURES = $(patsubst tests/debugview/%.s32,build/debugview/%.c32n,$(wildcard tests/debugview/*.s32))
@@ -2196,25 +2201,25 @@ build/debugview/%.c32n: tests/debugview/%.s32 build/cons32-native
 	build/cons32-native asm $< > $@.tmp && mv $@.tmp $@
 
 test-debugview: $(MACHINE_SOURCES) build/libcons32.a $(DEBUGVIEW_FIXTURES) build/kernel.c32n build/kernel.o \
-		build/system.img
+		build/shell.img
 	$(ODIN) test simulator/debugview $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/debugview-test
 
 # The debug window's drawing layer and layout. It imports debugview, so it links the same library.
 test-debugui: $(MACHINE_SOURCES) build/libcons32.a $(DEBUGVIEW_FIXTURES) build/kernel.c32n build/kernel.o \
-		build/system.img
+		build/shell.img
 	$(ODIN) test simulator/debugui $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/debugui-test
 
 ifneq ($(filter Darwin Linux,$(shell uname -s)),)
 test-desktop: test-attach test-workspace-desktop
 
-test-workspace-desktop: build/cons32-desktop build/cons32-mcp build/kernel.c32n build/system.img build/cons32-disk
+test-workspace-desktop: build/cons32-desktop build/cons32-mcp build/kernel.c32n build/shell.img build/cons32-disk
 	python3 tests/integration/workspace.py desktop build/cons32-mcp build/kernel.c32n \
-	    build/system.img build/cons32-disk build/cons32-desktop
+	    build/shell.img build/cons32-disk build/cons32-desktop
 
-test-attach: build/cons32-desktop build/cons32-mcp build/kernel.c32n build/kernel.o build/system.img \
+test-attach: build/cons32-desktop build/cons32-mcp build/kernel.c32n build/kernel.o build/shell.img \
              build/font8x16.bin
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh tests/integration/attach.sh \
-		build/cons32-desktop build/cons32-mcp build/kernel.c32n build/system.img build/font8x16.bin build/kernel.o
+		build/cons32-desktop build/cons32-mcp build/kernel.c32n build/shell.img build/font8x16.bin build/kernel.o
 
 LISP_DESKTOP_TEST = test-lisp-desktop
 LISP_DESKTOP_DEPS = build/cons32-desktop build/kernel.o build/native-stack-v6.c32u
@@ -2222,7 +2227,7 @@ LISP_DESKTOP_DEPS = build/cons32-desktop build/kernel.o build/native-stack-v6.c3
 test-lisp-desktop: test-lisp-band $(LISP_DESKTOP_DEPS)
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh tests/integration/lisp_desktop.sh \
 		build/cons32-desktop build/cons32-mcp build/kernel.c32n build/kernel.o \
-		build/native-stack-v6.c32u build/cons32-disk build/system.img build/lisp-band.img
+		build/native-stack-v6.c32u build/cons32-disk build/shell.img build/lisp-band.img
 
 test-lisp-desktop-rebuild: test-lisp-compiler $(LISP_DESKTOP_DEPS)
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh tests/integration/lisp_desktop.sh \
@@ -2232,7 +2237,7 @@ endif
 
 test-desktop: build/cons32-desktop-v1 build/cons32-desktop build/cons32-monitor build/cons32-mcp build/graphics-v2-fill.c32n build/kernel.c32n build/cons32-disk \
               build/devices-demo.c32n build/disk-read.c32n \
-              test-gfx-demos build/kernel-sound-desktop.c32n build/system.img \
+              test-gfx-demos build/kernel-sound-desktop.c32n build/shell.img \
               build/debugview/calls.c32n build/kernel.o build/demo-copper-blitter.c32n
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
 	    $(ODIN) test simulator/desktop $(ODIN_FLAGS) $(ODIN_STYLE) -vet $(SDL2_LINK) -out:build/desktop-test
@@ -2243,9 +2248,9 @@ test-desktop: build/cons32-desktop-v1 build/cons32-desktop build/cons32-monitor 
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh tests/integration/desktop.sh \
 		build/cons32-desktop-v1 build/cons32-disk build/disk-read.c32n build/devices-demo.c32n build/kernel.o
 	sh tests/integration/copper-blitter.sh build/cons32-monitor build/demo-copper-blitter.c32n \
-	    build/system.img build/cons32-desktop
+	    build/shell.img build/cons32-desktop
 	sh tests/integration/sound/desktop.sh build/cons32-desktop build/cons32-disk \
-	    build/kernel-sound-desktop.c32n build/system.img
+	    build/kernel-sound-desktop.c32n build/shell.img
 
 # The self-hosting proof (ADR 0015), outside make test and make test-all because it runs for a long time: the
 # self-host kernel runs make in /SRC/CC on build/selfhost.img, and the compiler CONS-32 builds
@@ -2272,11 +2277,11 @@ build/robo-maze-rules: tests/integration/robo-maze.c $(ROBO_MAZE)/factory.c $(RO
 test-robo-maze: build/robo-maze-rules
 	$<
 
-test-robo-maze-audio: build/cons32-mcp-v1 build/kernel.c32n build/system.img
-	python3 -B tests/integration/robo_maze_audio.py build/cons32-mcp-v1 build/kernel.c32n build/system.img
+test-robo-maze-audio: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
+	python3 -B tests/integration/robo_maze_audio.py build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 
-test-robo-maze-guest: build/cons32-mcp-v1 build/kernel.c32n build/system.img
-	python3 -B tests/integration/robo_maze.py build/cons32-mcp-v1 build/kernel.c32n build/system.img
+test-robo-maze-guest: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
+	python3 -B tests/integration/robo_maze.py build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 
 test-robo-soccer: build/robo-soccer-rules
 	build/robo-soccer-rules
@@ -2328,8 +2333,8 @@ build/bench-soccer-v2.img: $(DUEL)/DUEL2
 build/bench-soccer-serial.img: $(DUEL)/SERIAL
 build/bench-soccer-legacy.img: $(DUEL)/LEGACY
 DUEL_DISKS = build/bench-soccer-legacy.img build/bench-soccer.img build/bench-soccer-serial.img build/bench-soccer-v2.img
-$(DUEL_DISKS): build/system.img build/cons32-disk
-	cp build/system.img $@.tmp
+$(DUEL_DISKS): build/shell.img build/cons32-disk
+	cp build/shell.img $@.tmp
 	build/cons32-disk $@.tmp write $(filter $(DUEL)/%,$^) /DEMO/DUEL
 	printf 'SESSION=/DEMO/DUEL\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
@@ -2352,21 +2357,21 @@ bench-duel-waits-v2 bench-duel-v2: $(DUEL_DISKS) build/cons32-emulatorbench buil
 	        "$$disk" build/bench-panel.img || exit 1; \
 	done
 
-build/bench-lisp-blocks.img: build/system.img build/cons32-disk
+build/bench-lisp-blocks.img: build/shell.img build/cons32-disk
 	cp $< $@.tmp
 	printf 'SESSION=/BIN/TST/LISPBLOCK\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	mv $@.tmp $@
 
-build/bench-lisp-repl.img: build/system.img build/cons32-disk
+build/bench-lisp-repl.img: build/shell.img build/cons32-disk
 	cp $< $@.tmp
 	printf 'SESSION=/BIN/LISP\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	mv $@.tmp $@
 
-build/bench-panel.img: build/system.img build/cons32-disk
+build/bench-panel.img: build/shell.img build/cons32-disk
 	cp $< $@.tmp
 	printf 'SESSION=/DEMO/GFXPANEL\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
@@ -2443,7 +2448,7 @@ bench-video-v2: build/cons32-videobench
 bench-upload-v2: workload = upload
 bench-gfx-text-v2: workload = text
 bench-lend-v2: workload = lend
-$(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img \
+$(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img \
                    build/libgfx.o build/libg2.o build/libc.o build/cons32cc build/cons32-ld
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh $(workload)
 
@@ -2543,7 +2548,7 @@ compare-flux: build/flux.img build/flux-check1 build/flux-check2
 compare-flux: twins = build/flux-check
 compare-flux: checkpoints = 512
 compare-duel-v2: compare-duel-gfx
-compare-duel-gfx compare-duel-v2: build/system.img $(DUEL_CHECK)
+compare-duel-gfx compare-duel-v2: build/shell.img $(DUEL_CHECK)
 compare-duel-gfx compare-duel-v2: twins = $(DUEL)/check
 compare-duel-gfx compare-duel-v2: checkpoints = 601
 compare-flux compare-duel-gfx compare-duel-v2: build/gfxid/launch build/cons32-gfxdiff build/cons32-disk build/kernel.c32n
@@ -2584,33 +2589,33 @@ test-slow: test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-
 test-lisp: test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \
           test-lisp-workbench test-lisp-repl-loops
 
-test-lisp-bootstrap: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/lisp.sh build/cons32-mcp build/kernel.c32n build/system.img bootstrap
+test-lisp-bootstrap: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/lisp.sh build/cons32-mcp build/kernel.c32n build/shell.img bootstrap
 
-test-lisp-runtime: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/lisp.sh build/cons32-mcp build/kernel.c32n build/system.img runtime
+test-lisp-runtime: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/lisp.sh build/cons32-mcp build/kernel.c32n build/shell.img runtime
 
-test-lisp-conditions: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/lisp_conditions.sh build/cons32-mcp build/kernel.c32n build/system.img
+test-lisp-conditions: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/lisp_conditions.sh build/cons32-mcp build/kernel.c32n build/shell.img
 
-test-lisp-repl-loops: build/cons32-mcp build/kernel.c32n build/system.img
-	sh tests/integration/lisp_repl_loops.sh build/cons32-mcp build/kernel.c32n build/system.img
+test-lisp-repl-loops: build/cons32-mcp build/kernel.c32n build/shell.img
+	sh tests/integration/lisp_repl_loops.sh build/cons32-mcp build/kernel.c32n build/shell.img
 
-test-lisp-workbench: build/cons32-mcp build/kernel.c32n build/system.img
-	python3 -B tests/integration/lisp_workbench.py build/cons32-mcp build/kernel.c32n build/system.img
+test-lisp-workbench: build/cons32-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/lisp_workbench.py build/cons32-mcp build/kernel.c32n build/shell.img
 
-test-lisp-compiler: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/lisp_compiler.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img \
+test-lisp-compiler: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/lisp_compiler.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img \
 		rebuild build/lisp-rebuilt.img
 
-test-lisp-compiler-seed: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/lisp_compiler.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img seed
+test-lisp-compiler-seed: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/lisp_compiler.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img seed
 
-test-lisp-native-cache: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
-	sh tests/integration/lisp_compiler.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img cache
+test-lisp-native-cache: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
+	sh tests/integration/lisp_compiler.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img cache
 
-test-lisp-demos: build/cons32-mcp build/kernel.c32n build/system.img
-	python3 tests/integration/lisp_demos.py build/cons32-mcp build/kernel.c32n build/system.img
+test-lisp-demos: build/cons32-mcp build/kernel.c32n build/shell.img
+	python3 tests/integration/lisp_demos.py build/cons32-mcp build/kernel.c32n build/shell.img
 
 test-lisp-devices: build/cons32-mcp build/kernel.c32n build/cons32-disk build/lisp-device.img
 	sh tests/integration/lisp_devices.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
@@ -2620,9 +2625,9 @@ test-lisp-device-band: test-lisp-band build/lisp-device.img
 	sh tests/integration/lisp_devices.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
 	    build/lisp-device.img build/lisp-band.img
 
-test-lisp-band: build/cons32-monitor build/cons32-mcp build/kernel.c32n build/cons32-disk build/system.img
+test-lisp-band: build/cons32-monitor build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
 	sh tests/integration/lisp_band.sh build/cons32-monitor build/cons32-mcp build/kernel.c32n \
-	    build/cons32-disk build/system.img build/lisp-band.img
+	    build/cons32-disk build/shell.img build/lisp-band.img
 
 test-all: test test-slow test-desktop $(LISP_DESKTOP_TEST) test-lisp-av test-lisp-av-desktop test-lisp-media-native
 
@@ -2631,8 +2636,8 @@ clean:
 
 .PHONY: test-disk-irq
 test: test-disk-irq
-test-disk-irq: build/cons32-disk-irq-test build/kernel.c32n build/system.img
-	build/cons32-disk-irq-test build/kernel.c32n build/system.img
+test-disk-irq: build/cons32-disk-irq-test build/kernel.c32n build/shell.img
+	build/cons32-disk-irq-test build/kernel.c32n build/shell.img
 
 build/cons32-disk-irq-test: $(MACHINE_SOURCES) tests/integration/disk_irq/main.odin build/libcons32.a
 	$(ODIN) build tests/integration/disk_irq $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:$@

@@ -22,7 +22,7 @@ trap 'exit 1' HUP INT TERM
 
 build/cons32cc --isa=6 -I kernel/include -o "$scratch/guest.o" "$fixture"
 build/cons32-ld --libc build/libc.o -o "$scratch/QSYNTH" "$scratch/guest.o" build/libsnd.o
-cp build/system.img "$scratch/synth.img"
+cp build/shell.img "$scratch/synth.img"
 build/cons32-disk "$scratch/synth.img" put "$scratch/QSYNTH" /BIN/QSYNTH
 "${ODIN:-odin}" build tools/synthbench -collection:cons32=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do -vet -out:"$scratch/trace"

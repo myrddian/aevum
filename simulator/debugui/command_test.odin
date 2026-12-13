@@ -30,7 +30,7 @@ open_image :: proc(
 	if !testing.expect(t, machine.init(system, config = config)) {
 		return false
 	}
-	if with_disk && !testing.expect(t, machine.load_disk_file(system, "build/system.img")) {
+	if with_disk && !testing.expect(t, machine.load_disk_file(system, "build/shell.img")) {
 		return false
 	}
 	data, error := os.read_entire_file(path, context.temp_allocator)

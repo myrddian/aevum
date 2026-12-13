@@ -5,7 +5,7 @@ more lines choose the user, the theme and the bench:
   USER=NAME      the home directory /HOME/NAME/, with BIN/; USER by default
   THEME=NAME     /SYS/THEMES/NAME.THM (WORK when omitted)
   BENCH=FULL     or BENCH=WxH: log make bench-gui's measurements
-The standard V2 disk starts the shell. Type GUI for the FRIENDLY desktop.
+The standard V2 disk boots the FRIENDLY desktop. On shell.img type GUI.
 Themes: WORK, black and white, and FRIENDLY, the PICO-8 colours. A theme
 file holds key=value lines and # comments: name, palette (16 RRGGBB
 words), the colour roles and textmap (palette indices), border=line or

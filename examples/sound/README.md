@@ -15,8 +15,8 @@ To choose a program or a MOD file from the guest shell, start the desktop with t
 and the supplied system disk.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/system.img
-build/cons32-desktop --disk build/system.img build/kernel.c32n
+make build/cons32-desktop build/kernel.c32n build/shell.img
+build/cons32-desktop --disk build/shell.img build/kernel.c32n
 ```
 
 - Enter `run copper` to start Copper Steps from `/DEMO/COPPER` without a prompt.
@@ -31,7 +31,7 @@ build/cons32-desktop --disk build/system.img build/kernel.c32n
 To add a module, use an 8.3 name on a disk you can modify.
 
 ```sh
-cp build/system.img build/music.img
+cp build/shell.img build/music.img
 build/cons32-disk build/music.img put ./my-song.mod /MUSIC/MYSONG.MOD
 build/cons32-desktop --disk build/music.img build/kernel.c32n
 ```
@@ -74,10 +74,10 @@ programs through the SDL presentation and audio loop with dummy drivers.
 Build the HolyC32 [example](mod-effects.HC) with the same LIBSND object that ships on the guest disk.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/system.img
+make build/cons32-desktop build/kernel.c32n build/shell.img
 build/cons32cc -c -I kernel/include examples/sound/mod-effects.HC -o build/mod-effects.o
 build/cons32-ld --libc build/libc.o -o build/MODEFFECT build/mod-effects.o build/libsnd.o
-cp build/system.img build/music-effects.img
+cp build/shell.img build/music-effects.img
 build/cons32-disk build/music-effects.img put build/MODEFFECT /BIN/MODEFFECT
 build/cons32-desktop --disk build/music-effects.img build/kernel.c32n
 ```

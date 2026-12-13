@@ -42,21 +42,24 @@ third-party material and dependencies.
 
 ## Build and run
 
-Run `make run-gui` to boot the **Graphics V2 object desktop** at 1024 × 768.
-The image is volatile. Copy `build/gui.img` to a personal disk for persistent work.
-A plain `make` builds the host tools, kernel and V2 images without requiring SDL.
-Both `build/system.img` and `build/gui.img` include [Logo](spec/tools/logo-v1.md).
-Type `LOGO` at the shell or click **LOGO** at the top right of the desktop.
-`make desktop` also builds the SDL launcher.
+**`build/default.img` boots directly into the Graphics V2 object desktop.**
+Run `make run-gui` to open it at 1024 × 768 with the FRIENDLY theme, application
+icons and a floating shell. Type `LOGO` at the prompt or click **LOGO** at the
+top right to open [Logo](spec/tools/logo-v1.md).
+
+A plain `make` builds the host tools, kernel and images without requiring SDL.
+`make desktop` also builds the SDL launcher. For compatibility, `build/system.img`
+and `build/gui.img` start as byte-identical copies of the same desktop image.
+Writes to one copy stay on that copy. The run targets below use volatile disks.
+For persistent work, copy `build/default.img` to a personal disk.
 
 | Command | Boot |
 | --- | --- |
-| `make run-gui` or `make run-gui-v2` | V2 desktop with a floating shell and application icons |
+| `make run-gui` or `make run-gui-v2` | V2 object desktop |
+| `make run-shell` | V2 console on `build/shell.img`. Type `gui` to open the desktop. |
 | `make run-gui-v2-tiled` | V2 tiled MAIN workspace |
 | `make run-gui-v1` | Legacy V1 GUI |
 
-The standard `build/system.img` starts the shell. Run `gui` there for the same
-FRIENDLY colour desktop as `make run-gui`.
 For a V1 shell use `build/system-v1.img` and `--graphics v1`. Existing personal images
 keep their installed programs and boot configuration. Back up any work kept on generated
 images before rebuilding.
@@ -133,7 +136,7 @@ initial silent frames. Audio, the debugger or a halt ends this interval early.
 The emulator still runs every guest clock and presents each frame. Batch runs
 with `--once` ignore this option.
 
-The script builds the desktop, kernel and both disk images, runs the desktop
+The script builds the desktop, kernel, `default.img` and `shell.img`, runs the desktop
 unit and integration tests, and boots each image for 300 frames with dummy SDL
 drivers. Use `-TestOnly` to rerun these checks. Logs and frame captures are in
 `build/`. The default portable archive is `build/CONS-32-Windows-x64.zip`.
@@ -233,9 +236,9 @@ build/cons32-monitor build/dispatch.c32u
 From the repository root, build the kernel and open the CONS-32 desktop.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/kernel.o build/system.img
+make build/cons32-desktop build/kernel.c32n build/kernel.o build/default.img
 mkdir -p "$HOME/.cons32"
-test -e "$HOME/.cons32/work.img" || cp build/system.img "$HOME/.cons32/work.img"
+test -e "$HOME/.cons32/work.img" || cp build/default.img "$HOME/.cons32/work.img"
 build/cons32-desktop --disk "$HOME/.cons32/work.img" --symbols build/kernel.o build/kernel.c32n
 ```
 
@@ -488,8 +491,8 @@ the guest shell when playback ends.
 To start at the guest shell instead, build and boot the standard kernel.
 
 ```sh
-make build/cons32-desktop build/kernel.c32n build/kernel.o build/system.img
-build/cons32-desktop --disk build/system.img --symbols build/kernel.o build/kernel.c32n
+make build/cons32-desktop build/kernel.c32n build/kernel.o build/shell.img
+build/cons32-desktop --disk build/shell.img --symbols build/kernel.o build/kernel.c32n
 ```
 
 At the guest prompt, enter `run copper` for Copper Steps or `run synth` for the synth demo.
@@ -688,8 +691,8 @@ The CONS-32 kernel ([ADR 0011](docs/adr/0011-phase5c-kernel.md), [interface v2](
 The [shell](spec/abi/kernel-v1.md#shell) is a HolyC32 program built from `system/shell`. Its prompt is the current directory, such as `/> `, and `help` lists its commands: `cd`, `cat`, `mkdir`, `rm`, `run PROGRAM [args…] [&]` (the arguments go to the program through `TaskRunWith`, and `&` runs it in the background), `ps`, `kill`, `peek`, `poke` and `sym`. A program the shell runs without `&` gets the keyboard until it ends. To use it on the desktop:
 
 ```sh
-make build/kernel.c32n build/kernel.o build/system.img build/cons32-desktop
-build/cons32-desktop --disk build/system.img --symbols build/kernel.o build/kernel.c32n
+make build/kernel.c32n build/kernel.o build/default.img build/cons32-desktop
+build/cons32-desktop --disk build/default.img --symbols build/kernel.o build/kernel.c32n
 ```
 
 See [Start the Lisp REPL](#start-the-lisp-repl) to launch Lisp from this shell.
@@ -748,7 +751,8 @@ resize. Click `[_]` to minimise, `[+]` to maximise, `[=]` to restore or
 the GUI command line, **F11** cycles windows and **F12** cycles workspaces.
 Run `make run-gui-v2-tiled` to start on MAIN. In an existing V2 session
 use F9 or enter `desktop` on the GUI command line. To start there on your
-own disk, add `DESKTOP=ON` to `/SYS/BOOT.CFG` alongside `SESSION=/BIN/GUI`.
+own disk, set `SESSION=/BIN/GUI`, `DESKTOP=ON` and `THEME=FRIENDLY` on separate
+lines in `/SYS/BOOT.CFG`.
 All GUI run targets use volatile copies of the disk.
 
 **Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
@@ -839,7 +843,7 @@ move with the arrows. Press Q to return to the GUI. The [game loop](examples/gui
 is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
 
 The run target
-uses a volatile disk. To keep files between launches, copy `build/gui.img`
+uses a volatile disk. To keep files between launches, copy `build/default.img`
 once to a personal disk image and run `build/cons32-desktop --disk my.img build/kernel.c32n`
 with that copy. `make test-pixel` checks editing and clipboard transfers on V1 and V2.
 
@@ -867,7 +871,7 @@ scheduler startup, workspace availability and the selected session. The banner s
 release and build number, for example `CONS-32 kernel 0.1.0+42`. At the shell, `ver` reports both
 the running kernel and the shell as `major.minor.patch+build`. The build number defaults to the
 first-parent Git commit count, or zero in a source archive. Override both builds with
-`make BUILD_NUMBER=42 build/kernel.c32n build/system.img`.
+`make BUILD_NUMBER=42 build/kernel.c32n build/default.img`.
 The kernel info block still reports ABI version 2. Boot loads palette entries 0–15 with the standard 16-colour text palette, so text is light gray (`AAAAAA`) on black rather than the RGB332 boot palette's blue. The test kernel, built with `kernel/test` in place of `kernel/main.c`, prints `PASS` or `FAIL` and a name for each unit test and halts with `TOS=0000600D` when all of them pass, or `BAD` otherwise. A kernel panic prints `PANIC:` and a message and halts with `TOS=50414E43`. `make test-kernel`, part of `make test`, also boots the real kernel in `cons32-mcp` and checks the banner, the info block and the first shim, and then drives the shell with `console_type` and `console_read`: every command, its errors, typing to a program the shell runs, a full input buffer and a restart of the shell. Last, it debugs through MCP as an agent would: it runs `BADPTR`, reads the crash with `crash_report`, resolves its backtrace with `symbol_lookup`, checks `task_list` against `ps` and patches `PATCHME`'s data with `memory_write` while it waits for a key. `task_list`, `symbol_lookup` and the crash part of `crash_report` read only the info block and the records it points to, and refuse a block with the wrong magic or version or records that leave RAM.
 
 Type a program name or path directly at the guest shell. A bare name searches `/BIN`, `/DEMO`,
@@ -898,8 +902,8 @@ to inspect raw bytes.
 The desktop has a debugger in a second window ([ADR 0014](docs/adr/0014-host-debugger.md)). Press F12 to open or close it. `--debug` opens it at start, paused before the first instruction:
 
 ```sh
-make build/kernel.c32n build/kernel.o build/system.img build/cons32-desktop
-build/cons32-desktop --debug --disk build/system.img --symbols build/kernel.o build/kernel.c32n
+make build/kernel.c32n build/kernel.o build/default.img build/cons32-desktop
+build/cons32-desktop --debug --disk build/default.img --symbols build/kernel.o build/kernel.c32n
 ```
 
 Right-click a disassembly row and choose **Symbol details**. The details show the symbol and
@@ -938,14 +942,14 @@ you close the emulator. You can open the report alongside the debugger. Provide
 the matching kernel object to see private functions such as the scheduler.
 
 ```sh
-build/cons32-desktop --hotspots build/hotspots.txt --symbols build/kernel.o --disk build/system.img build/kernel.c32n
+build/cons32-desktop --hotspots build/hotspots.txt --symbols build/kernel.o --disk build/default.img build/kernel.c32n
 ```
 
 The monitor accepts the same flags. For a repeatable measurement window, boot
 the kernel once, save a snapshot, then profile a fixed number of guest vblanks.
 
 ```sh
-build/cons32-monitor --native build/kernel.c32n --disk build/system.img --disk-volatile --vblanks 180 --save build/shell.c32s
+build/cons32-monitor --native build/kernel.c32n --disk build/shell.img --disk-volatile --vblanks 180 --save build/shell.c32s
 build/cons32-monitor --restore build/shell.c32s --vblanks 600 --symbols build/kernel.o --hotspots build/shell-hotspots.txt
 ```
 
@@ -1092,7 +1096,7 @@ On macOS and Linux, start the desktop with a private Unix socket and give Codex 
 socket path. From the repository root, build both executables and register `cons32-live` once.
 
 ```sh
-make build/cons32-desktop build/cons32-mcp build/kernel.c32n build/system.img
+make build/cons32-desktop build/cons32-mcp build/kernel.c32n build/default.img
 mkdir -m 700 -p "$HOME/.cons32-live"
 codex mcp add cons32-live -- "$PWD/build/cons32-mcp" --attach "$HOME/.cons32-live/desktop.sock"
 ```
@@ -1101,7 +1105,7 @@ To open a desktop that Codex can control, run:
 
 ```sh
 mkdir -p "$HOME/.cons32"
-test -e "$HOME/.cons32/work.img" || cp build/system.img "$HOME/.cons32/work.img"
+test -e "$HOME/.cons32/work.img" || cp build/default.img "$HOME/.cons32/work.img"
 build/cons32-desktop --listen "$HOME/.cons32-live/desktop.sock" --disk "$HOME/.cons32/work.img" build/kernel.c32n
 ```
 
@@ -1196,7 +1200,7 @@ complete on any later guest edge. [Disk controller](spec/devices/mmio-v13.md) ·
 The desktop checkpoints changes about once a second and again when it closes. Headless MCP
 checkpoints when a tool returns, and the monitor checkpoints at the end of a run. Each checkpoint
 replaces the complete image atomically at a filesystem boundary. Use a persistent copy of
-`build/system.img` for your own work so rebuilding the system image leaves your files available.
+`build/default.img` for your own work so rebuilding the system image leaves your files available.
 Run `cons32-disk` against a closed image.
 
 The 32 MiB block medium holds a FAT-simple file system with nested directories. The kernel and the tool use version 3 ([spec](spec/disk/fat-v3.md)), the 32 MiB geometry of version 2, which has 40-byte case-insensitive names and a change stamp on every entry ([spec](spec/disk/fat-v2.md)). Versions 1, with 8.3 names ([spec](spec/disk/fat-v1.md)), and 2 are 8 MiB images, read only by `upgrade`. `cons32-disk` builds and edits image files that the monitor and desktop load as the medium:

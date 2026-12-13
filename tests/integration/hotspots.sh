@@ -14,7 +14,7 @@ trap 'exit 1' HUP INT TERM
 measure() {
     report=$1
     shift
-    "$@" --symbols "$build/kernel.o" --hotspots "$report" --disk "$build/system.img" \
+    "$@" --symbols "$build/kernel.o" --hotspots "$report" --disk "$build/shell.img" \
         --disk-volatile --vblanks 180 > /dev/null
 }
 measure "$scratch/monitor.txt" "$build/cons32-monitor" --native "$build/kernel.c32n"

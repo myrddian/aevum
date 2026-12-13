@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Run from the repository root with kernel.c32n, kernel-seq-bench.c32n and system.img built.
+# Run from the repository root with kernel.c32n, kernel-seq-bench.c32n and shell.img built.
 set -eu
 
 results=${1:-build/seqstreambench}
@@ -22,7 +22,7 @@ with open(sys.argv[1], 'wb') as data:
         value = i * 0x49cf13 ^ (i >> 4) * 0x85e99b ^ 0x32664a32
         data.write(struct.pack('<I', value & 0xffffffff))
 PY
-cp build/system.img "$results/stream.img"
+cp build/shell.img "$results/stream.img"
 build/cons32-disk "$results/stream.img" put "$results/SEQSTRM" /BIN/SEQSTRM
 build/cons32-disk "$results/stream.img" put "$results/STREAM.BIN" /STREAM.BIN
 

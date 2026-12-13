@@ -82,7 +82,7 @@ function Test-Desktop {
         build/disk-read.c32n build/devices-demo.c32n build/kernel.o
     odin.exe test simulator/desktop @($flags.Split(' ')) -strict-style -vet-tabs -disallow-do `
         -vet -o:speed -define:ODIN_TEST_THREADS=1 -out:build/desktop-test.exe
-    foreach ($image in 'system','gui') {
+    foreach ($image in 'default','shell') {
         & ./build/cons32-desktop.exe --once --vblanks 300 --frame "build/$image.ppm" `
             --disk "build/$image.img" --disk-volatile --symbols build/kernel.o build/kernel.c32n
     }
@@ -91,7 +91,7 @@ function Test-Desktop {
 function Write-WindowsPackage([string] $destination) {
     $suffix = if ($Avx2) { '-AVX2' } else { '' }
     $folder = (New-Item -ItemType Directory -Force "$destination/CONS-32 Windows$suffix").FullName
-    $files = 'cons32-desktop.exe','SDL2.dll','kernel.c32n','kernel.o','system.img','gui.img'
+    $files = 'cons32-desktop.exe','SDL2.dll','kernel.c32n','kernel.o','default.img','shell.img'
     foreach ($file in $files) {
         Copy-Item -LiteralPath "build/$file" -Destination $folder
     }
@@ -99,8 +99,10 @@ function Write-WindowsPackage([string] $destination) {
     Copy-Item "$sdl/LICENSE.txt" "$folder/SDL2-LICENSE.txt"
     $template = Get-Content scripts/windows/launch.cmd -Raw
     foreach ($mode in 'Desktop','Shell') {
-        $disk = if ($mode -eq 'Desktop') { 'gui' } else { 'system' }
-        $template.Replace('@IMAGE@',$disk) -replace '\r?\n',"`r`n" |
+        $disk = if ($mode -eq 'Desktop') { 'default' } else { 'shell' }
+        # Keep the original personal disk paths across package upgrades.
+        $work = if ($mode -eq 'Desktop') { 'gui-work' } else { 'system-work' }
+        $template.Replace('@IMAGE@',$disk).Replace('@WORK@',$work) -replace '\r?\n',"`r`n" |
             Set-Content "$folder/Start $mode.cmd" -Encoding ascii -NoNewline
     }
     Copy-Item scripts/windows/README.txt $folder
@@ -131,7 +133,7 @@ try {
             'cons32-disk','cons32-microasm','cons32-native','railball/skater-art','logo-book','cons32-desktop'
         $provided = $tools | ForEach-Object { "-obuild/$_" }
         $targets = 'windows-desktop','windows-fixtures','build/kernel.c32n','build/kernel.o',
-            'build/cons32-desktop-v1','build/system.img','build/gui.img'
+            'build/cons32-desktop-v1','build/default.img','build/shell.img'
         if ($LlvmRoot) { $targets += 'WIN_PROFILE=1' }
         if ($Avx2) { $targets += 'WIN_AVX2=1' }
         Invoke-BuildStep desktop ($provided + $targets)

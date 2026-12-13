@@ -98,9 +98,9 @@ with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     # These two images are the outputs of plain make. Launch in the floating
     # shell, minimise the window and restore the same drawing from the bar.
-    for target in ("system", "gui"):
+    for target in ("shell", "default"):
         check_binary("build/" + target + ".img", root / target)
-    with boot("build/gui.img", "v2", "--disk-out", str(root / "floating.img")) as machine:
+    with boot("build/default.img", "v2", "--disk-out", str(root / "floating.img")) as machine:
         app = Logo(machine, "desktop")
         app.send("FD 30\n", clocks=25_000_000)
         app.expect(240, 162, 11)
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as directory:
 
     for version in ("v1", "v2"):
         suffix = "-" + version + ".img"
-        system = "build/system.img" if version == "v2" else "build/system-v1.img"
+        system = "build/shell.img" if version == "v2" else "build/system-v1.img"
         check_binary("build/system" + suffix, root / ("shell-" + version))
         check_binary("build/gui" + suffix, root / ("gui-" + version))
         for window in (False, True):
