@@ -50,20 +50,27 @@ static I32 ProgramPath(U8 *name, U8 *path, U32 size)
     return KERR_NOT_FOUND;
 }
 
-static Bool LispSource(const U8 *path)
+static U8 *SourceRunner(const U8 *path)
 {
     const U8 *ext = strrchr(path, '.');
-    return ext != NULL && strlen(ext) == 4 && (ext[1] | 0x20) == 'l' &&
-           (ext[2] | 0x20) == 's' && (ext[3] | 0x20) == 'p';
+    if (ext == NULL || strlen(ext) != 4) {
+        return NULL;
+    }
+    if ((ext[1] | 0x20) == 'l' && (ext[2] | 0x20) == 's' && (ext[3] | 0x20) == 'p') {
+        return "/BIN/LISP";
+    }
+    if ((ext[1] | 0x20) == 'b' && (ext[2] | 0x20) == 'a' && (ext[3] | 0x20) == 's') {
+        return "/BIN/BASIC";
+    }
+    return NULL;
 }
 
 static I32 LaunchProgram(I32 argc, U8 **argv, Bool background, Bool explicit,
                          I32 input, I32 output)
 {
     U8 path[LINE_MAX + 8];
-    Bool lisp = LispSource(argv[0]);
-    I32 id = lisp ? ProgramPath("/BIN/LISP", path, sizeof(path)) :
-        ProgramPath(argv[0], path, sizeof(path));
+    U8 *runner = SourceRunner(argv[0]);
+    I32 id = ProgramPath(runner != NULL ? runner : argv[0], path, sizeof(path));
 
     if (id == KERR_NOT_FOUND) {
         if (explicit) {
@@ -77,7 +84,7 @@ static I32 LaunchProgram(I32 argc, U8 **argv, Bool background, Bool explicit,
         Fail("run", argv[0], id);
         return id;
     }
-    I32 first = lisp ? 0 : 1;
+    I32 first = runner != NULL ? 0 : 1;
     const U8 *args = NULL;
     U32 length = 0;
     if (first < argc) {

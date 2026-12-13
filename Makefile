@@ -1503,7 +1503,20 @@ TOOL_NAMES = ls cp mv rm mkdir hexdump grep more help fsck mem find cmp stat lin
 TOOL_PROGRAMS = $(addprefix build/programs/,$(shell echo $(TOOL_NAMES) | tr a-z A-Z)) build/programs/VI
 VI_SOURCES = $(wildcard system/tools/vi/*.HC)
 SYSTEM_PROGRAMS = build/programs/SHELL build/programs/MODPLAY build/programs/COPPER build/programs/SYNTH \
-                  build/programs/COPBLIT build/programs/LISP $(TOOL_PROGRAMS) build/programs/EMACS
+                  build/programs/COPBLIT build/programs/LISP $(TOOL_PROGRAMS) build/programs/EMACS \
+                  build/programs/BASIC
+
+BASIC_SOURCES = $(wildcard system/basic/*.c)
+BASIC_EXAMPLES = $(wildcard examples/basic/*.BAS examples/basic/*.PX)
+BASIC_LIBS = build/libscene2.o build/libdraw.o build/libgfxcore.o build/libg2-driver.o build/libsnd.o
+build/system-objs/BASIC.o: $(BASIC_SOURCES) $(wildcard system/basic/*.h) $(KERNEL_HEADERS) \
+                           build/cons32cc $(COMPILER_RUNTIME)
+	mkdir -p $(@D)
+	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(BASIC_SOURCES)
+
+build/programs/BASIC: build/system-objs/BASIC.o $(BASIC_LIBS) build/libc.o build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --libc build/libc.o -o $@ $< $(BASIC_LIBS)
 
 build/tst-objs/%.o: tests/kernel/programs/%.c $(KERNEL_HEADERS) $(SYSTEM_HEADERS) build/cons32cc \
                     $(COMPILER_RUNTIME)
@@ -1645,7 +1658,7 @@ build/lisp-device.img: build/shell.img build/programs/LISP
 	build/cons32-disk $@.tmp put build/programs/LISP /BIN/LISPAV
 	mv $@.tmp $@
 
-$(filter-out build/programs/COPBLIT build/programs/LISP,$(SYSTEM_PROGRAMS)): build/programs/%: \
+$(filter-out build/programs/BASIC build/programs/COPBLIT build/programs/LISP,$(SYSTEM_PROGRAMS)): build/programs/%: \
         build/system-objs/%.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< $(filter $(HEXDUMP_ELF_OBJECTS) build/libgui.o,$^) $(SOUND_LIBRARY)
@@ -1804,12 +1817,15 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
                   $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(LISP_SEED) $(LISP_COMPILER) \
                   build/lisp-av-demo.lsp $(LISP_MEDIA) $(LISP_CACHE) $(LISP_DEMO_OBJECTS) \
                   $(LISP_DEMO_MODULES) $(LISP_DEMO_SOURCE) $(LISP_EXAMPLES)/demo-index.txt $(ROBO_MAZE)/guide.txt \
-                  $(RM_SCORES) build/EMACS.LSP build/EMACS.C32M
+                  $(RM_SCORES) build/EMACS.LSP build/EMACS.C32M $(BASIC_EXAMPLES)
 	rm -f $@.tmp
 	build/cons32-disk $@.tmp format
 	build/cons32-disk $@.tmp mkdir /BIN
 	build/cons32-disk $@.tmp mkdir /BIN/TST
 	build/cons32-disk $@.tmp mkdir /DEMO
+	for f in $(BASIC_EXAMPLES); do \
+		build/cons32-disk $@.tmp put "$$f" "/DEMO/$$(basename "$$f")" || exit 1; \
+	done
 	build/cons32-disk $@.tmp mkdir /DEMO/LISP
 	build/cons32-disk $@.tmp put $(ROBO_MAZE)/guide.txt /DEMO/ROBOMAZE.TXT
 	build/cons32-disk $@.tmp put $(LISP_EXAMPLES)/demo-index.txt /DEMO/README.TXT
@@ -1841,6 +1857,7 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	build/cons32-disk $@.tmp put system/music/score.h /DEMO/SCORE.H
 	build/cons32-disk $@.tmp put examples/gui/loop.c /DEMO/LOOP.C
 	build/cons32-disk $@.tmp put build/programs/PIXEL /BIN/PIXEL
+	build/cons32-disk $@.tmp put build/programs/BASIC /BIN/BASIC
 	build/cons32-disk $@.tmp put build/programs/LOGO /BIN/LOGO
 	build/cons32-disk $@.tmp put system/README.TXT /README.TXT
 	build/cons32-disk $@.tmp mkdir /SYS
@@ -2048,6 +2065,11 @@ test-kernel-tools: $(KERNEL_DEPS) build/kernel.o build/kernel-panic.o $(BOOT_SOU
 	sh tests/integration/kernel_tools.sh build/cons32-mcp build/cons32-monitor build/cons32cc \
 		build/kernel.c32n kernel/exports.c build/cons32-disk build/shell.img build/cons32-ld build/kernel.o \
 		build/kernel-panic.o
+
+.PHONY: test-basic
+test-basic: build/cons32-mcp build/kernel.c32n build/shell.img build/default.img
+	sh tests/integration/kernel/basic.sh build/cons32-mcp build/kernel.c32n build/shell.img
+	python3 -B tests/integration/basic_media.py build/cons32-mcp build/kernel.c32n build/shell.img build/default.img
 
 # The file and text tools in /BIN, run from the shell.
 test-tools: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
@@ -2574,7 +2596,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
       test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
       test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
-      test-gui test-libgui test-pixel test-music test-logo test-create test-tools test-tools-text \
+      test-gui test-libgui test-pixel test-music test-logo test-create test-basic test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
       test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \

@@ -37,7 +37,9 @@ for the complete working set. Never mix direct writes into a CORE session.
 
 - `core_open(mode, flags, &ctx)` acquires one task-owned V2 session. Pass
   `CORE_640` with zero, `CORE_TEXT_OVERLAY` or `CORE_HIDDEN`, or
-  `CORE_1024` with zero. [G2 session rules](libg2-v1.md) apply. A V1
+  `CORE_1024` with zero. [Managed session rules](libg2-driver-v1.md#ownership) apply. After
+  `core_close`, the same task can start a fresh context in the same mode.
+  All previous handles remain invalid. A V1
   device returns FAULT_UNAVAILABLE. Use `core_caps` to query the dimensions,
   graphics epoch, VRAM and TRAM byte counts. `core_palette` writes RGB
   entries for raster (0) or scene (1). Palette changes are immediate.

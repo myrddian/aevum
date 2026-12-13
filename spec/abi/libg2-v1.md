@@ -160,6 +160,7 @@ committed frame is unpublished, and closes nothing.
   holds it, another `g2_open` returns BUSY. A borrower may close and then explicitly return
   the loan with [`GraphicsReturn`](kernel-v11.md). Its next open requires a new acquisition.
   Old resources and fences expire with the session. Standalone claims last until task exit.
+  [CORE's managed rebind](libg2-driver-v1.md#ownership) uses a separate driver call.
 
 ## Frames, fences and waits
 

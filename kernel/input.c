@@ -7,6 +7,7 @@
 #include "input.h"
 #include "console_switch.h"
 #include "pipe.h"
+#include "graphics_lend.h"
 
 /* Console input (spec/abi/kernel-v5.md#console-input): the input FIFO's routing and the reading
  * calls. The interrupt handler drains the FIFO (input_drain.c) into the queue of the shown console
@@ -107,8 +108,23 @@ static bool kernel_key(uint32_t event)
  * console's queue. drain's step, which the tests also call. Called with the lock held. */
 void input_queue_put(uint32_t event)
 {
-    if (!kernel_key(event)) {
-        input_console_put(console_switch_input(), event);
+    uint32_t type = event >> INPUT_EVENT_TYPE_SHIFT;
+    int32_t console;
+
+    if (kernel_key(event)) {
+        return;
+    }
+    console = console_switch_input();
+    if (type == INPUT_EVENT_PAD_BUTTON || type == INPUT_EVENT_PAD_AXIS ||
+        type == INPUT_EVENT_PAD_PRESENCE) {
+        Task *owner = graphics_owner();
+        ConsoleInput *in = input_console(console);
+
+        if (owner != NULL && in != NULL && in->foreground == (int32_t)owner->entry->id) {
+            input_console_post(console, event);
+        }
+    } else {
+        input_console_put(console, event);
     }
 }
 

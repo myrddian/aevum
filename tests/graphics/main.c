@@ -138,7 +138,19 @@ int main(int argc, char **argv)
     }
     Print("graphics published\n");
     GetChar();
-    return check("close", core_close(ctx));
+    CoreContext next;
+    if (check("close", core_close(ctx)) ||
+        g2_open(mode, 0) != CONS32_DEVICE_BUSY ||
+        core_open(mode ^ 1u, 0, &next) != CONS32_DEVICE_BUSY ||
+        check("reopen", core_open(mode, 0, &next))) {
+        return 1;
+    }
+    CoreCaps caps;
+    if (ctx == next || core_caps(ctx, &caps) != CONS32_DEVICE_INVALID ||
+        core_caps(next, &caps) || core_open(mode, 0, &ctx) != CONS32_DEVICE_BUSY) {
+        return 1;
+    }
+    return check("reclose", core_close(next));
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

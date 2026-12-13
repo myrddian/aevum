@@ -8,7 +8,7 @@
 MANAGED_LIBS = libpp libgfxcore libdraw libscene2 libtext
 MANAGED_OBJECTS = $(addprefix build/,$(addsuffix .o,$(MANAGED_LIBS)))
 MANAGED_HEADERS = $(foreach lib,$(MANAGED_LIBS),$(wildcard system/$(lib)/*.h))
-G2_DRIVER_NAMES = g2_glyphs g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move g2_glyph_load \
+G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move g2_glyph_load \
                   g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
                   g2_copper_commit g2_copper_disable \
                   g2_open g2_close g2_restore g2_caps g2_palette_set g2_font_read \

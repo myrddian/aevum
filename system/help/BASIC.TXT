@@ -1,0 +1,29 @@
+usage: basic [FILE.BAS]
+At BASIC> try these lines, pressing Enter after each one.
+  10 DEF FN square(n)=n*n
+  20 FOR i=1 TO 5: PRINT FN square(i): NEXT i
+  RUN
+
+LIST shows the program. Retype a line to replace it, or enter only its
+number to delete it. NEW clears the program. RUN starts with fresh variables.
+SAVE "/WORK/TEST.BAS" writes or replaces a file. LOAD reads numbered lines.
+Use STOP or Esc to pause, CONT to resume. Editing cancels CONT.
+RENUM 10,10 renumbers lines and jump targets. QUIT returns to the shell.
+
+Separate statements with a colon. PRINT (or ?) accepts strings and numbers.
+Separate items with ; to join them or , for a space. End with ; to keep
+printing on this row. INPUT A reads a number. LET A = 3 or A = 3 sets A.
+Use signed integers, parentheses, + - * / MOD and = <> < <= > >=.
+IF A > 0 THEN PRINT A    IF A = 0 THEN 90    GOTO 10    GOSUB 100    RETURN
+FOR I = 5 TO 1 STEP -1   NEXT I    REM comment    END
+Try name$="Ada": PRINT "Hi "+name$ or INPUT name$ to read a line.
+DIM score(9) creates ten numbers indexed 0 to 9. DIM suit$(3) holds strings.
+DATA 42,"Ada" supplies READ score(0),name$. RESTORE rewinds the data.
+RANDOMIZE 7 seeds RND. RND(6) rolls 1 to 6. RND(0) repeats the last draw.
+WHILE i<5: i=i+1: WEND    REPEAT: i=i-1: UNTIL i=0    GOTO @loop
+Start a line with @loop to label it. Use PROC show(1) to call a procedure.
+DEF PROC show(n) starts its own line. Use LOCAL x,y inside. End with ENDPROC.
+LOAD "/DEMO/WALK.BAS" then LIST and RUN for a recursive maze solver.
+LOAD "/DEMO/FLIGHT.BAS" then RUN. Arrows steer, Space fires, Enter lands.
+On V2 try 10 SCREEN 640,480: RAINBOW: FLIP: REPEAT: UNTIL TAP(SPACE)
+Limits are 256 lines, numbers 1-65535, and 160 characters after the number.

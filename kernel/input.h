@@ -21,6 +21,9 @@
 #define INPUT_EVENT_KEY 1u
 #define INPUT_EVENT_POINTER_MOVE 2u
 #define INPUT_EVENT_POINTER_BUTTON 3u
+#define INPUT_EVENT_PAD_BUTTON 4u
+#define INPUT_EVENT_PAD_AXIS 5u
+#define INPUT_EVENT_PAD_PRESENCE 6u
 #define INPUT_EVENT_CHARACTER 7u
 #define INPUT_EVENT_RESIZE 8u   /* queued by the kernel only (spec/abi/kernel-v6.md) */
 #define INPUT_EVENT_GRAPHICS 9u /* likewise */

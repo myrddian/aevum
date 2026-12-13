@@ -6,8 +6,9 @@
 
 #include "internal.h"
 #include "atlas.h"
+#include <cons32_g2_driver.h>
 
-/* Sessions (spec/abi/libg2-v1.md#sessions). One session per graphics claim. Closing
+/* Sessions (spec/abi/libg2-v1.md#sessions). One direct session per claim. Closing
  * leaves the claim with the task until it ends or explicitly returns a loan.
  * Every device write is in a guarded span. */
 
@@ -172,8 +173,9 @@ static bool exports_found(void)
 
 /* SYSTEM_FEATURES first: on a V1 machine nothing else is read or written. The display flags
  * select MODE in the 640 mode only, as LIBGFX v1's do. */
-Cons32DeviceStatus g2_open(uint32_t mode, uint32_t flags)
+static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool managed)
 {
+    static bool managed_claim;
     if ((*CONS32_SYSTEM_FEATURES & G2_SYSTEM_V2) == 0) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
@@ -181,15 +183,17 @@ Cons32DeviceStatus g2_open(uint32_t mode, uint32_t flags)
         (flags != 0 && mode == CONS32_G2_1024)) {
         return CONS32_DEVICE_INVALID;
     }
-    /* A closed, explicitly returned loan is no longer a claim. The
-     * ownership check below still rejects a retained standalone claim. */
     if (__builtin_rdctx(7) == 0 || g2_state.open) {
         return CONS32_DEVICE_BUSY;
     }
     if (!exports_found()) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
-    if (g2_state.graphics_owned() == 1) {
+    /* A retained claim admits only the same managed owner and mode. A
+     * returned loan still goes through normal acquisition (ADR 0049). */
+    if (g2_state.graphics_owned() == 1 &&
+        (!managed || !managed_claim || g2_state.owner != TaskId() ||
+         g2_state.mode != mode || g2_state.epoch != g2_epoch_now())) {
         return CONS32_DEVICE_BUSY;
     }
     Cons32DeviceStatus status = GraphicsAcquire();
@@ -197,12 +201,23 @@ Cons32DeviceStatus g2_open(uint32_t mode, uint32_t flags)
         return status;
     }
     (void)g2_state.graphics_restores(1); /* the session handles LOST: a hold keeps it (D3) */
+    managed_claim = managed;
     session_begin(mode, flags);
     status = bind();
     if (status != CONS32_DEVICE_OK) {
         session_end();
     }
     return status;
+}
+
+Cons32DeviceStatus g2_open(uint32_t mode, uint32_t flags)
+{
+    return open_session(mode, flags, false);
+}
+
+Cons32DeviceStatus g2_driver_open(uint32_t mode, uint32_t flags)
+{
+    return open_session(mode, flags, true);
 }
 
 /* A committed frame cannot be cancelled: the close waits for the last one's publication, at

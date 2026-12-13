@@ -18,6 +18,7 @@ Addresses and values are hex. Counts and IDs are decimal.
   sym name|addr         look up a symbol by name or address
 Type NAME [args] directly. The shell tries /BIN, /DEMO, then here.
 Use a path to select a file directly. FILE.LSP [args] compiles and runs it.
+Type FILE.BAS to run a BASIC program, or basic to enter one.
 Quote spaces and operators. Example: cat "Build Notes.TXT" | grep 'to do'
 Use "" for an empty argument or \| and \& for literal operators.
 An unquoted | connects up to eight foreground programs.
