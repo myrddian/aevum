@@ -18,9 +18,7 @@ static U32 chrome_row[GUI_COLUMNS];
 static U0 RowClear(U32 fg, U32 bg)
 {
     U32 blank = ScreenCell(CHROME_SPACE, fg, bg, 0);
-    for (I32 i = 0; i < GUI_COLUMNS; i++) {
-        chrome_row[i] = blank;
-    }
+    __builtin_fillw(chrome_row, blank, GUI_COLUMNS);
 }
 
 // Writes text from column x in fg on bg, uppercased when upper is set, clipped at the row's end.
@@ -62,10 +60,15 @@ static U0 AppendDecimal(U8 *out, U32 n)
 }
 
 // The raster under the chrome: the bar, the desktop, the command line, then the two bars below.
-static U0 ChromeRaster(class Theme *t)
+static U0 ChromeRaster(class Theme *t, class GuiState *g)
 {
     ScreenFill(0, 0, GUI_WIDTH, GUI_CELL_H, t->bar);
-    ScreenFill(0, GUI_PANE_TOP * GUI_CELL_H, GUI_WIDTH, GUI_PANE_ROWS * GUI_CELL_H, t->desktop);
+#ifdef GUI_V2
+    if (!ON_DESK(g))
+#endif
+    {
+        ScreenFill(0, GUI_PANE_TOP * GUI_CELL_H, GUI_WIDTH, GUI_PANE_ROWS * GUI_CELL_H, t->desktop);
+    }
     ScreenFill(0, GUI_CMDLINE_ROW * GUI_CELL_H, GUI_WIDTH, GUI_CELL_H, t->cmdline);
     ScreenFill(0, GUI_DOC_ROW * GUI_CELL_H, GUI_WIDTH, 2 * GUI_CELL_H, t->bar);
 }
@@ -139,15 +142,16 @@ static I32 ChromeBarFrame(class GuiState *g, I32 x)
 static U0 ChromeDesktop()
 {
     U32 clear = ScreenCell(CHROME_SPACE, 0, 0, 1);
-    I32 i;
+#ifdef GUI_V2
+    ScreenGlyphFill(0, GUI_PANE_TOP, GUI_COLUMNS, GUI_PANE_ROWS, clear, clear);
+#else
     I32 row;
 
-    for (i = 0; i < GUI_COLUMNS; i++) {
-        chrome_row[i] = clear;
-    }
+    __builtin_fillw(chrome_row, clear, GUI_COLUMNS);
     for (row = GUI_PANE_TOP; row < GUI_PANE_TOP + GUI_PANE_ROWS; row++) {
         RowPut(row);
     }
+#endif
 }
 
 // The who line's task: the focused pane's program while it runs, or 0 for none. When it changes the
@@ -199,7 +203,7 @@ static U0 ChromeDraw(class Theme *t, class GuiState *g)
         ScreenPalette(t);
     }
     if (g->raster_pages > 0) {
-        ChromeRaster(t);
+        ChromeRaster(t, g);
     }
     if (g->dirty & GUI_DIRTY_BAR) {
         ChromeBar(t, g);

@@ -53,6 +53,23 @@ Cons32DeviceStatus core_glyph_rows(CoreContext ctx, uint32_t x, uint32_t y, cons
     return gc_result(g2_driver_glyph_rows(x, y, cells, stride, count, rows));
 }
 
+Cons32DeviceStatus core_glyph_fill(CoreContext ctx, CoreRect bounds, uint32_t cell, uint32_t edge)
+{
+    Cons32DeviceStatus status = plane(ctx);
+    if (status) {
+        return status;
+    }
+    uint32_t x = bounds.x, y = bounds.y, w = bounds.w, h = bounds.h;
+    if (x >= CONS32_GLYPH_COLUMNS || y >= CONS32_GLYPH_ROWS || w > CONS32_GLYPH_COLUMNS - x ||
+        h > CONS32_GLYPH_ROWS - y) {
+        return CONS32_DEVICE_INVALID;
+    }
+    if (!w || !h) {
+        return CONS32_DEVICE_OK;
+    }
+    return gc_result(g2_driver_glyph_fill(x, y, w, h, cell, edge));
+}
+
 Cons32DeviceStatus core_glyph_move(CoreContext ctx, uint32_t dx, uint32_t dy, uint32_t sx,
                                    uint32_t sy, uint32_t w, uint32_t h)
 {

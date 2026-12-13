@@ -119,6 +119,11 @@ static U0 BenchSecond(class GuiState *g)
             gui_bench.copy_max, gui_bench.copy_bytes;
     }
     memset(&gui_bench, 0, sizeof(gui_bench));
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        return;
+    }
+#endif
     start = TimeEdges();
     g->dirty |= GUI_DIRTY_BAR | GUI_DIRTY_CMDLINE | GUI_DIRTY_DOC | GUI_DIRTY_WHO;
     ChromeDraw(&g->theme, g);

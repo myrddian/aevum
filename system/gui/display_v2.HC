@@ -65,9 +65,17 @@ static U0 ScreenPalette(class Theme *t)
     }
 }
 
+// Only obscured text panes need clipping. Their backing rows supply
+// the original edge words even when a window cuts a run in half.
+static class GuiState *clip_gui;
+static I32 clip_start;
+static U0 ClipRows(I32 z, I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h);
+
 static U0 ScreenRows(I32 x, I32 y, U32 *words, I32 stride, I32 count, I32 rows)
 {
-    if (!failure) {
+    if (clip_gui) {
+        ClipRows(clip_start, x, y, words, stride, count, rows);
+    } else if (!failure) {
         failure = core_glyph_rows(display, x, y, words, stride, count, rows);
     }
 }
@@ -75,6 +83,14 @@ static U0 ScreenRows(I32 x, I32 y, U32 *words, I32 stride, I32 count, I32 rows)
 static U0 ScreenCells(I32 x, I32 y, U32 *words, I32 count)
 {
     ScreenRows(x, y, words, count, count, 1);
+}
+
+static U0 ScreenGlyphFill(I32 x, I32 y, I32 w, I32 h, U32 cell, U32 edge)
+{
+    CoreRect bounds = {x, y, w, h};
+    if (!failure) {
+        failure = core_glyph_fill(display, bounds, cell, edge);
+    }
 }
 
 static U0 ScreenMove(I32 x, I32 y, I32 sx, I32 sy, I32 w, I32 h)

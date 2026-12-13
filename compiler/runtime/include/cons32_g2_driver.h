@@ -16,6 +16,8 @@
  * pointer and flag. See spec/abi/libg2-driver-v1.md before using these calls. */
 Cons32DeviceStatus g2_driver_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells,
                                         uint32_t stride, uint32_t count, uint32_t rows);
+Cons32DeviceStatus g2_driver_glyph_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                                        uint32_t cell, uint32_t edge);
 Cons32DeviceStatus g2_driver_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy,
                                         uint32_t w, uint32_t h);
 Cons32DeviceStatus g2_driver_words(uint32_t first, const uint32_t *words, uint32_t count);

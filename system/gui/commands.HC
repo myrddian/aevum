@@ -17,6 +17,7 @@
 //      pixels W H COMMAND  runs COMMAND in a new pixel pane of W x H pixels (pixel_pane.HC)
 //      scene COMMAND       runs COMMAND in a new scene pane, leasing it the scene engine
 //                          (scene_pane.HC)
+//      desktop [ID]        shows and refreshes DESKTOP, optionally inspecting an object (V2)
 //      theme NAME   switches to the theme in /SYS/THEMES/NAME.THM, or keeps the current one and
 //                   shows cannot load theme: NAME when it does not load (look.HC)
 // 2. the saved commands (saved.HC), which win over a program of the same name: the saved line,
@@ -75,7 +76,20 @@ static I32 CommandTheme(class GuiState *g, U8 *args)
     return COMMAND_NO_PANE;
 }
 
+#ifdef GUI_V2
+static I32 CommandDesktop(class GuiState *g, U8 *args)
+{
+    FrameSwitch(g, DESK_NAME);
+    if (!ON_DESK(g)) {
+        return COMMAND_FAILED;
+    }
+    return *args ? ObjectInspect(g, args) : COMMAND_NO_PANE;
+}
+
+#define GUI_COMMANDS 11
+#else
 #define GUI_COMMANDS 10
+#endif
 
 static class GuiCommand gui_commands[GUI_COMMANDS] = {
     {"split", &CommandSplit},
@@ -88,6 +102,9 @@ static class GuiCommand gui_commands[GUI_COMMANDS] = {
     {"pixels", &CommandPixels},
     {"scene", &CommandScene},
     {"theme", &CommandTheme},
+#ifdef GUI_V2
+    {"desktop", &CommandDesktop},
+#endif
 };
 
 // The name of built-in number i, or NULL past the last, for completion and save.

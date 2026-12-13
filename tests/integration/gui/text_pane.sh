@@ -171,13 +171,19 @@ paced_end() {
 
 # only_cursor CELLS CURSOR: in the rows of cell words CELLS, background 8, Friendly's cursor, is
 # in the cell at CURSOR ([x, y]) and in no other, and every other cell, the last column's
-# included, has background 1, Friendly's textmap for black.
+# included, has background 1, Friendly's textmap for black. Scrolling must
+# remove bottom-edge transparency from cells carried up into the interior.
 only_cursor() {
     printf '%s' "$1" | jq -e --argjson at "$2" '
         def bg: (. / 1048576 | floor) % 256;
+        def clear: (. / 268435456 | floor) % 2 == 1;
+        . as $rows | (length - 1) as $bottom | (.[0] | length - 1) as $right |
         [to_entries[] | .key as $y | .value | to_entries[] | select(.value | bg == 8) |
-            [.key, $y]] == [$at] and all(.[][]; bg == 1 or bg == 8)
-    ' >/dev/null || fail "the cursor colour is not only at $2, or a cell is off the pane's paper"
+            [.key, $y]] == [$at] and all(.[][]; bg == 1 or bg == 8) and
+        all(range(0; length) as $y | range(0; $right + 1) as $x |
+            select([$x, $y] != $at) |
+            (($rows[$y][$x] | clear) == ($x == 0 or $x == $right or $y == $bottom)); .)
+    ' >/dev/null || fail "the cursor at $2, paper colour or pane edge transparency is wrong"
 }
 
 # cursor_of N: console 3's cursor as [x, y] in console_list call N.
@@ -208,6 +214,7 @@ call console_cells "{\"id\":$PANE}"
 call glyph_read '{"x":0,"y":2,"w":81,"h":20}'
 call console_list
 call glyph_read '{"x":81,"y":2,"w":1,"h":20}'
+call glyph_read '{"x":0,"y":1,"w":81,"h":1}'
 finish "$scratch/odd.img"
 
 result 2 | jq -e '.w == 81 and .h == 20' >/dev/null ||
@@ -217,6 +224,9 @@ only_cursor "$(result 3 | jq -c .cells)" "$(cursor_of 4)"
 # Column 81, beside the pane, is desktop: blank transparent cells the pane never wrote.
 result 5 | jq -e 'all(.cells[][]; . == 268435488)' >/dev/null ||
     fail "the odd pane wrote past its 81 columns: $(result 5 | jq -c .cells)"
+# BENCH forces several complete repaints during paced output.
+result 6 | jq -e '.lines == [" /BIN/SHELL"]' >/dev/null ||
+    fail "the odd pane lost its title on repaint: $(result 6 | jq -c .lines)"
 echo "gui text pane: LS in the pane, colours, the cursor, the font, FLOOD and a line a frame passed"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

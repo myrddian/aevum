@@ -52,6 +52,13 @@ static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
 {
     I32 stride = p->surface_w < p->w ? p->surface_w : p->w;
     I32 height = p->surface_h < p->h - GUI_CELL_H ? p->surface_h : p->h - GUI_CELL_H;
+    CoreResource target = pixels;
+    if (p->texture) {
+        // Floating windows retain even the portion outside the viewport.
+        target = p->texture;
+        stride = p->surface_w;
+        height = p->surface_h;
+    }
     I32 right = (x + w + 3) & ~3;
     I32 end = y + h;
     x &= ~3;
@@ -63,11 +70,11 @@ static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
     U8 *src = p->surface + y * p->surface_w + x;
     U32 offset = p->image_offset + y * stride + x;
     if (w == p->surface_w) {
-        failure = core_upload(display, pixels, offset, src, w * h, NULL);
+        failure = core_upload(display, target, offset, src, w * h, NULL);
         return;
     }
     for (I32 row = 0; row < h && !failure; row++) {
-        failure = core_upload(display, pixels, offset, src + row * p->surface_w, w, NULL);
+        failure = core_upload(display, target, offset, src + row * p->surface_w, w, NULL);
         offset += stride;
     }
 }

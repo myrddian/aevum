@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGUI v1
 
-A program in an existing session can open a tiled window, paint its pixels
+A program in an existing session can open a window, paint its pixels
 and receive input. It can also start a shell or another program in a
 [virtual console](kernel-v5.md#virtual-consoles). Both operations preserve
 the caller's console and pipes. The GUI process owns the screen, layout, focus and palette. It uses
@@ -24,13 +24,116 @@ use the hardware glyph plane. Display Copper selects the wide title font.
 pane images to the raster back page in a single draft. Text-only updates
 need no raster submission.
 
-Visible pane bodies share a screen-sized VRAM allocation. Layout changes
+The compositor keeps converted glyphs in console ring order. An unchanged
+console can repaint its entire pane from that shadow, including the cursor.
+V2 moves only the columns that can differ when the trailing cells agree
+in both glyph and colour. It includes the old cursor column in the move
+and redraws the former bottom row to restore its interior opacity.
+Runs of identical solid rows use a glyph fill with transparent side cells
+where the background matches the pane body.
+
+In tiled frames visible pane bodies share a screen-sized VRAM allocation. Layout changes
 repack them. Pixel consoles upload changed spans rounded out to whole
 words, and a shared window swap uploads its visible image. All uploads
 finish before the first copy pins the allocation. The next raster page
 reuses the same VRAM pixels. The compositor redraws both pages after
 restoring its session from a full-screen loan. V2 has no fixed scene
 engine to lease, so the legacy `scene` command remains unavailable.
+
+### V2 floating desktop
+
+The named frame `DESKTOP` uses overlapping windows. Other frames use the
+existing split tree. The `desktop` command shows DESKTOP and F9 toggles
+between it and a tiled frame. The GUI starts on MAIN unless booted with
+`DESKTOP=ON` and benchmarking off. The desktop shares the session's
+16 pane slots and allows up to six floating windows, including minimised
+windows. A seventh open returns `KERR_NO_SPACE`. These limits bound VRAM
+use and the depth of glyph clipping.
+
+Windows move in 8 × 16 cell increments between the frame bar and the
+command line. New terminals start at 68 × 20 cells plus a title row.
+Pixel windows start at the surface size rounded up to cells, subject to
+the 192 × 80 minimum and 1024 × 704 maximum including the title.
+Clicking a visible part raises the topmost window at the pointer. F11
+cycles in pane slot order. Dragging the title moves the window, and
+dragging `[#]` changes its size. The controls `[_]`, `[+]`, `[=]` and
+`[X]` minimise, maximise, restore and close. A minimised task keeps
+running and its button on row 46 restores it. The compositor consumes
+title controls and the corresponding button releases.
+
+The desktop caches full pixel images in VRAM on demand. A shared swap
+updates the entire image. Pixel consoles upload the damaged rectangle
+rounded out to words. Movement and stacking reuse the images. Each
+raster page is redrawn from the lowest changed window upwards, or from
+the wallpaper after a layout change. Friendly uses palette entries 32–63
+for its wallpaper. Workstation uses its solid background.
+
+The glyph plane is single-buffered. A lower terminal repaints from its
+console shadow with the rectangles of higher windows subtracted from
+each write. Only the front terminal can scroll directly in the glyph map.
+The GUI owns stacking, capture and focus. The IPC messages and shared
+memory layout are the same in both kinds of frame.
+
+### V2 desktop objects
+
+The V2 GUI creates `/HOME/<user>/DESKTOP` on first entry to DESKTOP.
+Only a newly created folder receives the six defaults. Removing one
+or keeping an empty folder is valid. Re-entering the frame or running
+`desktop` at F10 scans the folder in directory order. `desktop ID`
+also opens the named inspector. The cache holds 32 entries, eight per
+page. Click Next to cycle pages. An unreadable or oversized directory
+shows a diagnostic and no objects, since partial lookup could hide
+duplicate IDs. Drawing never reads the directory.
+
+A regular file with a case-insensitive `.OBJ` suffix is a descriptor.
+It holds five nonempty printable ASCII fields in the following order,
+up to 320 bytes total. Use LF or CRLF, with the final newline optional.
+Keys and class names are case sensitive. There is no quoting or evaluation.
+
+```text
+ID=pixel
+CLASS=program
+NAME=Pixel
+ICON=paint
+TARGET=/BIN/PIXEL
+```
+
+ID and NAME each hold up to 40 bytes. ID excludes spaces, slash and
+an initial `@`. IDs compare with ASCII case folding within this folder.
+CLASS and ICON hold up to 15 bytes each. A missing theme icon falls
+back to the initial of NAME. TARGET holds up to 127 bytes.
+
+| CLASS | TARGET | Open |
+| --- | --- | --- |
+| `program` | Absolute executable path | Start a client that manages its own windows |
+| `console` | Absolute executable path | Launch in a new pane through the GUI program opener |
+| `listener` | `/BIN/LISP` | Start a fresh native REPL |
+| `folder` | Absolute directory path | List its entries in a console with LS |
+| `document` | Absolute file path | Open in EMACS |
+| `shadow` | Object ID | Follow references to the final object's action |
+
+Directories and other files appear directly as folders and documents.
+Their IDs are `@` followed by the on-disk name. Renaming them changes
+that ID. To preserve identity across renames use a descriptor and keep
+its ID stable. A descriptor's own filename and label can both change.
+Moving it outside this directory breaks references until the ID returns.
+
+Click to open. Right-click an exposed object to inspect it. The modal
+inspector consumes input until an action or Escape. Choose Open (`o` or
+Return), Make shadow (`s`) or Lisp Listener (`l`). A shadow has a `>`
+badge and a separate `LINKn.OBJ` entry with a new ID and the resolved
+target's ID, name and icon. Name and icon are snapshots. Malformed entries,
+duplicate IDs, missing references and cycles have a `!` badge and offer
+inspection and Listener access only. Launch checks the target path again.
+
+The inspector's Listener opens a fresh native Lisp console. The GUI
+queues a quoted list of strings as `*object*` in that new console only.
+The elements are the selected ID, class and absolute **entry** path.
+A shadow supplies its own metadata. A malformed descriptor supplies
+an empty ID and class `invalid`. Quotes and backslashes are escaped.
+An initialisation longer than the 256-event console queue is refused.
+The Listener icon starts an ordinary REPL with no selection. There are
+no new kernel calls or LIBGUI messages.
 
 ## Using the library
 
@@ -50,8 +153,9 @@ window or change its fields. Each task can have one pixel window and multiple co
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
 per pixel and exactly `w.width` bytes per row. The first 16 colours follow
-the session theme. The GUI splits the focused pane along its longer side,
-or fills an empty frame. It clips the fixed image to the body under the title
+the session theme. On DESKTOP a new window opens in front. In a tiled
+frame the GUI splits the focused pane along its longer side or fills an
+empty frame. It clips the fixed image to the body under the title
 and fills any unused area in the theme's body colour. Resizing changes the
 viewport. It preserves the image dimensions.
 

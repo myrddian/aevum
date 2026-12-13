@@ -38,7 +38,12 @@ static Bool PaneShadow(class Pane *p, I32 columns, I32 rows)
 {
     PaneShadowFree(p);
     p->cells = malloc(columns * rows * 2);
+#ifdef GUI_V2
+    // The native shadow keeps the packed title just after the console ring.
+    p->words = malloc(columns * (rows + 1) * 4);
+#else
     p->words = malloc(columns * rows * 4);
+#endif
     p->top = 0;
     p->inks = 0;
     p->cursor_x = -1;
@@ -103,7 +108,11 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
         return -1;
     }
     ConChildren(p->console);
-    p->task = TaskRunWith(path, args, TASK_INTERACTIVE, 0);
+    if (kind->arg_bytes) {
+        p->task = TaskRunArgs(path, args, kind->arg_bytes, TASK_INTERACTIVE, 0, 0);
+    } else {
+        p->task = TaskRunWith(path, args, TASK_INTERACTIVE, 0);
+    }
     ConChildren(0);
     if (p->task < 0 && kind->require_task) {
         kind->error = p->task;
@@ -251,6 +260,18 @@ static U0 PaneTitle(class Pane *p, class Theme *t)
     U32 clear;
     U32 fg = p->focused ? t->title : t->title_text;
     U32 bg = p->focused ? t->title_text : t->title;
+#ifdef GUI_V2
+    // Focus, layout and task changes mark the title dirty. A new theme
+    // invalidates both the title and the console's converted glyphs.
+    U32 *saved = NULL;
+    if (p->kind == PANE_TEXT && p->words && columns == p->columns) {
+        saved = p->words + columns * p->rows;
+        if (!p->title_dirty && p->inks == pane_inks) {
+            ScreenCells(p->x / GUI_CELL_W, p->y / GUI_CELL_H, saved, columns);
+            return;
+        }
+    }
+#endif
 
     strcpy(text, " ");
     strcat(text, p->title);
@@ -269,6 +290,11 @@ static U0 PaneTitle(class Pane *p, class Theme *t)
             p->icon_pages = GUI_RASTER_PAGES;
         }
     }
+#ifdef GUI_V2
+    if (saved) {
+        __builtin_movew(saved, chrome_row, columns);
+    }
+#endif
     ScreenCells(p->x / GUI_CELL_W, p->y / GUI_CELL_H, chrome_row, columns);
     p->title_dirty = false;
 }

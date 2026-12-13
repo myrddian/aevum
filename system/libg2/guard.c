@@ -10,35 +10,35 @@
  * while its screen is lent, so every device write of the library is made with interrupts off
  * after a test that the session still holds the device. No borrow can land inside the span. */
 
-/* Whether the screen is the session's: the kernel's GraphicsOwned (kernel ABI v9), which the
- * open requires, so plan ruling N6's interim test of ONCE, RASTER and MODE is gone. */
-static bool owned_now(void)
-{
-    return g2_state.graphics_owned() == 1;
-}
-
 uint32_t g2_epoch_now(void)
 {
     return g2_state.graphics_epoch();
 }
 
-/* A call's task cannot change during the call, so g2_submit tests it once (`task_known`). */
-Cons32DeviceStatus g2_owned(void)
+/* Call the v9 exports directly on the hot path. A call's task cannot change
+ * during the call, so g2_submit tests it once (task_known). */
+static Cons32DeviceStatus check_owner(bool epoch)
 {
     if (!g2_state.open || (!g2_state.task_known && g2_state.owner != TaskId())) {
         return CONS32_DEVICE_INVALID;
     }
-    return owned_now() ? CONS32_DEVICE_OK : CONS32_DEVICE_CONFLICT;
+    if (g2_state.graphics_owned() != 1) {
+        return CONS32_DEVICE_CONFLICT;
+    }
+    if (epoch && g2_state.graphics_epoch() != g2_state.epoch) {
+        return CONS32_DEVICE_LOST;
+    }
+    return CONS32_DEVICE_OK;
+}
+
+Cons32DeviceStatus g2_owned(void)
+{
+    return check_owner(false);
 }
 
 Cons32DeviceStatus g2_access(void)
 {
-    Cons32DeviceStatus status = g2_owned();
-
-    if (status == CONS32_DEVICE_OK && g2_epoch_now() != g2_state.epoch) {
-        status = CONS32_DEVICE_LOST;
-    }
-    return status;
+    return check_owner(true);
 }
 
 uint32_t g2_guard_begin(Cons32DeviceStatus *status)
@@ -48,7 +48,7 @@ uint32_t g2_guard_begin(Cons32DeviceStatus *status)
     }
     uint32_t enabled = gfx_irq_save();
 
-    *status = g2_access();
+    *status = check_owner(true);
     if (g2_state.probe != NULL) {
         *status = g2_state.probe(*status);
     }
@@ -60,7 +60,7 @@ uint32_t g2_guard_owned(Cons32DeviceStatus *status)
 {
     uint32_t enabled = gfx_irq_save();
 
-    *status = g2_owned();
+    *status = check_owner(false);
     return enabled;
 }
 

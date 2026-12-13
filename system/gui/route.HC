@@ -44,6 +44,11 @@ static U0 FocusSet(class GuiState *g, I32 pane)
     if (pane < 0) {
         return;
     }
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        DeskRaise(g, pane);
+    }
+#endif
     g->panes[pane].focused = true;
     g->panes[pane].title_dirty = true;
     if (moved) {
@@ -144,6 +149,14 @@ static U0 RouteKey(class GuiState *g, U32 event)
     U32 key = event & 0xFFFFu;
     Bool pressed = (event & ROUTE_PRESSED) != 0;
 
+#ifdef GUI_V2
+    if (key == 66u) { // F9
+        if (pressed) {
+            DeskToggle(g);
+        }
+        return;
+    }
+#endif
     if (key == ROUTE_F10 || key == ROUTE_F11 || key == ROUTE_F12) {
         if (pressed && key == ROUTE_F10) {
             CmdlineFocus(g, true);
@@ -197,6 +210,11 @@ static I32 PaneAt(class GuiState *g, I32 x, I32 y)
 {
     class Pane *p;
     I32 i;
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        return DeskHit(g);
+    }
+#endif
 
     for (i = 0; i < GUI_PANES_MAX; i++) {
         p = &g->panes[i];
@@ -257,6 +275,11 @@ static U0 RouteToPixels(class GuiState *g, U32 event)
 static U0 RoutePointer(class GuiState *g, U32 event)
 {
     I32 vertical;
+#ifdef GUI_V2
+    if (ON_DESK(g) && DeskPointer(g, event)) {
+        return;
+    }
+#endif
 
     if (event >> 24 == ROUTE_MOTION) {
         g->pointer_x = event & 0x3FFu;
@@ -301,6 +324,10 @@ static U0 RouteEvent(class GuiState *g, U32 event)
         FullscreenEvent(g, event);
     } else if (g->lent) {
         return;
+#ifdef GUI_V2
+    } else if (ON_DESK(g) && InspectEvent(g, event)) {
+        return;
+#endif
     } else if (type == ROUTE_KEY) {
         RouteKey(g, event);
     } else if (type == ROUTE_CHAR && g->cmdline_focus) {
@@ -321,6 +348,11 @@ static U0 RouteFrame(class GuiState *g)
             FlushPointer(p);
         }
     }
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        DeskDrag(g);
+    }
+#endif
     if (g->drag >= 0 && g->drag_at >= 0) {
         PaneResize(g, g->drag, g->drag_at);
     }

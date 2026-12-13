@@ -106,11 +106,13 @@ typedef struct {
 
 Cons32DeviceStatus core_glyphs(CoreContext ctx, const CoreGlyphs *config);
 Cons32DeviceStatus core_glyph_rows(CoreContext ctx, uint32_t x, uint32_t y, const uint32_t *cells,
-                                  uint32_t stride, uint32_t count, uint32_t rows);
+                                   uint32_t stride, uint32_t count, uint32_t rows);
+/* Repeat a packed glyph, using edge at the first and last columns of every row. */
+Cons32DeviceStatus core_glyph_fill(CoreContext ctx, CoreRect bounds, uint32_t cell, uint32_t edge);
 Cons32DeviceStatus core_glyph_move(CoreContext ctx, uint32_t dx, uint32_t dy, uint32_t sx,
-                                  uint32_t sy, uint32_t w, uint32_t h);
+                                   uint32_t sy, uint32_t w, uint32_t h);
 Cons32DeviceStatus core_glyph_load(CoreContext ctx, uint32_t first, const uint8_t *bits,
-                                  uint32_t bytes);
+                                   uint32_t bytes);
 
 Cons32DeviceStatus core_alloc(CoreContext ctx, uint32_t space, uint32_t bytes, uint32_t flags,
                               CoreResource *out);

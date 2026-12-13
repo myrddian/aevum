@@ -149,11 +149,15 @@ They return INVALID in `CORE_640`. For text drawn into a surface use
 - `core_glyph_move(ctx, dx, dy, sx, sy, w, h)` copies a rectangle in
   the glyph map. Vertical overlap scrolls safely in either direction.
   On the same row, source and destination must coincide or be disjoint.
+- `core_glyph_fill(ctx, bounds, cell, edge)` fills a `CoreRect` measured
+  in glyph cells. The first and last columns receive the packed word
+  `edge`, including the single-column case. Interior columns receive
+  `cell`. Pass the same word twice for a uniform fill.
 - `core_glyph_load(ctx, first, bits, bytes)` uploads bytes into the 32 KiB
   glyph RAM. The offset is first times the current glyph size in bytes,
   initially 16. The start and the whole transfer must fit.
 
-Both map rectangles must fit the 128 × 96 cell map, with origins inside
+All map rectangles must fit the 128 × 96 cell map, with origins inside
 it. Empty rectangles transfer nothing. A handover may interrupt a transfer
 after a prefix. Refresh the map and custom glyph data after restoring the
 context. See the [driver transfer rules](libg2-driver-v1.md#glyph-transfers).

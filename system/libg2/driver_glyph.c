@@ -13,8 +13,19 @@
  * narrow rectangles separately to bound row setup with interrupts masked. */
 static uint32_t batch_rows(uint32_t width)
 {
-    uint32_t rows = CONS32_GFX2_UPLOAD_CHUNK / sizeof(uint32_t) / width;
-    return rows < 8u ? rows : 8u;
+    /* Divide the fixed budget at compile time. Variable division is a
+     * microcode loop on CONS-32, even when we only need two rows. */
+    const uint32_t cells = CONS32_GFX2_UPLOAD_CHUNK / sizeof(uint32_t);
+    if (width > cells / 4u) {
+        return width > cells / 3u ? 2u : 3u;
+    }
+    if (width <= cells / 8u) {
+        return 8u;
+    }
+    if (width > cells / 6u) {
+        return width > cells / 5u ? 4u : 5u;
+    }
+    return width > cells / 7u ? 6u : 7u;
 }
 
 /* The source and destination may overlap vertically. Move whole rows in
@@ -91,6 +102,38 @@ Cons32DeviceStatus g2_driver_glyph_rows(uint32_t x, uint32_t y, const uint32_t *
         return status;
     }
     return write_rows(dst, cells, stride, count, rows);
+}
+
+/* A repeated row with optional end caps. Keep the two end cells inside
+ * the same guard as the interior, including the single-column case. */
+Cons32DeviceStatus g2_driver_glyph_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                                        uint32_t cell, uint32_t edge)
+{
+    volatile uint32_t *dst = CONS32_GLYPH_MAP + y * CONS32_GLYPH_COLUMNS + x;
+    uint32_t batch = batch_rows(w);
+    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    while (h) {
+        uint32_t n = h < batch ? h : batch;
+        uint32_t enabled = g2_guard_begin(&status);
+        while (!status && n--) {
+            dst[0] = edge;
+            if (w > 2 && __builtin_fillw(dst + 1, cell, w - 2)) {
+                status = CONS32_DEVICE_REFUSED;
+                break;
+            }
+            if (w > 1) {
+                dst[w - 1] = edge;
+            }
+            if (--h) {
+                dst += CONS32_GLYPH_COLUMNS;
+            }
+        }
+        g2_guard_end(enabled);
+        if (status) {
+            break;
+        }
+    }
+    return status;
 }
 
 Cons32DeviceStatus g2_driver_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy,

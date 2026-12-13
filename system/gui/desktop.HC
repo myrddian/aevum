@@ -1,0 +1,225 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+// Desktop input and glyph-plane chrome. The task strip uses slot order
+// so buttons stay put even when a click changes the stacking order.
+#define DESK_TASK_WIDTH 19
+
+static U8 *DeskName(class Pane *p)
+{
+    if (!strcmp(p->title, OBJECT_LISP)) {
+        return "Lisp Listener";
+    }
+    U8 *name = strrchr(p->title, '/');
+    return name && name[1] ? name + 1 : p->title;
+}
+
+static U0 DeskTitle(class Pane *p, class Theme *t)
+{
+    U32 ink = p->focused ? t->icon_back : t->title_text;
+    U32 paper = p->focused ? t->icon : t->title;
+    I32 cols = p->w / GUI_CELL_W;
+    I32 at = cols - 12;
+    U8 label[GUI_PATH_MAX + 20];
+
+    // Workstation uses the same white for icons and inactive titles.
+    if (p->focused && SameColour(t, paper, t->title)) {
+        ink = t->title;
+        paper = t->title_text;
+    }
+    RowClear(ink, paper);
+    strcpy(label, DeskName(p));
+    if (p->done) {
+        strcat(label, p->code < 0 ? "  done -" : "  done ");
+        AppendDecimal(label, p->code < 0 ? -p->code : p->code);
+    }
+    RowText(2, label, ink, paper, t->upper);
+    RowText(at, p->zoomed ? "   [_][=]" : "[#][_][+]", ink, paper, false);
+    RowText(cols - 3, "[X]", t->bar_text, t->bar, false);
+    ScreenCells(p->x / 8, p->y / 16, chrome_row, cols);
+    p->title_dirty = false;
+}
+
+static I32 TaskSlot(class GuiState *g, I32 button)
+{
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        if (g->panes[i].used && g->panes[i].frame == g->frame && button-- == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static U0 DeskTasks(class GuiState *g)
+{
+    class Theme *t = &g->theme;
+    RowClear(t->bar_text, t->bar);
+    RowText(1, "  MAIN   ", t->icon, t->icon_back, false);
+    for (I32 i = 0; i < stack_size; i++) {
+        I32 slot = TaskSlot(g, i);
+        if (slot >= 0) {
+            class Pane *p = &g->panes[slot];
+            I32 x = 12 + i * DESK_TASK_WIDTH;
+            U8 label[16];
+            strncpy(label, DeskName(p), 14);
+            label[14] = 0;
+            U32 bg = p->focused ? t->icon : t->icon_back;
+            U32 fg = p->focused ? t->icon_back : t->icon;
+            RowText(x, "                  ", fg, bg, false);
+            RowText(x, p->hidden ? " -" : " >", fg, bg, false);
+            RowText(x + 3, label, fg, bg, t->upper);
+        }
+    }
+    RowPut(GUI_DOC_ROW);
+}
+
+static U0 DeskLabels(class GuiState *g)
+{
+    class Theme *t = &g->theme;
+    for (I32 i = 0; i < ObjectVisible(); i++) {
+        class DeskObject *o = &objects[object_start + i];
+        if (IconFind(t, o->icon) < 0) {
+            U32 initial = ScreenCell(o->label[0], t->title_text, t->title, 0);
+            ScreenCells(7, 4 + i * 5, &initial, 1);
+        }
+        if (o->error || !strcmp(o->kind, "shadow")) {
+            U32 badge = ScreenCell(o->error ? '!' : '>', t->bar_text, t->bar, 0);
+            ScreenCells(9, 5 + i * 5, &badge, 1);
+        }
+        RowClear(t->icon, t->icon_back);
+        I32 x = strlen(o->label) >= 11 ? 0 : 5 - strlen(o->label) / 2;
+        RowText(x, o->label, t->icon, t->icon_back, t->upper);
+        ScreenCells(2, 6 + i * 5, chrome_row, 11);
+    }
+    RowClear(t->icon, t->icon_back);
+    if (object_problem) {
+        RowText(1, object_problem, t->icon, t->icon_back, false);
+    } else if (object_count > OBJECT_PAGE) {
+        U8 page[20];
+        strcpy(page, " [Next]  ");
+        AppendDecimal(page, 1 + object_start / OBJECT_PAGE);
+        strcat(page, "/");
+        AppendDecimal(page, (object_count + OBJECT_PAGE - 1) / OBJECT_PAGE);
+        RowText(0, page, t->icon, t->icon_back, false);
+    } else {
+        RowText(1, "RMB  Inspect", t->icon, t->icon_back, false);
+    }
+    ScreenCells(1, 43, chrome_row, object_problem ? 24 : 14);
+}
+
+static U0 DeskSelect(class GuiState *g, I32 slot)
+{
+    if (g->focus != slot || g->panes[slot].hidden) {
+        FocusSet(g, slot);
+    } else {
+        g->panes[slot].hidden = true;
+        FocusSet(g, DeskTop(g));
+        DeskDirty(g);
+    }
+}
+
+// All window actions live on the title strip, keeping the entire client
+// surface available for painting, including its bottom right pixel.
+static U0 DeskPress(class GuiState *g, I32 slot)
+{
+    I32 x = g->pointer_x;
+    I32 y = g->pointer_y;
+    CmdlineFocus(g, false);
+    if (y / 16 == GUI_DOC_ROW) {
+        if (x >= 8 && x < 80) {
+            FrameSwitch(g, "MAIN");
+        } else if (x >= 96 && (x - 96) % (8 * DESK_TASK_WIDTH) < 144) {
+            slot = TaskSlot(g, (x - 96) / (8 * DESK_TASK_WIDTH));
+            if (slot >= 0) {
+                DeskSelect(g, slot);
+            }
+        }
+        return;
+    }
+    if (slot < 0) {
+        I32 hit = ObjectHit(g);
+        if (hit >= 0) {
+            ObjectOpen(g, hit);
+        } else if (x >= 8 && x < 120 && y / 16 == 43 && object_count > OBJECT_PAGE) {
+            object_start += OBJECT_PAGE;
+            if (object_start >= object_count) {
+                object_start = 0;
+            }
+            DeskDirty(g);
+        }
+        return;
+    }
+    class Pane *p = &g->panes[slot];
+    I32 right = p->x + p->w - x;
+    if (right <= DESK_BUTTON) {
+        PaneClose(g, slot);
+        return;
+    }
+    FocusSet(g, slot);
+    if (right <= 2 * DESK_BUTTON) {
+        DeskZoom(g, slot);
+    } else if (right <= 3 * DESK_BUTTON) {
+        DeskSelect(g, slot);
+    } else if (!p->zoomed) {
+        held_window = slot;
+        sizing = right <= 4 * DESK_BUTTON;
+        offset_x = x - (sizing ? p->w : p->x);
+        offset_y = y - (sizing ? p->h : p->y);
+    }
+}
+
+// Consume both ends of a chrome click. A release after a close or move
+// must never start interacting with the newly exposed application.
+static Bool DeskPointer(class GuiState *g, U32 event)
+{
+    if (event >> 24 == ROUTE_MOTION) {
+        if (!swallow && !capture_port) {
+            return false;
+        }
+        g->pointer_x = event & 1023;
+        g->pointer_y = (event >> 10) & 1023;
+        if (capture_port && !swallow) {
+            I32 hit = DeskHit(g);
+            if (hit >= 0 && g->panes[hit].events == capture_port) {
+                RouteToPixels(g, event);
+            }
+        }
+        return true;
+    }
+    if ((event & 255) != ROUTE_LEFT) {
+        if (!swallow && !capture_port && (event & 255) == 3 && (event & ROUTE_PRESSED) && DeskHit(g) < 0) {
+            inspected = ObjectHit(g);
+            if (inspected >= 0) {
+                CmdlineFocus(g, false);
+                DeskDirty(g);
+                return true;
+            }
+        }
+        return swallow;
+    }
+    if (!(event & ROUTE_PRESSED)) {
+        if (swallow) {
+            DeskDrag(g);
+            DeskCancel();
+            return true;
+        }
+        return false;
+    }
+    I32 row = g->pointer_y / 16;
+    if (row == GUI_BAR_ROW || row == GUI_CMDLINE_ROW) {
+        return false;
+    }
+    I32 slot = DeskHit(g);
+    if (slot >= 0 && g->pointer_y >= g->panes[slot].y + GUI_CELL_H) {
+        return false;
+    }
+    swallow = true;
+    DeskPress(g, slot);
+    return true;
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

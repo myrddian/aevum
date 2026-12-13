@@ -87,6 +87,12 @@ static U0 DocDraw(class Theme *t, class GuiState *g)
     U8 text[CHROME_TEXT_MAX + 1];
     Bool program = g->doc_item >> DOC_SHIFT == DOC_PROGRAM;
 
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        DeskTasks(g);
+        return;
+    }
+#endif
     strcpy(text, "L: ");
     DocLeft(g, text);
     strcat(text, program ? "  M: to program  R: to program" : "  M: -  R: -");
