@@ -42,6 +42,16 @@ set_output_delay -clock xsds_ck -min -1.55 $outputs
 set_output_delay -clock xsds_ck -max 7.25 [get_ports SDRAM_nCS]
 set_output_delay -clock xsds_ck -min -1.55 [get_ports SDRAM_nCS]
 if {$buffered} {
+    # The CPU samples on phase 4. Only odd memory ticks can update these
+    # reply registers. TimeQuest rounds four 7.8125 ns ticks to 31.248 ns
+    # and places the falling CPU edge at 31.250 ns. Bound this transfer
+    # by one 128 MHz period, rounded down. Keep the default hold check.
+    set reply_src [get_registers {*|machine|ram|accepted *|machine|ram|accepted~* *|machine|ram|reply[*]*}]
+    set reply_dst [get_registers {*|machine|ram|ack *|machine|ram|ack~* *|machine|ram|response[*]*}]
+    if {[get_collection_size $reply_src] < 33 || [get_collection_size $reply_dst] < 33} {
+        error "missing compact RAM acknowledgement or response register"
+    }
+    set_max_delay 7.812 -from $reply_src -to $reply_dst
     # CL2 tAC <= 6 ns plus round trip. The pin FF is enabled only on
     # even ticks, capturing each beat one full SDRAM period after launch.
     set_input_delay -clock xsds_ck -max 7.50 $dq

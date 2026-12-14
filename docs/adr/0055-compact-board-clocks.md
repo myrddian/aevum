@@ -37,3 +37,23 @@ checks these alignments, including recovery after a video reset.
 TimeQuest derives the four PLL clocks and keeps them related. The
 compact pin audit requires a 62.5 ns CPU clock. The forwarded SDRAM
 clock, pin constraints and CPU-visible memory handshake are unchanged.
+
+## SDRAM reply timing
+
+Run 43a reports memory clock edges 7.812 ns apart and a falling CPU
+edge at 31.250 ns. TimeQuest pairs a launch at 31.248 ns with that
+capture, allowing 0.002 ns. The memory controller cannot launch a
+response on phase four. Both read completion and store acceptance
+require an odd phase. Phase three is the latest preceding launch and
+phase five is the earliest subsequent launch. Both are one memory
+period from capture. Cold reset holds the CPU acknowledgement clear
+during initialization.
+
+Constrain only accepted and reply to ack and response with a maximum
+delay of 7.812 ns. This rounds the 7.8125 ns period down. Retain
+the default hold check. Timing still includes register, routing,
+clock skew and uncertainty. PCM reads from the same reply register
+remain ordinary 128 MHz paths. The buffered regression checks that
+the source pair holds through every even tick and that the falling
+CPU clock lands on phase four. Changing either enable or PLL phase
+requires reviewing this constraint.
