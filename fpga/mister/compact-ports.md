@@ -5,7 +5,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact board port contract
 
-The table covers the production hierarchy rooted at `cons32_machine`.
+The table covers the hierarchy rooted at `cons32_machine` and the wrapper's
+[board synchronizers](../../docs/adr/0056-mister-wrapper.md).
 Each row counts all bits in one direction, including clocks, resets and
 packed fields. Bidirectional pins appear once. Repeated instances with
 identical ports share a row. The counts describe module boundaries and
@@ -19,6 +20,8 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_alu` | output | 35 | `flags[3]`, `value[32]` |
 | `cons32_audio_endpoint` | input | 83 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `data[32]`, `offset[12]`, `request[1]`, `reset[1]`, `write[1]` |
 | `cons32_audio_endpoint` | output | 120 | `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `error[1]`, `irq[1]`, `left[16]`, `rdata[32]`, `ready[1]`, `refusal[3]`, `right[16]` |
+| `cons32_board_sync` | input | 5 | `clk_50[1]`, `cpu_clk[1]`, `disk_active[1]`, `reset_request[1]`, `user_active[1]` |
+| `cons32_board_sync` | output | 3 | `board_reset[1]`, `disk_led[1]`, `user_led[1]` |
 | `cons32_boot_video` | input | 50 | `cpu_clk[1]`, `data[32]`, `lanes[4]`, `video_clk[1]`, `word_index[11]`, `write_text[1]` |
 | `cons32_boot_video` | output | 27 | `de[1]`, `hs[1]`, `rgb[24]`, `vs[1]` |
 | `cons32_bus` | input | 219 | `address[32]`, `allow_prefetch[1]`, `bus_error[1]`, `bus_refused[1]`, `cancel_prefetch[1]`, `clk[1]`, `fault_control[1]`, `halt_bus[1]`, `host_hold[1]`, `m_data[32]`, `mem[3]`, `prefetch_addr[32]`, `ready[1]`, `refusal_reason[8]`, `reset[1]`, `rpop[1]`, `rpush[1]`, `rsp[32]`, `stack_addr[32]`, `stack_data[32]`, `start_fill[1]`, `start_own[1]`, `start_spill[1]`, `want_prefetch[1]` |

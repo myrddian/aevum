@@ -18,7 +18,7 @@ def width(types, key):
     raise ValueError(f"Unsupported port type {node.tag} {key}")
 
 
-def extract(netlist):
+def extract(netlist, top):
     types = {entry.attrib["id"]: entry for entry in netlist.find("typetable")}
     contracts = defaultdict(set)
     for module in netlist.findall("module"):
@@ -28,8 +28,8 @@ def extract(netlist):
             bits = width(types, port.attrib["dtype_id"])
             ports.append((port.attrib["dir"], name, bits))
         contracts[module.attrib["origName"]].add(tuple(sorted(ports)))
-    if "cons32_machine" not in contracts:
-        raise ValueError("Expected integrated machine")
+    if top not in contracts:
+        raise ValueError(f"Expected {top}")
     return contracts
 
 
@@ -41,7 +41,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact board port contract
 
-The table covers the production hierarchy rooted at `cons32_machine`.
+The table covers the hierarchy rooted at `cons32_machine` and the wrapper's
+[board synchronizers](../../docs/adr/0056-mister-wrapper.md).
 Each row counts all bits in one direction, including clocks, resets and
 packed fields. Bidirectional pins appear once. Repeated instances with
 identical ports share a row. The counts describe module boundaries and
@@ -62,4 +63,7 @@ compares these names, directions and widths with the elaborated design.
 
 
 if __name__ == "__main__":
-    report(extract(ElementTree.parse(sys.argv[1]).find("netlist")))
+    machine = extract(ElementTree.parse(sys.argv[1]).find("netlist"), "cons32_machine")
+    sync = extract(ElementTree.parse(sys.argv[2]).find("netlist"), "cons32_board_sync")
+    machine.update(sync)
+    report(machine)

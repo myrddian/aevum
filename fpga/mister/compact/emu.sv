@@ -21,8 +21,7 @@ module emu (
 	always_ff @(posedge cpu_clk or negedge locked)
 		if (!locked) cold_pipe <= '1;
 		else cold_pipe <= {cold_pipe[1:0], 1'b0};
-	logic [1:0] warm_pipe = '1;
-	always_ff @(posedge cpu_clk) warm_pipe <= {warm_pipe[0], RESET};
+	wire board_reset;
 	wire [10:0] key;
 	wire [24:0] mouse;
 	wire key_valid, mouse_valid, sd_rd, sd_wr, ack, mount, ro, buffer_wr;
@@ -41,7 +40,7 @@ module emu (
 	wire [15:0] buffer_data;
 	wire [63:0] image_bytes;
 	assign block_count[0] = 0;
-	wire input_reset = !initialized || !loaded || warm_pipe[1] || status[0] || buttons[1];
+	wire input_reset = !initialized || !loaded || board_reset || status[0] || buttons[1];
 	cons32_keyboard keyboard (.clk(cpu_clk), .reset(input_reset), .key, .valid(key_valid), .word(key_word));
 	cons32_mouse pointer (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid),
 		.packet(mouse), .valid(mouse_valid), .word(mouse_word));
@@ -74,7 +73,7 @@ module emu (
 	assign {FB_EN,FB_FORMAT,FB_WIDTH,FB_HEIGHT,FB_BASE,FB_STRIDE,FB_FORCE_BLANK}=scaler_fwd;
 	cons32_machine machine (.gfx_clk,.video_clk,.hs(VGA_HS),.vs(VGA_VS),.de(VGA_DE),
 		.rgb({VGA_R,VGA_G,VGA_B}),.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev,.clk_mem(mem_clk), .cold(cold_pipe[2]),
-		.warm(warm_pipe[1] || status[0] || buttons[1]), .download(downloading && index == 1),
+		.warm(board_reset || status[0] || buttons[1]), .download(downloading && index == 1),
 		.native_dl(downloading && index == 2), .rom_dl(downloading && index == 3), .file_wait,
 		.input_push(key_valid || mouse_valid || pad_valid),
 		.event_word(key_valid ? key_word : mouse_valid ? mouse_word : pad_word),
@@ -89,9 +88,11 @@ module emu (
 	assign VIDEO_ARY = 3;
 	assign {VGA_SL,VGA_F1,VGA_SCALER,VGA_DISABLE} = '0;
 	assign {HDMI_FREEZE,HDMI_BLACKOUT,HDMI_BOB_DEINT} = '0;
-	assign LED_USER = initialized && loaded && phase == 3;
-	assign {BUTTONS,LED_POWER} = '0;
-	assign LED_DISK = sd_rd || sd_wr || ack;
+	cons32_board_sync board_sync (
+		.cpu_clk, .clk_50(CLK_50M), .reset_request(RESET), .board_reset,
+		.user_active(initialized && loaded && phase == 3), .disk_active(sd_rd || sd_wr || ack),
+		.user_led(LED_USER), .disk_led(LED_DISK[0]));
+	assign {BUTTONS,LED_POWER,LED_DISK[1]} = '0;
 	assign AUDIO_S = 1'b1;
 	assign AUDIO_MIX = 2'b00;
 
