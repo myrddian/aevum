@@ -29,6 +29,16 @@ module buffered #(parameter bit CACHE = 1);
 	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(19)) chip0 (.*);
 	sdram_chip #(.HALF_RATE(1), .CHIP(1), .RAM_BITS(19)) chip1 (.*);
 
+	// The reply setup budget assumes writes on odd phases only. Sample
+	// after each memory edge so a simultaneous CPU capture cannot hide a change.
+	logic [32:0] previous_reply;
+	always @(negedge clk_mem) begin
+		if (!power_reset && ram.phase[0])
+			assert({ram.accepted,ram.reply} === previous_reply);
+		previous_reply = {ram.accepted,ram.reply};
+	end
+	always @(negedge cpu_clk) if (!power_reset) assert(ram.phase == 4);
+
 	int stores, reads, writes, pauses[2][10], refresh_busy;
 	bit last_chip;
 	realtime previous_pin_edge;

@@ -50,6 +50,8 @@ and a stalled DMA write while checking independent PCM progress.
 See the [41e board results](compact-isolation.md) for fitted resources,
 the comparison with 40b and 41b, and the remaining timing failures.
 
+See the [43a CP fixes and clock results](compact-clocks.md) for the
+latest routed isolation check and SDRAM reply timing analysis.
 See the [42a and 42b fit and CP interface review](compact-dispatch.md)
 for the endpoint counts and outstanding protocol and timing failures.
 The [graphics pipeline](../../docs/adr/0054-compact-graphics-dispatch.md)
