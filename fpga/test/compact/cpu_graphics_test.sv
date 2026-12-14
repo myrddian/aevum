@@ -118,7 +118,7 @@ module cpu_graphics_test;
 		test_hold = 1;
 		repeat (400) begin
 			@(negedge cpu_clk);
-			assert(machine.advance && machine.video.timebase_rev.stall_video);
+			assert(machine.advance && !machine.video_ack);
 		end
 		assert(sample_writes==4 && last_tick>0);
 		assert(machine.soc.cpu.a_regs[2]=='h20002000);

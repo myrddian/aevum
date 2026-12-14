@@ -24,6 +24,11 @@ set regs(config) [get_registers {*|machine|soc|port|*sequencer|list_base*
     *|machine|soc|port|*sequencer|list_count* *|machine|soc|port|*sequencer|desc_base*
     *|machine|soc|port|*sequencer|desc_count*}]
 set regs(ddr) [get_registers {sysmem|fpga_interfaces|f2sdram*}]
+set regs(mmio) [get_registers {*|machine|request.*}]
+foreach name {cp drain pp blitter copper palette} {
+    set regs($name) [get_registers [list "*|machine|video|graphics|u_${name}|*"]]
+}
+set regs(walker) [get_registers {*|machine|video|graphics|u_cp|cp|executor|*}]
 foreach device [array names regs] {
     set count [get_collection_size $regs($device)]
     if {!$count} {error "missing isolation endpoint $device"}
@@ -45,6 +50,11 @@ set forbidden(boot_video) $devices
 # Only the registered grant may drive the CPU bus. Replies can supply
 # list data, but cannot reach the CPU-only list configuration registers.
 set forbidden(lists) {video audio devices ram boot_video native_file rom_file host chip_select ddr}
+# An MMIO beat terminates at the controller register. Upload flow control
+# must not drive the walker. The issue adapter separates it from consumers.
+set forbidden(mmio) {cp drain pp blitter copper palette ddr}
+set forbidden(drain) {walker}
+set forbidden(walker) {pp blitter}
 foreach sender {video audio devices interrupts boot_video} {
     lappend forbidden($sender) config
 }
@@ -55,8 +65,10 @@ foreach_in_collection op [get_available_operating_conditions] {
     set_operating_conditions $op
     update_timing_netlist
     set corner [get_operating_conditions_info -display_name $op]
-    foreach src [concat $devices host video_reset lists] {
-        foreach dst [concat $devices host chip_select config ddr] {
+    foreach src [concat $devices host video_reset lists mmio drain walker] {
+        set targets [concat $devices host chip_select config ddr]
+        if {$src in {mmio drain walker}} {set targets $forbidden($src)}
+        foreach dst $targets {
             if {$src eq $dst || ($src eq "video_reset" && $dst eq "video")} {continue}
             set blocked [expr {[info exists forbidden($src)] && $dst in $forbidden($src)}]
             foreach check {setup hold} {

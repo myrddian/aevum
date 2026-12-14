@@ -59,10 +59,16 @@ try {
     & $Quartus -t (Join-Path $PSScriptRoot check-board-pins.tcl) $Build
     if ($LASTEXITCODE) {throw "MiSTer board pin check failed"}
     $sta = Join-Path (Split-Path -Parent (Get-Command $Quartus).Source) "quartus_sta.exe"
+    $failures = @()
     if ($CompactV2) {
+        & $sta -t (Join-Path $PSScriptRoot report-violations.tcl) $Build
+        if ($LASTEXITCODE) {throw "Timing endpoint report failed"}
+        & python -B (Join-Path $PSScriptRoot violations.py) $Build
+        if ($LASTEXITCODE) {throw "Timing endpoint grouping failed"}
         & $sta -t (Join-Path $PSScriptRoot report-isolation.tcl) $Build
-        if ($LASTEXITCODE) {throw "Device isolation check failed. Inspect output_files/isolation.tsv."}
+        if ($LASTEXITCODE) {$failures += "Device isolation check failed. Inspect output_files/isolation.tsv."}
     }
     & $sta -t (Join-Path $PSScriptRoot report-sdram.tcl) $Build
-    if ($LASTEXITCODE) {throw "SDRAM timing check failed. Inspect output_files/sdram-pins.tsv and the TimeQuest messages."}
+    if ($LASTEXITCODE) {$failures += "SDRAM timing check failed. Inspect output_files/sdram-pins.tsv and the TimeQuest messages."}
+    if ($failures.Count) {throw ($failures -join [Environment]::NewLine)}
 } finally {Pop-Location}

@@ -16,19 +16,11 @@ package v2_review_pkg;
 		logic [31:0] rdata;
 	} guest_rev_t;
 	typedef struct packed {
-		logic [2:0] deny_reason;
-		logic stage_take;
-	} authority_fwd_t;
-	typedef struct packed {
-		logic stage_glyph;
-		logic graphics_release;
-	} authority_rev_t;
-	typedef struct packed {
 		logic guest_due;
 		logic vblank;
 	} timebase_fwd_t;
 	typedef struct packed {
-		logic stall_video;
+		logic irq6;
 		logic gfx_ready;
 		logic irq9;
 		logic irq10;
@@ -101,10 +93,6 @@ package v2_review_pkg;
 		logic issue_hold;
 	} dispatch_fwd_t;
 	typedef struct packed {
-		logic validating;
-		logic pending;
-		logic editable;
-		logic started;
 		logic running;
 		logic complete;
 		logic failed;

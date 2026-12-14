@@ -32,12 +32,7 @@ module cons32_video_port (
 	guest_rev_t guest_rev,reply;
 	timebase_fwd_t timebase_fwd;
 	timebase_rev_t timebase_rev;
-	authority_rev_t authority_rev;
-	authority_fwd_t authority_fwd;
 	assign guest_fwd={command,address,lanes,wdata};
-	// The compact CPU has no graphics stage sequencer. Protect its alias.
-	assign authority_fwd.deny_reason=(address>=32'hf005e800 && address<32'hf005ed20) ? 3'd6 : 3'd0;
-	assign authority_fwd.stage_take=0;
 	assign timebase_fwd={due,blank};
 	logic refresh_irq,start_irq,publish_irq,init_q;
 	always_ff @(posedge clk) begin
@@ -48,16 +43,16 @@ module cons32_video_port (
 			refresh_irq<=0; start_irq<=0; publish_irq<=0;
 		end else if(due) begin
 			reply<=guest_rev;
-			refresh_irq<=blank && !timebase_rev.stall_video;
+			refresh_irq<=timebase_rev.irq6;
 			start_irq<=timebase_rev.irq9;
 			publish_irq<=timebase_rev.irq10;
-			if(!timebase_rev.stall_video)
+			if(!blank || timebase_rev.irq6)
 				refresh<=blank ? refresh-20'd799997 : refresh+20'd3;
 		end
 	end
 	assign initialized=init_q && !reset;
 	assign selected=guest_rev.selected;
-	// The controller only acknowledges a transfer on an unstalled tick.
+	// Only the selected transfer can withhold its acknowledgement.
 	assign ready=reply.ready;
 	assign reason=reply.error ? reply.reason : 3'd0;
 	assign fault=reply.error && (reply.reason==0 || command==3 || |address[1:0] || lanes==0);
@@ -66,6 +61,6 @@ module cons32_video_port (
 	assign irq6=refresh_irq;
 	assign irq9=start_irq;
 	assign irq10=publish_irq;
-	v2_review graphics(.clk,.reset,.guest_fwd,.guest_rev,.authority_fwd,.authority_rev,
+	v2_review graphics(.clk,.reset,.guest_fwd,.guest_rev,
 		.timebase_fwd,.timebase_rev,.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev);
 endmodule
