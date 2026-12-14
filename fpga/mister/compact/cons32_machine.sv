@@ -152,7 +152,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	cons32_sdram #(.RAM_BITS(RAM_BITS), .SOUND_BITS(SOUND_BITS), .ROM_BITS(ROM_BITS), .BUS_AGE(1)) ram (
 		.external_age(!programming), .age(bus_waited >= 2 ? 2'd2 : bus_waited[1:0]),
 		.clk_mem, .power_reset(cold), .cpu_reset(reset && !programming), .rom_upload(rom_req),
-		.host_hold(download),
+		.host_hold(download || (!programming && gfx_hold)),
 		.command(programming ? (host_req ? 2'd2 : 2'd0) : gfx_sel || peripheral || io_sel ? 2'd0 : command),
 		.address(programming ? (rom_req ? 32'hfffe0000 | rom_addr : native_addr) : address),
 		.wdata(programming ? (rom_req ? rom_data : native_data) : wdata),

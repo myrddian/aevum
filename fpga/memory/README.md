@@ -11,6 +11,14 @@ AS4C32M16SB x16 chips, using the slower -7 timing grade. The SDRAM clock is
 [MiSTer hardware](https://github.com/MiSTer-devel/Hardware_MiSTer#sd-sdram-daughter-board)
 · [Alliance timing, table 16](https://www.alliancememory.com/wp-content/uploads/AllianceMemory_512M_SDRAM_Bdie_AS4C32M16SB-7TXN-6TIN-7BIN__Rev1.4_June2024NK.pdf#page=22)
 
+The [compact board](../mister/README.md#compact-v2) stages
+[`compact/cons32_sdram.sv`](compact/cons32_sdram.sv) in place of the original
+controller. It shares the chip mapping and decoder. Its [registered interface](../../docs/adr/0051-compact-sdram.md)
+has variable waits and uses an inverted DDR clock output. See
+[`memory.sh`](../test/compact/memory.sh) for the transaction comparison.
+The fixed wait schedule and standalone measurements below describe the
+original controller.
+
 ## Module wiring and timing
 
 Byte address bits 26–14 select the row, 13–12 select the bank, bit 11 selects the

@@ -15,7 +15,10 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 
 ## Compact V2
 
-[Run 38c placement and timing](compact-fit.md) covers the whole board.
+[Run 38c placement and timing](compact-fit.md) covers the whole board
+before [SDRAM buffering](../../docs/adr/0051-compact-sdram.md). See the
+[39a and 39b comparison](compact-sdram.md) for cache and wait measurements. The compact
+profile stages its own controller. The original profile keeps its fixed waits.
 
 Pass `-CompactV2 -FastFit` to the build command below to select the
 [compact board](../../spec/devices/mister-compact-v2.md). This profile uses
@@ -29,6 +32,7 @@ on Linux from the repository root.
 ```sh
 make build/cons32-microasm build/font8x16.bin build/kernel.c32n build/native-stack-v6.c32u \
     build/shell.img build/system.img build/compact-probe
+sh fpga/test/compact/memory.sh
 sh fpga/test/compact/bus.sh
 sh fpga/test/compact/test.sh
 sh fpga/test/compact/test.sh --boot
@@ -44,7 +48,10 @@ load `Bands.uco`. Expect eight horizontal bands from white to black.
 Use the shell for bring-up. The desktop needs software text and cursor
 support for this profile.
 
-The bus test checks the [port contract](compact-ports.md) and the CPU address
+The memory test compares completed transactions with the C oracle, counts
+wait edges and checks both chips, prefetch redirection, PCM traffic,
+warm reset and ROM upload. It requires a full NOP cycle of chip selection
+before a command. The bus test checks the [port contract](compact-ports.md) and the CPU address
 lines. It drives the CPU through all six DMA instructions, stereo audio,
 a paused sample transfer, graphics submission and interrupts. The boot
 tests exercise image downloads and disk sectors separately from the
