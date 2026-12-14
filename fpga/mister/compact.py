@@ -6,6 +6,8 @@ from pathlib import Path
 import shutil
 import sys
 
+from board_scaler import pipeline_scaler
+
 fpga = Path(__file__).resolve().parents[1]
 shared = {
     "processor": "bus context processor stack_ram word_valid",
@@ -18,6 +20,8 @@ shared = {
 
 
 def stage(build):
+    if (build / "CONS32.qsf").is_file():
+        pipeline_scaler(build / "sys/ascal.vhd")
     font = (fpga.parent / "build/font8x16.bin").read_bytes()
     if len(font) != 4096:
         raise ValueError("Expected 256 characters with 16 rows each")

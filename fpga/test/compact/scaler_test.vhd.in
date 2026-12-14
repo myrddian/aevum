@@ -1,0 +1,83 @@
+-- SPDX-FileCopyrightText: 2026 Enzo Reyes
+-- SPDX-License-Identifier: GPL-3.0-or-later
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity comparison is end;
+architecture sim of comparison is
+    -- declarations
+    type result_t is record
+        rgb : type_pix;
+        enables : unsigned(3 downto 0);
+        address : natural;
+        lum : unsigned(7 downto 0);
+        coeff : natural;
+    end record;
+    signal baseline_out, candidate_out : result_t;
+    signal clk, i_clk, reset_na, i_reset_meta, i_reset_na : std_logic := '0';
+    signal o_h_lum_pix, o_v_lum_pix, o_h_bil_pix, o_h_bic_pix : type_pix;
+    signal o_v_poly_use_adaptive, o_h_poly_use_adaptive : std_logic;
+    signal o_h_poly_t : type_poly_t;
+    signal o_hmode : unsigned(4 downto 0);
+    signal mask, hfrac3_v : unsigned(7 downto 0);
+    signal o_v_poly_addr : natural;
+    type addresses is array(13 to 14) of natural;
+    signal o_dcptv : addresses;
+    signal o_copyv : unsigned(0 to 14);
+    signal o_altx : unsigned(3 downto 0);
+begin
+    -- stages
+    process
+        variable seed : unsigned(31 downto 0) := x"bacfd145";
+        variable a,b : signed(18 downto 0);
+    begin
+        wait for 1 ns;
+        reset_na <= '1';
+        wait for 1 ns;
+        i_clk <= '1';
+        wait for 1 ns;
+        assert i_reset_na='0' severity failure;
+        i_clk <= '0';
+        wait for 1 ns;
+        i_clk <= '1';
+        wait for 1 ns;
+        assert i_reset_na='1' severity failure;
+        reset_na <= '0';
+        wait for 1 ns;
+        assert i_reset_na='0' severity failure;
+        for i in 0 to 2**19+65535 loop
+            seed := seed(30 downto 0) & (seed(31) xor seed(21) xor seed(1) xor seed(0));
+            o_h_lum_pix <= (seed(7 downto 0),seed(15 downto 8),seed(23 downto 16));
+            o_v_lum_pix <= (seed(31 downto 24),not seed(7 downto 0),seed(15 downto 8));
+            o_h_bil_pix <= o_h_lum_pix;
+            o_h_bic_pix <= o_v_lum_pix;
+            o_h_poly_use_adaptive <= seed(0);
+            o_v_poly_use_adaptive <= seed(1);
+            hfrac3_v <= seed(15 downto 8);
+            o_v_poly_addr <= to_integer(seed(23 downto 16));
+            a := signed(seed(18 downto 0));
+            b := signed(to_unsigned((i-4) mod 524288,19)) - a;
+            o_h_poly_t <= (a & x"87", b & x"f1", b & x"ff", -a & x"11", a & x"08", a & x"0a");
+            o_dcptv(14) <= i mod 2048;
+            o_altx <= seed(7 downto 4);
+            o_copyv(14) <= seed(3);
+            if i<=524292 then
+                o_hmode <= "00100";
+                mask <= x"ff";
+            else
+                o_hmode <= seed(8 downto 4);
+                mask <= seed(23 downto 16);
+            end if;
+            wait for 1 ns;
+            clk <= '1';
+            wait for 1 ns;
+            clk <= '0';
+            if i>4 then
+                assert baseline_out=candidate_out report "Mismatch at " & integer'image(i) severity failure;
+            end if;
+        end loop;
+        report "PASS scaler pixels, luminance, address, write enables, coefficient address and reset";
+        wait;
+    end process;
+end;

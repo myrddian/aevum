@@ -16,7 +16,13 @@ and a 128 MHz internal controller. Each paired read is buffered before
 acknowledgement.
 
 Machine reset comes from memory and loader startup, programming or a host
-reset. Graphics initialization holds CPU and list execution until the
+reset. The host reset input is pulse-stretched in the board wrapper.
+A 40 ns assertion between CPU edges must still cause a warm reset.
+Two CPU registers sample the stretched request before it can affect the
+machine. The disk and user LEDs report independent status levels through
+two 50 MHz stages and cannot affect machine state.
+
+Graphics initialization holds CPU and list execution until the
 first ready indication has passed through two guest clock registers.
 Only machine reset rearms this interlock. A subsequent loss of graphics
 readiness cannot reset a peripheral or restart the guest. Graphics

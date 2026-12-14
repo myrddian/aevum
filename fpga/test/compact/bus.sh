@@ -16,9 +16,13 @@ mv gfx/v2_review_pkg.sv .
 verilator --xml-only --xml-output machine.xml --top-module cons32_machine -Wno-fatal -Wno-WIDTH \
     -Igfx v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv core/memory/*.sv \
     core/mister/cons32_machine.sv core/mister/cons32_download.sv
-python3 -B "$tests/ports.py" machine.xml >ports.md
+verilator --xml-only --xml-output sync.xml --top-module cons32_board_sync core/mister/cons32_board_sync.sv
+python3 -B "$tests/ports.py" machine.xml sync.xml >ports.md
 python3 -B "$tests/isolation.py" machine.xml
 diff -u "$root/fpga/mister/compact-ports.md" ports.md
+verilator --binary --timing --assert --top-module board_sync_test -j 2 -Wno-TIMESCALEMOD \
+    --Mdir "$work/board" core/mister/cons32_board_sync.sv "$tests/board_sync_test.sv"
+"$work/board/Vboard_sync_test"
 verilator --binary --timing --assert --top-module dispatch_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/dispatch" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/vr_control.sv "$tests/dispatch_test.sv"
 "$work/dispatch/Vdispatch_test"

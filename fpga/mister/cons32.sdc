@@ -42,6 +42,21 @@ set_output_delay -clock xsds_ck -min -1.55 $outputs
 set_output_delay -clock xsds_ck -max 7.25 [get_ports SDRAM_nCS]
 set_output_delay -clock xsds_ck -min -1.55 [get_ports SDRAM_nCS]
 if {$buffered} {
+    # Raw host reset drives only the asynchronous preset/clear of these
+    # pulse catchers. Keep their data paths and every consumer timed.
+    set host_reset [get_registers {reset_req}]
+    set catchers [get_registers {emu|board_sync|warm_catch[*] ascal|i_reset_meta ascal|i_reset_na}]
+    set ddr_first [get_registers {sysmem|ram1_reset_0}]
+    set led_src [get_registers {emu|board_sync|led_source[*]}]
+    set led_first [get_registers {emu|board_sync|led_meta[*]}]
+    if {[get_collection_size $host_reset] != 1 || [get_collection_size $catchers] != 4 ||
+        [get_collection_size $ddr_first] != 1 || [get_collection_size $led_src] != 2 ||
+        [get_collection_size $led_first] != 2} {error "missing board synchronizer registers"}
+    set_false_path -from $host_reset -to $catchers
+    # Only the first sampling edge may miss a change of these levels.
+    # Bound delivery below one destination period and retain hold checks.
+    set_max_delay 12.0 -from $host_reset -to $ddr_first
+    set_max_delay 12.0 -from $led_src -to $led_first
     # The CPU samples on phase 4. Only odd memory ticks can update these
     # reply registers. TimeQuest rounds four 7.8125 ns ticks to 31.248 ns
     # and places the falling CPU edge at 31.250 ns. Bound this transfer

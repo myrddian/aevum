@@ -26,11 +26,33 @@ The [input buffer](../../docs/adr/0052-sdram-capture.md) uses a 64 MHz
 SDRAM pin clock while retaining the 128 MHz controller. The compact
 profile stages its own controller. The original profile keeps its fixed waits.
 
-Pass `-CompactV2 -FastFit` to the build command below to select the
+Pass `-CompactV2` to the build command below to select the
 [compact board](../../spec/devices/mister-compact-v2.md). This profile uses
 Python 3 on PATH and the font from `make build/font8x16.bin`. It enables the
 MiSTer framebuffer, two basic DMA lists and the 12-channel PCM engine.
-Omit `-ClockWait`. The default build and its command options are described below.
+Omit `-ClockWait`. Standard fitting is the default. Adding `-FastFit`
+disables fitting netlist optimizations. The default profile and its
+command options are described below.
+
+See the [44a standard fit and expansion estimates](compact-expansion.md)
+for the routed board budget, timing checks and hardware test limitations.
+
+### Compact board boundaries
+
+The compact build [adapts the staged scaler](board_scaler.py) after
+checking its normalized SHA-256 against the pinned template. It keeps
+all filter modes, the same pixel timing and the upstream notices.
+The source checkout stays unchanged. The [board synchronizers](compact/cons32_board_sync.sv)
+capture short host reset requests and return LED levels at 50 MHz.
+See the [board timing decision](../../docs/adr/0056-mister-wrapper.md).
+
+For a cycle comparison with GHDL on PATH, give the test the original
+file from the pinned template. It builds a temporary scaler and uses
+the actual VHDL for the changed arithmetic and reset stages.
+
+```sh
+python3 -B fpga/test/compact/scaler_test.py /path/to/Template_MiSTer/sys/ascal.vhd
+```
 
 The [bus regression](../test/compact/bus.sh) checks the sources of
 machine inputs, grant registers, DMA configuration and graphics request
@@ -51,7 +73,7 @@ See the [41e board results](compact-isolation.md) for fitted resources,
 the comparison with 40b and 41b, and the remaining timing failures.
 
 See the [43a CP fixes and clock results](compact-clocks.md) for the
-latest routed isolation check and SDRAM reply timing analysis.
+routed isolation check and SDRAM reply timing analysis.
 See the [42a and 42b fit and CP interface review](compact-dispatch.md)
 for the endpoint counts and outstanding protocol and timing failures.
 The [graphics pipeline](../../docs/adr/0054-compact-graphics-dispatch.md)

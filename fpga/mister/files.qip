@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 if {[file isdirectory gfx]} {
     set_global_assignment -name SEARCH_PATH gfx
+    set_global_assignment -name SYSTEMVERILOG_FILE core/mister/cons32_board_sync.sv
     foreach f [concat {gfx/v2_review_pkg.sv gfx/v2_config_pkg.sv} [lsort [glob gfx/*.sv]]] {
         if {![info exists cons32_seen($f)]} {
             set_global_assignment -name SYSTEMVERILOG_FILE $f
