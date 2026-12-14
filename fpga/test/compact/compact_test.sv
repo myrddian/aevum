@@ -5,16 +5,24 @@
 module compact_test;
 	import v2_review_pkg::*;
 	bit gfx_clk;
-	always #7.8125 gfx_clk = !gfx_clk;
+	initial begin
+		#3.90625 gfx_clk = 1;
+		forever #7.8125 gfx_clk = !gfx_clk;
+	end
 	ddram_fwd_t ddram_fwd;
 	ddram_rev_t ddram_rev;
 	scaler_fwd_t scaler_fwd;
 	scaler_rev_t scaler_rev;
 	bit clk_mem, cold = 1, warm, download, wr;
 	always #3.90625 clk_mem = !clk_mem;
+	bit cpu_clk;
+	initial begin
+		#3.90625 cpu_clk = 1;
+		forever #31.25 cpu_clk = !cpu_clk;
+	end
 	logic [26:0] file_address;
 	logic [15:0] file_data;
-	wire clk, cpu_clk, initialized, loaded, cs_n, ras_n, cas_n, we_n;
+	wire clk, initialized, loaded, cs_n, ras_n, cas_n, we_n;
 	bit native_dl, rom_dl;
 	wire file_wait;
 	bit input_push, mount, readonly_image, ack, buffer_wr;

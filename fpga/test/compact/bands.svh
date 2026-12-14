@@ -27,7 +27,8 @@
 		fd=$fopen("bars.uco","rb");
 		if(!fd || $fread(bytes,fd)!=34824) $fatal(1,"missing bars");
 		$fclose(fd);
-		repeat(4) @(negedge clk_mem);
+		repeat(3) @(posedge cpu_clk);
+		@(negedge clk_mem);
 		cold=0;
 		wait(initialized);
 		@(negedge cpu_clk);

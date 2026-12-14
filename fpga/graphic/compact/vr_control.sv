@@ -127,7 +127,7 @@ module vr_control (
 	logic issued;
 	wire sel=target!=NONE && beat.command!=0;
 	wire terminal=sel && issued && wait_edges==0;
-	wire frozen=cs==1 || cs==2;
+	wire frozen=cs==1 || cs==2 || dispatch_rev.failed;
 	wire legal_lane=lanes==15 || lanes==3 || lanes==12 || lanes==1 || lanes==2 || lanes==4 || lanes==8;
 	// Keep retired windows decoded so a request cannot spill into system RAM.
 	wire [2:0] preliminary=(a>=32'hf005e800 && a<32'hf005ed20) ? 3'd6 :
@@ -371,7 +371,9 @@ module vr_control (
 	function automatic logic hits(input [23:0] base,input [21:0] count);
 		hits=(protection_fwd.word_index-base[23:2])<count;
 	endfunction
-	wire on_screen=hits(next_r,22'd196608);
+	// On the blank edge, hold checked writes until the new base is
+	// registered. view_pending then protects it through scanout handoff.
+	wire on_screen=hits(shown_r,22'd196608);
 	assign protection_rev.allow=!protection_fwd.check || !(|protection_fwd.be) ||
-		(!(picture_fwd.busy || blank || view_pending) || !on_screen);
+		(!blank && (!(picture_fwd.busy || view_pending) || !on_screen));
 endmodule

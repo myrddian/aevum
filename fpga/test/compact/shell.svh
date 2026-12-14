@@ -191,7 +191,8 @@
 		n=$fread(kernel,fd);
 		$fclose(fd);
 		assert(n>8 && n<524288 && n%2==0);
-		repeat(4) @(negedge clk_mem);
+		repeat(3) @(posedge cpu_clk);
+		@(negedge clk_mem);
 		cold=0;
 		wait(initialized);
 		@(negedge cpu_clk);

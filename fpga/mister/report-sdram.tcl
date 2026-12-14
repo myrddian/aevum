@@ -12,7 +12,19 @@ set file [open output_files/sdram-pins.tsv w]
 puts $file "corner\tdirection\tcheck\tpin\tslack_ns\tfrom\tto"
 set missing 0
 array set worst {}
-foreach clock {cons32_cpu xsds_ck} {
+set required {xsds_ck}
+if {[file exists gfx/v2_review.sv]} {
+    set guest {}
+    foreach_in_collection clk [get_clocks {*|mem_pll|*|divclk}] {
+        if {abs([get_clock_info -period $clk] - 62.5) < 0.01} {
+            lappend guest [get_clock_info -name $clk]
+        }
+    }
+    if {[llength $guest] != 1} {error "expected one 16 MHz CPU PLL output"}
+} else {
+    lappend required cons32_cpu
+}
+foreach clock $required {
     if {[get_collection_size [get_clocks $clock]] != 1} {error "missing generated clock $clock"}
 }
 set dq [get_ports {SDRAM_DQ[*]}]

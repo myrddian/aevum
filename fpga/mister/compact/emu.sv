@@ -11,13 +11,14 @@ module emu (
 	wire [26:0] file_address;
 	wire downloading, wr, file_wait;
 
-	altera_pll #(.reference_clock_frequency("50.0 MHz"), .number_of_clocks(3),
+	altera_pll #(.reference_clock_frequency("50.0 MHz"), .number_of_clocks(4),
 		.operation_mode("direct"), .output_clock_frequency0("128.0 MHz"),
-		.output_clock_frequency1("25.6 MHz"), .output_clock_frequency2("64.0 MHz")) mem_pll (
-		.refclk(CLK_50M), .rst(1'b0), .outclk({gfx_clk,video_clk,mem_clk}), .locked(locked), .fbclk(1'b0));
-	// The memory divider also needs a cold reset before the first guest clock exists.
+		.output_clock_frequency1("25.6 MHz"), .output_clock_frequency2("64.0 MHz"),
+		.output_clock_frequency3("16.0 MHz")) mem_pll (
+		.refclk(CLK_50M), .rst(1'b0), .outclk({cpu_clk,gfx_clk,video_clk,mem_clk}), .locked(locked), .fbclk(1'b0));
+	// Release on a shared rising edge. All four outputs come from the same PLL.
 	logic [2:0] cold_pipe = '1;
-	always_ff @(posedge mem_clk or negedge locked)
+	always_ff @(posedge cpu_clk or negedge locked)
 		if (!locked) cold_pipe <= '1;
 		else cold_pipe <= {cold_pipe[1:0], 1'b0};
 	logic [1:0] warm_pipe = '1;

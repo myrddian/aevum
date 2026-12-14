@@ -7,7 +7,7 @@ module buffered #(parameter bit CACHE = 1);
 	bit [1:0] age, command;
 	bit [3:0] lanes;
 	bit [31:0] address, wdata;
-	wire cpu_clk, initialized, ready, error;
+	wire initialized, ready, error;
 	wire [31:0] rdata, aux_q;
 	bit aux_valid, aux_write;
 	bit [15:0] aux_word;
@@ -18,6 +18,11 @@ module buffered #(parameter bit CACHE = 1);
 	wire [1:0] ba;
 	tri [15:0] dq;
 	always #3.90625 clk_mem = !clk_mem;
+	bit cpu_clk;
+	initial begin
+		#3.90625 cpu_clk = 1;
+		forever #31.25 cpu_clk = !cpu_clk;
+	end
 	cons32_sdram #(.RAM_BITS(15), .SOUND_BITS(18), .ROM_BITS(17), .BUS_AGE(1), .CACHE(CACHE)) ram (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n), .SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n),
 		.SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
@@ -179,7 +184,8 @@ module buffered #(parameter bit CACHE = 1);
 	endtask
 
 	initial begin
-		repeat(4) @(negedge clk_mem);
+		repeat(3) @(posedge cpu_clk);
+		@(negedge clk_mem);
 		power_reset = 0;
 		wait(initialized);
 		@(negedge cpu_clk);

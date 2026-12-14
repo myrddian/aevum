@@ -13,7 +13,8 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	input logic [31:0] aux_data,
 	output wire aux_accept, aux_reply,
 	output wire [31:0] aux_q,
-	output logic cpu_clk, initialized, ready, error,
+	input wire cpu_clk,
+	output logic initialized, ready, error,
 	output logic [31:0] rdata,
 	output wire SDRAM_CLK, SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE,
 	output logic SDRAM_nCS,
@@ -42,14 +43,9 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	end
 
 	always_ff @(posedge clk_mem) begin
-		if (power_reset) begin
-			phase <= 1;
-			cpu_clk <= 0;
-		end else begin
-			phase <= phase + 1'b1;
-			if (phase == 0) cpu_clk <= 1;
-			if (phase == 4) cpu_clk <= 0;
-		end
+		// The PLL supplies both clocks. Cold reset falls after phase zero.
+		if (power_reset) phase <= 1;
+		else phase <= phase + 1'b1;
 	end
 
 	// One ordered slot. A write is irrevocable on the accepting CPU edge.

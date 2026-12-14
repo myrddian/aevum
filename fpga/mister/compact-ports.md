@@ -53,8 +53,8 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_io_ram` | output | 32 | `q[32]` |
 | `cons32_irq` | input | 28 | `clk[1]`, `data[11]`, `events[11]`, `regno[2]`, `request[1]`, `reset[1]`, `write[1]` |
 | `cons32_irq` | output | 13 | `irq[1]`, `readback[11]`, `refused[1]` |
-| `cons32_machine` | input | 245 | `ack[1]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk_mem[1]`, `cold[1]`, `ddram_rev[66]`, `download[1]`, `event_word[32]`, `file_address[27]`, `file_data[16]`, `gfx_clk[1]`, `image_bytes[64]`, `input_push[1]`, `mount[1]`, `native_dl[1]`, `readonly_image[1]`, `rom_dl[1]`, `scaler_rev[2]`, `video_clk[1]`, `warm[1]`, `wr[1]` |
-| `cons32_machine` | output | 325 | `SDRAM_A[13]`, `SDRAM_BA[2]`, `SDRAM_CLK[1]`, `SDRAM_nCAS[1]`, `SDRAM_nCS[1]`, `SDRAM_nRAS[1]`, `SDRAM_nWE[1]`, `audio_left[16]`, `audio_right[16]`, `buffer_q[16]`, `cpu_clk[1]`, `ddram_fwd[112]`, `de[1]`, `file_wait[1]`, `hs[1]`, `initialized[1]`, `loaded[1]`, `phase[3]`, `rgb[24]`, `scaler_fwd[77]`, `sd_lba[32]`, `sd_rd[1]`, `sd_wr[1]`, `vs[1]` |
+| `cons32_machine` | input | 246 | `ack[1]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk_mem[1]`, `cold[1]`, `cpu_clk[1]`, `ddram_rev[66]`, `download[1]`, `event_word[32]`, `file_address[27]`, `file_data[16]`, `gfx_clk[1]`, `image_bytes[64]`, `input_push[1]`, `mount[1]`, `native_dl[1]`, `readonly_image[1]`, `rom_dl[1]`, `scaler_rev[2]`, `video_clk[1]`, `warm[1]`, `wr[1]` |
+| `cons32_machine` | output | 324 | `SDRAM_A[13]`, `SDRAM_BA[2]`, `SDRAM_CLK[1]`, `SDRAM_nCAS[1]`, `SDRAM_nCS[1]`, `SDRAM_nRAS[1]`, `SDRAM_nWE[1]`, `audio_left[16]`, `audio_right[16]`, `buffer_q[16]`, `ddram_fwd[112]`, `de[1]`, `file_wait[1]`, `hs[1]`, `initialized[1]`, `loaded[1]`, `phase[3]`, `rgb[24]`, `scaler_fwd[77]`, `sd_lba[32]`, `sd_rd[1]`, `sd_wr[1]`, `vs[1]` |
 | `cons32_machine` | inout | 16 | `SDRAM_DQ[16]` |
 | `cons32_native_loader` | input | 49 | `clk[1]`, `cold[1]`, `download[1]`, `file_address[27]`, `file_data[16]`, `initialized[1]`, `ready[1]`, `wr[1]` |
 | `cons32_native_loader` | output | 71 | `address[32]`, `data[32]`, `hold_cpu[1]`, `lanes[4]`, `request[1]`, `stall[1]` |
@@ -62,8 +62,8 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_pp` | output | 145 | `idle[1]`, `out_data[32]`, `out_fault[1]`, `out_mask[4]`, `out_valid[1]`, `req_kind[2]`, `req_mask[4]`, `req_offset[96]`, `req_slot[3]`, `req_valid[1]` |
 | `cons32_ram_bus` | input | 78 | `address[32]`, `age[2]`, `command[2]`, `cpu_clk[1]`, `external_age[1]`, `hold[1]`, `initialized[1]`, `lanes[4]`, `memory_data[32]`, `reset[1]`, `rom_upload[1]` |
 | `cons32_ram_bus` | output | 36 | `error[1]`, `finish_write[1]`, `rdata[32]`, `ready[1]`, `start_read[1]` |
-| `cons32_sdram` | input | 128 | `address[32]`, `age[2]`, `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `clk_mem[1]`, `command[2]`, `cpu_reset[1]`, `external_age[1]`, `host_hold[1]`, `lanes[4]`, `power_reset[1]`, `rom_upload[1]`, `wdata[32]` |
-| `cons32_sdram` | output | 90 | `SDRAM_A[13]`, `SDRAM_BA[2]`, `SDRAM_CLK[1]`, `SDRAM_nCAS[1]`, `SDRAM_nCS[1]`, `SDRAM_nRAS[1]`, `SDRAM_nWE[1]`, `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `cpu_clk[1]`, `error[1]`, `initialized[1]`, `rdata[32]`, `ready[1]` |
+| `cons32_sdram` | input | 129 | `address[32]`, `age[2]`, `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `clk_mem[1]`, `command[2]`, `cpu_clk[1]`, `cpu_reset[1]`, `external_age[1]`, `host_hold[1]`, `lanes[4]`, `power_reset[1]`, `rom_upload[1]`, `wdata[32]` |
+| `cons32_sdram` | output | 89 | `SDRAM_A[13]`, `SDRAM_BA[2]`, `SDRAM_CLK[1]`, `SDRAM_nCAS[1]`, `SDRAM_nCS[1]`, `SDRAM_nRAS[1]`, `SDRAM_nWE[1]`, `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `error[1]`, `initialized[1]`, `rdata[32]`, `ready[1]` |
 | `cons32_sdram` | inout | 16 | `SDRAM_DQ[16]` |
 | `cons32_sector_buffer` | input | 74 | `clk[1]`, `clk_mem[1]`, `cpu_addr[7]`, `cpu_data[32]`, `cpu_write[1]`, `host_addr[8]`, `host_data[16]`, `host_sending[1]`, `host_write[1]`, `lanes[4]`, `publish[1]`, `reset[1]` |
 | `cons32_sector_buffer` | output | 48 | `cpu_q[32]`, `host_q[16]` |

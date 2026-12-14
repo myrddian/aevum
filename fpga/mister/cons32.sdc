@@ -8,10 +8,13 @@ foreach_in_collection clk [get_clocks {*|mem_pll|*|divclk}] {
     }
 }
 if {[get_collection_size $pll_out] != 1} {error "could not identify the fitted 128 MHz PLL output"}
-set guest_q [get_pins -compatibility_mode {*|ram|cpu_clk*|q}]
-create_generated_clock -name cons32_cpu -source $pll_out -divide_by 8 $guest_q
 set buffered [file exists gfx/v2_review.sv]
-set core_clocks {*|mem_pll|*|divclk cons32_cpu xsds_ck}
+set core_clocks {*|mem_pll|*|divclk xsds_ck}
+if {!$buffered} {
+    set guest_q [get_pins -compatibility_mode {*|ram|cpu_clk*|q}]
+    create_generated_clock -name cons32_cpu -source $pll_out -divide_by 8 $guest_q
+    lappend core_clocks cons32_cpu
+}
 if {$buffered} {
     # Trace both the divider's clock-to-Q and its route to the external pin.
     set pin_q [get_pins -compatibility_mode {*|ram|pin_clock*|q}]
