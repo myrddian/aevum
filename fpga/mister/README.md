@@ -31,6 +31,7 @@ make build/cons32-microasm build/font8x16.bin build/kernel.c32n build/native-sta
     build/shell.img build/system.img build/compact-probe
 sh fpga/test/compact/bus.sh
 sh fpga/test/compact/test.sh
+sh fpga/test/compact/test.sh --boot
 build/cons32-microasm fpga/test/compact/bands.uasm >build/Bands.uco
 ```
 
@@ -51,8 +52,14 @@ CPU boot test. The latter preloads RAM, shortens cold clears and models
 DDR and scaler blanking. It runs `ver` and a guest probe from a temporary
 copy of the shell disk. The probe opens both raster libraries and checks
 the twelfth PCM channel, staged instrument changes and both DMA banks.
-Check placement and TimeQuest separately before
-testing the card on a physical board.
+
+The separate `--boot` test keeps the production memory clear lengths,
+mounts the unmodified shell disk and transfers the native image through
+the loader's 16-bit interface with backpressure. It waits for the loader
+to clear the rest of memory, loads the microcode and checks that the
+shell responds to `ver`. The SDRAM chips, scaler, DDR service, disk and
+input are simulated. This test does not measure physical setup or hold
+times. Check placement and TimeQuest before testing a card.
 
 ## Building and exercising the image
 
