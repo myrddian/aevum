@@ -25,12 +25,13 @@ module dispatch_test;
 	validation_fwd_t validation_fwd;
 	upload_fwd_t upload_fwd;
 	upload_rev_t upload_rev;
+	protection_fwd_t protection_fwd;
 	protection_rev_t protection_rev;
 	vr_control control (
 		.*, .editing_rev_initialized(1'b1), .editing_rev_ready(1'b1), .editing_rev_data('0),
 		.copper_bus_rev_initialized(1'b1), .copper_bus_rev_locked(1'b0), .copper_bus_rev_data('0),
 		.compose_bus_rev_initialized(1'b1), .compose_bus_rev_data('0), .palette_bus_rev('1),
-		.scrub_fwd('1), .startup_fwd('1), .protection_fwd('0)
+		.scrub_fwd('1), .startup_fwd('1)
 	);
 
 	int pushes, disables, cancels, commits, blanks, starts;
@@ -140,10 +141,62 @@ module dispatch_test;
 		$display("PASS upload lock through visibility, CP retirement and isolated error");
 	endtask
 
+	task automatic protection_test;
+		// Flip from byte zero to 1 MiB on a same-blank completion.
+		write_reg('hf005c304,2);
+		write_reg('hf005c30c,1);
+		validation_fwd={2'd1,32'd0};
+		@(negedge clk);
+		validation_fwd={2'd1,32'h100000};
+		@(negedge clk);
+		validation_fwd={2'd1,32'h11};
+		@(negedge clk);
+		validation_fwd={2'd3,32'd0};
+		@(negedge clk);
+		validation_fwd='0;
+		slot(0);
+		assert(dispatch_fwd.permit);
+		dispatch_rev.running=1;
+		dispatch_rev.complete=1;
+		repeat(3) @(negedge clk);
+		timebase_fwd=2'b11;
+		protection_fwd={1'b1,22'd0,4'hf,1'b0};
+		#1;
+		assert(timebase_rev.irq10 && !protection_rev.allow);
+		protection_fwd.be=0;
+		#1;
+		assert(protection_rev.allow);
+		protection_fwd={1'b1,22'h40000,4'h1,1'b1};
+		#1;
+		assert(!protection_rev.allow);
+		@(negedge clk);
+		timebase_fwd='0;
+		dispatch_rev='0;
+		#1;
+		assert(view_fwd.valid && view_fwd.data=='h100000 && !protection_rev.allow);
+		protection_fwd.word_index=0;
+		#1;
+		assert(protection_rev.allow);
+		picture_fwd.busy=1;
+		@(negedge clk);
+		protection_fwd.word_index='h6ffff;
+		#1;
+		assert(!view_fwd.valid && !protection_rev.allow);
+		protection_fwd.word_index='h70000;
+		#1;
+		assert(protection_rev.allow);
+		picture_fwd.busy=0;
+		protection_fwd.word_index='h40000;
+		#1;
+		assert(protection_rev.allow);
+		$display("PASS same-blank flip and registered VRAM write protection");
+	endtask
+
 	initial begin
 		guest_fwd='0;
 		timebase_fwd='0;
 		picture_fwd='0;
+		protection_fwd='0;
 		dispatch_rev='0;
 		validation_fwd='0;
 		upload_rev={1'b1,1'b1,1'b0};
@@ -153,6 +206,8 @@ module dispatch_test;
 		conflict_test();
 		begin_write('hf005e800,1);
 		slot(1,0,6);
+		guest_fwd='0;
+		protection_test();
 		$finish;
 	end
 endmodule

@@ -9,16 +9,24 @@ module cpu_graphics_test;
 	always #19.53125 video_clk=!video_clk;
 	wire hs,vs,de;
 	wire [23:0] rgb;
-	always #7.8125 gfx_clk = !gfx_clk;
+	initial begin
+		#3.90625 gfx_clk = 1;
+		forever #7.8125 gfx_clk = !gfx_clk;
+	end
 	ddram_fwd_t ddram_fwd;
 	ddram_rev_t ddram_rev;
 	scaler_fwd_t scaler_fwd;
 	scaler_rev_t scaler_rev;
 	bit clk_mem, cold = 1, warm, download, wr;
 	always #3.90625 clk_mem = !clk_mem;
+	bit cpu_clk;
+	initial begin
+		#3.90625 cpu_clk = 1;
+		forever #31.25 cpu_clk = !cpu_clk;
+	end
 	logic [26:0] file_address;
 	logic [15:0] file_data;
-	wire clk, cpu_clk, initialized, loaded, cs_n, ras_n, cas_n, we_n;
+	wire clk, initialized, loaded, cs_n, ras_n, cas_n, we_n;
 	bit native_dl, rom_dl;
 	wire file_wait;
 	bit input_push, mount, readonly_image, ack, buffer_wr;
@@ -85,6 +93,13 @@ module cpu_graphics_test;
 			assert(!machine.error && machine.reason==0);
 		end
 	end
+	// Both PLL edges coincide at memory phase zero. Consume the guest
+	// request on the first graphics edge following the falling CPU edge.
+	always @(posedge cpu_clk) if (!cold) assert(machine.ram.phase == 0);
+	always @(negedge cpu_clk) if (!cold) assert(machine.ram.phase == 4);
+	always @(posedge gfx_clk) if (!cold && !machine.video.reset)
+		assert(machine.video.due == (machine.ram.phase == 6));
+
 	bit saw_both, saw_pcm, saw_synth, saw_stall;
 	int moves, done0, done1, cpu_cycles, last_tick;
 	always @(posedge cpu_clk) if (machine.reset) begin
@@ -237,7 +252,8 @@ module cpu_graphics_test;
 		else fd=$fopen("single.uco","rb");
 		if(fd==0 || $fread(bytes,fd)!=34824) $fatal(1,"bad image");
 		$fclose(fd);
-		repeat(4) @(negedge clk_mem);
+		repeat(3) @(posedge cpu_clk);
+		@(negedge clk_mem);
 		cold=0;
 		wait(initialized);
 		@(negedge cpu_clk);

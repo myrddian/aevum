@@ -9,7 +9,9 @@ This opt-in FPGA profile specializes [graphics v14](mmio-v14.md), [sequencer v12
 
 ## Identification and memory
 
-The compact board uses a [64 MHz physical SDRAM interface](../../docs/adr/0052-sdram-capture.md)
+The [board PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the CPU,
+graphics, video and memory clocks. The compact board uses a
+[64 MHz physical SDRAM interface](../../docs/adr/0052-sdram-capture.md)
 and a 128 MHz internal controller. Each paired read is buffered before
 acknowledgement.
 
@@ -56,12 +58,34 @@ register interface and aborts the open upload. A failed list discards
 pending work without writing Copper. A simultaneous control write
 waits for the following tick.
 
+The CP's one-word issue register counts as pending work through the
+edge on which the selected engine accepts the word. This includes PP
+configuration at a fence or list end. The CP reports completion only
+after that acceptance and all outstanding operations have finished.
+
+An engine fault is terminal until machine reset. The CP holds FAILED
+on its existing three-bit dispatch reply and returns one error completion
+through the usual 34-bit event and retirement handshake. COMMIT_RESULT
+reports compact code 10 (ENGINE) and the walker's word index at detection.
+An overlapping PP or blitter request may belong to an earlier command.
+The controller records the list error once and blocks replay, including
+after GRAPHICS_RELEASE. COMMIT and working-bank writes return Busy
+(reason 4) without changing the banks or commit sequence. RELEASE still
+clears the list error and stops queued work. It cannot restart an aborted
+engine. Ordinary list errors remain recoverable without reset.
+
 Upload backpressure delays the addressed FIFO write. A busy scanout
 holds a due blank until it can be accepted. Other graphics activity
 continues in both cases. The architectural FIFO can reach level zero
 while the physical drain is still writing VRAM. UPLOAD_STATUS stays
 DRAINING and the page locks remain in force until the last accepted
 word is visible. Poll IDLE for completion.
+
+On the graphics edge that accepts a blank, the VRAM fabric defers
+checked blitter and upload writes for that edge while the controller
+captures the displayed base. From the next edge through scanout,
+protection covers only the registered display range. Reads and the
+publication edge are unchanged.
 
 The kernel refuses enabling graphics lending and granting a scene lease on this profile. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
 

@@ -88,7 +88,7 @@ def straight(names):
 
 def machine(module):
     board = Wiring(module)
-    cpu = "ram.cpu_clk"
+    cpu = "cpu_clk"
     programming = "native_file.hold_cpu rom_file.hold_cpu"
     reset = "ram.initialized soc.loaded warm download " + programming
     access = "soc.advance soc.command soc.address soc.lanes"
@@ -113,7 +113,7 @@ def machine(module):
         ready = "ram.ready rom_file.request" if loader == "native_file" else "ram.ready"
         board.port(loader, dict(clk=cpu, download=start, initialized="ram.initialized", ready=ready,
                                 cold="@loader_reset", **straight("wr file_address file_data")))
-    board.port("ram", dict(clk_mem="clk_mem", power_reset="cold", cpu_reset=reset, host_hold="download",
+    board.port("ram", dict(cpu_clk=cpu, clk_mem="clk_mem", power_reset="cold", cpu_reset=reset, host_hold="download",
                            rom_upload="rom_file.request", external_age=programming, age="soc.waited",
                            command=decode + " " + programming + " rom_file.request native_file.request",
                            address=programming + " rom_file.request rom_file.address native_file.address soc.address",

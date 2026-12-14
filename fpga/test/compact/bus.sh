@@ -25,6 +25,9 @@ verilator --binary --timing --assert --top-module dispatch_test -j 3 -Wno-fatal 
 verilator --binary --timing --assert --top-module pipeline_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/pipeline" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pipeline_test.sv"
 "$work/pipeline/Vpipeline_test"
+verilator --binary --timing --assert --top-module engine_fault_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/fault" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/engine_fault_test.sv"
+"$work/fault/Vengine_fault_test"
 python3 -B "$tests/audio_program.py" >audio.uasm
 "$images/cons32-microasm" audio.uasm >audio.uco
 python3 -B "$tests/audio_program.py" --alias >alias.uasm

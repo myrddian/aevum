@@ -60,7 +60,8 @@ module pipeline_test;
 			assert(issue_fwd==held && !dispatch_rev.complete);
 		end
 		count=0;
-		while(!dispatch_rev.complete) begin
+		while(count<27) begin
+			assert(!dispatch_rev.complete);
 			shade_fwd.ready=!shade_fwd.ready;
 			if (shade_fwd.ready && issue_fwd.valid) begin
 				assert(issue_fwd.op==0 && issue_fwd.payload[40:32]==count);
@@ -68,7 +69,21 @@ module pipeline_test;
 			end
 			@(negedge clk);
 		end
-		assert(count==28 && !issue_fwd.valid);
+		shade_fwd.ready=0;
+		wait(issue_fwd.valid);
+		@(negedge clk);
+		held=issue_fwd;
+		assert(held.op==0 && held.payload[40:32]==27);
+		repeat(60) begin
+			assert(issue_fwd==held && dispatch_rev.running && !dispatch_rev.complete);
+			@(negedge clk);
+		end
+		shade_fwd.ready=1;
+		@(negedge clk);
+		repeat(4) begin
+			assert(!issue_fwd.valid && dispatch_rev.complete && dispatch_rev.running);
+			@(negedge clk);
+		end
 		dispatch_fwd.retire_ready=1;
 		@(negedge clk);
 		assert(!dispatch_rev.running && !dispatch_rev.failed);

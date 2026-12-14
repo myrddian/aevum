@@ -24,9 +24,12 @@ module cons32_video_port (
 		if(power_reset) pipe<=3;
 		else pipe<={pipe[0],machine_reset};
 	wire reset=pipe[1];
+	// Transfer a falling-edge marker instead of sampling a PLL clock as data.
+	logic marker = 0;
 	logic cpu_sample;
+	always_ff @(negedge cpu_clk) marker <= !marker;
 	logic [19:0] refresh;
-	wire due=cpu_sample && !cpu_clk && !reset;
+	wire due=cpu_sample != marker && !reset;
 	wire blank=refresh>=20'd799997;
 	guest_fwd_t guest_fwd;
 	guest_rev_t guest_rev,reply;
@@ -36,7 +39,7 @@ module cons32_video_port (
 	assign timebase_fwd={due,blank};
 	logic refresh_irq,start_irq,publish_irq,init_q;
 	always_ff @(posedge clk) begin
-		cpu_sample<=cpu_clk;
+		cpu_sample<=marker;
 		init_q<=timebase_rev.gfx_ready && !reset;
 		if(reset || !timebase_rev.gfx_ready) begin
 			refresh<=0; reply<='0;

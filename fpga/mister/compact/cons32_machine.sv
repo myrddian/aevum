@@ -21,7 +21,8 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	output wire [31:0] sd_lba,
 	output wire sd_rd, sd_wr,
 	output wire [15:0] buffer_q,
-	output wire cpu_clk, initialized, loaded,
+	input wire cpu_clk,
+	output wire initialized, loaded,
 	output wire [2:0] phase,
 	output wire signed [15:0] audio_left, audio_right,
 	output wire SDRAM_CLK, SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE, SDRAM_nCS,
@@ -50,8 +51,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	wire host_req = native_req || rom_req;
 	assign file_wait = native_stall || rom_stall;
 	wire reset = !initialized || !loaded || warm || download || programming;
-	// The memory divider starts first. Release the loaders on their own
-	// clock so memory-clock reset removal does not fan out into CPU state.
+	// Keep loader reset release local to the guest clock.
 	logic [1:0] loader_reset = '1;
 	always_ff @(posedge cpu_clk or posedge cold)
 		if (cold) loader_reset <= '1;

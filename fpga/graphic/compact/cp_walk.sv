@@ -30,6 +30,7 @@ module cp_walk (
 	input logic blit_ready, blit_done, blit_error
 );
 	`include "cp_decode.svh"
+	localparam logic [3:0] ENGINE = 10;
 	typedef enum logic [5:0] {IDLE, INIT, REQ, TAKE, NEXT_D, FRAME_CHECK, FRAME_PAIR,
 		SURF_START,SURF_WAIT, FETCH, HEAD, ARG1, ARG2, EXECUTE, SKIP_READ, SKIP_TEST,
 		ADVANCE, CONFIGURE, FINISH, FAULT, BARRIER, BAND_CHECK, BAND_PREP,
@@ -105,6 +106,9 @@ module cp_walk (
 	wire group_take = group_valid && group_ready;
 	wire row_take = row_valid && row_ready;
 	wire blit_take = blit_valid && blit_ready && beat == 5;
+	// cfg_ready is the adapter's issue credit. A held configuration
+	// word has no separate DONE reply and must drain before retirement.
+	wire drained = quiet && cfg_ready;
 
 	always_comb begin
 		address = {3'b0,index};
@@ -204,10 +208,10 @@ module cp_walk (
 
 	always_ff @(posedge clk) begin
 		done <= 0;
-		failed <= 0;
-		if (reset)
+		if (reset) begin
 			state <= IDLE;
-		else if (!CHECK && broken && state != ABORTED)
+			failed <= 0;
+		end else if (!CHECK && broken && state != ABORTED)
 			state <= FAULT;
 		else case (state)
 			IDLE: if (launch) begin
@@ -266,8 +270,8 @@ module cp_walk (
 				state <= FETCH;
 			end
 			CONFIGURE: if (cfg_ready && cfg_valid) state <= resume;
-			BARRIER: if (quiet) state <= ADVANCE;
-			FINISH: if (CHECK || quiet) begin
+			BARRIER: if (drained) state <= ADVANCE;
+			FINISH: if (CHECK || drained) begin
 				done <= 1;
 				state <= IDLE;
 			end
@@ -285,7 +289,10 @@ module cp_walk (
 			default: render_step();
 		endcase
 		if (!reset && state == FAULT && quiet) begin
+			// Retire the error once. A failed engine stays parked until reset.
 			state <= ABORTED;
+			reason <= ENGINE;
+			done <= 1;
 			failed <= 1;
 		end
 	end
