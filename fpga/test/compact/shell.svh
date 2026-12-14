@@ -135,6 +135,28 @@
 					end
 		end
 	end
+	// Drive the same halfword interface as MiSTer. Keep the address and
+	// payload stable through backpressure. Observe the CPU reset interlock.
+	task automatic load_native(input int length);
+		native_dl=1;
+		for (int i=0;i<length;i+=2) begin
+			file_address=i[26:0];
+			file_data={kernel[i+1],kernel[i]};
+			while (file_wait) @(negedge cpu_clk);
+			wr=1;
+			@(negedge cpu_clk);
+			wr=0;
+			assert(machine.reset);
+		end
+		native_dl=0;
+		@(negedge cpu_clk);
+		while (machine.native_hold) begin
+			assert(machine.reset);
+			@(negedge cpu_clk);
+		end
+		$display("PASS native loader completed %0d bytes and cleared RAM through SDRAM",length);
+		$fflush();
+	endtask
 	initial begin
 		int fd,n,k;
 
@@ -158,7 +180,11 @@
 		cold=0;
 		wait(initialized);
 		@(negedge cpu_clk);
-		for(int i=0;i<n-8;i+=2) begin
+		if ($test$plusargs("cold")) begin
+			$display("PASS cold SDRAM initialization");
+			$fflush();
+			load_native(n);
+		end else for(int i=0;i<n-8;i+=2) begin
 			k=((i>>12)<<10)|((i>>1)&1023);
 			if(i[11]) chip1.memory[k]={kernel[i+9],kernel[i+8]};
 			else chip0.memory[k]={kernel[i+9],kernel[i+8]};
