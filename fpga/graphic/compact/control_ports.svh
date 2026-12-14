@@ -4,8 +4,6 @@
 	input wire reset,
 	input v2_review_pkg::guest_fwd_t guest_fwd,
 	output v2_review_pkg::guest_rev_t guest_rev,
-	input v2_review_pkg::authority_fwd_t authority_fwd,
-	output v2_review_pkg::authority_rev_t authority_rev,
 	input v2_review_pkg::timebase_fwd_t timebase_fwd,
 	output v2_review_pkg::timebase_rev_t timebase_rev,
 	output v2_review_pkg::host_fwd_t host_fwd,

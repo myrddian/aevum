@@ -48,6 +48,21 @@ The producer fills the physical descriptor and list window at `F0260000` and `F0
 
 Software checks lists and descriptor ranges before submission. An accepted commit may start and subsequently fail. A failed frame is not published. Its earlier VRAM writes may persist. Read FRAME_COMMIT at `F005C31C` with STATUS. A matching failure completes an outstanding publication wait with INVALID. Check published stamps first because an older frame may still be awaiting presentation. Do not use a fixed difference between STARTED and PUBLISHED as a count of queued work. A new launch or release clears the error indication. Rebuild any affected surfaces before reuse.
 
+The [graphics controller](../../docs/adr/0054-compact-graphics-dispatch.md)
+accepts a command once on READY. Dispatch reaches the CP one graphics
+clock later, before the next guest tick. An explicit GRAPHICS_RELEASE
+stops replay, discards pending work, disables Copper through its
+register interface and aborts the open upload. A failed list discards
+pending work without writing Copper. A simultaneous control write
+waits for the following tick.
+
+Upload backpressure delays the addressed FIFO write. A busy scanout
+holds a due blank until it can be accepted. Other graphics activity
+continues in both cases. The architectural FIFO can reach level zero
+while the physical drain is still writing VRAM. UPLOAD_STATUS stays
+DRAINING and the page locks remain in force until the last accepted
+word is visible. Poll IDLE for completion.
+
 The kernel refuses enabling graphics lending and granting a scene lease on this profile. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
 
 ## Display

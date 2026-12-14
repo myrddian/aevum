@@ -85,10 +85,24 @@ module vr_scratch (
 		assign map_merge[i*8+:8] = saved_be[i] ? saved_data[i*8+:8] : mq[i*8+:8];
 	end endgenerate
 
+	// Arbitration reserves the store until its reply. Present one stable
+	// vector to each bank selector, including on a simultaneous PP/copy pair.
+	logic read_input, read_map;
+	logic [3:0] input_mask, map_mask;
+	logic [63:0] input_addresses;
+	logic [51:0] map_addresses;
+	always_ff @(posedge clk) begin
+		read_input <= (p_issue && pr == 0) || (b_issue && br == 0 && be == 0);
+		read_map <= (p_issue && pr == 1) || (b_issue && br == 1);
+		input_mask <= b_issue && br == 0 ? 4'hf : mask;
+		map_mask <= b_issue && br == 1 ? 4'd3 : mask;
+		input_addresses <= ta;
+		map_addresses <= ma;
+	end
+
 	cons32_input_tram input_store (
 		.clk,.reset,.initialized(ti),
-		.rd_valid((p_issue && pr == 0) || (b_issue && br == 0 && be == 0)),
-		.rd_mask(b_issue && br == 0 ? 4'hf : mask),.rd_addr(ta),
+		.rd_valid(read_input),.rd_mask(input_mask),.rd_addr(input_addresses),
 		.rd_ready(tr),.rd_done(td),.rd_data(tq),
 		.wr_row(wi[13:1]),.wr_mask(!tw ? 8'd0 : wi[0] ? {be,4'd0} : {4'd0,be}),
 		.wr_data({2{data}})
@@ -96,8 +110,7 @@ module vr_scratch (
 	// Read every map store first. Preserve the untouched byte of each halfword.
 	risk_mapram map_store (
 		.clk,.reset,.initialized(mi),
-		.rd_valid((p_issue && pr == 1) || (b_issue && br == 1)),
-		.rd_mask(b_issue && br == 1 ? 4'd3 : mask),.rd_addr(ma),
+		.rd_valid(read_map),.rd_mask(map_mask),.rd_addr(map_addresses),
 		.rd_ready(mr),.rd_done(md),.rd_data(mq),
 		.wr_row(saved_wi[11:1]),.wr_mask(!mw ? 4'd0 : saved_wi[0] ? 4'hc : 4'h3),
 		.wr_data({2{map_merge}})

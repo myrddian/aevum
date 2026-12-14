@@ -46,6 +46,34 @@ and a stalled DMA write while checking independent PCM progress.
 See the [41e board results](compact-isolation.md) for fitted resources,
 the comparison with 40b and 41b, and the remaining timing failures.
 
+See the [42a and 42b fit and CP interface review](compact-dispatch.md)
+for the endpoint counts and outstanding protocol and timing failures.
+The [graphics pipeline](../../docs/adr/0054-compact-graphics-dispatch.md)
+adds checks from MMIO to device registers, drain to command walker
+and walker to PP and blitter. The bus test also exercises the issue
+register and parallel input and map TRAM reads.
+
+### Timing across the board
+
+To analyse a previous placement without recompiling, run the following
+from the repository root with Quartus on PATH and `$Build` set to the
+fitted directory. The compact build runs both steps automatically.
+
+```powershell
+quartus_sta -t fpga/mister/report-violations.tcl $Build
+python -B fpga/mister/violations.py $Build
+```
+
+`output_files/violations.tsv` records the worst failing path at each
+endpoint in each available operating condition, across all timed
+clocks, for setup, hold, recovery and removal. There is no top-N cap.
+`output_files/violation-groups.tsv` keeps the worst corner for each
+endpoint and check, then groups by source register, combining vector
+bits and synthesis replicas. Each row includes the worst example and
+its clock names. A group can contain multiple causes. Other paths to
+the same endpoint can surface after a fix. Use the ordinary STA report
+to check unconstrained paths and minimum pulse widths separately.
+
 Build the guest images and run the compact RTL smoke tests with Verilator 5
 on Linux from the repository root.
 

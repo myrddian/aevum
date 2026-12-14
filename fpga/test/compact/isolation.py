@@ -112,7 +112,7 @@ def machine(module):
     for loader, start in (("native_file", "native_dl"), ("rom_file", "rom_dl")):
         ready = "ram.ready rom_file.request" if loader == "native_file" else "ram.ready"
         board.port(loader, dict(clk=cpu, download=start, initialized="ram.initialized", ready=ready,
-                                **straight("cold wr file_address file_data")))
+                                cold="@loader_reset", **straight("wr file_address file_data")))
     board.port("ram", dict(clk_mem="clk_mem", power_reset="cold", cpu_reset=reset, host_hold="download",
                            rom_upload="rom_file.request", external_age=programming, age="soc.waited",
                            command=decode + " " + programming + " rom_file.request native_file.request",
@@ -123,11 +123,12 @@ def machine(module):
                            aux_word="audio.aux_word", aux_data="audio.aux_data"))
     reason = decode + " soc.lanes interrupts.refused audio.refusal devices.refusal @gfx_reason"
     board.port("soc", dict(**shared, irq="interrupts.irq", boot_hold="@guest_started",
-                           **straight("cold download wr file_address file_data"),
+                           cold="@loader_reset", **straight("download wr file_address file_data"),
                            ready=decode + " " + reset + " soc.lanes ram.ready audio.ready",
                            bus_fault=decode + " soc.lanes ram.error devices.error audio.error @gfx_fault",
                            bus_refusal=reason, rdata=decode + " soc.lanes interrupts.refused audio.refusal "
                            "interrupts.readback audio.rdata devices.readback ram.rdata @gfx_q"))
+    board.register("loader_reset", "cold @loader_reset")
     board.register("gfx_seen", reset + " video.initialized")
     board.register("guest_started", reset + " @gfx_seen")
     transaction = " soc.waited video.ready video.selected"
@@ -171,9 +172,38 @@ def arbitration(modules):
         check(name, writes[name], {"reg_data"})
 
 
+def graphics(modules):
+    # Check the production registers, including vector fields lowered into
+    # separate XML assignments. Port widths alone cannot detect a bypass.
+    boundaries = {
+        "vr_control": {"beat", "dispatch_fwd"},
+        "vr_cp": {"issue_fwd"},
+        "vr_scratch": {"read_input", "read_map", "input_addresses", "map_addresses"},
+    }
+    for name, signals in boundaries.items():
+        registered = set()
+        for assignment in modules[name].iter("assigndly"):
+            registered.update(refs(assignment[1]) & signals)
+        check(name + " registers", registered, signals)
+        for kind in ("assign", "contassign"):
+            for assignment in modules[name].iter(kind):
+                check(name + " bypass", refs(assignment[1]) & signals, set())
+
+    gates = ElementTree.Element("module")
+    for item in modules["vr_control"].findall("contassign"):
+        gates.append(item)
+    logic = Wiring(gates)
+    for signal in ("tick", "drop", "submit"):
+        sources = logic.sources([signal])
+        check(signal + " backpressure", sources & {
+            "upload_rev", "picture_fwd", "editing_rev_ready", "guest_fwd", "level", "phase"
+        }, set())
+
+
 if __name__ == "__main__":
     net = ElementTree.parse(Path(sys.argv[1])).find("netlist")
     modules = {m.get("origName"): m for m in net.findall("module")}
     machine(modules["cons32_machine"])
     arbitration(modules)
+    graphics(modules)
     print("PASS device bus sources, registered graphics handoff and both DMA grants")

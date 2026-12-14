@@ -11,7 +11,6 @@ module cons32_cp (
 	wire copying, accepted_host;
 	wire checked, ended, engine_fault;
 	wire [3:0] result;
-	wire [9:0] bad_pc;
 	wire check_start = request_check && !copying && !cancel && !running;
 	wire metadata = (check_start || checking);
 	wire walk_done;
@@ -34,9 +33,7 @@ module cons32_cp (
 	// A failing walk must capture its result before it can retire.
 	// Keep the successful completion bypass for same-cycle presentation.
 	assign complete = retiring || (ended && walk_code == 0);
-	assign editable = initialized && !fatal && !(checking || request_check || queued);
-	assign validating = checking || request_check;
-	assign pending = queued;
+	wire editable = initialized && !fatal && !(checking || request_check || queued);
 	assign host_ready = accepted_host;
 	assign failed = engine_fault;
 
@@ -52,7 +49,6 @@ module cons32_cp (
 	assign va = ea;
 	assign checked = checking && walk_done;
 	assign result = walk_code;
-	assign bad_pc = walk_pc;
 	assign ended = walk_done && !checking;
 	// Register the entire shared event bus. In particular, cancel may reset
 	// a descriptor walk, but it cannot change the visible result this cycle.
@@ -80,8 +76,6 @@ module cons32_cp (
 	/* verilator lint_on PINCONNECTEMPTY */
 
 	always_ff @(posedge clk) begin
-		verdict <= 0;
-		started <= 0;
 		if (reset) begin
 			active <= 0;
 			have_active <= 0;
@@ -91,8 +85,6 @@ module cons32_cp (
 			retiring <= 0;
 			running <= 0;
 			fatal <= 0;
-			code <= 0;
-			index <= 0;
 		end else begin
 			if (commit && editable && !host_req)
 				request_check <= 1;
@@ -102,9 +94,6 @@ module cons32_cp (
 			end
 			if (checked && !cancel) begin
 				checking <= 0;
-				verdict <= 1;
-				code <= result;
-				index <= result == 0 ? 0 : bad_pc;
 				queued <= result == 0;
 			end
 			if (cancel) begin
@@ -118,7 +107,6 @@ module cons32_cp (
 				if (bad_run && finishing) have_active <= 0;
 			end
 			if (launch) begin
-				started <= 1;
 				running <= 1;
 				if (swap) begin
 					active <= !active;

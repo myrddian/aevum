@@ -6,9 +6,15 @@ module vr_control (
 );
 	localparam bit SINGLE=1;
 	localparam [2:0] NONE=0, CTRL=1, EDIT=2, COP=3, COMP=4, RETIRED=5, PAL=6, FIFO=7;
-	wire [31:0] a=guest_fwd.address, d=guest_fwd.wdata;
-	wire [3:0] lanes=guest_fwd.lanes;
-	wire wr=guest_fwd.command==2;
+	// Only the address claim returns immediately. Capture the complete beat
+	// in the graphics clock domain before any local device can act on it.
+	v2_review_pkg::guest_fwd_t beat;
+	always_ff @(posedge clk)
+		if(reset) beat<='0;
+		else beat<=guest_fwd;
+	wire [31:0] a=beat.address, d=beat.wdata;
+	wire [3:0] lanes=beat.lanes;
+	wire wr=beat.command==2;
 	wire [15:0] lo=a[15:0];
 	wire [11:0] off=a[11:0];
 	wire [14:0] wi={1'b0,a[15:2]};
@@ -32,127 +38,150 @@ module vr_control (
 	wire bad_run=SINGLE && dispatch_rev.complete && validation_fwd.event_kind==0 &&
 				 validation_fwd.data[31];
 	wire [1:0] fs=run ? 2'd1 : saved ? 2'd2 : 2'd0;
-	// Only acknowledged MMIO words reach the local buses.
-	always_comb begin
-		target=NONE; idx=0; mem=0; readonly=0; writeonly=0; badvalue=0; rd=0;
-		case(a[31:16])
-		16'hf005: begin
-			if(lo<'h400) begin target=PAL; idx=wi; mem=1; end
-			else if((lo>='h9000 && lo<'ha000) || (lo>='he800 && lo<'hed20))
-				target=RETIRED;
-			else if(lo[15:12]==12) begin
-				if((off>='h080 && off<'h090) || (off>='h0f0 && off<'h0f8) ||
-				   (off>='h200 && off<'h2fc)) target=RETIRED;
-				else begin
-					target=CTRL; readonly=1;
-					case(off)
-						'h008: rd=frames;
-						'h010: begin target=COMP; idx=4096; readonly=0; badvalue=d>1; end
-						'h09c: begin target=COP; idx=4096; readonly=0; badvalue=d>3; end
-						'h0a0: begin target=COP; idx=4097; end
-						'h0b0: begin readonly=0; writeonly=1; badvalue=d!=1; end
-						'h300: rd=2;
-						'h304: begin rd[1:0]=ctl; readonly=0; badvalue=d>3; end
-						'h308: begin
-							rd[1:0]=fs; rd[5:4]=cs; rd[8]=deferred; rd[12]=front;
-							rd[9]=list_error; rd[10]=SINGLE;
-						end
-						'h30c: begin readonly=0; writeonly=1; badvalue=d!=1; end
-						'h310: rd=serial;
-						'h314: rd=verdict;
-						'h318,'h328,'h32c: rd=0;
-						'h31c: rd=active_id;
-						'h320: rd=started;
-						'h324: rd=published;
-						'h330: rd=refusals;
-						'h334: rd=denied;
-						'h33c: rd=shown_id;
-						'h340: begin rd=dest; readonly=0; end
-						'h344: begin rd=length; readonly=0; end
-						'h348: begin readonly=0; writeonly=1; badvalue=d!=1 && d!=2; end
-						'h34c: begin rd[1:0]=us; rd[6:4]=result; end
-						'h350: rd=remain;
-						'h354: rd[4:0]=level;
-						'h360: rd=65536;
-						'h364: rd=16384;
-						'h368: rd=32768;
-						'h36c: rd=16777216;
-						default: target=NONE;
-					endcase
-				end
+	// Both the bus claim and local select use the same address map.
+	function automatic logic [2:0] decode(input logic [31:0] address);
+		logic [15:0] low;
+		low=address[15:0];
+		decode=NONE;
+		case(address[31:16])
+			16'hf005: begin
+				if(low<'h400) decode=PAL;
+				else if((low>='h9000 && low<'ha000) || (low>='he800 && low<'hed20))
+					decode=RETIRED;
+				else case(low)
+					'hc010: decode=COMP;
+					'hc09c,'hc0a0: decode=COP;
+					'hc008,'hc0b0,'hc300,'hc304,'hc308,'hc30c,
+					'hc310,'hc314,'hc318,'hc31c,'hc320,'hc324,'hc328,'hc32c,
+					'hc330,'hc334,'hc33c,'hc340,'hc344,'hc348,'hc34c,'hc350,
+					'hc354,'hc360,'hc364,'hc368,'hc36c: decode=CTRL;
+					default: begin
+						if((low>='hc080 && low<'hc090) || (low>='hc0f0 && low<'hc0f8) ||
+							(low>='hc200 && low<'hc2fc)) decode=RETIRED;
+					end
+				endcase
 			end
-		end
-		16'hf025: begin
-			mem=1;
-			if((lo>='h2000 && lo<'h2400) || (lo>='h4000 && lo<'h8000)) target=RETIRED;
-			else if(lo>='h8000 && lo<'hc000) begin target=COP; idx=wi-8192; end
-		end
-		16'hf026: if(lo<'h5000) begin target=EDIT; idx=lo<'h4000 ? 1024+wi : wi-4096; mem=1; end
-		16'hf027: begin target=FIFO; writeonly=1; end
-		16'hf02a: if(lo<'hc000) target=RETIRED;
-		16'hf02b: if(lo<'h8000) target=RETIRED;
-		default: target=NONE;
+			16'hf025: begin
+				if((low>='h2000 && low<'h2400) || (low>='h4000 && low<'h8000)) decode=RETIRED;
+				else if(low>='h8000 && low<'hc000) decode=COP;
+			end
+			16'hf026: if(low<'h5000) decode=EDIT;
+			16'hf027: decode=FIFO;
+			16'hf02a: if(low<'hc000) decode=RETIRED;
+			16'hf02b: if(low<'h8000) decode=RETIRED;
+			default: ;
+		endcase
+	endfunction
+	assign guest_rev.selected=guest_fwd.command!=0 && decode(guest_fwd.address)!=NONE;
+	assign target=decode(a);
+	always_comb begin
+		idx=0; mem=0; readonly=0; writeonly=0; badvalue=0; rd=0;
+		case(target)
+			PAL: begin idx=wi; mem=1; end
+			COMP: begin idx=4096; badvalue=d>1; end
+			COP: begin
+				if(a[31:16]==16'hf025) begin mem=1; idx=wi-8192; end
+				else if(off=='h09c) begin idx=4096; badvalue=d>3; end
+				else begin idx=4097; readonly=1; end
+			end
+			EDIT: begin idx=lo<'h4000 ? 1024+wi : wi-4096; mem=1; end
+			FIFO: writeonly=1;
+			CTRL: begin
+				readonly=1;
+				case(off)
+					'h008: rd=frames;
+					'h0b0: begin readonly=0; writeonly=1; badvalue=d!=1; end
+					'h300: rd=2;
+					'h304: begin rd[1:0]=ctl; readonly=0; badvalue=d>3; end
+					'h308: begin
+						rd[1:0]=fs; rd[5:4]=cs; rd[8]=deferred; rd[12]=front;
+						rd[9]=list_error; rd[10]=SINGLE;
+					end
+					'h30c: begin readonly=0; writeonly=1; badvalue=d!=1; end
+					'h310: rd=serial;
+					'h314: rd=verdict;
+					'h318,'h328,'h32c: rd=0;
+					'h31c: rd=active_id;
+					'h320: rd=started;
+					'h324: rd=published;
+					'h330: rd=refusals;
+					'h334: rd=denied;
+					'h33c: rd=shown_id;
+					'h340: begin rd=dest; readonly=0; end
+					'h344: begin rd=length; readonly=0; end
+					'h348: begin readonly=0; writeonly=1; badvalue=d!=1 && d!=2; end
+					'h34c: begin rd[1:0]=us; rd[6:4]=result; end
+					'h350: rd=remain;
+					'h354: rd[4:0]=level;
+					'h360: rd=65536;
+					'h364: rd=16384;
+					'h368: rd=32768;
+					'h36c: rd=16777216;
+					default: ;
+				endcase
+			end
+			default: ;
 		endcase
 	end
 	logic [1:0] wait_edges;
 	logic issued;
-	wire sel=target!=NONE && guest_fwd.command!=0;
+	wire sel=target!=NONE && beat.command!=0;
 	wire terminal=sel && issued && wait_edges==0;
 	wire frozen=cs==1 || cs==2;
 	wire legal_lane=lanes==15 || lanes==3 || lanes==12 || lanes==1 || lanes==2 || lanes==4 || lanes==8;
 	// Keep retired windows decoded so a request cannot spill into system RAM.
-	wire [2:0] preliminary=authority_fwd.deny_reason!=0 ? authority_fwd.deny_reason :
+	wire [2:0] preliminary=(a>=32'hf005e800 && a<32'hf005ed20) ? 3'd6 :
 		target==RETIRED ? 3'd1 :
 		a[1:0]!=0 || !legal_lane || (!mem && lanes!=15) ? 3'd2 :
-		guest_fwd.command==3 || (wr ? readonly : writeonly) ? 3'd1 :
+		beat.command==3 || (wr ? readonly : writeonly) ? 3'd1 :
 		wr && badvalue ? 3'd3 :
 		wr && (target==EDIT || (target==CTRL && off=='h30c)) && frozen ? 3'd4 :
 		target==FIFO && us!=1 ? 3'd7 : 3'd0;
 	wire [2:0] reason=preliminary!=0 ? preliminary :
 		wr && target==COP && mem && copper_bus_rev_locked ? 3'd6 : 3'd0;
-	wire want=terminal && preliminary==0 && wr;
-	wire action=want && target==CTRL;
+	// A blocked MMIO beat cannot stop the display, retirement or FIFO drain.
+	wire tick=timebase_fwd.guest_due && init;
+	wire blank=tick && timebase_fwd.vblank && !picture_fwd.busy && !picture_fwd.fault;
+	wire fifo_wait=target==FIFO && (level>=16 || !upload_rev.space || upload_rev.fault);
+	wire edit_wait=target==EDIT && !editing_rev_ready;
+	wire control_wait=target==CTRL && wr && bad_run;
+	wire mmio_wait=control_wait || (preliminary==0 && (fifo_wait || edit_wait));
+	wire ack=tick && terminal && !mmio_wait;
+	wire accept=ack && reason==0;
+	wire action=tick && terminal && target==CTRL && wr && preliminary==0 && !bad_run;
 	wire rel=action && off=='h0b0;
 	wire opening=action && off=='h348 && d==1;
 	wire aborting=(rel || (action && off=='h348 && d==2)) && us==1;
-	wire pushing=want && target==FIFO && level<16;
+	wire pushing=ack && target==FIFO && wr && preliminary==0;
 	wire pop=level!=0 && phase;
 	wire [4:0] after_level=level+{4'd0,pushing}-{4'd0,pop};
-	wire closing=(us==2 || aborting || (pushing && remain==4)) && after_level==0;
-	wire stall_video=!init || picture_fwd.fault || upload_rev.fault || dispatch_rev.failed ||
-		(timebase_fwd.vblank && picture_fwd.busy) ||
-		(pushing && !upload_rev.space) || (closing && !upload_rev.empty) ||
-		(terminal && target==EDIT && preliminary==0 && !editing_rev_ready);
-	wire tick=timebase_fwd.guest_due && !stall_video;
-	wire blank=tick && timebase_fwd.vblank;
-	wire ack=tick && terminal && !(pushing==0 && want && target==FIFO);
-	wire accept=ack && reason==0;
-	wire drop=tick && (rel || bad_run);
-	wire submit=tick && action && off=='h30c;
+	// A push always leaves at least one word. Wait for physical visibility
+	// in DRAINING even if the architectural FIFO has already emptied.
+	wire drained=level==0 || (level==1 && phase);
+	wire closing=(us==2 || aborting) && drained && upload_rev.empty && !upload_rev.fault;
+	wire drop=rel || (tick && bad_run);
+	wire submit=action && off=='h30c;
 	wire preview=init && sel && preliminary==0 && (issued || timebase_fwd.guest_due);
 	wire cop_req=preview && target==COP && (mem ? issued : terminal);
-	assign guest_rev.selected=sel;
 	assign guest_rev.ready=ack;
 	assign guest_rev.error=ack && reason!=0;
 	assign guest_rev.reason=reason;
 	assign guest_rev.rdata=mask & (target==EDIT ? editing_rev_data : target==COP ? copper_bus_rev_data :
 		target==COMP ? compose_bus_rev_data :
 		target==PAL ? palette_bus_rev.data : rd);
-	assign authority_rev.stage_glyph=0;
-	assign authority_rev.graphics_release=drop;
-	assign host_fwd.word_index=drop ? 15'd4096 : idx;
+	assign host_fwd.word_index=rel ? 15'd4096 : idx;
 	assign host_fwd.be=wr ? lanes : 4'd0;
-	assign write_data_fwd.data=drop ? 0 : opening ? dest : d;
+	assign write_data_fwd.data=rel ? 0 : opening ? dest : d;
 	assign editing_fwd.request=preview && target==EDIT;
 	assign editing_fwd.commit_io=accept && target==EDIT;
-	assign copper_bus_fwd_request=cop_req || drop;
-	assign copper_bus_fwd_commit_io=(accept && target==COP) || drop;
+	assign copper_bus_fwd_request=cop_req || rel;
+	assign copper_bus_fwd_commit_io=(accept && target==COP) || rel;
 	assign compose_bus_fwd.request=preview && target==COMP;
 	assign compose_bus_fwd.commit_io=accept && target==COMP;
 	assign palette_bus_fwd.request=preview && target==PAL;
 	assign palette_bus_fwd.commit_io=accept && target==PAL;
 	assign blank_fwd.vblank=blank;
-	assign timebase_rev.stall_video=stall_video;
+	assign timebase_rev.irq6=blank;
 	assign timebase_rev.gfx_ready=init;
 	always_ff @(posedge clk)
 		if(reset) begin issued<=0; wait_edges<=0; end
@@ -188,7 +217,7 @@ module vr_control (
 	wire success=judged && outcome[3:0]==0;
 	wire queued=cs==2 || success;
 	always_ff @(posedge clk) begin
-		if(reset || submit || drop) begin
+		if(reset || submit || drop || dispatch_fwd.cancel) begin
 			field_no<=0; refs<=0; cr<=0; candidate<='0; verdict_wait<=0;
 		end else begin
 			if(validation_fwd.event_kind==1) begin
@@ -216,8 +245,8 @@ module vr_control (
 		(|dest[1:0] || |length[1:0] || length==0 || limit>33'd16777216) ? 3 :
 		|(proposed & locks) ? 4 : 0;
 	wire opened=opening && refusal==0;
-	assign upload_fwd.open=tick && opened;
-	assign upload_fwd.push=tick && pushing;
+	assign upload_fwd.open=opened;
+	assign upload_fwd.push=pushing;
 	always_ff @(posedge clk) begin
 		if(reset) begin
 			dest<=0; length<=0; remain<=0; us<=0; phase<=0; level<=0; result<=0; denied<=0; upload_pages<=0;
@@ -245,7 +274,7 @@ module vr_control (
 	wire [1:0] control_now=rel ? 2'd1 : action && off=='h304 ? d[1:0] : ctl;
 	wire replay=blank && !queued && have_active && !keep_result && !submit && !judged &&
 				!(SINGLE && cs==1);
-	wire eligible=tick && !control_now[0] && free_engine && (queued || replay);
+	wire eligible=tick && !dispatch_rev.failed && !control_now[0] && free_engine && (queued || replay);
 	wire [255:0] next_refs=queued ? all_refs : active_refs;
 	// On an OPEN write, acceptance already excludes every pending page.
 	// A replay eligible on this edge also has its active pages locked.
@@ -266,13 +295,20 @@ module vr_control (
 	wire stall_issue=keep_result && (page_hazard || (SINGLE && prior_flip && next_raster));
 	wire toggles=saved ? waiting.flip & waiting.valid : active.flip & active.valid;
 	wire after_front=publish ? front^toggles : front;
-	assign dispatch_fwd.commit=submit;
-	assign dispatch_fwd.cancel=drop;
-	assign dispatch_fwd.permit=launch;
-	assign dispatch_fwd.replay=launch && replay;
-	assign dispatch_fwd.front=after_front;
-	assign dispatch_fwd.retire_ready=tick && (bad_run || !saved || blank);
-	assign dispatch_fwd.issue_hold=launch ? stall_issue : delay_issue && !publish;
+	// CP consumes a coherent command one graphics clock after acceptance.
+	// The hold level also travels with a simultaneous permit and front swap.
+	always_ff @(posedge clk) begin
+		if(reset) dispatch_fwd<='0;
+		else begin
+			dispatch_fwd.commit<=submit;
+			dispatch_fwd.cancel<=drop;
+			dispatch_fwd.permit<=launch;
+			dispatch_fwd.replay<=launch && replay;
+			dispatch_fwd.front<=after_front;
+			dispatch_fwd.retire_ready<=finish || (tick && bad_run);
+			dispatch_fwd.issue_hold<=launch ? stall_issue : delay_issue && !publish;
+		end
+	end
 	assign timebase_rev.irq9=launch;
 	assign timebase_rev.irq10=publish;
 	assign apply_fwd.apply=blank && (publish || !run);

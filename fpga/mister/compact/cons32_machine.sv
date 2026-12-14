@@ -50,6 +50,12 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	wire host_req = native_req || rom_req;
 	assign file_wait = native_stall || rom_stall;
 	wire reset = !initialized || !loaded || warm || download || programming;
+	// The memory divider starts first. Release the loaders on their own
+	// clock so memory-clock reset removal does not fan out into CPU state.
+	logic [1:0] loader_reset = '1;
+	always_ff @(posedge cpu_clk or posedge cold)
+		if (cold) loader_reset <= '1;
+		else loader_reset <= {loader_reset[0],1'b0};
 	wire video_sel, video_ack, video_fault, gfx_up, irq6, irq9, irq10;
 	wire [2:0] video_reason;
 	wire [31:0] video_q;
@@ -117,14 +123,14 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		.selected(video_sel),.ready(video_ack),.fault(video_fault),.reason(video_reason),.rdata(video_q),
 		.initialized(gfx_up),.irq6,.irq9,.irq10,
 		.ddram_fwd,.ddram_rev,.scaler_fwd(raw_scaler),.scaler_rev);
-	cons32_native_loader #(.RAM_BITS(RAM_BITS)) native_file (.clk(cpu_clk), .cold, .initialized,
+	cons32_native_loader #(.RAM_BITS(RAM_BITS)) native_file (.clk(cpu_clk), .cold(loader_reset[1]), .initialized,
 		.download(native_dl), .wr, .ready(ram_ready && !rom_req), .file_address, .file_data, .stall(native_stall),
 		.hold_cpu(native_hold), .request(native_req), .address(native_addr), .data(native_data), .lanes(native_lanes));
-	cons32_native_loader #(.RAM_BITS(ROM_BITS), .ROM(1)) rom_file (.clk(cpu_clk), .cold, .initialized,
+	cons32_native_loader #(.RAM_BITS(ROM_BITS), .ROM(1)) rom_file (.clk(cpu_clk), .cold(loader_reset[1]), .initialized,
 		.download(rom_dl), .wr, .ready(ram_ready), .file_address, .file_data, .stall(rom_stall),
 		.hold_cpu(rom_hold), .request(rom_req), .address(rom_addr), .data(rom_data), .lanes(rom_lanes));
 	cons32_dual_soc #(.RAM_BITS(RAM_BITS)) soc (
-		.clk(cpu_clk), .reset, .cold, .irq, .boot_hold(!guest_started), .event_irq(seq_irq), .advance,
+		.clk(cpu_clk), .reset, .cold(loader_reset[1]), .irq, .boot_hold(!guest_started), .event_irq(seq_irq), .advance,
 		.download, .wr, .file_address, .file_data, .loaded, .phase, .address, .wdata,
 		.command, .waited(age), .lanes, .rdata, .ready, .bus_fault(error), .bus_refusal(reason));
 	assign bus_waited = {30'd0,age};
