@@ -39,8 +39,8 @@ module cpu_graphics_test;
 	cons32_machine #(.RAM_BITS(24), .SOUND_BITS(18), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
-	sdram_chip #(.CHIP(0), .RAM_BITS(25)) chip0 (.*);
-	sdram_chip #(.CHIP(1), .RAM_BITS(25)) chip1 (.*);
+	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(25)) chip0 (.*);
+	sdram_chip #(.HALF_RATE(1), .CHIP(1), .RAM_BITS(25)) chip1 (.*);
 
 	task automatic upload(input int length);
 		download = 1;

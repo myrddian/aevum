@@ -2,12 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 `timescale 1ns/1fs
 // One AS4C32M16SB-7 on the XS-DS bus. Other-chip commands leave this chip's burst running.
-module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15) (
+module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HALF_RATE = 0) (
 	input wire clk, initialized, cs_n, ras_n, cas_n, we_n,
 	input wire [12:0] a,
 	input wire [1:0] ba,
 	inout wire [15:0] dq
 );
+	// AS4C32M16SB-7, 64 MHz CL2 or 128 MHz CL3. All limits in chip clocks.
+	localparam integer POWER = HALF_RATE ? 12800 : 25600;
+	localparam integer MAX_GAP = HALF_RATE ? 499 : 998;
+	localparam integer ROW_CYCLE = HALF_RATE ? 5 : 9;
+	localparam integer ROW_DELAY = HALF_RATE ? 2 : 3;
+	localparam integer WRITE_GAP = HALF_RATE ? 4 : 6;
+	localparam integer CAS = HALF_RATE ? 2 : 3;
+	localparam realtime ACCESS = HALF_RATE ? 6.0 : 5.4;
 	localparam WORDS = 1 << (RAM_BITS-2);
 	logic [15:0] memory [0:WORDS-1];
 	int cycle, init_step, next_active, activated, row, bank, write_index;
@@ -41,7 +49,7 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15) (
 	task automatic column_access(input bit writing);
 		int index;
 		index = (row << 12) | (bank << 10) | a[9:0];
-		if (!opened || ba != bank || cycle-activated < 3 || (writing && !a[10]) || a[0] || index+1 >= WORDS)
+		if (!opened || ba != bank || cycle-activated < ROW_DELAY || (writing && !a[10]) || a[0] || index+1 >= WORDS)
 			$fatal(1, "chip %d invalid column cycle=%0d index=%h", CHIP, cycle, index);
 		opened = !a[10];
 		if (writing) begin
@@ -52,12 +60,12 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15) (
 			store_beat(index);
 			write_index = index+1;
 			write_due = cycle+1;
-			// Last data + tWR (2 clocks) + tRP (3 clocks).
-			if (next_active < cycle+6) next_active = cycle+6;
+			// Last data plus tWR and tRP, each rounded up to whole cycles.
+			if (next_active < cycle+WRITE_GAP) next_active = cycle+WRITE_GAP;
 		end else begin
 			for (int i=0; i<2; i++) begin
-				read_cycle[(cycle+3+i)%8] = cycle+3+i;
-				read_word[(cycle+3+i)%8] = index+i;
+				read_cycle[(cycle+CAS+i)%8] = cycle+CAS+i;
+				read_word[(cycle+CAS+i)%8] = index+i;
 			end
 		end
 	endtask
@@ -66,20 +74,20 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15) (
 		cycle++;
 		mask_delay <= a[12:11];
 		read_mask <= mask_delay;
-		drive <= #5.4 (read_cycle[cycle%8] == cycle);
+		drive <= #(ACCESS) (read_cycle[cycle%8] == cycle);
 		if (read_cycle[cycle%8] == cycle) begin
 			if (read_mask !== 0) $fatal(1, "masked SDRAM read");
-			read_data <= #5.4 memory[read_word[cycle%8]];
+			read_data <= #(ACCESS) memory[read_word[cycle%8]];
 		end
 		if (cycle == write_due) store_beat(write_index);
-		if (cycle <= 25600 && (a[12:11] !== 3 || cmd !== 3'b111)) $fatal(1, "cold start");
-		if (init_step == 4 && cycle-last_refresh > 998) $fatal(1, "chip %d refresh overdue", CHIP);
+		if (cycle <= POWER && (a[12:11] !== 3 || cmd !== 3'b111)) $fatal(1, "cold start");
+		if (init_step == 4 && cycle-last_refresh > MAX_GAP) $fatal(1, "chip %d refresh overdue", CHIP);
 		case (cmd)
 			3'b111: ;
 			3'b010: begin
-				if (cycle < 25600 || init_step != 0 || !a[10]) $fatal(1, "power-up precharge");
+				if (cycle < POWER || init_step != 0 || !a[10]) $fatal(1, "power-up precharge");
 				init_step = 1;
-				next_active = cycle+3;
+				next_active = cycle+ROW_DELAY;
 			end
 			3'b001: begin
 				if (cycle < next_active || opened || (init_step != 1 && init_step != 2 && init_step != 4))
@@ -89,11 +97,12 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15) (
 					refresh_count++;
 				end
 				last_refresh = cycle;
-				next_active = cycle+9;
+				next_active = cycle+ROW_CYCLE;
 				if (init_step < 3) init_step++;
 			end
 			3'b000: begin
-				if (cycle < next_active || init_step != 3 || a !== 13'h031 || ba != 0) $fatal(1, "mode set");
+				if (cycle < next_active || init_step != 3 || a !== (HALF_RATE ? 13'h021 : 13'h031) || ba != 0)
+					$fatal(1, "mode set");
 				init_step = 4;
 				next_active = cycle+2;
 			end
@@ -103,7 +112,7 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15) (
 				activated = cycle;
 				bank = ba;
 				row = a;
-				next_active = cycle+9; // tRC >= 63 ns and tRAS + tRP >= 42 + 21 ns
+				next_active = cycle+ROW_CYCLE; // tRC >= 63 ns and tRAS + tRP >= 42 + 21 ns
 			end
 			3'b101: column_access(0);
 			3'b100: column_access(1);

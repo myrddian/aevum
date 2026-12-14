@@ -9,6 +9,10 @@ This opt-in FPGA profile specializes [graphics v14](mmio-v14.md), [sequencer v12
 
 ## Identification and memory
 
+The compact board uses a [64 MHz physical SDRAM interface](../../docs/adr/0052-sdram-capture.md)
+and a 128 MHz internal controller. Each paired read is buffered before
+acknowledgement.
+
 On the [buffered compact board](../../docs/adr/0051-compact-sdram.md), RAM and
 ROM wait counts are minimums. The master waits for READY during refresh,
 PCM arbitration and registered read completion. A write commits once at
@@ -16,7 +20,7 @@ READY. All later accesses observe it in order. Invalid requests still
 fault on the first response edge. An 8 KiB write-through cache can satisfy
 main RAM reads in one wait. The reference bus timing is unchanged.
 
-The board clocks main memory at 128 MHz, graphics at 64 MHz and the CPU at 16 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input, map and output TRAM hold 64, 16 and 32 KiB respectively.
+The board clocks graphics at 64 MHz and the CPU at 16 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input, map and output TRAM hold 64, 16 and 32 KiB respectively.
 
 Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 8. Bit 3 selects V2. The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 8 and STATUS bit 10 identifies the compact PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
 

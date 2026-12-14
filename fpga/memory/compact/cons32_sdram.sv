@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MiSTer XS-DS 128 MiB, 128 MHz memory clock. Byte addresses interleave chips every 2 KiB.
+// MiSTer XS-DS 128 MiB, 128 MHz controller, 64 MHz pins. Byte addresses interleave chips every 2 KiB.
 module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS = 0,
                        parameter bit BUS_AGE = 0, CACHE = 1) (
 	input logic clk_mem, power_reset, cpu_reset, host_hold, rom_upload,
@@ -30,7 +30,16 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	init_t state;
 	logic [2:0] phase;
 	assign guest_edge = phase == 0;
-	assign initialized = state == RUN;
+	wire running = state == RUN;
+	wire launch = phase[0];
+	(* preserve *) logic pin_clock;
+	always_ff @(posedge clk_mem) pin_clock <= !power_reset && !launch;
+	assign SDRAM_CLK = pin_clock;
+
+	always_ff @(posedge cpu_clk or posedge power_reset) begin
+		if (power_reset) initialized <= 0;
+		else initialized <= running;
+	end
 
 	always_ff @(posedge clk_mem) begin
 		if (power_reset) begin
@@ -91,14 +100,21 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 		end
 	end
 
+	// Both beats have already been sampled. Hand the stable word and
+	// its acknowledgement to the CPU together before its next rising edge.
+	always_ff @(negedge cpu_clk) begin
+		if (!initialized) ack <= 0;
+		else begin
+			ack <= accepted;
+			if (ack != accepted) response <= reply;
+		end
+	end
+
 	always_ff @(posedge cpu_clk) begin
 		if (!initialized) begin
 			sent <= 0;
-			ack <= 0;
 			read_pending <= 0;
 		end else begin
-			ack <= accepted;
-			if (ack != accepted) response <= reply;
 			if (cpu_reset) read_pending <= 0;
 			else if (!host_hold) begin
 				if (!match_read || ready) read_pending <= 0;
@@ -125,19 +141,19 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	logic [26:0] location;
 	logic [31:0] payload;
 	logic [3:0] enables;
-	wire idle = step == 0;
-	wire service = state == CLEAR || initialized;
+	wire idle = launch && step == 0;
+	wire service = state == CLEAR || running;
 	wire refresh = idle && service && refresh_age >= 440;
 	wire guest = sent != accepted;
-	wire pending = initialized && idle && !refresh;
+	wire pending = running && idle && !refresh;
 	assign aux_accept = pending && aux_valid && (!guest || aux_urgent);
-	wire issue = idle && !refresh && (state == CLEAR || (initialized && (guest || aux_valid)));
+	wire issue = idle && !refresh && (state == CLEAR || (running && (guest || aux_valid)));
 	wire [26:0] guest_byte = slot_address[31:17] == 15'h7fff ?
 	                         27'(ROM_START) + {10'd0,slot_address[16:0]} : slot_address[26:0];
 	wire [26:0] target = state == CLEAR ? 27'(clear_word) << 2 :
 	                     aux_accept ? (27'd1 << RAM_BITS) + {6'd0,aux_word,2'b0} : guest_byte;
 	wire init_select = state >= CLOSE_ALL && state <= MODE_SET && phase == 1;
-	wire init_command = state >= CLOSE_ALL && state <= MODE_SET && phase == 2;
+	wire init_command = state >= CLOSE_ALL && state <= MODE_SET && phase == 3;
 
 	always_ff @(posedge clk_mem) begin
 		if (power_reset) begin
@@ -158,7 +174,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	end
 
 	// The per-chip refresh interval includes at most two outstanding bursts.
-	// Alternate chips every 441..452 clocks, below 7.8125 us per chip.
+	// Alternate chips within 460 fast clocks, below 7.8 us per chip.
 	logic refreshing;
 	always_ff @(posedge clk_mem) begin
 		if (power_reset) begin
@@ -175,29 +191,35 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 			if (refresh || issue) begin
 				step <= 1;
 				refreshing <= refresh;
-			end else if (step == 11) step <= 0;
-			else if (!idle) step <= step + 1'b1;
+			end else if (launch && !idle) begin
+				if (refreshing && step == 4) step <= 0;
+				else if (!refreshing && writing && step == 5) step <= 0;
+				else if (step == 8) step <= 0;
+				else step <= step + 1'b1;
+			end
 			if (issue) begin
 				location <= target;
 				auxiliary <= aux_accept;
 				writing <= state == CLEAR || (aux_accept ? aux_write : slot_store);
 				payload <= state == CLEAR ? 0 : aux_accept ? aux_data : slot_data;
 				enables <= state == CLEAR || aux_accept ? 4'hf : slot_lanes;
-				if (initialized && !aux_accept && slot_store) accepted <= sent;
+				if (running && !aux_accept && slot_store) accepted <= sent;
 			end
-			if (step == 11 && !refreshing && !writing && !auxiliary) accepted <= sent;
+			if (launch && step == 8 && !auxiliary) accepted <= sent;
 		end
 	end
 
-	// The input register is unconditional. The only path out of DQ goes
-	// through this register, including both halves of a PCM read.
+	// Capture only on the external rising-edge phase. Shift the first
+	// halfword into the second stage as the high halfword reaches the pad FF.
 	logic [15:0] dq_in, low_half;
 	logic reply_valid;
 	always_ff @(posedge clk_mem) begin
-		dq_in <= SDRAM_DQ;
-		if (step == 10) low_half <= dq_in;
-		if (step == 11 && !refreshing && !writing) reply <= {dq_in,low_half};
-		reply_valid <= !power_reset && step == 11 && !refreshing && !writing && auxiliary;
+		if (!launch) begin
+			dq_in <= SDRAM_DQ;
+			low_half <= dq_in;
+		end
+		if (launch && step == 8) reply <= {dq_in,low_half};
+		reply_valid <= !power_reset && launch && step == 8 && auxiliary;
 	end
 	assign aux_reply = reply_valid;
 	assign aux_other = 0;
@@ -210,50 +232,43 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	assign {SDRAM_nRAS,SDRAM_nCAS,SDRAM_nWE} = pins;
 	assign SDRAM_DQ = drive ? dq_out : 16'bz;
 	always_ff @(posedge clk_mem) begin
-		pins <= NOP;
-		SDRAM_A <= 0;
-		SDRAM_BA <= 0;
-		drive <= 0;
-		dq_out <= step == 4 ? payload[15:0] : payload[31:16];
-		if (power_reset || state == POWER_WAIT) begin
-			SDRAM_nCS <= 0;
-			SDRAM_A[12:11] <= 3;
-		end else if (init_select) SDRAM_nCS <= init_chip;
-		else if (init_command) begin
-			case (state)
-				CLOSE_ALL: begin
-					pins <= PRECHARGE;
-					SDRAM_A[10] <= 1;
-				end
-				MODE_SET: begin
-					pins <= MODE;
-					SDRAM_A <= 13'h031;
-				end
-				default: pins <= REFRESH;
-			endcase
-		end else if (refresh) SDRAM_nCS <= refresh_chip;
-		else if (issue) SDRAM_nCS <= target[11];
-		else if (step == 1) begin
-			pins <= refreshing ? REFRESH : ACTIVE;
-			SDRAM_A <= location[26:14];
-			SDRAM_BA <= location[13:12];
-		end else if (!refreshing && step == 4) begin
-			pins <= writing ? WRITE : READ;
-			SDRAM_BA <= location[13:12];
-			SDRAM_A <= {writing ? ~enables[1:0] : 2'b0,1'b1,location[10:1]};
-			drive <= writing;
-		end else if (!refreshing && step == 5 && writing) begin
-			drive <= 1;
-			SDRAM_A[12:11] <= ~enables[3:2];
+		if (launch || power_reset) begin
+			pins <= NOP;
+			SDRAM_A <= 0;
+			SDRAM_BA <= 0;
+			drive <= 0;
+			dq_out <= step == 3 ? payload[15:0] : payload[31:16];
+			if (power_reset || state == POWER_WAIT) begin
+				SDRAM_nCS <= 0;
+				SDRAM_A[12:11] <= 3;
+			end else if (init_select) SDRAM_nCS <= init_chip;
+			else if (init_command) begin
+				case (state)
+					CLOSE_ALL: begin
+						pins <= PRECHARGE;
+						SDRAM_A[10] <= 1;
+					end
+					MODE_SET: begin
+						pins <= MODE;
+						SDRAM_A <= 13'h021;
+					end
+					default: pins <= REFRESH;
+				endcase
+			end else if (refresh) SDRAM_nCS <= refresh_chip;
+			else if (issue) SDRAM_nCS <= target[11];
+			else if (step == 1) begin
+				pins <= refreshing ? REFRESH : ACTIVE;
+				SDRAM_A <= location[26:14];
+				SDRAM_BA <= location[13:12];
+			end else if (!refreshing && step == 3) begin
+				pins <= writing ? WRITE : READ;
+				SDRAM_BA <= location[13:12];
+				SDRAM_A <= {writing ? ~enables[1:0] : 2'b0,1'b1,location[10:1]};
+				drive <= writing;
+			end else if (!refreshing && step == 4 && writing) begin
+				drive <= 1;
+				SDRAM_A[12:11] <= ~enables[3:2];
+			end
 		end
 	end
-
-`ifdef CONS32_QUARTUS
-	altddio_out #(.width(1), .intended_device_family("Cyclone V")) forwarded_clock (
-		.outclock(clk_mem), .datain_h(1'b0), .datain_l(1'b1), .dataout(SDRAM_CLK),
-		.outclocken(1'b1), .oe(1'b1), .aclr(1'b0), .aset(1'b0), .sclr(1'b0), .sset(1'b0)
-	);
-`else
-	assign SDRAM_CLK = !clk_mem;
-`endif
 endmodule

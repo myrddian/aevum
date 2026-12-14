@@ -6,15 +6,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # CONS-32 main SDRAM
 
 The controller targets the MiSTer XS-DS 128 MiB module with two Alliance
-AS4C32M16SB x16 chips, using the slower -7 timing grade. The SDRAM clock is
-128 MHz and the CPU clock is 16 MHz. The default guest RAM window is 16 MiB.
+AS4C32M16SB x16 chips, using the slower -7 timing grade. The controller runs
+at 128 MHz and the CPU at 16 MHz. The default guest RAM window is 16 MiB.
 [MiSTer hardware](https://github.com/MiSTer-devel/Hardware_MiSTer#sd-sdram-daughter-board)
 · [Alliance timing, table 16](https://www.alliancememory.com/wp-content/uploads/AllianceMemory_512M_SDRAM_Bdie_AS4C32M16SB-7TXN-6TIN-7BIN__Rev1.4_June2024NK.pdf#page=22)
 
 The [compact board](../mister/README.md#compact-v2) stages
 [`compact/cons32_sdram.sv`](compact/cons32_sdram.sv) in place of the original
 controller. It shares the chip mapping and decoder. Its [registered interface](../../docs/adr/0051-compact-sdram.md)
-has variable waits and uses an inverted DDR clock output. See
+has variable waits and a [64 MHz pin clock and paired input buffer](../../docs/adr/0052-sdram-capture.md).
+The original controller uses 128 MHz at the pins. See
 [`memory.sh`](../test/compact/memory.sh) for the transaction comparison.
 The fixed wait schedule and standalone measurements below describe the
 original controller.
