@@ -7,6 +7,8 @@
 #ifndef CONS32_KERNEL_GFX_DEVICE_H
 #define CONS32_KERNEL_GFX_DEVICE_H
 
+#include "machine_profile.h"
+
 /* The kernel's graphics device layer (spec/abi/kernel-v9.md#detection, Stage 8 ruling K1). One
  * kernel image serves both devices: gfx_device_init reads SYSTEM_FEATURES bit 3 once at boot and
  * binds the layer to it for the life of the machine. Apart from the display registers of kernel

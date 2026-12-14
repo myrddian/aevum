@@ -5,9 +5,11 @@ param(
     [Parameter(Mandatory)] [string] $Build,
     [string] $Quartus = "quartus_sh",
     [switch] $FastFit,
+    [switch] $CompactV2,
     [switch] $ClockWait
 )
 $ErrorActionPreference = "Stop"
+if ($CompactV2 -and $ClockWait) {throw "Compact V2 has no clock wait instruction"}
 $revision = "d6324f239f43d3b357ddcd82326e10533e32af6e"
 $fpga = Split-Path -Parent $PSScriptRoot
 $Template = (Resolve-Path -LiteralPath $Template).Path
@@ -34,11 +36,21 @@ if ($FastFit) {
     [IO.File]::WriteAllText($settings, $qsf.Replace($standard, 'FITTER_EFFORT "FAST FIT"'))
 }
 [IO.File]::WriteAllText((Join-Path $Build CONS32.qpf), 'PROJECT_REVISION = "CONS32"' + [char]10)
-$core = New-Item -ItemType Directory -Path (Join-Path $Build core)
-foreach ($dir in @("processor", "memory", "sound", "io", "mister")) {
-    Copy-Item -LiteralPath (Join-Path $fpga $dir) -Destination $core.FullName -Recurse
+if ($CompactV2) {
+    $settings = Join-Path $Build CONS32.qsf
+    $qsf = [IO.File]::ReadAllText($settings)
+    $fb = 'set_global_assignment -name VERILOG_MACRO "MISTER_FB=1"'
+    if (!$qsf.Contains("#$fb")) {throw "Pinned template lacks the framebuffer switch"}
+    [IO.File]::WriteAllText($settings, $qsf.Replace("#$fb", $fb))
+    & python -B (Join-Path $PSScriptRoot compact.py) $Build
+    if ($LASTEXITCODE) {throw "Compact V2 staging failed. Build build/font8x16.bin first."}
+} else {
+    $core = New-Item -ItemType Directory -Path (Join-Path $Build core)
+    foreach ($dir in @("processor", "memory", "sound", "io", "mister")) {
+        Copy-Item -LiteralPath (Join-Path $fpga $dir) -Destination $core.FullName -Recurse
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot files.qip) -Destination $Build
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot files.qip) -Destination $Build
 Push-Location $Build
 try {
     & $Quartus --flow compile CONS32

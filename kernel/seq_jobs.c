@@ -5,6 +5,7 @@
  */
 
 #include "seq_internal.h"
+#include "machine_profile.h"
 
 #if __CONS32_PROFILE__
 #include <string.h>
@@ -27,7 +28,8 @@ void seq_init(void)
 
 bool seq_available(void)
 {
-    return available;
+    /* The compact list ports do not implement the kernel job protocol. */
+    return available && !machine_compact;
 }
 
 bool seq_system_available(uint32_t authority)

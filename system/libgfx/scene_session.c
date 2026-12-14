@@ -19,6 +19,9 @@
  * and its writes together. */
 Cons32DeviceStatus gfx_scene_owned(void)
 {
+    if (gfx_compact_display()) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
     int32_t lessee = SceneLessee();
 
     if (gfx_state.scene) {

@@ -7,6 +7,7 @@
 #include "mod_sequence.h"
 
 #include <kernel.h>
+#include <cons32_compact.h>
 
 SndSession snd_session;
 
@@ -39,6 +40,10 @@ Cons32DeviceStatus snd_init(void)
         return result;
     }
 
+#if __CONS32_PROFILE__
+    snd_session.compact = (*CONS32_IRQ_ENABLE & (1u << 8)) != 0 &&
+                          CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+#endif
     snd_backend_quiet();
     snd_session.owner = TaskId();
     snd_clock_reset();

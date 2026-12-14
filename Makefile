@@ -783,6 +783,11 @@ build/libg2-passes: build/libg2-passes.o build/libg2-core.o build/libc.o build/c
 build/libg2-passes-debug: build/libg2-passes.o build/libg2-core-debug.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libg2-passes.o build/libg2-core-debug.o
 
+build/compact-probe: fpga/test/compact/probe.c build/libgfx.o build/libg2.o build/libsnd.o build/libc.o \
+                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
+	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o build/libsnd.o
+
 build/libg2-both: tests/integration/kernel/libg2/both.c build/libgfx.o build/libg2.o build/libc.o \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
 	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
@@ -2260,7 +2265,8 @@ endif
 test-desktop: build/cons32-desktop-v1 build/cons32-desktop build/cons32-monitor build/cons32-mcp build/graphics-v2-fill.c32n build/kernel.c32n build/cons32-disk \
               build/devices-demo.c32n build/disk-read.c32n \
               test-gfx-demos build/kernel-sound-desktop.c32n build/shell.img \
-              build/debugview/calls.c32n build/kernel.o build/demo-copper-blitter.c32n
+              build/memory-demo.c32u build/pairs-demo.c32n $(DEBUGVIEW_FIXTURES) \
+              build/kernel.o build/demo-copper-blitter.c32n
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
 	    $(ODIN) test simulator/desktop $(ODIN_FLAGS) $(ODIN_STYLE) -vet $(SDL2_LINK) -out:build/desktop-test
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/cons32-desktop --graphics v1 --once build/devices-demo.c32n

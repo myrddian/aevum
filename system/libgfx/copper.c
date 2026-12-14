@@ -22,6 +22,10 @@ static bool move_valid(uint32_t line, uint32_t target, uint32_t value)
     if (line >= 768u) {
         return false;
     }
+    if (gfx_compact_display()) {
+        return target >= CONS32_COPPER_RASTER_RGB(0) && target <= CONS32_COPPER_RASTER_RGB(255) &&
+               value <= 0xffffffu;
+    }
     if (target <= CONS32_COPPER_PRESENT_KEY) {
         return (target != CONS32_COPPER_PRESENT_CONTROL || value <= 3u) &&
                (target != CONS32_COPPER_PRESENT_KEY || value <= 255u);

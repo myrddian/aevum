@@ -26,6 +26,8 @@
 #define MARK 0x2Au
 #define MARK_RGB 0x12AB34u
 #define RASTER_BACK 0x80001003u /* VALID, VRAM, 8 bpp, display role 1 */
+#define SCENE_BACK 0x80002003u
+#define SCENE_FRONT 0x80004003u
 #define SURFACE_8BPP 0x80000003u
 #define FOREVER 0xffffffffu
 #define COMMIT_STATE() ((*GFX_STATUS >> 4) & 3u)
@@ -91,6 +93,27 @@ static bool span_closed(void)
     return control == 2u || (control == 3u && COMMIT_STATE() != PENDING_STATE);
 }
 
+/* With an empty list, both scene roles and an explicit flip independently need the pair. */
+static int32_t scene_pairs(void)
+{
+    uint32_t fence = 0;
+
+    OK(probe_raw_surface(31u, 0, 640u, 480u, SCENE_FRONT));
+    OK(g2_raw_commit(0, &fence));
+    CHECK(SLOT(0)[5] == 3u);
+    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(probe_raw_surface(4u, 0, 640u, 480u, SCENE_BACK));
+    OK(probe_raw_surface(31u, 0, 0, 0, 0));
+    OK(g2_raw_commit(0, &fence));
+    CHECK(SLOT(0)[5] == 3u);
+    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(probe_raw_surface(4u, 0, 0, 0, 0));
+    OK(g2_raw_commit(CONS32_G2_RAW_FLIP_SCENE, &fence));
+    CHECK(SLOT(0)[5] == 0x23u);
+    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    return 0;
+}
+
 /* raw_once: the list bank starts as END, ranges past it are refused, and a fill with the raster
  * flip runs once. */
 static int32_t raw_once(void)
@@ -107,11 +130,13 @@ static int32_t raw_once(void)
     CHECK(g2_raw_words(FOREVER, words, 2u) == CONS32_DEVICE_INVALID);
     CHECK(g2_raw_slot(0, words) == CONS32_DEVICE_INVALID);
     CHECK(g2_raw_slot(255u, words) == CONS32_DEVICE_INVALID);
+    CHECK(scene_pairs() == 0);
     OK(probe_raw_surface(SLOT_RASTER, 0, 1024u, 768u, RASTER_BACK));
     OK(probe_raw_fill(40u, SLOT_RASTER, 16u, 16u, MARK));
     OK(probe_raw_list(once, 1u));
     uint32_t started = *FRAME_STARTED;
     OK(g2_raw_commit(CONS32_G2_RAW_FLIP_RASTER, &fence));
+    CHECK(SLOT(0)[5] == 0x11u);
     CHECK(fence == *COMMIT_SEQ && span_closed());
     for (uint32_t blank = 0; blank < 60u; blank++) {
         WaitFrame();

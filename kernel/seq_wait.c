@@ -5,6 +5,7 @@
  */
 
 #include "seq_internal.h"
+#include "machine_profile.h"
 
 #if __CONS32_PROFILE__
 #define SQ_FOREVER 0xffffffffu
@@ -50,6 +51,11 @@ static void receive(SeqJob *job, volatile uint32_t *bank)
 
 void seq_interrupt(void)
 {
+    if (machine_compact) {
+        /* Each list owner polls its sticky EVENTS. There is no global pending bank. */
+        *CONS32_IRQ_ACK = IRQ_SEQ;
+        return;
+    }
     uint32_t pending = *(__device uint32_t *)0xf005e008u;
     for (uint32_t i = 0; i < SEQ_CHANNELS; i++) {
         if ((pending & (1u << i)) != 0) {

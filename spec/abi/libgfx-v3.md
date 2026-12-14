@@ -7,6 +7,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v3
 
+The [compact MiSTer profile](../devices/mister-compact-v2.md) binds only a
+raster pair. It rejects scene, overlay, region and glyph operations and
+limits display Copper to raster palette moves. An inline list error on a
+started frame returns INVALID when waiting for the failed publication.
+
 **Status:** Implemented by Stage 7. This is the library side of
 [ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner).
 See [Rulings](#rulings) for the implementation decisions.

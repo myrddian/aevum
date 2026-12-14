@@ -50,6 +50,9 @@ void graphics_capture(GraphicsDisplay *d)
 {
     d->mode = *CONS32_MODE;
     d->raster = *CONS32_VIDEO_RASTER;
+    if (machine_compact) {
+        return;
+    }
     d->present_control = *CONS32_PRESENT_CONTROL;
     d->present_origin = *CONS32_PRESENT_ORIGIN;
     d->clip_origin = *CONS32_PRESENT_CLIP_ORIGIN;
@@ -128,6 +131,9 @@ bool graphics_claimed(void)
  * much as one FILLW with interrupts off (the steps of a borrow, a hold and a resume reset it). */
 void graphics_reset_regions(void)
 {
+    if (machine_compact) {
+        return;
+    }
     volatile uint32_t *table = CONS32_REGION(0, 0);
     uint32_t words = 4u * CONS32_REGION_COUNT;
     uint32_t left = kernel_fill_words(table, 0, words);
@@ -145,6 +151,11 @@ void graphics_release(const GraphicsDisplay *d)
     vcon_seq_cancel();
 #endif
     gfx_device_release();
+    if (machine_compact) {
+        *CONS32_MODE = d->mode;
+        *CONS32_VIDEO_RASTER = d->raster;
+        return;
+    }
     *CONS32_PRESENT_CONTROL = d->present_control;
     *CONS32_PRESENT_ORIGIN = d->present_origin;
     *CONS32_PRESENT_CLIP_ORIGIN = d->clip_origin;

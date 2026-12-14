@@ -49,9 +49,12 @@ void gfx_wait(uint32_t wait)
  * wait for the next blank unless the poll raced a publication. */
 void g2_wait_publication(uint32_t published)
 {
-    uint32_t state = CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS);
+    uint32_t status = *CONS32_GFX2_STATUS;
+    uint32_t state = CONS32_GFX2_FRAME_STATE(status);
 
-    if (state == CONS32_GFX2_FRAME_RUNNING || state == CONS32_GFX2_FRAME_COMPLETE) {
+    /* A late list error produces no publication interrupt. Recheck on blank. */
+    if (!(status & CONS32_GFX2_INLINE_CP) &&
+        (state == CONS32_GFX2_FRAME_RUNNING || state == CONS32_GFX2_FRAME_COMPLETE)) {
         g2_state.graphics_wait(published);
     } else if (published == *CONS32_GFX2_FRAME_PUBLISHED) {
         WaitFrame();

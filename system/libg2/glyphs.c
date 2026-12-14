@@ -21,6 +21,10 @@ static Cons32DeviceStatus plane_session(void)
 {
     Cons32DeviceStatus status = g2_access();
 
+    if (status == CONS32_DEVICE_OK && g2_state.compact) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
+
     if (status == CONS32_DEVICE_OK && g2_state.mode != CONS32_G2_1024) {
         status = CONS32_DEVICE_INVALID;
     }
@@ -158,6 +162,10 @@ Cons32DeviceStatus g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t lengt
 {
     Cons32DeviceStatus status = g2_access();
 
+    if (status == CONS32_DEVICE_OK && g2_state.compact) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
+
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -171,6 +179,10 @@ Cons32DeviceStatus g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t lengt
 Cons32DeviceStatus g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)
 {
     Cons32DeviceStatus status = g2_access();
+
+    if (status == CONS32_DEVICE_OK && g2_state.compact) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
 
     if (status != CONS32_DEVICE_OK) {
         return status;

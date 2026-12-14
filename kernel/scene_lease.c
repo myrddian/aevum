@@ -6,6 +6,7 @@
 
 #include "graphics_lend.h"
 
+#include "gfx_device.h"
 #include "seq_internal.h"
 
 /* The scene lease (spec/abi/kernel-v6.md#the-scene-lease, ADR 0028 Amendment 1 A4). The
@@ -58,6 +59,9 @@ static Task *lease_task(int32_t id)
  * screen changes hands or a started prepared graphics job is still in flight. */
 int32_t SceneLease(int32_t task)
 {
+    if (machine_compact) {
+        return KERR_INVALID;
+    }
     Task *current;
     Task *to;
     int32_t result = 0;

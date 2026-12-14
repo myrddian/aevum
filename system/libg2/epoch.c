@@ -19,6 +19,9 @@ static void display_again(void)
 {
     *CONS32_VIDEO_RASTER = g2_state.raster;
     *CONS32_MODE = g2_state.display_mode;
+    if (g2_state.compact) {
+        return;
+    }
     *CONS32_PRESENT_CONTROL = g2_state.present[0];
     *CONS32_PRESENT_ORIGIN = g2_state.present[1];
     *CONS32_PRESENT_CLIP_ORIGIN = g2_state.present[2];

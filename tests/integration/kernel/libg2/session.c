@@ -66,13 +66,12 @@ static int32_t caps_v2(void)
     return 0;
 }
 
-/* The bind frame's working set: the frame descriptor names the raster pair `first`/`second` and
- * the scene pair, both valid and neither flipped; slots 1 and 2 are the raster's two surfaces;
- * the owner gate is armed with its stamp. */
+/* Only the raster pair is valid at bind. The scene page addresses stay reserved.
+ * Slots 1 and 2 name the raster surfaces and the owner gate holds its stamp. */
 static int32_t bound(uint32_t first, uint32_t second, uint32_t width, uint32_t height)
 {
     CHECK(SLOT(0)[0] == first && SLOT(0)[1] == second && SLOT(0)[2] == 0x00180000u);
-    CHECK(SLOT(0)[3] == 0x001CB000u && SLOT(0)[4] == 0x01E00280u && SLOT(0)[5] == 3u);
+    CHECK(SLOT(0)[3] == 0x001CB000u && SLOT(0)[4] == 0x01E00280u && SLOT(0)[5] == 1u);
     CHECK(SLOT(1)[0] == 0 && SLOT(1)[1] == (width | height << 16) && SLOT(1)[2] == width);
     CHECK(SLOT(1)[3] == 0x80001003u && SLOT(2)[1] == SLOT(1)[1] && SLOT(2)[3] == 0x80003003u);
     for (uint32_t slot = 3; slot < 16u; slot++) {

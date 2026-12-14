@@ -64,6 +64,8 @@ typedef struct SndSession {
     uint32_t sample_pins[SND_CHANNELS][2];
     uint32_t pending_sample_refs[SND_SAMPLE_SLOTS];
     uint32_t voice_holds[SND_CHANNELS];
+    bool compact;
+    uint32_t origin[SND_CHANNELS]; /* absolute first point of a resident effect */
 } SndSession;
 
 extern SndSession snd_session;

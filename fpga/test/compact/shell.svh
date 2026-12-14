@@ -1,0 +1,185 @@
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later
+	// A real scaler pulses VBL even while its core framebuffer is disabled.
+	int display_clock;
+	always @(posedge gfx_clk) begin
+		display_clock<=display_clock==1066666 ? 0 : display_clock+1;
+	end
+	assign scaler_rev.FB_VBL=display_clock>=1024000;
+	assign scaler_rev.FB_LL=0;
+	wire hs,vs,de;
+	wire [23:0] rgb;
+	bit video_clk;
+	always #19.53125 video_clk=!video_clk;
+	int visible, reads, cycles, rejects;
+	string banner="CONS-32 shell. Type help for the commands.";
+	string answer="CONS-32 shell ";
+	string input_line="ver";
+	bit prompted, responded, submitted, tested;
+	string result="Compact checks passed";
+	string probe="run /BIN/PROBE";
+	int confirmed;
+	int matched, replied;
+	task automatic type_char(input logic [7:0] ch);
+		repeat(20000) @(negedge cpu_clk);
+		input_push=1;
+		event_word={8'd7,16'd0,ch};
+		@(negedge cpu_clk);
+		input_push=0;
+	endtask
+	initial begin
+		wait(prompted);
+		$display("PASS shell banner");
+		for(int i=0;i<input_line.len();i++) type_char(input_line[i]);
+		type_char(10);
+		submitted=1;
+		if($test$plusargs("probe")) begin
+			wait(responded);
+			repeat(250000) @(negedge cpu_clk);
+			for(int i=0;i<probe.len();i++) type_char(probe[i]);
+			type_char(10);
+		end
+	end
+	always @(posedge cpu_clk) if (machine.text_write) begin
+		for(int i=0;i<4;i+=2) if(machine.lanes[i]) begin
+			logic [7:0] ch;
+			ch=machine.wdata[i*8+:8];
+			if(!prompted) begin
+				matched=ch==banner[matched] ? matched+1 : int'(ch==banner[0]);
+				if(matched==banner.len()) prompted=1;
+			end else if(submitted && !responded) begin
+				replied=ch==answer[replied] ? replied+1 : int'(ch==answer[0]);
+				if(replied==answer.len()) responded=1;
+			end else if(responded && !tested) begin
+				confirmed=ch==result[confirmed] ? confirmed+1 : int'(ch==result[0]);
+				if(confirmed==result.len()) tested=1;
+			end
+		end
+	end
+	task automatic screen;
+		for(int r=0;r<30;r++) begin
+			string line;
+			line="";
+			for(int j=0;j<40;j++) begin
+				logic [7:0] a,b;
+				a=machine.boot_video.even_char[r*40+j];
+				b=machine.boot_video.odd_char[r*40+j];
+				line={line,a>=32 && a<127 ? a : 8'h20,b>=32 && b<127 ? b : 8'h20};
+			end
+			if(line!={80{8'h20}}) $display("%s",line);
+		end
+	endtask
+	always @(posedge video_clk) if (de && !scaler_fwd.FB_EN && !scaler_fwd.FB_FORCE_BLANK && rgb!=0 &&
+		characters>=expected.len()) visible++;
+	always @(posedge cpu_clk) if (!machine.reset) begin
+		cycles++;
+		if (cycles%1000033==0) begin
+			$display("guest %d pc=%x phase=%d sectors=%d writes=%d pixels=%d",cycles,machine.soc.cpu.npc,phase,reads,
+				calls,visible);
+			screen();
+			$display("uPC=%x cmd=%d address=%x age=%d stall=%b",machine.soc.cpu.pc,machine.command,machine.address,
+				machine.bus_waited,machine.gfx_hold);
+			$fflush();
+		end
+	end
+	initial begin
+		string disk;
+		int df;
+		reg [7:0] sector [0:511];
+		if(!$value$plusargs("disk=%s",disk)) $fatal(1,"disk path");
+		df=$fopen(disk,"rb");
+		if(!df) $fatal(1,"missing disk");
+		wait(initialized);
+		@(negedge cpu_clk);
+		mount=1; image_bytes=33554432; readonly_image=1;
+		@(negedge cpu_clk);
+		mount=0;
+		forever begin
+			@(negedge cpu_clk);
+			if(sd_wr) $fatal(1,"write request to read-only image");
+			if(sd_rd) begin
+				if($fseek(df,sd_lba*512,0)!=0 || $fread(sector,df)!=512) $fatal(1,"short read");
+				reads++;
+				if(reads<=10) $display("sector request %d",sd_lba);
+				repeat(9) @(negedge cpu_clk);
+				ack=1; buffer_wr=1;
+				for(int n=0;n<256;n++) begin
+					buffer_addr=n[7:0]; buffer_data={sector[2*n+1],sector[2*n]};
+					@(negedge cpu_clk);
+				end
+				ack=0; buffer_wr=0;
+			end
+		end
+	end
+	reg [7:0] kernel[0:524287];
+	int calls, characters;
+	string expected="boot: validating kernel image";
+	always @(posedge cpu_clk) if(!machine.reset) begin
+		if(phase==4 || phase==3) screen();
+		if(phase==4 || phase==3) $fatal(1,"stopped phase=%d pc=%h",phase,machine.soc.cpu.pc);
+		if(machine.ready && machine.command!=0 && machine.address[31]) begin
+			if(machine.reason!=0) rejects++;
+			if(calls<4 || machine.error || (machine.reason!=0 && rejects<20))
+				$display("MMIO cmd=%d addr=%h write=%h read=%h lanes=%x error=%d refusal=%d",
+					machine.command,machine.address,machine.wdata,machine.rdata,machine.lanes,machine.error,machine.reason);
+			calls++;
+			if(machine.error) $fatal(1,"peripheral rejected access");
+			if(characters<expected.len() && machine.command==2 && machine.address>=32'hf0057000 && machine.address<32'hf00570a0)
+				for(int b=0;b<4;b+=2)
+					if(machine.lanes[b] && machine.address+b==32'hf0057000+2*characters &&
+					   machine.wdata[b*8+:8]==expected[characters]) begin
+						characters++;
+						if(characters==expected.len()) begin
+							$display("PASS real CPU wrote first line to boot console: %s",expected);
+						end
+					end
+		end
+	end
+	initial begin
+		int fd,n,k;
+
+		begin
+			string micro;
+			if(!$value$plusargs("micro=%s",micro)) $fatal(1,"missing microcode path");
+			fd=$fopen(micro,"rb");
+		end
+		if(!fd || $fread(bytes,fd)!=34824) $fatal(1,"bad microcode");
+		$fclose(fd);
+		begin
+			string native_file;
+			if(!$value$plusargs("kernel=%s",native_file)) $fatal(1,"missing kernel path");
+			fd=$fopen(native_file,"rb");
+		end
+		if(!fd) $fatal(1,"missing kernel");
+		n=$fread(kernel,fd);
+		$fclose(fd);
+		assert(n>8 && n<524288 && n%2==0);
+		repeat(4) @(negedge clk_mem);
+		cold=0;
+		wait(initialized);
+		@(negedge cpu_clk);
+		for(int i=0;i<n-8;i+=2) begin
+			k=((i>>12)<<10)|((i>>1)&1023);
+			if(i[11]) chip1.memory[k]={kernel[i+9],kernel[i+8]};
+			else chip0.memory[k]={kernel[i+9],kernel[i+8]};
+		end
+		upload(34824);
+		assert(loaded);
+		wait(characters==expected.len() && visible>=100 && reads>0);
+		$display("PASS guest kernel, VGA text and mounted disk request");
+		if($test$plusargs("shell")) begin
+			wait(responded);
+			repeat(120000) @(negedge cpu_clk);
+			screen();
+			$display("PASS guest processed ver from input FIFO");
+			if($test$plusargs("probe")) begin
+				wait(tested);
+				$display("PASS compact guest software on the integrated RTL");
+			end
+		end
+		$finish;
+	end
+	initial begin
+		repeat(120000000) @(posedge cpu_clk);
+		$fatal(1,"timeout phase=%d mmio=%d characters=%d",phase,calls,characters);
+	end

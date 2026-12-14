@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Assemble a CPU smoke test for the compact MMIO and shared DMA bus."""
+
+import sys
+
+lines = ['; SPDX-FileCopyrightText: 2026 Enzo Reyes','; SPDX-License-Identifier: GPL-3.0-or-later',
+         '    NOT A0 ZERO -> M0']
+def constant(x, dst):
+    prev = 'A0'
+    for i in range(32):
+        if x & (1<<i):
+            lines.append(f'    DEPOSIT {prev} ONE {i} 1 -> {dst}')
+            prev = dst
+    if not x:
+        lines.append(f'    PASS_L A0 ZERO -> {dst}')
+def put(a,x):
+    constant(a,'A5')
+    if x not in (0,1,4):
+        constant(x,'A1')
+        lines.append('    PASS_L A1 ZERO -> M1')
+    lines.append('    PASS_L A5 '+{0:'ZERO',1:'ONE',4:'FOUR'}.get(x,'M1')+' STORE')
+def read(a,n):
+    constant(a,'A5')
+    lines.append(f'    PASS_L A5 ZERO LOAD -> A{n}')
+def words(a, seq):
+    for i,x in enumerate(seq):
+        put(a+i*4,x)
+
+if "--alias" in sys.argv:
+    # All three addresses have identical low 24 bits. End on an intentional fault.
+    put(0x0005a004, 0x12345678)
+    put(0xf005a004, 0x120)
+    read(0x0005a004, 2)
+    read(0xf005a004, 3)
+    put(0x0105a004, 1)
+    lines.append("stop: JMP stop")
+    print("\n".join(lines))
+    sys.exit(0)
+
+pcm=0xf005b000
+channel=pcm+256
+synth=pcm+1024
+put(pcm,0)
+for _ in range(4):
+    put(pcm+4,0x20002000)
+put(pcm,0)
+read(pcm+4,2)
+put(channel,0)
+put(channel+4,7)
+put(channel+8,0)
+put(channel+16,65536)
+put(channel+20,128)
+put(channel+24,0)
+read(channel+20,3)
+# Sawtooth on the right, PCM hard left. The two share the output mixer.
+for reg,x in [(0,0x10000),(3,0),(4,240),(5,128),(6,255),(2,33)]:
+    put(synth+reg*4,x)
+put(0xf005a004,0x120)
+put(0x3000,0x12345678)
+put(0x30fc,0xdeadbeef)
+words(0x2000,[0x3000,0x4000,64,0])
+# Bank 0 copies 64 words. Bank 1 starts PCM twice, jumps past a bad op,
+# then signals. Neither list has a private connection to the sound device.
+words(0x1000,[0x30000000,0,0x50000001,0,0,0])
+words(0x1100,[0x10000000 | ((channel+28)&0xfffffff),71,0x60000002,0,
+              0x70000000,4,0x40000000,0,0x50000003,0,0,0])
+for bank,base,count in [(0xf005e100,0x1000,3),(0xf005e180,0x1100,6)]:
+    words(bank,[base,count,0x2000,1])
+put(0xf005e124,1)
+put(0xf005e1a4,1)
+lines.append('poll:')
+read(0xf005e128,4)
+read(0xf005e1a8,6)
+read(0x4000,7)
+read(0x40fc,8)
+read(0xf005a000,9)
+lines.append('    JMP poll')
+print("\n".join(lines))

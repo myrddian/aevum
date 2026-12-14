@@ -66,10 +66,8 @@ Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp)
     return status;
 }
 
-/* The working set's layout with the frame descriptor naming the session's raster pair and the
- * scene pair, both valid and neither flipped, and slots 1 and 2 the raster's back and front
- * surfaces. The owner part's surface slots of an earlier session are withdrawn. gfx2_set_init
- * leaves the owner part's words unknown to the shadow. */
+/* Bind only the raster pair and its back and front surfaces. The scene page addresses
+ * stay in the layout for a raw scene or a lessee. Withdraw earlier owner surfaces. */
 void g2_bind_frame(void)
 {
     bool high = g2_state.mode == CONS32_G2_1024;
@@ -79,7 +77,7 @@ void g2_bind_frame(void)
         0, width | height << 16, width,
         GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_BACK)};
 
-    gfx2_set_init();
+    gfx2_set_init(GFX2_FRAME_RASTER_VALID);
     g2_shadow_invalidate();
     if (!high) {
         CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = GFX2_RASTER_640_0;
@@ -102,6 +100,9 @@ Cons32DeviceStatus g2_wait_published(uint32_t stamp)
         Cons32DeviceStatus status = g2_access();
         if (status != CONS32_DEVICE_OK || gfx2_published(stamp)) {
             return status;
+        }
+        if (gfx2_list_error(*CONS32_GFX2_STATUS, stamp)) {
+            return CONS32_DEVICE_INVALID;
         }
         if (__builtin_rdctx(7) == 0) {
             return CONS32_DEVICE_BUSY;

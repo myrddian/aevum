@@ -1,5 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later
+if {[file isdirectory gfx]} {
+    set_global_assignment -name SEARCH_PATH gfx
+    foreach f [concat {gfx/v2_review_pkg.sv gfx/v2_config_pkg.sv} [lsort [glob gfx/*.sv]]] {
+        if {![info exists cons32_seen($f)]} {
+            set_global_assignment -name SYSTEMVERILOG_FILE $f
+            set cons32_seen($f) 1
+        }
+    }
+}
 set_global_assignment -name VERILOG_MACRO CONS32_QUARTUS
 foreach dir {processor memory sound io} {
     foreach src [lsort [glob core/$dir/*.sv]] {set_global_assignment -name SYSTEMVERILOG_FILE $src}

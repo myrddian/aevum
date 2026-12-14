@@ -5,6 +5,8 @@
  */
 
 #include "timing.h"
+#include "machine_profile.h"
+#include <cons32_compact.h>
 
 /* The owner holds a cooperative claim until task_release. MMIO remains available to standalone
  * programs. The kernel keeps no pointers to guest code and runs the cleanup with the lock held. */
@@ -42,6 +44,11 @@ static void silence(void)
     for (index = 0; index < 8; index++) {
         *CONS32_CHANNEL_CONTROL(index) = 0;
         *CONS32_VOICE_CONTROL(index) = 0;
+    }
+    if (machine_compact) {
+        for (; index < CONS32_COMPACT_VOICES; index++) {
+            *CONS32_COMPACT_CONTROL(index) = 0;
+        }
     }
     *CONS32_SOUND_FILTER_MODE = 0;
 }

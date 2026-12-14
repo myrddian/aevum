@@ -44,6 +44,9 @@
 #define CONS32_GFX2_FRAME_STATE(status) ((status) & 3u)
 #define CONS32_GFX2_COMMIT_STATE(status) (((status) >> 4) & 3u)
 #define CONS32_GFX2_DEFERRED 0x100u
+/* Optional inline CP. A failed FRAME_COMMIT started but will never publish. */
+#define CONS32_GFX2_LIST_ERROR 0x200u
+#define CONS32_GFX2_INLINE_CP 0x400u
 #define CONS32_GFX2_RASTER_FRONT(status) (((status) >> 12) & 1u)
 #define CONS32_GFX2_SCENE_FRONT(status) (((status) >> 13) & 1u)
 #define CONS32_GFX2_FRAME_IDLE 0u

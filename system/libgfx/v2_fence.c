@@ -36,12 +36,21 @@ bool gfx2_published(uint32_t stamp)
     return before_session(stamp) || GFX2_REACHED(*CONS32_GFX2_PUBLISHED_COMMIT, stamp);
 }
 
+/* The single-walker device can discover an error after a frame starts. An older
+ * result may still await publication, so compare its stamp before reporting failure. */
+bool gfx2_list_error(uint32_t status, uint32_t stamp)
+{
+    return (status & CONS32_GFX2_INLINE_CP) && (status & CONS32_GFX2_LIST_ERROR) &&
+           *CONS32_GFX2_FRAME_COMMIT == stamp;
+}
+
 /* Whether the event has happened, or the commit that carried the stamp was discarded: by a
  * GRAPHICS_RELEASE, or with a refused set. The commit state is read before FRAME_COMMIT, so a
  * start between the two reads is seen as a start. */
 static Cons32DeviceStatus poll(uint32_t stamp, uint32_t event)
 {
-    uint32_t commit = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
+    uint32_t status = *CONS32_GFX2_STATUS;
+    uint32_t commit = CONS32_GFX2_COMMIT_STATE(status);
 
     if (!gfx2_started(stamp)) {
         bool live = commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING;
@@ -50,7 +59,7 @@ static Cons32DeviceStatus poll(uint32_t stamp, uint32_t event)
     if (event == CONS32_GFX_FRAME_STARTED || gfx2_published(stamp)) {
         return CONS32_DEVICE_OK;
     }
-    return CONS32_DEVICE_PENDING;
+    return gfx2_list_error(status, stamp) ? CONS32_DEVICE_INVALID : CONS32_DEVICE_PENDING;
 }
 
 /* Sample PUBLISHED, then STARTED, then poll the fence. A full presentation latch
@@ -60,7 +69,8 @@ static Cons32DeviceStatus poll(uint32_t stamp, uint32_t event)
 bool gfx2_start_blocked(uint32_t published)
 {
     return *CONS32_GFX2_FRAME_STARTED - published == 2u &&
-           (*CONS32_IRQ_ENABLE & CONS32_IRQ_FRAME_PUBLISHED) != 0;
+           (*CONS32_IRQ_ENABLE & CONS32_IRQ_FRAME_PUBLISHED) != 0 &&
+           !(*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP);
 }
 
 typedef uint32_t (*GraphicsWaitFn)(uint32_t published);
