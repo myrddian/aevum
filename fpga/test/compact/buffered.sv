@@ -21,12 +21,23 @@ module buffered #(parameter bit CACHE = 1);
 	cons32_sdram #(.RAM_BITS(15), .SOUND_BITS(18), .ROM_BITS(17), .BUS_AGE(1), .CACHE(CACHE)) ram (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n), .SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n),
 		.SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
-	sdram_chip #(.CHIP(0), .RAM_BITS(19)) chip0 (.*);
-	sdram_chip #(.CHIP(1), .RAM_BITS(19)) chip1 (.*);
+	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(19)) chip0 (.*);
+	sdram_chip #(.HALF_RATE(1), .CHIP(1), .RAM_BITS(19)) chip1 (.*);
 
 	int stores, reads, writes, pauses[2][10], refresh_busy;
 	bit last_chip;
+	realtime previous_pin_edge;
+	logic [18:0] launched;
+	always @(negedge clk) begin
+		#1;
+		launched = {cs_n,ras_n,cas_n,we_n,ba,a};
+	end
 	always @(posedge clk) begin
+		if (previous_pin_edge != 0) begin
+			assert($realtime - previous_pin_edge == 15.625);
+			assert(launched === {cs_n,ras_n,cas_n,we_n,ba,a});
+		end
+		previous_pin_edge = $realtime;
 		if ({ras_n,cas_n,we_n} != 7 && cs_n != last_chip) $fatal(1, "late chip select");
 		last_chip = cs_n;
 		if (initialized && {ras_n,cas_n,we_n} == 3'b100) stores++;

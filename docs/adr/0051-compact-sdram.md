@@ -44,13 +44,9 @@ checks the full byte address, minimum age, alignment and byte lanes.
   rising edge. A store transfers ownership then. A read receives one
   aux_reply with aux_q in that clock domain. No speculative second word.
   The machine ties aux_urgent low. Refresh takes priority at its deadline.
-* Select the chip during NOP before ACT. Launch the column command three
-  memory clocks after ACT. Register address, masks, both write beats and
-  output enable. Forward an inverted clock with a DDR output. At CL3 the
-  chip launches read beats 6.5 and 7.5 clocks after ACT launch. Sample
-  DQ at clocks 8 and 9, then assemble the word. Check setup against each
-  launch and hold against the following launch. See the [SDRAM timing
-  sources](../../fpga/memory/README.md).
+* Runs 39a and 39b used CL3 and an inverted 128 MHz forwarded clock.
+  Both failed setup at the first DQ register. The [input buffer
+  schedule](0052-sdram-capture.md) supersedes that pin timing only.
 
 The [PSX](https://github.com/MiSTer-devel/PSX_MiSTer/blob/main/rtl/sdram.sv)
 and [SNES](https://github.com/MiSTer-devel/SNES_MiSTer/blob/master/rtl/sdram.sv)

@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MiSTer CPU and SDRAM bring-up
 
 The MiSTer `sys_top` instantiates the CONS-32 `emu` with the DE10-Nano pinout.
-One PLL generates the 128 MHz SDRAM and 25.6 MHz video clocks. The SDRAM
+One PLL generates the 128 MHz memory controller and 25.6 MHz video clocks. The SDRAM
 controller supplies the 16 MHz CPU clock. The CPU sees the default 16 MiB
 of guest RAM on the 128 MiB XS-DS module. Unmapped accesses receive a bus
 error. The machine includes writable microcode, native RAM and ROM loaders,
@@ -17,7 +17,9 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 
 [Run 38c placement and timing](compact-fit.md) covers the whole board
 before [SDRAM buffering](../../docs/adr/0051-compact-sdram.md). See the
-[39a and 39b comparison](compact-sdram.md) for cache and wait measurements. The compact
+[40b timing and earlier comparisons](compact-sdram.md) for cache and wait measurements.
+The [input buffer](../../docs/adr/0052-sdram-capture.md) uses a 64 MHz
+SDRAM pin clock while retaining the 128 MHz controller. The compact
 profile stages its own controller. The original profile keeps its fixed waits.
 
 Pass `-CompactV2 -FastFit` to the build command below to select the
