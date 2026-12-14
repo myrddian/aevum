@@ -7,7 +7,6 @@ package v2_review_pkg;
 		logic [31:0] address;
 		logic [3:0] lanes;
 		logic [31:0] wdata;
-		logic list_owner;
 	} guest_fwd_t;
 	typedef struct packed {
 		logic selected;
@@ -29,7 +28,7 @@ package v2_review_pkg;
 		logic vblank;
 	} timebase_fwd_t;
 	typedef struct packed {
-		logic hold_guest;
+		logic stall_video;
 		logic gfx_ready;
 		logic irq9;
 		logic irq10;

@@ -35,6 +35,16 @@ RTL, simulation drivers and test programs.
 
 ## Define the hardware interface before writing RTL
 
+- Keep devices independent. Use the defined buses for all inter-device
+  transactions. MMIO is part of the CPU address space. A CPU or DMA
+  access presents the same address, command, data and lanes. Keep the
+  grant, list identity and execution state inside the bus master and
+  arbiter. Never add a private device link or use device readiness to
+  reset or pause unrelated devices.
+- For the compact board, run `sh fpga/test/compact/bus.sh` to check
+  actual signal sources as well as port widths. Investigate a failed
+  isolation check at the offending connection. See
+  [ADR 0053](../docs/adr/0053-compact-isolation.md).
 - For each new or changed production block boundary, write its interface contract first.
   Name the state the block owns, its caller, and the operations that may cross the boundary.
   List the ports by direction and width, their source and consumer, and when each value is valid.

@@ -119,11 +119,11 @@ module vr_control (
 	wire pop=level!=0 && phase;
 	wire [4:0] after_level=level+{4'd0,pushing}-{4'd0,pop};
 	wire closing=(us==2 || aborting || (pushing && remain==4)) && after_level==0;
-	wire hold_cpu=!init || picture_fwd.fault || upload_rev.fault || dispatch_rev.failed ||
+	wire stall_video=!init || picture_fwd.fault || upload_rev.fault || dispatch_rev.failed ||
 		(timebase_fwd.vblank && picture_fwd.busy) ||
 		(pushing && !upload_rev.space) || (closing && !upload_rev.empty) ||
 		(terminal && target==EDIT && preliminary==0 && !editing_rev_ready);
-	wire tick=timebase_fwd.guest_due && !hold_cpu;
+	wire tick=timebase_fwd.guest_due && !stall_video;
 	wire blank=tick && timebase_fwd.vblank;
 	wire ack=tick && terminal && !(pushing==0 && want && target==FIFO);
 	wire accept=ack && reason==0;
@@ -152,7 +152,7 @@ module vr_control (
 	assign palette_bus_fwd.request=preview && target==PAL;
 	assign palette_bus_fwd.commit_io=accept && target==PAL;
 	assign blank_fwd.vblank=blank;
-	assign timebase_rev.hold_guest=hold_cpu;
+	assign timebase_rev.stall_video=stall_video;
 	assign timebase_rev.gfx_ready=init;
 	always_ff @(posedge clk)
 		if(reset) begin issued<=0; wait_edges<=0; end

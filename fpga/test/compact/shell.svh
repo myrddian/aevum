@@ -86,14 +86,14 @@
 	endtask
 	always @(posedge video_clk) if (de && !scaler_fwd.FB_EN && !scaler_fwd.FB_FORCE_BLANK && rgb!=0 &&
 		characters>=expected.len()) visible++;
-	always @(posedge cpu_clk) if (!machine.reset) begin
+	always @(posedge cpu_clk) if (!machine.reset && machine.guest_started) begin
 		cycles++;
 		if (cycles%1000033==0) begin
 			$display("guest %d pc=%x phase=%d sectors=%d writes=%d pixels=%d",cycles,machine.soc.cpu.npc,phase,reads,
 				calls,visible);
 			screen();
 			$display("uPC=%x cmd=%d address=%x age=%d stall=%b",machine.soc.cpu.pc,machine.command,machine.address,
-				machine.bus_waited,machine.gfx_hold);
+				machine.bus_waited,machine.gfx_sel && !machine.ready);
 			$fflush();
 		end
 	end

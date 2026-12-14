@@ -5,11 +5,11 @@
 // Requests are stable through the falling guest clock. Register the reply before
 // the next rising edge. Keep the memory service running while the CPU waits.
 module cons32_video_port (
-	input wire clk, cpu_clk, power_reset, machine_reset, list_owner,
+	input wire clk, cpu_clk, power_reset, machine_reset,
 	input wire [1:0] command,
 	input wire [31:0] address,wdata,
 	input wire [3:0] lanes,
-	output wire selected, ready, fault, pause_guest, initialized,
+	output wire selected, ready, fault, initialized,
 	output wire [2:0] reason,
 	output wire [31:0] rdata,
 	output wire irq6,irq9,irq10,
@@ -34,36 +34,35 @@ module cons32_video_port (
 	timebase_rev_t timebase_rev;
 	authority_rev_t authority_rev;
 	authority_fwd_t authority_fwd;
-	assign guest_fwd={command,address,lanes,wdata,list_owner};
+	assign guest_fwd={command,address,lanes,wdata};
 	// The compact CPU has no graphics stage sequencer. Protect its alias.
 	assign authority_fwd.deny_reason=(address>=32'hf005e800 && address<32'hf005ed20) ? 3'd6 : 3'd0;
 	assign authority_fwd.stage_take=0;
 	assign timebase_fwd={due,blank};
-	logic held,refresh_irq,start_irq,publish_irq,init_q;
+	logic refresh_irq,start_irq,publish_irq,init_q;
 	always_ff @(posedge clk) begin
 		cpu_sample<=cpu_clk;
 		init_q<=timebase_rev.gfx_ready && !reset;
 		if(reset || !timebase_rev.gfx_ready) begin
-			refresh<=0; reply<='0; held<=0;
+			refresh<=0; reply<='0;
 			refresh_irq<=0; start_irq<=0; publish_irq<=0;
 		end else if(due) begin
-			held<=timebase_rev.hold_guest;
 			reply<=guest_rev;
-			refresh_irq<=blank && !timebase_rev.hold_guest;
+			refresh_irq<=blank && !timebase_rev.stall_video;
 			start_irq<=timebase_rev.irq9;
 			publish_irq<=timebase_rev.irq10;
-			if(!timebase_rev.hold_guest)
+			if(!timebase_rev.stall_video)
 				refresh<=blank ? refresh-20'd799997 : refresh+20'd3;
 		end
 	end
 	assign initialized=init_q && !reset;
 	assign selected=guest_rev.selected;
-	assign ready=reply.ready && !held;
+	// The controller only acknowledges a transfer on an unstalled tick.
+	assign ready=reply.ready;
 	assign reason=reply.error ? reply.reason : 3'd0;
 	assign fault=reply.error && (reply.reason==0 || command==3 || |address[1:0] || lanes==0);
 	wire [31:0] refused={{8{lanes[3]}},{8{lanes[2]}},{8{lanes[1]}},{8{lanes[0]}}};
 	assign rdata=reply.error ? refused : reply.rdata;
-	assign pause_guest=held;
 	assign irq6=refresh_irq;
 	assign irq9=start_irq;
 	assign irq10=publish_irq;

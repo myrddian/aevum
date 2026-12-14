@@ -28,6 +28,13 @@ def words(a, seq):
     for i,x in enumerate(seq):
         put(a+i*4,x)
 
+if "--hole" in sys.argv:
+    read(0xf005c300,2)
+    read(0xf005c3fc,3)
+    lines.append("stop: JMP stop")
+    print("\n".join(lines))
+    sys.exit(0)
+
 if "--alias" in sys.argv:
     # All three addresses have identical low 24 bits. End on an intentional fault.
     put(0x0005a004, 0x12345678)
@@ -62,11 +69,11 @@ put(0x3000,0x12345678)
 put(0x30fc,0xdeadbeef)
 words(0x2000,[0x3000,0x4000,64,0])
 # Bank 0 copies 64 words. Bank 1 starts PCM twice, jumps past a bad op,
-# then signals. Neither list has a private connection to the sound device.
+# then writes one video descriptor and signals over the same bus.
 words(0x1000,[0x30000000,0,0x50000001,0,0,0])
 words(0x1100,[0x10000000 | ((channel+28)&0xfffffff),71,0x60000002,0,
-              0x70000000,4,0x40000000,0,0x50000003,0,0,0])
-for bank,base,count in [(0xf005e100,0x1000,3),(0xf005e180,0x1100,6)]:
+              0x70000000,4,0x40000000,0,0x10260000,0x12345678,0x50000003,0,0,0])
+for bank,base,count in [(0xf005e100,0x1000,3),(0xf005e180,0x1100,7)]:
     words(bank,[base,count,0x2000,1])
 put(0xf005e124,1)
 put(0xf005e1a4,1)
@@ -76,5 +83,6 @@ read(0xf005e1a8,6)
 read(0x4000,7)
 read(0x40fc,8)
 read(0xf005a000,9)
+read(0xf0260000,10)
 lines.append('    JMP poll')
 print("\n".join(lines))

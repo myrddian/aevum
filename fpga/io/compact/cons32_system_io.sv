@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 module cons32_system_io #(parameter integer RAM_BITS=24) (
-	input logic clk, clk_mem, reset, advance, list_owner, start_disk, disk_locked, console_locked,
-	input logic [31:0] disk_target, console_target,
-	output wire disk_idle, disk_done, disk_failed,
+	input logic clk, clk_mem, reset, advance,
 	input logic [1:0] cmd,
 	input logic [31:0] address, data,
 	input logic [3:0] lanes,
@@ -51,12 +49,9 @@ module cons32_system_io #(parameter integer RAM_BITS=24) (
 	              (timer_page && offset < 32 && field != 3) || (disk_page && offset < 'h210);
 	assign error = cmd != 0 && (!mapped || cmd == 3 || lanes == 0 || offset[1:0] != 0);
 	wire active = selected && !error && advance && !reset;
-	wire locked_disk = !list_owner && disk_locked && cmd == 2 &&
-	                   (offset < 'h200 || (lanes == 15 && (offset == 'h200 || offset == 'h208)));
-	wire locked_text = !list_owner && console_locked && address >= console_target && address-console_target < 160;
 	wire [31:0] text_q;
 	cons32_text_rows text_rows (.clk, .clk_mem, .reset,
-		.wr(active && text_page && cmd == 2 && !locked_text), .index(11'((address-32'hf0057000)>>2)),
+		.wr(active && text_page && cmd == 2), .index(11'((address-32'hf0057000)>>2)),
 		.lanes, .data, .q(text_q));
 	wire put = active && cmd == 2 && lanes == 15;
 	wire [2:0] disk_refusal;
@@ -73,18 +68,17 @@ module cons32_system_io #(parameter integer RAM_BITS=24) (
 			.acknowledge(update && field == 2), .data, .period(period[n]), .remaining(remaining[n]),
 			.pending(pending[n]), .expiry(irq_events[n]));
 	end endgenerate
-	cons32_disk disk (.clk, .clk_mem, .reset, .advance, .list_start(start_disk), .list_target(disk_target),
-		.idle(disk_idle), .read_done(disk_done), .read_failed(disk_failed),
-		.selected(active && disk_page && !locked_disk), .cmd, .offset(offset[9:0]),
+	cons32_disk disk (.clk, .clk_mem, .reset, .advance, .list_start(1'b0), .list_target(32'd0),
+		.idle(), .read_done(), .read_failed(),
+		.selected(active && disk_page), .cmd, .offset(offset[9:0]),
 		.lanes, .data, .q(disk_q), .refusal(disk_refusal), .irq_event(irq_events[3]), .mount,
 		.readonly_image, .image_bytes, .sd_lba, .sd_rd, .sd_wr, .ack, .buffer_wr, .buffer_addr,
 		.buffer_data, .buffer_q);
 	always_comb begin
 		refusal = 0;
 		if (cmd != 0 && !error) begin
-			if (disk_page) refusal = locked_disk ? 4 : disk_refusal;
-			else if (text_page) refusal = cmd == 2 && locked_text ? 4 : 0;
-			else if (lanes != 15) refusal = 2;
+			if (disk_page) refusal = disk_refusal;
+			else if (!text_page && lanes != 15) refusal = 2;
 			else if (cmd == 2 && (features || input_page || size_page || (timer_page && field == 1))) refusal = 1;
 		end
 		readback = 0;

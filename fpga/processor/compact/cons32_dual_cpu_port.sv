@@ -34,6 +34,8 @@ module cons32_dual_cpu_port (
 
 	logic owner, turn;
 	logic [1:0] age;
+	logic [1:0] grant_command;
+	logic [31:0] grant_address, grant_data;
 	wire pick = cmd[turn] != 0 ? turn : !turn;
 	wire stalled = list_owner && !ready;
 	assign cpu_hold = stalled;
@@ -45,7 +47,7 @@ module cons32_dual_cpu_port (
 			.complete(list_owner && owner == i && ready),.bus_fault,.event_irq(events[i]),
 			.reg_read(access_ok && bank == i && cpu_command == 1),
 			.reg_write(access_ok && bank == i && cpu_command == 2),.regno,
-			.data_in(list_owner ? rdata : cpu_data),.command(cmd[i]),.address(addr[i]),
+			.reg_data(cpu_data),.data_in(rdata),.command(cmd[i]),.address(addr[i]),
 			.write_data(payload[i]),.readback(reply[i]),.refusal(status[i]));
 	end endgenerate
 	always_ff @(posedge clk) begin
@@ -61,15 +63,19 @@ module cons32_dual_cpu_port (
 					turn <= !owner;
 				end
 			end else if (!terminal_edge && !cpu_busy_next && cpu_command == 0 && cmd[pick] != 0) begin
+				// Freeze the entire request before it reaches the shared decoder.
+				grant_command <= cmd[pick];
+				grant_address <= addr[pick];
+				grant_data <= payload[pick];
 				list_owner <= 1;
 				owner <= pick;
 			end
 			age <= stalled ? (age == 3 ? age : age + 1'b1) : 2'd0;
 		end
 	end
-	assign command = list_owner ? cmd[owner] : selected ? 2'd0 : cpu_command;
-	assign address = list_owner ? addr[owner] : cpu_address;
-	assign wdata = list_owner ? payload[owner] : cpu_data;
+	assign command = list_owner ? grant_command : selected ? 2'd0 : cpu_command;
+	assign address = list_owner ? grant_address : cpu_address;
+	assign wdata = list_owner ? grant_data : cpu_data;
 	assign waited = list_owner ? age : cpu_waited;
 	assign lanes = list_owner ? 4'hf : cpu_lanes;
 endmodule

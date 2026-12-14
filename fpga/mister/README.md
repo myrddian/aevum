@@ -28,6 +28,24 @@ Python 3 on PATH and the font from `make build/font8x16.bin`. It enables the
 MiSTer framebuffer, two basic DMA lists and the 12-channel PCM engine.
 Omit `-ClockWait`. The default build and its command options are described below.
 
+The [bus regression](../test/compact/bus.sh) checks the sources of
+machine inputs, grant registers, DMA configuration and graphics request
+and response registers in Verilator's elaborated XML. It follows logic
+between pins, including the enables on registered transfers. A matching
+list of port names and widths alone cannot pass this check.
+
+The compact build checks [device isolation](../../docs/adr/0053-compact-isolation.md)
+with [TimeQuest](report-isolation.tcl) after fitting. See
+`output_files/isolation.tsv` for both directions of each device pair.
+`NONE` means no direct timed register path was found. `PATH` reports the
+worst slack for that pair. `UNEXPECTED` fails the check even for positive
+slack. Rows overlap where a check targets a specific register.
+This checks the fitted clock constraints. The bus regression separately
+exercises a video-only reset, a delayed boot, a stalled CPU transaction
+and a stalled DMA write while checking independent PCM progress.
+See the [41e board results](compact-isolation.md) for fitted resources,
+the comparison with 40b and 41b, and the remaining timing failures.
+
 Build the guest images and run the compact RTL smoke tests with Verilator 5
 on Linux from the repository root.
 
