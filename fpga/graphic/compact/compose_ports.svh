@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later
+	input wire clk,
+	input wire reset,
+	input v2_review_pkg::host_fwd_t host_fwd,
+	input v2_review_pkg::write_data_fwd_t write_data_fwd,
+	input v2_review_pkg::compose_bus_fwd_t compose_bus_fwd,
+	output wire compose_bus_rev_initialized,
+	output wire [31:0] compose_bus_rev_data,
+	input v2_review_pkg::blank_fwd_t blank_fwd,
+	input v2_review_pkg::apply_fwd_t apply_fwd,
+	input v2_review_pkg::enabled_fwd_t enabled_fwd,
+	input v2_review_pkg::view_fwd_t view_fwd,
+	output v2_review_pkg::picture_fwd_t picture_fwd,
+	output v2_review_pkg::moves_fwd_t moves_fwd,
+	input v2_review_pkg::moves_rev_t moves_rev,
+	output v2_review_pkg::state_word_fwd_t state_word_fwd,
+	output v2_review_pkg::scan_begin_fwd_t scan_begin_fwd,
+	input v2_review_pkg::scan_fwd_t scan_fwd,
+	output v2_review_pkg::indexed_fwd_t indexed_fwd,
+	input v2_review_pkg::indexed_rev_t indexed_rev,
+	output v2_review_pkg::colour_fwd_t colour_fwd,
+	input v2_review_pkg::colour_rev_t colour_rev

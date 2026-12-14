@@ -7,6 +7,12 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 kernel ABI v9
 
+On the [compact MiSTer board](../devices/mister-compact-v2.md) GraphicsLend(1)
+and SceneLease return KERR_INVALID. The kernel leaves both list banks to
+their MMIO owners and acknowledges IRQ 8 without reading a global pending
+register. The kernel job service is unavailable. Disk and console code use
+ordinary device accesses. Task cleanup silences all twelve PCM channels.
+
 **Status:** Accepted by the owner 2026-12-12 (rulings E1 to E8 and question Q1; Q2 answered).
 Written before any code by Task 9 of
 [the V2 library plan](../../docs/superpowers/plans/2026-12-11-graphics-v2-library.md), from the

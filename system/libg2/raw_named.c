@@ -29,6 +29,7 @@ static RawSurface written[G2_RAW_NAMING_SLOTS + 1u];
 static RawSurface snapshots[3][G2_RAW_NAMING_SLOTS + 1u];
 static RawSet newest, prior, oldest;
 static bool changed;
+static uint32_t scene_slots;
 
 void g2_raw_named_reset(void)
 {
@@ -36,6 +37,7 @@ void g2_raw_named_reset(void)
     prior.surfaces = NULL;
     oldest.surfaces = NULL;
     memset(written, 0, sizeof(written));
+    scene_slots = 0;
     changed = true;
 }
 
@@ -44,8 +46,19 @@ void g2_raw_named_write(uint32_t slot, const uint32_t *words)
     if (slot >= 1u && slot <= G2_RAW_NAMING_SLOTS) {
         RawSurface s = {words[0], words[1], words[2], words[3]};
         written[slot] = s;
+        uint32_t role = (s.word3 >> 12) & 7u;
+        scene_slots &= ~(1u << slot);
+        if ((s.word3 & WORD3_VALID) &&
+            (role == GFX2_ROLE_SCENE_BACK || role == GFX2_ROLE_SCENE_FRONT)) {
+            scene_slots |= 1u << slot;
+        }
         changed = true;
     }
+}
+
+bool g2_raw_has_scene(void)
+{
+    return scene_slots != 0;
 }
 
 /* Only acceptance rotates the three stamps. Copy changed surfaces into a

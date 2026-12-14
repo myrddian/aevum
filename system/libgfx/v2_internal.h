@@ -62,7 +62,9 @@
 #define GFX2_FORMAT_1BPP 0u
 #define GFX2_FORMAT_8BPP 3u
 #define GFX2_ROLE_RASTER_BACK 1u
+#define GFX2_ROLE_SCENE_BACK 2u
 #define GFX2_ROLE_RASTER_FRONT 3u
+#define GFX2_ROLE_SCENE_FRONT 4u
 #define GFX2_SURFACE_WORD3(format, role) (0x80000000u | ((uint32_t)(role) << 12) | (format))
 
 /* The transfer commands, and what a part may hold: half of the command and cost caps. */
@@ -110,7 +112,7 @@ extern Gfx2State gfx2_state;
  * frame descriptor and an empty gate record, and restarts the session's fences. gfx2_slot_write
  * stores 16 words with word 3 last. The gate calls are for a commit span: the caller holds
  * interrupts off. */
-void gfx2_set_init(void);
+void gfx2_set_init(uint32_t valid_pairs);
 void gfx2_fences_init(void);
 void gfx2_owner_reopen(void);
 void gfx2_lease_open(void);
@@ -140,6 +142,7 @@ bool gfx2_slot_busy(void);
 bool gfx2_start_blocked(uint32_t published);
 bool gfx2_started(uint32_t stamp);
 bool gfx2_published(uint32_t stamp);
+bool gfx2_list_error(uint32_t status, uint32_t stamp);
 void gfx2_fences_note(void);
 Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms);
 Cons32DeviceStatus gfx2_idle(void);

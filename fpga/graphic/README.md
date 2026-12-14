@@ -10,7 +10,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 Graphics V2 renders a command list into private video memory. The CPU submits work,
 the command processor (CP) orders it, and one programmable pixel processor (PP) array
 shades four pixels at a time. The display refreshes independently of rendering.
-This is a starting reference for MiSTer RTL. The compact core has no V2 renderer yet.
+This is a starting reference for MiSTer RTL. The [compact V2 board](../mister/README.md#compact-v2) selects the single-raster implementation in `compact/`.
 
 Read the [FPGA rules](../AGENTS.md), [machine diagrams](../../docs/research/machine-review/README.md)
 and [V2 block map](../../docs/research/graphics-v2-rtl-map.md). Implement the observable

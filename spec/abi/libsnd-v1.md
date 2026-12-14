@@ -13,6 +13,20 @@ input. The system disk installs the same object at `/SYS/LIB/LIBSND.O` and the h
 normal libc input. See [ELF objects](elf-v1.md#program-and-library-objects) and the
 [C calling convention](c-calling-v1.md).
 
+## Compact MiSTer board
+
+The [compact V2 profile](../devices/mister-compact-v2.md#sound) limits resident
+sample storage to 262,144 bytes. `SND_SAMPLE_BYTES` is the reference maximum.
+The allocator rejects a larger sample and reports NO_SPACE if the current
+free extents cannot hold a request. Handles, positions, music reservations
+and priority selection retain the eight-channel LIBSND ABI. A direct driver
+can use all twelve voices through `cons32_compact.h`.
+
+On this board LIBSND programs absolute sample points, handles staged MOD
+instrument changes through NEXT and SWAP, and schedules timed work on the
+CPU. Existing guest binaries that drive the length registers directly
+require a port. Relink library clients with the matching LIBSND object.
+
 ## Calling and ownership
 
 Functions return a signed `Cons32DeviceStatus` and use 32-bit scalar arguments. Records contain

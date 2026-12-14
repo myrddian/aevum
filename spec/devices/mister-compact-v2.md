@@ -1,0 +1,71 @@
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Compact MiSTer V2 profile
+
+This opt-in FPGA profile specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../docs/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
+
+## Identification and memory
+
+The board clocks main memory at 128 MHz, graphics at 64 MHz and the CPU at 16 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input, map and output TRAM hold 64, 16 and 32 KiB respectively.
+
+Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 8. Bit 3 selects V2. The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 8 and STATUS bit 10 identifies the compact PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
+
+## Graphics submission and errors
+
+The producer fills the physical descriptor and list window at `F0260000` and `F0264000`. Set only RASTER_VALID and, on a flip, FLIP_RASTER. Reserved layout addresses for scene pages are inert. Scene-valid flags, scene roles and scene flips are unavailable. Write 1 to COMMIT at `F005C30C`. Keep the submitted bank unchanged while owned by hardware. Retain the existing two-slot ordering and separate STARTED and PUBLISHED events.
+
+| STATUS at F005C308 | Meaning |
+|---|---|
+| 1–0, 5–4, 8 | Frame state, commit state and deferred flag as in v14 |
+| 9 | List error for the active commit |
+| 10 | One walker checks work as it executes |
+| 12 | Raster front page |
+
+Software checks lists and descriptor ranges before submission. An accepted commit may start and subsequently fail. A failed frame is not published. Its earlier VRAM writes may persist. Read FRAME_COMMIT at `F005C31C` with STATUS. A matching failure completes an outstanding publication wait with INVALID. Check published stamps first because an older frame may still be awaiting presentation. Do not use a fixed difference between STARTED and PUBLISHED as a count of queued work. A new launch or release clears the error indication. Rebuild any affected surfaces before reuse.
+
+The kernel refuses enabling graphics lending and granting a scene lease on this profile. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
+
+## Display
+
+One packed indexed raster at 640 × 480 or 1024 × 768 feeds a 256-entry palette. There is no separate scene, glyph plane or independent scroll region. The display reads VRAM, applies Copper palette changes and writes XRGB8888 to alternate MiSTer buffers. Physical framebuffer selection changes at scaler blank. Guest blank advances at 60 Hz of running guest time. IRQ bits 6, 9 and 10 report blank, start and publication.
+
+Copper memory starts at `F0258000`. Each of two 8 KiB banks holds 1,024 pairs. Select enable in bit 0 and the bank in bit 1 of `F005C09C`. Edit the inactive bank. A pair has header `0x80000000 | ((0x100 + palette_index) << 10) | row` and a 24-bit RGB value. Use ascending or equal rows, at most eight moves per row, and terminate with two zero words. The last pair must allow termination. Unsupported moves or malformed ordering stop execution of that bank. Software owns list construction.
+
+The startup console uses MODE, CURSOR and STYLE at `F0056000/4/8` and the 4,800-byte text window at `F0057000`. Mode zero selects graphics. Other modes select the 80 × 30 startup display. The mirror renders character bytes in white on black from the built-in 8 × 16 font. Attributes, cursor and style have register or RAM readback only. There is no text overlay or writable font memory.
+
+## DMA
+
+The kernel leaves list programming to the application. It acknowledges IRQ 8 and leaves EVENTS for the programmer to poll and clear. The four-channel kernel job protocol and its global pending register are unavailable.
+
+The two independently started banks are at `F005E100` and `F005E180`. Use aligned full-word transfers. Offsets 00, 04, 08 and 0C select list base, pair count, descriptor base and descriptor count. Write 1 to 24 to launch or 2 to stop. Read 28 for status, 30 for events, 38 for PC, 3C for progress and 40 for the fault address. Acknowledge events at 34. Lists share IRQ 8. The CPU has priority. A stalled transfer retains ownership. Ready lists alternate on completed words.
+
+Each instruction uses two words. Bits 31–28 of the first encode END 0, MOVE 1, COPY 3, SIGNAL 5, LOOP 6 or JUMP 7. Other opcodes fail. Supply checked aligned pointers, valid targets and nonzero lengths. There is no timed WAIT, graphics takeover or private PCM ingress. Use the ordinary disk and console registers.
+
+Each instruction has a four-bit opcode in bits 31–28, a 28-bit argument and a second word. MOVE writes that word to `F0000000 | argument`. COPY selects descriptor 0–255 with the argument and needs a zero second word. The four descriptor words are two byte addresses, a 19-bit word count and a direction bit. Direction 1 exchanges source and destination. Both addresses advance. SIGNAL sets one of the low sixteen event bits by index. JUMP and LOOP take a pair index in the second word. LOOP uses the low 16 argument bits as a pass count. Use one counted loop at a time. End every list with END.
+
+A list may contain up to 8,191 pairs and 256 descriptors. STATUS bits 3–0 report idle (0), accepted (1), running (2), done (9), cancelled (10) or failed (11). Bits 10–8 distinguish invalid instruction or target (1) from a bus fault (3). Event bits 16, 17 and 18 indicate done, error and cancellation. Write ones to ACK to clear selected events. A new launch clears them all.
+
+## Sound
+
+Use [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) for the sound and list registers. The sample store is 256 KiB. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
+
+Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is 262143 for 8-bit or 131071 for 16-bit. Stop before changing the active pointers.
+
+| Offset | Operation |
+|---|---|
+| 00, 04, 08 | Loop START, inclusive END and absolute CURRENT. An initial lead-in may precede START. |
+| 0C | Reserved |
+| 10, 14, 18 | 16.16 rate up to 8 points per output, volume and pan 0–255 |
+| 1C | Bits 0–6 select play, 16-bit, IRQ, filter, interpolation, ping-pong and loop. A loop needs at least eight points. |
+| 20 | Read current point |
+| 24, 28, 2C | Volume ramp parameters, control and fractional phase with reverse in bit 16 |
+| 30, 34, 38, 3C | Next START, END, CURRENT and swap control. Set the three pointers before arming. |
+
+RAMP contains four bytes from least to most significant. They set the lower volume, upper volume, step and divider. Enable requires lower < upper and a nonzero step. Ramp control bits 0–4 enable the ramp, select downward travel, repeat, reverse at a repeated limit and request an interrupt. The volume starts at the opposite limit and advances every divider + 1 output ticks. Writing volume or ramp parameters stops the ramp. Write ones to acknowledge the corresponding voice bits in END status at `F005B00C` and ramp status at `F005B01C`.
+
+SWAP selects disarm (0), once (1), loop (2) or silence (3) at the next boundary. Disarm before editing a queued replacement. A replacement uses the active width. For a loop, NEXT_CURRENT must be at or before NEXT_START.
+
+PLAY clears fraction and direction, STOP retains the point. A control write cancels a pending swap. Direct users of length-based voice registers and timed sample streaming must port their code. [LIBSND](../abi/libsnd-v1.md#compact-mister-board) translates sample ranges, retains its eight-channel allocation policy and schedules tracker events on the CPU. Direct MMIO users may claim the sound device and use all twelve channels.

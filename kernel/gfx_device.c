@@ -8,10 +8,13 @@
 
 #include "seq_internal.h"
 
+#include <cons32_compact.h>
+
 #define SYSTEM_FEATURES 0xF005E018u
 #define DRAIN_LOG_MS 1000u /* a drain this long is logged */
 
 bool gfx_device_v2;
+bool machine_compact;
 
 /* Peripherals v14 §Device selection: SYSTEM_FEATURES bit 3, read behind the bit-8 probe as LIBGFX
  * reads it. A machine without the CPU control aperture predates the register and is a V1 machine,
@@ -21,11 +24,12 @@ void gfx_device_init(void)
     uint32_t features = 0;
 
 #if __CONS32_PROFILE__
-    if (seq_available()) {
+    if ((*CONS32_IRQ_ENABLE & IRQ_SEQ) != 0) {
         __builtin_mmio_read32((const volatile uint32_t *)SYSTEM_FEATURES, &features);
     }
 #endif
     gfx_device_v2 = (features & CONS32_FEATURE_GRAPHICS_V2) != 0;
+    machine_compact = CONS32_COMPACT_PROFILE(features);
 }
 
 void gfx_device_release(void)

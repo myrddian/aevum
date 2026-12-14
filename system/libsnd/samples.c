@@ -7,6 +7,12 @@
 #include "internal.h"
 
 #include <stddef.h>
+#include <cons32_compact.h>
+
+static uint32_t sample_capacity(void)
+{
+    return snd_session.compact ? CONS32_COMPACT_SAMPLE_BYTES : SND_SAMPLE_BYTES;
+}
 
 static uint32_t sample_extent(uint32_t bytes)
 {
@@ -18,9 +24,10 @@ static bool first_fit(uint32_t bytes, uint32_t *out)
 {
     uint32_t start = 0;
 
-    while (bytes <= SND_SAMPLE_BYTES - start) {
+    uint32_t capacity = sample_capacity();
+    while (bytes <= capacity - start) {
         const SndSample *next = NULL;
-        uint32_t end = SND_SAMPLE_BYTES;
+        uint32_t end = capacity;
 
         for (uint32_t index = 0; index < SND_SAMPLE_SLOTS; index++) {
             const SndSample *sample = &snd_session.samples[index];
@@ -62,7 +69,7 @@ Cons32DeviceStatus snd_sample_begin(uint32_t byte_count, uint32_t format, uint32
     if (snd_session.music_count != 0) {
         return CONS32_DEVICE_BUSY;
     }
-    if (byte_count == 0 || byte_count > SND_SAMPLE_BYTES ||
+    if (byte_count == 0 || byte_count > sample_capacity() ||
         (format != SND_SAMPLE_S8 && format != SND_SAMPLE_S16) ||
         (format == SND_SAMPLE_S16 && (byte_count & 1u) != 0) ||
         !snd_buffer(out, sizeof(*out), 4)) {
@@ -221,6 +228,9 @@ Cons32DeviceStatus snd_prepare_channel(const SndSamplePlay *play, SndChannelSetu
     setup->sample_slot = play->sample & 63u;
     setup->address = sample->address + play->offset * sample->format;
     setup->control = play->flags | (sample->format == SND_SAMPLE_S16 ? 2u : 0u);
+    if (snd_session.compact && play->loop_length != 0) {
+        setup->control |= CONS32_COMPACT_LOOP;
+    }
     return CONS32_DEVICE_OK;
 }
 

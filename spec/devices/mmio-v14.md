@@ -25,6 +25,8 @@ All numbers are unsigned 32-bit little-endian words unless stated otherwise. Off
 hexadecimal. "The tick" is the video tick of an advancing edge, which runs after that edge's bus
 transaction and CPU step, as in every earlier version.
 
+The [compact MiSTer V2 profile](mister-compact-v2.md) defines a separately selected board implementation. Its inline command processor, single raster, startup console, PCM registers and two DMA banks have explicit exceptions to the reference machine below.
+
 ## Device selection
 
 Until the cut-over in [ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner),

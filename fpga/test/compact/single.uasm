@@ -1,0 +1,48 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Load V2 version, check descriptor and list readback, then dispatch END once.
+    NOT A0 ZERO -> M0
+    DEPOSIT A0 M0 28 4 -> A5
+    DEPOSIT A5 ONE 18 1 -> A5
+    DEPOSIT A5 ONE 16 1 -> A5
+    DEPOSIT A5 ONE 15 1 -> A5
+    DEPOSIT A5 ONE 14 1 -> A5
+    DEPOSIT A5 ONE 9 1 -> A5
+    DEPOSIT A5 ONE 8 1 -> A5
+    PASS_L A5 ZERO LOAD -> A2
+    DEPOSIT A0 M0 28 4 -> A5
+    DEPOSIT A5 ONE 18 1 -> A5
+    DEPOSIT A5 ONE 21 1 -> A5
+    DEPOSIT A5 ONE 17 1 -> A5
+    PASS_L A5 M0 STORE
+    PASS_L A5 ZERO LOAD -> A3
+    PASS_L A5 ZERO STORE
+    DEPOSIT A0 M0 28 4 -> A5
+    DEPOSIT A5 ONE 21 1 -> A5
+    DEPOSIT A5 ONE 18 1 -> A5
+    DEPOSIT A5 ONE 17 1 -> A5
+    DEPOSIT A5 ONE 14 1 -> A5
+    PASS_L A5 FOUR STORE
+    PASS_L A5 ZERO LOAD -> A4
+    PASS_L A5 ZERO STORE
+    DEPOSIT A0 M0 28 4 -> A5
+    DEPOSIT A5 ONE 18 1 -> A5
+    DEPOSIT A5 ONE 16 1 -> A5
+    DEPOSIT A5 ONE 15 1 -> A5
+    DEPOSIT A5 ONE 14 1 -> A5
+    DEPOSIT A5 ONE 9 1 -> A5
+    DEPOSIT A5 ONE 8 1 -> A5
+    DEPOSIT A5 ONE 2 1 -> A5
+    DEPOSIT A0 ONE 1 1 -> M1
+    PASS_L A5 M1 STORE
+    ADD A5 FOUR -> A5
+    ADD A5 FOUR -> A5
+    PASS_L A5 ONE STORE
+    DEPOSIT A0 M0 28 4 -> A5
+    DEPOSIT A5 ONE 18 1 -> A5
+    DEPOSIT A5 ONE 16 1 -> A5
+    DEPOSIT A5 ONE 15 1 -> A5
+    DEPOSIT A5 ONE 13 1 -> A5
+poll:
+    PASS_L A5 ZERO LOAD -> A6
+    JMP poll

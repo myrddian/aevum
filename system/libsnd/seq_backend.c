@@ -39,7 +39,7 @@ static PublishFn publish_job;
 bool snd_seq_available(void)
 {
     /* Both old machines and old kernels leave bit 8 clear. Avoid probing an unmapped page. */
-    if ((*CONS32_IRQ_ENABLE & (1u << 8)) == 0) {
+    if (snd_session.compact || (*CONS32_IRQ_ENABLE & (1u << 8)) == 0) {
         return false;
     }
     if (open_job == 0) {

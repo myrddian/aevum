@@ -38,7 +38,7 @@ int32_t GraphicsLend(int32_t on)
     Task *current;
     int32_t result = 0;
 
-    if (on != 0 && on != 1) {
+    if ((on != 0 && on != 1) || (on != 0 && machine_compact)) {
         return KERR_INVALID;
     }
     kernel_lock();

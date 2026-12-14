@@ -146,8 +146,10 @@ committed frame is unpublished, and closes nothing.
   3. It writes GRAPHICS_RELEASE, waits for the frame state IDLE, sets RASTER, turns the
      presentation and the glyph plane off, resets the region table as LIBGFX v1's open does
      (region 0 the whole 1024 × 768 screen, the others off), initialises the working set and
-     publishes one empty frame whose frame descriptor names the mode's raster pair and the scene
-     pair. It records the graphics epoch.
+     publishes one empty frame with only the mode's raster pair valid. The fixed scene page
+     addresses remain reserved. A raw commit marks the scene pair valid when an enabled surface
+     in slots 1 to 31 names the scene front or back, or the commit requests a scene flip.
+     A scene lessee also enables the pair on its flip. G2 records the graphics epoch.
 - **`g2_close`** cannot cancel a committed frame. It waits for it, for at most 64 vertical
   blanks, then writes GRAPHICS_RELEASE, turns the glyph plane off, resets the region table and
   restores the display controls in a guarded span that tests ownership alone. While its screen is
@@ -317,6 +319,14 @@ What this leaves: a lender that was preempted inside one guarded span cannot exi
 the span has interrupts off. A lender preempted between spans fails the next one. A failed span
 also invalidates the [shadow](#incremental-writes), because the words before it were written and
 the ones after it were not.
+
+**Optional inline command processor.** When GFX_STATUS bit 10 is set, the processor
+can discover an invalid command after STARTED. Bit 9 reports failure of the commit
+identified by FRAME_COMMIT. A publication wait for that commit returns
+`CONS32_DEVICE_INVALID`. Earlier writes may have completed, and an older saved
+frame can still publish. The rejected frame never generates its own publication
+interrupt. Software checks the result before retrying. The full preflight path
+keeps both bits clear.
 
 **What has been checked against the code.** `gfx2_commit_start` (`v2_commit.c`) tests only
 `part_owned`, which is OK for an owner with no scene. `gfx2_commit_settle` writes

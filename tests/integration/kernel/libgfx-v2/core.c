@@ -12,7 +12,7 @@
 
 static int32_t set_layout(void)
 {
-    gfx2_set_init();
+    gfx2_set_init(GFX2_FRAME_RASTER_VALID | GFX2_FRAME_SCENE_VALID);
     CHECK(LIST[0] == JUMP_512 && LIST[1] == JUMP_512);
     CHECK(LIST[512] == JUMP_1023 && LIST[513] == JUMP_1023 && LIST[1023] == 0);
     CHECK(SLOT(0)[0] == 0x00000000u && SLOT(0)[1] == 0x000C0000u);

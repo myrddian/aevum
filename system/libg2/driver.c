@@ -93,9 +93,13 @@ static Cons32DeviceStatus commit_start(uint32_t flags, bool *was_free, const Con
             count--;
         }
         volatile uint32_t *frame = CONS32_GFX2_SLOT(GFX2_SLOT_FRAME);
-        uint32_t word = frame[GFX2_FRAME_FLAGS] & ~(GFX2_FRAME_FLIP_RASTER | GFX2_FRAME_FLIP_SCENE);
+        uint32_t word = GFX2_FRAME_RASTER_VALID;
         if (flags & CONS32_G2_RAW_FLIP_RASTER) {
             word |= GFX2_FRAME_FLIP_RASTER;
+        }
+        /* A scene surface can be read or written without flipping its pair. */
+        if (g2_raw_has_scene() || (flags & CONS32_G2_RAW_FLIP_SCENE)) {
+            word |= GFX2_FRAME_SCENE_VALID;
         }
         if (flags & CONS32_G2_RAW_FLIP_SCENE) {
             word |= GFX2_FRAME_FLIP_SCENE;
@@ -174,6 +178,10 @@ Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t
 {
     bool sleeps = __builtin_rdctx(7) != 0;
     bool was_free = false;
+    if (g2_state.compact && (g2_raw_has_scene() || (flags & CONS32_G2_RAW_FLIP_SCENE))) {
+        *written = 0;
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
     /* Keep at most thirteen trailing patches in the guard that writes
      * the frame flags, CONTROL and COMMIT. A BUSY retry writes no tail. */
     uint32_t tail = count % RUN_WORDS;

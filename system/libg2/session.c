@@ -18,6 +18,9 @@ static void display_save(void)
 {
     g2_state.saved[0] = *CONS32_MODE;
     g2_state.saved[1] = *CONS32_VIDEO_RASTER;
+    if (g2_state.compact) {
+        return;
+    }
     g2_state.saved[2] = *CONS32_PRESENT_CONTROL;
     g2_state.saved[3] = *CONS32_PRESENT_ORIGIN;
     g2_state.saved[4] = *CONS32_PRESENT_CLIP_ORIGIN;
@@ -43,6 +46,9 @@ static Cons32DeviceStatus regions_reset(bool closing)
 {
     Cons32DeviceStatus status = CONS32_DEVICE_OK;
 
+    if (g2_state.compact) {
+        return status;
+    }
     for (uint32_t group = 0; group < G2_REGION_GROUPS && status == CONS32_DEVICE_OK; group++) {
         uint32_t enabled = closing ? g2_guard_owned(&status) : g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
@@ -59,6 +65,11 @@ static Cons32DeviceStatus regions_reset(bool closing)
 static void display_release(void)
 {
     *CONS32_GRAPHICS_RELEASE = 1;
+    if (g2_state.compact) {
+        *CONS32_VIDEO_RASTER = g2_state.saved[1];
+        *CONS32_MODE = g2_state.saved[0];
+        return;
+    }
     *CONS32_PRESENT_CONTROL = g2_state.saved[2];
     *CONS32_PRESENT_ORIGIN = g2_state.saved[3];
     *CONS32_PRESENT_CLIP_ORIGIN = g2_state.saved[4];
@@ -121,9 +132,11 @@ static Cons32DeviceStatus bind(void)
     if (status == CONS32_DEVICE_OK) {
         *CONS32_VIDEO_RASTER = g2_state.raster;
         *CONS32_MODE = g2_state.display_mode;
-        *CONS32_PRESENT_CONTROL = 0;
-        *CONS32_GLYPH_CONTROL = 0;
-        display_keep();
+        if (!g2_state.compact) {
+            *CONS32_PRESENT_CONTROL = 0;
+            *CONS32_GLYPH_CONTROL = 0;
+            display_keep();
+        }
         g2_bind_frame();
     }
     g2_guard_end(enabled);
@@ -196,6 +209,10 @@ static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool manag
          g2_state.mode != mode || g2_state.epoch != g2_epoch_now())) {
         return CONS32_DEVICE_BUSY;
     }
+    bool compact = (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0;
+    if (compact && (flags & CONS32_G2_TEXT_OVERLAY)) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
     Cons32DeviceStatus status = GraphicsAcquire();
     if (status != CONS32_DEVICE_OK) {
         return status;
@@ -203,6 +220,7 @@ static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool manag
     (void)g2_state.graphics_restores(1); /* the session handles LOST: a hold keeps it (D3) */
     managed_claim = managed;
     session_begin(mode, flags);
+    g2_state.compact = compact;
     status = bind();
     if (status != CONS32_DEVICE_OK) {
         session_end();
@@ -230,7 +248,9 @@ Cons32DeviceStatus g2_close(void)
     bool sleeps = __builtin_rdctx(7) != 0;
 
     for (uint32_t blanks = 0; blanks < G2_SETTLE_FRAMES; blanks++) {
-        if (g2_owned() != CONS32_DEVICE_OK || gfx2_published(gfx2_state.issued)) {
+        if (g2_owned() != CONS32_DEVICE_OK || gfx2_published(gfx2_state.issued) ||
+            (gfx2_list_error(*CONS32_GFX2_STATUS, gfx2_state.issued) &&
+             CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_FRAME_IDLE)) {
             break;
         }
         if (!sleeps) {

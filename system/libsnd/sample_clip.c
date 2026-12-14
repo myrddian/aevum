@@ -233,6 +233,11 @@ Cons32DeviceStatus snd_sample_clip_service(void)
     uint32_t end = next_write_group(clip.cursor);
     for (; clip.cursor < end; clip.cursor++) {
         const SndSampleWrite *write = &clip.writes[clip.cursor];
+        if (snd_session.compact && write->reg == SAMPLE_CLIP_CONTROL_REG && write->value != 0) {
+            uint32_t channel = clip.lane - 1u;
+            snd_backend_channel_stop(channel);
+            snd_backend_channel_segment(channel, &clip.play, clip.setup.address);
+        }
         *(volatile uint32_t *)(base + 4u * write->reg) = write->value;
     }
     if (clip.cursor == clip.count) {

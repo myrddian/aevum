@@ -18,7 +18,8 @@
  * start between the two reads is seen as a start. (As poll in system/libgfx/v2_fence.c.) */
 static Cons32DeviceStatus poll(uint32_t fence, uint32_t event)
 {
-    uint32_t commit = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
+    uint32_t status = *CONS32_GFX2_STATUS;
+    uint32_t commit = CONS32_GFX2_COMMIT_STATE(status);
 
     if (!gfx2_started(fence)) {
         bool live = commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING;
@@ -27,7 +28,7 @@ static Cons32DeviceStatus poll(uint32_t fence, uint32_t event)
     if (event == CONS32_G2_STARTED || gfx2_published(fence)) {
         return CONS32_DEVICE_OK;
     }
-    return CONS32_DEVICE_PENDING;
+    return gfx2_list_error(status, fence) ? CONS32_DEVICE_INVALID : CONS32_DEVICE_PENDING;
 }
 
 /* A yield can end between blanks. Bound elapsed blanks, never the number of yields. */

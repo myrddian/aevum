@@ -23,6 +23,9 @@ static Cons32DeviceStatus glyph_session(void)
     if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened || gfx_state.job.kind == GFX_CLOSE) {
         return CONS32_DEVICE_INVALID;
     }
+    if (gfx_compact_display()) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
     if (gfx_state.pane || gfx_state.scene) {
         return CONS32_GFX_REFUSED;
     }

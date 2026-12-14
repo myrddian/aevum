@@ -89,7 +89,8 @@ void gfx2_gate_flip(uint32_t part)
         }
         frame[GFX2_FRAME_SCENE_SIZE] = gfx2_state.scene_size;
     }
-    frame[GFX2_FRAME_FLAGS] |= flip_bit(part);
+    frame[GFX2_FRAME_FLAGS] |= flip_bit(part) |
+                              (part == GFX2_PART_SCENE ? GFX2_FRAME_SCENE_VALID : 0u);
 }
 
 /* Word 3 is cleared first and written last. It holds a surface's VALID bit, so at every instant
@@ -107,11 +108,10 @@ void gfx2_slot_write(uint32_t slot, const uint32_t *words)
     target[3] = words[3];
 }
 
-void gfx2_set_init(void)
+void gfx2_set_init(uint32_t valid_pairs)
 {
     uint32_t frame[CONS32_GFX2_SLOT_WORDS] = {GFX2_RASTER_1024_0, GFX2_RASTER_1024_1, GFX2_SCENE_0,
-                                              GFX2_SCENE_1, GFX2_SCENE_SIZE_RESET,
-                                              GFX2_FRAME_RASTER_VALID | GFX2_FRAME_SCENE_VALID};
+                                              GFX2_SCENE_1, GFX2_SCENE_SIZE_RESET, valid_pairs};
     uint32_t record[CONS32_GFX2_SLOT_WORDS] = {0};
     volatile uint32_t *list = CONS32_GFX2_LIST;
     uint32_t enabled = gfx_irq_save();

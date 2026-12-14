@@ -13,6 +13,47 @@ error. The machine includes writable microcode, native RAM and ROM loaders,
 two timers, input events, a mounted disk, one CPU-local command list and the
 [stereo sound device](../sound/README.md). The raster displays the MiSTer file menu.
 
+## Compact V2
+
+[Run 38c placement and timing](compact-fit.md) covers the whole board.
+
+Pass `-CompactV2 -FastFit` to the build command below to select the
+[compact board](../../spec/devices/mister-compact-v2.md). This profile uses
+Python 3 on PATH and the font from `make build/font8x16.bin`. It enables the
+MiSTer framebuffer, two basic DMA lists and the 12-channel PCM engine.
+Omit `-ClockWait`. The default build and its command options are described below.
+
+Build the guest images and run the compact RTL smoke tests with Verilator 5
+on Linux from the repository root.
+
+```sh
+make build/cons32-microasm build/font8x16.bin build/kernel.c32n build/native-stack-v6.c32u \
+    build/shell.img build/system.img build/compact-probe
+sh fpga/test/compact/bus.sh
+sh fpga/test/compact/test.sh
+build/cons32-microasm fpga/test/compact/bands.uasm >build/Bands.uco
+```
+
+Copy the RBF under `_Computer` and keep the guest files together under
+`games/CONS32`. Use a fresh folder for each build. Rename copies of
+`kernel.c32n` and `native-stack-v6.c32u` to `Kernel.c3n` and `Native.uco`.
+Mount `shell.img`, load the native image, then load microcode last.
+Check the shell with `ver`. To test the raster alone, reload the core and
+load `Bands.uco`. Expect eight horizontal bands from white to black.
+Use the shell for bring-up. The desktop needs software text and cursor
+support for this profile.
+
+The bus test checks the [port contract](compact-ports.md) and the CPU address
+lines. It drives the CPU through all six DMA instructions, stereo audio,
+a paused sample transfer, graphics submission and interrupts. The boot
+tests exercise image downloads and disk sectors separately from the
+CPU boot test. The latter preloads RAM, shortens cold clears and models
+DDR and scaler blanking. It runs `ver` and a guest probe from a temporary
+copy of the shell disk. The probe opens both raster libraries and checks
+the twelfth PCM channel, staged instrument changes and both DMA banks.
+Check placement and TimeQuest separately before
+testing the card on a physical board.
+
 ## Building and exercising the image
 
 Run with PowerShell, Git, tar and Quartus Prime Lite 23.1 for Cyclone V.

@@ -6,12 +6,21 @@
 
 #include "internal.h"
 
+#include <cons32_gfx2.h>
 #include <string.h>
+
+bool gfx_compact_display(void)
+{
+    return GFX_V2() && gfx_state.compact;
+}
 
 static void save_controls(void)
 {
     gfx_state.saved.mode = *CONS32_MODE;
     gfx_state.saved.raster = *CONS32_VIDEO_RASTER;
+    if (gfx_compact_display()) {
+        return;
+    }
     gfx_state.saved.control = *CONS32_PRESENT_CONTROL;
     gfx_state.saved.origin = *CONS32_PRESENT_ORIGIN;
     gfx_state.saved.clip_origin = *CONS32_PRESENT_CLIP_ORIGIN;
@@ -21,6 +30,11 @@ static void save_controls(void)
 
 static void restore_controls(void)
 {
+    if (gfx_compact_display()) {
+        *CONS32_VIDEO_RASTER = gfx_state.saved.raster;
+        *CONS32_MODE = gfx_state.saved.mode;
+        return;
+    }
     *CONS32_PRESENT_CONTROL = gfx_state.saved.control;
     *CONS32_PRESENT_ORIGIN = gfx_state.saved.origin;
     *CONS32_PRESENT_CLIP_ORIGIN = gfx_state.saved.clip_origin;
@@ -98,6 +112,10 @@ Cons32DeviceStatus gfx_open_begin(uint32_t mode, uint32_t flags)
         return gfx_pane_open(requested);
     }
     uint32_t driver = gfx_driver_detect();
+    bool compact = driver == CONS32_GFX_DRIVER_V2 && (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP);
+    if (compact && flags == CONS32_GFX_TEXT_OVERLAY) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
     Cons32DeviceStatus claim = GraphicsAcquire();
     if (claim != CONS32_DEVICE_OK) {
         return claim;
@@ -105,6 +123,7 @@ Cons32DeviceStatus gfx_open_begin(uint32_t mode, uint32_t flags)
 
     gfx_state.owner = TaskId();
     gfx_state.driver = driver;
+    gfx_state.compact = compact;
     gfx_state.text_step = gfx_text_step;
     set_raster(mode, flags);
     gfx_frame_fences_reset();

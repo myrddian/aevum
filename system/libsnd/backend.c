@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32.h>
+#include <cons32_compact.h>
 
 bool snd_buffer(const void *data, uint32_t length, uint32_t alignment)
 {
@@ -34,6 +34,11 @@ void snd_backend_quiet(void)
     for (uint32_t index = 0; index < SND_CHANNELS; index++) {
         snd_backend_channel_stop(index);
         snd_backend_voice_stop(index);
+    }
+    if (snd_session.compact) {
+        for (uint32_t index = SND_CHANNELS; index < CONS32_COMPACT_VOICES; index++) {
+            snd_backend_channel_stop(index);
+        }
     }
     *CONS32_SOUND_FILTER_MODE = 0;
 }
@@ -67,7 +72,7 @@ bool snd_backend_channel_playing(uint32_t channel)
 
 uint32_t snd_backend_channel_position(uint32_t channel)
 {
-    return *CONS32_CHANNEL_POSITION(channel);
+    return *CONS32_CHANNEL_POSITION(channel) - snd_session.origin[channel];
 }
 
 void snd_backend_channel_stop(uint32_t channel)
@@ -75,8 +80,33 @@ void snd_backend_channel_stop(uint32_t channel)
     *CONS32_CHANNEL_CONTROL(channel) = 0;
 }
 
+/* The guest passes a byte address and relative sample counts. Both compact
+ * register sets take absolute points and an inclusive end. */
+static void compact_segment(uint32_t channel, const SndSamplePlay *play, uint32_t address, bool next)
+{
+    uint32_t width = snd_session.samples[play->sample & 63u].format;
+    uint32_t base = address / width;
+    uint32_t first = base + (play->loop_length == 0 ? 0 : play->loop_start);
+    uint32_t count = play->loop_length == 0 ? play->length : play->loop_length;
+
+    if (next) {
+        *CONS32_COMPACT_NEXT_START(channel) = first;
+        *CONS32_COMPACT_NEXT_END(channel) = first + count - 1u;
+        *CONS32_COMPACT_NEXT_CURRENT(channel) = base;
+    } else {
+        snd_session.origin[channel] = base;
+        *CONS32_COMPACT_START(channel) = first;
+        *CONS32_COMPACT_END(channel) = first + count - 1u;
+        *CONS32_COMPACT_CURRENT(channel) = base;
+    }
+}
+
 void snd_backend_channel_segment(uint32_t channel, const SndSamplePlay *play, uint32_t address)
 {
+    if (snd_session.compact) {
+        compact_segment(channel, play, address, false);
+        return;
+    }
     *CONS32_CHANNEL_START(channel) = address;
     *CONS32_CHANNEL_LENGTH(channel) = play->length;
     *CONS32_CHANNEL_LOOP_START(channel) = play->loop_start;
@@ -148,7 +178,18 @@ void snd_backend_channel_stage(uint32_t channel, const SndSamplePlay *play, uint
 
     /* Freeze progression while the scalar writes replace the pending set. */
     *CONS32_CHANNEL_RATE(channel) = 0;
-    snd_backend_channel_segment(channel, play, address);
+    if (!snd_session.compact) {
+        snd_backend_channel_segment(channel, play, address);
+    } else if (snd_backend_channel_playing(channel)) {
+        *CONS32_COMPACT_SWAP(channel) = CONS32_COMPACT_DISARM;
+        if (play->length == 0) {
+            *CONS32_COMPACT_SWAP(channel) = CONS32_COMPACT_SWAP_SILENCE;
+        } else {
+            compact_segment(channel, play, address, true);
+            *CONS32_COMPACT_SWAP(channel) = play->loop_length == 0 ?
+                CONS32_COMPACT_SWAP_ONCE : CONS32_COMPACT_SWAP_LOOP;
+        }
+    }
     *CONS32_CHANNEL_RATE(channel) = rate;
 }
 

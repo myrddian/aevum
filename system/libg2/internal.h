@@ -44,6 +44,7 @@ typedef struct {
 
 typedef struct {
     bool open; /* a session exists, from the claim to the close */
+    bool compact; /* the single-raster board has no presentation or glyph windows */
     bool opening; /* the open has not yet published its bind frame */
     int32_t owner; /* the task that opened */
     uint32_t mode; /* CONS32_G2_1024 or CONS32_G2_640 */
@@ -107,7 +108,7 @@ void g2_regions_reset(uint32_t group);
 /* commit.c. g2_commit is gfx2_commit_start in a guarded span, a yield or a poll through the copy
  * window, and gfx2_commit_settle in a guarded span: it never returns with the PENDING span
  * open. g2_bind_frame writes the working set of an empty frame that names the session's raster
- * pair and the scene pair; the caller holds a guarded span. g2_wait_published waits, at most
+ * pair only. The caller holds a guarded span. g2_wait_published waits, at most
  * G2_SETTLE_FRAMES blanks, for a stamp's publication while the session keeps the device. */
 Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp);
 void g2_bind_frame(void);
@@ -321,6 +322,7 @@ void g2_assets_lose(void);
 bool g2_raw_names(uint32_t vram, uint32_t bytes);
 void g2_raw_named_reset(void);
 void g2_raw_named_write(uint32_t slot, const uint32_t *words);
+bool g2_raw_has_scene(void);
 void g2_raw_named_commit(uint32_t stamp, bool repeat);
 
 #endif
