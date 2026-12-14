@@ -13,6 +13,17 @@ The compact board uses a [64 MHz physical SDRAM interface](../../docs/adr/0052-s
 and a 128 MHz internal controller. Each paired read is buffered before
 acknowledgement.
 
+Machine reset comes from memory and loader startup, programming or a host
+reset. Graphics initialization holds CPU and list execution until the
+first ready indication has passed through two guest clock registers.
+Only machine reset rearms this interlock. A subsequent loss of graphics
+readiness cannot reset a peripheral or restart the guest. Graphics
+backpressure delays only a selected graphics access. The machine
+[registers requests and replies](../../docs/adr/0053-compact-isolation.md),
+adding two waits for graphics MMIO. Unmapped F0 bank accesses take one
+probe wait before faulting. PCM keeps running throughout startup and
+graphics stalls. PCM read data is meaningful on completion only.
+
 On the [buffered compact board](../../docs/adr/0051-compact-sdram.md), RAM and
 ROM wait counts are minimums. The master waits for READY during refresh,
 PCM arbitration and registered read completion. A write commits once at
@@ -48,6 +59,11 @@ Copper memory starts at `F0258000`. Each of two 8 KiB banks holds 1,024 pairs. S
 The startup console uses MODE, CURSOR and STYLE at `F0056000/4/8` and the 4,800-byte text window at `F0057000`. Mode zero selects graphics. Other modes select the 80 × 30 startup display. The mirror renders character bytes in white on black from the built-in 8 × 16 font. Attributes, cursor and style have register or RAM readback only. There is no text overlay or writable font memory.
 
 ## DMA
+
+Both lists use the same 32-bit byte address space as the CPU, including
+memory-mapped I/O. A grant presents a single full-word bus transaction.
+The addressed device cannot distinguish a CPU write from a DMA write.
+List ownership remains internal to arbitration and CPU store snooping.
 
 The kernel leaves list programming to the application. It acknowledges IRQ 8 and leaves EVENTS for the programmer to poll and clear. The four-channel kernel job protocol and its global pending register are unavailable.
 

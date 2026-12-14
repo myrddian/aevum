@@ -8,10 +8,10 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	input logic [1:0] age, command,
 	input logic [31:0] address, wdata,
 	input logic [3:0] lanes,
-	input logic aux_valid, aux_write, aux_urgent,
-	input logic [18:0] aux_word,
+	input logic aux_valid, aux_write,
+	input logic [15:0] aux_word,
 	input logic [31:0] aux_data,
-	output wire aux_accept, aux_reply, aux_other, guest_edge,
+	output wire aux_accept, aux_reply,
 	output wire [31:0] aux_q,
 	output logic cpu_clk, initialized, ready, error,
 	output logic [31:0] rdata,
@@ -29,7 +29,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	                          MODE_SET, CLEAR, DRAIN, RUN} init_t;
 	init_t state;
 	logic [2:0] phase;
-	assign guest_edge = phase == 0;
+	wire guest_edge = phase == 0;
 	wire running = state == RUN;
 	wire launch = phase[0];
 	(* preserve *) logic pin_clock;
@@ -146,12 +146,12 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	wire refresh = idle && service && refresh_age >= 440;
 	wire guest = sent != accepted;
 	wire pending = running && idle && !refresh;
-	assign aux_accept = pending && aux_valid && (!guest || aux_urgent);
+	assign aux_accept = pending && aux_valid && !guest;
 	wire issue = idle && !refresh && (state == CLEAR || (running && (guest || aux_valid)));
 	wire [26:0] guest_byte = slot_address[31:17] == 15'h7fff ?
 	                         27'(ROM_START) + {10'd0,slot_address[16:0]} : slot_address[26:0];
 	wire [26:0] target = state == CLEAR ? 27'(clear_word) << 2 :
-	                     aux_accept ? (27'd1 << RAM_BITS) + {6'd0,aux_word,2'b0} : guest_byte;
+	                     aux_accept ? (27'd1 << RAM_BITS) + {9'd0,aux_word,2'b0} : guest_byte;
 	wire init_select = state >= CLOSE_ALL && state <= MODE_SET && phase == 1;
 	wire init_command = state >= CLOSE_ALL && state <= MODE_SET && phase == 3;
 
@@ -222,7 +222,6 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 		reply_valid <= !power_reset && launch && step == 8 && auxiliary;
 	end
 	assign aux_reply = reply_valid;
-	assign aux_other = 0;
 	assign aux_q = reply;
 
 	// All external outputs, including the tri-state enable, launch together.

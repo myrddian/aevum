@@ -4,19 +4,20 @@
 // Decoded F005Bxxx peripheral. Only the register port sees bus requests.
 // Tick, synth, sample transfers and publication run through CPU stalls.
 module cons32_audio_endpoint (
-	input logic clk, clk_mem, reset, guest_edge, request, write,
+	input logic clk, clk_mem, reset, request, write,
 	input logic [11:0] offset,
 	input logic [31:0] data,
-	output wire ready, error, irq, tick,
+	output wire ready, error, irq,
 	output wire [2:0] refusal,
 	output wire [31:0] rdata,
 	output wire signed [15:0] left, right,
 	output wire aux_valid, aux_write,
-	output wire [18:0] aux_word,
+	output wire [15:0] aux_word,
 	output wire [31:0] aux_data,
-	input logic aux_accept, aux_reply, aux_other,
+	input logic aux_accept, aux_reply,
 	input logic [31:0] aux_q
 );
+	wire tick;
 	wire [3:0] regno = offset[5:2];
 	wire [2:0] index = offset[8:6];
 	wire synth = offset[11:9] == 2 && regno < 10;
@@ -41,10 +42,10 @@ module cons32_audio_endpoint (
 
 	wire pcm_ready, pcm_bad;
 	wire [31:0] pcm_q;
-	gus_device samples (.clk,.clk_mem,.reset,.guest_edge,.request(request && pcm),.write,.offset,.data,
+	gus_device samples (.clk,.clk_mem,.reset,.request(request && pcm),.write,.offset,.data,
 		.ready(pcm_ready),.error(pcm_bad),.irq,.tick,.rdata(pcm_q),.left,.right,
 		.oscillator,.synth_sample,.aux_valid,.aux_write,.aux_word,.aux_data,
-		.aux_accept,.aux_reply,.aux_other,.aux_q);
+		.aux_accept,.aux_reply,.aux_q);
 	assign ready = pcm ? pcm_ready : request;
 	assign error = request && !synth && !pcm;
 	assign refusal = !write || !request ? 3'd0 :

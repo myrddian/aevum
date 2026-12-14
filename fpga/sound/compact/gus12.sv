@@ -137,8 +137,9 @@ module gus12 (
 		ready = 0;
 		error = 0;
 		rdata = 0;
-		if (take && !(aligned && channel) && offset != 4) begin
-			ready = 1;
+		// Decode the stored value independently of transaction acceptance.
+		if (!host && state != PORT && !(aligned && channel) && offset != 4) begin
+			ready = take;
 			case (offset)
 				0: begin
 					rdata[17:2] = cursor;
@@ -161,8 +162,8 @@ module gus12 (
 				28: rdata[11:0] = ramp_status;
 				default: error = 1;
 			endcase
-		end else if (host && !reset) begin
-			ready = 1;
+		end else if (host) begin
+			ready = !reset;
 			error = write && bad_field;
 			case (regno)
 				0: rdata[17:0] = row.first;
@@ -182,16 +183,14 @@ module gus12 (
 				15: rdata[1:0] = row.swap;
 				default: ;
 			endcase
-		end else if (state == PORT && !reset) begin
-			ready = done;
+		end else if (state == PORT) begin
+			ready = done && !reset;
 			rdata = q;
 		end
+		if (!ready) error = 0;
 	end
 
 	// Playback considers only the selected RAM row.
-	// SPDX-FileCopyrightText: 2026 Enzo Reyes
-// SPDX-License-Identifier: GPL-3.0-or-later
-
 // Coordinates are absolute sample indices with 16 fractional bits. A
 // single 19-bit integer adder is reused for advance, distance from the
 // endpoint, destination span and relocation. The last two operations

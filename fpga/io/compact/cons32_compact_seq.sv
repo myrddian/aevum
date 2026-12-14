@@ -5,7 +5,7 @@ module cons32_compact_seq (
 	input logic clk, reset, advance, complete, bus_fault,
 	input logic reg_read, reg_write,
 	input logic [4:0] regno,
-	input logic [31:0] data_in,
+	input logic [31:0] reg_data, data_in,
 	output wire event_irq,
 	output wire [1:0] command,
 	output wire [31:0] address,
@@ -40,7 +40,7 @@ module cons32_compact_seq (
 		if (reg_read && (regno == 9 || regno == 13)) refusal = 1;
 		if (reg_write) begin
 			if (config_reg && busy) refusal = 4;
-			else if (regno == 9) case (data_in)
+			else if (regno == 9) case (reg_data)
 				1: refusal = busy ? 3'd4 : list_count == 0 ? 3'd3 : 3'd0;
 				2: refusal = 0;
 				default: refusal = 3;
@@ -49,8 +49,8 @@ module cons32_compact_seq (
 		end
 	end
 	wire put = reg_write && refusal == 0;
-	wire start = put && regno == 9 && data_in == 1;
-	wire stop = put && regno == 9 && data_in == 2 && busy;
+	wire start = put && regno == 9 && reg_data == 1;
+	wire stop = put && regno == 9 && reg_data == 2 && busy;
 	wire accept = advance && !reset && !stop && complete && busy;
 	wire clear_progress = reset || (advance && start);
 	wire operand = accept && !bus_fault && phase == OPERAND;
@@ -94,10 +94,10 @@ module cons32_compact_seq (
 			desc_base <= 0;
 			desc_count <= 0;
 		end else if (advance && put) case (regno)
-			0: list_base <= data_in[31:2];
-			1: list_count <= data_in[12:0];
-			2: desc_base <= data_in[31:2];
-			3: desc_count <= data_in[8:0];
+			0: list_base <= reg_data[31:2];
+			1: list_count <= reg_data[12:0];
+			2: desc_base <= reg_data[31:2];
+			3: desc_count <= reg_data[8:0];
 			default: ;
 		endcase
 	end
@@ -134,7 +134,7 @@ module cons32_compact_seq (
 			events <= 0;
 		end else if (advance) begin
 			if (operand && opcode == OP_LOOP) remaining <= passes - 1'b1;
-			if (put && regno == 13) events <= events & ~data_in[18:0];
+			if (put && regno == 13) events <= events & ~reg_data[18:0];
 			if (operand && opcode == OP_SIGNAL) events[{1'b0,argument[3:0]}] <= 1;
 			if (done) events[16] <= 1;
 			if (failed) events[17] <= 1;

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 module cons32_dual_soc #(parameter integer RAM_BITS = 24) (
-	input logic clk, reset, cold, irq, download, wr, gfx_hold, output wire dma_owner, event_irq,
+	input logic clk, reset, cold, irq, download, wr, boot_hold, output wire event_irq, advance,
 	input logic [26:0] file_address,
 	input logic [15:0] file_data,
 	output wire loaded,
@@ -19,9 +19,8 @@ module cons32_dual_soc #(parameter integer RAM_BITS = 24) (
 	cons32_download loader (.clk, .reset(cold), .download, .wr, .address(file_address), .data(file_data),
 		.accepted, .loaded, .control_we, .dispatch_we, .program_addr, .program_data);
 
-	wire advance = !reset && !gfx_hold && !download && phase != 3 && phase != 4;
+	assign advance = !reset && !boot_hold && !download && phase != 3 && phase != 4;
 	wire prefetch_hold, next_busy, stopping, list_owner, hold_cpu, cpu_ready, cpu_error;
-	assign dma_owner=list_owner;
 	wire [31:0] cpu_addr, cpu_data, cpu_waited, cpu_q;
 	wire [1:0] cpu_cmd;
 	wire [3:0] cpu_lanes;
@@ -31,7 +30,7 @@ module cons32_dual_soc #(parameter integer RAM_BITS = 24) (
 	                 command == 2 && (address >> RAM_BITS) == 0;
 	wire [1:0] cpu_age = cpu_waited >= 3 ? 2'd3 : cpu_waited[1:0];
 
-	cons32_cpu #(.ARBITRATED_BUS(1)) cpu (.clk, .reset, .host_hold(download || gfx_hold), .irq,
+	cons32_cpu #(.ARBITRATED_BUS(1)) cpu (.clk, .reset, .host_hold(download || boot_hold), .irq,
 		.control_we, .dispatch_we, .program_addr, .program_data, .program_accepted(accepted),
 		.bus_ready(cpu_ready), .bus_error(cpu_error), .bus_refused(|reason), .refusal_reason({5'd0,reason}),
 		.bus_rdata(cpu_q), .deny_own(hold_cpu), .deny_prefetch(prefetch_hold), .next_edge(), .next_busy, .stopping,
