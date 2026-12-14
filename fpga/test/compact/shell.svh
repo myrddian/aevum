@@ -12,6 +12,21 @@
 	bit video_clk;
 	always #19.53125 video_clk=!video_clk;
 	int visible, reads, cycles, rejects;
+	int ram_reads, ram_hits, ram_fast;
+	always @(posedge cpu_clk) if (machine.advance && machine.ready && !machine.error &&
+	                            machine.command == 1 && machine.address[31:24] == 0) begin
+		ram_reads++;
+		if (machine.ram.from_cache) begin
+			ram_hits++;
+			assert(machine.age == 1);
+		end
+		if (machine.age == 1) ram_fast++;
+	end
+
+	task automatic report_reads;
+		$display("RAM at guest cycle %d: reads=%d cache hits=%d one-wait reads=%d",
+		         cycles,ram_reads,ram_hits,ram_fast);
+	endtask
 	string banner="CONS-32 shell. Type help for the commands.";
 	string answer="CONS-32 shell ";
 	string input_line="ver";
@@ -197,9 +212,11 @@
 			wait(responded);
 			repeat(120000) @(negedge cpu_clk);
 			screen();
+			report_reads();
 			$display("PASS guest processed ver from input FIFO");
 			if($test$plusargs("probe")) begin
 				wait(tested);
+				report_reads();
 				$display("PASS compact guest software on the integrated RTL");
 			end
 		end
