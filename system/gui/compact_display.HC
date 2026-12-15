@@ -191,6 +191,7 @@ static U0 DisplayRows(I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
 // Keep the who line separate so a counter change cannot turn a small
 // scroll at the top of the screen into a nearly full-screen pass.
 static CoreRect pending_text[2][2];
+static CoreRect raster_patch;
 static Bool compact_activity;
 
 static U0 IncludeArea(CoreRect *box, CoreRect r)
@@ -216,9 +217,21 @@ static U0 IncludeArea(CoreRect *box, CoreRect r)
 
 static U0 CompactCompose()
 {
-    Bool repaint = recording;
+    // Cursor motion and a captured window only touch the output page.
+    // A page still owing a repair must catch up before the overlay.
+    if (compact_present && !recording && !compact_dirty && !raster_patch.w &&
+        !pending_text[output_page][0].w && !pending_text[output_page][1].w && ScreenDraft()) {
+        compact_activity = true;
+        compact_present = false;
+        RestoreOverlay();
+        DesktopOverlay();
+        return;
+    }
+    Bool repaint = recording && !raster_patch.w;
     CoreRect areas[2] = {0};
-    if ((!repaint && !compact_dirty && !compact_present) || !ScreenDraft()) {
+    areas[0] = raster_patch;
+    raster_patch.w = 0;
+    if ((!recording && !compact_dirty && !compact_present) || !ScreenDraft()) {
         return;
     }
     // A layout change can retire every visible style at once. Repack

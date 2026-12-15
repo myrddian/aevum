@@ -13,13 +13,14 @@
 #include "vcon.h"
 
 /* Lending the screen (spec/abi/kernel-v6.md#lending-the-screen, ADR 0028 §3 and Amendment 1).
- * The graphics owner that has GraphicsLend(1) set lets one other task's GraphicsAcquire borrow
+ * A compact owner offers a single transfer instead (spec/abi/kernel-v14.md).
+ * The graphics owner that offers a transfer lets one other task's GraphicsAcquire borrow
  * the screen: the borrower becomes the owner and its console is shown, and the lender gets a
  * type-9 event. When the borrower returns, ends or is held (graphics_hold.c), the lender's
- * seven display registers come back and it is the owner again. A lender that ends while lent
+ * display controls come back and it is the owner again. A lender that ends while lent
  * leaves the borrower the owner until it ends, and then nobody owns. Called with the lock held. */
 
-static Task *lending;        /* the owner that has GraphicsLend(1) set, or NULL */
+static Task *lending;        /* the owner offering the next claim, or NULL */
 static Task *borrower;       /* the task borrowing the screen now, or NULL */
 static Task *borrow_lender;  /* whom it borrows from, NULL once that task has ended */
 static GraphicsDisplay lent; /* the lender's display registers when it lent */
@@ -29,6 +30,25 @@ static Task *returning;      /* that lender, NULL once it has ended */
 static uint32_t return_event;
 static uint32_t return_task; /* the ended borrower's id, for the event */
 static bool orphaned;        /* V2: a hold's borrower ended while HOLD had the device */
+
+/* The compact raster has no HOLD or kernel bind frame. Its owner must
+ * be able to rebuild every device resource from RAM after an epoch loss.
+ * Consume the offer once so a second claimant cannot race that rebuild. */
+int32_t GraphicsYieldOnAcquire(int32_t on)
+{
+    if (!machine_compact || (on != 0 && on != 1)) {
+        return KERR_INVALID;
+    }
+    kernel_lock();
+    Task *task = sched_current();
+    if (graphics_owner() != task || borrower || (on && !graphics_restores(task))) {
+        kernel_unlock();
+        return KERR_NOT_FOUND;
+    }
+    lending = on ? task : NULL;
+    kernel_unlock();
+    return 0;
+}
 
 /* Lets the caller's screen be borrowed while on is 1, and stops that for 0. Lending starts the
  * save task (graphics_worker.c). Returns 0, -4 for another on, -1 unless the caller owns graphics
@@ -96,8 +116,8 @@ static void start_borrower(void)
  * finds what is true then. GRAPHICS_RELEASE then cancels the lender's Blitter queue,
  * Copper lists, buffered modes and flips, and the borrow sleeps until the Blitter is idle before
  * it gives the borrower its start. On a V2 machine (kernel v9 §Borrowing) the release writes no
- * Blitter register, the borrow waits for a quiet device and zeroes the working set instead, and
- * the start resets the regions and the glyph plane only. Until then the hold key leaves the
+ * Blitter register and the borrow waits for a quiet device. Only full V2 zeroes the working
+ * set and resets the regions and glyph plane. Until then the hold key leaves the
  * borrow alone, so the borrow opens an interrupt window (kernel_window) between its steps, each
  * under 4,000 clocks. */
 int32_t lend_borrow(Task *task)
@@ -105,7 +125,7 @@ int32_t lend_borrow(Task *task)
     Task *from = graphics_owner();
 
     if (from == NULL || from != lending || borrower != NULL || hold_restoring() ||
-        seq_graphics_draining()) {
+        (machine_compact && !graphics_restores(from)) || seq_graphics_draining()) {
         return KERR_BUSY;
     }
     if (!console_switch_leave()) {
@@ -129,14 +149,21 @@ int32_t lend_borrow(Task *task)
     vcon_seq_cancel();
     gfx_device_release();
     graphics_set_owner(task); /* the epoch rises in the release's span (ruling E4) */
+    if (machine_compact) {
+        lending = NULL;
+    }
     kernel_window();
     if (gfx_device_v2) {
         gfx_device_settle_on(); /* kernel v9 §Borrowing, step 4 */
-        gfx_device_zero_set();
+        if (!machine_compact) {
+            gfx_device_zero_set();
+        }
     } else {
         BlitWait();
     }
-    start_borrower();
+    if (!machine_compact) {
+        start_borrower();
+    }
     kernel_window();
     settling = false;
     vcon_show(task->vcon);
@@ -280,7 +307,9 @@ void lend_return(Task *task, uint32_t event)
 {
     Task *to = borrow_lender;
 
-    if (gfx_device_v2 && to != NULL) {
+    /* Compact returns synchronously. The owner's CORE restore waits for
+     * idle and binds a fresh raster without accessing full V2 registers. */
+    if (gfx_device_v2 && !machine_compact && to != NULL) {
         lend_return_v2(task, event, to);
         return;
     }

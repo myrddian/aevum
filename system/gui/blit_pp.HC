@@ -41,7 +41,8 @@ static I32 StartPP()
     U32 code[2] = {0x10000000u, 0x5c000000u};
     memset(parts, 0, sizeof(parts));
     read_snap = 0;
-    I32 status = core_program(display, CORE_PP_V1, code, 1, &pass);
+    // CORE keeps programs across epoch loss. Only the bindings expire.
+    I32 status = pass ? 0 : core_program(display, CORE_PP_V1, code, 1, &pass);
     if (!status) {
         status = SourcePP(painted, GUI_HEIGHT, &base_source, &read_base);
     }

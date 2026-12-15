@@ -112,7 +112,10 @@ static I32 Edit()
             if (!Input(event, &changed)) {
                 return 0;
             }
-            if (changed) {
+            if (changed && transport_only && prepared_bar == drawn_bar) {
+                controls_dirty = true;
+            } else if (changed) {
+                prepared_bar = -1;
                 drawn_bar = -1;
             }
             if (changed && !Publish()) {
@@ -124,10 +127,13 @@ static I32 Edit()
             if (!page) {
                 return KERR_NOT_FOUND;
             }
-            Draw(page);
-            I32 result = gui_present(&window);
+            I32 result = Draw(page);
             if (result && result != KERR_BUSY) {
                 return result;
+            }
+            if (result) {
+                prepared_bar = -1;
+                drawn_bar = -1;
             }
             dirty = result != 0;
         } else {

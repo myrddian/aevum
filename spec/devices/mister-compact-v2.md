@@ -152,7 +152,7 @@ captures the displayed base. From the next edge through scanout,
 protection checks both enabled 32-bit halves against the registered display range. Reads and the
 publication edge are unchanged.
 
-The kernel refuses enabling graphics lending and granting a scene lease on this profile. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
+The kernel refuses GraphicsLend(1) and scene leases on this profile. A restoring owner can offer a [one-shot raster handoff](../abi/kernel-v14.md) without HOLD or a saved working bank. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
 
 ## Display
 
