@@ -295,6 +295,8 @@ extern __shared bool input_paused;
 
 void input_set_home(int32_t id);
 void input_queue_put(uint32_t event);
+void sound_probe(void);
+void sound_idle(void);
 void sound_task_end(Task *task);
 bool sound_hold(Task *task);
 void sound_resume(Task *task);

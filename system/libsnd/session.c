@@ -58,6 +58,12 @@ Cons32DeviceStatus snd_shutdown(void)
         return status;
     }
 
+    if (snd_session.dsp) {
+        status = snd_dsp_stop();
+        if (status) {
+            return status;
+        }
+    }
     snd_mod_reset_load();
     snd_effect_reset();
     snd_clip_reset();

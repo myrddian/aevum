@@ -6,7 +6,7 @@
 
 #include "disk.h"
 #include "gfx2_internal.h"
-#include "sound_internal.h"
+#include "sound_dsp.h"
 #include "video_extension_internal.h"
 #include "video_internal.h"
 
@@ -256,6 +256,9 @@ static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address
         return disk_buffer_access(state, address, write, data, lanes);
     }
     if (lanes != 15) {
+        if (graphics_is_compact(state) && address - CONS32_SOUND_BASE < 0x1000) {
+            dsp_put(state, DSP_PROBE, 0);
+        }
         return word_register_mapped(state, address) ? BUS_REFUSAL(WIDTH) : BUS_FAILURE;
     }
     if (address >= RAM_SIZE_BASE && address < RAM_SIZE_BASE + 0x1000) {

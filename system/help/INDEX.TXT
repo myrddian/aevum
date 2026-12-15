@@ -23,5 +23,6 @@ Programs in /BIN:
   CC       compile C or HolyC32  CREATE   make a game in the V2 GUI
   LD       link objects into a program
   MAKE     rebuild programs from a MAKEFILE
+  DSP      load and play programmable synthesizers
   MODPLAY  play a MOD file     PIXEL    draw and animate game sprites
 Options come before operands, and "--" ends options in file and text tools.

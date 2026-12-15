@@ -56,6 +56,9 @@ Cons32DeviceStatus snd_voice_reserve(uint32_t index, uint32_t *out)
     if (index >= SND_CHANNELS || !snd_buffer(out, sizeof(*out), 4)) {
         return CONS32_DEVICE_INVALID;
     }
+    if (snd_session.dsp) {
+        return CONS32_DEVICE_BUSY;
+    }
     reap_voices();
     if (snd_session.voices[index].role != SND_LANE_FREE ||
         snd_session.voices[index].generation == SND_GEN_MAX) {
@@ -75,6 +78,9 @@ Cons32DeviceStatus snd_voice_start(const SndVoiceSpec *spec, uint32_t priority, 
     }
     if (!snd_valid_voice(spec) || !snd_buffer(out, sizeof(*out), 4)) {
         return CONS32_DEVICE_INVALID;
+    }
+    if (snd_session.dsp) {
+        return CONS32_DEVICE_BUSY;
     }
     reap_voices();
     index = snd_lane_choose(snd_session.voices, priority);

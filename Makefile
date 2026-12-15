@@ -1420,6 +1420,7 @@ demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o 
 
 include make/gui.mk
 include make/logo.mk
+include make/dsp.mk
 
 # Old register, bus and snapshot fixtures take an executable path and no extra options.
 # Keep their reference machine explicit even when they spawn another copy of the host.
@@ -1892,6 +1893,10 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	build/cons32-disk $@.tmp put build/libgfx.o /SYS/LIB/LIBGFX.O
 	build/cons32-disk $@.tmp put build/libsnd.o /SYS/LIB/LIBSND.O
 	build/cons32-disk $@.tmp put build/programs/MODPLAY /BIN/MODPLAY
+	build/cons32-disk $@.tmp put build/programs/DSP /BIN/DSP
+	build/cons32-disk $@.tmp mkdir /SYS/SOUND
+	build/cons32-disk $@.tmp put build/TONE.DSP /SYS/SOUND/TONE.DSP
+	build/cons32-disk $@.tmp put build/ECHO.DSP /SYS/SOUND/ECHO.DSP
 	build/cons32-disk $@.tmp put build/programs/COPPER /DEMO/COPPER
 	build/cons32-disk $@.tmp put build/programs/SYNTH /DEMO/SYNTH
 	build/cons32-disk $@.tmp put build/programs/COPBLIT /DEMO/COPBLIT

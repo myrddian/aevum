@@ -188,6 +188,9 @@ A list may contain up to 8,191 pairs and 256 descriptors. STATUS bits 3–0 repo
 
 ## Sound
 
+Build 51 implements the sound interface below. The [programmable synthesizer](synth-dsp-v1.md)
+is specified for the next MiSTer audio revision. Check its boot signature before accessing DSP registers.
+
 Use [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) for the sound and list registers. The sample store is 256 KiB. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
 
 Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is 262143 for 8-bit or 131071 for 16-bit. Stop before changing the active pointers.

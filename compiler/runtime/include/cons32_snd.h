@@ -238,6 +238,37 @@ Cons32DeviceStatus snd_clip_tremolo(const SndVoiceSpec *voice, uint32_t depth,
 Cons32DeviceStatus snd_clip_tone_noise(const SndVoiceSpec *voice, uint32_t switch_edges,
                                       uint32_t duration_edges, SndSynthClip *out);
 
+/* Revision 2 DSP loader. INFO and validation do not require a sound claim.
+ * The six low status bits are defined in cons32_dsp.h. A generation and
+ * patch ID together identify the installed program for play and editing. */
+#define SND_DSP_V1_BYTES 4128u
+#define SND_DSP_V2_BYTES 35872u
+#define SND_DSP_BATCH 32u
+
+typedef struct SndDspInfo {
+    uint32_t version;
+    uint32_t status;
+    uint32_t generation;
+    uint32_t patch_id;
+    uint32_t shape;
+    uint32_t cost;
+    uint32_t fault;
+    uint32_t frame;
+} SndDspInfo;
+
+typedef struct SndDspEdit {
+    uint32_t index;
+    uint32_t value;
+} SndDspEdit;
+
+Cons32DeviceStatus snd_dsp_validate(const void *file, uint32_t bytes);
+Cons32DeviceStatus snd_dsp_info(SndDspInfo *info);
+Cons32DeviceStatus snd_dsp_load(const void *file, uint32_t bytes);
+Cons32DeviceStatus snd_dsp_play(uint32_t patch_id, uint32_t generation);
+Cons32DeviceStatus snd_dsp_apply(const SndDspEdit *batch, uint32_t count);
+Cons32DeviceStatus snd_dsp_stop(void);
+Cons32DeviceStatus snd_dsp_drop(void);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
