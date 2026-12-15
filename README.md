@@ -75,18 +75,25 @@ package for a PC without AVX2.
 
 To build from source, install PowerShell 7.3 or later and Visual Studio 2022
 Build Tools with **Desktop development with C++** and a Windows SDK.
-Open **x64 Native Tools Command Prompt for VS 2022** in the source directory.
-For the portable x64 build run
+From an ordinary x64 PowerShell session at the repository root, run
 
 ```powershell
-pwsh -NoProfile -File .\scripts\setup-windows.ps1 -Build
+.\Build-Windows.ps1
 ```
 
-For the AVX2 build run
+The [launcher](Build-Windows.ps1) reuses an active x64 developer shell
+or finds the Visual Studio compiler and SDK. It also recognises the
+bundled Scope C++ SDK. It restores the original environment on exit.
+Use `-Avx2` for an AVX2 package or `-TestOnly` to retest an existing build.
+Use `-ToolsDirectory` and `-OutputDirectory` to select the tool cache and
+package destination. For example, to keep both on D drive, run
 
 ```powershell
-pwsh -NoProfile -File .\scripts\setup-windows.ps1 -Build -Avx2
+.\Build-Windows.ps1 -Avx2 -ToolsDirectory D:\cons32-tools -OutputDirectory D:\cons32-packages
 ```
+
+In an **x64 Native Tools Command Prompt for VS 2022**, you can also run
+`pwsh -NoProfile -File .\scripts\setup-windows.ps1 -Build` directly.
 
 The [setup helper](scripts/setup-windows.ps1) downloads about 520 MB on first use.
 It verifies SHA-256 checksums, extracts Clang 21.1.8, LLVM profile tools,
