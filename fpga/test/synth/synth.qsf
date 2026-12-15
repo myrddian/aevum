@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CSEBA6U23I7
+set_global_assignment -name TOP_LEVEL_ENTITY cons32_synth
+set_global_assignment -name SYSTEMVERILOG_FILE synth.sv
+set_global_assignment -name SDC_FILE synth.sdc
+set_global_assignment -name SEED 7
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 4
+set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
+set_global_assignment -name OPTIMIZATION_TECHNIQUE SPEED
+set_global_assignment -name FITTER_EFFORT "STANDARD FIT"
+set_instance_assignment -name VIRTUAL_PIN ON -to reset
+set_instance_assignment -name VIRTUAL_PIN ON -to tick
+set_instance_assignment -name VIRTUAL_PIN ON -to accept
+set_instance_assignment -name VIRTUAL_PIN ON -to writing
+set_instance_assignment -name VIRTUAL_PIN ON -to offset
+set_instance_assignment -name VIRTUAL_PIN ON -to data
+set_instance_assignment -name VIRTUAL_PIN ON -to q
+set_instance_assignment -name VIRTUAL_PIN ON -to refusal
+set_instance_assignment -name VIRTUAL_PIN ON -to left
+set_instance_assignment -name VIRTUAL_PIN ON -to right
+set_instance_assignment -name VIRTUAL_PIN ON -to send
+set_global_assignment -name OPTIMIZE_HOLD_TIMING "ALL PATHS"
