@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "internal.h"
+#include "graphics_layout.h"
 
 #include "font8x16.h"
 
@@ -27,7 +27,7 @@ void text_reset(uint8_t *state)
     for (uint32_t i = 0; i < CONS32_FONT_BYTES; i++) {
         font[i] = cons32_boot_font[i];
     }
-    reg_write(state, CURSOR_STYLE, CURSOR_STYLE_RESET);
+    reg_write(state, CURSOR_STYLE, graphics_is_compact(state) ? 0 : CURSOR_STYLE_RESET);
 }
 
 /* MODE, CURSOR and CURSOR_STYLE sit at offsets 0, 4 and 8 and need a full-word access. */
@@ -40,6 +40,10 @@ uint64_t text_register_access(uint8_t *state, uint32_t offset, bool write, uint3
     uint32_t slot = index[offset / 4];
     if (!write) {
         return CONS32_BUS_READY | reg_read(state, slot);
+    }
+    if (graphics_is_compact(state)) {
+        reg_write(state, slot, data & (slot == MODE ? 3u : 0xffffu));
+        return CONS32_BUS_READY;
     }
     if (slot == MODE) {
         if (data >= TEXT_MODES) {

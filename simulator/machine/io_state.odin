@@ -111,7 +111,8 @@ inspect_io_sound :: proc(system: ^Machine) -> IO_Sound {
 	volume, _ := sound_peek(system, 0x008)
 	ended, _ := sound_peek(system, 0x00c)
 	state := IO_Sound{volume_left = volume & 0xff, volume_right = volume >> 8, ended = ended}
-	for n in u32(0) ..< SOUND_CHANNEL_COUNT {
+	channels := COMPACT_SOUND_CHANNEL_COUNT if system.config == COMPACT_CONFIG else SOUND_CHANNEL_COUNT
+	for n in u32(0) ..< u32(channels) {
 		control, _ := sound_peek(system, SOUND_CHANNEL_BASE + SOUND_STRIDE * n + 0x1c)
 		state.playing |= (control & 1) << n
 	}

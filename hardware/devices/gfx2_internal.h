@@ -10,8 +10,9 @@
 #include "graphics_layout.h"
 #include "video_list_tick.h"
 
-/* The Graphics V2 words of payload v11 (snapshot format v19). Each register word holds the value
- * a read of that register would return. Words without a name are reserved and zero. */
+/* Graphics V2 storage. In the reference profile these are payload v11 words,
+ * and unnamed words are reserved and zero. Build 51 reuses part of that space
+ * for the active walker. Its cost ports always read zero. */
 enum gfx2_word {
     GFX2_CONTROL = 0,
     GFX2_FRAME_STATE,
@@ -57,6 +58,14 @@ enum gfx2_word {
     GFX2_WAIT_PAGE,
     GFX2_CACHE_FILLS,
     GFX2_CACHE_TWO_WAY,
+    /* Build 51 only. These words remain reserved in the reference profile. */
+    GFX2_LIST_ERROR,
+    GFX2_ENGINE_FAILED,
+    GFX2_HAVE_ACTIVE,
+    GFX2_CHECK_DELAY,
+    GFX2_COPY_BACKGROUND,
+    GFX2_EXPORT_SERVICE,
+    GFX2_CP_CONTEXT = 80,
 };
 
 enum gfx2_upload_state { GFX2_UPLOAD_IDLE, GFX2_UPLOAD_OPEN, GFX2_UPLOAD_DRAINING };
@@ -86,6 +95,7 @@ enum gfx2_commit_state { GFX2_COMMIT_NONE, GFX2_COMMIT_VALIDATING, GFX2_COMMIT_P
 #define GFX2_CACHE_SETUP UINT32_C(8)
 #define GFX2_CACHE_COST (GFX2_CACHE_SETUP + GFX2_CACHE_LINE / GFX2_R_MIN)
 
+void gfx2_cache_claim(uint8_t *state, uint32_t first, uint32_t bytes);
 void gfx2_cache_invalidate(uint8_t *state, uint32_t first, uint32_t bytes);
 bool gfx2_cache_valid(const uint8_t *state);
 
@@ -100,7 +110,8 @@ enum gfx2_code {
     GFX2_BOUNDS,
     GFX2_TRANSFER,
     GFX2_COST,
-    GFX2_STATE
+    GFX2_STATE,
+    GFX2_ENGINE
 };
 
 /* Frame descriptor flags, word 5 of slot 0. */
@@ -170,9 +181,15 @@ static inline const uint8_t *gfx2_set_const(const uint8_t *state, enum gfx2_role
 static inline bool gfx2_slot_frozen(const uint8_t *state)
 {
     uint32_t commit = gfx2_word(state, GFX2_COMMIT_STATE);
-    return commit == GFX2_COMMIT_VALIDATING || commit == GFX2_COMMIT_PENDING;
+    return commit == GFX2_COMMIT_VALIDATING || commit == GFX2_COMMIT_PENDING ||
+           (graphics_is_compact(state) && gfx2_word(state, GFX2_ENGINE_FAILED));
 }
 
+/* The compact CP checks metadata once. Instructions run only after STARTED. */
+uint32_t gfx2_metadata(const uint8_t *set, const uint8_t *state);
+void gfx2_compact_start(uint8_t *state, void *profile);
+void gfx2_compact_issue(uint8_t *state, void *profile);
+uint32_t gfx2_compact_write_ticks(uint32_t first, uint32_t stride, uint32_t width, uint32_t rows);
 bool gfx2_page_wait(const uint8_t *state, const uint8_t *set);
 
 /* A SCENE_SIZE word: width 1-640 in bits 9:0, height 1-480 in bits 24:16, other bits zero. */
@@ -211,7 +228,15 @@ bool gfx2_between_edges_valid(const uint8_t *state);
 /* The register page and the kept V1 registers (gfx2_registers.c). */
 uint64_t gfx2_register_access(uint8_t *state, uint32_t offset, bool write, uint32_t data,
                               uint32_t lanes);
-bool gfx2_v1_register_kept(uint32_t offset);
+static inline bool gfx2_legal_lanes(uint32_t lanes)
+{
+    return lanes == 1 || lanes == 2 || lanes == 4 || lanes == 8 ||
+           lanes == 3 || lanes == 12 || lanes == 15;
+}
+
+uint32_t compact_graphics_edges(uint32_t address);
+bool compact_retired(uint32_t address);
+bool gfx2_v1_register_kept(const uint8_t *state, uint32_t offset);
 uint64_t gfx2_graphics_release(uint8_t *state, uint32_t value);
 bool gfx2_register_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
 

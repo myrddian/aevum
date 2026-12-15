@@ -17,6 +17,7 @@ int main(void)
     test_sequencer();
     test_cpu_list_engine();
     test_cpu_list_bus();
+    test_cpu_list_compact();
     test_cpu_list_schedule();
     test_cpu_list_quiet();
     test_cpu_list_pcm();

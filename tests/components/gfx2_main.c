@@ -6,6 +6,8 @@
 
 #include <stdio.h>
 
+void test_compact_probes(void);
+void test_gfx2_compact(void);
 void test_gfx2_config(void);
 void test_gfx2_cache(void);
 void test_gfx2_bus(void);
@@ -49,6 +51,8 @@ void test_gfx2_timeline_bound(void);
 
 int main(void)
 {
+    test_compact_probes();
+    test_gfx2_compact();
     test_gfx2_config();
     test_gfx2_cache();
     test_gfx2_reset();

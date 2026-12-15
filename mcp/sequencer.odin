@@ -17,7 +17,7 @@ sequencer_state :: proc(system: ^machine.Machine, call: Reply, arguments: json.O
 	channels, available := machine.inspect_sequencer(system)
 	result := channels[:0]
 	if available {
-		result = channels[:]
+		result = channels[:machine.sequencer_channel_count(system)]
 	}
 	return tool_result(call, struct {
 		available: bool,

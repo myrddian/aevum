@@ -331,6 +331,15 @@ static U0 RouteEvent(class GuiState *g, U32 event)
 {
     U32 type = event >> 24;
 
+#ifdef GUI_V2
+    // The MiSTer mouse always reports 640 x 480 absolute positions.
+    // Map the endpoints before either capture or ordinary hit testing.
+    if (CompactDisplay() && event >> 24 == ROUTE_MOTION) {
+        U32 x = ((event & 1023) * 1023 + 319) / 639;
+        U32 y = (((event >> 10) & 1023) * 767 + 239) / 479;
+        event = (ROUTE_MOTION << 24) | (y << 10) | x;
+    }
+#endif
     if (type == ROUTE_GRAPHICS || (type == ROUTE_CHAR && g->asking > 0)) {
         FullscreenEvent(g, event);
     } else if (g->lent) {

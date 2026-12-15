@@ -21,7 +21,7 @@
 uint64_t gfx2_upload_push(uint8_t *state, bool write, uint32_t data, uint32_t lanes,
                           uint32_t waited)
 {
-    if (waited == 0) {
+    if (waited == 0 && !graphics_is_compact(state)) {
         return 0;
     }
     if (!write) {

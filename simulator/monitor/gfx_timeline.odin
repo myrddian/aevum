@@ -57,7 +57,7 @@ timeline_options_error :: proc(options: Options) -> string {
 		return "--gfx-timeline-detail needs --gfx-timeline-event"
 	}
 	known := options.restore == "" || options.config_explicit
-	if known && options.config.graphics != cpu.GRAPHICS_V2 {
+	if known && options.config.graphics == cpu.GRAPHICS_V1 {
 		return fmt.tprintf("%s needs --graphics v2", timeline_option_name(options))
 	}
 	return ""
@@ -69,7 +69,7 @@ gfx_timeline_export :: proc(system: ^machine.Machine, options: Options) -> bool 
 	if !timeline_requested(options) {
 		return true
 	}
-	if system.config.graphics != cpu.GRAPHICS_V2 {
+	if system.config.graphics == cpu.GRAPHICS_V1 {
 		fmt.eprintfln("%s needs a Graphics V2 machine", timeline_option_name(options))
 		return false
 	}

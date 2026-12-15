@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// CORE owns the 1024 display session. Only raster work needs a draft.
-// Glyph rows, palette and Copper changes go straight to the display plane.
+// CORE owns the 1024 display session. On compact V2 the glyph rows
+// are part of the raster draft. Full V2 has a separate hardware plane.
 static CoreContext display;
 static CoreFrame draft;
 static CoreView back, masks;
@@ -14,6 +14,9 @@ static Bool recording;
 static I32 failure;
 
 #include "staging.HC"
+#include "../include/software_font.h"
+
+#include "compact_display.HC"
 
 // G2 has one claim per task. Restore it after a loan, retaining both
 // allocations but rebuilding every view and repopulating all display data.
@@ -33,7 +36,7 @@ static I32 DisplayOpen(Bool boot)
     // Keep live views so repeated attempts cannot exhaust CORE's view pool.
     if (boot || core_view_info(display, back, &info)) {
         image_count = 0;
-        status = core_backbuffer(display, CORE_RASTER_BACK, &back);
+        status = compact_display ? CompactOpen(boot) : core_backbuffer(display, CORE_RASTER_BACK, &back);
     }
     if (!status && boot) {
         status = core_alloc(display, CORE_VRAM, GUI_WIDTH * GUI_HEIGHT, 0, &pixels);
@@ -55,12 +58,17 @@ static U0 ScreenWait()
 static I32 ScreenPlane()
 {
     CoreGlyphs glyphs = {1, CORE_GLYPH_8X16, 0, 0, 0};
+    if (compact_display) {
+        CompactReset();
+        return 0;
+    }
     return core_glyphs(display, &glyphs);
 }
 
 static U0 ScreenPalette(class Theme *t)
 {
     if (!failure) {
+        compact_present = compact_display;
         failure = core_palette(display, 0, 0, t->palette, THEME_COLOURS);
     }
 }
@@ -76,7 +84,7 @@ static U0 ScreenRows(I32 x, I32 y, U32 *words, I32 stride, I32 count, I32 rows)
     if (clip_gui) {
         ClipRows(clip_start, x, y, words, stride, count, rows);
     } else if (!failure) {
-        failure = core_glyph_rows(display, x, y, words, stride, count, rows);
+        DisplayRows(x, y, words, stride, count, rows);
     }
 }
 
@@ -88,14 +96,18 @@ static U0 ScreenCells(I32 x, I32 y, U32 *words, I32 count)
 static U0 ScreenGlyphFill(I32 x, I32 y, I32 w, I32 h, U32 cell, U32 edge)
 {
     CoreRect bounds = {x, y, w, h};
-    if (!failure) {
+    if (!failure && compact_display) {
+        CompactFill(x, y, w, h, cell, edge);
+    } else if (!failure) {
         failure = core_glyph_fill(display, bounds, cell, edge);
     }
 }
 
 static U0 ScreenMove(I32 x, I32 y, I32 sx, I32 sy, I32 w, I32 h)
 {
-    if (!failure) {
+    if (!failure && compact_display) {
+        CompactMove(x, y, sx, sy, w, h);
+    } else if (!failure) {
         failure = core_glyph_move(display, x, y, sx, sy, w, h);
     }
 }
@@ -118,7 +130,7 @@ static I32 LookBand()
 
 static I32 ScreenDisable()
 {
-    return core_copper_disable(display);
+    return compact_display ? 0 : core_copper_disable(display);
 }
 
 static Bool ScreenDraft()
@@ -208,6 +220,11 @@ static U0 ScreenRecover(class GuiState *g)
             LookError("frame", failure);
         }
         failure = 0;
+        if (compact_display) {
+            for (I32 y = 0; y < COMPACT_ROWS; y++) {
+                CompactDirty(y);
+            }
+        }
         g->dirty = GUI_DIRTY_ALL;
     }
 }
@@ -215,6 +232,9 @@ static U0 ScreenRecover(class GuiState *g)
 static U0 ScreenFinish(class GuiState *g)
 {
     g->presented = false;
+    if (compact_display) {
+        CompactCompose();
+    }
     ScreenSubmit();
     ScreenPublish(g);
     ScreenRecover(g);

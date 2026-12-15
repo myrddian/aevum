@@ -8,6 +8,7 @@
 
 #include "bus_unit.h"
 #include "fetch.h"
+#include "list_compact.h"
 #include "refresh.h"
 #include "sequencer.h"
 #include "stack.h"
@@ -64,10 +65,12 @@ static bool normal_request(ListEngine *engine, const ListPcmView *pcm, const uin
     return false;
 }
 
-static void complete_list(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, uint8_t *devices)
+static void complete_list(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, uint8_t *devices, bool compact)
 {
     if ((reply & CONS32_BUS_READY) == 0) {
-        cpu->list_bus.waited++;
+        if (!compact || cpu->list_bus.waited != UINT32_MAX) {
+            cpu->list_bus.waited++;
+        }
         return;
     }
     ListRequest request = cpu->list_bus.request;
@@ -76,7 +79,9 @@ static void complete_list(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, uint8_t 
         stack_snoop_write(cpu, request.address, request.data, request.lanes);
         fetch_snoop_write(cpu, request.address, 4);
     }
-    if (request.phase == LIST_PHASE_PCM_READ) {
+    if (compact) {
+        compact_list_complete(&cpu->list, &request, reply, devices);
+    } else if (request.phase == LIST_PHASE_PCM_READ) {
         list_pcm_complete(&cpu->list, devices, &request, reply);
     } else {
         list_complete(&cpu->list, &request, reply);
@@ -120,6 +125,29 @@ static bool latch_free(const Cpu *cpu, uint64_t reply)
     return !list_bus_occupied(cpu) && (bus_free(cpu) || (reply & CONS32_BUS_READY));
 }
 
+/* cons32_dual_cpu_port chooses one bank only on an unpresented CPU edge.
+ * A finishing list word releases the CPU immediately, but cannot grant another word. */
+uint32_t compact_list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presented,
+                               uint8_t *devices)
+{
+    if (list_bus_occupied(cpu)) {
+        complete_list(cpu, reply, ram_bytes, devices, true);
+        reply = 0;
+        if (list_bus_occupied(cpu)) {
+            cpu->list_bus.deny = BUS_DENY_OWN | BUS_DENY_PREFETCH;
+        }
+    }
+    bool forced = refresh_gate(cpu, latch_free(cpu, reply));
+    uint32_t event = cons32_sequencer_edge(cpu, reply);
+    cpu->list_bus.deny = 0;
+    bool available = !presented && bus_free(cpu);
+    bool refresh = refresh_settle(cpu, forced, available);
+    if (!refresh && available && !cpu_terminal(cpu)) {
+        cpu->list_bus.request = compact_list_request(&cpu->list);
+    }
+    return event;
+}
+
 uint32_t list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presented,
                        uint32_t *armed, uint8_t *devices, const ListPcmView *pcm)
 {
@@ -127,7 +155,7 @@ uint32_t list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presen
     /* No v9 endpoint returns LOCK_WAIT, so a contract-9 CPU request never parks (ruling P6). */
     bool can_park = !from_list && reply == CONS32_BUS_LOCK_WAIT && !cpu->bus_contract_9;
     if (from_list) {
-        complete_list(cpu, reply, ram_bytes, devices);
+        complete_list(cpu, reply, ram_bytes, devices, false);
         reply = 0;
     }
 

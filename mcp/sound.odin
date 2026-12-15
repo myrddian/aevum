@@ -31,6 +31,21 @@ Sound_State :: struct {
 	voices:   [machine.SOUND_VOICE_COUNT]Sound_Voice,
 }
 
+Compact_Sound_Globals :: struct {
+	sram_addr, master_volume, status, filter_cutoff, filter_resonance, filter_mode, ramp_status: u32,
+}
+
+Compact_Sound_Channel :: struct {
+	start, end, current, rate, volume, pan, control, position: u32,
+	ramp, ramp_control, phase, next_start, next_end, next_current, swap: u32,
+}
+
+Compact_Sound_State :: struct {
+	globals:  Compact_Sound_Globals,
+	channels: [machine.COMPACT_SOUND_CHANNEL_COUNT]Compact_Sound_Channel,
+	voices:   [machine.SOUND_VOICE_COUNT]Sound_Voice,
+}
+
 Sound_Stats :: struct {
 	frames, peak_left, peak_right, rms_left, rms_right, nonsilent_frames: u32,
 }
@@ -62,6 +77,16 @@ sound_inspect :: proc(system: ^machine.Machine, call: Reply, arguments: json.Obj
 		return tool_error(call, "Could not inspect sound globals")
 	}
 	state.globals = {address, globals[0], globals[1], globals[2], globals[3], globals[4]}
+	for &voice, index in state.voices {
+		words: [10]u32
+		if !read_sound_registers(system, machine.SOUND_VOICE_BASE + machine.SOUND_STRIDE * u32(index), words[:]) {
+			return tool_error(call, "Could not inspect sound voice")
+		}
+		voice = {words[0], words[1], words[2], words[3], words[4], words[5], words[6], words[7], words[8], words[9]}
+	}
+	if system.config == machine.COMPACT_CONFIG {
+		return inspect_compact_sound(system, call, state.globals, state.voices)
+	}
 	for &channel, index in state.channels {
 		words: [9]u32
 		if !read_sound_registers(system, machine.SOUND_CHANNEL_BASE + machine.SOUND_STRIDE * u32(index), words[:]) {
@@ -69,12 +94,38 @@ sound_inspect :: proc(system: ^machine.Machine, call: Reply, arguments: json.Obj
 		}
 		channel = {words[0], words[1], words[2], words[3], words[4], words[5], words[6], words[7], words[8]}
 	}
-	for &voice, index in state.voices {
-		words: [10]u32
-		if !read_sound_registers(system, machine.SOUND_VOICE_BASE + machine.SOUND_STRIDE * u32(index), words[:]) {
-			return tool_error(call, "Could not inspect sound voice")
+	return tool_result(call, state)
+}
+
+inspect_compact_sound :: proc(
+	system: ^machine.Machine,
+	call: Reply,
+	globals: Sound_Globals,
+	voices: [machine.SOUND_VOICE_COUNT]Sound_Voice,
+) -> bool {
+	ramp_status, ok := machine.sound_peek(system, 0x1c)
+	if !ok {
+		return tool_error(call, "Could not inspect ramp status")
+	}
+	state := Compact_Sound_State{
+		globals = {
+			globals.sram_addr, globals.master_volume, globals.status, globals.filter_cutoff,
+			globals.filter_resonance, globals.filter_mode, ramp_status,
+		},
+		voices = voices,
+	}
+	for &channel, index in state.channels {
+		base := machine.SOUND_CHANNEL_BASE + machine.SOUND_STRIDE * u32(index)
+		// The compact table has no register at +0x0c. Skip the hole.
+		words: [16]u32
+		if !read_sound_registers(system, base, words[:3]) ||
+		   !read_sound_registers(system, base + 0x10, words[4:]) {
+			return tool_error(call, "Could not inspect compact sound channel")
 		}
-		voice = {words[0], words[1], words[2], words[3], words[4], words[5], words[6], words[7], words[8], words[9]}
+		channel = {
+			words[0], words[1], words[2], words[4], words[5], words[6], words[7], words[8],
+			words[9], words[10], words[11], words[12], words[13], words[14], words[15],
+		}
 	}
 	return tool_result(call, state)
 }

@@ -5,6 +5,7 @@
  */
 
 #include "tiles.h"
+#include "raster.h"
 
 #include <cons32_gfx.h>
 #include <stdlib.h>
@@ -20,7 +21,7 @@ static bool stamp(EffectSprites *sprites, int x, int y, int tile, int bank, int 
         x - sprites->camera_x, y - sprites->camera_y, 0, 0, tile, 1, 1,
         CONS32_GFX_SPRITE_ENABLE | flips, priority, bank, {0}, {0}
     };
-    return gfx_scene_sprite(sprites->slot++, &sprite) == CONS32_DEVICE_OK;
+    return arena_sprite(sprites->slot++, &sprite);
 }
 
 static bool shake_panel(EffectSprites *sprites, const BoardImpact *hit, int age)
@@ -101,8 +102,7 @@ bool draw_board_impacts(const Match *match, int camera_x, int camera_y, int firs
         }
     }
     int count = sprites.slot - first_sprite;
-    if (count < previous_count &&
-        gfx_sprites_disable(sprites.slot, previous_count - count) != CONS32_DEVICE_OK) {
+    if (count < previous_count && !arena_disable(sprites.slot, previous_count - count)) {
         return false;
     }
     previous_count = count;

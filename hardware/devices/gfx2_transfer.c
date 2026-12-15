@@ -266,10 +266,14 @@ static uint64_t vram_bytes(const Gfx2Transfer *transfer)
  * while a frame has the device array attached. */
 uint32_t gfx2_cp_transfer(Gfx2Cp *cp, const uint8_t *state, uint32_t header, const uint32_t *args)
 {
-    (void)state;
     (void)args;
     if (GFX2_IMM(header) & IMM_RESERVED) {
         return GFX2_ENCODING;
+    }
+    /* STORE still decodes as a one-word instruction, including under SKIPZ.
+     * The compact CP refuses an executed STORE before reading its descriptor. */
+    if (graphics_is_compact(state) && GFX2_OPCODE(header) == GFX2_OP_STORE) {
+        return GFX2_IMM(header) < GFX2_FREE_SLOT ? GFX2_DESCRIPTOR : GFX2_TRANSFER;
     }
     Gfx2Transfer transfer;
     uint32_t code = gfx2_transfer_resolve(cp, GFX2_OPCODE(header), GFX2_IMM(header), &transfer);
@@ -281,14 +285,35 @@ uint32_t gfx2_cp_transfer(Gfx2Cp *cp, const uint8_t *state, uint32_t header, con
         if (cp->profile != NULL) {
             gfx2_profile_transfer(cp, GFX2_OP_LOAD, &transfer);
         }
-        if (cp->memory != NULL && !cp->band.open && transfer.blit.width && transfer.blit.height) {
+        if (!graphics_is_compact(state) && cp->memory != NULL && !cp->band.open &&
+            transfer.blit.width && transfer.blit.height) {
             uint8_t *source = gfx2_surface_memory(cp, &transfer.source);
             uint32_t page = (uint32_t)(source - cp->memory) - gfx2_offset_vram(cp->memory);
             gfx2_cache_hint(cp, transfer.destination.space, page + transfer.blit.source.offset);
         }
         return GFX2_VALID;
     }
-    gfx2_cp_charge(cp, 1 + video_blit_cost(&transfer.blit), vram_bytes(&transfer));
+    const VideoBlit *blit = &transfer.blit;
+    uint32_t ticks = 1 + video_blit_cost(blit);
+    uint64_t bytes = vram_bytes(&transfer);
+    if (graphics_is_compact(state) && cp->memory != NULL) {
+        if (GFX2_OPCODE(header) == GFX2_OP_COPY) {
+            /* Build 51 issues a whole read sector per pixel, then one byte
+             * write. The no-scan RTL replay took 22 clocks per pixel at zero
+             * added read delay. Logic modes also fetch the destination. */
+            uint32_t pixels = blit->width * blit->height;
+            uint32_t reads = blit->mode == VIDEO_BLIT_LOGIC_REPLACE ? 1 : 2;
+            uint32_t clocks = 22 + (reads - 1) * 16;
+            ticks = 1 + (pixels * clocks + 3) / 4;
+            bytes = (uint64_t)pixels * (reads * GFX2_CACHE_LINE + 1);
+        } else if (GFX2_OPCODE(header) == GFX2_OP_FILL && blit->mode == VIDEO_BLIT_LOGIC_REPLACE) {
+            uint8_t *start = gfx2_surface_memory(cp, &transfer.destination);
+            uint32_t page = (uint32_t)(start - cp->memory) - gfx2_offset_vram(cp->memory);
+            ticks = 1 + gfx2_compact_write_ticks(page + blit->destination.offset,
+                                                 blit->destination.stride, blit->width, blit->height);
+        }
+    }
+    gfx2_cp_charge(cp, ticks, bytes);
     if (cp->memory != NULL) {
         if (cp->profile != NULL) {
             gfx2_profile_transfer(cp, GFX2_OPCODE(header), &transfer);

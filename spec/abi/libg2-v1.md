@@ -354,7 +354,7 @@ library's own, over the same addresses LIBGFX's shared code uses.
 | `g2_present(const Cons32G2Present *p)` | The presentation registers: control, origin, clip and key, which place the scene pair on the raster |
 | `g2_region_set(uint32_t index, const Cons32G2Region *r)` | The raster region table |
 | `g2_glyphs`, `g2_glyph_cells`, `g2_glyph_rows`, `g2_glyph_move`, `g2_glyph_load` | The glyph plane, with LIBGFX v1's arguments |
-| `g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length)`, `g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)` | Glyph RAM and Font RAM, read (Stage 8 ruling K18, placed here) |
+| `g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length)`, `g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)` | Read glyph RAM or the console font, respectively |
 | `g2_copper_commit(const uint32_t *moves, uint32_t count)`, `g2_copper_disable(void)` | The Display Copper: the inactive bank, DISPLAY_COPPER and the wait for its latch |
 
 - The value macros a program passes (`CONS32_COPPER_MOVE`, the target codes, `CONS32_PACK_XY`)
@@ -383,7 +383,11 @@ library's own, over the same addresses LIBGFX's shared code uses.
     cells.
   - `g2_glyph_read` reads `length` bytes from `offset`, with `offset + length` at most 32,768.
     `g2_font_read` reads the 16 rows of each of `glyphs` glyphs from `first`, with `first +
-    glyphs` at most 256. Both work in either mode.
+    glyphs` at most 256. Both work in either resolution on extended V2.
+    On [compact V2](../devices/mister-compact-v2.md#display), `g2_font_read` uses
+    the guest copy of the 8 × 16 boot font in either resolution. Each row is
+    one byte with the left pixel in bit 7. The same rows supply raster text.
+    `g2_glyph_read` and the glyph plane calls return UNAVAILABLE on compact.
   - `g2_copper_commit` takes `count` moves, at most 1,023, of two words each:
     `CONS32_COPPER_MOVE(line, target)` and the value. It checks them as LIBGFX v1's
     `gfx_copper_move` checks a display move (line below 768, lines in order, at most 8 on a

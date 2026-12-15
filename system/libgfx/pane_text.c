@@ -46,6 +46,7 @@ static void glyph_masked(const GfxJob *job, uint32_t font, uint32_t address, uin
                          uint32_t columns)
 {
     const uint32_t *table = gfx_pane_row_masks();
+    const volatile uint8_t *source = gfx_font_source();
     uint32_t mode = gfx_state.logic;
     uint32_t fg = job->color * 0x01010101u;
     bool opaque = job->background != CONS32_GFX_TRANSPARENT;
@@ -57,7 +58,7 @@ static void glyph_masked(const GfxJob *job, uint32_t font, uint32_t address, uin
     address -= o;
     uint32_t words = o == 0 ? 2u : 3u;
     for (uint32_t r = 0; r < rows; ++r) {
-        const uint32_t *masks = table + 2u * (CONS32_FONT_RAM[font + r] & columns);
+        const uint32_t *masks = table + 2u * (source[font + r] & columns);
         if (o != 0) {
             spread(masks, o, set);
             masks = set;

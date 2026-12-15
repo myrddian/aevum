@@ -58,7 +58,7 @@ for size in 16 32; do
         '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ram-test","version":"1"}}}' \
         '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
         '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memory_read","arguments":{"address":33554428,"count":1}}}' |
-        "$mcp" --ram-mib "$size" > "$scratch/ram-$size.json"
+        "$mcp" --graphics v2-full --ram-mib "$size" > "$scratch/ram-$size.json"
 done
 jq -e -s '.[1].result.isError == true' "$scratch/ram-16.json" > /dev/null
 jq -e -s '.[1].result.isError != true and .[1].result.structuredContent.values == [0]' "$scratch/ram-32.json" > /dev/null

@@ -109,6 +109,9 @@ bool gfx2_live_touches(const uint8_t *state, uint32_t first, uint32_t bytes)
         gfx2_set_touches(state, gfx2_set_const(state, GFX2_PENDING), first, bytes)) {
         return true;
     }
+    if (graphics_is_compact(state) && !gfx2_word(state, GFX2_HAVE_ACTIVE)) {
+        return false;
+    }
     return !machine_stopped(state) &&
            gfx2_set_touches(state, gfx2_set_const(state, GFX2_ACTIVE), first, bytes);
 }

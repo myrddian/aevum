@@ -62,6 +62,21 @@ start_disk_list :: proc(t: ^testing.T, system: ^Machine) -> bool {
 }
 
 @(test)
+compact_sequencer_observer :: proc(t: ^testing.T) {
+	system: Machine
+	if !testing.expect(t, init(&system, config = COMPACT_CONFIG)) {
+		return
+	}
+	defer destroy(&system)
+	testing.expect_value(t, sequencer_channel_count(&system), 2)
+	channels, available := inspect_sequencer(&system)
+	testing.expect(t, available)
+	testing.expect_value(t, channels[0].channel, 0)
+	testing.expect_value(t, channels[1].channel, 1)
+	testing.expect_value(t, channels[1].state, u32(Sequencer_State.Idle))
+}
+
+@(test)
 sequencer_disk_latch_snapshot_and_debug_edit :: proc(t: ^testing.T) {
 	system, fork: Machine
 	if !two_machines(t, &system, &fork) {

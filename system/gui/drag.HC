@@ -12,6 +12,8 @@ static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_PANE_ROWS], east[GUI
 
 static U0 DragBegin(class Pane *p, I32 slot, Bool resize, I32 x, I32 y)
 {
+    // Raise an obscured pane and publish it before capturing its pixels.
+    drag_ready = false;
     original.x = p->x;
     original.y = p->y;
     original.w = p->w;
@@ -42,7 +44,7 @@ static U0 DragRestore(Bool reset)
 
 static U0 DragPaint(class Theme *t)
 {
-    if (!preview || held_window < 0 || failure || visible) {
+    if (CompactDisplay() || !preview || held_window < 0 || failure || visible) {
         return;
     }
     I32 x = target.x / 8;
@@ -53,7 +55,7 @@ static U0 DragPaint(class Theme *t)
     shown.y = y;
     shown.w = w;
     shown.h = h;
-    volatile U32 *map = CONS32_GLYPH_MAP + y * GUI_COLUMNS + x;
+    volatile U32 *map = ScreenMap() + y * GUI_COLUMNS + x;
     __builtin_movew(upper, map, w);
     __builtin_movew(lower, map + (h - 1) * GUI_COLUMNS, w);
     for (I32 i = 0; i < h - 2; i++) {
@@ -150,6 +152,82 @@ static U0 DragEnd(class GuiState *g)
         if (preview) {
             DragApply(g);
         }
+    }
+}
+
+// Tiled panes and floating windows never render at the same time. Reuse
+// the tiled workspace as a single window-sized snapshot, including text,
+// decoration and client pixels. The cursor is only on the output page.
+static CoreView snapshot;
+static Bool pointer_seen;
+
+static U0 DragCapture(class GuiState *g)
+{
+    if (!CompactDisplay() || held_window < 0 || sizing || live_move || !drag_ready || (!preview && !captured)) {
+        return;
+    }
+    class Pane *p = &g->panes[held_window];
+    if (!captured) {
+        CoreSurface s = {0, GUI_WIDTH, GUI_HEIGHT, GUI_WIDTH, 8, CORE_VRAM, 0, 0};
+        CoreSurface info;
+        if ((!snapshot || core_view_info(display, snapshot, &info)) &&
+            core_view(display, pixels, &s, &snapshot)) {
+            return;
+        }
+        drag_source = Bounds(p);
+        if (ScreenDraft()) {
+            failure = draw_copy(&draft, snapshot, 0, 0, composite, drag_source, 0);
+        }
+        if (failure) {
+            return;
+        }
+        captured = true;
+        LayoutDamage(drag_source);
+    }
+    // Exclude the pane during composition only. Input, IPC and the task
+    // strip see its normal state. Repair the old bounds once per page.
+    p->hidden = true;
+}
+
+// Restore the model even when submission failed. A missing first
+// snapshot must be taken again from a successfully published frame.
+static U0 DragPublished(class GuiState *g, Bool was_captured)
+{
+    if (captured) {
+        g->panes[held_window].hidden = false;
+        if (!was_captured && !g->presented) {
+            captured = false;
+            drag_ready = false;
+        }
+    }
+    if (CompactDisplay() && held_window >= 0 && !drag_ready && g->presented) {
+        drag_ready = true;
+        compact_present = preview;
+    }
+}
+
+static U0 DragStroke(I32 x, I32 y, I32 w, I32 h)
+{
+    CoreRect r = {x, y, w, h};
+    if (!failure) {
+        failure = draw_fill(&draft, raster_page, r, 80, 0);
+    }
+}
+
+static U0 DesktopOverlay()
+{
+    if (captured) {
+        CoreRect src = {0, 0, drag_source.w, drag_source.h};
+        failure = draw_copy(&draft, raster_page, target.x, target.y, snapshot, src, 0);
+    } else if (preview && held_window >= 0 && (sizing || drag_ready)) {
+        DragStroke(target.x, target.y, target.w, 2);
+        DragStroke(target.x, target.y + target.h - 2, target.w, 2);
+        DragStroke(target.x, target.y, 2, target.h);
+        DragStroke(target.x + target.w - 2, target.y, 2, target.h);
+    }
+    if (!failure && pointer_seen && art && gui.pointer_y < GUI_HEIGHT) {
+        CoreRect cursor = {400, 32, 16, 19};
+        failure = draw_key(&draft, raster_page, gui.pointer_x, gui.pointer_y, art, cursor, 0, 0);
     }
 }
 

@@ -6,7 +6,7 @@
 
 #include "gfx2_internal.h"
 
-/* An accepted COMMIT on edge E opens the copy window, edges E + 1 to E + BANK_COPY_EDGES. Its
+/* In the reference profile an accepted COMMIT on edge E opens the copy window, edges E + 1 to E + BANK_COPY_EDGES. Its
  * bus transaction sets the state VALIDATING with a distance of 0, which only the tick of E can
  * see: that tick sets the distance to BANK_COPY_EDGES (format v19, word 16), and each later
  * tick takes one, so it reaches 0 in the tick of E + BANK_COPY_EDGES. No word leaves its range
@@ -45,7 +45,9 @@ static void window_end(uint8_t *state)
     }
     uint32_t cost = 0;
     uint32_t index = 0;
-    uint32_t code = gfx2_validate(gfx2_set(state, GFX2_PENDING), state, &cost, &index);
+    const uint8_t *set = gfx2_set_const(state, GFX2_PENDING);
+    uint32_t code = graphics_is_compact(state) ? gfx2_metadata(set, state)
+                                               : gfx2_validate(set, state, &cost, &index);
     if (code == GFX2_VALID) {
         gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_PENDING);
         gfx2_word_write(state, GFX2_COMMIT_RESULT, 0);
@@ -60,7 +62,29 @@ static void window_end(uint8_t *state)
 /* Per-edge step 3, the commit window end. */
 void gfx2_commit_tick(uint8_t *state)
 {
+    bool compact = graphics_is_compact(state);
+    uint32_t copying = gfx2_word(state, GFX2_COPY_BACKGROUND);
+    if (compact && copying) {
+        gfx2_word_write(state, GFX2_COPY_BACKGROUND, copying - 1);
+    }
     if (gfx2_word(state, GFX2_COMMIT_STATE) != GFX2_COMMIT_VALIDATING) {
+        return;
+    }
+    if (compact) {
+        /* One walker. A second submission can freeze edits during execution,
+         * but its metadata walk waits for both the walker and slot store. */
+        if (copying || gfx2_word(state, GFX2_FRAME_STATE) == GFX2_FRAME_RUNNING) {
+            return;
+        }
+        uint32_t delay = gfx2_word(state, GFX2_CHECK_DELAY);
+        if (!delay) {
+            /* Estimate four graphics clocks per word plus the surface check. */
+            delay = 32 * (GFX2_SLOT_WORDS + 1);
+        }
+        gfx2_word_write(state, GFX2_CHECK_DELAY, delay - 1);
+        if (delay == 1) {
+            window_end(state);
+        }
         return;
     }
     uint32_t remaining = gfx2_word(state, GFX2_COPY_WINDOW);
@@ -78,6 +102,12 @@ void gfx2_commit_tick(uint8_t *state)
  * window to be discarded when the window ends. COMMIT_RESULT is never touched. */
 void gfx2_commit_release(uint8_t *state)
 {
+    if (graphics_is_compact(state)) {
+        gfx2_word_write(state, GFX2_DEFERRED, 0);
+        gfx2_word_write(state, GFX2_CHECK_DELAY, 0);
+        gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_NONE);
+        return;
+    }
     if (gfx2_copy_window_open(state)) {
         gfx2_word_write(state, GFX2_RELEASE_IN_WINDOW, 1);
         return;

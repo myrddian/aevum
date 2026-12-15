@@ -30,7 +30,7 @@ GFX_TRAM_INPUT_SIZE_OFFSET :: 0x360
 // addresses. The four sizes are the registers TRAM_INPUT_SIZE to VRAM_SIZE.
 Gfx2_State :: struct {
 	frame_state, commit_state, control:                    u32,
-	deferred:                                              bool,
+	deferred, inline_cp, list_error:                       bool,
 	raster_front, scene_front, raster_page, scene_page:    u32,
 	scene_width, scene_height:                             int,
 	frame_cost, frame_remaining, copy_window:              u32,
@@ -55,6 +55,8 @@ inspect_gfx2 :: proc(system: ^Machine) -> (state: Gfx2_State, ok: bool) {
 	return {
 		frame_state = words[0], commit_state = words[1], control = words[2],
 		deferred = words[3] != 0,
+		inline_cp = peek(system, 0x308) & 0x400 != 0,
+		list_error = peek(system, 0x308) & 0x200 != 0,
 		raster_front = words[4], scene_front = words[5],
 		raster_page = words[6], scene_page = words[7],
 		scene_width = int(words[8] & 0xffff), scene_height = int(words[8] >> 16),

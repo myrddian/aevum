@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
+#include "tiles.h"
 #include "manual.h"
 #include "board-ui.h"
 #include "button.h"
@@ -158,6 +160,9 @@ static bool browse(void)
     int col = -1, y = -1;
     bool done = false;
     while (!done) {
+        if (!rm_flush()) {
+            return false;
+        }
         rm_audio_service();
         if (!EventAvail()) {
             WaitFrame();
@@ -221,6 +226,9 @@ bool rm_manual_show(bool in_editor)
     }
     copied = false;
     bool ok = backdrop(true) && cover_controls() && draw() && browse();
+    if (rm_compact) {
+        rm_tiles_restore();
+    }
     if (!backdrop(false) || !rm_board_keys(in_editor)) {
         ok = false;
     }

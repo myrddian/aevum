@@ -115,6 +115,7 @@ class Pane {
     Bool used;     // the slot holds a pane
     I32 frame;     // the frame it is in, and its node in that frame's tree
     I32 node;
+    Bool inset;    // text client inside a floating window frame
     Bool focused;  // its title is drawn in inverse video
     Bool resize_pending; // ConResize failed; PaneCheck tries again
     I32 console;   // its console id, made by the GUI

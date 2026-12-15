@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "button.h"
 #include <cons32.h>
 #include <cons32_gfx.h>
@@ -35,7 +36,7 @@ bool rm_button_font(void)
         } else {
             if (ch >= ' ') {
                 for (int y = 2; y < 14; y++) {
-                    bits[y] = CONS32_GLYPH_RAM[ch * 16 + y];
+                    bits[y] = rm_font_byte(ch * 16 + y);
                 }
             } else if (ch <= 4) {
                 memcpy(bits + 4, arrows[ch - 1], 8);
@@ -43,7 +44,7 @@ bool rm_button_font(void)
             bits[1] = bits[14] = 0xff;
         }
     }
-    return gfx_glyph_load(FONT, font[0], sizeof(font)) == CONS32_DEVICE_OK;
+    return rm_font_load(FONT, font[0], sizeof(font)) == CONS32_DEVICE_OK;
 }
 
 bool rm_button_draw(const RmButton *b, enum ButtonState state)
@@ -68,7 +69,7 @@ bool rm_button_draw(const RmButton *b, enum ButtonState state)
         }
         cells[i] = gfx_glyph_cell(FONT + glyph, ink[state], paper[state], false);
     }
-    return gfx_glyph_cells(b->x, b->row, cells, b->width) == CONS32_DEVICE_OK;
+    return rm_cells(b->x, b->row, cells, b->width) == CONS32_DEVICE_OK;
 }
 
 void rm_button_release(void)

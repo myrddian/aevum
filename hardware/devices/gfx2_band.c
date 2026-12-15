@@ -143,7 +143,14 @@ uint32_t gfx2_band_close(Gfx2Cp *cp)
     }
     Gfx2Surface target = band_target(cp);
     uint32_t rows = gfx2_band_rows(cp);
-    gfx2_cp_charge(cp, BAND_STORE_BASE + BAND_ROW_EDGES * rows, (uint64_t)target.width * rows);
+    uint32_t ticks = BAND_STORE_BASE + BAND_ROW_EDGES * rows;
+    if (cp->memory != NULL && graphics_is_compact(cp->memory)) {
+        uint32_t page = (uint32_t)(gfx2_surface_memory(cp, &target) - cp->memory) -
+                        gfx2_offset_vram(cp->memory);
+        uint32_t first = page + target.base + gfx2_band_top(cp) * target.stride;
+        ticks = gfx2_compact_write_ticks(first, target.stride, target.width, rows);
+    }
+    gfx2_cp_charge(cp, ticks, (uint64_t)target.width * rows);
     if (cp->memory != NULL) {
         band_store(cp, &target, rows);
     }

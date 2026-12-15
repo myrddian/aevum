@@ -97,6 +97,13 @@ uint32_t cons32_gfx_frame(const uint8_t *state, uint32_t *words)
     for (uint32_t i = 0; i < 7; i++) {
         words[8 + i] = gfx2_word(state, tail[i]);
     }
+    if (graphics_is_compact(state)) {
+        words[5] = 0;
+        words[7] = 0;
+        words[8] = 0;
+        words[9] = 0;
+        words[10] = 0;
+    }
     words[15] = 0;
     return 1;
 }
@@ -106,5 +113,5 @@ bool gfx2_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
     if (offset >= GFX2_PAGE_BASE) {
         return offset < GFX2_PAGE_END && gfx2_register_peek(state, offset, value);
     }
-    return gfx2_v1_register_kept(offset) && video_peek_v1(state, offset, value);
+    return gfx2_v1_register_kept(state, offset) && video_peek_v1(state, offset, value);
 }

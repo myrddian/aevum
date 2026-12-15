@@ -53,7 +53,9 @@ static void publish(uint8_t *state, void *profile)
     }
     uint8_t *ready = gfx2_set(state, GFX2_PRESENTATION);
     publish_pair(state, ready, 0);
-    publish_pair(state, ready, 1);
+    if (!graphics_is_compact(state)) {
+        publish_pair(state, ready, 1);
+    }
     memset(ready + CONS32_V2_LIST_BYTES, 0, GFX2_PRESENTATION_BYTES);
     gfx2_word_write(state, GFX2_PUBLISHED_COMMIT, gfx2_word(state, GFX2_READY_COMMIT));
     gfx2_word_write(state, GFX2_READY_COMMIT, 0);
@@ -67,6 +69,10 @@ static void publish(uint8_t *state, void *profile)
      * work elapsed from dispatch. A blocked final write can now drain. */
     if (gfx2_word(state, GFX2_WAIT_PAGE)) {
         gfx2_word_write(state, GFX2_WAIT_PAGE, 0);
+        if (graphics_is_compact(state)) {
+            gfx2_compact_start(state, profile);
+            return;
+        }
         uint32_t phase = gfx2_word(state, GFX2_START_PHASE);
         gfx2_execute(state, profile,
                      (VIDEO_CLOCK_HZ - phase + VIDEO_REFRESH_HZ - 1) / VIDEO_REFRESH_HZ);
@@ -81,7 +87,13 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
     if (frame == GFX2_FRAME_RUNNING || (control & GFX2_CONTROL_STOP)) {
         return;
     }
-    bool pending = gfx2_word(state, GFX2_COMMIT_STATE) == GFX2_COMMIT_PENDING;
+    bool compact = graphics_is_compact(state);
+    uint32_t commit = gfx2_word(state, GFX2_COMMIT_STATE);
+    bool pending = commit == GFX2_COMMIT_PENDING;
+    if (compact && !pending &&
+        (!gfx2_word(state, GFX2_HAVE_ACTIVE) || commit == GFX2_COMMIT_VALIDATING)) {
+        return;
+    }
     /* Only implicit replay is paced by the display. */
     if (!pending && (!blank || frame != GFX2_FRAME_IDLE)) {
         return;
@@ -91,8 +103,8 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
         gfx2_word_write(state, GFX2_DEFERRED, 1);
         return;
     }
-    uint32_t cost, index;
-    if (gfx2_validate(set, state, &cost, &index) != GFX2_VALID) {
+    uint32_t cost = 0, index;
+    if (!compact && gfx2_validate(set, state, &cost, &index) != GFX2_VALID) {
         return;
     }
     gfx2_word_write(state, GFX2_DEFERRED, 0);
@@ -100,8 +112,17 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
         /* Canonical storage by role. The returned slot inherits the submitted bytes
          * so an incremental producer needs only a single shadow. */
         memcpy(gfx2_set(state, GFX2_ACTIVE), set, CONS32_V2_SET_BYTES);
+        if (compact) {
+            /* Inheritance takes two graphics clocks per word, four per CPU edge.
+             * The canonical edit slot already holds the inherited bytes. */
+            gfx2_word_write(state, GFX2_COPY_BACKGROUND, CONS32_V2_SET_BYTES / 8);
+            gfx2_word_write(state, GFX2_HAVE_ACTIVE, 1);
+        }
         gfx2_word_write(state, GFX2_FRAME_COMMIT, gfx2_word(state, GFX2_COMMIT_SEQ));
         gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_NONE);
+    }
+    if (compact) {
+        gfx2_word_write(state, GFX2_LIST_ERROR, 0);
     }
     gfx2_word_write(state, GFX2_FRAME_STATE, GFX2_FRAME_RUNNING);
     gfx2_word_write(state, GFX2_CACHE_FILLS, 0);
@@ -112,6 +133,8 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
     gfx2_word_write(state, GFX2_START_PHASE, video_read(state, VIDEO_ACCUMULATOR));
     if (gfx2_word(state, GFX2_READY) && gfx2_page_wait(state, set)) {
         gfx2_word_write(state, GFX2_WAIT_PAGE, 1);
+    } else if (compact) {
+        gfx2_compact_start(state, profile);
     } else {
         gfx2_execute(state, profile, 0);
     }
@@ -123,10 +146,16 @@ static void frame_start(uint8_t *state, bool blank, void *profile)
 
 VideoListOwner gfx2_tick(uint8_t *state, bool list_enabled, void *profile)
 {
+    bool compact = graphics_is_compact(state);
+    bool checking = gfx2_word(state, GFX2_COMMIT_STATE) == GFX2_COMMIT_VALIDATING;
+    bool running = gfx2_word(state, GFX2_FRAME_STATE) == GFX2_FRAME_RUNNING;
     gfx2_upload_drain(state, profile);
     uint32_t remaining = gfx2_word(state, GFX2_FRAME_REMAINING);
     if (remaining) {
         gfx2_word_write(state, GFX2_FRAME_REMAINING, remaining - 1);
+    }
+    if (compact && running && remaining == 1) {
+        gfx2_compact_issue(state, profile);
     }
     if (remaining <= 1) {
         finish(state);
@@ -139,18 +168,19 @@ VideoListOwner gfx2_tick(uint8_t *state, bool list_enabled, void *profile)
     video_write(state, VIDEO_ACCUMULATOR, blank ? accumulator - VIDEO_CLOCK_HZ : accumulator);
     if (blank) {
         uint32_t next = video_read(state, VIDEO_FRAME) + 1;
-        if (list_enabled) {
+        if (list_enabled && !compact) {
             published = video_stage_latch(state, next);
         }
-        video_display_latch(state);
-        if (gfx2_word(state, GFX2_READY) ||
-            gfx2_word(state, GFX2_FRAME_STATE) != GFX2_FRAME_RUNNING) {
+        if (!compact) {
+            video_display_latch(state);
+        }
+        if (gfx2_word(state, GFX2_READY) || !running) {
             video_copper_latch_display(state);
         }
         publish(state, profile);
         video_write(state, VIDEO_FRAME, next);
     }
-    frame_start(state, blank, profile);
+    frame_start(state, blank && !(compact && checking), profile);
     if (blank) {
         irq_raise(state, IRQ_VBLANK);
     }

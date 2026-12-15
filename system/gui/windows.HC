@@ -17,6 +17,8 @@ static I32 desk_return;
 static I32 held_window = -1;
 static I32 held_object = -1;
 static Bool sizing, swallow, preview;
+static Bool drag_ready, captured;
+static CoreRect drag_source;
 static I32 offset_x, offset_y;
 static CoreResource retired[GUI_PANES_MAX];
 
@@ -27,6 +29,13 @@ static I32 DeskClamp(I32 n, I32 low, I32 high)
 
 static U0 DeskCancel()
 {
+    if (captured) {
+        LayoutDamage(drag_source);
+        captured = false;
+    }
+    if (held_window >= 0 && CompactDisplay()) {
+        compact_present = true;
+    }
     held_window = -1;
     held_object = -1;
     preview = false;
@@ -96,8 +105,9 @@ static U0 DeskRaise(class GuiState *g, I32 slot)
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
 {
     I32 slot = PaneSlot(g);
-    I32 w = 544;
-    I32 h = 336;
+    // Keep 68 x 20 client cells inside the compact desktop frame.
+    I32 w = CompactDisplay() ? 560 : 544;
+    I32 h = CompactDisplay() ? 352 : 336;
     if (slot < 0 || stack_size >= DESK_LIMIT) {
         CmdlineMessage(g, "Close a window first", "");
         return -1;
@@ -130,8 +140,8 @@ static U0 DeskClose(class GuiState *g, I32 slot)
         capture_port = 0;
     }
     if (held_window == slot) {
-        held_window = -1;
-        preview = false;
+        DeskCancel();
+        swallow = true;
     }
     WindowDamage(g, p);
     DeskRemove(slot);

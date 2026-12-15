@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "control.h"
 #include "music.h"
 #include "view.h"
@@ -27,13 +28,14 @@ void rm_view_close(void)
 bool rm_show(const FactoryView *view)
 {
     if (!opened) {
-        if (gfx_open(CONS32_GFX_BUFFERED_1024, 0) != CONS32_DEVICE_OK) {
+        if (!rm_raster_start(false)) {
             return false;
         }
         opened = true;
         floor_shown = 0;
         last_event = -1;
-        if (!rm_scene_open() || !rm_hud_open() || gfx_present(NULL) != CONS32_DEVICE_OK) {
+        if (!rm_scene_open() || !rm_hud_open() ||
+            (rm_compact ? !rm_flush() : gfx_present(NULL) != CONS32_DEVICE_OK)) {
             rm_view_close();
             return false;
         }
@@ -60,7 +62,7 @@ bool rm_show(const FactoryView *view)
     bool drawn = rm_scene_draw(&shown, robot_cell) && rm_hud_draw(&shown);
     robot_cell = view->cell;
     rm_motion_tick();
-    return drawn;
+    return drawn && rm_flush();
 }
 
 void rm_board_reset(void)
@@ -71,6 +73,9 @@ void rm_board_reset(void)
 
 int32_t rm_read_control(bool running)
 {
+    if (!rm_flush()) {
+        return 'q';
+    }
     for (;;) {
         rm_audio_service();
         int key = rm_deferred_control();

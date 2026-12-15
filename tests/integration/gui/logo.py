@@ -190,6 +190,9 @@ class Logo:
 
 
 def boot(disk, gfx, *args):
+    # These historical workspace checks require glyph readback and 1:1 input.
+    if gfx == "v2":
+        gfx = "v2-full"
     return Machine("build/cons32-mcp", "build/kernel.c32n", str(disk), "--graphics", gfx, *args)
 
 

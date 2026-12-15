@@ -97,6 +97,7 @@ bool g2_byte_buffer(const void *pointer, uint32_t length);
  * bytes in a guarded span. They stop at the first span that fails and return its status. */
 Cons32DeviceStatus g2_copy_words(volatile uint32_t *to, const volatile uint32_t *from,
                                  uint32_t count);
+const volatile uint8_t *g2_font_source(void);
 Cons32DeviceStatus g2_copy_bytes(volatile uint8_t *to, const volatile uint8_t *from,
                                  uint32_t count);
 

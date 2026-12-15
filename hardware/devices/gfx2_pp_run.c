@@ -7,6 +7,7 @@
 #include "gfx2_profile.h"
 
 #include <stddef.h>
+#include <string.h>
 
 /* The rectangle runner (pixel-processor ISA v1, §Lanes and groups, §Lane state; rulings D8 and
  * D11). The model runs the program once per active pixel, which lane independence makes equal
@@ -78,11 +79,11 @@ static void lane_run(const Gfx2PpRow *row, const Gfx2PpWord *words, uint32_t cou
 
 /* The pixels [x0, x1) of target row y, whose bytes start at line. */
 static void row_run(const Gfx2PpRow *row, const Gfx2PpWord *words, const Gfx2Rect *rect,
-                    int32_t y, uint8_t *line)
+                    int32_t y, uint8_t *line, bool read_dst)
 {
     uint32_t count = row->cp->program.count;
     for (int32_t x = rect->x0; x < rect->x1; x++) {
-        Gfx2Lane lane = {.p = true, .x = x, .y = y, .before = line[x]};
+        Gfx2Lane lane = {.p = true, .x = x, .y = y, .before = read_dst ? line[x] : 0};
         lane_run(row, words, count, &lane);
         if (row->cp->profile != NULL) {
             gfx2_profile_pixel(row->cp->profile, lane.wrote, (x & 3) == 3 || x + 1 == rect->x1);
@@ -108,13 +109,23 @@ void gfx2_pp_draw(const Gfx2Cp *cp, const Gfx2Rect *rect)
     if (rect->x0 < 0 || rect->x0 >= rect->x1 || (uint64_t)rect->x1 > pitch || rect->y0 < top) {
         return;
     }
+    bool read_dst = false;
     Gfx2PpWord words[GFX2_PROGRAM_WORDS_MAX];
     for (uint32_t j = 0; j < count; j++) {
         words[j] = gfx2_program_word(cp->set, cp->program.first, j);
+        if (GFX2_FETCH_FOP(words[j].fetch) == GFX2_FOP_DST) {
+            read_dst = true;
+        }
     }
     if (cp->profile != NULL) {
         gfx2_profile_draw(cp, rect, words);
     }
+    /* Exact CP clear pattern, NOP/LDI Rx,imm followed by NOP/OUT Rx.
+     * Keep the instrumented path lane-by-lane for host profiling. */
+    bool clear = graphics_is_compact(cp->memory) && cp->profile == NULL && count == 2 &&
+                 !words[0].fetch && !words[1].fetch &&
+                 (words[0].alu & UINT32_C(0xfc7f0000)) == GFX2_ALUI(GFX2_AOP_LDI, 0, 0, 0) &&
+                 words[1].alu == GFX2_ALU(GFX2_AOP_OUT, 0, GFX2_ALU_RD(words[0].alu), 0);
     uint8_t *buffer = gfx2_band_buffer(cp);
     for (int32_t y = rect->y0; y < rect->y1; y++) {
         uint64_t line = (uint64_t)(y - top) * pitch;
@@ -123,7 +134,11 @@ void gfx2_pp_draw(const Gfx2Cp *cp, const Gfx2Rect *rect)
         }
         Gfx2PpRow row;
         gfx2_pp_row_uniforms(cp, (uint32_t)y, &row);
-        row_run(&row, words, rect, y, buffer + line);
+        if (clear) {
+            memset(buffer + line + rect->x0, (uint8_t)words[0].alu, (size_t)(rect->x1 - rect->x0));
+            continue;
+        }
+        row_run(&row, words, rect, y, buffer + line, read_dst);
     }
 }
 

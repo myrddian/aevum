@@ -29,6 +29,12 @@ void gfx2_transfer_run(const Gfx2Cp *cp, const Gfx2Transfer *transfer)
     if (cp->memory == NULL || blit->width == 0 || blit->height == 0) {
         return;
     }
+    if (transfer->destination.space == GFX2_SPACE_INPUT && graphics_is_compact(cp->memory)) {
+        for (uint32_t row = 0; row < blit->height; row++) {
+            uint32_t offset = blit->destination.offset + row * transfer->destination.stride;
+            gfx2_cache_claim(cp->memory, offset, blit->width);
+        }
+    }
     if (transfer->destination.space == GFX2_SPACE_VRAM) {
         const Gfx2Surface *dst = &transfer->destination;
         uint8_t *origin = gfx2_surface_memory(cp, dst);

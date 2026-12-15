@@ -5,7 +5,33 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact MiSTer V2 profile
 
-This opt-in FPGA profile specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../docs/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
+This profile defines the default V2 emulator and compact FPGA target under [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../docs/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
+
+## Persistent surfaces
+
+A list describes work. The bytes written to a VRAM allocation persist
+across submissions while the owner retains the allocation and its
+contents. A surface descriptor describes a view of those bytes.
+For an offscreen PP pass, use a writable 8 bpp VRAM view with role zero
+and width at most 1,024 pixels. Keep it outside both declared raster
+pages. Each raster page reserves 786,432 bytes even in 640 mode.
+`BANDS` opens the target and `ENDB` stores the visible rows automatically.
+
+For a second pass use a managed input view of the same allocation,
+offset, dimensions and stride. Bind that view with `SURF` and sample
+with `TEX`. In a raw command list `FENCE` between passes makes the
+dependency explicit. Use a separate destination. Only a raster flip
+changes the displayed page. The [regression](../../tests/components/gfx2_probes_test.c)
+uses two different band heights and verifies the sampled pixels, row
+padding and blank-time flip. A later list moves the same two-colour
+image to (20, 10) without drawing its contents again.
+
+A window manager can retain each window's last complete image this
+way. Redraw damaged content into its own allocation, composite in
+stacking order and track exposed rectangles separately for both
+display pages. A cached window should include any text and frame
+needed for movement. Capturing only visible screen pixels would lose
+the parts covered by other windows.
 
 ## Identification and memory
 
@@ -41,7 +67,10 @@ READY. All later accesses observe it in order. Invalid requests still
 fault on the first response edge. An 8 KiB write-through cache can satisfy
 main RAM reads in one wait. The reference bus timing is unchanged.
 
-The board clocks graphics at 64 MHz and the CPU at 16 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input, map and output TRAM hold 64, 16 and 32 KiB respectively.
+The board clocks graphics at 64 MHz and the CPU at 16 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
+The size register at `F005C368` reports one bank (32,768 bytes).
+See the [build 51 emulator alignment plan](../../docs/research/mister-emulator-alignment.md)
+for the measured register replies and software compatibility cases.
 
 The [compact managed cache](../../docs/research/compact-v2-input-cache.md)
 shares the 64 KiB input store with explicit scratch. Its 128 lines form 64
@@ -132,6 +161,13 @@ One packed indexed raster at 640 × 480 or 1024 × 768 feeds a 256-entry palette
 Copper memory starts at `F0258000`. Each of two 8 KiB banks holds 1,024 pairs. Select enable in bit 0 and the bank in bit 1 of `F005C09C`. Edit the inactive bank. A pair has header `0x80000000 | ((0x100 + palette_index) << 10) | row` and a 24-bit RGB value. Use ascending or equal rows, at most eight moves per row, and terminate with two zero words. The last pair must allow termination. Unsupported moves or malformed ordering stop execution of that bank. Software owns list construction.
 
 The startup console uses MODE, CURSOR and STYLE at `F0056000/4/8` and the 4,800-byte text window at `F0057000`. Mode zero selects graphics. Other modes select the 80 × 30 startup display. The mirror renders character bytes in white on black from the built-in 8 × 16 font. Attributes, cursor and style have register or RAM readback only. There is no text overlay or writable font memory.
+
+The console ROM is private. Byte reads of the former font window
+`F0059000–F0059FFF` receive direction refusal 1. For raster applications
+the [software font accessor](../../system/include/software_font.h)
+selects the same 4,096 bytes generated from [font art](../../assets/font8x16.txt)
+and linked into the guest. [g2_font_read](../abi/libg2-v1.md#palette-and-display)
+uses those bytes. Hardware glyph RAM remains unavailable.
 
 ## DMA
 

@@ -32,6 +32,25 @@ config_sizes :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(tracker.bad_free_array), 0)
 }
 
+@(test)
+compact_hardware :: proc(t: ^testing.T) {
+	system: Machine
+	testing.expect(t, !init(&system, ram_bytes = 32 * 1_048_576, config = COMPACT_CONFIG))
+	if !testing.expect(t, init(&system, config = COMPACT_CONFIG)) {
+		return
+	}
+	defer destroy(&system)
+	testing.expect_value(t, guest_features(t, &system), 8)
+	status, ok := video_peek(&system, 0x308)
+	testing.expect(t, ok)
+	testing.expect_value(t, status, 0x400)
+	data := make([]byte, snapshot_size(&system))
+	defer delete(data)
+	testing.expect(t, !save_snapshot(&system, data))
+	testing.expect(t, reset(&system))
+	testing.expect_value(t, guest_features(t, &system), 8)
+}
+
 // SYSTEM_FEATURES, global sequencer register 018 (peripherals v12, system copies).
 @(private = "file")
 SYSTEM_FEATURES :: u32(0xf005e018)

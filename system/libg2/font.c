@@ -5,18 +5,23 @@
  */
 
 #include "internal.h"
+#include "../include/software_font.h"
 #include "atlas.h"
 
 #include <string.h>
 
-/* The font of text commands (spec/abi/libg2-v1.md#text-commands): Font RAM read into a 4,096-byte
- * RAM cache, a glyph's 16 rows at its first use after the open or a g2_font_reload, as LIBGFX's
- * font copy keeps them (libgfx-v3 ruling L10). */
+/* Cache each glyph on first use after open or g2_font_reload (libgfx-v3
+ * ruling L10). Compact reads the built-in rows in guest memory. */
 
 #define GLYPHS 256u
 
 static uint8_t font[GLYPHS * G2_GLYPH_ROWS];
 static uint32_t loaded[GLYPHS / 32u];
+
+const volatile uint8_t *g2_font_source(void)
+{
+    return software_font();
+}
 
 void g2_font_reset(void)
 {
@@ -30,7 +35,7 @@ const uint8_t *g2_font_rows(uint32_t glyph)
 
     glyph &= GLYPHS - 1u;
     if ((loaded[glyph / 32u] & bit) == 0) {
-        const volatile uint8_t *source = CONS32_FONT_RAM + glyph * G2_GLYPH_ROWS;
+        const volatile uint8_t *source = software_font() + glyph * G2_GLYPH_ROWS;
         for (uint32_t row = 0; row < G2_GLYPH_ROWS; row++) {
             rows[row] = source[row];
         }
@@ -39,8 +44,7 @@ const uint8_t *g2_font_rows(uint32_t glyph)
     return rows;
 }
 
-/* The cache is emptied and every text command is drawn again from Font RAM: each place is
- * uploaded again to both atlas copies. */
+/* Refresh both atlas copies from the selected font. */
 Cons32DeviceStatus g2_font_reload(void)
 {
     if (!g2_state.open || g2_state.owner != TaskId()) {

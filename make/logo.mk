@@ -7,6 +7,7 @@
 LOGO_SOURCES = $(wildcard system/logo/*.c)
 LOGO_HEADERS = $(wildcard system/logo/*.h) system/gui/paint.HC system/libgui/protocol.h
 
+build/system-objs/LOGO.o: $(SOFTWARE_FONT)
 build/system-objs/LOGO.o: build/logo-art.h $(LOGO_SOURCES) $(LOGO_HEADERS) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I build -o $@ $(LOGO_SOURCES)

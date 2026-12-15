@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "intro.h"
 #include "band.h"
 #include "heap.h"
@@ -65,7 +66,7 @@ static bool row(int y, const char *text, int ink, int paper, bool center, char s
         }
         cells[x] = gfx_glyph_cell(c, ink, paper, false);
     }
-    return gfx_glyph_cells(COLUMN, y, cells, WIDTH) == CONS32_DEVICE_OK;
+    return rm_cells(COLUMN, y, cells, WIDTH) == CONS32_DEVICE_OK;
 }
 
 static const char *slot_label(const Intro *menu, int i)
@@ -218,7 +219,7 @@ enum IntroChoice rm_intro(LispWorld *world)
     rm_audio_title();
     enum IntroChoice result = INTRO_WAIT;
     while (result == INTRO_WAIT) {
-        if (!draw(&menu)) {
+        if (!draw(&menu) || !rm_flush()) {
             result = INTRO_ERROR;
             break;
         }

@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "editor-view.h"
 #include "field-guide.h"
 #include "lisp.h"
@@ -42,7 +43,7 @@ static bool publish(int row)
     if (memcmp(last[row], cells, sizeof(cells)) == 0) {
         return true;
     }
-    if (gfx_glyph_cells(LEFT, TOP + row, cells, WIDTH) != CONS32_DEVICE_OK) {
+    if (rm_cells(LEFT, TOP + row, cells, WIDTH) != CONS32_DEVICE_OK) {
         return false;
     }
     memcpy(last[row], cells, sizeof(cells));

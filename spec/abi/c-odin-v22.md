@@ -22,6 +22,16 @@ The C model still holds no host transport or protocol: no file, socket, window, 
 MCP message. Hosts choose the configuration from their own options, reach graphics state through
 the inspection calls below, and keep that logic in Odin.
 
+## Compact profile amendment
+
+[ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md) adds the
+host selector `CONS32_GRAPHICS_COMPACT` (51) to the existing five-word
+configuration with fixed sizes 65536, 16384, 32768 and 16777216.
+The public signatures and allocation size at those dimensions stay
+unchanged. The guest still sees version 2 and CPU bus contract 9.
+This selector is invalid in snapshot v19. The original selectors 1
+and 2 retain their meaning in the following reference specification.
+
 ## Creating a machine
 
 A *machine configuration* is five words: the graphics selection and the four sizes that

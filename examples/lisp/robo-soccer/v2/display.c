@@ -4,10 +4,11 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "pitch.h"
+#include "raster.h"
 
 #include <cons32_copper_blitter.h>
 #include <cons32_g2.h>
+#include <cons32_gfx2.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -30,6 +31,7 @@
 static uint32_t commands[TRANSFERS + 1];
 static uint32_t pending;
 bool soccer_pitch_flips_hud = true;
+bool soccer_pitch_raster;
 
 /* Raster changes precede the pitch. The display code paints a second copy
  * on the other page after a flip. Carry that work into the next commit.
@@ -56,6 +58,13 @@ static bool transfer(uint32_t op, const uint32_t *descriptor)
     }
     commands[pending++] = op | slot;
     return true;
+}
+
+static bool raster_blit(const SoccerBlit *item, bool keyed)
+{
+    uint32_t copy[16] = {4, 1, XY(item->source_x, item->source_y), XY(item->x, item->y),
+                         0, 0, XY(item->width, item->height)};
+    return transfer(keyed ? 0x34000000u : 0x33000000u, copy);
 }
 
 bool soccer_view_fill(int32_t x, int32_t y, uint32_t w, uint32_t h, uint32_t color)
@@ -86,6 +95,28 @@ bool soccer_display_wait(void)
 {
     WaitFrame();
     return true;
+}
+
+/* The compact display has only raster pages. Bind the font at slot 3 and
+ * the unpacked pitch and player atlas at slot 4, both in the same VRAM asset. */
+static bool load_raster_art(void)
+{
+    static uint8_t art[4096 + ATLAS_BYTES];
+    uint32_t handle, done;
+    Cons32G2Asset asset;
+    uint32_t font[16] = {0, XY(8, 4096), 1, 0x80000000};
+    uint32_t atlas[16] = {0, XY(SCENE_WIDTH, ATLAS_HEIGHT), SCENE_WIDTH, 0x80000003};
+
+    unpack_pitch(art + 4096);
+    if (!OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, soccer_palette, 16)) ||
+        !OK(g2_font_read(0, art, 256)) || !OK(g2_asset_alloc(sizeof(art), 0, &handle)) ||
+        !OK(g2_asset_upload(handle, 0, art, sizeof(art), &done)) || done != sizeof(art) ||
+        !OK(g2_asset_info(handle, &asset))) {
+        return false;
+    }
+    font[0] = asset.vram;
+    atlas[0] = asset.vram + 4096;
+    return OK(g2_raw_begin()) && OK(g2_raw_slot(3, font)) && OK(g2_raw_slot(4, atlas));
 }
 
 /* Retain the font, tiles and padded map together until the session closes. */
@@ -144,9 +175,15 @@ bool soccer_display_open(const uint32_t *colors, uint32_t count)
         return false;
     }
     pending = 0;
-    if (!OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, INK, colors, count)) ||
-        !OK(g2_palette_set(CONS32_G2_PALETTE_SCENE, 0, soccer_palette, 16)) || !load_art() ||
-        !install_pitch()) {
+    soccer_pitch_raster = (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0;
+    bool ready = OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, INK, colors, count));
+    if (ready && soccer_pitch_raster) {
+        ready = load_raster_art();
+    } else if (ready) {
+        ready = OK(g2_palette_set(CONS32_G2_PALETTE_SCENE, 0, soccer_palette, 16)) &&
+                load_art() && install_pitch();
+    }
+    if (!ready) {
         g2_close();
         return false;
     }
@@ -167,6 +204,9 @@ void soccer_display_close(void)
 
 bool soccer_pitch_setup(void)
 {
+    if (soccer_pitch_raster) {
+        return true;
+    }
     Cons32G2Present view = {1, XY(SCENE_X, SCENE_Y), XY(SCENE_X, SCENE_Y), SCENE_SIZE,
                             SOCCER_VIEW_PITCH_KEY};
     return OK(g2_present(&view)) && soccer_pitch_show();
@@ -174,11 +214,17 @@ bool soccer_pitch_setup(void)
 
 bool soccer_pitch_show(void)
 {
+    if (soccer_pitch_raster) {
+        return raster_pitch();
+    }
     return soccer_view_fill(SCENE_X, SCENE_Y, SCENE_WIDTH, SCENE_HEIGHT, SOCCER_VIEW_PITCH_KEY);
 }
 
 static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t size)
 {
+    if (soccer_pitch_raster) {
+        return stage_raster_player(slot, x, y, tile, size);
+    }
     uint32_t player[16] = {XY(x, y), XY(4 * size, 4 * size), CONS32_SPRITE_SIZE(tile, size, size),
                            1};
     return OK(g2_raw_slot(SPRITES + slot, player));
@@ -186,6 +232,9 @@ static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t 
 
 bool soccer_pitch_draw(const SoccerMatch *match, bool hud)
 {
+    if (soccer_pitch_raster) {
+        return raster_match(match);
+    }
     uint32_t flags = CONS32_G2_RAW_FLIP_SCENE;
     if (hud || pending != 0) {
         flags |= CONS32_G2_RAW_FLIP_RASTER;

@@ -29,7 +29,7 @@ pane_io :: proc(ui: ^Ui, v: ^debugview.Debug_View, body: Rect) {
 	io, count := io_lines(state, brief, has_brief)
 	copy(lines[:count], io[:count])
 	if channels, available := debugview.sequencer_state(v); available {
-		for channel in channels {
+		for channel in channels[:machine.sequencer_channel_count(v.machine)] {
 			lines[count] = sequencer_line(channel)
 			count += 1
 		}

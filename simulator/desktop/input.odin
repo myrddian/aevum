@@ -223,6 +223,13 @@ release_guest_keys :: proc(system: ^machine.Machine, held: ^Guest_Keys) {
 	}
 }
 
+// Compact uses the MiSTer mouse's fixed range even in the 1024 desktop.
+// Preserve the edge positions. The guest GUI maps these back to its raster.
+@(private)
+compact_mouse :: proc(x, y: u32) -> (u32, u32) {
+	return (x * 639 + 511) / 1023, (y * 479 + 383) / 767
+}
+
 @(private = "file")
 mouse_event :: proc(system: ^machine.Machine, debugger: ^Debugger, event: ^sdl.Event, window: u32) {
 	if in_debugger(debugger, window) {
@@ -234,6 +241,9 @@ mouse_event :: proc(system: ^machine.Machine, debugger: ^Debugger, event: ^sdl.E
 		width, height := machine.frame_size(system)
 		x := u32(clamp(event.motion.x, 0, i32(width - 1)))
 		y := u32(clamp(event.motion.y, 0, i32(height - 1)))
+		if system.config.graphics == machine.COMPACT_CONFIG.graphics && width == 1024 && height == 768 {
+			x, y = compact_mouse(x, y)
+		}
 		debugger.guest_motion = 0x02000000 | y << 10 | x // queued by flush_coalesced
 	case .MOUSEBUTTONDOWN, .MOUSEBUTTONUP:
 		pressed := u32(event.type == .MOUSEBUTTONDOWN)

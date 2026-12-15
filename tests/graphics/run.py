@@ -27,7 +27,7 @@ def color(x, y):
 
 
 def check(image, width, height):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "v2") as m:
+    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "v2-full") as m:
         m.await_prompt("/>")
         m.line(f"run gc {width}")
         m.await_line("graphics published", 6)
@@ -59,7 +59,7 @@ def run(directory):
     subprocess.run(disk + ["put", "build/managed-tests", "/BIN/GC"], check=True)
     check(image, 640, 480)
     check(image, 1024, 768)
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "v2") as m:
+    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "v2-full") as m:
         m.await_prompt("/>")
         m.line("run gc refusal")
         m.await_line("exit 0", 3)

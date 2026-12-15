@@ -30,6 +30,7 @@ bool soccer_display_open(const uint32_t *colors, uint32_t count)
     if (gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_HIDDEN) != CONS32_DEVICE_OK) {
         return false;
     }
+    soccer_pitch_raster = false;
     for (uint32_t i = 0; i < count; i++) {
         if (gfx_palette_set(INK + i, colors[i]) != CONS32_DEVICE_OK) {
             gfx_close();

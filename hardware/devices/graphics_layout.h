@@ -28,9 +28,15 @@ typedef struct {
 extern const GraphicsLayout graphics_layout_v1;
 extern const GraphicsLayout graphics_layout_v2;
 
+static inline bool graphics_is_compact(const uint8_t *state)
+{
+    return reg_read(state, GRAPHICS_SELECT) == CONS32_GRAPHICS_COMPACT;
+}
+
 static inline bool graphics_is_v2(const uint8_t *state)
 {
-    return reg_read(state, GRAPHICS_SELECT) == CONS32_GRAPHICS_V2;
+    uint32_t profile = reg_read(state, GRAPHICS_SELECT);
+    return profile == CONS32_GRAPHICS_V2 || profile == CONS32_GRAPHICS_COMPACT;
 }
 
 static inline const GraphicsLayout *graphics_layout(const uint8_t *state)

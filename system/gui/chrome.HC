@@ -128,6 +128,39 @@ static U0 BarColours(class GuiState *g, I32 i, U32 *fg, U32 *bg)
 // its icon, whose cell is transparent over the raster that look.HC draws it on, then its name
 // with a blank either side, then a gap. In the large font the cells are 16 x 16, so only the first
 // 64 of the row show.
+#ifdef GUI_V2
+static U0 ArtText(I32 x, U8 *text, U32 ink)
+{
+    I32 end = RowText(x, text, ink, 0, false);
+    while (x < end) {
+        chrome_row[x++] |= COMPACT_TRANSPARENT;
+    }
+}
+
+static U0 ArtBar(class GuiState *g)
+{
+    I32 x = 1;
+    ScreenFill(0, 0, GUI_WIDTH, 16, 68);
+    __builtin_fillw(chrome_row, COMPACT_EMPTY, GUI_COLUMNS);
+    for (I32 i = 0; i < g->frame_count && x < GUI_COLUMNS; i++) {
+        I32 width = BarWidth(g, i);
+        ArtButton(x * 8, 0, width * 8, i == g->frame);
+        ArtText(x + 1, g->frames[i].name, 64);
+        x += width + 1;
+    }
+    if (x < 58) {
+        ArtEmblem();
+        ArtText(61, "CONS-32", 64);
+    }
+    x = LogoColumn(g);
+    if (x >= 0) {
+        ArtButton(x * 8, 0, 48, false);
+        ArtText(x, LOGO_LABEL, 64);
+    }
+    RowPut(GUI_BAR_ROW);
+}
+#endif
+
 static U0 ChromeBar(class Theme *t, class GuiState *g)
 {
     I32 x = 1;
@@ -135,6 +168,12 @@ static U0 ChromeBar(class Theme *t, class GuiState *g)
     U32 fg;
     U32 bg;
 
+#ifdef GUI_V2
+    if (Workstation(t)) {
+        ArtBar(g);
+        return;
+    }
+#endif
     RowClear(t->bar_text, t->bar);
     for (i = 0; i < g->frame_count && x < GUI_COLUMNS; i++) {
         BarColours(g, i, &fg, &bg);
@@ -220,6 +259,14 @@ static U0 ChromeWho(class Theme *t, class GuiState *g)
     strcat(text, " FPS  ");
     AppendDecimal(text, g->free_kib);
     strcat(text, "K FREE");
+#ifdef GUI_V2
+    if (Workstation(t)) {
+        RowClear(69, 65);
+        RowText(0, text, 69, 65, false);
+        RowPut(GUI_WHO_ROW);
+        return;
+    }
+#endif
     RowClear(t->bar_text, t->bar);
     RowText(0, text, t->bar_text, t->bar, t->upper);
     RowPut(GUI_WHO_ROW);
@@ -238,6 +285,12 @@ static U0 ChromeDraw(class Theme *t, class GuiState *g)
     if (g->raster_pages > 0) {
         ChromeRaster(t, g);
     }
+#ifdef GUI_V2
+    if (Workstation(t) && g->raster_pages) {
+        // The bar and task buttons are pixels on the rebuilt page.
+        g->dirty |= GUI_DIRTY_BAR | GUI_DIRTY_DOC;
+    }
+#endif
     if (g->dirty & GUI_DIRTY_BAR) {
         ChromeBar(t, g);
     }

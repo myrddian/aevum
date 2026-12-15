@@ -33,6 +33,9 @@ uint32_t cons32_gfx_set_cache_ways(uint8_t *state, uint32_t ways)
         gfx2_word(state, GFX2_COMMIT_STATE) != 0) {
         return 0;
     }
+    if (graphics_is_compact(state)) {
+        return ways == 2;
+    }
     memset(state, 0, GFX2_CACHE_BYTES);
     gfx2_word_write(state, GFX2_CACHE_TWO_WAY, ways - 1);
     return 1;
@@ -47,8 +50,92 @@ static uint32_t entry(const uint8_t *state, uint32_t space, uint32_t block, uint
     return 4 * (base + ways * (block & (sets - 1)));
 }
 
+/* Build 51 vr_refill. Each set holds two 9-bit tags with four valid bits
+ * and a scratch owner bit, followed by the next victim. Texture, managed map
+ * and row-table demand use this same directory. A valid sector's content is
+ * always the corresponding VRAM bytes. Keep scratch data separate so that
+ * unwritten explicit addresses cannot expose cached VRAM. */
+#define COMPACT_SETS 64u
+#define COMPACT_LINE_BYTES 512u
+#define COMPACT_SET_BYTES 12u
+#define COMPACT_OWNED UINT32_C(0x8000)
+#define COMPACT_VALID UINT32_C(0x000f)
+
+_Static_assert(COMPACT_SETS * COMPACT_SET_BYTES <= GFX2_CACHE_BYTES,
+               "compact tag directory fits the retired V2 range");
+
+static bool same_line(uint32_t tag, uint32_t key)
+{
+    return (tag & COMPACT_VALID) && (tag >> 4) == key;
+}
+
+static bool compact_hit(uint8_t *state, uint32_t block)
+{
+    uint8_t *set = state + ((block >> 2) & 63) * COMPACT_SET_BYTES;
+    uint32_t key = block >> 8;
+    uint32_t sector = 1u << (block & 3);
+    uint32_t low = le_read(set);
+    uint32_t high = le_read(set + 4);
+    if (low == COMPACT_OWNED && high == COMPACT_OWNED) {
+        return false;
+    }
+    bool upper = low == COMPACT_OWNED ||
+                 (high != COMPACT_OWNED && !same_line(low, key) &&
+                  (same_line(high, key) || ((low & COMPACT_VALID) &&
+                                            (!(high & COMPACT_VALID) || le_read(set + 8)))));
+    uint32_t tag = upper ? high : low;
+    le_write(set + 8, !upper);
+    uint32_t old = same_line(tag, key) ? tag & COMPACT_VALID : 0;
+    le_write(set + (upper ? 4 : 0), (key << 4) | old | sector);
+    return (old & sector) != 0;
+}
+
+/* Explicit input byte 15 picks the way. A masked first write takes the line
+ * until reset. Clear once, before any destination byte of the transfer. */
+void gfx2_cache_claim(uint8_t *state, uint32_t first, uint32_t bytes)
+{
+    if (!graphics_is_compact(state) || !bytes) {
+        return;
+    }
+    uint32_t last = (first + bytes - 1) / COMPACT_LINE_BYTES;
+    for (uint32_t line = first / COMPACT_LINE_BYTES; line <= last; line++) {
+        uint8_t *tag = state + (line & 63) * COMPACT_SET_BYTES + 4 * (line >> 6);
+        if (le_read(tag) != COMPACT_OWNED) {
+            le_write(tag, COMPACT_OWNED);
+            memset(state + gfx2_offset_tram_input(state) + line * COMPACT_LINE_BYTES, 0,
+                   COMPACT_LINE_BYTES);
+        }
+    }
+}
+
+static void compact_invalidate(uint8_t *state, uint32_t first, uint32_t last)
+{
+    for (uint32_t block = first; block <= last; block++) {
+        uint8_t *set = state + ((block >> 2) & 63) * COMPACT_SET_BYTES;
+        for (uint32_t way = 0; way < 2; way++) {
+            uint8_t *tag = set + 4 * way;
+            uint32_t old = le_read(tag);
+            if (same_line(old, block >> 8)) {
+                le_write(tag, old & ~(1u << (block & 3)));
+            }
+        }
+    }
+}
+
 bool gfx2_cache_valid(const uint8_t *state)
 {
+    if (graphics_is_compact(state)) {
+        for (uint32_t i = 0; i < COMPACT_SETS; i++) {
+            const uint8_t *set = state + i * COMPACT_SET_BYTES;
+            uint32_t a = le_read(set);
+            uint32_t b = le_read(set + 4);
+            if ((a != COMPACT_OWNED && a >= 8192) || (b != COMPACT_OWNED && b >= 8192) ||
+                ((b & COMPACT_VALID) && same_line(a, b >> 4)) || le_read(set + 8) > 1) {
+                return false;
+            }
+        }
+        return true;
+    }
     uint32_t ways = cons32_gfx_cache_ways(state);
     if (ways != 1 && ways != 2) {
         return false;
@@ -79,6 +166,10 @@ void gfx2_cache_invalidate(uint8_t *state, uint32_t first, uint32_t bytes)
     }
     uint32_t ways = cons32_gfx_cache_ways(state);
     uint32_t last = (first + bytes - 1) / GFX2_CACHE_LINE;
+    if (graphics_is_compact(state)) {
+        compact_invalidate(state, first / GFX2_CACHE_LINE, last);
+        return;
+    }
     for (uint32_t space = GFX2_SPACE_INPUT; space <= GFX2_SPACE_MAP; space++) {
         for (uint32_t block = first / GFX2_CACHE_LINE; block <= last; block++) {
             uint8_t *tag = state + entry(state, space, block, ways);
@@ -97,19 +188,19 @@ void gfx2_cache_invalidate(uint8_t *state, uint32_t first, uint32_t bytes)
 
 enum probe_kind { HINT, ROW_TABLE, SAMPLE };
 
-static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, enum probe_kind kind)
+static bool reference_hit(const Gfx2Cp *cp, uint32_t space, uint32_t block, enum probe_kind kind)
 {
     uint8_t *state = cp->memory;
     uint32_t ways = 1 + gfx2_word(state, GFX2_CACHE_TWO_WAY);
     uint8_t *tag = state + entry(state, space, block, ways);
     uint32_t recent = le_read(tag);
     if (recent == block + 1) {
-        return;
+        return true;
     }
     if (kind == HINT && recent) {
         /* Fill only a vacant way, leaving demand recency intact. */
         if (ways == 1 || le_read(tag + 4)) {
-            return;
+            return true;
         }
         le_write(tag + 4, block + 1);
     } else {
@@ -118,9 +209,20 @@ static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, enum probe_k
             uint32_t older = le_read(tag + 4);
             le_write(tag + 4, recent);
             if (older == block + 1) {
-                return;
+                return true;
             }
         }
+    }
+    return false;
+}
+
+static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, enum probe_kind kind)
+{
+    uint8_t *state = cp->memory;
+    bool hit = graphics_is_compact(state) ? kind == HINT || compact_hit(state, block)
+                                          : reference_hit(cp, space, block, kind);
+    if (hit) {
+        return;
     }
     uint32_t fills = gfx2_word(state, GFX2_CACHE_FILLS);
     if (fills < cp->fill_limit) {

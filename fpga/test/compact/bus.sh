@@ -23,6 +23,11 @@ diff -u "$root/fpga/mister/compact-ports.md" ports.md
 verilator --binary --timing --assert --top-module board_sync_test -j 2 -Wno-TIMESCALEMOD \
     --Mdir "$work/board" core/mister/cons32_board_sync.sv "$tests/board_sync_test.sv"
 "$work/board/Vboard_sync_test"
+verilator --binary --timing --assert --top-module profile_probe -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/profile" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/profile_probe.sv"
+"$work/profile/Vprofile_probe"
+diff -u "$root/docs/research/mister-compact-probes.csv" mister-compact-probes.csv
+echo 'PASS compact graphics register replies match build 51'
 verilator --binary --timing --assert --top-module dispatch_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/dispatch" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/vr_control.sv "$tests/dispatch_test.sv"
 "$work/dispatch/Vdispatch_test"

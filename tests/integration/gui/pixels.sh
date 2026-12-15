@@ -132,7 +132,7 @@ is $((first + 1)) 11
 is $((first + 2)) 01
 
 # V2 has no fixed scene lease. Verify the command refuses it without a new pane.
-if [ "${GRAPHICS_ARGS:-}" = "--graphics v2" ]; then
+if [ "${GRAPHICS_ARGS:-}" = "--graphics v2-full" ]; then
     # Both panes share one allocation. The second upload must complete before
     # either copy pins it. Only the upper pane has a pointer mark at (40, 20).
     start pair

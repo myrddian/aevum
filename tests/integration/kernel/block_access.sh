@@ -23,6 +23,8 @@ trap 'exit 1' HUP INT TERM
 
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"block-access","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
+# CHECK exercises partial writes to the original mailbox.
+GRAPHICS_ARGS='--graphics v2-full'
 STEP_CLOCKS=10000000
 . "$here/session.sh"
 

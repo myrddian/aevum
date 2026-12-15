@@ -5,6 +5,7 @@
  */
 
 #include "tiles.h"
+#include "raster.h"
 
 #include <cons32_gfx.h>
 #include <stdlib.h>
@@ -127,11 +128,27 @@ uint16_t arena_map_entry(int x, int y)
     return map[y][x];
 }
 
+const uint8_t *arena_tile(uint32_t index)
+{
+    return index < SKATER ? tiles[index] : skater_tiles + (index - SKATER) * 32;
+}
+
 bool arena_scroll(int x, int y)
 {
+    if (arena_raster) {
+        return raster_scroll(x, y);
+    }
     enum { MAP_64_WIDE = 1 << 4, BG_ENABLE = 1, BACK_PRIORITY = 3 << 1 };
     const Cons32GfxBackground floor = {MAP_64_WIDE | BG_ENABLE | BACK_PRIORITY, x, y, {0}, 0, 0};
     return gfx_scene_background(0, &floor) == CONS32_DEVICE_OK;
+}
+
+static Cons32DeviceStatus palette(uint32_t index, uint32_t color)
+{
+    if (arena_raster) {
+        return gfx_palette_set(index < 16 ? index : index + 64, color);
+    }
+    return gfx_scene_palette_set(index, color);
 }
 
 bool arena_load_tiles(void)
@@ -144,18 +161,20 @@ bool arena_load_tiles(void)
         }
     }
     for (uint32_t i = 0; i < 16; i++) {
-        if (gfx_scene_palette_set(i, arena_colors[i]) != CONS32_DEVICE_OK) {
+        if (palette(i, arena_colors[i]) != CONS32_DEVICE_OK) {
             return false;
         }
     }
     for (uint32_t bank = 0; bank < 4; bank++) {
         uint32_t count = bank < 2 ? sizeof(sprite_colors[0]) / sizeof(sprite_colors[0][0]) : 8;
         for (uint32_t i = 1; i < count; i++) {
-            if (gfx_scene_palette_set((bank + 1) * 16 + i, sprite_colors[bank][i]) !=
-                CONS32_DEVICE_OK) {
+            if (palette((bank + 1) * 16 + i, sprite_colors[bank][i]) != CONS32_DEVICE_OK) {
                 return false;
             }
         }
+    }
+    if (arena_raster) {
+        return true;
     }
     return gfx_tile_upload(0, &tiles[0][0], sizeof(tiles)) == CONS32_DEVICE_OK &&
            gfx_tile_upload(SKATER, skater_tiles, sizeof(skater_tiles)) == CONS32_DEVICE_OK &&

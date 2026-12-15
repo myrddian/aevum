@@ -7,6 +7,7 @@
 #include "machine_list.h"
 
 #include "../devices/disk.h"
+#include "../devices/gfx2_internal.h"
 #include "../devices/sound_internal.h"
 #include "../devices/sound_pcm.h"
 #include "../devices/tick_window.h"
@@ -17,6 +18,7 @@
 #include "../devices/video_stage.h"
 #include "bus_idle.h"
 #include "list_bus.h"
+#include "list_compact.h"
 #include "list_internal.h"
 #include "list_sample.h"
 #include "list_system_console.h"
@@ -57,6 +59,9 @@ ListDeviceView machine_list_device_view(const Cpu *cpu, const uint8_t *devices, 
 
 bool machine_list_needs_tick(const Cpu *cpu, const uint8_t *devices)
 {
+    if (graphics_is_compact(devices)) {
+        return list_active(&cpu->list) || list_bus_occupied(cpu);
+    }
     return list_active(&cpu->list) || list_bus_occupied(cpu) || cpu->list.normal_grants != 0 ||
            video_list_queue_claimed(devices);
 }
@@ -84,6 +89,9 @@ static uint32_t quiet_before_clock(uint32_t target, uint64_t now, uint32_t quiet
  * the earliest channel deadline or device event. A channel with work ready needs a full edge. */
 uint32_t machine_list_quiet_edges(const Cpu *cpu, const uint8_t *devices)
 {
+    if (graphics_is_compact(devices)) {
+        return 0;
+    }
     const ListEngine *engine = &cpu->list;
     if (list_bus_occupied(cpu) || engine->normal_grants != 0 || engine->timed_channel != 0 ||
         engine->cooldown_valid || video_list_queue_claimed(devices)) {
@@ -129,10 +137,57 @@ void machine_list_idle_cooldown(Cpu *cpu)
     }
 }
 
+/* cons32_machine probes every F0 address except directly selected peripherals.
+ * Even holes inside a system page bypass the graphics probe. */
+static bool compact_direct_io(uint32_t address)
+{
+    switch (address >> 12) {
+    case 0xf0051: /* input */
+    case 0xf0052: /* timers */
+    case 0xf0054: /* disk */
+    case 0xf005b: /* sound */
+    case 0xf005d: /* RAM size */
+        return true;
+    default:
+        return (address >= 0xf0056000 && address < 0xf005600c) ||
+               (address >= 0xf0057000 && address < 0xf00582c0) ||
+               (address >= CONS32_IRQ_BASE && address < CONS32_IRQ_BASE + 12) ||
+               address == LIST_CONTROL_BASE + 0x18;
+    }
+}
+
+/* Shared by ordinary CPU accesses and both DMA masters. The upstream
+ * bridge adds two waits before the graphics port sees the request. The
+ * window endpoint uses a local wait count, zero on a register completion
+ * and one on a memory completion. Keep the full elapsed count in the bus. */
+uint64_t machine_compact_cycle(uint8_t *devices, BusState bus, bool list)
+{
+    if (!compact_direct_io(bus.address)) {
+        uint32_t edges = compact_graphics_edges(bus.address);
+        if (!edges) {
+            return bus.waited == 0 ? 0 : BUS_FAILURE;
+        }
+        if (bus.waited < 2 + edges - 1) {
+            return 0;
+        }
+        bus.waited -= 3;
+    }
+    if (bus.address < CONS32_MMIO_END) {
+        return cons32_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, list);
+    }
+    return cons32_video_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, bus.waited, list);
+}
+
 static uint64_t port_device_cycle(Cpu *cpu, uint8_t *devices, uint32_t ram_bytes, MachinePort port)
 {
     BusState bus = port.bus;
     bool list = port.source >= 2;
+    if (graphics_is_compact(devices)) {
+        if (!list && compact_list_bank(bus.address)) {
+            return compact_list_access(&cpu->list, devices, bus.command, bus.address, bus.data, bus.lanes);
+        }
+        return machine_compact_cycle(devices, bus, list);
+    }
     if (!list && bus.address >= LIST_CONTROL_BASE && bus.address - LIST_CONTROL_BASE < LIST_CONTROL_SIZE) {
         ListDeviceView view = machine_list_device_view(cpu, devices, ram_bytes);
         return list_control_access(&cpu->list, devices, &view, bus.command, bus.address, bus.data,
@@ -215,13 +270,22 @@ uint32_t machine_list_edge(Cpu *cpu, uint8_t *ram, const uint8_t *rom, uint32_t 
     cpu->list.graphics_v2 = graphics_is_v2(devices);
     MachinePort port = machine_port(cpu);
     BusState bus = port.bus;
-    ListPcmView pcm = list_pcm_view(&cpu->list, devices);
-    *reply = machine_device_address(bus.address) && bus.command != CONS32_BUS_IDLE ?
+    bool compact = graphics_is_compact(devices);
+    ListPcmView pcm = compact ? (ListPcmView){0} : list_pcm_view(&cpu->list, devices);
+    *reply = machine_device_selected(bus.address, devices) && bus.command != CONS32_BUS_IDLE ?
              port_device_cycle(cpu, devices, ram_bytes, port) :
              cons32_memory_cycle(ram, rom, ram_bytes, bus.command, bus.address, bus.data, bus.lanes,
                                   bus.waited);
-    ListDeviceView at_arm = machine_list_device_view(cpu, devices, ram_bytes);
     bool presented = bus.command != CONS32_BUS_IDLE;
+    if (compact) {
+        uint32_t event = compact_list_bus_edge(cpu, *reply, ram_bytes, presented, devices);
+        devices_tick_profile(devices, profile);
+        if (!list_bus_occupied(cpu)) {
+            bus_idle_count(cpu, presented);
+        }
+        return event;
+    }
+    ListDeviceView at_arm = machine_list_device_view(cpu, devices, ram_bytes);
     uint32_t armed;
     uint32_t event = list_bus_edge(cpu, *reply, ram_bytes, presented, &armed, devices, &pcm);
     at_arm.fifo_words = sound_pcm_occupancy(devices);

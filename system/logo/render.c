@@ -89,11 +89,12 @@ void turtle(int x, int y, int angle, bool moving)
 
 void label(const char *s)
 {
+    const volatile uint8_t *rows = software_font();
     int x = 240 + pixel(sheet->t.x), y = 160 - pixel(sheet->t.y);
     while (*s && x < WIDTH) {
         int offset = (uint8_t)*s++ * 16;
         for (int row = 0; row < 16; row++) {
-            int bits = CONS32_FONT_RAM[offset + row];
+            int bits = rows[offset + row];
             for (int i = 0; i < 8; i++) {
                 if (bits & (128 >> i)) {
                     mark(x + i, y + row);

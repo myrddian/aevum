@@ -18,16 +18,21 @@
 #include "display_v1.HC"
 #endif
 
-// Both devices use the same packed hardware glyph entries.
+// The compact rasterizer and both glyph-plane backends share this cell format.
 static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 {
     return (glyph & 4095) | (fg & 255) << 12 | (bg & 255) << 20 | (transparent != 0) << 28;
 }
 
+static class GuiState gui;
+
 #include "config.HC"
 #include "theme.HC"
-#include "chrome.HC"
 #include "pane_ink.HC"
+#ifdef GUI_V2
+#include "workstation.HC"
+#endif
+#include "chrome.HC"
 #include "pane.HC"
 #include "text_pane.HC"
 #include "bench.HC"
@@ -67,7 +72,6 @@ static U32 ScreenCell(U32 glyph, U32 fg, U32 bg, U32 transparent)
 
 #define GUI_SECOND_MS 1000
 
-static class GuiState gui;
 
 // Makes the directory at path unless it is there, logging a failure.
 static U0 DirEnsure(U8 *path)
@@ -126,6 +130,10 @@ static U0 EventsDrain(class GuiState *g)
     while (EventAvail()) {
         U32 event = GetEvent();
 #ifdef GUI_V2
+        if (CompactDisplay() && event >> 24 == ROUTE_MOTION) {
+            pointer_seen = true;
+            compact_present = true;
+        }
         if (swallow && event >> 24 == ROUTE_MOTION) {
             last = event;
             continue;
@@ -309,6 +317,10 @@ I32 main()
     Bool second;
     Bool drew;
 
+#ifdef GUI_V2
+    // The desktop sizes its initial console before opening the display.
+    compact_display = (*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+#endif
     GuiStart(&gui);
     if (ScreenOpen(true) != 0) {
         return 1;

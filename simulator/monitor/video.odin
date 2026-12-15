@@ -32,7 +32,7 @@ run_video :: proc(system: ^machine.Machine, count: u32, audio: ^[dynamic]byte) -
 }
 
 print_video :: proc(system: ^machine.Machine) {
-	if system.config.graphics == cpu.GRAPHICS_V2 {
+	if system.config.graphics != cpu.GRAPHICS_V1 {
 		print_video_v2(system)
 		return
 	}

@@ -99,6 +99,11 @@ uint32_t cons32_devices_valid(const uint8_t *state)
 
 uint32_t cons32_input_push(uint8_t *state, uint32_t event)
 {
+    if (graphics_is_compact(state) && (event >> 24) == 2) {
+        uint32_t x = event & 1023u;
+        uint32_t y = (event >> 10) & 1023u;
+        event = 0x02000000u | (x > 639 ? 639 : x) | ((y > 479 ? 479 : y) << 10);
+    }
     uint32_t count = reg_read(state, INPUT_COUNT);
     if (count == INPUT_CAPACITY) {
         uint32_t dropped = reg_read(state, INPUT_DROPPED);
@@ -115,6 +120,9 @@ uint32_t cons32_input_push(uint8_t *state, uint32_t event)
 
 uint32_t cons32_mail_send(uint8_t *state, uint32_t word)
 {
+    if (graphics_is_compact(state)) {
+        return 0;
+    }
     uint32_t flags = reg_read(state, MAIL_FLAGS);
     if (flags & 1) {
         return 0;
@@ -126,6 +134,9 @@ uint32_t cons32_mail_send(uint8_t *state, uint32_t word)
 
 uint32_t cons32_mail_receive(uint8_t *state, uint32_t *word)
 {
+    if (graphics_is_compact(state)) {
+        return 0;
+    }
     uint32_t flags = reg_read(state, MAIL_FLAGS);
     if (!(flags & 2)) {
         return 0;

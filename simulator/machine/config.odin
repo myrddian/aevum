@@ -11,10 +11,10 @@ import cpu "cons32:simulator/bindings"
 
 // The machine configuration of C/Odin ABI v22 (spec/abi/c-odin-v22.md, Creating a machine): the
 // graphics selection and the four sizes of the V2 device. A machine is given one at init and
-// keeps it for life; snapshot format v19 records it after R.
+// keeps it for life. Snapshot v19 covers V1 and the full V2 reference.
 
 Machine_Config :: struct {
-	// cpu.GRAPHICS_V1 or cpu.GRAPHICS_V2.
+	// Host selector. Compact and full V2 both expose guest graphics version 2.
 	graphics:    u32,
 	// Bytes of input TRAM, map RAM, each output band buffer and VRAM. All zero for V1.
 	tram_input:  u32,
@@ -25,6 +25,9 @@ Machine_Config :: struct {
 
 // The legacy device and differential reference.
 V1_CONFIG :: Machine_Config{graphics = cpu.GRAPHICS_V1}
+
+// The hardware profile fixes both the memory geometry and the device set.
+COMPACT_CONFIG :: Machine_Config{cpu.GRAPHICS_COMPACT, 65_536, 16_384, 32_768, 16_777_216}
 
 // A V2 machine with the guaranteed minimum sizes of peripherals v14.
 V2_MIN_CONFIG :: Machine_Config {
@@ -51,12 +54,15 @@ config_device_bytes :: proc(config: Machine_Config) -> int {
 
 // The CPU bus contract a configuration needs: 9 with Graphics V2 and 8 otherwise.
 config_bus_contract :: proc(config: Machine_Config) -> u32 {
-	return 9 if config.graphics == cpu.GRAPHICS_V2 else 8
+	return 9 if config.graphics != cpu.GRAPHICS_V1 else 8
 }
 
 // Names the selection and, for V2, the sizes. Allocated with context.temp_allocator.
 config_name :: proc(config: Machine_Config) -> string {
-	if config.graphics != cpu.GRAPHICS_V2 {
+	if config == COMPACT_CONFIG {
+		return "MiSTer V2 build 51"
+	}
+	if config.graphics == cpu.GRAPHICS_V1 {
 		return fmt.tprintf("V1")
 	}
 	return fmt.tprintf(

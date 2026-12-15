@@ -180,10 +180,6 @@ Cons32DeviceStatus g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.compact) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
-    }
-
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -191,7 +187,7 @@ Cons32DeviceStatus g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs)
         !g2_byte_buffer(rows, glyphs * FONT_GLYPH_BYTES)) {
         return CONS32_DEVICE_INVALID;
     }
-    return g2_copy_bytes(rows, CONS32_FONT_RAM + first * FONT_GLYPH_BYTES,
+    return g2_copy_bytes(rows, g2_font_source() + first * FONT_GLYPH_BYTES,
                          glyphs * FONT_GLYPH_BYTES);
 }
 

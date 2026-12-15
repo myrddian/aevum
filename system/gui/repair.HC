@@ -4,8 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// A title is opaque on the glyph plane. Within a text body only the
-// two edge columns and bottom row can reveal the raster underneath.
+// Client text leaves the side columns and bottom row for the frame.
 static U0 PatchFill(CoreRect clip, I32 x, I32 y, I32 w, I32 h, U32 colour)
 {
     CoreRect a = {x, y, w, h};
@@ -15,12 +14,46 @@ static U0 PatchFill(CoreRect clip, I32 x, I32 y, I32 w, I32 h, U32 colour)
     }
 }
 
+// Only repair the exposed part of the two pieces of the title strip.
+// Keep the last four 24-pixel controls aligned with DeskPress.
+static U0 ArtTitle(CoreRect clip, I32 x, I32 y, I32 width, I32 sx, I32 sy)
+{
+    CoreRect plate = {x, y, width, 16};
+    CoreRect hit;
+    if (Intersect(clip, plate, &hit) && ScreenDraft()) {
+        CoreRect src = {sx + hit.x - x, sy + hit.y - y, hit.w, hit.h};
+        failure = draw_copy(&draft, back, hit.x, hit.y, art, src, 0);
+    }
+}
+
 static U0 RepairBody(class Pane *p, class Theme *t, CoreRect clip)
 {
     I32 x = p->x;
     I32 y = p->y + 16;
     I32 w = p->w;
     I32 h = p->h - 16;
+    if (p->inset) {
+        // The console still makes its outer cells transparent on default ink.
+        PatchFill(clip, x + 8, y, w - 16, h - 16, t->body);
+    }
+    if (Workstation(t)) {
+        I32 sy = p->focused ? 0 : 16;
+        ArtTitle(clip, x, p->y, w - 96, 0, sy);
+        ArtTitle(clip, x + w - 96, p->y, 96, GUI_WIDTH - 96, sy);
+        if (p->kind == PANE_TEXT) {
+            U32 face = p->focused ? 75 : 68;
+            PatchFill(clip, x, y, 8, h, face);
+            PatchFill(clip, x + w - 8, y, 8, h, face);
+            PatchFill(clip, x, y + h - 16, w, 16, face);
+            PatchFill(clip, x, y, 1, h, 70);
+            PatchFill(clip, x + w - 1, y, 1, h, 65);
+            PatchFill(clip, x, y + h - 1, w, 1, 65);
+            PatchFill(clip, x + 7, y, 1, h - 16, 66);
+            PatchFill(clip, x + w - 8, y, 1, h - 16, 70);
+            PatchFill(clip, x + 7, y + h - 16, w - 14, 1, 70);
+            return;
+        }
+    }
     if (p->kind == PANE_TEXT) {
         U32 edge = p->focused && !SameColour(t, t->icon, t->body) ? t->icon : BorderColour(t);
         PatchFill(clip, x, y, 8, h - 16, t->body);

@@ -21,6 +21,7 @@ int main(void)
     test_sound_irq(state);
     test_sound_validation(state);
     free(state);
+    test_sound_compact();
     puts("sound tests passed");
     return 0;
 }

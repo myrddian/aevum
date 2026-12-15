@@ -124,6 +124,10 @@ static U0 DeskFocus(class GuiState *g, I32 slot)
         return;
     }
     class Pane *p = &g->panes[slot];
+    if (p->used && !p->hidden && p->frame == g->frame && Workstation(&g->theme)) {
+        RasterDamage(Bounds(p));
+        return;
+    }
     if (p->used && !p->hidden && p->frame == g->frame && p->kind == PANE_TEXT) {
         CoreRect edge = {p->x, p->y + 16, 1, p->h - 16};
         RasterDamage(edge);

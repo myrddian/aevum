@@ -5,9 +5,11 @@
  */
 
 #include "tiles.h"
+#include "raster.h"
 #include "scoreboard.h"
 
 #include <cons32_gfx.h>
+#include <cons32_compact.h>
 
 enum { SPR_BALL = RUNNERS, SPR_CURSOR, SPR_TRAIL };
 static int camera_x, camera_y;
@@ -22,8 +24,14 @@ bool arena_open(void)
     }
     wait_event = caps.driver == CONS32_GFX_DRIVER_V2 ? CONS32_GFX_FRAME_PUBLISHED : 0;
 
-    return scoreboard_open() && arena_load_tiles() &&
-           gfx_scene_size(VIEW_W, VIEW_H, 0) == CONS32_DEVICE_OK &&
+    arena_raster = caps.driver == CONS32_GFX_DRIVER_V2 && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    if (!scoreboard_open() || !arena_load_tiles()) {
+        return false;
+    }
+    if (arena_raster) {
+        return raster_open();
+    }
+    return gfx_scene_size(VIEW_W, VIEW_H, 0) == CONS32_DEVICE_OK &&
            gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK &&
            gfx_scene_compose(&view) == CONS32_DEVICE_OK;
 }
@@ -67,7 +75,7 @@ static bool sprite(uint32_t index, int x, int y, uint32_t tile, uint32_t bank, u
         x - camera_x, y - camera_y, 4, 4, tile, 1, 1,
         CONS32_GFX_SPRITE_ENABLE, priority, bank, {0}, {0}
     };
-    return gfx_scene_sprite(index, &desc) == CONS32_DEVICE_OK;
+    return arena_sprite(index, &desc);
 }
 
 static int runner_pose(const Runner *runner, bool in_play)
@@ -135,7 +143,7 @@ static bool draw_runners(const Match *match)
             runner->x - camera_x, runner->y - camera_y, width * 4, 15, tile, width, SKATER_H,
             flags, 1, i < TEAM_SIZE ? 1 : 2, {0}, {0}
         };
-        if (gfx_scene_sprite(slot, &skater) != CONS32_DEVICE_OK) {
+        if (!arena_sprite(slot, &skater)) {
             return false;
         }
     }
@@ -147,7 +155,7 @@ static bool draw_runners(const Match *match)
         const Runner *player = &match->runners[0];
         return sprite(SPR_CURSOR, player->x, player->y - 18, CURSOR, 4, 0);
     }
-    return gfx_sprites_disable(SPR_CURSOR, 1) == CONS32_DEVICE_OK;
+    return arena_disable(SPR_CURSOR, 1);
 }
 
 static bool draw_ball(const Ball *ball, int tick)
@@ -160,7 +168,7 @@ static bool draw_ball(const Ball *ball, int tick)
                 return false;
             }
         }
-    } else if (gfx_sprites_disable(SPR_TRAIL, 3) != CONS32_DEVICE_OK) {
+    } else if (!arena_disable(SPR_TRAIL, 3)) {
         return false;
     }
     int phase = moving ? (tick % 24) * 65536 / 24 : 0;
@@ -171,7 +179,7 @@ static bool draw_ball(const Ball *ball, int tick)
         CONS32_GFX_SPRITE_ENABLE | CONS32_GFX_SPRITE_AFFINE, 0, 3,
         {cosine, sine, -sine, cosine}, {-6, -6, 12, 12}
     };
-    return gfx_scene_sprite(SPR_BALL, &puck) == CONS32_DEVICE_OK;
+    return arena_sprite(SPR_BALL, &puck);
 }
 
 bool arena_draw(const Match *match, bool muted)
@@ -181,6 +189,9 @@ bool arena_draw(const Match *match, bool muted)
     if (!scoreboard_draw(match, muted, &flip) || !draw_rink(match) || !draw_runners(match) ||
         !draw_ball(&match->ball, match->tick)) {
         return false;
+    }
+    if (arena_raster) {
+        return raster_show(match->tick);
     }
     if (wait_event != 0) {
         /* Publish the first scoreboard before reveal. During play, prepare

@@ -151,6 +151,24 @@ static void display_moves(const uint8_t *state, VideoCopperCursor *cursor, uint3
     }
 }
 
+/* Build 51 has a single indexed raster. The palette snapshot is selected
+ * only for Copper scans. Text remains a separate machine output mode. */
+static void compose_compact(const uint8_t *state, const uint8_t *raster, uint8_t *rgb,
+                            uint32_t width, uint32_t height)
+{
+    VideoCopperCursor cursor = video_copper_begin(state, true);
+    uint8_t palette[VIDEO_PALETTE_BYTES];
+    uint32_t base = cursor.bank ? graphics_layout(state)->copper_palette : CONS32_PALETTE_OFFSET;
+    memcpy(palette, state + base, sizeof palette);
+    for (uint32_t y = 0; y < height; y++) {
+        uint32_t target, value;
+        while (video_copper_next(&cursor, y, &target, &value)) {
+            le_write(palette + 4 * (target & 255), value);
+        }
+        compose_raster_row(palette, raster + y * width, rgb + 3 * y * width, width);
+    }
+}
+
 static void compose_planes(const uint8_t *state, const uint8_t *raster, uint8_t *rgb,
                            uint32_t width, uint32_t height)
 {
@@ -197,17 +215,20 @@ static const uint8_t *front_raster(const uint8_t *state, bool hires)
 uint32_t cons32_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capacity,
                               uint32_t *width, uint32_t *height)
 {
-    bool hires = video_read(state, VIDEO_RASTER) == 1;
+    bool console = graphics_is_compact(state) && reg_read(state, MODE) != 0;
+    bool hires = !console && video_read(state, VIDEO_RASTER) == 1;
     uint32_t w = hires ? CONS32_HIRES_WIDTH : CONS32_SCREEN_WIDTH;
     uint32_t h = hires ? CONS32_HIRES_HEIGHT : CONS32_SCREEN_HEIGHT;
     if (capacity < 3 * w * h) {
         return 0;
     }
 
-    uint32_t mode = reg_read(state, MODE);
+    uint32_t mode = console ? 1 : reg_read(state, MODE);
     if (hires || mode != 1) {
         const uint8_t *raster = front_raster(state, hires);
-        if (raster != NULL) {
+        if (raster != NULL && graphics_is_compact(state)) {
+            compose_compact(state, raster, rgb, w, h);
+        } else if (raster != NULL) {
             compose_planes(state, raster, rgb, w, h);
         } else {
             memset(rgb, 0, 3 * w * h);

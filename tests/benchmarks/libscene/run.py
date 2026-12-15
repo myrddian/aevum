@@ -52,7 +52,7 @@ def compare(machine, width, height, phase, frames):
 
 
 def run(image, args, width=0, height=0, verify_frames=0, program="sc"):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "v2") as m:
+    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "v2-full") as m:
         m.await_prompt("/>")
         m.line(f"run {program} {args}")
         if args == "checks":

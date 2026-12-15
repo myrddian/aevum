@@ -7,6 +7,11 @@
 # HolyC32 session with the CORE and LIBDRAW backend. The desktop images
 # select SESSION=/BIN/GUI while shell.img retains SESSION=/BIN/SHELL.
 
+# Compact programs use the console's generated rows from guest RAM.
+SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
+build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
+build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT)
+
 LIBGUI_NAMES = gui_open gui_pixels gui_present gui_present_rect gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
@@ -41,6 +46,8 @@ build/programs/PIXEL: system/pixel/pixel.HC system/gui/paint.HC $(wildcard syste
 	mkdir -p $(@D)
 	build/cons32cc --isa=6 -I kernel/include -o build/pixel.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/pixel.o build/libgui.o
+
+build/programs/CREATE build/programs/PIXEL build/programs/MUSIC: $(SOFTWARE_FONT)
 
 build/programs/SPRPLAY: examples/gui/sprplay.c build/libgfx.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
@@ -95,7 +102,12 @@ build/programs/GUI: build/system-objs/GUI.o build/libgfx.o build/libc.o build/co
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
 
-build/system-objs/GUI2.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+build/desk_art.h: system/gui/workstation.py
+	mkdir -p $(@D)
+	python3 -B $< > $@.tmp
+	mv $@.tmp $@
+
+build/system-objs/GUI2.o: $(GUI_SOURCES) build/desk_art.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
 	build/cons32cc --isa=6 -I kernel/include -o $@ system/gui/gui_v2.HC
 
@@ -169,12 +181,17 @@ test-gui-drag: $(DRAG_DEPS) build/gui-probe
 
 test-gui-v2: test-gui-drag
 
+.PHONY: test-compact-gui
+test-compact-gui: build/cons32-mcp build/kernel.c32n build/default.img
+	PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
+
+# Keep the historical glyph-plane checks alongside the raster-only session.
 .PHONY: test-gui-v2-desktop
-test-gui-v2-desktop: build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img
+test-gui-v2-desktop: test-compact-gui build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
-	GRAPHICS_ARGS="--graphics v2" sh tests/integration/gui/$*.sh \
+	GRAPHICS_ARGS="--graphics v2-full" sh tests/integration/gui/$*.sh \
 	    build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 
 .PHONY: test-gui-v1

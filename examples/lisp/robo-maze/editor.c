@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "editor.h"
 #include "board-ui.h"
 #include "button.h"
@@ -235,7 +236,7 @@ int rm_editor_edit(const char *message, int fault)
             while (!EventAvail()) {
                 rm_audio_service();
                 rm_button_tick();
-                if (!rm_guide_tick()) {
+                if (!rm_guide_tick() || !rm_flush()) {
                     return RM_EDIT_CANCEL;
                 }
                 WaitFrame();

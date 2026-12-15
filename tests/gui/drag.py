@@ -184,10 +184,12 @@ def main():
                        stdout=subprocess.DEVNULL, check=True)
         print(args.theme, mode, "edges, tuples = (CPU excluding WAITIRQ, starts, graphics edges, VRAM bytes)")
         for action, six in [("move", False), ("resize", False), ("move", True)]:
-            with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--disk-volatile") as m:
+            with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+                         "--graphics", "v2-full", "--disk-volatile") as m:
                 run(m, action, six, args.check, args.live)
         if not args.live:
-            with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--disk-volatile") as m:
+            with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+                         "--graphics", "v2-full", "--disk-volatile") as m:
                 hover(m, args.check)
 
 
