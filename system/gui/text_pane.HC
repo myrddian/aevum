@@ -269,6 +269,17 @@ static U0 PaneCursor(class Pane *p, I32 x, I32 y)
     p->cursor_y = y;
 }
 
+static U0 ReplayRows(class Pane *p)
+{
+    memset(pane_wanted, 1, sizeof(pane_wanted));
+    for (I32 r = 0; r < p->rows;) {
+        r = RowsWrite(p, r);
+    }
+    PaneCursor(p, p->cursor_x, p->cursor_y);
+}
+
+#include "scrollback.HC"
+
 // Draws what changed in the pane since its last draw onto the glyph plane, or all of it for force.
 // ConRows reads the change counter before the rows, so a write during the copy is read next draw.
 // A shadow made fresh by new ink tables, a new size or a failed read reads every row.
@@ -278,12 +289,11 @@ static U0 PaneCursor(class Pane *p, I32 x, I32 y)
 static U0 TextPaneDraw(class Pane *p, class Theme *t, I32 force)
 {
     I32 size = p->columns * p->rows * 2;
-    U32 changed;
     I32 x = -1;
     I32 y = -1;
     Bool fresh;
-
-    if (force || p->title_dirty) {
+    Bool title = force || p->title_dirty;
+    if (title) {
 #ifdef GUI_V2
         if (p->node < 0) {
             DeskTitle(p, t);
@@ -294,20 +304,24 @@ static U0 TextPaneDraw(class Pane *p, class Theme *t, I32 force)
         PaneTitle(p, t);
 #endif
     }
-    changed = ConChanged(p->console);
+    U32 changed = ConChanged(p->console);
     if (p->cells == NULL) {
         return;
+    }
+    if (p->history) {
+        ScrollSync(p);
+        ScrollDraw(p, t, title || p->inks != pane_inks);
+        if (p->scroll) {
+            ScrollView(p, changed, force);
+            return;
+        }
     }
     fresh = p->inks != pane_inks;
     if (!fresh && changed == p->changed) {
         // ConChanged covers cursor moves too. A forced redraw can replay the
         // entire shadow without asking the kernel for an empty row mask.
         if (force) {
-            memset(pane_wanted, 1, sizeof(pane_wanted));
-            for (I32 r = 0; r < p->rows;) {
-                r = RowsWrite(p, r);
-            }
-            PaneCursor(p, p->cursor_x, p->cursor_y);
+            ReplayRows(p);
         }
         return;
     }

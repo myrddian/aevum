@@ -871,8 +871,19 @@ for inspection, invocation and making shadows.
 The V2 image installs [the CORE compositor](spec/abi/libgui-v1.md#compositor)
 at `/BIN/GUI`. The compact desktop draws text, icons, controls and window
 contents into indexed VRAM. The pointer and moving snapshot appear only
-on the output page. Run `make test-compact-gui` for the raster and drag
-checks. Run full-screen demos from `build/shell.img` on compact hardware,
+on the output page. The pixel processor draws text from tiles and moves
+retained windows in bands. Compact windows cast two-tone shadows over
+the wallpaper and other windows. Add `SHADOWS=OFF` to `/SYS/BOOT.CFG`
+to disable them. Run `make test-compact-gui` for raster, input
+and scrollback checks. Use `make bench-compact-gui` for [visible update
+rates and latency](docs/research/gui-compact-pp.md). FPS counts GUI
+updates per guest second and settles at zero when idle.
+
+Consoles keep [128 lines of scrollback](spec/abi/kernel-v12.md). Use the
+scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home
+jumps to the oldest line. Shift+End or typing resumes live output.
+
+Run full-screen demos from `build/shell.img` on compact hardware,
 where the GUI cannot lend its display. Use `--graphics v2-full` for the
 historical glyph plane, wide title font and full-screen loans. Star Seeker
 still needs the scene compositor on V1 or full V2. `make test-compact-games`

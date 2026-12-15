@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 **Status — accepted for the next MiSTer audio revision.** The [device contract](../devices/synth-dsp-v1.md) and [ISA](../isa/synth-dsp-v1.md)
 specify execution. This document defines the required loader and tooling behavior.
-[Kernel v12](kernel-v12.md) and [LIBSND](libsnd-v1.md#programmable-synthesis) implement loading
+[Kernel v13](kernel-v13.md) and [LIBSND](libsnd-v1.md#programmable-synthesis) implement loading
 and playback on the compact emulator. [Revision 2](../devices/synth-dsp-v2.md) extends this format.
 Build 51 has no DSP. Debugger stepping and resumable DSP snapshots remain future work.
 
@@ -51,7 +51,7 @@ The existing [sound claim](../../kernel/sound.c) belongs to one task. The
 Changing a program requires the ordinary cooperative claim even when PCM is idle. Direct MMIO has the same
 cooperative limitations as the present hardware. A foreign task issuing raw stores is outside this ABI.
 
-[Kernel v12](kernel-v12.md) exports `U32 SoundDspVersion()` at profile index 123.
+[Kernel v13](kernel-v13.md) exports `U32 SoundDspVersion()` at profile index 124.
 LIBSND uses dynamic lookup. A missing export or zero device ID disables hardware operations.
 Offline inspection and the [host tools](../../toolchain/dsp/README.md) still work.
 

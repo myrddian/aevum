@@ -17,6 +17,30 @@
  * of pool pages that the kernel takes for it and returns when it is freed: the grid first, then
  * its ConsoleInput at the next word. A freed console's tasks write and read the system console. */
 
+#define HISTORY_PAGES ((sizeof(ConHistory) + PAGE_SIZE - 1u) / PAGE_SIZE)
+
+/* Only the owner can map history or end its lifetime. Unwritten slots are
+ * outside count. Each outgoing row is fully initialized before publication. */
+const ConHistory *ConScrollback(int32_t id)
+{
+    VConsole *c;
+    ConHistory *history = NULL;
+
+    kernel_lock();
+    if (id != VCON_SYSTEM && !vcon_changeable(id, &c) && !vcon_is_pixels(c)) {
+        if (!c->history) {
+            c->history = (ConHistory *)PagesAlloc(HISTORY_PAGES);
+            if (c->history) {
+                c->history->serial = 0;
+                c->history->count = 0;
+            }
+        }
+        history = c->history;
+    }
+    kernel_unlock();
+    return history;
+}
+
 /* The offset of a width x height console's input in its run: the grid's bytes, word-aligned. */
 uint32_t vcon_input_offset(int32_t width, int32_t height)
 {
@@ -83,6 +107,11 @@ void vcon_free(VConsole *c)
     if (c->spare != 0) {
         PagesFree(c->spare, c->spare_pages);
         c->spare = 0;
+        kernel_window();
+    }
+    if (c->history) {
+        PagesFree((uint32_t)c->history, HISTORY_PAGES);
+        c->history = NULL;
         kernel_window();
     }
     PagesFree(cells, pages);

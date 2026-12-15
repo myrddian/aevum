@@ -40,11 +40,24 @@ def disc(cx, cy, r, color):
         box(cx - dx, cy + dy, 2 * dx + 1, 1, color)
 
 
+def glass(x, y, base, face, shine):
+    box(x, y, 12, 6, base)
+    box(x + 1, y, 10, 4, face)
+    box(x + 1, y, 10, 2, shine)
+    box(x + 2, y, 3, 1, 7)
+
+
 def titles():
     for y, fill, light, dark in [(0, 11, 13, 8), (16, 4, 6, 2)]:
         bevel(0, y, WIDTH, 16, fill, light, dark)
         bevel(0, y, 24, 16, fill, light, dark)
-        bevel(5, y + 5, 14, 6, 5, 7, 1)
+        # An inset glass indicator catches the light on the focused title.
+        bevel(5, y + 4, 14, 8, 3, 1, light)
+        lens = (14, 15, 16) if not y else (3, 4, 5)
+        glass(6, y + 5, *lens)
+        if not y:
+            box(24, y + 1, WIDTH - 120, 1, 12)
+            box(24, y + 14, WIDTH - 120, 1, 10)
         for i in range(4):
             x = WIDTH - 96 + i * 24
             bevel(x, y, 24, 16, fill, light, dark)
@@ -154,6 +167,30 @@ def arrow(x):
             box(x + 5 + i // 2, 43 + i, 3, 1, 7)
 
 
+def pointers():
+    # Keep the tip and 16 x 19 damage rectangle identical for every action.
+    print("#define POINTER_ARROW 400")
+    arrow(400)
+    badges = [
+        ("MOVE", 16, (8, 28, 42, 127, 42, 28, 8)),
+        ("SIZE", 16, (112, 96, 80, 8, 5, 3, 7)),
+        ("MIN", 20, (0, 0, 0, 0, 62, 62, 0)),
+        ("ZOOM", 27, (0, 127, 127, 65, 65, 127, 0)),
+        ("RESTORE", 27, (31, 17, 125, 69, 71, 68, 124)),
+        ("CLOSE", 23, (0, 99, 54, 28, 54, 99, 0)),
+    ]
+    for i, (action, face, rows) in enumerate(badges):
+        x = 888 + i * 16
+        print(f"#define POINTER_{action} {x}")
+        arrow(x)
+        bevel(x + 5, 40, 11, 11, face, 0, 0)
+        box(x + 6, 41, 9, 1, 7)
+        for y, bits in enumerate(rows):
+            for dx in range(7):
+                if bits & (64 >> dx):
+                    dot(x + 7 + dx, 42 + y, 0)
+
+
 titles()
 # Use local icon coordinates below the two title strips.
 atlas, pixels = pixels, pixels[32 * WIDTH:]
@@ -170,15 +207,18 @@ for y in range(12, 38, 5):
     box(354, y, 19, 2, 3)
 atlas[32 * WIDTH:] = pixels
 pixels = atlas
-arrow(400)
+pointers()
 # Raised and pressed buttons for the workspace and running tasks.
 for y, face, light, dark in [(32, 5, 7, 2), (48, 11, 8, 13), (64, 3, 5, 1)]:
     bevel(448, y, 256, 16, face, light, dark)
     bevel(712, y, 144, 16, face, light, dark)
     bevel(718, y + 3, 14, 10, 6, 7, 2)
     box(719, y + 4, 12, 2, 9)
-    if y == 64:
-        box(719, y + 6, 12, 6, 3)
+    # Match the title light on active tasks. Amber marks a hidden window.
+    if y == 48:
+        glass(719, y + 6, 14, 15, 16)
+    elif y == 64:
+        glass(719, y + 6, 17, 19, 20)
 # Three joined faces of a small workstation emblem.
 for i in range(16):
     dy = min(i, 15 - i) // 2

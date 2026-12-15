@@ -80,7 +80,7 @@ const char *DirCurrent(void);
 
 /* Playback programs share one cooperative device claim. It is released on task exit. */
 int32_t SoundAcquire(void);
-/* ABI v12, cached compact DSP ID or zero. */
+/* ABI v13, cached compact DSP ID or zero. */
 uint32_t SoundDspVersion(void);
 
 /* Cooperatively claim graphics effects and save the current display controls. */
@@ -364,6 +364,17 @@ typedef struct ConRowsInfo {
 } ConRowsInfo;
 
 int32_t ConRows(int32_t id, uint8_t *buf, uint32_t len, ConRowsInfo *info);
+
+/* Owner-only, read-only mapping valid until ConFree (kernel v12). */
+#define CON_HISTORY_ROWS 128
+#define CON_HISTORY_BYTES 256
+typedef struct ConHistory {
+    volatile uint32_t serial;
+    volatile uint32_t count;
+    uint8_t rows[CON_HISTORY_ROWS][CON_HISTORY_BYTES];
+} ConHistory;
+
+const ConHistory *ConScrollback(int32_t id);
 
 /* The session program that /SYS/BOOT.CFG names (spec/abi/kernel-v1.md#session). */
 const char *SessionPath(void);

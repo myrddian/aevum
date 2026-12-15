@@ -74,6 +74,7 @@ typedef struct VConsole {
      * after since. stamp_at is the cursor row's, which vcon_aim sets. VCON_STAMP marks a row. */
     uint32_t *stamp_at;
     uint32_t stamps[VCON_MAX_ROWS];
+    ConHistory *history; /* optional, separate from the resizable live grid */
 } VConsole;
 
 /* Marks grid row row of c written. changes + 1 is after any value a reader saw, and the write's

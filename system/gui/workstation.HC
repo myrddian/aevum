@@ -17,6 +17,8 @@ static Bool Workstation(class Theme *t)
     return CompactDisplay() && !strcmp(t->name, "FRIENDLY");
 }
 
+static U0 ShadowPalette(class Theme *t);
+
 static U0 ArtOpen(class Theme *t)
 {
     CoreSurface s = {0, GUI_WIDTH, 80, GUI_WIDTH, 8, CORE_VRAM, 0, 0};
@@ -38,6 +40,9 @@ static U0 ArtOpen(class Theme *t)
     }
     if (!failure) {
         failure = core_palette(display, 0, 64, art_colours, 32);
+    }
+    if (!failure) {
+        ShadowPalette(t);
     }
     if (Workstation(t)) {
         t->bar = 6;

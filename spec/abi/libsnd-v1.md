@@ -378,7 +378,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 ## Programmable synthesis
 
-The [v12 sound claim](kernel-v12.md) covers both the twelve PCM channels and
+The [v13 sound claim](kernel-v13.md) covers both the twelve PCM channels and
 the synthesis engine. Factory voices and a running user patch exclude one another.
 All seven calls return `Cons32DeviceStatus`. Pass four-byte-aligned guest buffers.
 
