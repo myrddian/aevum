@@ -93,7 +93,10 @@ drain and publication timestamps in verification or debug logic.
 ## What to try first on Cyclone V
 
 VRAM is at least 16 MiB. DDR3 peak bandwidth says little about first-beat delay.
-Local TRAM lets the PP sample several lanes while a burst returns. Under
+The [compact input cache](../../docs/research/compact-v2-input-cache.md)
+shares 64 KiB with explicit scratch. Its 128 lines form 64 two-way sets.
+Each 512-byte line has four independently valid 128-byte DDR sectors.
+The PP groups four byte addresses by sector and waits for any missed sectors. Under
 [ADR 0041](../../docs/adr/0041-managed-tram.md), a managed LOAD is a hint.
 Dropping every hint must still yield coherent VRAM samples. An explicit scratch
 LOAD copies bytes that survive later source changes. Budget for simultaneous use
@@ -109,7 +112,7 @@ The following are **simulation candidates**, pending fit and timing measurements
 | --- | --- |
 | Input ≥64 KiB | Four logical banks split into eight byte slices. Select by local byte `A[2:0] XOR A[8:6]`. |
 | Map ≥16 KiB | Four 16-bit banks. Select by local byte `A[2:1] XOR A[7:6]`. |
-| Refill | One read and one write per slice or bank. Try one 128-byte line, 16 × 64-bit beats. Resume after all requested beats are visible. |
+| Refill | One read and one write per slice or bank. Fetch one 128-byte sector, 16 × 64-bit beats. Resume after all requested beats are visible. |
 | One PP array | Rotate groups per word. Compare two groups for a one-cycle read and three for a two-cycle read. Keep one launch path and one four-lane ALU. |
 
 The [group experiment](../../docs/research/perf-log.md#pp-groups-in-flight) reduced

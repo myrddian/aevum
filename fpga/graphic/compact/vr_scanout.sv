@@ -7,7 +7,7 @@ module vr_scanout #(
 ) (
 	`include "scanout_ports.svh"
 );
-	typedef enum logic [2:0] {IDLE, REQUEST, RECEIVE, SEND, FENCE} state_t;
+	typedef enum logic [2:0] {IDLE, REQUEST, RECEIVE, SEND, WRITE_REPLY} state_t;
 	state_t state;
 	logic [23:0] raster_base;
 	logic busy, wide, cancelling, failed, fault, done, pending, front, shown, show_wide;
@@ -75,7 +75,7 @@ module vr_scanout #(
 	wire response_error = video_rev.fault ||
 		(state == RECEIVE && video_rev.last && !(video_rev.give && beat == 15));
 	wire bad_request = state == IDLE && busy && !cancel && indexed_fwd.valid && invalid;
-	wire last_write = state == FENCE && video_rev.last && consumed + 15'd1 == total;
+	wire last_write = state == WRITE_REPLY && video_rev.last && consumed + 15'd1 == total;
 	always_ff @(posedge clk) begin
 		done <= 0;
 		fault <= 0;
@@ -145,9 +145,9 @@ module vr_scanout #(
 				end
 				SEND: if (video_rev.take) begin
 					beat <= beat + 1'b1;
-					if (beat == 15) state <= FENCE;
+					if (beat == 15) state <= WRITE_REPLY;
 				end
-				FENCE: if (video_rev.last) begin
+				WRITE_REPLY: if (video_rev.last) begin
 					consumed <= consumed + 1'b1;
 					state <= IDLE;
 					if (last_write && !cancel) begin

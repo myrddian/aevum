@@ -7,6 +7,8 @@
 
 #include "transfer.h"
 
+#include "storage.h"
+
 /* LOAD and STORE use byte widths. Keep each view's pitch and permit format
  * reinterpretation only where the two logical rows occupy the same byte count. */
 static Cons32DeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src, bool load)
@@ -22,6 +24,9 @@ static Cons32DeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src
     uint32_t width = (s.width * s.bpp + 7u) / 8u;
     if (width != (d.width * d.bpp + 7u) / 8u) {
         return CONS32_DEVICE_INVALID;
+    }
+    if (!load && gc_state.compact) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
     uint32_t reads = gc_transfers(s.offset, s.stride, width, s.height);
     uint32_t writes = gc_transfers(d.offset, d.stride, width, d.height);

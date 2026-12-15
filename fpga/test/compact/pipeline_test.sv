@@ -23,6 +23,13 @@ module pipeline_test;
 	local_copy_fwd_t local_copy_fwd;
 	local_copy_rev_t local_copy_rev;
 	scrub_fwd_t scrub_fwd;
+	read_data_fwd_t read_data_fwd;
+	fill_fwd_t fill_fwd;
+	fill_rev_t fill_rev;
+	cache_fwd_t cache_fwd;
+	demand_fwd_t demand_fwd;
+	demand_rev_t demand_rev;
+	assign demand_fwd = '0;
 	vr_scratch scratch (.*);
 
 	task automatic issue_test;
@@ -106,6 +113,9 @@ module pipeline_test;
 		store(0,15,'h12345678);
 		store(1,15,'habcd1234);
 		store(1,5,'h00560078);
+		// First claim clears the rest of the line. Wait for the input port
+		// before launching the parallel pair on the same edge.
+		while (!local_rev.ready) @(negedge clk);
 		// A PP row and blitter map read can share the acceptance edge.
 		local_fwd={1'b1,2'd2,4'hf,64'b0};
 		local_copy_fwd={1'b1,2'd1,14'b0,4'd0,32'd0};

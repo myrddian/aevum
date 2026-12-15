@@ -235,15 +235,6 @@ module v2_review (
 		.demand_fwd(demand_fwd),
 		.demand_rev(demand_rev)
 	);
-	vr_refill u_refill (
-		.clk(clk), .reset(reset),
-		.demand_fwd(demand_fwd),
-		.demand_rev(demand_rev),
-		.read_data_fwd(read_data_fwd),
-		.fill_fwd(fill_fwd),
-		.fill_rev(fill_rev),
-		.cache_fwd(cache_fwd)
-	);
 	vr_scanout u_scanout (
 		.clk(clk), .reset(reset),
 		.view_fwd(view_fwd),
@@ -265,6 +256,12 @@ module v2_review (
 		.local_rev(local_rev),
 		.local_copy_fwd(local_copy_fwd),
 		.local_copy_rev(local_copy_rev),
+		.demand_fwd(demand_fwd),
+		.demand_rev(demand_rev),
+		.read_data_fwd(read_data_fwd),
+		.fill_fwd(fill_fwd),
+		.fill_rev(fill_rev),
+		.cache_fwd(cache_fwd),
 		.scrub_fwd(scrub_fwd)
 	);
 endmodule

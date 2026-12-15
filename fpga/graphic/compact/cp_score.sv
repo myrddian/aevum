@@ -11,7 +11,11 @@ module cp_score (
 	input logic source_used,
 	output logic group_ok, row_ok, blit_ok, quiet, pp_free, broken
 );
-	logic shading, fetching, storing, latched;
+	// Issue, three engine slots, two results, RAM and registered reply. The walker drains
+	// before changing draw, so all live groups have identical hazards.
+	logic [3:0] groups;
+	wire shading = |groups;
+	logic fetching, storing, latched;
 	logic [4:0] live_read, live_write, live_src, live_dst;
 	wire [4:0] next_src = source_used ? 5'b1 << src : 0;
 	wire [4:0] next_dst = 5'b1 << dst;
@@ -23,7 +27,7 @@ module cp_score (
 	assign broken = latched || failure;
 	assign pp_free = !shading && !fetching;
 	assign quiet = pp_free && !storing;
-	assign group_ok = pp_free && !broken && (!storing ||
+	assign group_ok = groups != 8 && !fetching && !broken && (!storing ||
 		!(|(samples & live_dst) || |(output_space & (live_src | live_dst))));
 	assign row_ok = pp_free && !broken && (!storing || !(|(row_space & live_dst)));
 	assign blit_ok = !storing && !broken && (pp_free ||
@@ -31,7 +35,7 @@ module cp_score (
 
 	always_ff @(posedge clk) begin
 		if (reset || clear) begin
-			shading <= 0;
+			groups <= 0;
 			fetching <= 0;
 			storing <= 0;
 			latched <= 0;
@@ -39,11 +43,17 @@ module cp_score (
 			if (failure)
 				latched <= 1;
 			if (group_take || row_take) begin
-				live_read <= row_take ? row_space : samples;
+				// Disjointness applies only to the previous store.
+				// Keep subsequent VRAM writers behind live groups.
+				live_read <= (row_take ? row_space : samples) | 5'b1;
 				live_write <= row_take ? 0 : output_space;
 			end
-			if (group_take || group_done)
-				shading <= group_take;
+			if (group_done && group_error)
+				groups <= 0;
+			else if (group_take && !group_done)
+				groups <= groups + 1'b1;
+			else if (group_done && !group_take && shading)
+				groups <= groups - 1'b1;
 			if (row_take || row_done)
 				fetching <= row_take;
 			if (blit_take) begin

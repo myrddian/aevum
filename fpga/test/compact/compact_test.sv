@@ -59,7 +59,7 @@ module compact_test;
 	endtask
 
 
-	// A 16 MiB VRAM window followed by the two output buffers. Preserve write fence readback.
+	// A 16 MiB VRAM window followed by the two output buffers. Only consumers issue line reads.
 	logic [63:0] ram[0:4194303];
 	logic [21:0] cursor;
 	logic [7:0] left;

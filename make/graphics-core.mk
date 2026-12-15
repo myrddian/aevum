@@ -59,6 +59,7 @@ build/pp-test: tests/graphics/pp_test.c system/libpp/builder.c system/libpp/enco
 	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
 
 build/draw-device: tests/graphics/draw_device.c system/libdraw/draw.c system/libgfxcore/transfer.c \
+                   system/libgfxcore/load.c \
                    $(MANAGED_HEADERS) $(COMPILER_RUNTIME) $(wildcard tests/components/gfx2_*.h) build/libcons32.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
 	    -idirafter compiler/runtime/include $(filter tests/graphics/%.c system/%.c %.a,$^) -o $@

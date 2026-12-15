@@ -66,7 +66,7 @@ typedef struct {
     CoreCaps caps;
     CoreStatus status;
     uint32_t epoch, token;
-    bool lost;
+    bool lost, compact;
     GcMark draft;
     GcSpan spans[GC_DESCRIPTORS];
     uint8_t constant_slots[GC_DESCRIPTORS], lengths[GC_DESCRIPTORS];

@@ -211,6 +211,8 @@ task automatic execute_op;
 				refuse(ENC);
 			else if (imm < 32)
 				refuse(DESC);
+			else if (op == 8'h31)
+				refuse(TRANSFER);
 			else
 				read_desc(TRANSFER_DESC,{imm[7:0],4'd0},15);
 		endcase

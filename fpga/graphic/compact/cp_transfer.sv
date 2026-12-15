@@ -43,7 +43,6 @@ module cp_transfer (
 	wire bad_space = (source_used && s.managed) || (d.managed && op != 0) ||
 		d.role >= 3 || (expand && s.fmt != 0) ||
 		(op == 0 ? src != 0 || (dst != 1 && dst != 2) :
-		 op == 1 ? src == 0 || dst != 0 :
 		 op == 2 ? src == 0 || dst == 0 : src != 0 || dst != 0);
 
 	function automatic operand_t field(input operand_t old, input logic [1:0] n, input logic [31:0] v);

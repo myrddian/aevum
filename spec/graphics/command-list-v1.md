@@ -208,7 +208,7 @@ clips to nothing, costs `DRAW_BASE`.
 | Op | Command | Source space | Destination space | Operation |
 | --- | --- | --- | --- | --- |
 | `30` | `LOAD` | VRAM | Input TRAM or map RAM | Copy to scratch, hint for MANAGED |
-| `31` | `STORE` | Any TRAM space | VRAM | Copy |
+| `31` | `STORE` | Any TRAM space | VRAM | Copy on full V2. [Compact MiSTer](../devices/mister-compact-v2.md#graphics-submission-and-errors) refuses explicit STORE |
 | `32` | `MOVE` | Any TRAM space | Any TRAM space | Copy |
 | `33` | `COPY` | VRAM | VRAM | V1 copy |
 | `34` | `KEY` | VRAM | VRAM | V1 colour-key copy |

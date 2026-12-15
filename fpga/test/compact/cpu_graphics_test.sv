@@ -136,7 +136,7 @@ module cpu_graphics_test;
 			assert(machine.advance && !machine.video_ack);
 		end
 		assert(sample_writes==4 && last_tick>0);
-		assert(machine.soc.cpu.a_regs[2]=='h20002000);
+		assert(machine.soc.cpu.a_regs[2]=='h12342000);
 		test_hold = 0;
 		pcm_progress=1;
 		do @(negedge cpu_clk); while (!(machine.soc.list_owner && machine.gfx_sel));
@@ -157,7 +157,7 @@ module cpu_graphics_test;
 			machine.soc.cpu.a_regs[6],machine.soc.cpu.a_regs[7],machine.soc.cpu.a_regs[8],machine.soc.cpu.a_regs[9]);
 		$display("Audio %d %d DMA %d %d moves %d overlap %b stalls %b",audio_left,audio_right,
 			done0,done1,moves,saw_both,saw_stall);
-		assert(machine.soc.cpu.a_regs[2]=='h20002000 && machine.soc.cpu.a_regs[3]==128);
+		assert(machine.soc.cpu.a_regs[2]=='h12342000 && machine.soc.cpu.a_regs[3]==128);
 		assert(machine.soc.cpu.a_regs[4]==9 && machine.soc.cpu.a_regs[6]==9);
 		assert(machine.soc.cpu.a_regs[7]=='h12345678 && machine.soc.cpu.a_regs[8]=='hdeadbeef);
 		assert((machine.soc.cpu.a_regs[9]&'h120)=='h120 && machine.irq);

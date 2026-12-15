@@ -24,11 +24,29 @@ module vr_scratch (
 	logic [13:0] saved_wi;
 	logic [3:0] saved_be;
 	logic [31:0] saved_data;
+	// Op 3 with zero mask normally reads a word. Bit 14 selects a span.
+	wire span_request = op == 3 && mask == 0 && payload[14];
+	logic clearing;
+	logic [13:0] fill_pos;
+	logic [7:0] fill_rem, fill_color;
+	logic [3:0] leading, trailing;
+	wire [3:0] fill_be = leading & (fill_rem == 0 ? trailing : 4'hf);
+	wire alongside = clearing && br == 2 && space[0] != fill_pos[13] && be == 0;
 	wire port_conflict = pr == br && (pr != 2 ||
-		payload[13] == space[0] || ((|mask) == (|be)));
-	wire p_candidate = init && !pp_busy && !(bl_busy && b_held == pr) &&
+		payload[13] == space[0] || (((|mask) || span_request) == (|be)));
+	// Band writes commit on acceptance. Acknowledging a committed
+	// write holds neither RAM port. A returning read uses only its latch.
+	wire word_write = pr == 2 && |mask;
+	wire p_reuse = pp_busy && p_write && !p_bad;
+	wire b_return = bl_busy && b_held == 2 && !b_write;
+	wire p_candidate = init && (!pp_busy || (p_reuse && word_write)) &&
+		(!(bl_busy && b_held == pr) || b_return) &&
 		(pr == 0 ? tr : pr == 1 ? mr : 1'b1);
-	wire b_candidate = init && !bl_busy && !(pp_busy && p_held == br) &&
+	// A band reply consumes the previous read latch, freeing the
+	// synchronous read port for the next copy word on this same edge.
+	wire b_reuse = b_return && !b_bad && bd && br == 2 && be == 0;
+	wire b_candidate = init && (!bl_busy || b_reuse) &&
+		(!(pp_busy && p_held == br) || alongside || p_reuse) &&
 		(br == 0 ? tr : br == 1 ? mr : 1'b1);
 	wire p_ready = p_candidate && !(port_conflict && b_candidate && local_copy_fwd.valid && prefer_copy);
 	wire b_ready = b_candidate && !(port_conflict && p_candidate && local_fwd.valid && !prefer_copy);
@@ -39,7 +57,8 @@ module vr_scratch (
 	wire bf = (space == 1 && |wi[13:12]) || (space[1] && wi[13]);
 	wire p_issue = pt && !pf;
 	wire b_issue = bt && !bf;
-	wire p_finish = pp_busy && (p_bad || p_write || (p_held == 0 ? td : p_held == 1 ? md : bd));
+	wire p_reply = p_bad || p_write || (p_held == 0 ? td : p_held == 1 ? md : bd);
+	wire p_finish = pp_busy && (clearing ? fill_rem == 0 : p_reply);
 	wire b_finish = bl_busy && (b_bad || (b_write && b_held != 1) ||
 		(b_held == 0 ? td : b_held == 1 ? md : bd));
 
@@ -100,7 +119,8 @@ module vr_scratch (
 		map_addresses <= ma;
 	end
 
-	cons32_input_tram input_store (
+	vr_refill input_store (
+		.demand_fwd,.demand_rev,.read_data_fwd,.fill_fwd,.fill_rev,.cache_fwd,
 		.clk,.reset,.initialized(ti),
 		.rd_valid(read_input),.rd_mask(input_mask),.rd_addr(input_addresses),
 		.rd_ready(tr),.rd_done(td),.rd_data(tq),
@@ -115,16 +135,34 @@ module vr_scratch (
 		.wr_row(saved_wi[11:1]),.wr_mask(!mw ? 4'd0 : saved_wi[0] ? 4'hc : 4'h3),
 		.wr_data({2{map_merge}})
 	);
+	always_ff @(posedge clk) begin
+		if (reset)
+			clearing <= 0;
+		else if (p_issue && span_request) begin
+			clearing <= 1;
+			fill_color <= payload[34:27];
+			leading <= 4'hf << payload[26:25];
+			trailing <= 4'hf >> (2'd3 - payload[24:23]);
+			fill_rem <= payload[22:15];
+			fill_pos <= payload[13:0];
+		end else if (clearing) begin
+			leading <= 4'hf;
+			fill_pos <= fill_pos + 1'b1;
+			fill_rem <= fill_rem - 1'b1;
+			if (fill_rem == 0) clearing <= 0;
+		end
+	end
+
 	wire p_band = p_issue && pr == 2;
 	wire b_band = b_issue && br == 2;
 	wire [13:0] b_addr = {space[0],wi[12:0]};
 	risk_bands band_store (
 		.clk,.reset,.initialized(bi),
-		.read((p_band && mask == 0) || (b_band && be == 0)),
+		.read((p_band && mask == 0 && !span_request) || (b_band && be == 0)),
 		.raddr(b_band && be == 0 ? b_addr : payload[13:0]),
-		.waddr(b_band && |be ? b_addr : payload[13:0]),
-		.data(b_band && |be ? data : payload[63:32]),
-		.enable(b_band && |be ? be : p_band ? mask : 4'd0),.valid(bd),.value(bq)
+		.waddr(clearing ? fill_pos : b_band && |be ? b_addr : payload[13:0]),
+		.data(clearing ? {4{fill_color}} : b_band && |be ? data : payload[63:32]),
+		.enable(clearing && !reset ? fill_be : b_band && |be ? be : p_band ? mask : 4'd0),.valid(bd),.value(bq)
 	);
 	wire [63:0] p_result = saved_op == 1 ? mq : saved_op == 0 ? expanded :
 		{32'd0,saved_op == 2 ? tq : bq};

@@ -5,8 +5,9 @@ module vr_blitter (
 	`include "blitter_ports.svh"
 );
 	// The CP has already checked surfaces and clipped rectangles. LINE retains signed endpoints.
-	typedef enum logic [3:0] {PACK,INIT,COORD,ADDRESS,READ_SRC,READ_DST,WRITE_REQ,
-		WAIT_MEM,NEXT_PIXEL,FINISH,FAIL,ABORTED} state_t;
+	typedef enum logic [4:0] {PACK,INIT,COORD,ADDRESS,READ_SRC,READ_DST,WRITE_REQ,
+		WAIT_MEM,NEXT_PIXEL,FINISH,FAIL,ABORTED,
+		ROW_START,ROW_STREAM,ROW_DRAIN} state_t;
 	state_t state, access_type;
 	logic [2:0] word_no;
 	logic [31:0] head, first, source_pitch;
@@ -54,15 +55,128 @@ module vr_blitter (
 	assign copy_fwd.ready=!reset && state==PACK;
 	assign copy_fwd.done=!reset && (state==FINISH || state==FAIL);
 	assign copy_fwd.fault=!reset && state==FAIL;
-	assign local_copy_fwd.valid=!reset && req && local_ram;
-	assign local_copy_fwd.space=space[1:0]-2'd1;
-	assign local_copy_fwd.word_index=addr[15:2];
-	assign local_copy_fwd.be=be;
-	assign local_copy_fwd.data={4{result}};
-	assign transfer_fwd.valid=!reset && req && !local_ram;
-	assign transfer_fwd.word_index=addr[23:2];
-	assign transfer_fwd.be=be;
-	assign transfer_fwd.data={4{result}};
+	// Only the CP's internal ENDB packet can select op 1. A replacement
+	// FILL shares the aligned writer but never requests a scratch word.
+	wire band = op == 1;
+	wire bulk = band || (op == 5 && mode == 0);
+	logic [23:0] row_base;
+	logic [20:0] row_beat;
+	logic [13:0] source_word;
+	logic [12:0] last_lane;
+	logic [7:0] begin_mask;
+	// Scratch replies fill one word per edge. The 64-bit fabric accepts
+	// one beat every two edges at best. Hold an extra pair across stalls.
+	logic [31:0] queue [0:3];
+	logic pair_index;
+	logic [1:0] tail;
+	logic [2:0] occupancy;
+	logic [9:0] last_word;
+	logic read_end, reading, writing, read_held, write_held;
+	logic [23:0] carry;
+	wire [63:0] front = pair_index ? {queue[3],queue[2]} : {queue[1],queue[0]};
+	wire [87:0] aligned = {front,carry} >> {~row_base[1:0],3'd0};
+	wire [7:0] end_mask = last_lane < 8 ? 8'hff >> ~last_lane[2:0] : 8'hff;
+	wire [7:0] pixel_mask = state == WRITE_REQ ? 8'd1 << addr[2:0] : 8'd0;
+	wire read_reply = reading && local_copy_rev.done;
+	wire write_reply = writing && transfer_rev.last;
+	wire read_error = read_reply && local_copy_rev.fault;
+	wire row_fault = read_error || (write_reply && transfer_rev.fault);
+	wire full = occupancy[2] || (reading && occupancy == 3);
+	wire enough = |occupancy[2:1] || (read_end && !reading);
+	// Scratch grants the next word only on or after its prior reply.
+	// Keep valid independent of the reverse bus, even under a late reply.
+	wire prefetch = state == ROW_STREAM && band && !read_end && !full;
+	wire offer = state == ROW_STREAM && !writing && (!band || enough);
+	wire source_valid = prefetch || read_held;
+	wire beat_valid = offer || write_held;
+	wire pull = source_valid && local_copy_rev.ready;
+	wire send = beat_valid && transfer_rev.take;
+
+	assign local_copy_fwd.valid = !reset && (bulk ? source_valid : req && local_ram);
+	assign local_copy_fwd.space = (bulk ? head[4:3] : space[1:0]) - 2'd1;
+	assign local_copy_fwd.word_index = bulk ? source_word : addr[15:2];
+	assign local_copy_fwd.be = bulk ? 4'd0 : be;
+	assign local_copy_fwd.data = {4{result}};
+	assign transfer_fwd.valid = !reset && (bulk ? beat_valid : req && !local_ram);
+	assign transfer_fwd.beat_index = bulk ? row_beat : addr[23:3];
+	assign transfer_fwd.be = bulk ? begin_mask & end_mask : pixel_mask;
+	assign transfer_fwd.data = bulk ? (band ? aligned[63:0] : {8{colour}}) : {8{result}};
+
+	// A request stalled at the time of a fault still owns its bus offer.
+	// Keep its payload stable and drain that transaction before failing.
+	always_ff @(posedge clk) begin
+		if (reset) begin
+			reading <= 0;
+			writing <= 0;
+			read_held <= 0;
+			write_held <= 0;
+		end else begin
+			if (pull || read_reply) reading <= pull;
+			if (send || write_reply) writing <= send;
+			read_held <= source_valid && !pull;
+			write_held <= beat_valid && !send;
+		end
+	end
+
+	// Each row begins with zero to seven disabled lanes. One unused FIFO
+	// word covers four lanes. The carry covers the remaining byte offset.
+	// Only complete 32-bit source words are read, including the final word.
+	always_ff @(posedge clk) begin
+		if (state == ROW_START) begin
+			last_word <= max_x[11:2];
+			read_end <= 0;
+			pair_index <= 0;
+			tail <= {1'b0,row_base[2]};
+			occupancy <= {2'd0,row_base[2]};
+			carry <= 0;
+		end else if (state == ROW_STREAM && band) begin
+			if (pull) begin
+				last_word <= last_word - 1'b1;
+				read_end <= last_word == 0;
+			end
+			if (read_reply && !read_error) begin
+				queue[tail] <= local_copy_rev.data;
+				tail <= tail + 1'b1;
+			end
+			if (send) begin
+				carry <= front[63:40];
+				pair_index <= !pair_index;
+			end
+			// A masked last beat may have only a carry to send.
+			if (send && last_lane < 8) occupancy <= 0;
+			else if (send) occupancy <= occupancy - (read_reply ? 3'd1 : 3'd2);
+			else if (read_reply) occupancy <= occupancy + 1'b1;
+		end
+	end
+
+	task automatic write_rows;
+		case (state)
+			ROW_START: begin
+				row_beat <= row_base[23:3];
+				last_lane <= {1'b0,max_x} + {10'd0,row_base[2:0]};
+				begin_mask <= 8'hff << row_base[2:0];
+				state <= ROW_STREAM;
+			end
+			ROW_STREAM: begin
+				if (pull) source_word <= source_word + 1'b1;
+				if (row_fault) state <= ROW_DRAIN;
+				else if (write_reply) begin
+					if (last_lane < 8) begin
+						row_base <= row_base + dest_pitch;
+						y <= y + 1'b1;
+						state <= y == max_y ? FINISH : ROW_START;
+					end else begin
+						row_beat <= row_beat + 1'b1;
+						begin_mask <= 8'hff;
+						last_lane <= last_lane - 13'd8;
+					end
+				end
+			end
+			ROW_DRAIN: if (!reading && !writing && !read_held && !write_held)
+				state <= FAIL;
+			default: state <= FAIL;
+		endcase
+	endtask
 
 	always_ff @(posedge clk) begin
 		if (reset) begin
@@ -88,9 +202,12 @@ module vr_blitter (
 				lx<=first[15:0]; ly<=first[31:16];
 				err<=-$signed({3'b0,major});
 				x<=reverse_order ? max_x : 0;
-				y<=reverse_order ? max_y : 0;
-				state<=COORD;
+				y <= !bulk && reverse_order ? max_y : 0;
+				row_base <= dest;
+				source_word <= 0;
+				state <= bulk ? ROW_START : COORD;
 			end
+			ROW_START,ROW_STREAM,ROW_DRAIN: write_rows();
 			COORD: begin
 				srow<=source_pitch[23:0]*y;
 				drow<=dest_pitch*{12'd0,(line_op ? ly[11:0] : y)};

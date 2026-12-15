@@ -31,6 +31,18 @@ task automatic program_word;
 		if ((!n[0] && !fetch_ok(q)) || (n[0] && !alu_ok(q)))
 			refuse(DESC);
 		else begin
+			// Match only NOP/LDI Rx,imm then NOP/OUT Rx.
+			case (n)
+				0: constant_program <= last_pc == 1 && q == 0;
+				1: begin
+					constant_program <= constant_program && q[31:26] == 19 && q[22:16] == 7'h08;
+					fill_rd <= q[25:23];
+					fill_color <= q[7:0];
+				end
+				2: constant_program <= constant_program && q == 0;
+				3: constant_program <= constant_program && q == {6'd23,3'd0,fill_rd,20'd0};
+				default: constant_program <= 0;
+			endcase
 			if (n[0]) begin
 				if (q[31:26] == 18)
 					need_table[q[1:0]] <= 1;
@@ -89,6 +101,7 @@ task automatic bind_surface;
 			maps[bind_id] <= space_id == 2;
 			inputs[bind_id] <= space_id == 1;
 			managed[bind_id] <= d3[9];
+			high_input[bind_id] <= d0[23];
 		end
 	end
 endtask

@@ -11,14 +11,11 @@ module vr_ddr_bridge #(
 ) (
 	`include "ddr_bridge_ports.svh"
 );
-	typedef enum logic [2:0] {CLEAR, ACCEPT, READING, FENCE, RETURNING, REJECT, FAILED} state_t;
+	typedef enum logic [2:0] {CLEAR, ACCEPT, READING, WRITTEN, REJECT} state_t;
 	state_t state;
 	logic initialized;
 	logic [20:0] clear_pos;
 	logic [3:0] beat;
-	logic [28:0] final_addr;
-	logic [63:0] final_data;
-	logic [7:0] final_mask;
 	logic [1:0] saved_area;
 	logic [20:0] saved_base;
 	logic bad_packet;
@@ -36,29 +33,21 @@ module vr_ddr_bridge #(
 	wire ready = !ddram_rev.DDRAM_BUSY && !reset;
 	wire accept = state == ACCEPT && ready && backend_fwd.send;
 	wire transfer = accept && !malformed && !bad_packet;
-	wire complete_read = ddram_rev.DDRAM_DOUT_READY && state == RETURNING;
-	wire [7:0] mismatch;
-	genvar i;
-	generate
-		for (i=0; i<8; i=i+1) begin : verify_byte
-			assign mismatch[i] = final_mask[i] &&
-				ddram_rev.DDRAM_DOUT[i*8+:8] != final_data[i*8+:8];
-		end
-	endgenerate
 	assign ddram_fwd.DDRAM_CLK = clk;
-	assign ddram_fwd.DDRAM_ADDR = state == CLEAR ? {VRAM_BASE[31:24],clear_pos} :
-								   state == FENCE ? final_addr : physical;
+	assign ddram_fwd.DDRAM_ADDR = state == CLEAR ? {VRAM_BASE[31:24],clear_pos} : physical;
 	assign ddram_fwd.DDRAM_BURSTCNT = state == ACCEPT && !backend_fwd.write ? 8'd16 : 8'd1;
 	assign ddram_fwd.DDRAM_DIN = state == CLEAR ? 64'b0 : backend_fwd.data;
-	assign ddram_fwd.DDRAM_BE = state == CLEAR || state == FENCE || !backend_fwd.write ? 8'hff : mask;
+	assign ddram_fwd.DDRAM_BE = state == CLEAR || !backend_fwd.write ? 8'hff : mask;
 	assign ddram_fwd.DDRAM_WE = (state == CLEAR && ready) || (transfer && backend_fwd.write);
-	assign ddram_fwd.DDRAM_RD = (state == FENCE && ready) || (transfer && !backend_fwd.write);
+	assign ddram_fwd.DDRAM_RD = transfer && !backend_fwd.write;
 	assign startup_fwd.initialized = initialized && !reset;
 	assign backend_rev.ready = ready && state == ACCEPT;
 	assign backend_rev.data = ddram_rev.DDRAM_DOUT;
 	assign backend_rev.beat = !reset && state == READING && ddram_rev.DDRAM_DOUT_READY;
-	assign backend_rev.visible = !reset && initialized && complete_read && !(|mismatch);
-	assign backend_rev.error = !reset && (state == REJECT || (initialized && complete_read && |mismatch));
+	// One registered reply per accepted VRAM write or complete XRGB packet.
+	// Only a real line request may turn the port around for a read.
+	assign backend_rev.written = !reset && state == WRITTEN;
+	assign backend_rev.error = !reset && state == REJECT;
 	always_ff @(posedge clk) begin
 		if (reset) begin
 			state <= CLEAR;
@@ -70,10 +59,8 @@ module vr_ddr_bridge #(
 			CLEAR: if (ready) begin
 				clear_pos <= clear_pos+1'b1;
 				if (clear_pos == CLEAR_LAST) begin
-					final_addr <= {VRAM_BASE[31:24],clear_pos};
-					final_mask <= 8'hff;
-					final_data <= 0;
-					state <= FENCE;
+					initialized <= 1;
+					state <= ACCEPT;
 				end
 			end
 			ACCEPT: if (accept) begin
@@ -89,30 +76,16 @@ module vr_ddr_bridge #(
 					bad_packet <= 0;
 					if (bad_packet || malformed)
 						state <= REJECT;
-					else if (backend_fwd.write) begin
-						final_addr <= physical;
-						final_mask <= mask;
-						final_data <= backend_fwd.data;
-						state <= FENCE;
-					end else
-						state <= READING;
+					else
+						state <= backend_fwd.write ? WRITTEN : READING;
 				end
 			end
 			READING: if (ddram_rev.DDRAM_DOUT_READY) begin
 				beat <= beat + 1'b1;
 				if (beat == 15) state <= ACCEPT;
 			end
-			FENCE: if (ready) state <= RETURNING;
-			RETURNING: if (complete_read) begin
-				if (!initialized && |mismatch)
-					state <= FAILED;
-				else begin
-					initialized <= 1;
-					state <= ACCEPT;
-				end
-			end
-			REJECT: state <= ACCEPT;
-			default: state <= FAILED;
+			WRITTEN, REJECT: state <= ACCEPT;
+			default: state <= CLEAR;
 		endcase
 	end
 endmodule

@@ -22,7 +22,8 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 	int last_refresh, refresh_count, max_refresh_gap, cold_words;
 	int read_cycle[8], read_word[8];
 	int write_due = -4;
-	bit opened, drive;
+	bit opened, drive, single_word, second_column, first_write;
+	int first_column;
 	logic [15:0] read_data;
 	logic [1:0] mask_delay, read_mask;
 	wire selected = cs_n == CHIP;
@@ -49,21 +50,33 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 	task automatic column_access(input bit writing);
 		int index;
 		index = (row << 12) | (bank << 10) | a[9:0];
-		if (!opened || ba != bank || cycle-activated < ROW_DELAY || (writing && !a[10]) || a[0] || index+1 >= WORDS)
+		if (!opened || ba != bank || cycle-activated < ROW_DELAY || index >= WORDS)
 			$fatal(1, "chip %d invalid column cycle=%0d index=%h", CHIP, cycle, index);
+		if (single_word) begin
+			if (a[10] != second_column || a[0] != second_column)
+				$fatal(1, "invalid BL1 column order or auto-precharge");
+			if (second_column && (index != first_column+1 || writing != first_write))
+				$fatal(1, "wrong second column or direction");
+			first_column = index;
+			first_write = writing;
+			second_column = !second_column;
+		end else if ((writing && !a[10]) || a[0] || index+1 >= WORDS)
+			$fatal(1, "invalid BL2 column");
 		opened = !a[10];
 		if (writing) begin
 			if (!initialized) begin
-				if (index != cold_words*2) $fatal(1, "cold clear skipped physical address");
-				cold_words++;
+				if (index != cold_words*2 + (single_word && a[0] ? 1 : 0)) $fatal(1, "cold clear skipped physical address");
+				if (!single_word || a[0]) cold_words++;
 			end
 			store_beat(index);
-			write_index = index+1;
-			write_due = cycle+1;
+			if (!single_word) begin
+				write_index = index+1;
+				write_due = cycle+1;
+			end
 			// Last data plus tWR and tRP, each rounded up to whole cycles.
 			if (next_active < cycle+WRITE_GAP) next_active = cycle+WRITE_GAP;
 		end else begin
-			for (int i=0; i<2; i++) begin
+			for (int i=0; i<(single_word ? 1 : 2); i++) begin
 				read_cycle[(cycle+CAS+i)%8] = cycle+CAS+i;
 				read_word[(cycle+CAS+i)%8] = index+i;
 			end
@@ -101,8 +114,9 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 				if (init_step < 3) init_step++;
 			end
 			3'b000: begin
-				if (cycle < next_active || init_step != 3 || a !== (HALF_RATE ? 13'h021 : 13'h031) || ba != 0)
+				if (cycle < next_active || init_step != 3 || a !== (HALF_RATE ? 13'h020 : 13'h031) || ba != 0)
 					$fatal(1, "mode set");
+				single_word = a[2:0] == 0;
 				init_step = 4;
 				next_active = cycle+2;
 			end
