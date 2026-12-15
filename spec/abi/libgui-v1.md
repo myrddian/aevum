@@ -18,11 +18,12 @@ The kernel sees ordinary messages and memory allocations.
 
 Both images install the session at `/BIN/GUI` and use the same client
 protocol. The V1 image links LIBGFX. On V2 the compositor opens a
-[CORE](libgfxcore-v1.md) 1024 × 768 session. Console text and the cursor
-use the hardware glyph plane. Display Copper selects the wide title font.
-[LIBDRAW](libdraw-v1.md) draws borders, expands icon masks and copies
-pane images to the raster back page in a single draft. Text-only updates
-need no raster submission.
+[CORE](libgfxcore-v1.md) 1024 × 768 session.
+[LIBDRAW](libdraw-v1.md) draws borders, icons and pane images.
+Compact V2 composites text into the raster and draws the pointer last.
+On full V2 the hardware glyph plane draws text and the cursor. Display
+Copper selects the wide title font. Only the glyph-plane backend can
+publish a text change without a raster submission.
 
 The compositor keeps converted glyphs in console ring order. An unchanged
 console can repaint its entire pane from that shadow, including the cursor.
@@ -61,8 +62,8 @@ dragging `[#]` changes its size. The controls `[_]`, `[+]`, `[=]` and
 running and its button on row 46 restores it. The compositor consumes
 title controls and the corresponding button releases.
 
-The default drag shows a glyph outline. Resize includes the proposed pixel
-dimensions. Release applies the final snapped rectangle once. Escape cancels
+The full V2 profile shows a glyph outline by default. Resize includes the
+proposed pixel dimensions. Release applies the final snapped rectangle once. Escape cancels
 the gesture and consumes the following release. The first matching
 `DRAG=LIVE` or `RESIZE=LIVE` line in `/SYS/BOOT.CFG` independently enables
 continuous placement or resizing. Other values select outlines. Live mode
@@ -70,6 +71,20 @@ applies at most one pending position per input batch plus the final release.
 Escape restores the starting bounds. A live resize can already have sent
 resize events and discarded text outside a smaller console. Object drags
 show a label which inverts over an eligible folder.
+
+On compact V2 the mouse reports positions from (0, 0) to (639, 479).
+The GUI scales both axes to the endpoints of the 1024 × 768 raster before
+hit testing. SDL performs the inverse mapping when generating board input.
+Compact terminals reserve two side columns and a bottom row for borders.
+A new 560 × 352 frame keeps its 68 × 20 text area. A maximised one
+provides 126 × 42 cells. Pixel clients retain their full drawable area.
+
+Compact moves show the complete window by default. The GUI raises it first,
+copies the last composed rectangle to the idle tiled workspace in VRAM,
+then repairs the area underneath. Further motion blits the same snapshot
+to the output page. Release applies the position and pending damage.
+Escape restores the old position. Resizing previews an outline. The
+existing explicit live settings still request placement during the drag.
 
 The desktop keeps full pixel images in VRAM on demand. Shared swaps
 replace the image. Rectangle presents and pixel-console updates upload
@@ -88,7 +103,14 @@ A theme or workspace change, display restoration or an overflow of the
 24 rectangles per damage list triggers a full repaint. Friendly uses
 palette entries 32–63 for its wallpaper. Workstation uses its solid background.
 
-The glyph plane is single-buffered. A lower terminal repaints from its
+Compact V2 has no glyph plane. The GUI rasterizes 8 × 16 cells from the
+software font, retaining the painted background, rendered text and completed
+image in three 768 KiB indexed surfaces. The cursor and previews are applied
+only to the output page. The workstation artwork uses palette entries
+64–95. FRIENDLY shows graphical buttons and icons, with the same title
+hit regions as full V2. The compact session does not enable display loans.
+
+On full V2 the glyph plane is single-buffered. A lower terminal repaints from its
 console shadow with the rectangles of higher windows subtracted from
 each write. Only the front terminal can scroll directly in the glyph map.
 The GUI owns stacking, capture and focus. The IPC messages and shared

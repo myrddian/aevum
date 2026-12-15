@@ -1769,7 +1769,8 @@ $(LISP_DEMO_BUILD)/EVOLVE.LSP: $(ROBO_MAZE)/evolve.lsp | $(LISP_DEMO_BUILD)
 $(LISP_DEMO_BUILD)/FACTORY.LSP: $(ROBO_MAZE)/game.lsp | $(LISP_DEMO_BUILD)
 	cp $< $@
 
-build/programs/ROBOMAZE: $(LISP_DEMO_COMMON) $(wildcard $(ROBO_MAZE)/*.c $(ROBO_MAZE)/*.h) \
+build/programs/ROBOMAZE: build/font8x16.h system/include/software_font.h \
+                       $(LISP_DEMO_COMMON) $(wildcard $(ROBO_MAZE)/*.c $(ROBO_MAZE)/*.h) \
                        $(wildcard $(ROBO_MAZE)/audio/*.c $(ROBO_MAZE)/audio/*.h) $(ROBO_MAZE)/art.py \
                        $(LISP_EXAMPLES)/maze-cute-assets.py compiler/runtime/print.c
 	mkdir -p $(@D)
@@ -1791,7 +1792,8 @@ build/programs/ROBO2: $(LISP_DEMO_COMMON) build/libg2.o $(wildcard $(LISP_ROBO)/
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh robo2 $@.tmp && mv $@.tmp $@
 
 RAILBALL_DIR = examples/railball
-RAILBALL_SOURCES = $(addprefix $(RAILBALL_DIR)/,main.c match.c ball.c skating.c contact.c arena.c board-effects.c tiles.c audio.c arena-sound.c scoreboard.c)
+RAILBALL_SOURCES = $(addprefix $(RAILBALL_DIR)/,main.c match.c ball.c skating.c contact.c arena.c raster.c \
+                   board-effects.c tiles.c audio.c arena-sound.c scoreboard.c)
 RAILBALL_ART = $(addprefix $(RAILBALL_DIR)/,skater-art.c skater-poses.c fall-art.c)
 
 build/railball/skater-art: $(RAILBALL_ART) $(wildcard $(RAILBALL_DIR)/*.h)
@@ -1817,6 +1819,13 @@ build/programs/RAILBALL: build/system-objs/RAILBALL.o build/libgfx.o build/libsn
 play-railball: build/cons32-desktop build/kernel.c32n build/shell.img
 	@printf 'At the guest prompt, enter: run railball\n'
 	build/cons32-desktop --disk build/shell.img --disk-volatile build/kernel.c32n
+
+.PHONY: test-compact-games
+COMPACT_GUEST = build/cons32-mcp build/kernel.c32n build/shell.img
+test-compact-games: $(COMPACT_GUEST) build/font8x16.bin
+	python3 -B tests/integration/compact_games.py $(COMPACT_GUEST)
+	python3 -B tests/integration/robo_soccer_compact.py $(COMPACT_GUEST)
+	python3 -B tests/integration/robo_maze_compact.py $(COMPACT_GUEST)
 
 test-railball: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 	python3 -B tests/integration/railball.py build/cons32-mcp-v1 build/kernel.c32n build/shell.img
@@ -2126,7 +2135,7 @@ test-libgfx-hold: build/cons32-mcp build/kernel.c32n build/cons32-disk build/she
 	    build/shell.img build/gfxid/hold
 
 test-scene-lease-v2: build/cons32-mcp build/kernel.c32n build/shell.img
-	GRAPHICS_ARGS='--graphics v2' sh tests/integration/kernel/scene_lease.sh \
+	GRAPHICS_ARGS='--graphics v2-full' sh tests/integration/kernel/scene_lease.sh \
 	    build/cons32-mcp build/kernel.c32n build/shell.img
 
 bench-lend: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
@@ -2212,6 +2221,8 @@ build/snd-clock-fixture: tests/integration/kernel/snd-music/clock_fixture.c syst
 	$(CC) $(CFLAGS) $(C17_FLAGS) -I kernel/include -idirafter compiler/runtime/include \
 		-o $@ $(filter %.c,$(filter-out $(COMPILER_RUNTIME),$^))
 
+# These clients inspect legacy channel layouts and the timed sound sequencer.
+test-libsnd: export GRAPHICS_ARGS = --graphics v2-full
 test-libsnd: $(KERNEL_DEPS) build/libc.o build/libsnd.o build/snd-clock-fixture
 	build/snd-clock-fixture
 	sh tests/integration/kernel/snd_core.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
@@ -2460,7 +2471,7 @@ bench-bus-idle: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.
 	CONS32_BUS_IDLE_RUNS=1 build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
 # The native compositor with the same guest edge counters as bench-gui.
-GFX_ORACLE = --graphics v2 --tram-input-kib 512 --tram-map-kib 64
+GFX_ORACLE = --graphics v2-full --tram-input-kib 512 --tram-map-kib 64
 .PHONY: bench-gui-v2
 bench-gui-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
@@ -2617,7 +2628,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-lisp-media test-lisp-packed-module test-lisp-workbench test-lisp-repl-loops
 
 
-test-slow: test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges
+test-slow: test-compact-games test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges
 
 test-lisp: test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \
           test-lisp-workbench test-lisp-repl-loops

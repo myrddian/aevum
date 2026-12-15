@@ -93,8 +93,9 @@ const uint8_t *gfx_pane_atlas_glyph(uint32_t slot, uint32_t glyph)
         uint32_t clear = (bg == CONS32_GFX_TRANSPARENT ? gfx_pane_atlas_key(fg & 0xFFu) : bg) *
                          0x01010101u;
         uint32_t mix = fg ^ clear;
+        const volatile uint8_t *font = gfx_font_source();
         for (uint32_t row = 0; row < GFX_GLYPH_HEIGHT; ++row) {
-            const uint32_t *m = table + 2u * CONS32_FONT_RAM[glyph * GFX_GLYPH_HEIGHT + row];
+            const uint32_t *m = table + 2u * font[glyph * GFX_GLYPH_HEIGHT + row];
             words[2u * row] = clear ^ (mix & m[0]);
             words[2u * row + 1u] = clear ^ (mix & m[1]);
         }

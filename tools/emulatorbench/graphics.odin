@@ -37,7 +37,7 @@ published_count :: proc(system: ^machine.Machine) -> u32 {
 }
 
 is_v2 :: proc(config: machine.Machine_Config) -> bool {
-	return config.graphics == cpu.GRAPHICS_V2
+	return config.graphics != cpu.GRAPHICS_V1
 }
 
 // FRAME_PUBLISHED also counts raster-only HUD updates and uploads. A scene publication

@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "practice-robot.h"
 #include <cons32_gfx.h>
 #include <string.h>
@@ -38,7 +39,7 @@ bool rm_robot_pose(int angle, int offset_y)
             }
         }
     }
-    return gfx_glyph_load(RM_ROBOT_GLYPH, bits[0][0], sizeof(bits)) == CONS32_DEVICE_OK;
+    return rm_font_load(RM_ROBOT_GLYPH, bits[0][0], sizeof(bits)) == CONS32_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

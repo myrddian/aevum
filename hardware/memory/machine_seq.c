@@ -6,8 +6,10 @@
 
 #include "cons32_machine.h"
 
+#include "../devices/graphics_layout.h"
 #include "../devices/internal.h"
 #include "../devices/sound_pcm.h"
+#include "list_compact.h"
 #include "list_internal.h"
 #include "list_video.h"
 #include "machine_list.h"
@@ -17,8 +19,10 @@ void cons32_machine_seq_reset(void *state, uint8_t *devices)
     Cpu *cpu = state;
     cpu->list = (ListEngine){0};
     cpu->list_bus = (ListBus){.enabled = true};
-    sound_pcm_clear(devices);
-    list_video_reset(devices);
+    if (!graphics_is_compact(devices)) {
+        sound_pcm_clear(devices);
+        list_video_reset(devices);
+    }
     reg_write(devices, IRQ_PENDING, reg_read(devices, IRQ_PENDING) & ~(1u << IRQ_SEQUENCER));
 }
 
@@ -26,6 +30,13 @@ uint32_t cons32_machine_seq_peek(const void *state, const uint8_t *devices, uint
                                  uint32_t *value)
 {
     const Cpu *cpu = state;
+    if (graphics_is_compact(devices)) {
+        if (address == LIST_CONTROL_BASE + 0x18) {
+            *value = 8;
+            return 1;
+        }
+        return cpu->list_bus.enabled && compact_list_peek(&cpu->list, address, value);
+    }
     if (!cpu->list_bus.enabled) {
         return 0;
     }
@@ -117,7 +128,7 @@ uint32_t cons32_machine_seq_channel(const void *state, const uint8_t *devices, u
                                     uint32_t *words)
 {
     const Cpu *cpu = state;
-    if (!cpu->list_bus.enabled || channel >= LIST_CHANNEL_COUNT) {
+    if (!cpu->list_bus.enabled || channel >= (graphics_is_compact(devices) ? 2 : LIST_CHANNEL_COUNT)) {
         return 0;
     }
     const ListChannel *job = &cpu->list.channels[channel];

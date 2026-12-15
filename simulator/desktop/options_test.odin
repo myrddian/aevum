@@ -16,7 +16,7 @@ desktop_options :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
 	plain, plain_ok := parse_options({"--once", "p.c32n"})
 	testing.expect(t, plain_ok)
-	testing.expect_value(t, plain.config, machine.V2_MIN_CONFIG)
+	testing.expect_value(t, plain.config, machine.COMPACT_CONFIG)
 
 	legacy, legacy_ok := parse_options({"--graphics", "v1", "--once", "p.c32n"})
 	testing.expect(t, legacy_ok)
@@ -30,10 +30,10 @@ desktop_options :: proc(t: ^testing.T) {
 
 	v2, v2_ok := parse_options({"--graphics", "v2", "--once", "p.c32n"})
 	testing.expect(t, v2_ok)
-	testing.expect_value(t, v2.config, machine.V2_MIN_CONFIG)
-	testing.expect_value(t, v2.config.graphics, cpu.GRAPHICS_V2)
+	testing.expect_value(t, v2.config, machine.COMPACT_CONFIG)
+	testing.expect_value(t, v2.config.graphics, cpu.GRAPHICS_COMPACT)
 
-	sized, sized_ok := parse_options({"--graphics", "v2", "--vram-mib", "32", "--once", "p.c32n"})
+	sized, sized_ok := parse_options({"--graphics", "v2-full", "--vram-mib", "32", "--once", "p.c32n"})
 	testing.expect(t, sized_ok)
 	testing.expect_value(t, sized.config.vram, u32(32 * 1_048_576))
 

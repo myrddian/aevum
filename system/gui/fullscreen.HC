@@ -37,6 +37,12 @@ static I32 ScreenOpen(Bool boot)
         }
         return status;
     }
+#ifdef GUI_V2
+    // Compact owns the sole raster. A display loan is not supported.
+    if (CompactDisplay()) {
+        return ScreenPlane();
+    }
+#endif
     status = GraphicsLend(1);
     if (status != 0 && boot) {
         "GUI lend error %d\n", status;

@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../include/software_font.h"
+
 // The look of the screen (GUI plan G2 Task 6): the raster work that draws pane borders and icons,
 // Friendly's large font and the display Copper band that shows it, and switching themes live.
 //
@@ -39,8 +41,9 @@ static I32 LookFontLoad()
     I32 i;
 
     if (!look_font_made) {
+        const volatile U8 *rows = software_font();
         for (i = 0; i < LOOK_FONT_GLYPHS * LOOK_FONT_ROWS; i++) {
-            wide = IconWide(CONS32_FONT_RAM[i]);
+            wide = IconWide(rows[i]);
             look_font[2 * i] = wide >> 8;
             look_font[2 * i + 1] = wide & 0xFF;
         }
@@ -59,6 +62,12 @@ static U0 LookScreen(class GuiState *g, Bool fresh)
     if (fresh) {
         look_logged = false;
     }
+#ifdef GUI_V2
+    if (CompactDisplay()) {
+        g->theme.large = false;
+        ArtOpen(&g->theme);
+    }
+#endif
     status = IconsUpload(&g->theme);
     if (status != 0) {
         LookError("icons", status);

@@ -115,6 +115,10 @@ static U0 DeskBackground(class Theme *t)
     }
     for (I32 i = 0; i < ObjectVisible(); i++) {
         I32 top = 48 + i * 80;
+        if (Workstation(t)) {
+            ArtObject(objects[object_start + i].icon, top);
+            continue;
+        }
         ScreenFill(44, top + 4, 40, 40, t->icon_back);
         U32 stroke = SameColour(t, t->icon, t->body) ? t->title_text : t->icon;
         ScreenFill(40, top, 40, 40, stroke);

@@ -62,6 +62,7 @@ VideoCopperScan video_copper_scan(const uint8_t *state, bool display, uint32_t s
     }
 
     const uint8_t *bank = copper_bank(state, display, select);
+    bool compact = display && graphics_is_compact(state);
     uint32_t height = display ? CONS32_HIRES_HEIGHT : CONS32_SCREEN_HEIGHT;
     uint32_t last_line = 0;
     uint32_t row_moves = 0;
@@ -71,6 +72,11 @@ VideoCopperScan video_copper_scan(const uint8_t *state, bool display, uint32_t s
         uint32_t line = code & COPPER_FIELD;
         if (code == 0 && value == 0) {
             return (VideoCopperScan){.checked = index + 1, .valid = true};
+        }
+        if (compact && (index == VIDEO_COPPER_ENTRIES - 1 ||
+                        move_target(code) < VIDEO_COPPER_RASTER_PALETTE ||
+                        move_target(code) >= VIDEO_COPPER_SCENE_PALETTE)) {
+            return (VideoCopperScan){.checked = index + 1};
         }
         if (line > last_line) {
             row_moves = 0;
@@ -112,7 +118,19 @@ void video_copper_latch_display(uint8_t *state)
     uint32_t select = video_extension_read(state, VIDEO_DISPLAY_COPPER_SELECT);
     VideoCopperScan scan =
         latch(state, true, select, VIDEO_DISPLAY_COPPER_EFFECTIVE, VIDEO_DISPLAY_COPPER_ERROR);
-    if (scan.valid) {
+    if (graphics_is_compact(state)) {
+        /* stream_copper unlocks a failed bank immediately. Keep its emitted
+         * prefix independent of subsequent edits in the unused scene bank. */
+        uint8_t *sent = state + graphics_layout(state)->copper_bank;
+        if (!scan.valid && scan.checked) {
+            uint32_t bytes = 8 * (scan.checked - 1);
+            memcpy(sent, copper_bank(state, true, select), bytes);
+            memset(sent + bytes, 0, 8);
+        } else {
+            memset(sent, 0, 8);
+        }
+    }
+    if (scan.valid || (graphics_is_compact(state) && scan.checked)) {
         memcpy(state + graphics_layout(state)->copper_palette, state + CONS32_PALETTE_OFFSET,
                VIDEO_PALETTE_BYTES);
     }
@@ -123,6 +141,10 @@ VideoCopperCursor video_copper_begin(const uint8_t *state, bool display)
     enum video_extension_word word =
         display ? VIDEO_DISPLAY_COPPER_EFFECTIVE : VIDEO_SCENE_COPPER_EFFECTIVE;
     uint32_t select = video_extension_read(state, word);
+    if (display && graphics_is_compact(state) &&
+        video_extension_read(state, VIDEO_DISPLAY_COPPER_ERROR)) {
+        return (VideoCopperCursor){.bank = copper_bank(state, false, 0)};
+    }
     return (VideoCopperCursor){.bank = (select & 1) ? copper_bank(state, display, select) : NULL};
 }
 

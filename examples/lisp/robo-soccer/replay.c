@@ -253,7 +253,10 @@ static bool play(Replay *r)
                 }
                 r->hud_dirty = false;
             }
-            if (!soccer_pitch_draw(&r->match, hud)) {
+            /* The compact renderer flips raster pages on every match frame.
+             * Mirror changed HUD boxes on the new back page as well. */
+            if (!soccer_pitch_draw(&r->match, hud) ||
+                (soccer_pitch_raster && hud && !match_hud(r))) {
                 return false;
             }
         } else if (!soccer_display_wait()) {

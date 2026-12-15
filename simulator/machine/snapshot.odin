@@ -54,7 +54,7 @@ snapshot_size :: proc(machine: ^Machine) -> int {
 
 // Writes a v19 image of the machine and its configuration.
 save_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
-	if len(data) != snapshot_size(machine) {
+	if machine.config == COMPACT_CONFIG || len(data) != snapshot_size(machine) {
 		return false
 	}
 

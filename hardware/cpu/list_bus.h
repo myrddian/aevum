@@ -20,6 +20,9 @@ static inline bool list_bus_occupied(const Cpu *cpu)
 uint32_t list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presented,
                        uint32_t *armed, uint8_t *devices, const ListPcmView *pcm);
 
+uint32_t compact_list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presented,
+                               uint8_t *devices);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

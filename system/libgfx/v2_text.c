@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/software_font.h"
 
 #include <cons32_gfx2.h>
 
@@ -16,9 +17,9 @@
  * so a set pixel goes through the mode twice, as V1 draws it. Both transfers are recorded in one
  * batch.
  *
- * The font copy keeps v2's rule (ruling L10): a glyph's rows are read from Font RAM on its first
- * use after an open or a gfx_font_reload, which clear gfx_state.font_glyphs, the bitmap of the
- * glyphs that are loaded.
+ * Cache each glyph on first use after an open or gfx_font_reload and set
+ * its bit in gfx_state.font_glyphs. Compact uses the guest font. The
+ * extended machine reads writable Font RAM.
  *
  * gfx_text_begin's job holds the call: original is the text box, bounds the clipped box, color
  * and background the colours, index the next glyph, stride the image's row pitch, and atlas and
@@ -30,6 +31,11 @@
 static uint8_t font[GFX_FONT_BYTES];
 static uint32_t image[IMAGE_BYTES / 4u];
 
+const volatile uint8_t *gfx_font_source(void)
+{
+    return software_font();
+}
+
 /* Glyph `glyph` as column `index` of the image, loading its rows on their first use. */
 static void glyph_pack(const GfxJob *job, uint32_t index, uint32_t glyph)
 {
@@ -37,7 +43,7 @@ static void glyph_pack(const GfxJob *job, uint32_t index, uint32_t glyph)
     uint8_t *column = (uint8_t *)image + index;
 
     if (!GFX_FONT_LOADED(glyph)) {
-        const volatile uint8_t *source = CONS32_FONT_RAM + glyph * GFX_GLYPH_HEIGHT;
+        const volatile uint8_t *source = software_font() + glyph * GFX_GLYPH_HEIGHT;
         for (uint32_t row = 0; row < GFX_GLYPH_HEIGHT; row++) {
             rows[row] = source[row];
         }

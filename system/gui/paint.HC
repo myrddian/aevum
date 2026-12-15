@@ -4,6 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../include/software_font.h"
+
 // The pane is an indexed RAM image. Read the same 8 x 16 character rows as the
 // console. Precompute the two word masks per row for fast opaque label draws.
 static U8 *screen;
@@ -45,6 +47,7 @@ static U0 Border(I32 x, I32 y, I32 w, I32 h, U8 colour)
 
 static U0 Text(I32 x, I32 y, const U8 *s, U8 fg, U8 bg)
 {
+    const volatile U8 *rows = software_font();
     U32 paper = Solid(bg);
     U32 xor_ink = paper ^ Solid(fg);
     U32 *p = (U32 *)(screen + y * WIDTH + x);
@@ -52,7 +55,7 @@ static U0 Text(I32 x, I32 y, const U8 *s, U8 fg, U8 bg)
         U32 font = *s++ * 16;
         U32 *row = p;
         for (I32 i = 0; i < 16; i++) {
-            U32 *m = masks[CONS32_FONT_RAM[font + i]];
+            U32 *m = masks[rows[font + i]];
             row[0] = paper ^ (xor_ink & m[0]);
             row[1] = paper ^ (xor_ink & m[1]);
             row += WIDTH / 4;

@@ -158,7 +158,7 @@ static U0 ObjectTag(class GuiState *g)
     shown.y = y;
     shown.w = w;
     shown.h = 1;
-    __builtin_movew(upper, (U32 *)CONS32_GLYPH_MAP + y * GUI_COLUMNS + x, w);
+    __builtin_movew(upper, (U32 *)ScreenMap() + y * GUI_COLUMNS + x, w);
     RowClear(fg, bg);
     RowText(0, dest == NO_FOLDER ? "- " : "> ", fg, bg, false);
     RowText(2, o->label, fg, bg, t->upper);

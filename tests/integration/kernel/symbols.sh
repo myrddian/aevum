@@ -49,7 +49,7 @@ session() {
     done
     printf '%s\n{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"run_until","arguments":{"clocks":%d}}}\n%s\n' \
         "$INIT" "$BOOT_CLOCKS" "$lookups" |
-        "$mcp" "$kernel" --disk "$system_img" --ram-mib "$ram" "$@" >"$out" || fail "cons32-mcp failed"
+        "$mcp" "$kernel" --disk "$system_img" --graphics v2-full --ram-mib "$ram" "$@" >"$out" || fail "cons32-mcp failed"
 }
 
 result() {

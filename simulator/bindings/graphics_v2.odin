@@ -16,6 +16,7 @@ when #config(CONS32_PGO_TRAIN, false) {
 // (spec/abi/c-odin-v22.md). A zero selection word in a device array means V1.
 GRAPHICS_V1 :: 1
 GRAPHICS_V2 :: 2
+GRAPHICS_COMPACT :: 51
 
 // Payload v11 part 2 (spec/snapshots/format-v19.md). TRAM and VRAM follow DEVICE_V2_BASE_BYTES at
 // offsets that depend on the sizes. DEVICE_BYTES and the other offsets of cpu.odin describe the

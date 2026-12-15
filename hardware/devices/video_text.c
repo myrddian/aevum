@@ -5,6 +5,7 @@
  */
 
 #include "video_internal.h"
+#include "graphics_layout.h"
 
 #define GLYPH_WIDTH UINT32_C(8)
 #define GLYPH_HEIGHT UINT32_C(16)
@@ -27,6 +28,13 @@ static void draw_cell(const uint8_t *state, uint8_t *rgb, uint32_t x, uint32_t y
     const uint8_t *background = palette + 4 * (cell[1] >> 4);
     const uint8_t *glyph = state + CONS32_FONT_OFFSET + GLYPH_HEIGHT * cell[0];
 
+    if (graphics_is_compact(state)) {
+        static const uint8_t white[4] = {255, 255, 255, 0};
+        static const uint8_t black[4] = {0};
+        foreground = white;
+        background = black;
+        glyph = text_boot_font() + GLYPH_HEIGHT * cell[0];
+    }
     for (uint32_t row = 0; row < GLYPH_HEIGHT; row++) {
         for (uint32_t column = 0; column < GLYPH_WIDTH; column++) {
             bool set = (glyph[row] & (0x80u >> column)) != 0;
@@ -68,7 +76,9 @@ void video_draw_text(const uint8_t *state, uint8_t *rgb, bool opaque)
             draw_cell(state, rgb, x, y, opaque);
         }
     }
-    draw_cursor(state, rgb);
+    if (!graphics_is_compact(state)) {
+        draw_cursor(state, rgb);
+    }
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

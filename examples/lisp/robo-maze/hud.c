@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
+#include "tiles.h"
 #include "board-ui.h"
 #include "button.h"
 #include "editor-tools.h"
@@ -38,7 +40,7 @@ bool rm_glyph_row(int col, int row, int width, int ink, int paper, bool transpar
     for (int i = 0; i < width; i++) {
         cells[i] = gfx_glyph_cell(i < length ? (uint8_t)text[i] : ' ', ink, paper, transparent);
     }
-    return gfx_glyph_cells(col, row, cells, (uint32_t)width) == CONS32_DEVICE_OK;
+    return rm_cells(col, row, cells, (uint32_t)width) == CONS32_DEVICE_OK;
 }
 
 static bool line(int col, int row, int width, int color, const char *fmt, ...)
@@ -115,7 +117,7 @@ bool rm_hud_open(void)
         empty[i] = gfx_glyph_cell(' ', TYPE, INK, 1);
     }
     for (int y = 0; y < 48; y++) {
-        if (gfx_glyph_cells(0, y, empty, 128) != CONS32_DEVICE_OK) {
+        if (rm_cells(0, y, empty, 128) != CONS32_DEVICE_OK) {
             return false;
         }
     }
@@ -123,7 +125,7 @@ bool rm_hud_open(void)
            fill(36, 140, 648, 488, LINE) && fill(BAY_X, BAY_Y, 640, 480, BAY_KEY) &&
            fill(704, 140, 280, 488, PANEL) && fill(720, 289, 248, 1, LINE) &&
            fill(720, 459, 248, 1, LINE) && fill(40, 644, 944, 52, DEEP) && wordmark() &&
-           gfx_glyphs(&config) == CONS32_DEVICE_OK && rm_button_font() && rm_board_keys(false) &&
+           (rm_compact || gfx_glyphs(&config) == CONS32_DEVICE_OK) && rm_button_font() && rm_board_keys(false) &&
            rm_notice("Tag the relay, then ride the lift. Press E to program your bot.");
 }
 
@@ -143,7 +145,7 @@ static bool scanner_row(int top, int row, int selected)
         cells[2 * col] = gfx_glyph_cell(center ? '@' : marks[tile], fg, bg, 0);
         cells[2 * col + 1] = gfx_glyph_cell(' ', fg, bg, 0);
     }
-    return gfx_glyph_cells(SCAN_X, top + row, cells, 2 * SCAN_SIDE) == CONS32_DEVICE_OK;
+    return rm_cells(SCAN_X, top + row, cells, 2 * SCAN_SIDE) == CONS32_DEVICE_OK;
 }
 
 static bool scanner(const FactoryView *v)
@@ -242,6 +244,9 @@ bool rm_notice(const char *text)
 
 void rm_panel_hide(void)
 {
+    if (rm_compact) {
+        rm_tiles_restore();
+    }
     for (int row = 9; row <= 38; row++) {
         rm_glyph_row(5, row, 80, TYPE, INK, true, "");
     }

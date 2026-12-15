@@ -199,7 +199,12 @@ void gfx2_profile_finish(const Gfx2Cp *cp)
     uint32_t fills = gfx2_word(cp->memory, GFX2_CACHE_FILLS);
     r->edges = (uint32_t)cp->cost + fills * GFX2_CACHE_SETUP - r->edges;
     if (cp->ended) {
-        current(p)->cost += fills * GFX2_CACHE_COST;
+        if (graphics_is_compact(cp->memory)) {
+            current(p)->cost = gfx2_word(cp->memory, GFX2_FRAME_COST) + (uint32_t)cp->cost +
+                               gfx2_word(cp->memory, GFX2_EXPORT_SERVICE);
+        } else {
+            current(p)->cost += fills * GFX2_CACHE_COST;
+        }
     }
     r->vram = (uint32_t)cp->bytes + fills * GFX2_CACHE_LINE - r->vram;
     if (r->opcode == GFX2_OP_DRAW || r->opcode == GFX2_OP_DRAWD || r->opcode == GFX2_OP_LOAD) {

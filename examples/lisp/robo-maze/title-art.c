@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "title-art.h"
 #include <cons32.h>
 #include <cons32_gfx.h>
@@ -196,7 +197,7 @@ static bool glyphs(void)
         cells[i] = gfx_glyph_cell(' ', 35, 32, 1);
     }
     for (int y = 0; y < 48; y++) {
-        if (gfx_glyph_cells(0, y, cells, 128) != CONS32_DEVICE_OK) {
+        if (rm_cells(0, y, cells, 128) != CONS32_DEVICE_OK) {
             return false;
         }
     }
@@ -204,8 +205,8 @@ static bool glyphs(void)
     for (int i = 0; i < length; i++) {
         cells[i] = gfx_glyph_cell(tagline[i], 35, 32, 1);
     }
-    return gfx_glyph_cells((128 - length) / 2, 16, cells, length) == CONS32_DEVICE_OK &&
-           gfx_glyphs(&config) == CONS32_DEVICE_OK;
+    return rm_cells((128 - length) / 2, 16, cells, length) == CONS32_DEVICE_OK &&
+           (rm_compact || gfx_glyphs(&config) == CONS32_DEVICE_OK);
 }
 
 static bool palette(void)
@@ -245,7 +246,7 @@ void rm_title_animate(uint32_t ms)
 
 bool rm_title_art_open(void)
 {
-    if (gfx_open(CONS32_GFX_BUFFERED_1024, 0) != CONS32_DEVICE_OK) {
+    if (!rm_raster_start(true)) {
         return false;
     }
     painted = palette();
@@ -262,7 +263,8 @@ bool rm_title_art_open(void)
     last_ms = now - TITLE_STEP_MS;
     phase = 0;
     rm_title_animate(now);
-    if (painted && glyphs() && copper() && gfx_present(NULL) == CONS32_DEVICE_OK) {
+    if (painted && glyphs() && copper() &&
+        (rm_compact ? rm_flush() : gfx_present(NULL) == CONS32_DEVICE_OK)) {
         return true;
     }
     rm_title_art_close();

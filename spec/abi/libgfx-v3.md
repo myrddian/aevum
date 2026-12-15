@@ -11,6 +11,9 @@ The [compact MiSTer profile](../devices/mister-compact-v2.md) binds only a
 raster pair. It rejects scene, overlay, region and glyph operations and
 limits display Copper to raster palette moves. An inline list error on a
 started frame returns INVALID when waiting for the failed publication.
+Raster text and pane text on compact use a guest copy of the 8 × 16
+boot font. Calling `gfx_font_reload` invalidates cached glyphs. On V1
+and extended V2, the next use reads writable Font RAM as before.
 
 **Status:** Implemented by Stage 7. This is the library side of
 [ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner).

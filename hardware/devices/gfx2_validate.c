@@ -25,7 +25,7 @@ static const uint32_t page_bytes[4] = {GFX2_RASTER_PAGE_BYTES, GFX2_RASTER_PAGE_
                                        GFX2_SCENE_PAGE_BYTES, GFX2_SCENE_PAGE_BYTES};
 
 /* The words of slot 0 other than the pages: reserved words, flags and the scene size. */
-static uint32_t frame_words_code(const uint8_t *set)
+static uint32_t frame_words_code(const uint8_t *set, bool compact)
 {
     for (uint32_t word = 6; word < GFX2_SLOT_WORDS; word++) {
         if (gfx2_slot_word(set, 0, word) != 0) {
@@ -33,6 +33,11 @@ static uint32_t frame_words_code(const uint8_t *set)
         }
     }
     uint32_t flags = gfx2_slot_word(set, 0, 5);
+    if (compact) {
+        return (flags & ~(GFX2_RASTER_VALID | GFX2_RASTER_FLIP)) || flags == GFX2_RASTER_FLIP
+                   ? GFX2_DESCRIPTOR
+                   : GFX2_VALID;
+    }
     uint32_t valid = flags & (GFX2_RASTER_VALID | GFX2_SCENE_VALID);
     if ((flags & ~UINT32_C(0x33)) || ((flags >> 4) & ~valid)) {
         return GFX2_DESCRIPTOR;
@@ -63,24 +68,27 @@ static uint32_t pages_disjoint_code(const uint8_t *set)
 /* The frame descriptor is checked first and reports index 0. The scene size is checked only
  * for a valid scene pair, since publication latches it only then. Page words are always
  * addresses inside VRAM; only the pages of valid pairs must be disjoint. */
-static uint32_t frame_descriptor_code(const uint8_t *set, uint32_t vram)
+uint32_t gfx2_metadata(const uint8_t *set, const uint8_t *state)
 {
-    uint32_t code = frame_words_code(set);
+    uint32_t vram = reg_read(state, VRAM_BYTES);
+    bool compact = graphics_is_compact(state);
+    uint32_t pages = compact ? 2 : 4;
+    uint32_t code = frame_words_code(set, compact);
     for (uint32_t pass = 0; pass < 2 && code == GFX2_VALID; pass++) {
-        for (uint32_t page = 0; page < 4 && code == GFX2_VALID; page++) {
+        for (uint32_t page = 0; page < pages && code == GFX2_VALID; page++) {
             code = page_code(gfx2_slot_word(set, 0, page), page_bytes[page], vram, pass == 1);
         }
     }
-    return code == GFX2_VALID ? pages_disjoint_code(set) : code;
+    if (code == GFX2_VALID) {
+        code = pages_disjoint_code(set);
+    }
+    return code == GFX2_VALID ? gfx2_surfaces_check(state, set) : code;
 }
 
 uint32_t gfx2_validate(const uint8_t *set, const uint8_t *state, uint32_t *cost, uint32_t *index)
 {
     *index = 0;
-    uint32_t code = frame_descriptor_code(set, reg_read(state, VRAM_BYTES));
-    if (code == GFX2_VALID) {
-        code = gfx2_surfaces_check(state, set);
-    }
+    uint32_t code = gfx2_metadata(set, state);
     if (code != GFX2_VALID) {
         return code;
     }

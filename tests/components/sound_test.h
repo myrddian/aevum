@@ -146,6 +146,7 @@ static inline void snapshot_write_word(uint8_t *p, uint32_t value)
     }
 }
 
+void test_sound_compact(void);
 void test_sound_output(uint8_t *state);
 void test_sound_channels(uint8_t *state);
 void test_sound_voices(uint8_t *state);

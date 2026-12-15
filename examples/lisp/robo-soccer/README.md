@@ -51,16 +51,13 @@ Run `(rs-replay 0)` for the Chaser, `(rs-replay 1)` for the Keeper, or
 
 ### Native Graphics V2
 
-For a quick match, run `PATH="/usr/bin:$PATH" make demo-duel-v2`. The desktop
-boots straight into the seeded duel with two fixed programs. The session
-restarts when you quit the match. Close the desktop window to stop it.
-
-For training and the full set of controls, boot the V2 system image.
+For a quick match, enter `run duel` at the guest shell. DUEL plays a seeded
+match with two fixed programs. For training and the full set of controls,
+boot the V2 system image.
 
 ```sh
 PATH="/usr/bin:$PATH" make build/cons32-desktop build/kernel.c32n build/system-v2.img
-build/cons32-desktop --graphics v2 --tram-input-kib 512 --tram-map-kib 64 \
-    --disk build/system-v2.img --disk-volatile build/kernel.c32n
+build/cons32-desktop --graphics v2 --disk build/system-v2.img --disk-volatile build/kernel.c32n
 ```
 
 Enter `run /DEMO/ROBO2` at the guest shell. This launcher uses LIBG2 for
@@ -69,9 +66,17 @@ Lisp omits the generic `DEVICE-CALL` bindings, which depend on LIBGFX.
 Use `run robolisp` on the same disk for those bindings and the compatibility
 renderer.
 
-On V2, ROBOLISP uses `gfx_scene_submit_next` to queue a scene after the
-previous one starts. It flips the scoreboard and pitch together. On V1
-it continues to use `gfx_scene_submit` and wait for publication.
+On compact V2, both libraries unpack the pitch tiles, robots, ball and
+direction markers into a single indexed bitmap in VRAM. Each match frame
+copies the pitch, applies five keyed blits in sprite priority order and
+flips the raster page. The HUD uses palette entries 32 and up, leaving
+entries 0–15 for the original art. The music uses the compact PCM mixer.
+
+On the full reference machine (`--graphics v2-full`), ROBOLISP uses
+`gfx_scene_submit_next` to queue a scene after the previous one starts.
+On V1 it uses `gfx_scene_submit` and waits for publication. Run
+`PATH="/usr/bin:$PATH" make demo-duel-v2` for the full reference DUEL
+with automatic restart.
 
 Run `PATH="/usr/bin:$PATH" make bench-duel-v2` to measure four V2 paths in order.
 
@@ -103,7 +108,7 @@ Lisp trees, evaluates their decisions, and simulates the matches. See the
 [policy primitives](policy-primitives.md) for every action and predicate and the
 full expansion of `CHASE`.
 
-The replay uses the CONS-32 tile and sprite engine. The backing track is an
+The backing track is an
 original two-oscillator score rendered at build time and looped by LIBSND's
 sample channel. Synth voices play referee cues. The sample clock keeps the score
 moving while Lisp breeds, evaluates, or draws.
@@ -111,6 +116,13 @@ moving while Lisp breeds, evaluates, or draws.
 Run `make test-robo-soccer` for host-side fixtures that cover
 kickoff, halftime, goal and wall contact, the stalled-ball reset, kick range,
 the recorded score cap, and deterministic replay.
+
+To check the compact guest, build `build/cons32-mcp`, `build/kernel.c32n` and
+`build/shell.img`, then run the pitch, movement, HUD, music and exit checks.
+
+```sh
+python3 -B tests/integration/robo_soccer_compact.py build/cons32-mcp build/kernel.c32n build/shell.img
+```
 
 See the [performance profile](../../../docs/research/robo-soccer-performance.md)
 for measured guest clocks, generated instructions, and CPU and compiler experiments.

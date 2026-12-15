@@ -155,7 +155,7 @@ def test(lang):
         shutil.copyfile("build/gui-v2.img", src)
         fixtures(folder, src)
         with Machine("build/cons32-mcp", "build/kernel.c32n", src,
-                     "--graphics", "v2", "--disk-out", dst) as m:
+                     "--graphics", "v2-full", "--disk-out", dst) as m:
             Studio(m).run(lang)
         source = "GAME." + ("LSP" if lang == "lisp" else lang.upper())
         subprocess.run(["build/cons32-disk", dst, "get", "/WORK/TEST/" + source, folder / source], check=True)
@@ -166,7 +166,8 @@ def test(lang):
 def desktop_game():
     # Use the physical input queue. Pushing directly into console 1 would bypass
     # the switch to the game's console, and could conceal a lost foreground.
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img", "--disk-volatile") as m:
+    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
+                 "--graphics", "v2-full", "--disk-volatile") as m:
         def push(*events):
             for event in events:
                 m.tool("input_push", word=event)

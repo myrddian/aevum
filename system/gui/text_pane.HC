@@ -146,7 +146,7 @@ static Bool FillRun(class Pane *p, I32 r, I32 g)
 // Write one contiguous run from r. The bottom row always has its own edge treatment.
 static I32 RowsWrite(class Pane *p, I32 r)
 {
-    I32 left = p->x / GUI_CELL_W;
+    I32 left = p->x / GUI_CELL_W + p->inset;
     I32 top = p->y / GUI_CELL_H + 1;
     I32 g = ShadowRow(p, r);
     I32 n = 1;
@@ -189,7 +189,7 @@ static I32 RowsWrite(class Pane *p, I32 r)
 // Moves the pane's kept rows up k map rows after a scroll by k, and the drawn cursor with them.
 static U0 RowsMove(class Pane *p, I32 k)
 {
-    I32 left = p->x / GUI_CELL_W;
+    I32 left = p->x / GUI_CELL_W + p->inset;
     I32 top = p->y / GUI_CELL_H + 1;
 
 #ifdef GUI_V2
@@ -245,7 +245,7 @@ static U0 PaneRows(class Pane *p, Bool force, Bool fresh)
 // Draws the cursor at x, y, and puts back the cell it leaves unless its row was just written.
 static U0 PaneCursor(class Pane *p, I32 x, I32 y)
 {
-    I32 left = p->x / GUI_CELL_W;
+    I32 left = p->x / GUI_CELL_W + p->inset;
     I32 top = p->y / GUI_CELL_H + 1;
     U8 *cell;
     U32 word;

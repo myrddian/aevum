@@ -72,6 +72,7 @@
 /* Machine configuration (C/Odin ABI v22). A zero selection word is a V1 machine. */
 #define CONS32_GRAPHICS_V1 UINT32_C(1)
 #define CONS32_GRAPHICS_V2 UINT32_C(2)
+#define CONS32_GRAPHICS_COMPACT UINT32_C(51)
 /* Payload v11 part 2, the Graphics V2 layout. TRAM and VRAM follow at size-dependent offsets. */
 #define CONS32_V2_VIDEO_OFFSET CONS32_VIDEO_OFFSET
 #define CONS32_V2_EXTENSION_OFFSET (CONS32_V2_VIDEO_OFFSET + UINT32_C(256))

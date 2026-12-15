@@ -5,7 +5,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Usage: kernel_v2.sh MONITOR KERNEL-TEST.c32n DISK-TOOL SYSTEM-IMG MAIN-TEST.c
-# The test kernel's suite on a Graphics V2 machine (spec/abi/kernel-v9.md#detection): the kernel
+# The test kernel's suite on the full Graphics V2 reference machine (spec/abi/kernel-v9.md#detection): the kernel
 # binds its device layer to V2 at boot, every test passes or reports `skipped on V2`, and no task
 # traps the kernel. The tests marked V1_ONLY in MAIN-TEST.c drive registers peripherals v14
 # retires; the kernel prints their count. kernel.sh runs the same suite on a V1 machine.
@@ -32,7 +32,7 @@ want_skipped=$(grep -c '^    { ".*, V1_ONLY },' "$main_test")
 
 sh "$here/kernel/fat.sh" prepare "$disk_tool" "$system_img" "$scratch/disk.img"
 status=0
-"$monitor" --native "$test_kernel" --graphics v2 --max-clocks 1200000000 --text "$scratch/screen.txt" \
+"$monitor" --native "$test_kernel" --graphics v2-full --max-clocks 1200000000 --text "$scratch/screen.txt" \
     --disk "$scratch/disk.img" --disk-out "$scratch/disk-out.img" \
     >"$scratch/run.out" 2>"$scratch/run.err" || status=$?
 [ "$status" -eq 0 ] || fail "test kernel run failed: $(cat "$scratch/run.err") $(cat "$scratch/screen.txt")"

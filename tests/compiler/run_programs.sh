@@ -177,7 +177,12 @@ run_program() {
         return
     fi
     status=0
-    "$monitor" --native "$scratch/out.c32n" --max-clocks 50000000 \
+    # The MOD device fixtures directly address the historical sound SRAM.
+    case "$1" in
+        */mod_*.HC) profile=v2-full ;;
+        *) profile=v2 ;;
+    esac
+    "$monitor" --graphics "$profile" --native "$scratch/out.c32n" --max-clocks 50000000 \
         --text "$scratch/screen.txt" > "$scratch/run.out" 2> "$scratch/run.err" || status=$?
     if [ -n "$reason" ]; then
         check_trap "$1" "$reason" "$status"

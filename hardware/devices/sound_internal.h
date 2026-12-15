@@ -21,6 +21,8 @@ enum sound_word {
     SOUND_RING_COUNT,
     SOUND_FILTER_LOW,
     SOUND_FILTER_BAND,
+    SOUND_RAMP_STATUS,
+    SOUND_NEXT_FRAME,
     SOUND_CHANNEL_BASE = 16,
     SOUND_CHANNEL_WORDS = 16,
     SOUND_VOICE_WORDS = 16,
@@ -110,11 +112,18 @@ static inline uint8_t sound_sram_byte(const uint8_t *state, uint32_t address)
 
 void sound_reset(uint8_t *state);
 uint32_t sound_valid(const uint8_t *state);
-bool sound_register_mapped(uint32_t offset);
+bool sound_register_mapped(const uint8_t *state, uint32_t offset);
 uint64_t sound_register_access(uint8_t *state, uint32_t offset, bool write, uint32_t data);
 void sound_tick_ingress(uint8_t *state, uint32_t packed);
 void sound_mix_add(SoundMix *mix, int32_t value, uint32_t pan, bool filtered);
 int16_t sound_mix_side(int32_t sum, uint32_t master);
+
+enum { COMPACT_PCM_BYTES = 0x40000, COMPACT_PCM_CHANNELS = 12 };
+void sound_compact_reset(uint8_t *state);
+bool sound_compact_valid(const uint8_t *state);
+uint32_t sound_compact_read(const uint8_t *state, uint32_t channel, uint32_t reg);
+bool sound_compact_write(uint8_t *state, uint32_t channel, uint32_t reg, uint32_t value);
+void sound_compact_frame(uint8_t *state, SoundMix *mix);
 
 uint32_t sound_channel_read(const uint8_t *state, uint32_t channel, uint32_t reg);
 bool sound_channel_word_valid(uint32_t reg, uint32_t value);

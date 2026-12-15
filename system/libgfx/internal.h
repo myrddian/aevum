@@ -371,6 +371,7 @@ uint32_t gfx_upload_length(void);
 uint32_t gfx_upload_offset(void);
 Cons32DeviceStatus gfx_text_step(const uint8_t *slice);
 /* text.c and text_queue.c: a glyph's 1-bit rows in scratch, and a whole string as one queue. */
+const volatile uint8_t *gfx_font_source(void);
 Cons32DeviceStatus gfx_font_load(uint32_t glyph);
 #define GFX_FONT_LOADED(glyph) ((gfx_state.font_glyphs[(glyph) / 32u] >> ((glyph) & 31u)) & 1u)
 bool gfx_text_queue_fits(const GfxJob *job);

@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory() as directory:
         image = str(Path(directory) / f"{graphics}.img")
         disk = "build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img"
         with Machine("build/cons32-mcp", "build/kernel.c32n", disk,
-                     "--graphics", graphics, "--disk-out", image) as machine:
+                     "--graphics", "v2-full" if graphics == "v2" else "v1", "--disk-out", image) as machine:
             run(machine)
         verify(image, Path(directory))
         print(f"Sprite Studio {graphics} frames, layers, timing, export and game playback passed")

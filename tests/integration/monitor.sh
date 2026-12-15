@@ -12,7 +12,10 @@ expected=$(printf '%s\n' 000 001 002 003 004 005 008 009)
 test "$retired" = "$expected"
 printf '%s\n' "$trace" | grep -qx 'Halted at uPC=009 after 9 clocks   A0=1 A1=2 A2=3 M0=2 M1=33'
 
-report=$("$1" --sequencer-state)
+compact=$("$1" --sequencer-state)
+test "$(printf '%s\n' "$compact" | grep -c '^SEQ ')" = 2
+test "$(printf '%s\n' "$compact" | grep -c '^SEQ [01]  Idle  PC 0  pair 0 .* wait none ')" = 2
+report=$("$1" --graphics v2-full --sequencer-state)
 test "$(printf '%s\n' "$report" | grep -c '^SEQ [0-3]  Idle  PC 0  pair 0 .* wait none ')" = 4
 test "$(printf '%s\n' "$trace" | grep -c '^SEQ ')" = 0
 

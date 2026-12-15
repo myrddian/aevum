@@ -71,7 +71,7 @@ list_tools :: proc(call: Reply, desktop: bool, cursor: string) -> bool {
 		{"scratch_read", "Read words from scratchpad A or M.", scratch},
 		{"console_type", "Queue text as Unicode input events.", text},
 		{"console_read", "Read the text screen and cursor.", empty},
-		{"sequencer_state", "Read all four sequencer channels.", empty},
+		{"sequencer_state", "Read all installed sequencer channels.", empty},
 		{"video_inspect", "Inspect scene, Copper, raster and Blitter state.", empty},
 	}
 	tools: [TOOL_COUNT]Tool

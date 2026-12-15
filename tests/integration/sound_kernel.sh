@@ -112,6 +112,7 @@ clocks 50000000 # Packed boot through the shell prompt
 clocks 10000000
 inspect
 cold=$reply
+check '(.channels | length) == 12' "expected twelve compact PCM channels"
 prompt_mod
 command_line '/README.TXT'
 call console_read
@@ -121,7 +122,7 @@ inspect
 
 prompt_mod
 type_text "$(printf '\r')"
-await_sound 'all(.channels[0:4][]; .control == 1)' 300
+await_sound 'all(.channels[0:4][]; .control % 2 == 1)' 300
 check '[.channels[0:4][].rate] == [12315,24630,16471,18494] and
        [.channels[0:4][].pan] == [64,192,192,64]' "first row pitches or panning"
 call sound_measure '{"clocks":16000000}'
@@ -153,14 +154,14 @@ call sound_measure '{"clocks":100000}'
 check '.nonsilent_frames == 0' "terminated synth still audible"
 
 command_line 'run modplay &'
-await_sound 'all(.channels[0:4][]; .control == 1)' 300
+await_sound 'all(.channels[0:4][]; .control % 2 == 1)' 300
 task_id MODPLAY
 command_line "kill $id"
 inspect
 check "$STOPPED" "killing MOD player left a channel on"
 
 command_line 'run copper'
-await_sound 'all(.channels[0:4][]; .control == 1)' 300
+await_sound 'all(.channels[0:4][]; .control % 2 == 1)' 300
 task_id COPPER
 type_text "$(printf '\003')"
 clocks 1000000
@@ -169,7 +170,7 @@ check "$STOPPED" "Copper Steps Ctrl-C left sound on"
 
 prompt_mod
 type_text "$(printf '/MUSIC/LARGE.MOD\r')"
-await_sound '.channels[7].control == 1' 80 1000000
+await_sound '.channels[7].control % 2 == 1' 80 1000000
 check '.channels[7] | .start == 33280 and .rate == 12315 and .pan == 64' "8-channel offset"
 call sound_measure '{"clocks":2000}'
 check '.peak_left > 0 and .peak_right > 0' "sample data after streaming offset"

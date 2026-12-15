@@ -91,7 +91,7 @@ expect_lines 1 '/> run /BIN/TST/G2SESS' '/>' 'LIBG2 session checks passed' 'exit
 echo "libg2: the V2 library on a V1 machine passed"
 
 # The V2 machine with the oracle sizes. The default run is its first graphics program.
-GRAPHICS_ARGS='--graphics v2 --tram-input-kib 512 --tram-map-kib 64'
+GRAPHICS_ARGS='--graphics v2-full --tram-input-kib 512 --tram-map-kib 64'
 cp "$system_img" "$scratch/v2.img"
 "$disk_tool" "$scratch/v2.img" put "$session" /BIN/TST/G2SESS
 "$disk_tool" "$scratch/v2.img" put "$both" /BIN/TST/G2BOTH
@@ -180,7 +180,7 @@ cp "$system_img" "$scratch/assets.img"
 "$disk_tool" "$scratch/assets.img" put "$assets" /BIN/TST/G2ASSET
 printf 'SESSION=/BIN/TST/G2ASSET\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/assets.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/assets.img" --disk-volatile --graphics v2 \
+"$monitor" --native "$kernel" --disk "$scratch/assets.img" --disk-volatile --graphics v2-full \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks 300 --save "$scratch/assets.c32s" \
     --text "$scratch/assets.txt" >"$scratch/assets.log" ||
     fail "cons32-monitor failed: $(cat "$scratch/assets.log")"
@@ -203,7 +203,7 @@ cp "$system_img" "$scratch/raw.img"
 "$disk_tool" "$scratch/raw.img" put "$raw" /BIN/TST/G2RAW
 printf 'SESSION=/BIN/TST/G2RAW\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/raw.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/raw.img" --disk-volatile --graphics v2 \
+"$monitor" --native "$kernel" --disk "$scratch/raw.img" --disk-volatile --graphics v2-full \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks 600 --frame "$scratch/raw.ppm" \
     --text "$scratch/raw.txt" >"$scratch/raw.log" ||
     fail "cons32-monitor failed: $(cat "$scratch/raw.log")"
@@ -224,7 +224,7 @@ cp "$system_img" "$scratch/list.img"
 "$disk_tool" "$scratch/list.img" put "$list" /BIN/TST/G2LIST
 printf 'SESSION=/BIN/TST/G2LIST\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/list.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/list.img" --disk-volatile --graphics v2 \
+"$monitor" --native "$kernel" --disk "$scratch/list.img" --disk-volatile --graphics v2-full \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks 900 --frame "$scratch/list.ppm" \
     --text "$scratch/list.txt" >"$scratch/list.log" ||
     fail "cons32-monitor failed: $(cat "$scratch/list.log")"
@@ -247,7 +247,7 @@ boot_probe() {
     "$disk_tool" "$scratch/$1.img" put "$2" /BIN/TST/G2PROBE
     printf 'SESSION=/BIN/TST/G2PROBE\n' >"$scratch/boot.cfg"
     "$disk_tool" "$scratch/$1.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-    "$monitor" --native "$kernel" --disk "$scratch/$1.img" --disk-volatile --graphics v2 \
+    "$monitor" --native "$kernel" --disk "$scratch/$1.img" --disk-volatile --graphics v2-full \
         --tram-input-kib 512 --tram-map-kib 64 --vblanks "$4" \
         --text "$scratch/$1.txt" >"$scratch/$1.log" ||
         fail "cons32-monitor failed: $(cat "$scratch/$1.log")"

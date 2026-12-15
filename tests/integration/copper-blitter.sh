@@ -173,7 +173,7 @@ echo "COPBLIT publications 30 and 60 blanks after scene 13: $next, $last"
 
 # V2 publishes the bind frame and both stage pages before animation begins.
 # Compare the entire composed RGB image at the same two poses as V1.
-graphics=v2
+graphics=v2-full
 wait_published 6 "$scratch/v2.snap" "$scratch/v2.ppm"
 cmp "$first" "$scratch/v2.ppm"
 step_blanks "$scratch/v2.snap" "$scratch/v2-later.snap" 10 "$scratch/v2.ppm"

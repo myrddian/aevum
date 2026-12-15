@@ -45,11 +45,11 @@ static U0 ClipRows(I32 z, I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
                 I32 left = hit.x / 8;
                 I32 top = hit.y / 16;
                 U32 *src = words + (top - y) * stride + left - x;
-                failure = core_glyph_rows(display, left, top, src, stride, hit.w / 8, hit.h / 16);
+                DisplayRows(left, top, src, stride, hit.w / 8, hit.h / 16);
             }
         }
     } else if (!failure) {
-        failure = core_glyph_rows(display, x, y, words, stride, w, h);
+        DisplayRows(x, y, words, stride, w, h);
     }
 }
 
@@ -75,7 +75,7 @@ static U0 ClearExposed(class GuiState *g)
         CoreRect r = glyph_damage.area[i];
         // The top terminal will overwrite its title and every body cell.
         CoreRect hit;
-        if (top >= 0 && g->panes[top].kind == PANE_TEXT &&
+        if (top >= 0 && !g->panes[top].inset && g->panes[top].kind == PANE_TEXT &&
             Intersect(r, Bounds(&g->panes[top]), &hit) && hit.w == r.w && hit.h == r.h) {
             continue;
         }
@@ -212,6 +212,8 @@ static Bool DeskDraw(class GuiState *g)
     if (glyph_damage.count > DAMAGE_MAX) {
         DeskDirty(g);
     }
+    Bool was_captured = captured;
+    DragCapture(g);
     DeskImages(g);
     if (pages[0].count > DAMAGE_MAX || pages[1].count > DAMAGE_MAX) {
         DeskDirty(g);
@@ -234,11 +236,12 @@ static Bool DeskDraw(class GuiState *g)
     }
     RepairPage(g);
     g->presented = false;
-    ScreenSubmit();
-    // Keep the old text and preview until the matching raster is ready.
-    // Ordinary application redraws can overlap the device's raster work.
-    if (force || glyph_damage.count) {
-        ScreenPublish(g);
+    if (!CompactDisplay()) {
+        ScreenSubmit();
+        // Keep the old text and preview until the matching raster is ready.
+        if (force || glyph_damage.count) {
+            ScreenPublish(g);
+        }
     }
     if (force || glyph_damage.count || !preview || shown.x * 8 != target.x ||
         shown.y * 16 != target.y || shown.w * 8 != target.w || shown.h * 16 != target.h) {
@@ -252,8 +255,13 @@ static Bool DeskDraw(class GuiState *g)
     }
     DragPaint(&g->theme);
     ObjectTag(g);
-    ScreenPublish(g);
-    ScreenRecover(g);
+    if (CompactDisplay()) {
+        ScreenFinish(g);
+    } else {
+        ScreenPublish(g);
+        ScreenRecover(g);
+    }
+    DragPublished(g, was_captured);
     if (g->presented) {
         draw_page ^= 1;
     }

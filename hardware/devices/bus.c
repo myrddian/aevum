@@ -163,7 +163,7 @@ static bool word_register_mapped(const uint8_t *state, uint32_t address)
         return true;
     }
     if (address >= CONS32_SOUND_BASE && address < CONS32_SOUND_BASE + 0x1000) {
-        return sound_register_mapped(address - CONS32_SOUND_BASE);
+        return sound_register_mapped(state, address - CONS32_SOUND_BASE);
     }
     if (address >= CONS32_VIDEO_BASE && address < CONS32_VIDEO_BASE + 0x300) {
         return video_register_mapped(state, address - CONS32_VIDEO_BASE);
@@ -179,16 +179,41 @@ static uint64_t gfx2_page_access(uint8_t *state, uint32_t offset, bool write, ui
     if (offset >= GFX2_PAGE_BASE) {
         return gfx2_register_access(state, offset, write, data, lanes);
     }
-    if (!gfx2_v1_register_kept(offset) || !video_register_mapped(state, offset)) {
+    if (!gfx2_v1_register_kept(state, offset) || !video_register_mapped(state, offset)) {
         return BUS_FAILURE;
     }
     if (lanes != 15) {
         return BUS_REFUSAL(WIDTH);
     }
+    if (graphics_is_compact(state) && write && offset == 0x010 && data > 1) {
+        return BUS_REFUSAL(VALUE);
+    }
     if (write && offset == VIDEO_GRAPHICS_RELEASE_REG) {
         return gfx2_graphics_release(state, data);
     }
     return video_register_access(state, offset, write, data);
+}
+
+/* vr_control claims these even when the access will be refused. */
+static uint64_t compact_access(uint32_t address, bool write, uint32_t lanes)
+{
+    if (compact_retired(address)) {
+        return address >= 0xf005e800 && address < 0xf005ed20 ?
+               BUS_REFUSAL(LOCKED) : BUS_REFUSAL(DIRECTION);
+    }
+    if (address == 0xf005e018) {
+        if (lanes != 15) {
+            return BUS_REFUSAL(WIDTH);
+        }
+        return write ? BUS_REFUSAL(DIRECTION) : CONS32_BUS_READY | 8;
+    }
+    if (address >= MAIL_BASE && address < TEXT_BASE) {
+        return BUS_FAILURE;
+    }
+    if (address >= PALETTE_BASE && address < PALETTE_BASE + 1024 && !gfx2_legal_lanes(lanes)) {
+        return BUS_REFUSAL(WIDTH);
+    }
+    return 0;
 }
 
 static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
@@ -203,6 +228,12 @@ static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address
     }
 
     bool write = command == CONS32_BUS_WRITE;
+    if (graphics_is_compact(state)) {
+        uint64_t reply = compact_access(address, write, lanes);
+        if (reply != 0) {
+            return reply;
+        }
+    }
     if (graphics_is_v2(state)) {
         /* The legacy framebuffer is retired, and the video pages follow peripherals v14. */
         if (address < CONS32_MMIO_BASE + CONS32_FRAME_BYTES) {

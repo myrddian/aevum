@@ -170,7 +170,8 @@ with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "boot.cfg"
             cfg.write_text("SESSION=/BIN/GUI\nDESKTOP=ON\nTHEME=WORK\nDRAG=LIVE\nRESIZE=LIVE\n")
             subprocess.run(["build/cons32-disk", image, "write", cfg, "/SYS/BOOT.CFG"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--disk-volatile") as guest:
+        with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+                     "--graphics", "v2-full", "--disk-volatile") as guest:
             test(guest)
             print(test.__name__, "damage checks passed")
 

@@ -6,6 +6,7 @@
 
 #include "cons32_machine.h"
 
+#include "../devices/graphics_layout.h"
 #include "../devices/internal.h"
 #include "../devices/sound_pcm.h"
 #include "../devices/tick_window.h"
@@ -37,6 +38,9 @@ static bool list_control_address(uint32_t address)
 
 static uint64_t device_cycle(uint8_t *devices, BusState bus, bool enabled)
 {
+    if (graphics_is_compact(devices)) {
+        return machine_compact_cycle(devices, bus, false);
+    }
     if (enabled) {
         if (bus.address < CONS32_MMIO_END) {
             return cons32_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes,
@@ -71,7 +75,7 @@ static uint64_t present_bus(MachineClock *clock, BusState bus, bool enabled)
     if (bus.command == CONS32_BUS_IDLE) {
         return 0;
     }
-    if (machine_device_address(bus.address)) {
+    if (machine_device_selected(bus.address, clock->devices)) {
         flush_devices(clock);
         clock->quiet = 0;
         return device_cycle(clock->devices, bus, enabled);
@@ -141,7 +145,7 @@ static inline void cpu_edge(Cpu *cpu, MachineClock *clock, MachineRun *run, bool
         return;
     }
     flush_devices(clock);
-    if (enabled) {
+    if (enabled && !graphics_is_compact(clock->devices)) {
         sound_pcm_advance(clock->devices);
     }
     devices_tick_profile(clock->devices, clock->profile);
@@ -188,7 +192,8 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
             }
             continue;
         }
-        bool device = cpu->bus.command != CONS32_BUS_IDLE && machine_device_address(cpu->bus.address);
+        bool device = cpu->bus.command != CONS32_BUS_IDLE &&
+                      machine_device_selected(cpu->bus.address, clock.devices);
         if ((list && (clock.quiet == 0 || device)) ||
             (enabled && device && list_control_address(cpu->bus.address))) {
             list = list_edge(cpu, &clock, &run, list, batched);

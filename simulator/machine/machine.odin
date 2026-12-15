@@ -126,6 +126,9 @@ init :: proc(
 	if cpu.cons32_cpu_abi_version() != cpu.ABI_VERSION || !ram_size_valid(ram_bytes) {
 		return false
 	}
+	if config == COMPACT_CONFIG && ram_bytes != cpu.RAM_BYTES {
+		return false
+	}
 	device_bytes := config_device_bytes(config)
 	if device_bytes == 0 {
 		return false

@@ -235,6 +235,16 @@ motion_event :: proc(x, y: i32) -> sdl.Event {
 	return event
 }
 
+@(test)
+compact_desktop_mouse :: proc(t: ^testing.T) {
+	x, y := compact_mouse(1023, 767)
+	testing.expect(t, x == 639 && y == 479)
+	x, y = compact_mouse(512, 384)
+	testing.expect(t, x == 320 && y == 240)
+	x, y = compact_mouse(0, 0)
+	testing.expect(t, x == 0 && y == 0)
+}
+
 // A flood of pointer motions, far more than the FIFO holds, around Ctrl+F1 and the releases:
 // each run of motions reaches the FIFO as its last, and every key edge arrives, in order.
 @(test)

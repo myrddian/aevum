@@ -149,7 +149,10 @@ finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (
 		return {}, message
 	}
 	if options.tram_ways != 0 && (config.graphics != cpu.GRAPHICS_V2 || options.restore != "") {
-		return {}, "--tram-ways requires a fresh --graphics v2 machine"
+		return {}, "--tram-ways requires a fresh --graphics v2-full machine"
+	}
+	if config == machine.COMPACT_CONFIG && options.restore == "" && options.save != "" {
+		return {}, "Snapshot v19 requires --graphics v1 or --graphics v2-full"
 	}
 	options.config = config
 	options.config_explicit = machine.config_explicit(config_parse)

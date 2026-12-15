@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "graphics_layout.h"
 #include "sound_internal.h"
 
 void sound_mix_add(SoundMix *mix, int32_t value, uint32_t pan, bool filtered)
@@ -45,7 +46,12 @@ void sound_tick_ingress(uint8_t *state, uint32_t packed)
     sound_write(state, SOUND_ACCUMULATOR, accumulator - SOUND_CLOCK_RATE);
 
     SoundMix mix = {0};
-    uint32_t events = sound_channel_frame(state, &mix);
+    bool compact = graphics_is_compact(state);
+    if (compact) {
+        sound_compact_frame(state, &mix);
+        packed = 0; /* No sequencer PCM ingress on the board. */
+    }
+    uint32_t events = compact ? 0 : sound_channel_frame(state, &mix);
     if (events != 0) {
         sound_write(state, SOUND_STATUS, sound_read(state, SOUND_STATUS) | events);
         irq_raise(state, IRQ_SOUND);
@@ -55,8 +61,16 @@ void sound_tick_ingress(uint8_t *state, uint32_t packed)
     mix.left += sound_signed_i16(packed & UINT32_C(0xffff));
     mix.right += sound_signed_i16(packed >> 16);
     uint32_t master = sound_read(state, SOUND_MASTER);
-    queue_frame(state, sound_mix_side(mix.left + filtered, master & 255),
-                sound_mix_side(mix.right + filtered, master >> 8));
+    int16_t left = sound_mix_side(mix.left + filtered, master & 255);
+    int16_t right = sound_mix_side(mix.right + filtered, master >> 8);
+    if (compact) {
+        /* gus12 publishes the previous mix when the next scan launches. */
+        uint32_t previous = sound_read(state, SOUND_NEXT_FRAME);
+        sound_write(state, SOUND_NEXT_FRAME, (uint16_t)left | (uint32_t)(uint16_t)right << 16);
+        left = sound_signed_i16(previous & 0xffffu);
+        right = sound_signed_i16(previous >> 16);
+    }
+    queue_frame(state, left, right);
 }
 
 uint32_t cons32_audio_read(uint8_t *state, int16_t *frames, uint32_t capacity)

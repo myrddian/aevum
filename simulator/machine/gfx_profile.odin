@@ -52,7 +52,7 @@ Gfx_Profile_Event :: struct {
 }
 
 gfx_profile_start :: proc(m: ^Machine) -> bool {
-	if m.config.graphics != cpu.GRAPHICS_V2 {
+	if m.config.graphics == cpu.GRAPHICS_V1 {
 		return false
 	}
 	if m.gfx_profile == nil {

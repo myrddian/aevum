@@ -25,6 +25,7 @@ void test_ram_size_register(void);
 void test_sequencer(void);
 void test_cpu_list_engine(void);
 void test_cpu_list_bus(void);
+void test_cpu_list_compact(void);
 void test_cpu_list_schedule(void);
 void test_cpu_list_quiet(void);
 void test_cpu_list_pcm(void);

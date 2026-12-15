@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
 #include "action-preview.h"
 #include "practice-robot.h"
 #include <cons32_gfx.h>
@@ -33,7 +34,7 @@ static bool floor_grid(void)
             int glyph = tile == 2 ? RM_ROBOT_GLYPH + 4 * y + x % 4 : ' ';
             cells[x] = gfx_glyph_cell(glyph, MINT, bg, false);
         }
-        if (gfx_glyph_cells(X, Y + y, cells, COLS) != CONS32_DEVICE_OK) {
+        if (rm_cells(X, Y + y, cells, COLS) != CONS32_DEVICE_OK) {
             return false;
         }
     }

@@ -7,6 +7,7 @@
 #ifndef CONS32_MACHINE_LIST_H
 #define CONS32_MACHINE_LIST_H
 
+#include "../devices/graphics_layout.h"
 #include "cons32_devices.h"
 #include "cpu_state.h"
 
@@ -21,8 +22,14 @@ static inline bool machine_device_address(uint32_t address)
            (CONS32_GFX_BASE <= address && address < CONS32_GFX_END);
 }
 
+static inline bool machine_device_selected(uint32_t address, const uint8_t *devices)
+{
+    return machine_device_address(address) || ((address >> 24) == 0xf0 && graphics_is_compact(devices));
+}
+
 /* Inspection of the one physical port, never the parked CPU record. */
 MachinePort machine_port(const Cpu *cpu);
+uint64_t machine_compact_cycle(uint8_t *devices, BusState bus, bool list);
 
 ListDeviceView machine_list_device_view(const Cpu *cpu, const uint8_t *devices, uint32_t ram_bytes);
 bool machine_list_needs_tick(const Cpu *cpu, const uint8_t *devices);

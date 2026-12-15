@@ -22,7 +22,8 @@ mcp=$1
 kernel=$2
 system_img=$3
 if [ "${4:-v1}" = v2 ]; then
-    GRAPHICS_ARGS='--graphics v2'
+    # GFXCON verifies the glyph plane and region registers.
+    GRAPHICS_ARGS='--graphics v2-full'
 else
     GRAPHICS_ARGS='--graphics v1'
 fi

@@ -818,12 +818,13 @@ copying the buffer between two independently loaded programs.
 It opens DESKTOP with a floating shell. Click the icons down the left
 to open a shell, list files in `/BIN`, start PIXEL, MUSIC or CREATE, or
 open a native Lisp Listener.
-Click a window to raise it. Drag its title to move it or drag `[#]` to
-resize. An outline follows the pointer until release. Press **Escape** to cancel.
-For continuous updates, add `DRAG=LIVE` or `RESIZE=LIVE` to `/SYS/BOOT.CFG`.
-A live resize can discard text when the console shrinks.
-Click `[_]` to minimise, `[+]` to maximise, `[=]` to restore or
-`[X]` to close. The strip below the command line brings hidden windows back.
+Click a window to raise it. Drag its title to move its last complete image.
+The four buttons on the right resize, minimise, maximise or restore, and
+close the window. Drag the resize grip to preview an outline. Release to
+apply the change or press **Escape** to cancel. The task strip below the
+command line brings hidden windows back. Add `DRAG=LIVE` or `RESIZE=LIVE`
+to `/SYS/BOOT.CFG` for continuous placement or resizing. A live resize can
+discard text when the console shrinks.
 
 **F9** switches between DESKTOP and a tiled workspace. **F10** focuses
 the GUI command line, **F11** cycles windows and **F12** cycles workspaces.
@@ -868,10 +869,16 @@ clicks to the GUI. See the [Lisp desktop API](spec/lang/lisp-v1.md#desktop-liste
 for inspection, invocation and making shadows.
 
 The V2 image installs [the CORE compositor](spec/abi/libgui-v1.md#compositor)
-at `/BIN/GUI`. It uses LIBDRAW for pane copies, icons and borders, the
-hardware glyph plane for console text and Copper for the wide title bar.
-Run `make test-gui-v2` for the guest integration tests and `make bench-gui-v2`
-for edge counts. Run `make bench-gui-drag` for floating windows, or
+at `/BIN/GUI`. The compact desktop draws text, icons, controls and window
+contents into indexed VRAM. The pointer and moving snapshot appear only
+on the output page. Run `make test-compact-gui` for the raster and drag
+checks. Run full-screen demos from `build/shell.img` on compact hardware,
+where the GUI cannot lend its display. Use `--graphics v2-full` for the
+historical glyph plane, wide title font and full-screen loans. Star Seeker
+still needs the scene compositor on V1 or full V2. `make test-compact-games`
+exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
+Run `make test-gui-v2` for both profiles. The reference benchmarks use
+`make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
 `make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
 placement in Workstation. See the [desktop measurements](docs/research/gui-drag.md).
 The V1 desktop remains available with `make run-gui-v1`.
@@ -1032,7 +1039,7 @@ The monitor accepts the same flags. For a repeatable measurement window, boot
 the kernel once, save a snapshot, then profile a fixed number of guest vblanks.
 
 ```sh
-build/cons32-monitor --native build/kernel.c32n --disk build/shell.img --disk-volatile --vblanks 180 --save build/shell.c32s
+build/cons32-monitor --graphics v2-full --native build/kernel.c32n --disk build/shell.img --disk-volatile --vblanks 180 --save build/shell.c32s
 build/cons32-monitor --restore build/shell.c32s --vblanks 600 --symbols build/kernel.o --hotspots build/shell-hotspots.txt
 ```
 
@@ -1096,13 +1103,27 @@ remain separate from `attributed_clocks`. For the mean clocks per completed inte
 An explicit clock budget lets the monitor stop and save between any two edges. This example stops in `Bus_Wait` with a pending write after 5 clocks and resumes it in a new process.
 
 ```sh
-build/cons32-monitor --clocks 5 --save build/pending.c32s build/memory-demo.c32u
+build/cons32-monitor --graphics v2-full --clocks 5 --save build/pending.c32s build/memory-demo.c32u
 build/cons32-monitor --restore build/pending.c32s
 ```
 
-Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. The monitor, the desktop and MCP take `--ram-mib N` for a RAM of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The [memory map](spec/bus/memory-v5.md) defines addresses and wait states. The [snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
+Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On V1 and full V2 the monitor, the desktop and MCP take `--ram-mib N` for a RAM of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The [memory map](spec/bus/memory-v5.md) defines addresses and wait states. The [snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
 
-The monitor, the desktop and MCP take the same graphics options. Fresh machines default to `--graphics v2`. Use `--graphics v1` for legacy ROMs, disks and direct V1 register programs. The default creates a [Graphics V2](docs/adr/0038-graphics-v2-contract.md) machine and accepts four optional sizes, which default to the guaranteed minimums: `--tram-input-kib` (64 to 1024), `--tram-map-kib` (16 to 256), `--tram-output-kib` (32 to 256) and `--vram-mib` (16 to 256), each a power of two. A size option without `--graphics v2`, a repeated option or an out-of-range size is a usage error that names the option, and nothing is allocated. `cons32-monitor --restore FILE` without `--graphics` creates the machine the file was saved from; with `--graphics` it creates what was asked and the restore refuses a file of another configuration. `cons32-mcp --attach SOCKET` takes no graphics option, because the desktop owns the machine. The desktop, the monitor's frame export, MCP `frame_read` and the debugger show a V2 machine's published picture through the same compositor as V1. The monitor's `Video:` line on V2 reads `Video: frames=N started=N published=N frame_cost=N commit_refusals=N upload_refusals=N`. On a V2 machine `--gfx-timeline FILE` writes the modelled frame timeline of the active command set as CSV (one row per event, in edges from the frame's start, after the run), and `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes the spans inside event N in quarter edges. They change nothing in the run, a V1 machine or an event outside the list is an error that names the option, and the times are the cost model's, modelled and not physical.
+Fresh monitor, desktop and MCP sessions use [MiSTer build 51](spec/devices/mister-compact-v2.md)
+by default. `--graphics v2` selects the same hardware profile. Use 16 MiB
+RAM, 16 MiB VRAM, 64 KiB input TRAM, 16 KiB map RAM and two 32 KiB
+output banks. The display presents one raster with palette Copper.
+The [alignment notes](docs/research/mister-emulator-alignment.md)
+describe compatibility gaps and timing estimates.
+
+Use `--graphics v2-full` for the extended reference device, historical
+timeline experiments, configurable sizes and V2 snapshot v19 saves.
+Only this profile accepts `--tram-input-kib`, `--tram-map-kib`,
+`--tram-output-kib` and `--vram-mib`. Use `--graphics v1` for legacy
+programs. Restore without a graphics option selects the saved profile.
+An attached MCP session inherits the desktop machine.
+
+The monitor's `Video:` line on V2 reads `Video: frames=N started=N published=N frame_cost=N commit_refusals=N upload_refusals=N`. On a V2 machine `--gfx-timeline FILE` writes the modelled frame timeline of the active command set as CSV (one row per event, in edges from the frame's start, after the run), and `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes the spans inside event N in quarter edges. They change nothing in the run, a V1 machine or an event outside the list is an error that names the option, and the times are the cost model's, modelled and not physical.
 
 V2 uses [two list slots](spec/devices/mmio-v14.md#frame-model). The renderer can start a
 queued list as soon as its predecessor completes. At each VBlank the display presents
@@ -1221,7 +1242,7 @@ See [the attach decision record](docs/adr/0019-desktop-attach.md).
 
 ### Start a headless machine
 
-Configure the client to launch the absolute path to `build/cons32-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics v2` (with its size options, see the memory section above) for a Graphics V2 machine. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
+Configure the client to launch the absolute path to `build/cons32-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics v2-full` for the configurable reference machine. The default compact V2 machine uses 16 MiB of RAM. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
 and `--disk-volatile` makes the session disposable. It implements the MCP `2025-11-25` handshake, `ping`, `tools/list` and `tools/call`. Clocks and retirement counts refer to the microarchitecture. With a native image, `state.native` reports the next PC, data SP, return SP and the on-chip TOS (see `buffered`; 0 when nothing is on chip, whereas the monitor summary falls back to RAM), and A3 holds the heap cursor.
 
 | Tool | Arguments and effect |

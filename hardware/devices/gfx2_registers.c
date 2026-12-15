@@ -32,11 +32,43 @@ static bool register_mapped(uint32_t offset)
             (offset >= SIZES_BASE && offset < SIZES_END));
 }
 
+bool compact_retired(uint32_t address)
+{
+    return (address >= 0xf0059000 && address < 0xf005a000) ||
+           (address >= 0xf005c080 && address < 0xf005c090) ||
+           (address >= 0xf005c0f0 && address < 0xf005c0f8) ||
+           (address >= 0xf005c200 && address < 0xf005c2fc) ||
+           (address >= 0xf005e800 && address < 0xf005ed20) ||
+           (address >= 0xf0252000 && address < 0xf0252400) ||
+           (address >= 0xf0254000 && address < 0xf0258000) ||
+           (address >= 0xf02a0000 && address < 0xf02ac000) ||
+           (address >= 0xf02b0000 && address < 0xf02b8000);
+}
+
+/* Port edges through READY in the absence of backpressure, excluding upstream waits. */
+uint32_t compact_graphics_edges(uint32_t address)
+{
+    if ((address >= 0xf0050000 && address < 0xf0050400) ||
+        (address >= 0xf0258000 && address < 0xf025c000) ||
+        (address >= 0xf0260000 && address < 0xf0265000)) {
+        return 3;
+    }
+    uint32_t offset = address - CONS32_VIDEO_BASE;
+    if (compact_retired(address) || (address >= 0xf0270000 && address < 0xf0280000) ||
+        register_mapped(offset) || offset == 8 || offset == 0x10 ||
+        offset == VIDEO_DISPLAY_COPPER_REG || offset == VIDEO_DISPLAY_COPPER_STATUS_REG ||
+        offset == VIDEO_GRAPHICS_RELEASE_REG) {
+        return 2;
+    }
+    return 0;
+}
+
 static uint32_t status(const uint8_t *state)
 {
     return gfx2_word(state, GFX2_FRAME_STATE) | gfx2_word(state, GFX2_COMMIT_STATE) << 4 |
            gfx2_word(state, GFX2_DEFERRED) << 8 | gfx2_word(state, GFX2_RASTER_FRONT) << 12 |
-           gfx2_word(state, GFX2_SCENE_FRONT) << 13;
+           (graphics_is_compact(state) ? 0x400u | gfx2_word(state, GFX2_LIST_ERROR) << 9
+                                       : gfx2_word(state, GFX2_SCENE_FRONT) << 13);
 }
 
 static uint64_t register_read(const uint8_t *state, uint32_t offset)
@@ -58,6 +90,9 @@ static uint64_t register_read(const uint8_t *state, uint32_t offset)
     }
     if (offset >= SIZES_BASE) {
         return CONS32_BUS_READY | reg_read(state, TRAM_INPUT_BYTES + (offset - SIZES_BASE) / 4);
+    }
+    if (graphics_is_compact(state) && (offset == 0x318 || offset == 0x328 || offset == 0x32c)) {
+        return CONS32_BUS_READY;
     }
     /* COMMIT_SEQ to UPLOAD_REFUSALS hold Graphics V2 words 6 to 15 in register order. */
     return CONS32_BUS_READY | gfx2_word(state, GFX2_COMMIT_SEQ + (offset - COUNTERS_BASE) / 4);
@@ -102,8 +137,12 @@ uint64_t gfx2_register_access(uint8_t *state, uint32_t offset, bool write, uint3
 }
 
 /* The V1 registers peripherals v14 keeps. Every other V1 offset below 300 is retired. */
-bool gfx2_v1_register_kept(uint32_t offset)
+bool gfx2_v1_register_kept(const uint8_t *state, uint32_t offset)
 {
+    if (graphics_is_compact(state)) {
+        return offset == 0x008 || offset == 0x010 || offset == VIDEO_DISPLAY_COPPER_REG ||
+               offset == VIDEO_DISPLAY_COPPER_STATUS_REG || offset == VIDEO_GRAPHICS_RELEASE_REG;
+    }
     return offset == 0x008 || offset == 0x010 || (offset >= 0x080 && offset <= 0x090) ||
            offset == VIDEO_DISPLAY_COPPER_REG || offset == VIDEO_DISPLAY_COPPER_STATUS_REG ||
            offset == VIDEO_GRAPHICS_RELEASE_REG || (offset >= 0x0f0 && offset <= 0x0f8) ||
@@ -120,6 +159,9 @@ uint64_t gfx2_graphics_release(uint8_t *state, uint32_t value)
     }
     video_extension_write(state, VIDEO_DISPLAY_COPPER_SELECT, 0);
     gfx2_word_write(state, GFX2_CONTROL, GFX2_CONTROL_STOP);
+    if (graphics_is_compact(state)) {
+        gfx2_word_write(state, GFX2_LIST_ERROR, 0);
+    }
     gfx2_commit_release(state);
     gfx2_upload_abort(state);
     return CONS32_BUS_READY;

@@ -4,11 +4,41 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "pitch.h"
+#include "raster.h"
 
 #include <cons32_gfx.h>
+#include <cons32_gfx2.h>
 
 bool soccer_pitch_flips_hud;
+bool soccer_pitch_raster;
+static uint32_t bitmap;
+
+static bool raster_blit(const SoccerBlit *item, bool keyed)
+{
+    Cons32GfxBlit blit = {bitmap, CONS32_GFX_RASTER, item->source_x, item->source_y,
+                          item->x, item->y, item->width, item->height, 0};
+    return (keyed ? gfx_blit_key(&blit) : gfx_blit(&blit)) == CONS32_DEVICE_OK;
+}
+
+static bool raster_setup(void)
+{
+    static uint8_t pixels[ATLAS_BYTES];
+    if (soccer_pitch_raster) {
+        return true;
+    }
+    for (uint32_t i = 0; i < 16; i++) {
+        if (gfx_palette_set(i, soccer_palette[i]) != CONS32_DEVICE_OK) {
+            return false;
+        }
+    }
+    unpack_pitch(pixels);
+    if (gfx_bitmap_alloc(SCENE_WIDTH, ATLAS_HEIGHT, &bitmap) != CONS32_DEVICE_OK ||
+        gfx_bitmap_upload(bitmap, pixels, sizeof(pixels), SCENE_WIDTH) != CONS32_DEVICE_OK) {
+        return false;
+    }
+    soccer_pitch_raster = true;
+    return true;
+}
 
 static bool load_pitch(void)
 {
@@ -42,6 +72,9 @@ bool soccer_pitch_setup(void)
         return false;
     }
     soccer_pitch_flips_hud = caps.driver == CONS32_GFX_DRIVER_V2;
+    if (soccer_pitch_flips_hud && (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP)) {
+        return raster_setup();
+    }
 #endif
     pitch.control = 23;
     return gfx_scene_size(SCENE_WIDTH, SCENE_HEIGHT, 0) == CONS32_DEVICE_OK &&
@@ -52,6 +85,9 @@ bool soccer_pitch_setup(void)
 
 bool soccer_pitch_show(void)
 {
+    if (soccer_pitch_raster) {
+        return raster_pitch();
+    }
     Cons32GfxComposition composition = {
         1, SCENE_X, SCENE_Y, {SCENE_X, SCENE_Y, SCENE_WIDTH, SCENE_HEIGHT}, SOCCER_VIEW_PITCH_KEY};
     return gfx_scene_compose(&composition) == CONS32_DEVICE_OK &&
@@ -61,6 +97,9 @@ bool soccer_pitch_show(void)
 
 static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t size)
 {
+    if (soccer_pitch_raster) {
+        return stage_raster_player(slot, x, y, tile, size);
+    }
     Cons32GfxSprite item = {0};
     item.x = x;
     item.y = y;
@@ -76,6 +115,9 @@ static bool sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t 
 bool soccer_pitch_draw(const SoccerMatch *match, bool hud)
 {
     uint32_t fence;
+    if (soccer_pitch_raster) {
+        return raster_match(match);
+    }
     if (!stage_players(match)) {
         return false;
     }

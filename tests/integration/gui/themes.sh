@@ -210,7 +210,7 @@ live_is "$before" 6 1 "$(friendly_bar '   MAIN')" true
 live_is "$as_work" 0 15 "$(printf '%-123sLogo' '  MAIN')" false
 live_is "$back" 6 1 "$(friendly_bar '   MAIN')" true
 
-if [ "${GRAPHICS_ARGS:-}" != "--graphics v2" ]; then
+if [ "${GRAPHICS_ARGS:-}" != "--graphics v2-full" ]; then
     # A scene pane through a switch: its composition key follows the body colour, so SCENEPANE's
     # backdrop, 00ff00, still shows in the pane body at (612, 132) after theme WORK.
     start scene

@@ -39,6 +39,9 @@ video_peek :: proc(machine: ^Machine, offset: u32) -> (value: u32, ok: bool) {
 }
 
 frame_size :: proc(machine: ^Machine) -> (width, height: int) {
+	if machine.config == COMPACT_CONFIG && read_register(machine, MODE_INDEX) != 0 {
+		return SCREEN_WIDTH, SCREEN_HEIGHT
+	}
 	raster, _ := video_peek(machine, RASTER_OFFSET)
 	if raster == 1 {
 		return cpu.HIRES_WIDTH, cpu.HIRES_HEIGHT
@@ -134,7 +137,7 @@ front_raster :: proc(machine: ^Machine, pixels: []byte) -> (width: int, ok: bool
 	if len(pixels) < count {
 		return width, false
 	}
-	if machine.config.graphics == cpu.GRAPHICS_V2 {
+	if machine.config.graphics != cpu.GRAPHICS_V1 {
 		words: [cpu.GFX_FRAME_WORDS]u32
 		if cpu.cons32_gfx_frame(&machine.devices[0], &words) == 0 {
 			return width, false

@@ -202,10 +202,10 @@ session_device() {
 
 GRAPHICS_ARGS='--graphics v1'
 session_device 1
-GRAPHICS_ARGS='--graphics v2'
+GRAPHICS_ARGS='--graphics v2-full'
 session_device 2
 unset GRAPHICS_ARGS
-GRAPHICS_ARGS='--graphics v2' sh "$(dirname "$0")/libgfx_pane.sh" "$mcp" "$kernel" "$disk_tool" \
+GRAPHICS_ARGS='--graphics v2-full' sh "$(dirname "$0")/libgfx_pane.sh" "$mcp" "$kernel" "$disk_tool" \
     "$system_img" "$pane"
 echo "libgfx identity: session_args passed"
 

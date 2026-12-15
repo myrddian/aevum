@@ -24,7 +24,7 @@ Glyph_Registers :: struct {
 // The glyph map sits at a different offset in each graphics layout (snapshot format v19), so the
 // offset follows the machine's selection. A cell outside the map reads as zero.
 read_glyph_cell :: proc(machine: ^Machine, x, y: int) -> u32 {
-	if x < 0 || x >= GLYPH_COLUMNS || y < 0 || y >= GLYPH_ROWS {
+	if machine.config == COMPACT_CONFIG || x < 0 || x >= GLYPH_COLUMNS || y < 0 || y >= GLYPH_ROWS {
 		return 0
 	}
 	base := cpu.V2_GLYPH_MAP_OFFSET if machine.config.graphics == cpu.GRAPHICS_V2 else cpu.GLYPH_MAP_OFFSET
@@ -34,6 +34,9 @@ read_glyph_cell :: proc(machine: ^Machine, x, y: int) -> u32 {
 }
 
 read_glyph_registers :: proc(machine: ^Machine) -> (working, display: Glyph_Registers) {
+	if machine.config == COMPACT_CONFIG {
+		return {}, {}
+	}
 	return glyph_register_words(machine, GLYPH_WORKING_WORD), glyph_register_words(machine, GLYPH_DISPLAY_WORD)
 }
 

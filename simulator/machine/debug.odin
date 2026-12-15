@@ -140,7 +140,7 @@ has_breakpoint :: proc(points: ^Breakpoints, address: u32) -> bool {
 // no access waits on a lock, so the cap alone bounds the step (Stage 6 ruling N9).
 step_microinstruction :: proc(machine: ^Machine) -> Run_Result {
 	remaining: u32
-	if machine.config.graphics != cpu.GRAPHICS_V2 {
+	if machine.config.graphics == cpu.GRAPHICS_V1 {
 		remaining, _ = video_peek(machine, 0x0cc)
 	}
 	return run(machine, MAX_CLOCKS_PER_MICROINSTRUCTION + remaining, true)

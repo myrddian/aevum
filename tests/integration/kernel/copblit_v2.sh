@@ -39,7 +39,7 @@ line_of() {
 # The golden raster indices of the last frame (frame 120): sky 01 at (0, 0), a spark 03 at
 # (23, 27), the stage line 02 at (0, 152), the shadow 04 at (320, 429), and the object box's
 # cleared sky 01 at its top left corner (187, 175).
-GRAPHICS_ARGS='--graphics v2 --tram-input-kib 512 --tram-map-kib 64'
+GRAPHICS_ARGS='--graphics v2-full --tram-input-kib 512 --tram-map-kib 64'
 start v2
 keys 'run /DEMO/COPBLIT2 test 120\n'
 clocks 150000000

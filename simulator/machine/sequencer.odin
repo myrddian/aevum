@@ -28,9 +28,14 @@ Sequencer_Channel :: struct {
 	request_address:                                        u32,
 }
 
+// Keep fixed-size storage for the observer. Only the selected banks are present.
+sequencer_channel_count :: proc(system: ^Machine) -> int {
+	return 2 if system.config.graphics == cpu.GRAPHICS_COMPACT else SEQUENCER_CHANNELS
+}
+
 inspect_sequencer :: proc(machine: ^Machine) -> ([SEQUENCER_CHANNELS]Sequencer_Channel, bool) {
 	channels: [SEQUENCER_CHANNELS]Sequencer_Channel
-	for &channel, idx in channels {
+	for &channel, idx in channels[:sequencer_channel_count(machine)] {
 		words: [20]u32
 		if cpu.cons32_machine_seq_channel(machine.cpu_state, &machine.devices[0], u32(idx), &words[0]) == 0 {
 			return {}, false

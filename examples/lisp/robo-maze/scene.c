@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "raster.h"
+#include "tiles.h"
 #include "factory-art.h"
 #include "view.h"
 #include <cons32.h>
@@ -25,6 +27,9 @@ bool rm_scene_open(void)
     memset(&motion, 0, sizeof(motion));
     if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
         return false;
+    }
+    if (rm_compact) {
+        return rm_atlas(pixels, rotor_frames, palette);
     }
     motion.pipeline = caps.driver == CONS32_GFX_DRIVER_V2;
     Cons32GfxBackground factory = {0}, off = {0};
@@ -56,6 +61,17 @@ bool rm_scene_board(const uint8_t *board)
 {
     relay_cell = -1;
     lift_cell = -1;
+    if (rm_compact) {
+        rm_tiles_set(board);
+        for (int i = 0; i < FLOOR_CELLS; i++) {
+            if (board[i] == RELAY) {
+                relay_cell = i;
+            } else if (board[i] == LIFT) {
+                lift_cell = i;
+            }
+        }
+        return relay_cell >= 0 && lift_cell >= 0;
+    }
     uint32_t aligned[40];
     uint16_t *row = (uint16_t *)aligned;
     for (int y = 0; y < 60; y++) {
@@ -81,6 +97,10 @@ bool rm_scene_board(const uint8_t *board)
 
 static bool sprite(int slot, int x, int y, int tile, int extent)
 {
+    if (rm_compact) {
+        rm_tiles_sprite(slot, x, y, tile);
+        return true;
+    }
     Cons32GfxSprite item = {0};
     item.x = x;
     item.y = y;
@@ -101,6 +121,9 @@ static bool machinery(uint32_t phase)
     static const uint32_t glow[] = {
         0x72e7c2, 0x65d6b3, 0x56bfa0, 0x48a78e, 0x40947f, 0x48a78e, 0x56bfa0, 0x65d6b3,
     };
+    if (rm_compact) {
+        return gfx_palette_set(80 + 7, glow[phase % 8]) == CONS32_DEVICE_OK;
+    }
     return gfx_scene_palette_set(16 + 7, glow[phase % 8]) == CONS32_DEVICE_OK &&
            gfx_tile_upload(16 * GEAR, rotor_frames + (phase % 16) * 512u, 512) == CONS32_DEVICE_OK;
 }
@@ -118,8 +141,8 @@ bool rm_scene_idle(void)
     return machinery(phase) &&
            sprite(0, (int)(parked_cell % FLOOR_W) * 32 + 16,
                   (int)(parked_cell / FLOOR_W) * 32 + 16 + bob[phase % 8], art, 4) &&
-           gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
-           gfx_scene_wait(fence) == CONS32_DEVICE_OK;
+           (rm_compact ? rm_tiles_present(phase) :
+            gfx_scene_submit(&fence) == CONS32_DEVICE_OK && gfx_scene_wait(fence) == CONS32_DEVICE_OK);
 }
 
 static void slide(uint32_t from, uint32_t to)
@@ -142,6 +165,9 @@ static bool advance(void)
     uint32_t i = motion.next++;
     if (!sprite(0, motion.x[i], motion.y[i], motion.art, 4)) {
         return false;
+    }
+    if (rm_compact) {
+        return rm_tiles_present(phase_shown);
     }
     if (motion.pipeline) {
         uint32_t event = motion.next < motion.count ? CONS32_GFX_FRAME_STARTED : CONS32_GFX_FRAME_PUBLISHED;

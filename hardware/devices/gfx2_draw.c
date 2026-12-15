@@ -8,6 +8,8 @@
 
 #include "video_internal.h"
 
+#include <stddef.h>
+
 /* DRAW and DRAWD (command-list ISA v1, §Dispatch; rulings D7 and D12): the rectangle a draw
  * covers, its clip to the band target and the current band, and its cost. Every check reads
  * list words, descriptor words, CP state and machine parameters only, never device memory
@@ -126,6 +128,31 @@ void gfx2_draw_sprite_load(Gfx2Cp *cp, uint32_t slot)
     }
 }
 
+/* pp_writeback.svh folds a final OUT fed by the immediately preceding
+ * arithmetic instruction. No preceding OUT, fetch or REMAP is eligible. */
+static bool forward_out(const Gfx2Cp *cp)
+{
+    if (cp->program.count < 2) {
+        return false;
+    }
+    uint32_t previous = 0;
+    for (uint32_t i = 0; i < cp->program.count; i++) {
+        Gfx2PpWord word = gfx2_program_word(cp->set, cp->program.first, i);
+        uint32_t op = GFX2_ALU_AOP(word.alu);
+        if (word.fetch || op == GFX2_AOP_REMAP) {
+            return false;
+        }
+        if (op == GFX2_AOP_OUT) {
+            uint32_t producer = GFX2_ALU_AOP(previous);
+            return i + 1 == cp->program.count && producer != GFX2_AOP_NOP &&
+                   (producer < GFX2_AOP_CMPEQ || producer > GFX2_AOP_KEY) &&
+                   GFX2_ALU_RA(word.alu) == GFX2_ALU_RD(previous);
+        }
+        previous = word.alu;
+    }
+    return false;
+}
+
 /* DRAW_BASE + R x (ROW_EDGES + t) + ceil(N x r x G x R / PP_CYCLES_PER_EDGE). A clipped
  * rectangle starts at x0 >= 0, so the group floors are plain divisions. R is at most a band's
  * 1,024 rows and G at most 256 for a 1,024-pixel target, so the 64-bit product cannot wrap and
@@ -138,7 +165,11 @@ uint32_t gfx2_draw_cost(const Gfx2Cp *cp, const Gfx2Rect *rect)
     uint64_t rows = (uint64_t)(rect->y1 - rect->y0);
     uint64_t groups = (uint64_t)((rect->x1 - 1) / GROUP_PIXELS - rect->x0 / GROUP_PIXELS + 1);
     uint64_t row_edges = DRAW_ROW_EDGES + (cp->rowtab.enabled ? 1u : 0u);
-    uint64_t cycles = (uint64_t)cp->program.count * cp->program.charge * groups * rows;
+    uint32_t count = cp->program.count;
+    if (cp->memory != NULL && graphics_is_compact(cp->memory) && forward_out(cp)) {
+        count--;
+    }
+    uint64_t cycles = (uint64_t)count * cp->program.charge * groups * rows;
     uint64_t edges = (cycles + PP_CYCLES_PER_EDGE - 1) / PP_CYCLES_PER_EDGE;
     return (uint32_t)(DRAW_BASE + rows * row_edges + edges);
 }

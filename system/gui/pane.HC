@@ -64,8 +64,8 @@ static Bool PaneShadow(class Pane *p, I32 columns, I32 rows)
 // (route.HC forwards them). Returns the console id or a negative error.
 static I32 PaneConsole(class Pane *p, class PaneKind *kind)
 {
-    I32 columns = PaneCells(p->w, GUI_CELL_W, 0, PANE_COLUMNS_MAX);
-    I32 rows = PaneCells(p->h, GUI_CELL_H, 1, PANE_ROWS_MAX);
+    I32 columns = PaneCells(p->w, GUI_CELL_W, 2 * p->inset, PANE_COLUMNS_MAX);
+    I32 rows = PaneCells(p->h, GUI_CELL_H, 1 + p->inset, PANE_ROWS_MAX);
     I32 id;
 
     p->kind = kind->kind;
@@ -100,6 +100,9 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
         p->used = true;
         return 0;
     }
+#ifdef GUI_V2
+    p->inset = CompactDisplay() && ON_DESK(&gui) && kind->kind == PANE_TEXT;
+#endif
     p->console = PaneConsole(p, kind);
     if (p->console < 0) {
         kind->error = p->console;
@@ -146,8 +149,8 @@ static U0 PaneConsoleResize(class Pane *p, I32 number)
 // clipped to the pane, and a scene pane's scene is placed again. The caller redraws it.
 static U0 PaneMove(class Pane *p, I32 number, I32 x, I32 y, I32 w, I32 h)
 {
-    I32 columns = PaneCells(w, GUI_CELL_W, 0, PANE_COLUMNS_MAX);
-    I32 rows = PaneCells(h, GUI_CELL_H, 1, PANE_ROWS_MAX);
+    I32 columns = PaneCells(w, GUI_CELL_W, 2 * p->inset, PANE_COLUMNS_MAX);
+    I32 rows = PaneCells(h, GUI_CELL_H, 1 + p->inset, PANE_ROWS_MAX);
 
     p->x = x;
     p->y = y;

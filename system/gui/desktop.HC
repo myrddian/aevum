@@ -46,9 +46,19 @@ static U0 DeskTitle(class Pane *p, class Theme *t)
         strcat(label, p->code < 0 ? "  done -" : "  done ");
         AppendDecimal(label, p->code < 0 ? -p->code : p->code);
     }
-    RowText(2, label, ink, paper, t->upper);
-    RowText(at, p->zoomed ? "   [_][=]" : "[#][_][+]", ink, paper, false);
-    RowText(cols - 3, "[X]", t->bar_text, t->bar, false);
+    if (Workstation(t)) {
+        label[at - 4] = 0;
+        __builtin_fillw(chrome_row, ScreenCell(32, 64, 0, 1), cols);
+        I32 left = 4 + (at - 4 - strlen(label)) / 2;
+        RowText(left, label, 64, 0, false);
+        for (I32 i = left; i < at; i++) {
+            chrome_row[i] |= COMPACT_TRANSPARENT;
+        }
+    } else {
+        RowText(2, label, ink, paper, t->upper);
+        RowText(at, p->zoomed ? "   [_][=]" : "[#][_][+]", ink, paper, false);
+        RowText(cols - 3, "[X]", t->bar_text, t->bar, false);
+    }
     if (saved) {
         __builtin_movew(saved, chrome_row, cols);
     }
@@ -69,8 +79,16 @@ static I32 TaskSlot(class GuiState *g, I32 button)
 static U0 DeskTasks(class GuiState *g)
 {
     class Theme *t = &g->theme;
-    RowClear(t->bar_text, t->bar);
-    RowText(1, "  MAIN   ", t->icon, t->icon_back, false);
+    Bool styled = Workstation(t);
+    if (styled) {
+        __builtin_fillw(chrome_row, COMPACT_EMPTY, GUI_COLUMNS);
+        ScreenFill(0, GUI_DOC_ROW * 16, GUI_WIDTH, 16, 68);
+        ArtButton(8, GUI_DOC_ROW * 16, 72, false);
+        ArtText(3, "MAIN", 64);
+    } else {
+        RowClear(t->bar_text, t->bar);
+        RowText(1, "  MAIN   ", t->icon, t->icon_back, false);
+    }
     for (I32 i = 0; i < stack_size; i++) {
         I32 slot = TaskSlot(g, i);
         if (slot >= 0) {
@@ -79,10 +97,16 @@ static U0 DeskTasks(class GuiState *g)
             U8 label[16];
             strncpy(label, DeskName(p), 14);
             label[14] = 0;
+            Bool hidden = p->hidden && !(captured && slot == held_window);
+            if (styled) {
+                ArtTask(x * 8, p->focused, hidden);
+                ArtText(x + 3, label, hidden ? 71 : 64);
+                continue;
+            }
             U32 bg = p->focused ? t->icon : t->icon_back;
             U32 fg = p->focused ? t->icon_back : t->icon;
             RowText(x, "                  ", fg, bg, false);
-            RowText(x, p->hidden ? " -" : " >", fg, bg, false);
+            RowText(x, hidden ? " -" : " >", fg, bg, false);
             RowText(x + 3, label, fg, bg, t->upper);
         }
     }
@@ -100,7 +124,7 @@ static U0 DeskLabels(class GuiState *g)
     }
     for (I32 i = 0; i < ObjectVisible(); i++) {
         class DeskObject *o = &objects[object_start + i];
-        if (IconFind(t, o->icon) < 0) {
+        if (!Workstation(t) && IconFind(t, o->icon) < 0) {
             U32 initial = ScreenCell(o->label[0], t->title_text, t->title, 0);
             ScreenCells(7, 4 + i * 5, &initial, 1);
         }

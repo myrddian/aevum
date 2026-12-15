@@ -58,6 +58,9 @@ static bool working_bank(uint32_t address)
  * format v19 word 18 until the access completes, even if the window ends meanwhile. */
 static uint32_t wait_edges(uint8_t *state, uint32_t address, uint32_t waited)
 {
+    if (graphics_is_compact(state)) {
+        return working_bank(address) || (address >= 0xf0258000 && address < 0xf025c000);
+    }
     if (!working_bank(address)) {
         return 1;
     }
@@ -96,6 +99,17 @@ uint64_t gfx2_window_access(uint8_t *state, uint32_t command, uint32_t address, 
     }
 
     bool write = command == CONS32_BUS_WRITE;
+    if (graphics_is_compact(state)) {
+        if (compact_retired(address)) {
+            return BUS_REFUSAL(DIRECTION);
+        }
+        if (!compact_graphics_edges(address)) {
+            return BUS_FAILURE;
+        }
+        if (!gfx2_legal_lanes(lanes) || (address >= UPLOAD_WINDOW_BASE && lanes != 15)) {
+            return BUS_REFUSAL(WIDTH);
+        }
+    }
     if (address >= UPLOAD_WINDOW_BASE && address - UPLOAD_WINDOW_BASE < UPLOAD_WINDOW_BYTES) {
         return gfx2_upload_push(state, write, data, lanes, waited);
     }

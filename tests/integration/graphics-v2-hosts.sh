@@ -45,7 +45,12 @@ done
 # monitor_v2_video_line
 line=$(sed -n 's/^Video: frames=4 started=1 published=1 frame_cost=\([0-9][0-9]*\) commit_refusals=0 upload_refusals=0$/\1/p' "$scratch/run")
 test -n "$line"
-test "$line" -gt 4161
+test "$line" = 0
+if "$monitor" --graphics v2 --native "$fixture" --save "$scratch/compact.c32s" > /dev/null 2> "$scratch/err"; then
+    exit 1
+fi
+grep -q 'v2-full' "$scratch/err"
+test ! -e "$scratch/compact.c32s"
 
 # monitor_v1_refuses_fixture
 if "$monitor" --graphics v1 --native "$fixture" --vblanks 4 > "$scratch/v1" 2>&1; then
@@ -55,7 +60,7 @@ grep -q '^Faulted at ' "$scratch/v1"
 grep -q 'TOS=F005C304' "$scratch/v1"
 
 # monitor_v2_snapshot
-"$monitor" --graphics v2 --native "$fixture" --vblanks 4 --save "$scratch/s.c32s" > /dev/null
+"$monitor" --graphics v2-full --native "$fixture" --vblanks 4 --save "$scratch/s.c32s" > /dev/null
 test "$(wc -c < "$scratch/s.c32s" | tr -d '[:space:]')" = 70051808
 test "$(od -An -tu4 -j 12 -N 20 "$scratch/s.c32s" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')" = \
     "2 65536 16384 32768 16777216"
@@ -66,7 +71,7 @@ if "$monitor" --graphics v1 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null 
 fi
 grep -qi 'v1' "$scratch/err"
 grep -qi 'v2' "$scratch/err"
-if "$monitor" --graphics v2 --vram-mib 32 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null \
+if "$monitor" --graphics v2-full --vram-mib 32 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null \
     2> "$scratch/err"; then
     exit 1
 fi
@@ -109,6 +114,7 @@ mcp_session "$fixture" > "$scratch/mcp"
 jq -e -s '
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
     ($r["3"].structuredContent | .device == 2 and .v2.frame_published == 1 and
+        .v2.inline_cp and (.v2.list_error | not) and .v2.frame_cost == 0 and .v2.scene_width == 0 and
         .v2.raster_page == 786432 and .v2.vram == 16777216 and .width == 1024) and
     ($r["4"].structuredContent.bus.contract == 9) and
     ($r["5"].structuredContent == $r["3"].structuredContent) and
@@ -141,7 +147,7 @@ mcp_refused() {
     grep -q -- "$2" "$scratch/err"
 }
 mcp_refused "--attach $scratch/sock --graphics v2" '--attach'
-mcp_refused "--graphics v3" '--graphics takes v1 or v2'
+mcp_refused "--graphics v3" '--graphics takes v1, v2 or v2-full'
 mcp_refused "--vram-mib 16" '--vram-mib needs --graphics v2'
 mcp_refused "--graphics v2 --vram-mib 17" '--vram-mib takes'
 mcp_refused "--graphics v2 --vram-mib" '--vram-mib needs a value'
@@ -185,7 +191,7 @@ cmp "$scratch/inspected" "$scratch/plain"
         printf '{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":%s}}\n' "$n" "$call"
         n=$((n + 1))
     done
-} | "$mcp" "$fixture" --graphics v2 > "$scratch/tl"
+} | "$mcp" "$fixture" --graphics v2-full > "$scratch/tl"
 jq -e -s '
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
     ($r["4"].structuredContent | .summary.cost == 4262 and .summary.events == 5 and
@@ -201,8 +207,8 @@ jq -e -s '
 ' "$scratch/tl" > /dev/null
 
 # monitor_v2_timeline: the CSV exports, and the run itself is unchanged by asking for them.
-"$monitor" --graphics v2 --native "$fixture" --vblanks 4 --save "$scratch/p.c32s" --frame "$scratch/p.ppm" > /dev/null
-"$monitor" --graphics v2 --native "$fixture" --vblanks 4 --save "$scratch/q.c32s" --frame "$scratch/q.ppm" \
+"$monitor" --graphics v2-full --native "$fixture" --vblanks 4 --save "$scratch/p.c32s" --frame "$scratch/p.ppm" > /dev/null
+"$monitor" --graphics v2-full --native "$fixture" --vblanks 4 --save "$scratch/q.c32s" --frame "$scratch/q.ppm" \
     --gfx-timeline "$scratch/t.csv" --gfx-timeline-event 1 --gfx-timeline-detail "$scratch/d.csv" > /dev/null
 cmp "$scratch/p.c32s" "$scratch/q.c32s"
 cmp "$scratch/p.ppm" "$scratch/q.ppm"

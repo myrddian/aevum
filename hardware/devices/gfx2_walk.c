@@ -111,7 +111,7 @@ uint32_t gfx2_walk_step(Gfx2Cp *cp, const uint8_t *state)
     if (code != GFX2_VALID) {
         return code;
     }
-    if (gfx2_cp_frame_cost(cp) > GFX2_FRAME_COST_MAX) {
+    if (!graphics_is_compact(state) && gfx2_cp_frame_cost(cp) > GFX2_FRAME_COST_MAX) {
         return GFX2_COST;
     }
     if (!cp->ended && cp->next >= GFX2_LIST_WORDS) {

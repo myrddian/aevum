@@ -5,6 +5,7 @@
  */
 
 #include "scoreboard.h"
+#include "raster.h"
 
 #include <cons32_gfx.h>
 #include <string.h>
@@ -107,7 +108,9 @@ bool scoreboard_draw(const Match *match, bool muted, bool *flip)
                       (match->ticks_left + 59) / 60, banner(match), muted};
     const Hud *front = &hud[draw_page ^ 1];
     *flip = false;
-    if (front->score[0] == next.score[0] && front->score[1] == next.score[1] &&
+    /* The compact arena redraws and flips the raster every frame. Keep
+     * each page's HUD in step even when the visible score hasn't changed. */
+    if (!arena_raster && front->score[0] == next.score[0] && front->score[1] == next.score[1] &&
         front->time == next.time && front->message == next.message && front->muted == next.muted) {
         return true;
     }

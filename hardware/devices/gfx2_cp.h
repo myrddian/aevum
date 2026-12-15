@@ -9,10 +9,10 @@
 
 #include "gfx2_internal.h"
 
-/* The command processor of command-list ISA v1. One walker, gfx2_walk, executes a list's control
- * flow over a Gfx2Cp. The COMMIT pre-pass runs it with no memory attached, so each handler only
- * checks and charges. A frame start runs the same walker with the device array attached, so each
- * handler also performs its effect. The pre-pass order is thus the execution order. */
+/* The command processor of command-list ISA v1. Reference V2 runs gfx2_walk
+ * without memory at COMMIT and with memory at launch. Build 51 checks metadata
+ * at COMMIT, then issues individual gfx2_walk_step commands with memory attached.
+ * Its cursor and architectural state persist across guest edges. */
 
 #define GFX2_SURFACE_BINDINGS 8
 #define GFX2_UNIFORMS 32

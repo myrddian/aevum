@@ -158,7 +158,8 @@ def test_maze(machine, choice):
 def main():
     mcp, kernel, image, *modes = sys.argv[1:]
     for mode in modes or ["robo", "1", "2", "3", "3-v2", "4"]:
-        options = ["--graphics", "v2" if mode == "3-v2" else "v1"]
+        # Star Seeker still requires the two-layer scene compositor.
+        options = ["--graphics", "v2-full" if mode == "3-v2" else "v1"]
         with Machine(mcp, kernel, image, *options) as machine:
             machine.await_prompt("/>")
             if mode == "3-v2":

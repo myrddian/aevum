@@ -57,6 +57,7 @@ int32_t soccer_view_primitive_count(void);
 bool soccer_view_primitive(int32_t index);
 
 extern bool soccer_pitch_flips_hud;
+extern bool soccer_pitch_raster;
 bool soccer_pitch_setup(void);
 bool soccer_pitch_show(void);
 bool soccer_pitch_draw(const SoccerMatch *match, bool hud);

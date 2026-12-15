@@ -134,7 +134,7 @@ expect '.result.structuredContent | .width == 640 and .height == 480 and .frame 
     (.scene_copper.working.enabled | not) and (.display_copper.effective.enabled | not) and
     (.raster_640.active | not) and (.blitter.busy | not)'
 tool sequencer_state
-expect '.result.structuredContent | .available == true and (.channels | map(.channel)) == [0, 1, 2, 3] and
+expect '.result.structuredContent | .available == true and (.channels | map(.channel)) == [0, 1] and
     all(.channels[]; length == 21 and (.owns_latch | type) == "boolean")'
 seq_state_before=$(jq -cS '.result.structuredContent' "$scratch/reply")
 tool sequencer_state '{}'
@@ -201,7 +201,7 @@ fi
 
 tool console_read
 expect '.result.isError == true and (.result.content[0].text | contains("desktop is unavailable"))'
-start_desktop --ram-mib 32 --symbols "$kernel_object"
+start_desktop --graphics v2-full --ram-mib 32 --symbols "$kernel_object"
 wait_console '.result.structuredContent.lines | any(. == "/>") and all(. != "/> ls -1")'
 tool task_list
 expect '.result.structuredContent.tasks | any(.name == "SHELL")'

@@ -36,7 +36,7 @@ snapshot_config :: proc(data: []byte) -> (Machine_Config, bool) {
 		word, _ = endian.get_u32(data[SNAPSHOT_CONFIG_START + 4 * index:][:4], .Little)
 	}
 	config := config_from_words(words)
-	return config, config_device_bytes(config) != 0
+	return config, config.graphics != cpu.GRAPHICS_COMPACT && config_device_bytes(config) != 0
 }
 
 // Writes G, I, M, O and V into a v19 header.

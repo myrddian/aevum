@@ -140,7 +140,7 @@ with tempfile.TemporaryDirectory() as directory:
         shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img", image)
         subprocess.run(["build/cons32-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
         with Machine("build/cons32-mcp", "build/kernel.c32n", image,
-                     "--graphics", graphics, "--disk-volatile") as machine:
+                     "--graphics", "v2-full" if graphics == "v2" else "v1", "--disk-volatile") as machine:
             run(machine)
             print(f"LIBGUI {graphics} shared pages, consoles, resize, input and cleanup passed")
 
