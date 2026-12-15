@@ -5,10 +5,10 @@
  */
 
 // Full-screen programs (GUI plan G2 Task 5, ADR 0028 section 3 and Amendment 1 section A1): the GUI
-// lends its screen (GraphicsLend), so a program that opens graphics on a text console, such as a
+// offers its screen, so a program that opens graphics on a text console, such as a
 // LIBGFX DEFAULT or BUFFERED_1024 program run from the command line, borrows it. The kernel tells
 // the GUI with event type 9 on console 1: subtype 1 lent, 2 held, 3 returned, the borrower's task
-// id in bits 15:8. While lent the GUI makes no graphics call. Ctrl+Alt+F12 holds
+// id in bits 15:8. While lent the GUI makes no graphics call. Outside compact, Ctrl+Alt+F12 holds
 // the borrower and gives the screen back (held), and the borrower's end gives it back too
 // (returned); either way the GUI reopens its graphics session, retrying each turn while that fails,
 // and redraws everything. After a hold
@@ -24,6 +24,10 @@
 #define FULL_RETURNED 3u
 #define FULL_UNSAVED 0x10000u // a returned borrower the hold ended, as its save did not fit
 
+#ifdef GUI_V2
+static U32 compact_epoch;
+#endif
+
 // Graphics in buffered 1024 x 768, lent to full-screen programs, with the glyph plane in 8 x 16.
 // At boot (boot set) each failure is logged and a failed lend is not fatal. Returns 0, or the
 // first failure status. V2 holds its original CORE context across loans.
@@ -38,9 +42,11 @@ static I32 ScreenOpen(Bool boot)
         return status;
     }
 #ifdef GUI_V2
-    // Compact owns the sole raster. A display loan is not supported.
+    // Compact can relinquish the raster, but has no hold or resume.
     if (CompactDisplay()) {
-        return ScreenPlane();
+        compact_epoch = GraphicsEpoch();
+        status = ScreenPlane();
+        return status ? status : GraphicsYieldOnAcquire(1);
     }
 #endif
     status = GraphicsLend(1);
@@ -88,6 +94,7 @@ static U0 ScreenReopen(class GuiState *g)
 #ifdef GUI_V2
     DeskCancel();
 #endif
+    ResetCapture(g);
     g->reopen = false;
     g->reopen_failed = false;
     g->lent = false;
@@ -241,6 +248,16 @@ static U0 FullscreenCheck(class GuiState *g)
 {
     U8 id[12];
 
+#ifdef GUI_V2
+    // A full input ring can lose even the first type-9 event.
+    if (CompactDisplay() && !g->lent && GraphicsEpoch() != compact_epoch) {
+        g->lent = true;
+        g->lent_task = 0;
+    }
+#endif
+    if (!g->held_count && !g->asking && !g->lent) {
+        return;
+    }
     FullPurge(g);
     if (g->asking > 0 && !FullHeld(g->asking)) {
         id[0] = 0;

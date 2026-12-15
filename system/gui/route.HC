@@ -159,6 +159,19 @@ static U0 RouteToPane(class GuiState *g, U32 event)
 
 #include "scroll_input.HC"
 
+// Releases during a full-screen claim went to the other console.
+static U0 ResetCapture(class GuiState *g)
+{
+    if (capture_port) {
+        EndStroke(g, (ROUTE_BUTTON << 24) | ROUTE_LEFT);
+    }
+    scroll_drag = NULL;
+    scroll_pressed = false;
+    shift_left = false;
+    shift_right = false;
+    scroll_keys = 0;
+}
+
 static U0 RouteKey(class GuiState *g, U32 event)
 {
     U32 key = event & 0xFFFFu;
@@ -267,8 +280,12 @@ static U0 RoutePress(class GuiState *g)
     g->drag_at = -1;
     hit = g->drag < 0 ? PaneAt(g, g->pointer_x, g->pointer_y) : -1;
     if (hit >= 0) {
-        FocusSet(g, hit);
-        CmdlineFocus(g, false);
+        if (hit != g->focus) {
+            FocusSet(g, hit);
+        }
+        if (g->cmdline_focus) {
+            CmdlineFocus(g, false);
+        }
     }
 }
 

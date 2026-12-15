@@ -193,6 +193,7 @@ test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/shadows.py
+	PYTHONPATH=tests/integration python3 -B tests/gui/compact_handoff.py
 
 bench-compact-gui: $(COMPACT_GUI_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_bench.py

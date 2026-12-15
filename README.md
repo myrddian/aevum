@@ -883,9 +883,11 @@ Consoles keep [128 lines of scrollback](spec/abi/kernel-v12.md). Use the
 scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home
 jumps to the oldest line. Shift+End or typing resumes live output.
 
-Run full-screen demos from `build/shell.img` on compact hardware,
-where the GUI cannot lend its display. Use `--graphics v2-full` for the
-historical glyph plane, wide title font and full-screen loans. Star Seeker
+Run `run afterglow` in the compact GUI shell and press **Q** to return
+to the same desktop. A [raster handoff](spec/abi/kernel-v14.md) gives
+full-screen programs exclusive graphics access until they return or exit.
+Use `--graphics v2-full` for the historical glyph plane, wide title font
+and hold/resume support. Star Seeker
 still needs the scene compositor on V1 or full V2. `make test-compact-games`
 exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
 Run `make test-gui-v2` for both profiles. The reference benchmarks use

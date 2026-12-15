@@ -10,6 +10,7 @@
 #define SHADOW_COLOURS 80
 
 static Bool shadows;
+static CoreProgram shade_program, sampler_program[2];
 static CoreBinding soft_shadow, deep_shadow, right_shadow, bottom_shadow;
 
 // Both dimensions are snapped to multiples of eight. Bit 2 of the
@@ -36,10 +37,10 @@ static I32 ShadowSampler(CoreBinding *binding, Bool right)
     if (!right) {
         code[13] = 0x0d380004u;   // AND R2,R3,4
     }
-    CoreProgram program;
     I32 status;
-    if ((status = core_program(display, CORE_PP_V1, code, 14, &program)) ||
-        (status = core_bind(display, program, binding))) {
+    if ((!sampler_program[right] &&
+         (status = core_program(display, CORE_PP_V1, code, 14, &sampler_program[right]))) ||
+        (status = core_bind(display, sampler_program[right], binding))) {
         return status;
     }
     return core_bind_surface(display, *binding, 0, done_source);
@@ -53,7 +54,6 @@ static I32 ShadowOpen()
     // DST R0 | REMAP R0,R0,T0 then OUT R0. Overlaps take the darker
     // shade only once, independent of the order of the visible strips.
     U32 code[4] = {0x40000000u, 0x48080000u, 0, 0x5c000000u};
-    CoreProgram program;
     U8 soft[256], deep[256];
     for (I32 i = 0; i < 256; i++) {
         soft[i] = i;
@@ -66,9 +66,9 @@ static I32 ShadowOpen()
         deep[96 + i] = 176 + i;
     }
     I32 status;
-    if ((status = core_program(display, CORE_PP_V1, code, 2, &program)) ||
-        (status = core_bind(display, program, &soft_shadow)) ||
-        (status = core_bind(display, program, &deep_shadow)) ||
+    if ((!shade_program && (status = core_program(display, CORE_PP_V1, code, 2, &shade_program))) ||
+        (status = core_bind(display, shade_program, &soft_shadow)) ||
+        (status = core_bind(display, shade_program, &deep_shadow)) ||
         (status = core_bind_remap(display, soft_shadow, 0, soft))) {
         return status;
     }

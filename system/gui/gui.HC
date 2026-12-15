@@ -42,6 +42,7 @@ static class GuiState gui;
 #include "icons.HC"
 #include "border.HC"
 #include "look.HC"
+static U0 ResetCapture(class GuiState *g);
 #include "fullscreen.HC"
 #include "layout.HC"
 #include "frame.HC"
@@ -305,9 +306,7 @@ static U0 SecondChecks(class GuiState *g)
         pane_ended = false;
         WhoCheck(g);
     }
-    if (g->held_count > 0 || g->asking > 0 || g->lent) {
-        FullscreenCheck(g);
-    }
+    FullscreenCheck(g);
 }
 
 // A compact frame counts only after its fence publishes. On glyph

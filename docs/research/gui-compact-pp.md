@@ -128,6 +128,36 @@ shadows, the indexed screen above the status row matched outside
 the new scrollbar at boot, after listing files, after pointer movement,
 after dropping the shell and after the 600-line workload.
 
+## Music transport and full-screen handoff · 16 December 2026
+
+The [compact GUI test](../../tests/gui/compact_handoff.py) opens Music
+from the desktop and clicks Play on the two-bar starter score. Each
+sample advances the mixer and reads the indexed raster at 60 Hz. The
+baseline kernel and GUI are from `15c77b89`. The revision includes the
+audio DSP update from `320f564d`. Times are guest time on the Mac
+emulator. They exclude host window presentation and audio buffering.
+
+| From Play | Previous GUI | With partial updates |
+| --- | ---: | ---: |
+| First non-silent audio | 1 refresh | 1 refresh |
+| First playhead | 28 refreshes (467 ms) | 4 refreshes (67 ms) |
+| LIVE button | 28 refreshes (467 ms) | 5 refreshes (83 ms) |
+| Visible steps in four seconds | 13 | 32 |
+
+The editor presents the old and new playhead columns together. The
+compositor packs the rows of one small patch into a contiguous upload,
+copies it to the retained image and repairs the affected area on both
+output pages. A normal 52-pixel move touches at most 23,072 bytes after
+word alignment. The previous full image took 290,848 bytes per update.
+On the last step Music prepares the next clean score. The first bar
+change still needs a full upload and showed a 19-refresh gap between
+steps, compared with about 7 or 8 refreshes within a bar.
+
+The same test starts eight full-screen programs with Pixel open behind
+the shell. It checks ownership events, live frame publication, exit
+status and restored artwork. See [the compact handoff](../adr/0062-compact-raster-handoff.md)
+and [Afterglow's audio stream](../../examples/graphics/afterglow/README.md).
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

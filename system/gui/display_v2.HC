@@ -12,6 +12,7 @@ static CoreView back, masks;
 static CoreResource pixels, icons;
 static Bool recording;
 static I32 failure;
+static Bool CompactDisplay();
 
 #include "staging.HC"
 #include "../include/software_font.h"
@@ -243,6 +244,12 @@ static U0 ScreenFinish(class GuiState *g)
     }
     ScreenSubmit();
     ScreenPublish(g);
+    // The packed upload reached scratch VRAM. A discarded draft may
+    // never have copied it into the retained client image.
+    if (failure && packed_client) {
+        packed_client->shared_dirty = true;
+    }
+    packed_client = NULL;
     ScreenRecover(g);
     part_count = 0;
 }

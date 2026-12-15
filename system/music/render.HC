@@ -84,9 +84,9 @@ static U0 Keyboard()
     }
 }
 
-static U0 Notes(I32 t)
+static U0 Notes(I32 t, I32 measure)
 {
-    U8 *row = &song.notes[t][bar * STEPS];
+    U8 *row = &song.notes[t][measure * STEPS];
     U8 colour = song.muted & (1 << t) ? 13 : colours[t];
     for (I32 i = 0; i < STEPS; i++) {
         if (row[i] < low || row[i] >= low + KEYS) {
@@ -108,7 +108,7 @@ static U0 Notes(I32 t)
     }
 }
 
-static U0 Footer()
+static U0 Footer(I32 measure)
 {
     for (I32 i = 0; i < BARS; i++) {
         U8 label[] = "BAR 1";
@@ -116,7 +116,7 @@ static U0 Footer()
         if (i >= song.bars) {
             Button(i, 532, "+", 13, 1);
         } else {
-            Button(i, 532, label, i == bar ? 0 : 7, i == bar ? colours[track] : 5);
+            Button(i, 532, label, i == measure ? 0 : 7, i == measure ? colours[track] : 5);
         }
     }
     Button(4, 532, "-BAR", 7, 5);
@@ -134,9 +134,11 @@ static U0 Footer()
 
 // Keep a clean roll so the moving cursor only draws a stripe and a step number.
 static U32 roll[WIDTH * HEIGHT / 4];
-static I32 drawn_bar = -1;
+static I32 drawn_bar = -1, prepared_bar = -1;
+static I32 drawn_step = -1;
+static Bool controls_dirty;
 
-static U0 DrawRoll()
+static U0 DrawRoll(I32 measure)
 {
     U8 *page = (U8 *)roll;
     PaintPage(page);
@@ -145,34 +147,105 @@ static U0 DrawRoll()
     Keyboard();
     for (I32 t = 0; t < TRACKS; t++) {
         if (t != track) {
-            Notes(t);
+            Notes(t, measure);
         }
     }
-    Notes(track);
+    Notes(track, measure);
     Border(GRID_X + cursor * COL, GRID_Y + (low + KEYS - 1 - pitch) * ROW, COL, ROW, 7);
-    Footer();
-    drawn_bar = bar;
+    Footer(measure);
+    prepared_bar = measure;
 }
 
-static U0 Draw(U8 *page)
+static U0 Head(U8 *page, I32 i)
 {
-    if (drawn_bar != bar) {
-        DrawRoll();
-    }
     PaintPage(page);
-    __builtin_movew((U32 *)page, roll, WIDTH * HEIGHT / 4);
-    if (playing && position / STEPS == bar) {
-        I32 i = position % STEPS;
+    if (i >= 0) {
         I32 x = GRID_X + i * COL;
         Box(x, 112, COL, 24, 11);
         Number(x + 4 + (i % 2) * 2, 116, i + 1, 2, 0, 11);
-        U8 *p = page + GRID_Y * WIDTH + GRID_X + position % STEPS * COL;
+        U8 *p = page + GRID_Y * WIDTH + x;
         for (I32 r = 0; r < ROW * KEYS; r++) {
             p[0] = 11;
             p[1] = 11;
             p += WIDTH;
         }
     }
+}
+
+// A patch keeps the writable page. Rebuild the entire submitted rectangle
+// from the clean score, including both the old and new playhead columns.
+static I32 HeadPatch(U8 *page, I32 first, I32 last, I32 step)
+{
+    I32 x = (GRID_X + first * COL) & ~3;
+    I32 end = (GRID_X + (last + 1) * COL + 3) & ~3;
+    for (I32 y = 112; y < GRID_Y + KEYS * ROW; y++) {
+        I32 at = (y * WIDTH + x) / 4;
+        __builtin_movew((U32 *)page + at, roll + at, (end - x) / 4);
+    }
+    Head(page, step);
+    return gui_present_rect(&window, x, 112, end - x, GRID_Y + KEYS * ROW - 112);
+}
+
+static I32 MoveHead(U8 *page, I32 step)
+{
+    if (step < 0) {
+        return HeadPatch(page, drawn_step, drawn_step, -1);
+    }
+    if (drawn_step >= 0 && step == drawn_step + 1) {
+        return HeadPatch(page, drawn_step, step, step);
+    }
+    // A one-bar loop wraps from the right edge to the left. Avoid
+    // uploading the intervening columns when clearing the old stripe.
+    if (drawn_step >= 0) {
+        I32 result = HeadPatch(page, drawn_step, drawn_step, -1);
+        if (result) {
+            return result;
+        }
+    }
+    return HeadPatch(page, step, step, step);
+}
+
+static I32 ShowTransport(U8 *page)
+{
+    PaintPage(page);
+    Button(0, 6, playing ? "LIVE" : "PLAY", 0, 11);
+    I32 result = gui_present_rect(&window, 4, 6, 56, 26);
+    if (result) {
+        return result;
+    }
+    Box(52, 570, 188, 16, 0);
+    Text(52, 570, notice, 7, 0);
+    return gui_present_rect(&window, 52, 570, 188, 16);
+}
+
+static I32 Draw(U8 *page)
+{
+    I32 step = playing && position / STEPS == bar ? (I32)(position % STEPS) : -1;
+    I32 result = 0;
+    if (drawn_bar != bar) {
+        if (prepared_bar != bar) {
+            DrawRoll(bar);
+        }
+        drawn_bar = bar;
+        __builtin_movew((U32 *)page, roll, WIDTH * HEIGHT / 4);
+        Head(page, step);
+        result = gui_present(&window);
+    } else {
+        if (step != drawn_step) {
+            result = MoveHead(page, step);
+        }
+        if (!result && controls_dirty) {
+            result = ShowTransport(page);
+        }
+    }
+    controls_dirty = false;
+    drawn_step = step;
+    // The front page retains the last step. Prepare the next clean roll
+    // while the mixer finishes this bar. An edit invalidates both caches.
+    if (!result && step == STEPS - 1 && song.bars > 1 && !dragging) {
+        DrawRoll((bar + 1) % song.bars);
+    }
+    return result;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

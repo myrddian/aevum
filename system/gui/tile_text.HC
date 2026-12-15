@@ -41,7 +41,7 @@ static I32 TileOpen(Bool boot)
         (status = core_upload(display, tiles, 0, (U8 *)atlas, sizeof(atlas), NULL)) ||
         (status = core_view(display, tiles, &a, &font_src)) ||
         (status = core_view(display, tilemap, &b, &map_src)) ||
-        (status = core_program(display, CORE_PP_V1, code, 3, &tile_prog)) ||
+        (!tile_prog && (status = core_program(display, CORE_PP_V1, code, 3, &tile_prog))) ||
         (status = core_bind(display, tile_prog, &print_text)) ||
         (status = core_bind_surface(display, print_text, 0, font_src)) ||
         (status = core_bind_surface(display, print_text, 1, map_src))) {

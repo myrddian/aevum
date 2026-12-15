@@ -131,7 +131,10 @@ processor. Rows that exceed the sixteen style banks use software
 expansion with a per-row transparent key. The cursor and previews are
 applied only to the output page. The workstation artwork uses palette entries
 64–95. FRIENDLY shows graphical buttons and icons, with the same title
-hit regions as full V2. The compact session does not enable display loans.
+hit regions as full V2. The compact session offers a
+[one-shot raster handoff](kernel-v14.md) for full-screen programs.
+Exit or explicit return causes a complete repopulation from RAM.
+There is no compact hold or resume.
 
 The compact floating desktop casts a two-tone shadow eight pixels to
 the right and below each window, clipped to the desktop and hidden by
