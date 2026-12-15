@@ -3,8 +3,7 @@
 
 // Twelve PCM voices, one host/scan port, one memory transaction at a time.
 module gus12 (
-	input logic [40:0] synth_sample,
-	output wire [2:0] oscillator,
+	input logic signed [21:0] synth_l, synth_r, synth_send,
 	input logic clk, reset, request, write,
 	input logic [11:0] offset,
 	input logic [31:0] data,
@@ -364,7 +363,7 @@ endfunction
 	wire feed = done && (state == SECOND || (state == POINT && !extra));
 	wire signed [15:0] mixed_l, mixed_r;
 	wire busy;
-	gus_mix mixer (.oscillator,.synth_sample,.clk, .reset, .start, .feed,
+	gus_mix mixer (.synth_l,.synth_r,.synth_send,.clk, .reset, .start, .feed,
 		.finish(state == FINISH && !busy), .point(state == SECOND ? saved_point : pcm),
 		.neighbour, .fraction, .volume, .pan, .filtered,
 		.master(frame_master), .cutoff(frame_cutoff), .resonance(frame_resonance), .mode(frame_mode),

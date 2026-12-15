@@ -18,7 +18,7 @@ compares these names, directions and widths with the elaborated design.
 |---|---|---:|---|
 | `cons32_alu` | input | 78 | `l[32]`, `m[32]`, `op[4]`, `position[5]`, `width_minus_one[5]` |
 | `cons32_alu` | output | 35 | `flags[3]`, `value[32]` |
-| `cons32_audio_endpoint` | input | 83 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `data[32]`, `offset[12]`, `request[1]`, `reset[1]`, `write[1]` |
+| `cons32_audio_endpoint` | input | 84 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `data[32]`, `dsp_clk[1]`, `offset[12]`, `request[1]`, `reset[1]`, `write[1]` |
 | `cons32_audio_endpoint` | output | 120 | `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `error[1]`, `irq[1]`, `left[16]`, `rdata[32]`, `ready[1]`, `refusal[3]`, `right[16]` |
 | `cons32_board_sync` | input | 5 | `clk_50[1]`, `cpu_clk[1]`, `disk_active[1]`, `reset_request[1]`, `user_active[1]` |
 | `cons32_board_sync` | output | 3 | `board_reset[1]`, `disk_led[1]`, `user_led[1]` |
@@ -42,8 +42,6 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_dual_cpu_port` | output | 113 | `address[32]`, `command[2]`, `cpu_error[1]`, `cpu_hold[1]`, `cpu_rdata[32]`, `cpu_ready[1]`, `event_irq[1]`, `lanes[4]`, `list_owner[1]`, `prefetch_hold[1]`, `refusal[3]`, `waited[2]`, `wdata[32]` |
 | `cons32_dual_soc` | input | 87 | `boot_hold[1]`, `bus_fault[1]`, `bus_refusal[3]`, `clk[1]`, `cold[1]`, `download[1]`, `file_address[27]`, `file_data[16]`, `irq[1]`, `rdata[32]`, `ready[1]`, `reset[1]`, `wr[1]` |
 | `cons32_dual_soc` | output | 78 | `address[32]`, `advance[1]`, `command[2]`, `event_irq[1]`, `lanes[4]`, `loaded[1]`, `phase[3]`, `waited[2]`, `wdata[32]` |
-| `cons32_envelope` | input | 38 | `ad[8]`, `clk[1]`, `frame[1]`, `gate[1]`, `gate_change[1]`, `next_ad[8]`, `next_sr[8]`, `rates_write[1]`, `reset[1]`, `sr[8]` |
-| `cons32_envelope` | output | 16 | `frame_level[8]`, `level[8]` |
 | `cons32_fetch` | input | 205 | `arriving[1]`, `bus_error[1]`, `bus_rdata[32]`, `clk[1]`, `discard_operand[1]`, `dispatch[1]`, `entry_missing[1]`, `external_addr[32]`, `external_length[32]`, `external_write[1]`, `fetching[1]`, `interrupt_pending[1]`, `new_npc[32]`, `reset[1]`, `set_npc[1]`, `sleep[1]`, `snoop[1]`, `snoop_addr[32]`, `snoop_length[32]` |
 | `cons32_fetch` | output | 290 | `admitted[1]`, `bad_slot[1]`, `dispatch_fault[4]`, `dispatch_index[10]`, `dispatch_pc[32]`, `fault_addr[32]`, `flush[1]`, `ir[8]`, `ir_address[32]`, `native_count[64]`, `native_length[3]`, `native_mode[1]`, `npc[32]`, `operand[32]`, `operand_valid[1]`, `queued[2]`, `request[1]`, `request_addr[32]`, `take_irq[1]` |
 | `cons32_input_fifo` | input | 36 | `clk[1]`, `event_word[32]`, `pop[1]`, `push[1]`, `reset[1]` |
@@ -76,6 +74,8 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_stack` | output | 367 | `bad_depth[1]`, `buffered[7]`, `deep_value[32]`, `ds_base[32]`, `ds_limit[32]`, `dsp[32]`, `nos[32]`, `rs_base[32]`, `rs_limit[32]`, `rsp[32]`, `stack_addr[32]`, `stack_data[32]`, `stack_ready[1]`, `stack_vector[3]`, `start_fill[1]`, `start_own[1]`, `start_spill[1]`, `tos[32]` |
 | `cons32_stack_ram` | input | 85 | `clk[1]`, `pending_data[32]`, `pending_slot[6]`, `read_addr[6]`, `snoop_pending[1]`, `write_addr[6]`, `write_data[32]`, `write_enable[1]` |
 | `cons32_stack_ram` | output | 32 | `read_data[32]` |
+| `cons32_synth` | input | 49 | `accept[1]`, `clk[1]`, `data[32]`, `offset[12]`, `reset[1]`, `tick[1]`, `writing[1]` |
+| `cons32_synth` | output | 101 | `left[22]`, `q[32]`, `refusal[3]`, `right[22]`, `send[22]` |
 | `cons32_system_io` | input | 199 | `ack[1]`, `address[32]`, `advance[1]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk[1]`, `clk_mem[1]`, `cmd[2]`, `data[32]`, `event_word[32]`, `image_bytes[64]`, `lanes[4]`, `mount[1]`, `push[1]`, `readonly_image[1]`, `reset[1]` |
 | `cons32_system_io` | output | 92 | `buffer_q[16]`, `error[1]`, `irq_events[4]`, `readback[32]`, `refusal[3]`, `sd_lba[32]`, `sd_rd[1]`, `sd_wr[1]`, `selected[1]`, `text_selected[1]` |
 | `cons32_text_rows` | input | 51 | `clk[1]`, `clk_mem[1]`, `data[32]`, `index[11]`, `lanes[4]`, `reset[1]`, `wr[1]` |
@@ -84,8 +84,6 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_timer` | output | 66 | `expiry[1]`, `pending[1]`, `period[32]`, `remaining[32]` |
 | `cons32_video_port` | input | 142 | `address[32]`, `clk[1]`, `command[2]`, `cpu_clk[1]`, `ddram_rev[66]`, `lanes[4]`, `machine_reset[1]`, `power_reset[1]`, `scaler_rev[2]`, `wdata[32]` |
 | `cons32_video_port` | output | 231 | `ddram_fwd[112]`, `fault[1]`, `initialized[1]`, `irq10[1]`, `irq6[1]`, `irq9[1]`, `rdata[32]`, `ready[1]`, `reason[3]`, `scaler_fwd[77]`, `selected[1]` |
-| `cons32_voice` | input | 42 | `clk[1]`, `data[32]`, `frame[1]`, `prev_rise[1]`, `prev_sign[1]`, `regno[4]`, `reset[1]`, `wr[1]` |
-| `cons32_voice` | output | 76 | `amplitude[16]`, `envelope[8]`, `filtered[1]`, `pan[8]`, `phase_sign[1]`, `readback[32]`, `rise[1]`, `valid[1]`, `volume[8]` |
 | `cons32_word_valid` | input | 64 | `word[64]` |
 | `cons32_word_valid` | output | 1 | `valid[1]` |
 | `cp_score` | input | 22 | `band[1]`, `blit_done[1]`, `blit_error[1]`, `blit_take[1]`, `clear[1]`, `clk[1]`, `dst[3]`, `group_done[1]`, `group_error[1]`, `group_take[1]`, `managed[1]`, `reset[1]`, `row_done[1]`, `row_error[1]`, `row_managed[1]`, `row_take[1]`, `source_used[1]`, `src[3]` |
@@ -96,12 +94,12 @@ compares these names, directions and widths with the elaborated design.
 | `cp_transfer` | output | 55 | `done[1]`, `dst[3]`, `error[4]`, `omit[1]`, `slot_d[5]`, `slot_s[5]`, `source_used[1]`, `src[3]`, `word_out[32]` |
 | `cp_walk` | input | 79 | `blit_done[1]`, `blit_error[1]`, `blit_ready[1]`, `cfg_ready[1]`, `clk[1]`, `front[1]`, `group_done[1]`, `group_error[1]`, `group_ready[1]`, `launch[1]`, `metadata[1]`, `q[32]`, `reset[1]`, `row_data[32]`, `row_done[1]`, `row_error[1]`, `row_ready[1]` |
 | `cp_walk` | output | 207 | `address[13]`, `blit_data[32]`, `blit_valid[1]`, `cfg_addr[9]`, `cfg_data[32]`, `cfg_valid[1]`, `done[1]`, `events[34]`, `failed[1]`, `group_mask[4]`, `group_valid[1]`, `group_word[14]`, `group_x[8]`, `group_y[12]`, `index[10]`, `last_pc[4]`, `reason[4]`, `row_addr[24]`, `row_managed[1]`, `row_valid[1]` |
-| `gus12` | input | 122 | `clk[1]`, `data[32]`, `done[1]`, `offset[12]`, `q[32]`, `request[1]`, `reset[1]`, `synth_sample[41]`, `write[1]` |
-| `gus12` | output | 121 | `error[1]`, `irq[1]`, `left[16]`, `oscillator[3]`, `rdata[32]`, `ready[1]`, `right[16]`, `store[1]`, `tick[1]`, `valid[1]`, `wdata[32]`, `word_addr[16]` |
-| `gus_device` | input | 124 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `data[32]`, `offset[12]`, `request[1]`, `reset[1]`, `synth_sample[41]`, `write[1]` |
-| `gus_device` | output | 121 | `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `error[1]`, `irq[1]`, `left[16]`, `oscillator[3]`, `rdata[32]`, `ready[1]`, `right[16]`, `tick[1]` |
-| `gus_mix` | input | 145 | `clk[1]`, `cutoff[11]`, `feed[1]`, `filtered[1]`, `finish[1]`, `fraction[16]`, `master[16]`, `mode[3]`, `neighbour[16]`, `pan[8]`, `point[16]`, `reset[1]`, `resonance[4]`, `start[1]`, `synth_sample[41]`, `volume[8]` |
-| `gus_mix` | output | 36 | `busy[1]`, `left[16]`, `oscillator[3]`, `right[16]` |
+| `gus12` | input | 147 | `clk[1]`, `data[32]`, `done[1]`, `offset[12]`, `q[32]`, `request[1]`, `reset[1]`, `synth_l[22]`, `synth_r[22]`, `synth_send[22]`, `write[1]` |
+| `gus12` | output | 118 | `error[1]`, `irq[1]`, `left[16]`, `rdata[32]`, `ready[1]`, `right[16]`, `store[1]`, `tick[1]`, `valid[1]`, `wdata[32]`, `word_addr[16]` |
+| `gus_device` | input | 149 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `data[32]`, `offset[12]`, `request[1]`, `reset[1]`, `synth_l[22]`, `synth_r[22]`, `synth_send[22]`, `write[1]` |
+| `gus_device` | output | 118 | `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `error[1]`, `irq[1]`, `left[16]`, `rdata[32]`, `ready[1]`, `right[16]`, `tick[1]` |
+| `gus_mix` | input | 170 | `clk[1]`, `cutoff[11]`, `feed[1]`, `filtered[1]`, `finish[1]`, `fraction[16]`, `master[16]`, `mode[3]`, `neighbour[16]`, `pan[8]`, `point[16]`, `reset[1]`, `resonance[4]`, `start[1]`, `synth_l[22]`, `synth_r[22]`, `synth_send[22]`, `volume[8]` |
+| `gus_mix` | output | 33 | `busy[1]`, `left[16]`, `right[16]` |
 | `gus_port` | input | 87 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `reset[1]`, `store[1]`, `valid[1]`, `wdata[32]`, `word_addr[16]` |
 | `gus_port` | output | 83 | `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `done[1]`, `q[32]` |
 | `linear_display` | input | 130 | `apply_fwd[1]`, `blank_fwd[1]`, `clk[1]`, `colour_rev[1]`, `compose_bus_fwd[2]`, `enabled_fwd[1]`, `host_fwd[19]`, `indexed_rev[10]`, `moves_rev[33]`, `reset[1]`, `scan_fwd[3]`, `view_fwd[25]`, `write_data_fwd[32]` |

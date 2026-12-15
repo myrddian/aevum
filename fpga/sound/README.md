@@ -5,6 +5,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # CONS-32 sound
 
+For compact V2, use the [GUS and programmable synth](synth/README.md#compact-board).
+It combines twelve PCM voices with the revision 2 DSP or its eight-voice
+factory instrument. The older implementation below remains a test reference.
+
+## Original sound device
+
 The guest programs eight sample channels and eight synthesizer voices at
 `0xF005B000`. Both groups share the stereo mixer and integer state-variable
 filter. Sample-end events feed bit 5 of the interrupt controller. Register

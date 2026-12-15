@@ -35,7 +35,7 @@ simulate() {
     variant=$1
     shift
     verilator --binary --timing --assert --top-module compact_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
-        --Mdir "$work/$variant" -I"$tests" -I"$work/gfx" -Wno-TIMESCALEMOD -Wno-WIDTH "$@" \
+        --Mdir "$work/$variant" -I"$tests" -I"$work/gfx" -Icore/sound -Wno-TIMESCALEMOD -Wno-WIDTH "$@" \
         v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv \
         core/memory/cons32_ram_bus.sv core/mister/cons32_machine.sv core/mister/cons32_download.sv \
         cons32_sdram.sv sdram_chip.sv "$tests/compact_test.sv"

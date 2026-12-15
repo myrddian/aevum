@@ -150,6 +150,17 @@ module cpu_graphics_test;
 		test_hold=0;
 		list_waited=1;
 	end
+	task automatic dsp_test;
+		repeat (12000) @(negedge cpu_clk);
+		assert(architectural_a2 == 'h44531000);
+		assert(machine.soc.cpu.a_regs[3] == 'h44535002);
+		assert(machine.soc.cpu.a_regs[4] == 1024);
+		assert(machine.soc.cpu.a_regs[6] == 'h4000c);
+		assert(machine.soc.cpu.a_regs[7] == 'h000c000c);
+		assert(machine.soc.cpu.a_regs[8] == 0);
+		assert(audio_left == 16320 && audio_right == 16320);
+		$display("PASS CPU -> DSP probe, 1024 consecutive IMAGE words, RUN and stereo output");
+	endtask
 	task automatic audio_test;
 		repeat(15000) @(negedge cpu_clk);
 		$display("MMIO sample=%h volume=%d states=%h %h first=%h last=%h IRQ=%h",
@@ -247,6 +258,7 @@ module cpu_graphics_test;
 		test_video_reset=$test$plusargs("isolation");
 		scaler_rev='0;
 		if ($test$plusargs("audio")) fd=$fopen("audio.uco","rb");
+		else if ($test$plusargs("dsp")) fd=$fopen("dsp.uco","rb");
 		else if ($test$plusargs("alias")) fd=$fopen("alias.uco","rb");
 		else if ($test$plusargs("hole")) fd=$fopen("hole.uco","rb");
 		else fd=$fopen("single.uco","rb");
@@ -266,6 +278,10 @@ module cpu_graphics_test;
 		wait(machine.gfx_up);
 		if ($test$plusargs("audio")) begin
 			audio_test();
+			$finish;
+		end
+		if ($test$plusargs("dsp")) begin
+			dsp_test();
 			$finish;
 		end
 		repeat(5000) @(negedge cpu_clk);

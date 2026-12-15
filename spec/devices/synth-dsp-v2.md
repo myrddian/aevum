@@ -4,7 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 # MiSTer programmable synthesis revision 2
 
-**Selected for the standalone prototype** under
+**Integrated in compact V2** under
 [ADR 0061](../../docs/adr/0061-audio-dsp-v2.md). [Build and test](../../fpga/sound/synth/README.md).
 
 This revision extends the [device](synth-dsp-v1.md), [ISA](../isa/synth-dsp-v1.md)
@@ -15,7 +15,7 @@ support, decode, memories and DSP arithmetic. Measure separately from the GUS an
 
 The compact emulator implements the device for [kernel v13](../abi/kernel-v13.md).
 [Assemble and play a patch](../../toolchain/dsp/README.md) with the supplied shell disk.
-The standalone FPGA prototype still needs integration into the board sound subsystem.
+The [board endpoint](../../fpga/sound/compact/cons32_audio_endpoint.sv) implements the same register window.
 
 ## Boundary and ownership
 
@@ -39,7 +39,7 @@ not completed presents no accept. The parent checks width, alignment and holes a
 49 input and 101 output bits. One standalone clock pin, 149 virtual signal bits,
 zero additional board pins. Reset wins over all operations. PCM registers stay in
 GUS. The parent ORs q into RAMP_STATUS on a read and keeps the original low bits.
-For signature detection accept covers completed audio words including PCM. No endpoint
+For signature detection the adapter also reports intervening completed PCM words. No endpoint
 sees the CPU owner or requests memory. The parent can latch a tick result for delayed mix.
 Sample the sums immediately before tick. They are unspecified between ticks.
 A missed deadline, stopped engine or canceled result gives zero. Reset suppresses publication.
@@ -133,3 +133,25 @@ reads and writes, parameter order, section isolation, stereo history, release an
 restart, and factory compatibility. Exercise 1,448-clock periods. Fit the whole
 standalone block on 5CSEBA6U23I7 at 64 MHz, reporting resource and timing results
 separately from functional tests and any board-level claims.
+
+## Compact board adapter
+
+The 16 MHz and 64 MHz outputs of the same PLL have coincident rising edges.
+A local toggle selects one of four DSP edges for tick and MMIO completion.
+The clock continues during bus and graphics stalls. No combinational path
+connects video state to audio reset or to the sample clock.
+
+A factory, DSP or RAMP_STATUS transfer normally occupies three CPU cycles.
+The first rising edge captures the request. The DSP registers its address,
+data and SHAPE check. The next CPU rising edge captures readback and refusal.
+If that edge coincides with a sample tick, the adapter repeats the capture
+one clock later to see the updated state. The final common rising edge accepts
+the word once and returns READY. A tick on that final edge sees pre-write
+state. The bus holds its request and payload through completion.
+The shared ramp port retains its twelve W1C flags and returns the signature
+only in the high bits.
+
+Other PCM words use the original GUS timing. Only completed PCM words break
+a pending discovery sequence. The adapter reports that event in the following
+slot, ahead of any subsequent staged access. A waiting RAM operation does
+not issue a synth transaction. The DSP cannot move the sample cursor.

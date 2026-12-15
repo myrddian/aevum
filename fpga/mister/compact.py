@@ -14,7 +14,7 @@ shared = {
     "memory": "ram_bus",
     "io": ("disk gamepads input_fifo io_ram keyboard mouse native_loader sector_buffer "
            "single_dma stream_fifo text_rows timer"),
-    "sound": "envelope voice",
+    "sound": "",
     "mister": "download",
 }
 
@@ -32,6 +32,8 @@ def stage(build):
             shutil.copyfile(fpga / group / ("cons32_" + name + ".sv"), target / ("cons32_" + name + ".sv"))
         for unit in (fpga / group / "compact").glob("*.sv"):
             shutil.copyfile(unit, target / unit.name)
+    for unit in (fpga / "sound/synth").glob("*.sv*"):
+        shutil.copyfile(unit, build / "core/sound" / unit.name)
     shutil.copytree(fpga / "graphic/compact", build / "gfx")
     shutil.copyfile(fpga / "mister/cons32.sdc", build / "core/mister/cons32.sdc")
     shutil.copyfile(fpga / "mister/files.qip", build / "files.qip")

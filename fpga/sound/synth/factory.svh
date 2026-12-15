@@ -11,27 +11,36 @@
 	logic [63:0] touched;
 	(* ramstyle="MLAB, no_rw_check" *) logic [29:0] events [0:63];
 	logic [5:0] head, tail;
+	// Prefetch the next event so an envelope edit starts from a register.
+	// The queued event is consumed before a subsequent aligned tick.
+	logic buffered;
+	logic [29:0] update;
 	wire queued = head!=tail;
-	wire [29:0] event_q = events[head];
-	wire [29:0] update = queued ? event_q : {reg_key,bus_data[23:0]};
 	wire [2:0] addr = step==IDLE ? update[29:27] : index;
 	wire [2:0] field = update[26:24];
-	wire replay = step==IDLE && init_index>=8 && !tick && (queued || factory_wr);
+	wire replay = step==IDLE && init_index>=8 && !tick && buffered;
 	wire frame = step==ADV;
-	assign factory_busy = step!=IDLE || queued;
+	assign factory_busy = step!=IDLE || queued || buffered;
 	always_ff @(posedge clk) begin
 		if (factory_wr) mirror[reg_key] <= bus_data[23:0];
 		if (factory_clear) begin
 			touched <= 0;
 			head <= 0;
+			buffered <= 0;
 			tail <= 0;
 		end else begin
-			if (factory_wr) touched[reg_key] <= 1;
-			if (factory_wr && (!replay || queued)) begin
+			if (factory_wr) begin
+				touched[reg_key] <= 1;
 				events[tail] <= {reg_key,bus_data[23:0]};
 				tail <= tail+1'b1;
 			end
-			if (replay && queued) head <= head+1'b1;
+			if (!buffered || replay) begin
+				buffered <= queued;
+				if (queued) begin
+					update <= events[head];
+					head <= head+1'b1;
+				end
+			end
 		end
 	end
 

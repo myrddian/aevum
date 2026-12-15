@@ -97,7 +97,7 @@ def machine(module):
     board.port("video", dict(clk="gfx_clk", cpu_clk=cpu, power_reset="cold", machine_reset=reset,
                              address="@request", command="@request", lanes="@request", wdata="@request",
                              ddram_rev="ddram_rev", scaler_rev="scaler_rev"))
-    board.port("audio", dict(**shared, clk_mem="clk_mem", request=access, write="soc.command",
+    board.port("audio", dict(**shared, dsp_clk="gfx_clk", clk_mem="clk_mem", request=access, write="soc.command",
                              offset="soc.address", data="soc.wdata", aux_accept="ram.aux_accept",
                              aux_reply="ram.aux_reply", aux_q="ram.aux_q"))
     board.port("interrupts", dict(**shared, request=access, write="soc.command", regno="soc.address",

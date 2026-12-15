@@ -14,7 +14,7 @@ python3 -B "$root/fpga/mister/compact.py" "$work"
 cd "$work"
 mv gfx/v2_review_pkg.sv .
 verilator --xml-only --xml-output machine.xml --top-module cons32_machine -Wno-fatal -Wno-WIDTH \
-    -Igfx v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv core/memory/*.sv \
+    -Icore/sound -Igfx v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv core/memory/*.sv \
     core/mister/cons32_machine.sv core/mister/cons32_download.sv
 verilator --xml-only --xml-output sync.xml --top-module cons32_board_sync core/mister/cons32_board_sync.sv
 python3 -B "$tests/ports.py" machine.xml sync.xml >ports.md
@@ -60,6 +60,8 @@ verilator --binary --timing --assert --top-module engine_fault_test -j 3 -Wno-fa
 "$work/fault/Vengine_fault_test"
 python3 -B "$tests/audio_program.py" >audio.uasm
 "$images/cons32-microasm" audio.uasm >audio.uco
+python3 -B "$tests/audio_program.py" --dsp >dsp.uasm
+"$images/cons32-microasm" dsp.uasm >dsp.uco
 python3 -B "$tests/audio_program.py" --alias >alias.uasm
 "$images/cons32-microasm" alias.uasm >alias.uco
 python3 -B "$tests/audio_program.py" --hole >hole.uasm
@@ -82,11 +84,12 @@ sed -e 's/input logic gfx_clk,/input logic gfx_clk, test_video_reset,/' \
     -e 's/\.machine_reset(reset)/.machine_reset(reset || test_video_reset)/' \
     core/mister/cons32_machine.sv >cons32_machine.sv
 verilator --binary --timing --assert --top-module cpu_graphics_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
-    --Mdir "$work/sim" -I"$work/gfx" -Wno-TIMESCALEMOD -Wno-WIDTH \
+    --Mdir "$work/sim" -I"$work/gfx" -Icore/sound -Wno-TIMESCALEMOD -Wno-WIDTH \
     v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv core/memory/*.sv \
     cons32_machine.sv core/mister/cons32_download.sv "$tests/../sdram_chip.sv" "$tests/cpu_graphics_test.sv"
 "$work/sim/Vcpu_graphics_test" +alias
 "$work/sim/Vcpu_graphics_test" +hole
 "$work/sim/Vcpu_graphics_test" +audio
+"$work/sim/Vcpu_graphics_test" +dsp
 "$work/sim/Vcpu_graphics_test" +isolation
 "$work/sim/Vcpu_graphics_test"

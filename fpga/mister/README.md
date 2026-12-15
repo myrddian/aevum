@@ -16,8 +16,12 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 ## Compact V2
 
 The [compact PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the
-16 MHz CPU, 128 MHz memory, 64 MHz graphics and 25.6 MHz video clocks.
+16 MHz CPU, 128 MHz memory, 64 MHz graphics and synthesis, and 25.6 MHz video clocks.
 The CPU clock is an input to both the machine and the memory controller.
+The [programmable audio endpoint](../sound/synth/README.md#compact-board)
+shares the 64 MHz PLL output. Its reset, local registers and sample deadlines
+are independent of the graphics engine. See [build 61b](compact-audio.md) for
+the placement, timing and verification record.
 
 The [47a PP schedule and board fit](../../docs/research/compact-v2-pp-issue.md)
 overlap instruction reads with launch and retirement. The compact build

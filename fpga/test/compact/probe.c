@@ -11,6 +11,25 @@
 #define CHECK(expr) do { if (!(expr)) return __LINE__; } while (0)
 #define UNAVAILABLE CONS32_DEVICE_FAULT_UNAVAILABLE
 
+/* Test the installed kernel's probe and LIBSND against the real bus. */
+static int check_dsp(void)
+{
+    static uint32_t file[SND_DSP_V1_BYTES / 4];
+    SndDspInfo info;
+    SndDspEdit edit = {1, 4096};
+
+    CHECK(SoundDspVersion() == 0x44535002u);
+    CHECK(FileRead("/SYS/SOUND/TONE.DSP", (uint8_t *)file, sizeof(file)) == sizeof(file));
+    CHECK(snd_dsp_load(file, sizeof(file)) == CONS32_DEVICE_OK);
+    CHECK(snd_dsp_info(&info) == CONS32_DEVICE_OK && info.patch_id == 0x544f4e01u);
+    CHECK(snd_dsp_play(info.patch_id, info.generation) == CONS32_DEVICE_OK);
+    CHECK(snd_dsp_apply(&edit, 1) == CONS32_DEVICE_OK);
+    CHECK(snd_dsp_info(&info) == CONS32_DEVICE_OK && !info.fault && (info.cost & 2047u) == 36);
+    CHECK(snd_dsp_stop() == CONS32_DEVICE_OK);
+    CHECK(snd_dsp_drop() == CONS32_DEVICE_OK);
+    return 0;
+}
+
 /* Rate zero lets the test inspect both pointer sets before the next boundary. */
 static int check_sound(void)
 {
@@ -33,6 +52,10 @@ static int check_sound(void)
     CHECK(*CONS32_COMPACT_NEXT_CURRENT(0) == 1 && *CONS32_COMPACT_NEXT_END(0) == 10);
     CHECK(*CONS32_COMPACT_SWAP(0) == CONS32_COMPACT_SWAP_LOOP);
     CHECK(snd_music_release() == CONS32_DEVICE_OK);
+    int dsp = check_dsp();
+    if (dsp) {
+        return dsp;
+    }
     CHECK(snd_shutdown() == CONS32_DEVICE_OK);
     return 0;
 }
