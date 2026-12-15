@@ -17,6 +17,8 @@ static U32 sky_colours[] = {
 static U32 sky_lines[4][256];
 static I32 far_ridge[256], near_ridge[256];
 static CoreResource sky;
+static CoreBinding read_sky;
+static CoreView sky_input;
 static CoreView landscape;
 static U32 sky_seed;
 
@@ -103,13 +105,28 @@ static U0 SkyPrepare()
     if (!failure) {
         failure = core_view(display, sky, &s, &landscape);
     }
+    if (!failure && CompactDisplay()) {
+        failure = SourcePP(sky, SKY_ROWS, &sky_input, &read_sky);
+    }
+}
+
+// Leave room in the draft for the overlay and both text bands even if
+// many overlapping windows have fragmented the exposed wallpaper.
+static U0 SkyCopy(CoreRect src)
+{
+    if (CompactDisplay() && src.w * src.h >= 16384 && part_count < 4) {
+        CoreRect dst = {src.x, src.y + GUI_CELL_H, src.w, src.h};
+        CopyRegion(back, dst, read_sky, src.x, src.y);
+    } else {
+        failure = draw_copy(&draft, back, src.x, src.y + GUI_CELL_H, landscape, src, 0);
+    }
 }
 
 static U0 DeskBackground(class Theme *t)
 {
     CoreRect src = {0, 0, GUI_WIDTH, SKY_ROWS};
     if (!strcmp(t->name, "FRIENDLY") && ScreenDraft()) {
-        failure = draw_copy(&draft, back, 0, GUI_CELL_H, landscape, src, 0);
+        SkyCopy(src);
     } else {
         ScreenFill(0, GUI_CELL_H, GUI_WIDTH, SKY_ROWS, t->desktop);
     }

@@ -46,6 +46,7 @@ static U0 FrameSwitch(class GuiState *g, U8 *name)
     DeskCancel();
     g->dirty |= GUI_DIRTY_DOC;
 #endif
+    scroll_drag = NULL;
     g->frame = i;
     g->drag = -1;
     g->dirty |= GUI_DIRTY_BAR | GUI_DIRTY_DESKTOP;

@@ -245,6 +245,19 @@ mouse_event :: proc(system: ^machine.Machine, debugger: ^Debugger, event: ^sdl.E
 			x, y = compact_mouse(x, y)
 		}
 		debugger.guest_motion = 0x02000000 | y << 10 | x // queued by flush_coalesced
+	case .MOUSEWHEEL:
+		// Keep SDL buttons 4 and 5 available for side buttons. Each
+		// wheel detent is a momentary button pair on the existing FIFO.
+		flipped := event.wheel.direction == u32(sdl.MouseWheelDirection.FLIPPED)
+		delta := clamp(event.wheel.y, -4, 4)
+		button := u32(6 if (delta > 0) != flipped else 7)
+		for _ in 0 ..< abs(delta) {
+			if machine.input_free(system) < 2 {
+				break
+			}
+			machine.push_input(system, 0x03010000 | button)
+			machine.push_input(system, 0x03000000 | button)
+		}
 	case .MOUSEBUTTONDOWN, .MOUSEBUTTONUP:
 		pressed := u32(event.type == .MOUSEBUTTONDOWN)
 		machine.push_input(system, 0x03000000 | pressed << 16 | u32(event.button.button))

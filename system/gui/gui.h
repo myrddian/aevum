@@ -132,6 +132,9 @@ class Pane {
     Bool title_dirty;
     I32 columns;   // the console's size in cells
     I32 rows;
+    const ConHistory *history;
+    U32 scroll_serial;
+    I32 scroll, thumb, thumb_size;
     U32 changed;   // ConChanged when cells was last read
     I32 top;       // the shadow's row that holds the pane's first row (text_pane.HC)
     U32 inks;      // pane_inks when words were made, 0 while the shadow holds nothing

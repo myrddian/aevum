@@ -78,6 +78,25 @@ hit testing. SDL performs the inverse mapping when generating board input.
 Compact terminals reserve two side columns and a bottom row for borders.
 A new 560 × 352 frame keeps its 68 × 20 text area. A maximised one
 provides 126 × 42 cells. Pixel clients retain their full drawable area.
+The compact pointer shows the available title action beside its tip.
+Move and resize keep their own badge throughout capture. All variants
+share the same hotspot and 16 × 19 pixel footprint. FRIENDLY marks the
+active task in mint and minimised tasks in amber.
+
+Text panes opt into [kernel scrollback](kernel-v12.md). Compact floating
+terminals use the right border for a vertical scrollbar. Other terminals
+with enough space display a horizontal slider in the title after scrolling.
+Arrows step one row, the track steps a page with one row of overlap and
+dragging the thumb selects a position. Wheel buttons 6 and 7 scroll three
+lines over a console. The focused console consumes Shift with PageUp,
+PageDown, Home or End for paging and jumping to either limit. Character
+input returns to live output. The viewport hides the cursor in history
+and follows the oldest retained line when its anchor expires.
+
+The who line reports GUI updates per elapsed guest second. Compact counts
+successful publications containing activity beyond the who line. On
+glyph-plane displays a glyph update can count without a raster publication.
+Idle turns and counter-only redraws are excluded.
 
 Compact moves show the complete window by default. The GUI raises it first,
 copies the last composed rectangle to the idle tiled workspace in VRAM,
@@ -93,7 +112,9 @@ while an outline moves and retains pending damage while the window is
 minimised or completely covered. Tasks and IPC continue. Exposing or
 moving a window reuses its texture and applies any pending changes.
 
-Each raster page accumulates damage independently. Moving adds the
+Full V2 accumulates raster damage independently on each page. Compact V2
+repairs one retained background and tracks the pending composite regions
+for each output page. Moving adds the
 destination and the exposed pieces of the old rectangle. The compositor
 clips repairs against the current stack from front to back. It retains a
 copy of the launcher strip in VRAM. Opaque terminal interiors need no
@@ -103,12 +124,23 @@ A theme or workspace change, display restoration or an overflow of the
 24 rectangles per damage list triggers a full repaint. Friendly uses
 palette entries 32–63 for its wallpaper. Workstation uses its solid background.
 
-Compact V2 has no glyph plane. The GUI rasterizes 8 × 16 cells from the
-software font, retaining the painted background, rendered text and completed
-image in three 768 KiB indexed surfaces. The cursor and previews are applied
-only to the output page. The workstation artwork uses palette entries
+Compact V2 has no glyph plane. The GUI keeps the painted background,
+completed image and fallback text in three 768 KiB indexed surfaces.
+A managed 4 bpp atlas and tile map supply 8 × 16 cells to the pixel
+processor. Rows that exceed the sixteen style banks use software
+expansion with a per-row transparent key. The cursor and previews are
+applied only to the output page. The workstation artwork uses palette entries
 64–95. FRIENDLY shows graphical buttons and icons, with the same title
 hit regions as full V2. The compact session does not enable display loans.
+
+The compact floating desktop casts a two-tone shadow eight pixels to
+the right and below each window, clipped to the desktop and hidden by
+higher windows. The shadow occupies no client cells or hit area. Its
+output colours use session palette indices 96–175 for light shading and
+176–255 for deeper shading, each ordered by the source indices 0–15
+then 32–95. An overlap takes the darker shade once. The GUI reads the
+first `SHADOWS=` line in `/SYS/BOOT.CFG`. Setting `SHADOWS=OFF` disables
+shadows and the extra palette setup. Tiled panes do not cast shadows.
 
 On full V2 the glyph plane is single-buffered. A lower terminal repaints from its
 console shadow with the rectangles of higher windows subtracted from

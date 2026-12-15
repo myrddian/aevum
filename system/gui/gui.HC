@@ -12,6 +12,7 @@
 // one log line per event, which MCP console_cells 1 reads, and takes the keyboard and the pointer.
 // The main loop waits for a frame, routes console 1's events, draws what changed and presents.
 #include "gui.h"
+static Bool glyph_activity;
 #ifdef GUI_V2
 #include "display_v2.HC"
 #else
@@ -65,6 +66,7 @@ static class GuiState gui;
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "wallpaper.HC"
+#include "shadows.HC"
 #include "repair.HC"
 #include "compose.HC"
 #endif
@@ -134,7 +136,7 @@ static U0 EventsDrain(class GuiState *g)
             pointer_seen = true;
             compact_present = true;
         }
-        if (swallow && event >> 24 == ROUTE_MOTION) {
+        if ((swallow || scroll_drag) && event >> 24 == ROUTE_MOTION) {
             last = event;
             continue;
         }
@@ -158,13 +160,14 @@ static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
     U32 now = TimeMs();
     U32 free_kib;
 
-    ++*frames;
     if (now - *since < GUI_SECOND_MS) {
         return false;
     }
     free_kib = DiskFree() * 512 / 1024;
-    if (*frames != g->fps || free_kib != g->free_kib) {
-        g->fps = *frames;
+    U32 elapsed = now - *since;
+    U32 rate = (*frames * GUI_SECOND_MS + elapsed / 2) / elapsed;
+    if (rate != g->fps || free_kib != g->free_kib) {
+        g->fps = rate;
         g->free_kib = free_kib;
         g->dirty |= GUI_DIRTY_WHO;
     }
@@ -194,7 +197,6 @@ static U0 GuiStart(class GuiState *g)
     g->area_columns = GUI_COLUMNS;
     g->area_rows = GUI_PANE_ROWS;
     BenchArea(g);
-    g->fps = 60;
     g->free_kib = DiskFree() * 512 / 1024;
     g->dirty = GUI_DIRTY_ALL;
     g->raster_pages = GUI_RASTER_PAGES;
@@ -202,6 +204,7 @@ static U0 GuiStart(class GuiState *g)
     FrameSwitch(g, "MAIN");
 #ifdef GUI_V2
     U8 mode[5];
+    shadows = CompactDisplay() && !(ConfigValue(gui_config, "SHADOWS=", mode, 4) && !strcmp(mode, "OFF"));
     live_move = ConfigValue(gui_config, "DRAG=", mode, 4) && !strcmp(mode, "LIVE");
     live_size = ConfigValue(gui_config, "RESIZE=", mode, 4) && !strcmp(mode, "LIVE");
     if (!g->bench && ConfigValue(gui_config, "DESKTOP=", mode, 3) && !strcmp(mode, "ON")) {
@@ -307,6 +310,23 @@ static U0 SecondChecks(class GuiState *g)
     }
 }
 
+// A compact frame counts only after its fence publishes. On glyph
+// hardware a map write is visible without a raster flip.
+static Bool DrawActive(class GuiState *g)
+{
+    glyph_activity = false;
+    Bool drew = Draw(g);
+    if (g->bench) {
+        BenchEnd(drew);
+    }
+#ifdef GUI_V2
+    if (CompactDisplay()) {
+        return g->presented && compact_activity;
+    }
+#endif
+    return g->presented || glyph_activity;
+}
+
 // The main loop. Each turn waits for a frame, unless the last draw presented, which waited for
 // one. While a full-screen program has the screen the GUI makes no graphics call: it waits with
 // the kernel's WaitFrame and only routes events, which bring the screen back (fullscreen.HC).
@@ -315,7 +335,6 @@ I32 main()
     U32 since;
     U32 frames = 0;
     Bool second;
-    Bool drew;
 
 #ifdef GUI_V2
     // The desktop sizes its initial console before opening the display.
@@ -357,9 +376,8 @@ I32 main()
             gui.presented = false;
             continue;
         }
-        drew = Draw(&gui);
-        if (gui.bench) {
-            BenchEnd(drew);
+        if (DrawActive(&gui)) {
+            frames++;
         }
         if (second && gui.bench) {
             BenchSecond(&gui);

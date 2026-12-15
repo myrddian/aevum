@@ -9,8 +9,18 @@
 static Bool look_open;
 static U32 icon_handles[ICON_BITMAPS];
 
-#define ScreenCells gfx_glyph_cells
-#define ScreenRows gfx_glyph_rows
+static U0 ScreenCells(I32 x, I32 y, U32 *words, I32 count)
+{
+    glyph_activity = glyph_activity || y != GUI_WHO_ROW;
+    gfx_glyph_cells(x, y, words, count);
+}
+
+static U0 ScreenRows(I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
+{
+    glyph_activity = true;
+    gfx_glyph_rows(x, y, words, stride, w, h);
+}
+
 #define ScreenMove gfx_glyph_move
 #define ScreenFill gfx_fill
 #define ScreenFont gfx_glyph_load

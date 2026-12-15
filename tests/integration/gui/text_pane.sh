@@ -224,8 +224,8 @@ only_cursor "$(result 3 | jq -c .cells)" "$(cursor_of 4)"
 # Column 81, beside the pane, is desktop: blank transparent cells the pane never wrote.
 result 5 | jq -e 'all(.cells[][]; . == 268435488)' >/dev/null ||
     fail "the odd pane wrote past its 81 columns: $(result 5 | jq -c .cells)"
-# BENCH forces several complete repaints during paced output.
-result 6 | jq -e '.lines == [" /BIN/SHELL"]' >/dev/null ||
+# BENCH forces several complete repaints. Keep the title and the live-end slider.
+result 6 | jq -e '.lines == [" /BIN/SHELL" + (" " * 57) + "<░░░░░░░|>"]' >/dev/null ||
     fail "the odd pane lost its title on repaint: $(result 6 | jq -c .lines)"
 echo "gui text pane: LS in the pane, colours, the cursor, the font, FLOOD and a line a frame passed"
 

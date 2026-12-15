@@ -72,6 +72,17 @@ static void scroll(VConsole *c)
     if (c->shown) {
         vcon_repaint();
     }
+    if (c->history) {
+        ConHistory *history = c->history;
+        uint32_t serial = history->serial;
+        uint8_t *row = history->rows[serial % CON_HISTORY_ROWS];
+        vcon_copy_cells(row, vcon_row(c, 0), c->width);
+        vcon_blank_cells(row + VCON_CELL_BYTES * c->width, VCON_DEFAULT_ATTR, VCON_MAX_COLUMNS - c->width);
+        if (history->count < CON_HISTORY_ROWS) {
+            history->count++;
+        }
+        history->serial = serial + 1u;
+    }
     c->top = old_top + 1 < c->height ? old_top + 1 : 0;
     vcon_blank_row(c, old_top);
 }

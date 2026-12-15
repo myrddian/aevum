@@ -69,6 +69,9 @@ static U0 ScreenPalette(class Theme *t)
 {
     if (!failure) {
         compact_present = compact_display;
+        if (compact_display) {
+            CompactInvalidate();
+        }
         failure = core_palette(display, 0, 0, t->palette, THEME_COLOURS);
     }
 }
@@ -99,6 +102,7 @@ static U0 ScreenGlyphFill(I32 x, I32 y, I32 w, I32 h, U32 cell, U32 edge)
     if (!failure && compact_display) {
         CompactFill(x, y, w, h, cell, edge);
     } else if (!failure) {
+        glyph_activity = true;
         failure = core_glyph_fill(display, bounds, cell, edge);
     }
 }
@@ -108,6 +112,7 @@ static U0 ScreenMove(I32 x, I32 y, I32 sx, I32 sy, I32 w, I32 h)
     if (!failure && compact_display) {
         CompactMove(x, y, sx, sy, w, h);
     } else if (!failure) {
+        glyph_activity = true;
         failure = core_glyph_move(display, x, y, sx, sy, w, h);
     }
 }
@@ -204,6 +209,9 @@ static U0 ScreenPublish(class GuiState *g)
             failure = status;
         }
         g->presented = !failure;
+        if (compact_display && g->presented) {
+            output_page ^= 1;
+        }
     }
 }
 
@@ -221,9 +229,7 @@ static U0 ScreenRecover(class GuiState *g)
         }
         failure = 0;
         if (compact_display) {
-            for (I32 y = 0; y < COMPACT_ROWS; y++) {
-                CompactDirty(y);
-            }
+            CompactInvalidate();
         }
         g->dirty = GUI_DIRTY_ALL;
     }
@@ -238,6 +244,7 @@ static U0 ScreenFinish(class GuiState *g)
     ScreenSubmit();
     ScreenPublish(g);
     ScreenRecover(g);
+    part_count = 0;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

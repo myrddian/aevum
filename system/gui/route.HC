@@ -147,11 +147,17 @@ static U0 RouteToPane(class GuiState *g, U32 event)
     if (g->focus < 0) {
         return;
     }
-    PaneInput(&g->panes[g->focus], event);
+    class Pane *p = &g->panes[g->focus];
+    if (event >> 24 == ROUTE_CHAR && p->used && p->scroll) {
+        ScrollTo(p, 0);
+    }
+    PaneInput(p, event);
     if (g->bench) {
         BenchKey();
     }
 }
+
+#include "scroll_input.HC"
 
 static U0 RouteKey(class GuiState *g, U32 event)
 {
@@ -166,6 +172,9 @@ static U0 RouteKey(class GuiState *g, U32 event)
         return;
     }
 #endif
+    if (ScrollKey(g, key, pressed)) {
+        return;
+    }
     if (key == ROUTE_F10 || key == ROUTE_F11 || key == ROUTE_F12) {
         if (pressed && key == ROUTE_F10) {
             CmdlineFocus(g, true);
@@ -286,6 +295,15 @@ static U0 RouteToPixels(class GuiState *g, U32 event)
 static U0 RoutePointer(class GuiState *g, U32 event)
 {
     I32 vertical;
+#ifdef GUI_V2
+    // A released capture can expose a title action without further motion.
+    if (CompactDisplay() && (capture_port || scroll_drag) && event == ((ROUTE_BUTTON << 24) | ROUTE_LEFT)) {
+        compact_present = true;
+    }
+#endif
+    if (ScrollPointer(g, event)) {
+        return;
+    }
 #ifdef GUI_V2
     if (ON_DESK(g) && DeskPointer(g, event)) {
         return;

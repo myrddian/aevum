@@ -220,7 +220,7 @@ static Bool DeskDraw(class GuiState *g)
     }
     Bool force = (g->dirty & GUI_DIRTY_DESKTOP) != 0;
     if (force) {
-        g->raster_pages = GUI_RASTER_PAGES;
+        g->raster_pages = CompactDisplay() ? 1 : GUI_RASTER_PAGES;
         glyph_damage.count = 0;
         pages[0].count = 0;
         pages[1].count = 0;
@@ -262,7 +262,7 @@ static Bool DeskDraw(class GuiState *g)
         ScreenRecover(g);
     }
     DragPublished(g, was_captured);
-    if (g->presented) {
+    if (g->presented && !CompactDisplay()) {
         draw_page ^= 1;
     }
     return drew || g->presented;
