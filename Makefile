@@ -1473,8 +1473,8 @@ ROBO_MAZE = $(LISP_EXAMPLES)/robo-maze
 RM_FLOOR_SCORES = $(addprefix $(LISP_DEMO_BUILD)/,RMCLOCK.MOD RMGLASS.MOD RMARC.MOD)
 RM_SCORES = $(RM_FLOOR_SCORES) $(LISP_DEMO_BUILD)/RMTITLE.MOD
 LISP_DEMO_OBJECTS = build/programs/ROBOMAZE build/programs/MAZE build/programs/ROBOLISP
-LISP_DEMO_MODULES = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.C32M VIEWS.C32M ROBO.C32M AV.C32M FACTORY.C32M EVOLVE.C32M)
-LISP_DEMO_SOURCE = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.LSP VIEWS.LSP ROBO.LSP AV.LSP FACTORY.LSP EVOLVE.LSP)
+LISP_DEMO_MODULES = $(LISP_DEMO_SOURCE:.LSP=.C32M)
+LISP_DEMO_SOURCE = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.LSP VIEWS.LSP ROBO.LSP AV.LSP FACTORY.LSP PILOT.LSP EVOLVE.LSP)
 CART_LIBS = build/libscene2.o build/libdraw.o build/libtext.o build/libgfxcore.o build/libg2-driver.o build/libsnd.o
 CART_LISP = $(LISP_CORE) $(wildcard system/lisp/program*.c)
 build/lispcart.o: system/create/lisp.c system/create/lisp_device_config.h system/create/runtime.h \
@@ -1766,6 +1766,14 @@ $(LISP_DEMO_BUILD)/RMTITLE.MOD: $(ROBO_MAZE)/title-score.py $(ROBO_MAZE)/kit.py 
 
 $(LISP_DEMO_BUILD)/EVOLVE.LSP: $(ROBO_MAZE)/evolve.lsp | $(LISP_DEMO_BUILD)
 	cp $< $@
+
+# Package the editable text alongside the compiled BOT, from the same definition.
+$(LISP_DEMO_BUILD)/PILOT.LSP: $(ROBO_MAZE)/starter.lsp | $(LISP_DEMO_BUILD)
+	cat $< > $@.tmp
+	printf '%s' '(defparameter *rm-source* "' >> $@.tmp
+	sed -n '/^(defun bot/,/^$$/{ /^$$/d; p; }' $< >> $@.tmp
+	printf '%s\n' '")' >> $@.tmp
+	mv $@.tmp $@
 
 $(LISP_DEMO_BUILD)/FACTORY.LSP: $(ROBO_MAZE)/game.lsp | $(LISP_DEMO_BUILD)
 	cp $< $@

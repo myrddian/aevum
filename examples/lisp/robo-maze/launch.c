@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Enzo Reyes.
  * Licensed under the GNU General Public License, version 3 or any later version.
- * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
- * See LICENSE for the terms governing use, modification, and redistribution.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
 #include "control.h"
@@ -11,14 +11,11 @@
 #include "music.h"
 
 #include <cons32.h>
+#include <cons32_compact.h>
 #include <kernel.h>
 #include <string.h>
 
 static LispWorld world;
-static const char starter[] = "(defun bot ()\n"
-                              "  (if (eq (scan 1 :ahead) :wall)\n"
-                              "      :right\n"
-                              "      :forward))";
 
 LispValue rm_eval(LispWorld *current, const char *text)
 {
@@ -42,7 +39,7 @@ static bool defined(const char *name)
     return symbol != NULL && symbol[LISP_SYM_FUNCTION] != LISP_UNBOUND;
 }
 
-static bool new_game(char *message)
+static bool new_game(void)
 {
     if (!lisp_init(&world) || !lisp_demo_libraries(&world)) {
         return false;
@@ -50,11 +47,17 @@ static bool new_game(char *message)
     LispValue seed = lisp_intern(&world, "*RM-START-SEED*", 15);
     lisp_proclaim_special(&world, seed, lisp_fixnum(TimeEdges() & LISP_FIX_MAX), true);
     return world.error == NULL && lisp_demo_load(&world, "/DEMO/LISP/FACTORY.C32M") &&
-           lisp_load_compiled(&world, "/LISP/COMP.B2") &&
-           rm_install_source(&world, starter, message, NULL);
+           lisp_demo_load(&world, "/DEMO/LISP/PILOT.C32M");
 }
 
-int main(void)
+/* New and resumed games can execute saved native pilots without the
+ * compiler. Older saves may already contain a current compiler. */
+bool rm_load_compiler(void)
+{
+    return defined("%CC-PARAMETER-AT") || lisp_load_compiled(&world, "/LISP/COMP.B2");
+}
+
+static int session(void)
 {
     enum IntroChoice choice = rm_intro(&world);
     if (choice == INTRO_ERROR) {
@@ -64,23 +67,40 @@ int main(void)
     if (choice == INTRO_QUIT) {
         return 0;
     }
-    char message[RM_MESSAGE_BYTES] = {0};
     bool warm = choice == INTRO_RESUME;
-    if (!warm && !new_game(message)) {
+    if (!warm && !new_game()) {
         rm_audio_close();
-        Print("Robo Maze startup failed: %s\n", message[0] ? message : world.error);
+        Print("Robo Maze startup failed: %s\n", world.error);
         return 1;
     }
     /* Install new entry points in a legacy world without rerunning its factory initializer. */
     if ((warm && !defined("RM-SCAN-OFFSETS") &&
          !lisp_load_compiled(&world, "/DEMO/LISP/FACTORY.C32M")) ||
-        (warm && !defined("%CC-PARAMETER-AT") && !lisp_load_compiled(&world, "/LISP/COMP.B2")) ||
         (!defined("EVOLVE") && !lisp_demo_load(&world, "/DEMO/LISP/EVOLVE.C32M"))) {
         rm_audio_close();
         Print("Robo Maze modules unavailable: %s\n", world.error);
         return 1;
     }
     return rm_game(&world, warm);
+}
+
+static void workshop(void)
+{
+    TaskForeground(TaskId());
+    TaskExit(session());
+}
+
+int main(void)
+{
+    KTaskInfo entry;
+    if ((*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES) &&
+        TaskInfo(TaskId(), &entry) == 0 && entry.priority == TASK_INTERACTIVE) {
+        int result = rm_audio_run(workshop);
+        if (result >= 0) {
+            return result;
+        }
+    }
+    return session();
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

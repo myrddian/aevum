@@ -13,6 +13,7 @@
 bool rm_audio_active(void);
 void rm_audio_service(void);
 
+int rm_audio_run(void (*game)(void));
 void rm_audio_open(void);
 void rm_audio_close(void);
 void rm_audio_title(void);

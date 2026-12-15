@@ -433,6 +433,8 @@ current floor from the dock with your pilot and its Lisp memory. A 640 × 480 ha
 1024 × 768 control display. The title and three floor themes pair eight-channel tracker samples with two live SID-style
 voices. Raster Bloom runs at 132 BPM. Clockwork Courier, Glass Relay and Arc Furnace follow
 on the factory floors. Press **M** on the board to mute or unmute the mix.
+New games start with a precompiled, editable pilot. The first Apply or Save
+loads the Lisp compiler if the game has not loaded it yet.
 [Sound hardware and playback measurements](docs/research/robo-maze-sound.md)
 
 Press **T** to evolve a sensor policy and review it in the editor. **G** starts a
