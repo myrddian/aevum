@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Enzo Reyes.
  * Licensed under the GNU General Public License, version 3 or any later version.
- * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
- * See LICENSE for the terms governing use, modification, and redistribution.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
 #include "tiles.h"
@@ -25,27 +25,36 @@ static Piece objects[2], last[2];
 
 bool rm_atlas(const uint8_t *tiles, const uint8_t *gears, const uint32_t *palette)
 {
-    static uint8_t bytes[5 * SIDE * PITCH];
+    static uint32_t bytes[5 * SIDE * PITCH / 4];
     for (uint32_t i = 0; i < 32; i++) {
         if (gfx_palette_set(64 + i, palette[i % 16]) != CONS32_DEVICE_OK) {
             return false;
         }
     }
+    /* Each packed byte carries two pixels, low nibble first. Expand
+     * each eight-pixel tile row as a pair of indexed words. */
+    uint32_t pair[256];
+    for (uint32_t i = 0; i < 256; i++) {
+        pair[i] = (i & 15) | ((i >> 4) << 8);
+    }
     for (int n = 0; n < GEARS + 16; n++) {
         const uint8_t *src = n < GEARS ? tiles + 512 * n : gears + 512 * (n - GEARS);
-        int bank = n >= NORTH_BELT && n <= WEST_BELT ? 80 : 64;
+        uint32_t bank = n >= NORTH_BELT && n <= WEST_BELT ? 0x50505050u : 0x40404040u;
         for (int y = 0; y < SIDE; y++) {
-            uint8_t *dst = bytes + (n / COLUMNS * SIDE + y) * PITCH + n % COLUMNS * SIDE;
-            for (int x = 0; x < SIDE; x++) {
-                int at = (y / 8 * 4 + x / 8) * 32 + y % 8 * 4 + x % 8 / 2;
-                dst[x] = bank + ((src[at] >> (4 * (x % 2))) & 15);
+            uint32_t *dst = bytes + ((n / COLUMNS * SIDE + y) * PITCH + n % COLUMNS * SIDE) / 4;
+            const uint8_t *row = src + y / 8 * 128 + y % 8 * 4;
+            for (int x = 0; x < 4; x++) {
+                const uint8_t *tile = row + x * 32;
+                dst[2 * x] = bank | pair[tile[0]] | (pair[tile[1]] << 16);
+                dst[2 * x + 1] = bank | pair[tile[2]] | (pair[tile[3]] << 16);
             }
         }
     }
     memset(objects, 0, sizeof(objects));
     memset(last, 0, sizeof(last));
     return gfx_bitmap_alloc(PITCH, SIDE * 5, &atlas) == CONS32_DEVICE_OK &&
-           gfx_bitmap_upload(atlas, bytes, sizeof(bytes), PITCH) == CONS32_DEVICE_OK;
+           gfx_bitmap_upload(atlas, (const uint8_t *)bytes, sizeof(bytes), PITCH) ==
+               CONS32_DEVICE_OK;
 }
 
 void rm_tiles_set(const uint8_t *board)
@@ -68,8 +77,15 @@ void rm_tiles_sprite(int slot, int x, int y, int tile)
 
 static bool tile(int x, int y, int art, bool keyed)
 {
-    Cons32GfxBlit b = {atlas, CONS32_GFX_RASTER, art % COLUMNS * SIDE, art / COLUMNS * SIDE,
-                       BAY_X + x, BAY_Y + y, SIDE, SIDE, 64};
+    Cons32GfxBlit b = {atlas,
+                       CONS32_GFX_RASTER,
+                       art % COLUMNS * SIDE,
+                       art / COLUMNS * SIDE,
+                       BAY_X + x,
+                       BAY_Y + y,
+                       SIDE,
+                       SIDE,
+                       64};
     return (keyed ? gfx_blit_key(&b) : gfx_blit(&b)) == CONS32_DEVICE_OK;
 }
 

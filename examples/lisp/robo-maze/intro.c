@@ -154,7 +154,9 @@ static bool try_resume(LispWorld *world, Intro *menu)
         return false;
     }
     LispValue entry;
-    row(37, "Restoring pilot and factory...", AMBER, DEEP, true, 0);
+    if (!row(37, "Restoring pilot and factory...", AMBER, DEEP, true, 0) || !rm_flush()) {
+        return false;
+    }
     if (lisp_band_resume(world, LISP_PAIR_PAGES, &entry) == BAND_WARM) {
         return true;
     }
@@ -224,6 +226,10 @@ enum IntroChoice rm_intro(LispWorld *world)
             break;
         }
         result = operate(world, &menu, read_key());
+    }
+    if (result == INTRO_NEW && rm_compact &&
+        (!row(37, "Loading pilot and factory...", AMBER, DEEP, true, 0) || !rm_flush())) {
+        result = INTRO_ERROR;
     }
     if (result == INTRO_QUIT || result == INTRO_ERROR) {
         rm_audio_close();

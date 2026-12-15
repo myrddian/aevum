@@ -7,6 +7,48 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Robo Maze sound on the CONS-32
 
+## Compact V2 on the Mac emulator
+
+Compact V2 schedules tracker ticks on the CPU. Previously a single foreground
+task loaded Lisp, drew the board and serviced both parts of the score. After
+a long gap LIBSND processed up to 32 overdue events per update. The bass
+player then saw only the last tracker position. Entire notes could fall
+between calls and a held gate could stay open too long.
+
+For an interactive compact launch the program entry task owns LIBSND and
+services both parts every scheduler tick (10 ms). The workshop task owns
+input, graphics and the Lisp world. Track changes and mute wait for an
+acknowledgement. Movement cues use one-way messages. If a task or port
+is unavailable, the game can still run with foreground service.
+
+On the 16 MHz emulator, launching from the GUI shell and selecting a fresh
+slot took **8.25 s** from selection to the first visible floor at `2cd80adc`.
+The same measurement after the change took **3.85–3.90 s**, including
+**3.90 s** on the rebuilt default image. The probe sampled the floor
+every 50 ms. These are guest times and exclude boot and the
+title screen. A separate instrumented run measured the main startup costs.
+
+| Previous new-game stage | Guest seconds |
+| --- | ---: |
+| Lisp world and libraries | 0.78 |
+| Factory module and initialization | 1.05 |
+| Loading the native Lisp compiler | 3.30 |
+| Compiling the starter bot | 1.00 |
+| Training module | 0.42 |
+
+The game now loads a precompiled starter bot and its editable source from
+`PILOT.C32M`. First applying a draft or saving an untouched game loads
+the compiler if needed. The saved world requires a native compiler entry.
+The compact renderer also expands glyphs and tile pixels in words.
+
+[The compact test](../../tests/integration/robo_maze_compact.py) samples
+the tracker kick, lead pitch and both bass gates every 10 ms through the
+first floor transition. It compares the attacks against the first three
+bars of Clockwork Courier at 128 BPM. Run `make test-compact-games`.
+The test observes guest device state. It cannot detect host audio underruns.
+
+## Profiles with timed sample batches
+
 The main game task owns the sound device and feeds one bus-unit
 sequencer channel with timed sample batches for all eight tracker lanes. A
 second channel schedules the acid and sub-bass parts on synth voices 6 and 7.
