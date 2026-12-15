@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1490" viewBox="0 0 1800 1490"
+     role="img" aria-labelledby="title desc">
+  <title id="title">CONS-32 command processor · Compact V2 build 51</title>
+  <desc id="desc">A single walker checks frame and surface metadata, then decodes commands
+    from the active slot. The scoreboard gates configuration, pixel group, row and blitter
+    requests. One registered 45-bit word feeds both engines. Ready releases that register,
+    done releases outstanding work, and faults return to the walker. FENCE and END drain work.</desc>
+  <defs>
+    <style>
+      text { font: 18px Helvetica, Arial, sans-serif; fill: #132f45 }
+      .title { font-size: 37px; font-weight: bold; letter-spacing: -0.8px }
+      .name { font-weight: bold; font-size: 22px }
+      .bold { font-weight: bold; font-size: 19px }
+      .small { font-size: 17px; fill: #365168 }
+      .tag { font-size: 15px; font-weight: bold; letter-spacing: 1.35px }
+      .mono { font: bold 16px Menlo, monospace }
+      .mid { text-anchor: middle }
+      .end { text-anchor: end }
+      .white { fill: #fff }
+      .blue { fill: #12599c }
+      .green { fill: #006b61 }
+      .amber { fill: #9c4515 }
+      rect { stroke-width: 1.6 }
+      .ctl { stroke: #447dbc; fill: #eff6ff }
+      .score { stroke: #278f81; fill: #ebf8f4 }
+      .aux { stroke: #8197aa; fill: #f4f7fb }
+      .blit { stroke: #b26738; fill: #fff6eb }
+      .control, .reply, .ready, .copy { fill: none; stroke-linejoin: round; stroke-width: 2.7 }
+      .control { stroke: #1961a8; marker-end: url(#c) }
+      .reply { stroke: #007a6a; marker-end: url(#r) }
+      .ready { stroke: #52697d; stroke-dasharray: 7 5; marker-end: url(#f) }
+      .copy { stroke: #ad511b; marker-end: url(#b) }
+    </style>
+    <marker id="c" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#1961a8"/></marker>
+    <marker id="r" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#007a6a"/></marker>
+    <marker id="f" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#52697d"/></marker>
+    <marker id="b" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#ad511b"/></marker>
+  </defs>
+  <rect width="1800" height="1490" fill="#fff"/>
+  <text x="48" y="54" class="title">CONS-32  /  Command processor</text>
+  <text x="50" y="86" class="small">MiSTer Compact V2   ·   64 MHz   ·   Build 51   ·   33b5caff</text>
+  <path d="M802 47h43" class="control"/><text x="859" y="53">Command / PP</text>
+  <path d="M1022 47h43" class="copy"/><text x="1079" y="53">Blitter</text>
+  <path d="M1184 47h43" class="reply"/><text x="1241" y="53">Completion / status</text>
+  <path d="M1480 47h43" class="ready"/><text x="1537" y="53">Flow control</text>
+  <text x="1750" y="86" class="small end">One in-order walker can issue work to two engines. Each step may take multiple clocks.</text>
+
+  <g id="lifecycle">
+    <rect x="48" y="113" width="1704" height="74" rx="7" fill="#153d60"/>
+    <text x="71" y="144" class="name white">Graphics controller · vr_control</text>
+    <text x="71" y="170" class="small white">Guest MMIO → slot edits, COMMIT and launch decisions</text>
+    <text x="1728" y="144" class="bold end white">Upload locks · presentation latch · guest blank</text>
+    <text x="1728" y="170" class="small end white">IRQ 9 on start   /   IRQ 10 on publication</text>
+    <path d="M278 187V251" class="control"/>
+    <text x="296" y="225" class="mono blue">Edit port</text>
+    <path d="M670 187V251" class="control"/>
+    <text x="687" y="216" class="mono blue">7-bit registered dispatch</text>
+    <text x="687" y="239" class="small">Commit, cancel, permit, replay, front, retire_ready, issue_hold</text>
+    <path d="M1674 254V190" class="reply"/>
+    <text x="1656" y="217" class="mono green end">3 status bits + 34-bit event</text>
+    <text x="1656" y="240" class="small end">Frame words, page ranges, verdict or error</text>
+    <rect x="48" y="254" width="453" height="144" rx="7" class="aux"/>
+    <text x="69" y="286" class="name">Slot RAM · cp_store</text>
+    <text x="69" y="314">Two banks · 5,120 × 32 bits each</text>
+    <rect x="69" y="334" width="194" height="43" rx="4" fill="#dae8f4"/>
+    <rect x="273" y="334" width="206" height="43" rx="4" fill="#dae8f4"/>
+    <text x="166" y="361" class="bold mid">4 KiB list</text>
+    <text x="376" y="361" class="bold mid">16 KiB descriptors</text>
+    <path d="M573 311H504" class="ready"/>
+    <path d="M501 346H570" class="control"/>
+    <text x="537" y="300" class="mono mid">A13</text>
+    <text x="537" y="370" class="mono mid blue">D32</text>
+    <rect x="573" y="254" width="590" height="144" rx="7" class="ctl"/>
+    <text x="595" y="286" class="name">One walker · cons32_cp + cp_walk</text>
+    <text x="595" y="318">Check the frame and 31 surface descriptors on the idle walker.</text>
+    <text x="595" y="347" class="small">On permit, select the queued slot or replay the active slot.</text>
+    <text x="595" y="375" class="small">After issue_hold clears, read the frame and initialise U0–U27.</text>
+    <path d="M1164 325H1234" class="reply"/>
+    <rect x="1237" y="254" width="515" height="144" rx="7" class="score"/>
+    <text x="1259" y="286" class="name">Retire the list</text>
+    <text x="1259" y="317">RUNNING · COMPLETE · FAILED</text>
+    <text x="1259" y="346" class="small">Hold completion for retire_ready. Capture a failed</text>
+    <text x="1259" y="373" class="small">walk’s PC and reason. Only success can publish.</text>
+    <path d="M867 398V429H270V462" class="control"/>
+    <text x="883" y="435" class="mono blue">Execution · active slot</text>
+  </g>
+
+  <g id="decode">
+    <rect x="48" y="465" width="453" height="147" class="ctl" rx="7"/>
+    <text x="69" y="497" class="name">FETCH → HEAD</text>
+    <text x="69" y="525" class="small">10-bit list PC · 1,024 command words</text>
+    <rect x="69" y="543" width="100" height="49" rx="3" fill="#c8e1fa"/>
+    <rect x="172" y="543" width="100" height="49" rx="3" fill="#d9eafd"/>
+    <rect x="275" y="543" width="204" height="49" rx="3" fill="#e2effb" stroke="#a8c8e5"/>
+    <text x="119" y="564" class="mono mid">OP</text><text x="119" y="584" class="small mid">31–24</text>
+    <text x="222" y="564" class="mono mid">LEN</text><text x="222" y="584" class="small mid">23–16</text>
+    <text x="377" y="564" class="mono mid">IMMEDIATE</text><text x="377" y="584" class="small mid">15–0</text>
+    <path d="M502 538H570" class="control"/>
+    <rect x="573" y="465" width="590" height="147" class="ctl" rx="7"/>
+    <text x="595" y="497" class="name">Decode → optional ARG1 / ARG2 → EXECUTE</text>
+    <text x="595" y="527">Check opcode, exact length, list bounds and command budget.</text>
+    <text x="595" y="556" class="small">Read 0–2 argument words. Check command-specific state.</text>
+    <text x="595" y="585" class="small">Descriptor reads return through REQ → TAKE → NEXT_D.</text>
+    <path d="M1164 539H1234" class="control"/>
+    <rect x="1237" y="465" width="515" height="147" class="aux" rx="7"/>
+    <text x="1259" y="497" class="name">Control flow + drain</text>
+    <text x="1259" y="526">Call depth 4 · loop depth 2 · 4,096-command cap</text>
+    <text x="1259" y="555" class="small">ADVANCE selects the next PC. FENCE waits for drain.</text>
+    <text x="1259" y="584" class="small">END waits for drain, then reports completion.</text>
+    <path d="M1494 465V401" class="reply"/>
+    <text x="1511" y="437" class="mono green">List done</text>
+    <path d="M868 612V644H327V676" class="control"/>
+    <path d="M868 644V676" class="control"/>
+    <path d="M868 644H1455V676" class="copy"/>
+    <circle cx="868" cy="644" r="5" fill="#1961a8"/>
+  </g>
+
+  <g id="work">
+    <rect x="102" y="679" width="452" height="145" class="ctl" rx="7"/>
+    <text x="123" y="711" class="name">PP setup</text>
+    <text x="123" y="740" class="mono blue">SURF · PROG · UNI · UNIL · RTAB</text>
+    <text x="123" y="771" class="small">Check FETCH and ALU words. Track required</text>
+    <text x="123" y="797" class="small">bindings and keep a shadow copy of uniforms.</text>
+    <rect x="601" y="679" width="555" height="145" class="ctl" rx="7"/>
+    <text x="623" y="711" class="name">Band and draw expansion</text>
+    <text x="623" y="740" class="mono blue">BANDS · DRAW · DRAWD · ROWTAB</text>
+    <text x="623" y="771" class="small">Clip the box to the band. Resolve row uniforms, group X/Y,</text>
+    <text x="623" y="797" class="small">four coverage bits, destination word and final PP instruction.</text>
+    <rect x="1203" y="679" width="495" height="145" class="blit" rx="7"/>
+    <text x="1225" y="711" class="name">Transfer or band export</text>
+    <text x="1225" y="740" class="mono amber">LOAD · MOVE · VRAM blits  /  ENDB</text>
+    <text x="1225" y="771" class="small">cp_transfer checks operands and clips transfers.</text>
+    <text x="1225" y="797" class="small">ENDB builds its own packet from the current band.</text>
+    <path d="M327 824V882" class="control"/>
+    <text x="345" y="860" class="mono blue">CONFIG</text>
+    <path d="M868 824V882" class="control"/>
+    <text x="886" y="860" class="mono blue">ROW · CONFIG · GROUP</text>
+    <path d="M1455 824V882" class="copy"/>
+    <text x="1473" y="860" class="mono amber">BLIT × 6</text>
+  </g>
+
+  <g id="scoreboard">
+    <rect x="102" y="885" width="1596" height="192" class="score" rx="8"/>
+    <text x="124" y="920" class="name">Scoreboard + issue checks</text>
+    <text x="1676" y="918" class="mono green end">cp_score · cp_walk</text>
+    <path d="M124 935H1676M602 944V1014M1157 944V1014" stroke="#8abeb4" fill="none"/>
+    <text x="124" y="966" class="bold">PP work in flight</text>
+    <text x="124" y="994">0–8 groups or one row fetch</text>
+    <text x="124" y="1017" class="small">CONFIG waits for pp_free. ROW also checks hazards.</text>
+    <text x="625" y="966" class="bold">Five memory spaces</text>
+    <text x="625" y="994">VRAM · input · map · band A · band B</text>
+    <text x="625" y="1017" class="small">Compare PP read/write masks with blitter source/destination.</text>
+    <text x="1179" y="966" class="bold">One blitter transfer</text>
+    <text x="1179" y="994">Track it when word 6 enters the register.</text>
+    <text x="1179" y="1017" class="small">Release on blitter DONE. Stop issue on engine fault.</text>
+    <rect x="123" y="1030" width="1554" height="35" rx="4" fill="#cbece4"/>
+    <text x="143" y="1054" class="mono green">pp_free = no groups or row</text>
+    <text x="669" y="1054" class="mono green">quiet = pp_free AND no blit</text>
+    <text x="1164" y="1054" class="mono green">drained = quiet AND issue space</text>
+    <path d="M1698 910H1722V615" class="reply"/>
+    <text x="1747" y="759" transform="rotate(-90 1747 759)" class="mono green mid">drained · broken</text>
+    <path d="M900 1077V1132" class="control"/>
+    <text x="881" y="1111" class="mono blue end">Eligible word</text>
+    <path d="M1081 1135V1080" class="ready"/>
+    <text x="1100" y="1111" class="mono">space</text>
+  </g>
+
+  <g id="dispatch">
+    <rect x="311" y="1135" width="1178" height="97" rx="7" fill="#153d60"/>
+    <text x="334" y="1171" class="name white">One registered issue word · vr_cp</text>
+    <text x="334" y="1206" class="white">Only the selected engine can accept it. The next word can replace it on the same edge.</text>
+    <rect x="1135" y="1154" width="60" height="57" rx="4" fill="#e5eff9"/>
+    <rect x="1200" y="1154" width="58" height="57" rx="4" fill="#cce0f5"/>
+    <rect x="1263" y="1154" width="203" height="57" rx="4" fill="#e5eff9"/>
+    <text x="1165" y="1178" class="mono mid">V</text><text x="1165" y="1199" class="small mid">1</text>
+    <text x="1229" y="1178" class="mono mid">OP</text><text x="1229" y="1199" class="small mid">2</text>
+    <text x="1364" y="1178" class="mono mid">PAYLOAD</text><text x="1364" y="1199" class="small mid">42 bits</text>
+    <path d="M900 1232V1264H433V1302" class="control"/>
+    <path d="M900 1264H1370V1302" class="copy"/>
+    <circle cx="900" cy="1264" r="5" fill="#1961a8"/>
+    <text x="451" y="1293" class="mono blue">0 CONFIG · 1 GROUP · 2 ROW</text>
+    <text x="1352" y="1293" class="mono amber end">3 BLIT</text>
+    <path d="M220 1305V1184H308" class="ready"/>
+    <text x="237" y="1251" class="mono">READY</text>
+    <path d="M1580 1305V1184H1492" class="ready"/>
+    <text x="1563" y="1251" class="mono end">READY</text>
+    <rect x="102" y="1305" width="714" height="126" rx="7" class="ctl"/>
+    <text x="125" y="1339" class="name">Pixel processor · vr_pp</text>
+    <text x="794" y="1338" class="mono blue end">shade_fwd · 35 bits</text>
+    <text x="125" y="1373">GROUP shades pixels. ROW returns data for a uniform update.</text>
+    <text x="125" y="1405" class="small">CONFIG ends at acceptance. was_row routes DONE to the row or group tracker.</text>
+    <rect x="984" y="1305" width="714" height="126" rx="7" class="blit"/>
+    <text x="1007" y="1339" class="name">Blitter · vr_blitter</text>
+    <text x="1675" y="1338" class="mono amber end">copy_fwd · 3 bits</text>
+    <text x="1007" y="1373">Assemble six 32-bit words, then run the transfer.</text>
+    <text x="1007" y="1405" class="small">ENDB reads the completed band and writes visible rows into VRAM.</text>
+    <path d="M102 1368H51V977H99" class="reply"/>
+    <text x="40" y="1170" transform="rotate(-90 40 1170)" class="mono green mid">DONE · FAULT</text>
+    <path d="M1698 1368H1749V977H1701" class="reply"/>
+    <text x="1774" y="1170" transform="rotate(-90 1774 1170)" class="mono green mid">DONE · FAULT</text>
+    <text x="900" y="1468" class="small mid">READY frees the issue register. DONE retires outstanding work. A successful list can complete before the display publishes its frame.</text>
+  </g>
+</svg>
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
