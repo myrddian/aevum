@@ -169,6 +169,40 @@ static U0 DeskSelect(class GuiState *g, I32 slot)
     }
 }
 
+// One hit test for the button action and its pointer artwork.
+static I32 TitleAction(class Pane *p, I32 x)
+{
+    I32 right = p->x + p->w - x;
+    if (right <= DESK_BUTTON) {
+        return POINTER_CLOSE;
+    }
+    if (right <= 2 * DESK_BUTTON) {
+        return p->zoomed ? POINTER_RESTORE : POINTER_ZOOM;
+    }
+    if (right <= 3 * DESK_BUTTON) {
+        return POINTER_MIN;
+    }
+    if (p->zoomed) {
+        return POINTER_ARROW;
+    }
+    return right <= 4 * DESK_BUTTON ? POINTER_SIZE : POINTER_MOVE;
+}
+
+static I32 DeskCursor(class GuiState *g)
+{
+    if (held_window >= 0) {
+        return sizing ? POINTER_SIZE : POINTER_MOVE;
+    }
+    if (!ON_DESK(g) || inspected >= 0 || capture_port || scroll_drag || held_object >= 0) {
+        return POINTER_ARROW;
+    }
+    I32 slot = DeskHit(g);
+    if (slot < 0 || g->pointer_y >= g->panes[slot].y + GUI_CELL_H) {
+        return POINTER_ARROW;
+    }
+    return TitleAction(&g->panes[slot], g->pointer_x);
+}
+
 // All window actions live on the title strip, keeping the entire client
 // surface available for painting, including its bottom right pixel.
 static U0 DeskPress(class GuiState *g, I32 slot)
@@ -192,18 +226,18 @@ static U0 DeskPress(class GuiState *g, I32 slot)
         return;
     }
     class Pane *p = &g->panes[slot];
-    I32 right = p->x + p->w - x;
-    if (right <= DESK_BUTTON) {
+    I32 action = TitleAction(p, x);
+    if (action == POINTER_CLOSE) {
         PaneClose(g, slot);
         return;
     }
     FocusSet(g, slot);
-    if (right <= 2 * DESK_BUTTON) {
+    if (action == POINTER_ZOOM || action == POINTER_RESTORE) {
         DeskZoom(g, slot);
-    } else if (right <= 3 * DESK_BUTTON) {
+    } else if (action == POINTER_MIN) {
         DeskSelect(g, slot);
-    } else if (!p->zoomed) {
-        DragBegin(p, slot, right <= 4 * DESK_BUTTON, x, y);
+    } else if (action == POINTER_SIZE || action == POINTER_MOVE) {
+        DragBegin(p, slot, action == POINTER_SIZE, x, y);
     }
 }
 

@@ -41,6 +41,12 @@ The top byte identifies the event. The desktop uses SDL scancodes and controller
 | 5 · Controller axis | Signed i16 sample in bits 15:0, axis in bits 19:16, controller slot in bits 23:20 |
 | 6 · Controller presence | Attached bit 0, controller slot in bits 23:20 |
 
+The SDL desktop sends a vertical wheel step as a type 3 press and
+release of button 6 for up or 7 for down, after flushing prior motion.
+It respects SDL's flipped direction, limits one wheel event to four
+steps and drops steps if the FIFO lacks room for a pair. Buttons 4 and 5
+remain side buttons. Hardware event formats are unchanged.
+
 ## Timers
 
 Timer zero starts at `F0052000` and timer one at `F0052010`.

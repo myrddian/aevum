@@ -176,7 +176,11 @@ static U0 DragCapture(class GuiState *g)
         }
         drag_source = Bounds(p);
         if (ScreenDraft()) {
-            failure = draw_copy(&draft, snapshot, 0, 0, composite, drag_source, 0);
+            if (!read_snap) {
+                failure = SourcePP(pixels, GUI_HEIGHT, &snap_view, &read_snap);
+            }
+            CoreRect dst = {0, 0, drag_source.w, drag_source.h};
+            CopyRegion(snapshot, dst, read_done, drag_source.x, drag_source.y);
         }
         if (failure) {
             return;
@@ -214,19 +218,64 @@ static U0 DragStroke(I32 x, I32 y, I32 w, I32 h)
     }
 }
 
+// Each physical page carries its own previous pointer and window.
+// A moving snapshot overwrites the intersection. Only restore the
+// exposed strips from the clean composite, including on reversal.
+static CoreRect trail[2], pointer_area[2];
+
+static CoreRect ShadowBounds(CoreRect rect);
+static Bool ShadowTouches(CoreRect rect);
+
+static U0 RestoreOverlay()
+{
+    CoreRect old = trail[output_page];
+    CoreRect cursor = pointer_area[output_page];
+    CoreRect hit;
+    if (old.w && captured && Intersect(old, ShadowBounds(target), &hit)) {
+        CoreRect strips[4];
+        I32 count = Outside(old, hit, strips);
+        for (I32 i = 0; i < count; i++) {
+            CoreRect r = strips[i];
+            CopyRegion(raster_page, r, read_done, r.x, r.y);
+        }
+    } else {
+        CopyRegion(raster_page, old, read_done, old.x, old.y);
+    }
+    // The new snapshot overwrites a pointer inside its body.
+    if (captured && cursor.x >= target.x && cursor.y >= target.y &&
+        cursor.x + cursor.w <= target.x + target.w && cursor.y + cursor.h <= target.y + target.h) {
+        cursor.w = 0;
+    }
+    if (!failure && cursor.w && ShadowTouches(cursor)) {
+        CopyRegion(raster_page, cursor, read_done, cursor.x, cursor.y);
+    } else if (!failure && cursor.w) {
+        failure = draw_copy(&draft, raster_page, cursor.x, cursor.y, composite, cursor, 0);
+    }
+    trail[output_page].w = 0;
+    pointer_area[output_page].w = 0;
+}
+
+static I32 DeskCursor(class GuiState *g);
+
 static U0 DesktopOverlay()
 {
     if (captured) {
-        CoreRect src = {0, 0, drag_source.w, drag_source.h};
-        failure = draw_copy(&draft, raster_page, target.x, target.y, snapshot, src, 0);
+        CoreRect area = ShadowBounds(target);
+        CopyRegion(raster_page, area, read_snap, 0, 0);
+        trail[output_page] = area;
     } else if (preview && held_window >= 0 && (sizing || drag_ready)) {
+        trail[output_page] = target;
         DragStroke(target.x, target.y, target.w, 2);
         DragStroke(target.x, target.y + target.h - 2, target.w, 2);
         DragStroke(target.x, target.y, 2, target.h);
         DragStroke(target.x + target.w - 2, target.y, 2, target.h);
     }
     if (!failure && pointer_seen && art && gui.pointer_y < GUI_HEIGHT) {
-        CoreRect cursor = {400, 32, 16, 19};
+        CoreRect area = {gui.pointer_x, gui.pointer_y, 16, 19};
+        area.w = DeskClamp(GUI_WIDTH - area.x, 0, area.w);
+        area.h = DeskClamp(GUI_HEIGHT - area.y, 0, area.h);
+        pointer_area[output_page] = area;
+        CoreRect cursor = {DeskCursor(&gui), 32, 16, 19};
         failure = draw_key(&draft, raster_page, gui.pointer_x, gui.pointer_y, art, cursor, 0, 0);
     }
 }

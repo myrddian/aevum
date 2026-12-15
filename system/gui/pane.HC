@@ -11,6 +11,7 @@
 
 #define PANE_TASKS 64 // the task table's entries (spec/abi/kernel-v1.md#task-table)
 
+static class Pane *scroll_drag;
 static Bool pane_ended; // PaneCheck saw a program end since the who line last looked
 
 // The cells that fit in pixels, less strip cells for a title, capped at max.
@@ -109,6 +110,9 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
         "GUI pane error %d\n", p->console;
         PaneShadowFree(p);
         return -1;
+    }
+    if (kind->kind == PANE_TEXT) {
+        p->history = ConScrollback(p->console);
     }
     ConChildren(p->console);
     if (kind->arg_bytes) {
@@ -218,6 +222,9 @@ static U0 PaneEnd(class Pane *p, I32 number)
         ShmClose(p->shared_id);
         p->used = false;
         return;
+    }
+    if (scroll_drag == p) {
+        scroll_drag = NULL;
     }
     PaneTasksEnd(p, number);
     ConFree(p->console);

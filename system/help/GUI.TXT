@@ -5,12 +5,17 @@ more lines choose the user, the theme and the bench:
   USER=NAME      the home directory /HOME/NAME/, with BIN/; USER by default
   THEME=NAME     /SYS/THEMES/NAME.THM (WORK when omitted)
   DESKTOP=ON     start with floating windows on V2
+  SHADOWS=OFF    disable window shadows on the compact V2 desktop
   DRAG=LIVE      move the whole window while dragging its title
   RESIZE=LIVE    resize the window continuously when dragging [#]
   BENCH=FULL     or BENCH=WxH: log make bench-gui's measurements
 The standard V2 disk boots the FRIENDLY desktop. On shell.img type GUI.
-By default the outline follows the pointer. Release to apply or press
-Escape to cancel. Live resizing can discard text when the console shrinks.
+On compact V2 the window image follows the pointer. Other displays use
+an outline by default. Release to apply or press Escape to cancel.
+On the compact desktop a small symbol beside the pointer shows what a
+title control does. FRIENDLY marks the active task in mint and minimised
+tasks in amber.
+Live resizing can discard text when the console shrinks.
 Themes: WORK, black and white, and FRIENDLY, the PICO-8 colours. A theme
 file holds key=value lines and # comments: name, palette (16 RRGGBB
 words), the colour roles and textmap (palette indices), border=line or
@@ -21,7 +26,17 @@ line, gives the built-in WORK colours and logs the line number.
 The frame bar is the top line. The command line, the mouse line (what the
 left, middle and right buttons do over what is under the pointer) and the
 who line (user, theme, the focused pane's task, frame rate and free disk)
-are the bottom three.
+are the bottom three. FPS counts GUI updates per second. A quiet desktop
+settles at zero. Status-only updates do not count.
+
+Text consoles retain up to 128 lines above the live screen. Click the
+arrows for one line, click the track for a page, or drag the thumb.
+Compact floating windows use the right gutter. Other panes use a slider
+in the title when there is room and lines have scrolled off the top.
+Use the mouse wheel over a console, or Shift+PageUp and Shift+PageDown
+in the focused console. Shift+Home shows the oldest line. Shift+End or
+typing returns to live output. The program keeps running as you read.
+
 Between them are the shown frame's panes; MAIN starts with one SHELL pane.
 Click LOGO at the top right to open the turtle window or return to it.
 F10 followed by logo and Enter also works when the bar is full.

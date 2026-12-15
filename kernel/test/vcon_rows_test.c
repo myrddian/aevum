@@ -71,6 +71,24 @@ static bool rows_limits(VConsole *c, ConRowsInfo *info)
     return read_rows(c->id, info, ROWS_BYTES, 10 * 3 * VCON_CELL_BYTES, 0x7u);
 }
 
+static bool history_rows(int32_t id)
+{
+    const ConHistory *history = ConScrollback(id);
+    CHECK(!ConScrollback(VCON_SYSTEM) && !ConScrollback(-1));
+    CHECK(history && !history->count && history == ConScrollback(id));
+    CHECK(ConResize(id, 3, 2) == 0);
+    ConGoto(0, 1);
+    for (int32_t i = 0; i <= CON_HISTORY_ROWS; i++) {
+        ConPutAt(0, 0, (uint8_t)i, 0x1e);
+        cons32_putc('\n');
+    }
+    CHECK(history->serial == CON_HISTORY_ROWS + 1 && history->count == CON_HISTORY_ROWS);
+    CHECK(history->rows[0][0] == CON_HISTORY_ROWS && history->rows[1][0] == 1);
+    CHECK(history->rows[1][1] == 0x1e && history->rows[1][6] == ' ');
+    CHECK(ConResize(id, 7, 4) == 0 && history == ConScrollback(id));
+    return history->rows[0][0] == CON_HISTORY_ROWS;
+}
+
 bool test_vcon_rows(void)
 {
     Task *self = sched_current();
@@ -81,7 +99,7 @@ bool test_vcon_rows(void)
 
     CHECK(id > VCON_SYSTEM);
     self->vcon = vcon_get(id);
-    read = rows_written(self->vcon, &info) && rows_limits(self->vcon, &info);
+    read = rows_written(self->vcon, &info) && rows_limits(self->vcon, &info) && history_rows(id);
     self->vcon = saved;
     CHECK(ConFree(id) == 0);
     return read;

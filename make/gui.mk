@@ -181,9 +181,21 @@ test-gui-drag: $(DRAG_DEPS) build/gui-probe
 
 test-gui-v2: test-gui-drag
 
-.PHONY: test-compact-gui
-test-compact-gui: build/cons32-mcp build/kernel.c32n build/default.img
+build/gui-console-load.o: tests/gui/console_load.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+
+build/gui-console-load: build/gui-console-load.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $<
+
+COMPACT_GUI_DEPS = build/cons32-mcp build/kernel.c32n build/default.img build/cons32-disk build/gui-console-load
+.PHONY: test-compact-gui bench-compact-gui
+test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
+	PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
+	PYTHONPATH=tests/integration python3 -B tests/gui/shadows.py
+
+bench-compact-gui: $(COMPACT_GUI_DEPS)
+	PYTHONPATH=tests/integration python3 -B tests/gui/compact_bench.py
 
 # Keep the historical glyph-plane checks alongside the raster-only session.
 .PHONY: test-gui-v2-desktop

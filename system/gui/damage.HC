@@ -92,7 +92,11 @@ static U0 Mark(class Damage *d, CoreRect r)
 static U0 RasterDamage(CoreRect r)
 {
     Mark(&pages[0], r);
-    Mark(&pages[1], r);
+    // Compact has one retained painting. The compositor propagates
+    // its changes to both output pages independently.
+    if (!CompactDisplay()) {
+        Mark(&pages[1], r);
+    }
 }
 
 static U0 LayoutDamage(CoreRect r)

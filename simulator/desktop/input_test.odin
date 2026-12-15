@@ -245,6 +245,31 @@ compact_desktop_mouse :: proc(t: ^testing.T) {
 	testing.expect(t, x == 0 && y == 0)
 }
 
+@(test)
+wheel_follows_pointer :: proc(t: ^testing.T) {
+	system: machine.Machine
+	if !testing.expect(t, machine.init(&system)) {
+		return
+	}
+	defer machine.destroy(&system)
+	d: Debugger
+	controllers: Controllers
+	event := motion_event(32, 45)
+	handle_event(&system, &controllers, &d, &event)
+	wheel: sdl.Event
+	wheel.wheel.type = .MOUSEWHEEL
+	wheel.wheel.windowID = GAME_WINDOW
+	wheel.wheel.y = 1
+	handle_event(&system, &controllers, &d, &wheel)
+	wheel.wheel.direction = u32(sdl.MouseWheelDirection.FLIPPED)
+	handle_event(&system, &controllers, &d, &wheel)
+	want := [?]u32 {0x02000000 | 45 << 10 | 32, 0x03010006, 0x03000006, 0x03010007, 0x03000007}
+	testing.expect_value(t, machine.input_free(&system), machine.INPUT_CAPACITY - len(want))
+	for word, i in want {
+		testing.expect_value(t, machine.read_register(&system, machine.INPUT_FIFO_INDEX + i), word)
+	}
+}
+
 // A flood of pointer motions, far more than the FIFO holds, around Ctrl+F1 and the releases:
 // each run of motions reaches the FIFO as its last, and every key edge arrives, in order.
 @(test)

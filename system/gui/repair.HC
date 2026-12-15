@@ -105,7 +105,7 @@ static U0 RepairBackground(class Theme *t, CoreRect r)
     if (r.w > 0 && ScreenDraft()) {
         if (!strcmp(t->name, "FRIENDLY")) {
             CoreRect src = {r.x, r.y - 16, r.w, r.h};
-            failure = draw_copy(&draft, back, r.x, r.y, landscape, src, 0);
+            SkyCopy(src);
         } else {
             ScreenFill(r.x, r.y, r.w, r.h, t->desktop);
         }
@@ -164,7 +164,7 @@ static U0 RepairPage(class GuiState *g)
     if (g->raster_pages) {
         DeskBackground(&g->theme);
         CoreRect strip = {0, 16, RAIL_WIDTH, SKY_ROWS};
-        if (g->raster_pages == 2 && ScreenDraft()) {
+        if ((CompactDisplay() || g->raster_pages == 2) && ScreenDraft()) {
             failure = draw_copy(&draft, rail, 0, 0, back, strip, 0);
         }
         LookBar(g);
