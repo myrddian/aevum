@@ -7,8 +7,12 @@
 	always #19.53125 video_clk=!video_clk;
 	localparam logic [23:0] colours[0:7]='{24'hffffff,24'hffff00,24'h00ffff,24'h00ff00,
 		24'hff00ff,24'hff0000,24'h0000ff,24'h000000};
-	int words;
+	int words, lines;
 	always @(posedge gfx_clk) begin
+		if (ddram_fwd.DDRAM_RD) begin
+			assert(ddram_fwd.DDRAM_BURSTCNT==16 && ddram_fwd.DDRAM_ADDR[28:21]==8'h30);
+			lines++;
+		end
 		if (ddram_fwd.DDRAM_WE && ddram_fwd.DDRAM_ADDR[28:19]==10'h0c5) begin
 			if (ddram_fwd.DDRAM_ADDR[18:0]!=words || ddram_fwd.DDRAM_BE!=255)
 				$fatal(1,"address or byte enable at %d: %h",words,ddram_fwd.DDRAM_ADDR);
@@ -37,6 +41,7 @@
 		wait(machine.video.graphics.scan_fwd.done);
 		scaler_rev.FB_VBL=1;
 		repeat(12) @(negedge cpu_clk);
+		assert(lines==2400);
 		assert(words==153600 && scaler_fwd.FB_BASE==32'h31400000);
 		assert(scaler_fwd.FB_EN && !scaler_fwd.FB_FORCE_BLANK && scaler_fwd.FB_WIDTH==640 && scaler_fwd.FB_HEIGHT==480);
 		$display("PASS V2 colour bands, all 307200 pixels and MiSTer framebuffer selection");

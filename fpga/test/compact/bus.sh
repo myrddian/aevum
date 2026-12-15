@@ -29,6 +29,27 @@ verilator --binary --timing --assert --top-module dispatch_test -j 3 -Wno-fatal 
 verilator --binary --timing --assert --top-module pipeline_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/pipeline" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pipeline_test.sv"
 "$work/pipeline/Vpipeline_test"
+verilator --binary --timing --assert --top-module input_cache_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/input_cache" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/input_cache_test.sv"
+"$work/input_cache/Vinput_cache_test"
+verilator --binary --timing --assert --top-module pp_issue_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/pp_issue" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_issue_test.sv"
+"$work/pp_issue/Vpp_issue_test"
+verilator --binary --timing --assert --top-module pp_pipeline_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/pp_pipeline" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_pipeline_test.sv"
+"$work/pp_pipeline/Vpp_pipeline_test"
+verilator --binary --timing --assert --top-module pp_vector_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/pp_vector" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_vector_test.sv"
+"$work/pp_vector/Vpp_vector_test"
+verilator --binary --timing --assert --top-module managed_pp_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/managed_pp" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/managed_pp_test.sv"
+"$work/managed_pp/Vmanaged_pp_test"
+verilator --binary --timing --assert --top-module packed_write_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/packed" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/packed_write_test.sv"
+"$work/packed/Vpacked_write_test"
+verilator --binary --timing --assert --top-module band_pipeline_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/band_pipeline" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_pipeline_test.sv"
+"$work/band_pipeline/Vband_pipeline_test"
 verilator --binary --timing --assert --top-module engine_fault_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/fault" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/engine_fault_test.sv"
 "$work/fault/Vengine_fault_test"
@@ -41,6 +62,16 @@ python3 -B "$tests/audio_program.py" --hole >hole.uasm
 sed -i 's/localparam LAST_CLEAR = .*/localparam LAST_CLEAR = 1023;/' core/memory/cons32_sdram.sv
 "$images/cons32-microasm" "$tests/single.uasm" >single.uco
 sed -i "s/vr_ddr_bridge u_ddr_bridge/vr_ddr_bridge #(.CLEAR_LAST(21'd31)) u_ddr_bridge/" gfx/v2_review.sv
+verilator --binary --timing --assert --top-module band_output_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/band" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_output_test.sv"
+"$work/band/Vband_output_test"
+"$work/band/Vband_output_test" +clear
+verilator --binary --timing --assert --top-module band_hazard_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/hazard" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_hazard_test.sv"
+"$work/hazard/Vband_hazard_test"
+verilator --binary --timing --assert --top-module display_write_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/display" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/display_write_test.sv"
+"$work/display/Vdisplay_write_test"
 sed -i 's/wire terminal=/wire terminal=!cpu_graphics_test.test_hold \&\& /' gfx/vr_control.sv
 sed -e 's/input logic gfx_clk,/input logic gfx_clk, test_video_reset,/' \
     -e 's/\.machine_reset(reset)/.machine_reset(reset || test_video_reset)/' \

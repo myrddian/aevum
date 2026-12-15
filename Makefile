@@ -783,6 +783,11 @@ build/libg2-passes: build/libg2-passes.o build/libg2-core.o build/libc.o build/c
 build/libg2-passes-debug: build/libg2-passes.o build/libg2-core-debug.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libg2-passes.o build/libg2-core-debug.o
 
+build/compact-fill: fpga/test/compact/pp_fill.c build/libg2.o build/libc.o \
+                    $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
+	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2.o
+
 build/compact-probe: fpga/test/compact/probe.c build/libgfx.o build/libg2.o build/libsnd.o build/libc.o \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
 	build/cons32cc --isa=6 -I kernel/include -o $@.o $<

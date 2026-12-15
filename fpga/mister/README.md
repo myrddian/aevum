@@ -19,11 +19,21 @@ The [compact PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the
 16 MHz CPU, 128 MHz memory, 64 MHz graphics and 25.6 MHz video clocks.
 The CPU clock is an input to both the machine and the memory controller.
 
+The [47a PP schedule and board fit](../../docs/research/compact-v2-pp-issue.md)
+overlap instruction reads with launch and retirement. The compact build
+disables physical register retiming to preserve the CP issue boundary.
+
+The [build 46 input cache](../../docs/research/compact-v2-input-cache.md)
+uses the 64 KiB input store for managed PP reads and explicit scratch.
+See the frame replay comparison with build 45 for the effect on DDR demand.
+
 [Run 38c placement and timing](compact-fit.md) covers the whole board
 before [SDRAM buffering](../../docs/adr/0051-compact-sdram.md). See the
 [40b timing and earlier comparisons](compact-sdram.md) for cache and wait measurements.
 The [input buffer](../../docs/adr/0052-sdram-capture.md) uses a 64 MHz
-SDRAM pin clock while retaining the 128 MHz controller. The compact
+SDRAM pin clock while retaining the 128 MHz controller. The
+[compact memory sequence](../../docs/adr/0057-sdram-columns.md) issues
+separate commands for the low and high halfwords. The compact
 profile stages its own controller. The original profile keeps its fixed waits.
 
 Pass `-CompactV2` to the build command below to select the

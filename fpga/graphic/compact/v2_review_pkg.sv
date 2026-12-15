@@ -147,14 +147,14 @@ package v2_review_pkg;
 	} scrub_fwd_t;
 	typedef struct packed {
 		logic valid;
-		logic [23:0] address;
-		logic half;
+		logic [3:0] mask;
+		logic [95:0] address;
 	} demand_fwd_t;
 	typedef struct packed {
 		logic ready;
 		logic done;
 		logic fault;
-		logic [15:0] data;
+		logic [31:0] data;
 	} demand_rev_t;
 	typedef struct packed {
 		logic open;
@@ -239,9 +239,9 @@ package v2_review_pkg;
 	} fill_rev_t;
 	typedef struct packed {
 		logic valid;
-		logic [21:0] word_index;
-		logic [3:0] be;
-		logic [31:0] data;
+		logic [20:0] beat_index;
+		logic [7:0] be;
+		logic [63:0] data;
 	} transfer_fwd_t;
 	typedef struct packed {
 		logic take;
@@ -261,12 +261,12 @@ package v2_review_pkg;
 	} draining_rev_t;
 	typedef struct packed {
 		logic invalidate;
+		logic [16:0] sector;
 	} cache_fwd_t;
 	typedef struct packed {
 		logic check;
-		logic [21:0] word_index;
-		logic [3:0] be;
-		logic upload_write;
+		logic [20:0] beat_index;
+		logic [1:0] halves;
 	} protection_fwd_t;
 	typedef struct packed {
 		logic allow;
@@ -283,7 +283,7 @@ package v2_review_pkg;
 		logic ready;
 		logic beat;
 		logic [63:0] data;
-		logic visible;
+		logic written;
 		logic error;
 	} backend_rev_t;
 	typedef struct packed {

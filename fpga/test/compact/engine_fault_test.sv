@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Submit a one-pixel draw through MMIO and inject a terminal engine reply.
+// Submit a draw through MMIO and inject a terminal engine reply.
 module engine_fault_test;
 	import v2_review_pkg::*;
 	bit clk, reset=1, blank;
@@ -79,17 +79,17 @@ module engine_fault_test;
 		assert(!dispatch_rev.failed);
 	endtask
 
-	task automatic submit;
+	task automatic submit(input int width=1);
 		initialize();
-		// Surface 1 is one indexed VRAM pixel. Program 32 is all zero.
-		access('hf0260044,'h10001);
-		access('hf0260048,1);
+		// Surface 1 is one indexed VRAM row. Program 32 is all zero.
+		access('hf0260044,'h10000|width);
+		access('hf0260048,width);
 		access('hf026004c,'h80000003);
 		access('hf0264000,'h11000020); // PROG
 		access('hf0264004,'h22010001); // BANDS
 		access('hf0264008,1);
 		access('hf026400c,'h20020000); // DRAW at (0,0)
-		access('hf0264014,'h10001);
+		access('hf0264014,'h10000|width);
 		access('hf0264018,'h23000000); // ENDB, then zero END
 		access('hf005c304,0);
 		access('hf005c30c,1);
@@ -142,6 +142,30 @@ module engine_fault_test;
 		assert(starts==1 && commits==1 && retirements==1 && dispatch_rev.failed);
 	endtask
 
+	// Two groups are in the PP and a third is waiting at the adapter.
+	// Only the oldest replies. No completion from either younger group
+	// may be required to report the error and release the active list.
+	task automatic queued_failure;
+		submit(12);
+		do @(posedge clk); while(!issue_fwd.valid);
+		assert(issue_fwd.op==1 && issue_fwd.payload[41:34]==1);
+		@(negedge clk);
+		shade_fwd.ready=0;
+		repeat(16) begin
+			@(negedge clk);
+			assert(issue_fwd.valid && issue_fwd.op==1 && issue_fwd.payload[41:34]==2);
+			assert(!dispatch_rev.complete);
+		end
+		shade_fwd={3'b011,32'd0};
+		@(negedge clk);
+		shade_fwd='0;
+		repeat(12) @(negedge clk);
+		assert(dispatch_rev.failed && !dispatch_rev.running && !dispatch_rev.complete);
+		check_abort(0);
+		shade_fwd.ready=1;
+		$display("PASS terminal PP error flushes both younger groups with no extra replies");
+	endtask
+
 	task automatic recoverable_errors;
 		initialize();
 		access('hf0260014,2); // Reserved frame flag
@@ -158,15 +182,22 @@ module engine_fault_test;
 		@(negedge clk);
 		access('hf005c308,'h630,0);
 		access('hf005c314,1,0);
-		access('hf0264000,0); // Replace with END and resubmit without reset
+		access('hf0264000,'h31000020); // Explicit STORE, no descriptor fetch or issue
 		access('hf005c304,0);
 		access('hf005c30c,1);
 		wait(retirements==2);
 		@(negedge clk);
+		access('hf005c308,'h630,0);
+		access('hf005c314,7,0);
+		access('hf0264000,0); // Replace with END and resubmit without reset
+		access('hf005c304,0);
+		access('hf005c30c,1);
+		wait(retirements==3);
+		@(negedge clk);
 		access('hf005c308,'h402,0);
 		access('hf005c314,0,0);
-		assert(starts==2 && commits==3 && !dispatch_rev.failed);
-		$display("PASS malformed descriptor and opcode followed by successful retry without reset");
+		assert(starts==3 && commits==4 && !dispatch_rev.failed);
+		$display("PASS malformed descriptor and opcode, refused STORE followed by successful retry without reset");
 	endtask
 
 	initial begin
@@ -180,6 +211,7 @@ module engine_fault_test;
 			check_abort(i[2]);
 		end
 		$display("PASS terminal PP and blitter faults at all four phases, no replay or stuck submission");
+		queued_failure();
 		recoverable_errors();
 		$finish;
 	end

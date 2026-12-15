@@ -14,7 +14,8 @@ at 128 MHz and the CPU at 16 MHz. The default guest RAM window is 16 MiB.
 The [compact board](../mister/README.md#compact-v2) stages
 [`compact/cons32_sdram.sv`](compact/cons32_sdram.sv) in place of the original
 controller. It shares the chip mapping and decoder. Its [registered interface](../../docs/adr/0051-compact-sdram.md)
-has variable waits and a [64 MHz pin clock and paired input buffer](../../docs/adr/0052-sdram-capture.md).
+has variable waits, a [64 MHz pin clock](../../docs/adr/0052-sdram-capture.md)
+and [two explicit column commands per word](../../docs/adr/0057-sdram-columns.md).
 The original controller uses 128 MHz at the pins. See
 [`memory.sh`](../test/compact/memory.sh) for the transaction comparison.
 The fixed wait schedule and standalone measurements below describe the

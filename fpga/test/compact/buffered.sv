@@ -29,13 +29,13 @@ module buffered #(parameter bit CACHE = 1);
 	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(19)) chip0 (.*);
 	sdram_chip #(.HALF_RATE(1), .CHIP(1), .RAM_BITS(19)) chip1 (.*);
 
-	// The reply setup budget assumes writes on odd phases only. Sample
+	// Commands and replies change only on odd launch ticks. Sample
 	// after each memory edge so a simultaneous CPU capture cannot hide a change.
-	logic [32:0] previous_reply;
+	logic [38:0] previous_launch;
 	always @(negedge clk_mem) begin
 		if (!power_reset && ram.phase[0])
-			assert({ram.accepted,ram.reply} === previous_reply);
-		previous_reply = {ram.accepted,ram.reply};
+			assert({ram.phase[2],ram.step,ram.drive,ram.accepted,ram.reply} === previous_launch);
+		previous_launch = {ram.phase[2],ram.step,ram.drive,ram.accepted,ram.reply};
 	end
 	always @(negedge cpu_clk) if (!power_reset) assert(ram.phase == 4);
 
@@ -55,7 +55,8 @@ module buffered #(parameter bit CACHE = 1);
 		previous_pin_edge = $realtime;
 		if ({ras_n,cas_n,we_n} != 7 && cs_n != last_chip) $fatal(1, "late chip select");
 		last_chip = cs_n;
-		if (initialized && {ras_n,cas_n,we_n} == 3'b100) stores++;
+		// Count the high column once per complete write.
+		if (initialized && {ras_n,cas_n,we_n} == 3'b100 && a[0]) stores++;
 		if (initialized && {ras_n,cas_n,we_n} == 3'b001 && command != 0) refresh_busy++;
 	end
 
@@ -217,5 +218,5 @@ module buffered #(parameter bit CACHE = 1);
 		$display("PASS ROM upload, protection and readback");
 		$finish;
 	end
-	initial #20000000 $fatal(1,"timeout");
+	initial #30000000 $fatal(1,"timeout");
 endmodule

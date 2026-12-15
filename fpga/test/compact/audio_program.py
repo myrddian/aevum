@@ -50,8 +50,9 @@ pcm=0xf005b000
 channel=pcm+256
 synth=pcm+1024
 put(pcm,0)
-for _ in range(4):
-    put(pcm+4,0x20002000)
+# The readback must distinguish the two beats of a 16-bit SDRAM burst.
+for sample in (0x12342000, 0x20002000, 0x20002000, 0x20002000):
+    put(pcm+4,sample)
 put(pcm,0)
 read(pcm+4,2)
 put(channel,0)

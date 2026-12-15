@@ -8,6 +8,7 @@
 #include "storage.h"
 
 #include <cons32.h>
+#include <cons32_compact.h>
 #include <cons32_g2_driver.h>
 #include <kernel.h>
 #include <string.h>
@@ -123,6 +124,9 @@ static Cons32DeviceStatus acquire(void)
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
+    /* Cache once per acquisition so recording a transfer never touches the device. */
+    gc_state.compact = (*CONS32_IRQ_ENABLE & (1u << 8)) != 0 &&
+                       CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
     gc_state.caps.tram_input = hw.tram_input;
     gc_state.caps.tram_map = hw.tram_map;
     gc_state.caps.tram_output = hw.tram_output;

@@ -81,6 +81,13 @@ Both require equal heights and equal row byte counts and preserve the
 two pitches. Neither call translates pixels. Record transfers outside
 [band groups](libgfxcore-pp-v1.md#recording-and-composition).
 
+On [compact MiSTer](../devices/mister-compact-v2.md#graphics-submission-and-errors),
+a valid `core_store` call returns `CONS32_DEVICE_FAULT_UNAVAILABLE` without
+changing the draft, reserving descriptors or charging the frame. Invalid arguments
+still return INVALID. Keep data needed for later reuse in VRAM or main memory.
+`core_load` and the automatic output transfer at `core_end_bands` remain available.
+The full V2 profile retains explicit scratch readback.
+
 The following guest code draws a solid rectangle over an existing scene.
 The caller owns the context, the back view, the scene and presentation
 timing. A failed submit can also be retried while the draft remains open.

@@ -4,19 +4,23 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../../system/libgfxcore/storage.h"
 #include "../../system/libgfxcore/transfer.h"
 #include "gfx2_draw_test.h"
 
 #include <cons32_draw.h>
 
 /* Capture guest transfers in the component suite's DrawSet. Surface ids identify
- * views of one VRAM allocation. The C17 device runs the actual recorded words. */
+ * VRAM or input TRAM. The C17 device runs the actual recorded words. */
 static const CoreSurface views[] = {
     {0},
     {0, 16, 8, 17, 8, CORE_VRAM, 0, 0},
     {144, 16, 2, 3, 1, CORE_VRAM, 0, 0},
     {1, 15, 8, 17, 8, CORE_VRAM, 0, 0},
+    {0, 16, 8, 16, 8, CORE_INPUT, 0, 0},
+    {256, 16, 8, 16, 8, CORE_VRAM, 0, 0},
 };
+GcState gc_state;
 static CoreFrame frame;
 static GcMark draft;
 static DrawSet set;
@@ -33,7 +37,7 @@ bool gc_in_bands(void)
 
 bool gc_view(CoreView id, CoreSurface *s)
 {
-    assert(id >= 1 && id <= 3);
+    assert(id >= 1 && id < sizeof views / sizeof views[0]);
     *s = views[id];
     return true;
 }
@@ -48,6 +52,10 @@ uint32_t gc_surface(CoreView id, uint32_t write)
 {
     const CoreSurface *s = &views[id];
     assert(!write || id != 2);
+    if (s->space == CORE_INPUT) {
+        draw_set_surface(&set, id, s->offset, SIZE(s->width, s->height), s->stride, 0x80000013);
+        return id;
+    }
     draw_set_surface(&set, id, TARGET_BASE + s->offset, SIZE(s->width, s->height), s->stride,
                      s->bpp == 8 ? SURFACE_VRAM : 0x80000000);
     return id;
@@ -166,8 +174,36 @@ static void lines(void)
     gfx2_free(state);
 }
 
+static void scratch(void)
+{
+    gc_state.compact = true;
+    assert(core_load(&frame, 4, 1) == CONS32_DEVICE_OK);
+    assert(draft.words == 1 && set.list[0] == 0x30000020);
+    GcMark before = draft;
+    DrawSet saved = set;
+    assert(core_store(&frame, 4, 5) == CONS32_DEVICE_INVALID);
+    assert(core_store(&frame, 5, 4) == CONS32_DEVICE_FAULT_UNAVAILABLE);
+    assert(memcmp(&before, &draft, sizeof draft) == 0);
+    assert(memcmp(&saved, &set, sizeof set) == 0);
+
+    gc_state.compact = false;
+    assert(core_store(&frame, 5, 4) == CONS32_DEVICE_OK);
+    assert(draft.words == 2 && set.list[1] == 0x31000021);
+    uint8_t *state = gfx2_machine();
+    uint8_t *image = gfx2_vram(state) + TARGET_BASE;
+    for (uint32_t i = 0; i < 136; i++) {
+        image[i] = (uint8_t)i;
+    }
+    execute(state);
+    for (uint32_t y = 0; y < 8; y++) {
+        assert(memcmp(image + y * 17, image + 256 + y * 16, 16) == 0);
+    }
+    gfx2_free(state);
+}
+
 int main(void)
 {
+    scratch();
     rectangles();
     lines();
     return 0;

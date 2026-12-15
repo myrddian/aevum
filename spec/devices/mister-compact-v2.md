@@ -12,8 +12,10 @@ This opt-in FPGA profile specializes [graphics v14](mmio-v14.md), [sequencer v12
 The [board PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the CPU,
 graphics, video and memory clocks. The compact board uses a
 [64 MHz physical SDRAM interface](../../docs/adr/0052-sdram-capture.md)
-and a 128 MHz internal controller. Each paired read is buffered before
-acknowledgement.
+and a 128 MHz internal controller. Each aligned word uses
+[two explicit BL1 column commands](../../docs/adr/0057-sdram-columns.md),
+low half first. The second command requests auto-precharge. Both read
+samples must be present before a single reply can be returned.
 
 Machine reset comes from memory and loader startup, programming or a host
 reset. The host reset input is pulse-stretched in the board wrapper.
@@ -41,6 +43,12 @@ main RAM reads in one wait. The reference bus timing is unchanged.
 
 The board clocks graphics at 64 MHz and the CPU at 16 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input, map and output TRAM hold 64, 16 and 32 KiB respectively.
 
+The [compact managed cache](../../docs/research/compact-v2-input-cache.md)
+shares the 64 KiB input store with explicit scratch. Its 128 lines form 64
+two-way sets. The 512-byte line size and 128-byte demand transfers are
+implementation details. Explicit writes reserve their physical lines until
+reset. Managed reads still return VRAM data if both ways are reserved.
+
 Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 8. Bit 3 selects V2. The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 8 and STATUS bit 10 identifies the compact PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
 
 ## Graphics submission and errors
@@ -55,6 +63,19 @@ The producer fills the physical descriptor and list window at `F0260000` and `F0
 | 12 | Raster front page |
 
 Software checks lists and descriptor ranges before submission. An accepted commit may start and subsequently fail. A failed frame is not published. Its earlier VRAM writes may persist. Read FRAME_COMMIT at `F005C31C` with STATUS. A matching failure completes an outstanding publication wait with INVALID. Check published stamps first because an older frame may still be awaiting presentation. Do not use a fixed difference between STARTED and PUBLISHED as a count of queued work. A new launch or release clears the error indication. Rebuild any affected surfaces before reuse.
+
+The [compact command set](../../docs/adr/0058-compact-band-output.md) keeps
+`BANDS` (0x22) and `ENDB` (0x23). Each `ENDB` stores the current output bank
+to the resolved target automatically. Software supplies no transfer descriptor
+for this step. `LOAD` (0x30), `MOVE` (0x32) and VRAM blits (0x33–0x37) remain
+available.
+
+Executing an explicit `STORE` (0x31) raises the recoverable list error
+TRANSFER (7) at its command word before any descriptor fetch or transfer
+issue. The normal header, reserved immediate and slot checks take precedence.
+A taken `SKIPZ` decodes and skips the one-word command without executing it.
+[LIBGFXCORE](../abi/libgfxcore-v1.md#a-frame) rejects the request at recording
+time. This restriction covers all scratch spaces, including input and map RAM.
 
 The [graphics controller](../../docs/adr/0054-compact-graphics-dispatch.md)
 accepts a command once on READY. Dispatch reaches the CP one graphics
@@ -84,13 +105,22 @@ Upload backpressure delays the addressed FIFO write. A busy scanout
 holds a due blank until it can be accepted. Other graphics activity
 continues in both cases. The architectural FIFO can reach level zero
 while the physical drain is still writing VRAM. UPLOAD_STATUS stays
-DRAINING and the page locks remain in force until the last accepted
-word is visible. Poll IDLE for completion.
+DRAINING and the page locks remain in force until the bridge acknowledges
+the last DDR write. Poll IDLE for completion.
+
+The DDR port accepts a write on a rising graphics clock with write
+asserted and busy low. It must order later reads of those bytes after the
+accepted write. The bridge replies on the next clock after a VRAM write
+or the last beat of a 32-pixel framebuffer packet. Clear, upload, blit,
+band output and framebuffer writes require no verification read. FENCE
+waits for outstanding operations to retire. Display selection still waits
+for scaler blank after the last packet. The port has no separate physical
+write confirmation. See [the write contract](../../docs/research/compact-v2-band-writes.md#3-internal-bus-contract).
 
 On the graphics edge that accepts a blank, the VRAM fabric defers
 checked blitter and upload writes for that edge while the controller
 captures the displayed base. From the next edge through scanout,
-protection covers only the registered display range. Reads and the
+protection checks both enabled 32-bit halves against the registered display range. Reads and the
 publication edge are unchanged.
 
 The kernel refuses enabling graphics lending and granting a scene lease on this profile. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.

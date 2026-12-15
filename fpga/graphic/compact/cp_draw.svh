@@ -2,6 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 wire [23:0] store_address = band_base + band_product;
+// ENDB starts below 4 MiB and spans at most 1023 strides
+// of 4095 bytes plus 1024 bytes. High-half inputs cannot alias it.
+wire [7:0] sampled = managed & (need_tex | need_four | need_map);
+always_ff @(posedge clk) begin
+	if (reset || launch)
+		stored_low <= 0;
+	else if (blit_take)
+		stored_low <= store_band && store_address[23:22] == 0 && ~|band_stride[23:12];
+	if (state == POS)
+		wait_vram <= |(sampled & (stored_low ? ~high_input : 8'hff));
+end
+
 always_comb case (beat)
 	0: band_word = {26'd0,bank ? 3'd4 : 3'd3,3'd1};
 	1: band_word = 0;
@@ -46,14 +58,14 @@ task automatic draw_box;
 endtask
 task automatic finish_row;
 	begin
-		if ({1'b0,group_y}+13'd1 == lower)
+		if ({1'b0,cursor_y}+13'd1 == lower)
 			state <= ADVANCE;
 		else begin
-			group_y <= group_y + 1'b1;
-			group_x <= left[9:2];
+			cursor_y <= cursor_y + 1'b1;
+			cursor_x <= left[9:2];
 			row_word <= row_word + {4'b0,row_words};
 			ri <= 0;
-			state <= ROW;
+			state <= row_count == 0 ? GROUP : ROW;
 		end
 	end
 endtask
@@ -87,9 +99,11 @@ task automatic render_step;
 				else
 					state <= POS;
 			end
-			POS: begin
-				group_x <= left[9:2];
-				group_y <= upper[11:0];
+			// Drain at the next draw, leaving the walker free to decode ENDB
+			// and report the same fault location as a single-group PP.
+			POS: if (pp_free) begin
+				cursor_x <= left[9:2];
+				cursor_y <= upper[11:0];
 				row_word <= row_delta * row_words;
 				ri <= 0;
 				state <= ROW;
@@ -101,8 +115,8 @@ task automatic render_step;
 				ri <= ri + 1'b1;
 			end
 			GROUP: if (group_take) begin
-				if ({3'd0,group_x,2'd0}+13'd4 < right)
-					group_x <= group_x + 1'b1;
+				if (!constant_program && {3'd0,cursor_x,2'd0}+13'd4 < right)
+					cursor_x <= cursor_x + 1'b1;
 				else if (row_enabled) begin
 					ri <= 0;
 					state <= RESTORE;

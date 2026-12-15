@@ -189,9 +189,19 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 				refreshing <= refresh;
 			end else if (launch && !idle) begin
 				if (refreshing && step == 4) step <= 0;
-				else if (!refreshing && writing && step == 5) step <= 0;
-				else if (step == 8) step <= 0;
-				else step <= step + 1'b1;
+				else if (!refreshing && writing && step == 7) step <= 0;
+				else if (step == 9) step <= 0;
+				else case (step)
+					1: step <= 2;
+					2: step <= 3;
+					3: step <= 4;
+					4: step <= 5;
+					5: step <= 6;
+					6: step <= 7;
+					7: step <= 8;
+					8: step <= 9;
+					default: step <= 0;
+				endcase
 			end
 			if (issue) begin
 				location <= target;
@@ -201,21 +211,19 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 				enables <= state == CLEAR || aux_accept ? 4'hf : slot_lanes;
 				if (running && !aux_accept && slot_store) accepted <= sent;
 			end
-			if (launch && step == 8 && !auxiliary) accepted <= sent;
+			if (launch && step == 9 && !auxiliary) accepted <= sent;
 		end
 	end
 
-	// Capture only on the external rising-edge phase. Shift the first
-	// halfword into the second stage as the high halfword reaches the pad FF.
-	logic [15:0] dq_in, low_half;
+	// Two BL1 reads. Each READ is sampled by the chip one half-cycle
+	// after issue. CL2 data reaches the pad register at steps 7 and 9.
+	(* preserve *) logic [15:0] dq_in, low_half;
 	logic reply_valid;
 	always_ff @(posedge clk_mem) begin
-		if (!launch) begin
-			dq_in <= SDRAM_DQ;
-			low_half <= dq_in;
-		end
-		if (launch && step == 8) reply <= {dq_in,low_half};
-		reply_valid <= !power_reset && launch && step == 8 && auxiliary;
+		if (!launch) dq_in <= SDRAM_DQ;
+		if (launch && step == 7 && !writing) low_half <= dq_in;
+		if (launch && step == 9) reply <= {dq_in,low_half};
+		reply_valid <= !power_reset && launch && step == 9 && auxiliary;
 	end
 	assign aux_reply = reply_valid;
 	assign aux_q = reply;
@@ -224,6 +232,13 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	logic [2:0] pins;
 	logic [15:0] dq_out;
 	logic drive;
+	// Decide one SDRAM cycle before each BL1 write. The pad enable
+	// depends only on this registered decision and the reset override.
+	logic drive_next;
+	always_ff @(posedge clk_mem) begin
+		if (power_reset) drive_next <= 0;
+		else if (launch) drive_next <= writing && !refreshing && (step == 2 || step == 4);
+	end
 	assign {SDRAM_nRAS,SDRAM_nCAS,SDRAM_nWE} = pins;
 	assign SDRAM_DQ = drive ? dq_out : 16'bz;
 	always_ff @(posedge clk_mem) begin
@@ -231,7 +246,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 			pins <= NOP;
 			SDRAM_A <= 0;
 			SDRAM_BA <= 0;
-			drive <= 0;
+			drive <= !power_reset && drive_next;
 			dq_out <= step == 3 ? payload[15:0] : payload[31:16];
 			if (power_reset || state == POWER_WAIT) begin
 				SDRAM_nCS <= 0;
@@ -245,7 +260,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 					end
 					MODE_SET: begin
 						pins <= MODE;
-						SDRAM_A <= 13'h021;
+						SDRAM_A <= 13'h020;
 					end
 					default: pins <= REFRESH;
 				endcase
@@ -255,14 +270,13 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 				pins <= refreshing ? REFRESH : ACTIVE;
 				SDRAM_A <= location[26:14];
 				SDRAM_BA <= location[13:12];
-			end else if (!refreshing && step == 3) begin
+			end else if (!refreshing && (step == 3 || step == 5)) begin
+				// A10 requests auto-precharge only on the second column.
+				// A0 selects the halfword inside the aligned guest word.
 				pins <= writing ? WRITE : READ;
 				SDRAM_BA <= location[13:12];
-				SDRAM_A <= {writing ? ~enables[1:0] : 2'b0,1'b1,location[10:1]};
-				drive <= writing;
-			end else if (!refreshing && step == 4 && writing) begin
-				drive <= 1;
-				SDRAM_A[12:11] <= ~enables[3:2];
+				SDRAM_A[10:0] <= {step == 5,location[10:2],step == 5};
+				if (writing) SDRAM_A[12:11] <= step == 3 ? ~enables[1:0] : ~enables[3:2];
 			end
 		end
 	end

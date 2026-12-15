@@ -63,13 +63,17 @@ module cp_walk (
 	logic [7:0] need_tex,need_four,need_map;
 	logic [3:0] need_table,tables;
 	logic program_set, skip_clear;
+	logic [7:0] cursor_x, fill_color, high_input;
+	logic [11:0] cursor_y;
+	logic [2:0] fill_rd;
+	logic constant_program, stored_low, wait_vram;
 	logic [4:0] u;
 	logic [31:0] shadow [0:31],shadow_q;
 	logic [4:0] row_first;
 	logic [3:0] row_count, ri;
 	logic [12:0] row_limit;
 	logic [23:0] row_base,row_pitch,row_product;
-	wire row_enabled = row_count != 0 && {1'b0,group_y} < row_limit;
+	wire row_enabled = row_count != 0 && {1'b0,cursor_y} < row_limit;
 	wire bound = program_set && !(|(need_tex & ~(tex4|tex8))) &&
 		!(|(need_four & ~tex4)) && !(|(need_map & ~maps)) && !(|(need_table & ~tables));
 	logic band_open, bank;
@@ -124,19 +128,26 @@ module cp_walk (
 	assign row_valid = !CHECK && state == ROW_REQ && row_ok;
 	assign blit_valid = !CHECK && state == SEND && blit_ok;
 	assign blit_data = store_band ? band_word : x_word;
-	assign group_word = {bank,row_word+{5'd0,group_x}};
+	// A nonempty clipped group always has coverage. Reserve zero
+	// coverage for a write-only span, including both boundary lanes.
+	wire [12:0] last_pixel = right - 13'd1;
+	wire [7:0] final_word = last_pixel[9:2] - left[9:2];
+	assign group_x = constant_program ? fill_color : cursor_x;
+	assign group_y = constant_program ? {left[1:0],last_pixel[1:0],final_word} : cursor_y;
+	assign group_word = {bank,row_word+{5'd0,cursor_x}};
 	genvar k;
 	generate
 	for (k=0;k<4;k++) begin : coverage
-		wire [12:0] x = {3'd0,group_x,k[1:0]};
-		assign group_mask[k] = x >= left && x < right;
+		wire [12:0] x = {3'd0,cursor_x,k[1:0]};
+		assign group_mask[k] = !constant_program && x >= left && x < right;
 	end
 
 	endgenerate
 	cp_score scoreboard (
 		.clk,.reset,.clear(launch),.group_take,.group_done,.group_error,
 		.row_take,.row_done,.row_error,.blit_take,.blit_done,.blit_error,
-		.band(bank),.managed(|managed),.row_managed,
+		.band(bank),.managed(wait_vram),
+		.row_managed(row_managed && !(stored_low && row_base[23])),
 		.src(store_band ? (bank ? 3'd4 : 3'd3) : xs),.dst(store_band ? 3'd0 : xd),
 		.source_used(store_band || x_read),.group_ok,.row_ok,.blit_ok,.quiet,.pp_free,.broken
 	);
@@ -174,7 +185,7 @@ module cp_walk (
 		if (cfg_valid && cfg_ready && cfg_addr < 28 && resume != ROW && resume != RESTORE)
 			shadow[cfg_addr[4:0]] <= cfg_data;
 		shadow_q <= shadow[row_first + {1'b0,ri}];
-		row_product <= group_y * row_pitch;
+		row_product <= cursor_y * row_pitch;
 		band_product <= band_top * band_stride;
 		band_size <= pitch * band_height;
 	end
@@ -229,6 +240,7 @@ module cp_walk (
 				maps <= 0;
 				tables <= 0;
 				managed <= 0;
+				constant_program <= 0;
 				row_count <= 0;
 				u <= 0;
 				read_desc(FRAME,0,(CHECK || metadata) ? 15 : 5);

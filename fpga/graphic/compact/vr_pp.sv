@@ -6,7 +6,7 @@ module vr_pp (
 );
 	typedef enum logic [4:0] {
 		FREE, BIND, RESULT, DST_REQ, DST_WAIT, LAUNCH, EXEC, PUT_REQ, PUT_WAIT,
-		ROW_REQ, ROW_WAIT, SAMPLE, LOCAL_REQ, LOCAL_WAIT, REPLY, MAN_NEXT, MAN_REQ, MAN_WAIT
+		ROW_REQ, ROW_WAIT, SAMPLE, LOCAL_REQ, LOCAL_WAIT, REPLY, MAN_REQ, MAN_WAIT, ABORTED, CLEAR_REQ, VECTOR, TEXTURED
 	} state_t;
 	state_t state;
 	wire [41:0] in = issue_fwd.payload;
@@ -14,10 +14,26 @@ module vr_pp (
 	wire [31:0] cd = in[31:0];
 	wire [2:0] cs = ca[4:2];
 	wire idle;
-	wire ready = state == FREE && idle && !reset;
+	// One command owns writeback. A second may enter the address
+	// stage while the first group is waiting for a sample or a write.
+	logic [15:0] dst_ops;
+	logic streaming, queued;
+	logic [13:0] next_band;
+	wire [15:0] used = 16'hffff >> ~in[3:0];
+	wire span = in[21:18] == 0 && in[3:0] == 1;
+	wire needs_dst = |(dst_ops & used);
+	wire cfg, rv, ov, ofault, bind_write;
+	logic [7:0] managed;
+	wire ordered, tex_fault;
+	`include "pp_writeback.svh"
+	`include "pp_texture.svh"
+	wire overlap = streaming && !queued && state != RESULT &&
+		issue_fwd.op == 1 && !needs_dst && !span && !arithmetic && !textured;
+	wire ready = (state == FREE || overlap || (state == VECTOR && arithmetic) ||
+		(state == TEXTURED && textured && !tex_limit && !stopped)) && idle && !reset;
 	wire take = ready && issue_fwd.valid && issue_fwd.op != 3;
-	wire cfg = take && issue_fwd.op == 0;
-	wire bind_write = cfg && ca >= 64 && ca < 96;
+	assign cfg = take && issue_fwd.op == 0;
+	assign bind_write = cfg && ca >= 64 && ca < 96;
 	wire direct = ca < 28 || (ca >= 32 && ca < 64);
 	wire cfg_we = (cfg && direct) || (bind_write && ca[0]);
 	logic [31:0] size_word, stride_word;
@@ -34,14 +50,12 @@ module vr_pp (
 	wire [31:0] cfg_data = direct ? cd : ca[1] ? layout_word : shape;
 	logic [23:0] bases [0:7];
 	logic [24:0] extents [0:7];
-	logic [7:0] managed;
 
 	logic [41:0] command;
 	logic [31:0] dst, result;
 	logic failed;
 	wire [13:0] band = command[17:4];
 	wire [23:0] row_addr = command[23:0];
-	wire rv,ov,ofault;
 	wire [1:0] kind;
 	wire [2:0] req_slot;
 	wire [3:0] mask,ow;
@@ -50,21 +64,32 @@ module vr_pp (
 	logic [31:0] out_word;
 	logic [3:0] write_mask, present;
 	logic [63:0] response;
-	cons32_pp engine (
-		.clk,.reset,.cfg_we,.cfg_addr,.cfg_data,.start(state == LAUNCH),
-		.group_x(command[41:34]),.row_y(command[33:22]),.active(command[21:18]),
-		.dst,.last_pc(command[3:0]),.idle,
+	wire push = take && issue_fwd.op == 1;
+	wire stream_start = push && !needs_dst && !span;
+	assign vector_push = push && (vector_mode || texture_mode);
+	assign vector_result = ordered && ov && !ofault && vector_space;
+	assign packed_result = {ow,out_data,tags[head]};
+	wire [41:0] launch_word = state == LAUNCH ? command : in;
+	cons32_pp #(.STREAM(1)) engine (
+		.clk,.reset,.cfg_we,.cfg_addr,.cfg_data,.vector_mode,.texture_mode,.start(state == LAUNCH || stream_start),
+		.group_x(launch_word[41:34]),.row_y(launch_word[33:22]),.active(launch_word[21:18]),
+		.dst(stream_start ? 32'd0 : dst),.last_pc(vector_mode ? vector_pc : launch_word[3:0]),.idle,
 		.req_valid(rv),.req_kind(kind),.req_slot,.req_mask(mask),.req_offset(offsets),
-		.req_ready(state == EXEC),.rsp_valid(state == REPLY),.rsp_fault(failed),
-		.rsp_present(present),.rsp_data(response),
-		.out_valid(ov),.out_fault(ofault),.out_mask(ow),.out_data,.out_ready(state == EXEC)
+		.req_ready(state == EXEC || accept_sample),.rsp_valid(state == REPLY || tex_return),
+		.rsp_fault(texture_mode ? demand_rev.fault : failed),
+		.rsp_present(present),.rsp_data(texture_mode ? {32'd0,demand_rev.data} : response),
+		.out_valid(ov),.out_fault(ofault),.out_mask(ow),.out_data,
+		.out_ready(state == EXEC || (ordered && vector_space && !ofault))
 	);
-	assign shade_fwd = {ready,state == RESULT,state == RESULT && failed,result};
+	assign shade_fwd = {ready,completed || state == RESULT,
+		error_q || (state == RESULT && failed),result};
 
 	// The CP admits only surfaces contained in their address space. A lookup
 	// can still fall outside its binding (e.g. a tile index from a map).
 	logic [23:0] origin;
+	wire [23:0] binding_base = state == TEXTURED ? bases[req_slot] : origin;
 	logic [24:0] length;
+	wire [24:0] binding_size = state == TEXTURED ? extents[req_slot] : length;
 	logic external_read;
 	wire [3:0] active;
 	wire [95:0] absolute;
@@ -76,9 +101,9 @@ module vr_pp (
 	genvar k;
 	generate for (k=0;k<4;k++) begin : access
 		wire [23:0] off = offsets[k*24+:24];
-		wire [23:0] first = origin + off;
+		wire [23:0] first = binding_base + off;
 		wire [24:0] count = kind == 1 ? 25'd2 : 25'd1;
-		assign active[k] = mask[k] && {1'b0,off}+count <= length;
+		assign active[k] = mask[k] && {1'b0,off}+count <= binding_size;
 		assign absolute[k*24+:24] = first;
 `ifdef VERILATOR
 		// Keep the previous physical guard as an integration assertion.
@@ -104,31 +129,51 @@ module vr_pp (
 	end endgenerate
 
 	wire store = state == PUT_REQ;
-	wire band_req = store || state == DST_REQ;
+	wire clear_req = state == CLEAR_REQ;
+	wire band_req = store || clear_req || state == DST_REQ || ordered;
 	wire row_req = state == ROW_REQ;
-	wire send = band_req || row_req || state == LOCAL_REQ;
+	wire send = ordered ? vector_write : band_req || row_req || state == LOCAL_REQ;
 	assign local_fwd.valid = send && !reset;
 	assign local_fwd.op = band_req ? 2'd3 : row_req ? 2'd2 : {1'b0,kind[0]};
-	assign local_fwd.mask = band_req ? (store ? write_mask : 4'b0) : row_req ? 4'hf : present;
-	assign local_fwd.payload = band_req ? {out_word,18'd0,band} :
+	assign local_fwd.mask = ordered ? enables :
+		band_req ? (store ? write_mask : 4'b0) : row_req ? 4'hf : present;
+	assign local_fwd.payload = ordered ? {output_q[45:14],18'd0,output_q[13:0]} :
+		clear_req ? {29'd0,command[41:22],1'b1,band} :
+		band_req ? {out_word,18'd0,band} :
 		row_req ? {48'd0,row_addr[15:0]} : payload;
 
 	logic is_row;
-	logic [1:0] lane;
-	logic upper;
-	wire [23:0] lane_addr = absolute[lane*24+:24];
-	wire half = !is_row && kind == 1 && !lane_addr[0];
-	wire [23:0] requested = is_row ? row_addr + {22'd0,lane} : lane_addr + {23'd0,upper};
-	assign demand_fwd = {state == MAN_REQ && !reset,requested,half};
-	task automatic advance_lane;
-		begin
-			upper <= 0;
-			lane <= lane+1'b1;
-			state <= &lane ? (is_row ? RESULT : REPLY) : MAN_NEXT;
-		end
-	endtask
+	logic [95:0] requested;
+	assign demand_fwd = {!reset && (state == MAN_REQ || (state == TEXTURED && sample_valid)),present,requested};
 
-	// Decode one accepted command. All mutations still occur on the accepting edge.
+	// Remember exactly which program slots read the original band word.
+	// A shorter program can reuse the prefix of an older one.
+	always_ff @(posedge clk) begin
+		if (reset)
+			dst_ops <= 0;
+		else if (cfg && ca >= 32 && ca < 64 && !ca[0])
+			dst_ops[ca[4:1]] <= cd[31:28] == 4;
+	end
+
+	// Results and their band addresses leave in issue order. A terminal
+	// fault discards the younger address and stops all external requests.
+	always_ff @(posedge clk) begin
+		if (reset) begin
+			streaming <= 0;
+			queued <= 0;
+		end else if (state == RESULT) begin
+			streaming <= queued && !failed;
+			queued <= 0;
+		end else if (push && !vector_mode && !texture_mode) begin
+			streaming <= !needs_dst && !span;
+			if (state != FREE) begin
+				next_band <= in[17:4];
+				queued <= 1;
+			end
+		end
+	end
+
+	// Decode the head command. A streamed successor needs only its band address here.
 	task automatic accept_issue;
 		begin
 			failed <= 0;
@@ -149,15 +194,17 @@ module vr_pp (
 						state <= BIND;
 					end
 				endcase
-				1: state <= DST_REQ;
+				1: state <= span ? CLEAR_REQ : vector_mode ? VECTOR : texture_mode ? TEXTURED : needs_dst ? DST_REQ : EXEC;
 				2: begin
 					is_row <= 1;
-					lane <= 0;
-					upper <= 0;
+					present <= 4'hf;
+					high_part <= 0;
+					for (int j=0;j<4;j++)
+						requested[j*24+:24] <= in[23:0] + 24'(j);
 					if (in[23:0] > (in[24] ? 24'hfffffc : 24'h00fffc)) begin
 						state <= RESULT;
 						failed <= 1;
-					end else state <= in[24] ? MAN_NEXT : ROW_REQ;
+					end else state <= in[24] ? MAN_REQ : ROW_REQ;
 				end
 				default: state <= FREE;
 			endcase
@@ -170,6 +217,16 @@ module vr_pp (
 			failed <= 0;
 		end else case (state)
 			FREE: if (take) accept_issue();
+			VECTOR,TEXTURED: begin
+				if (accept_sample && rv) begin
+					requested <= absolute;
+					present <= active;
+				end
+				if (vector_fault)
+					state <= ABORTED;
+				else if (vector_done && outstanding == 1 && !vector_push)
+					state <= FREE;
+			end
 			BIND: begin
 				extents[slot] <= |row_total[35:25] ? 25'd0 : row_total[24:0]+{12'd0,tail};
 				state <= FREE;
@@ -191,18 +248,17 @@ module vr_pp (
 				length <= extents[req_slot];
 				external_read <= managed[req_slot];
 				is_row <= 0;
-				lane <= 0;
-				upper <= 0;
 				high_part <= 0;
 				response <= 0;
 				state <= SAMPLE;
 			end
 			SAMPLE: begin
+				requested <= absolute;
 				present <= kind == 2 ? mask : active;
 				if (kind == 2) begin
 					response <= remapped;
 					state <= REPLY;
-				end else state <= external_read ? MAN_NEXT : LOCAL_REQ;
+				end else state <= external_read ? MAN_REQ : LOCAL_REQ;
 			end
 			LOCAL_REQ: if (local_rev.ready) state <= LOCAL_WAIT;
 			LOCAL_WAIT: if (local_rev.done) begin
@@ -216,28 +272,24 @@ module vr_pp (
 					state <= REPLY;
 				end
 			end
-			MAN_NEXT: if (is_row || present[lane]) state <= MAN_REQ;
-					  else advance_lane();
 			MAN_REQ: if (demand_rev.ready) state <= MAN_WAIT;
 			MAN_WAIT: if (demand_rev.done) begin
-				if (demand_rev.fault) begin
-					failed <= 1;
-					state <= is_row ? RESULT : REPLY;
-				end else if (is_row) begin
-					result[lane*8+:8] <= demand_rev.data[7:0];
-					advance_lane();
-				end else if (kind == 1 && !half && !upper) begin
-					response[lane*16+:8] <= demand_rev.data[7:0];
-					upper <= 1;
-					state <= MAN_REQ;
+				failed <= demand_rev.fault;
+				if (is_row) begin
+					result <= demand_rev.data;
+					state <= RESULT;
 				end else begin
-					if (upper) response[lane*16+8+:8] <= demand_rev.data[7:0];
-					else response[lane*16+:16] <= demand_rev.data;
-					advance_lane();
+					for (int j=0;j<4;j++) begin
+						if (high_part) response[j*16+8+:8] <= demand_rev.data[j*8+:8];
+						else response[j*16+:8] <= demand_rev.data[j*8+:8];
+						requested[j*24+:24] <= requested[j*24+:24] + 24'd1;
+					end
+					high_part <= 1;
+					state <= kind == 1 && !high_part && !demand_rev.fault ? MAN_REQ : REPLY;
 				end
 			end
 			REPLY: state <= EXEC;
-			PUT_REQ: if (local_rev.ready) state <= PUT_WAIT;
+			PUT_REQ,CLEAR_REQ: if (local_rev.ready) state <= PUT_WAIT;
 			PUT_WAIT: if (local_rev.done) begin
 				failed <= local_rev.fault;
 				state <= RESULT;
@@ -248,7 +300,11 @@ module vr_pp (
 				failed <= local_rev.fault;
 				state <= RESULT;
 			end
-			RESULT: state <= FREE;
+			RESULT: begin
+				if (queued) command[17:4] <= next_band;
+				state <= failed ? ABORTED : queued ? EXEC : FREE;
+			end
+			ABORTED: ;
 			default: state <= FREE;
 		endcase
 	end

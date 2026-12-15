@@ -155,7 +155,7 @@ module vr_control (
 	wire pushing=ack && target==FIFO && wr && preliminary==0;
 	wire pop=level!=0 && phase;
 	wire [4:0] after_level=level+{4'd0,pushing}-{4'd0,pop};
-	// A push always leaves at least one word. Wait for physical visibility
+	// A push always leaves at least one word. Wait for DDR acceptance
 	// in DRAINING even if the architectural FIFO has already emptied.
 	wire drained=level==0 || (level==1 && phase);
 	wire closing=(us==2 || aborting) && drained && upload_rev.empty && !upload_rev.fault;
@@ -368,12 +368,12 @@ module vr_control (
 	assign view_fwd.valid=view_pending;
 	assign view_fwd.data=shown_r;
 	// Both raster pages are word aligned.
-	function automatic logic hits(input [23:0] base,input [21:0] count);
-		hits=(protection_fwd.word_index-base[23:2])<count;
-	endfunction
-	// On the blank edge, hold checked writes until the new base is
-	// registered. view_pending then protects it through scanout handoff.
-	wire on_screen=hits(shown_r,22'd196608);
-	assign protection_rev.allow=!protection_fwd.check || !(|protection_fwd.be) ||
-		(!blank && (!(picture_fwd.busy || view_pending) || !on_screen));
+	// Either 32-bit half may straddle a word-aligned display boundary.
+	wire [21:0] low = {protection_fwd.beat_index,1'b0};
+	wire [21:0] high = {protection_fwd.beat_index,1'b1};
+	wire low_hit = protection_fwd.halves[0] && (low-shown_r[23:2]) < 22'd196608;
+	wire high_hit = protection_fwd.halves[1] && (high-shown_r[23:2]) < 22'd196608;
+	// Defer grants on the blank edge until the new base has been registered.
+	assign protection_rev.allow = !protection_fwd.check || !(|protection_fwd.halves) ||
+		(!blank && (!(picture_fwd.busy || view_pending) || !(low_hit || high_hit)));
 endmodule
