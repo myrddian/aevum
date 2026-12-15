@@ -73,7 +73,7 @@ def run(m):
     assert console_size() is None and tile(576, 304) == cat
     send(motion(1023, 767))
     assert tile(1023, 767, 1, 1) == bytes([64]), "mouse cannot reach bottom right"
-    print("Compact GUI passed raster text, Pixel, retained moves, Escape, task restore, zoom and edge input")
+    print("V2 GUI passed raster text, Pixel, retained moves, Escape, task restore, zoom and edge input")
 
 
 if __name__ == "__main__":

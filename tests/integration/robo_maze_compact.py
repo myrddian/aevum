@@ -56,7 +56,7 @@ def first_floor(vm, center):
         assert len(actual) == len(steps), (actual, steps)
         errors = [abs(t - step * step_ms) for t, step in zip(actual, steps)]
         assert max(errors) <= 30, (actual, errors)
-    print(f"Compact Robo Maze floor visible in {board} ms, kick, lead and both bass gates on score")
+    print(f"V2 Robo Maze floor visible in {board} ms, kick, lead and both bass gates on score")
 
 
 def play(vm):
@@ -115,7 +115,7 @@ def play(vm):
 if __name__ == "__main__":
     with Machine(*sys.argv[1:], "--disk-volatile") as machine:
         play(machine)
-    print("Compact ROBOMAZE title, menu, maze, manual, editor and exit passed")
+    print("V2 ROBOMAZE title, menu, maze, manual, editor and exit passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

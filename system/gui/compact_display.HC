@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Compact V2 has one raster and no glyph plane. Keep the painted desktop
+// V2 has one raster and no glyph plane. Keep the painted desktop
 // in back, redraw changed character rows over it in composite, then copy
 // the finished surface to the current hardware back page. Transient cursor
 // and window previews are drawn last, so they never contaminate a snapshot.

@@ -88,7 +88,7 @@ def main():
         logo(machine, font)
     with Machine(mcp, kernel, image, "--disk-volatile") as machine:
         railball(machine, font)
-    print("Compact V2 LOGO text, LABEL, input and RAILBALL raster play passed")
+    print("V2 LOGO text, LABEL, input and RAILBALL raster play passed")
 
 
 if __name__ == "__main__":

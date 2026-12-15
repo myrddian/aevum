@@ -74,7 +74,7 @@ if __name__ == "__main__":
     for demo in ("duel", "robolisp"):
         with Machine(mcp, kernel, image, "--disk-volatile") as system:
             play(system, demo)
-        print(f"{demo} compact pitch, motion, text, music and exit passed", flush=True)
+        print(f"{demo} V2 pitch, motion, text, music and exit passed", flush=True)
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

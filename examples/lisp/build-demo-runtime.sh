@@ -114,9 +114,9 @@ else
 fi
 build/cons32cc --compile-all -c -I kernel/include -I "$scratch" -I "$includes" -I system/lisp \
     -I "$demo" -o "$scratch/runtime.o" "$@"
-set -- "$scratch/runtime.o" "build/lib$graphics.o" build/libsnd.o
+set -- "$scratch/runtime.o" "build/compat/lib$graphics.o" build/libsnd.o
 if [ "$flavor" = maze ]; then
-    set -- "$@" build/libdraw.o build/libtext.o build/libpp.o build/libgfxcore.o build/libg2-driver.o
+    set -- "$@" build/libdraw.o build/libtext.o build/libpp.o build/libgfxcore.o build/compat/libg2-driver.o
 fi
 build/cons32-ld --libc build/libc.o -o "$output" "$@"
 

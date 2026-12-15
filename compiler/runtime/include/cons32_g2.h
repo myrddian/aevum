@@ -11,7 +11,7 @@
 #include <cons32_gfx_values.h>
 
 /* LIBG2, the V2 graphics library (spec/abi/libg2-v1.md). Use one graphics library per
- * claim. Its open fails on a V1 machine with CONS32_DEVICE_FAULT_UNAVAILABLE. */
+ * claim. The SDK open returns CONS32_DEVICE_FAULT_UNAVAILABLE on emulator_1 and emulator_2. */
 
 #define CONS32_G2_VERSION 1u
 

@@ -83,7 +83,7 @@ Cons32DeviceStatus core_discard(CoreFrame *frame);
 Cons32DeviceStatus core_submit(CoreFrame *frame, CoreFence *fence);
 Cons32DeviceStatus core_wait(CoreContext ctx, CoreFence fence, uint32_t event, uint32_t timeout_ms);
 Cons32DeviceStatus core_load(CoreFrame *frame, CoreView dst, CoreView src);
-/* Explicit scratch readback is unavailable on compact MiSTer. ENDB still stores bands. */
+/* Explicit scratch readback is unavailable on V2. ENDB still stores bands. */
 Cons32DeviceStatus core_store(CoreFrame *frame, CoreView dst, CoreView src);
 
 Cons32DeviceStatus core_open(uint32_t mode, uint32_t flags, CoreContext *out);

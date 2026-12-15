@@ -30,6 +30,7 @@ Blitter_State :: struct {
 // On a Graphics V2 machine the V1-only fields (status, published, sprite_result, render_edges,
 // scene_copper, both raster page states and blitter) are zero and v2 holds the V2 state.
 Video_State :: struct {
+	profile:                                 string,
 	device:                                  u32, // 1 or 2
 	v2:                                      Maybe(Gfx2_State) `json:"v2,omitempty"`,
 	width, height:                           int,
@@ -48,7 +49,7 @@ inspect_video :: proc(system: ^Machine) -> Video_State {
 		display_working, _ := video_peek(system, 0x09c)
 		display_status, _ := video_peek(system, 0x0a0)
 		return {
-			device = 2, v2 = v2, width = width, height = height, frame = frame,
+			profile = profile_name(system.config), device = 2, v2 = v2, width = width, height = height, frame = frame,
 			display_copper = copper_state(display_working, display_status),
 		}
 	}
@@ -71,7 +72,7 @@ inspect_video :: proc(system: ^Machine) -> Video_State {
 	blit_edges, _ := video_peek(system, 0x0c8)
 	blit_remaining, _ := video_peek(system, 0x0cc)
 	return {
-		device = 1, width = width, height = height,
+		profile = profile_name(system.config), device = 1, width = width, height = height,
 		status = status, frame = frame, published = published,
 		sprite_result = sprite_result, render_edges = render_edges,
 		scene_copper = copper_state(scene_working, scene_status),

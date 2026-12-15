@@ -31,7 +31,7 @@ bus_write :: proc(t: ^testing.T, system: ^Machine, address, value, lanes: u32) {
 
 @(test)
 glyph_cells_follow_the_selection :: proc(t: ^testing.T) {
-	for config in ([2]Machine_Config{V1_CONFIG, V2_MIN_CONFIG}) {
+	for config in ([2]Machine_Config{EMULATOR_1_CONFIG, EMULATOR_2_MIN_CONFIG}) {
 		system: Machine
 		if !testing.expect(t, init(&system, config = config)) {
 			return
@@ -55,7 +55,7 @@ glyph_cells_follow_the_selection :: proc(t: ^testing.T) {
 
 @(test)
 glyph_registers_follow_the_selection :: proc(t: ^testing.T) {
-	for config in ([2]Machine_Config{V1_CONFIG, V2_MIN_CONFIG}) {
+	for config in ([2]Machine_Config{EMULATOR_1_CONFIG, EMULATOR_2_MIN_CONFIG}) {
 		system: Machine
 		if !testing.expect(t, init(&system, config = config)) {
 			return
@@ -73,7 +73,7 @@ glyph_registers_follow_the_selection :: proc(t: ^testing.T) {
 
 @(test)
 text_cells_follow_the_selection :: proc(t: ^testing.T) {
-	for config in ([2]Machine_Config{V1_CONFIG, V2_MIN_CONFIG}) {
+	for config in ([2]Machine_Config{EMULATOR_1_CONFIG, EMULATOR_2_MIN_CONFIG}) {
 		system: Machine
 		if !testing.expect(t, init(&system, config = config)) {
 			return

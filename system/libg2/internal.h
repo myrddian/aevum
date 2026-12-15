@@ -7,7 +7,7 @@
 #ifndef CONS32_LIBG2_INTERNAL_H
 #define CONS32_LIBG2_INTERNAL_H
 
-/* LIBG2 links six of LIBGFX's V2 driver objects (spec/abi/libg2-v1.md#names-and-build), so it
+/* LIBG2 shares LIBGFX's V2 driver objects (spec/abi/libg2-v1.md#names-and-build), so it
  * sees their names, the gfx2_* layer, through LIBGFX's own internal header. Nothing of LIBGFX
  * is compiled again: host.c defines the names those objects take from the rest of LIBGFX. */
 #include "../libgfx/internal.h"
@@ -16,6 +16,7 @@
 #include <cons32_gfx2.h>
 
 #define G2_PASS_TRANSFERS 223u
+#define G2_PASS_WORDS (G2_PASS_TRANSFERS + GFX2_COPY_VIEWS / 2 * (GFX2_COPY_WORDS - 1))
 #define G2_ASSET_BASE 0x800000u /* the asset heap runs to VRAM_SIZE - 1 */
 #define G2_SETTLE_FRAMES 64u /* the most vertical blanks a wait for one frame takes */
 #define G2_DISPLAY_WORDS 7u
@@ -44,7 +45,7 @@ typedef struct {
 
 typedef struct {
     bool open; /* a session exists, from the claim to the close */
-    bool compact; /* the single-raster board has no presentation or glyph windows */
+    bool single_raster; /* the single-raster board has no presentation or glyph windows */
     bool opening; /* the open has not yet published its bind frame */
     int32_t owner; /* the task that opened */
     uint32_t mode; /* CONS32_G2_1024 or CONS32_G2_640 */
@@ -133,9 +134,7 @@ Cons32DeviceStatus g2_slot_wait(bool sleeps);
  * guarded spans, closes it with JUMP 512 and commits it with g2_commit. Once a span fails, or
  * while the scene is leased, nothing more is written and it returns that status (CONFLICT, LOST
  * or BUSY). g2_part_slot is the transfer slot of the part's n-th transfer. */
-typedef struct {
-    uint32_t base, size, stride, word3;
-} G2SurfaceKey; /* a surface as the part tells surfaces apart */
+typedef Gfx2SurfaceKey G2SurfaceKey;
 
 /* The words of a transfer slot the library sets (Gfx2Transfer's, in descriptor order); words 10
  * to 15 are zero. A surface slot sets 4. */
@@ -155,9 +154,11 @@ typedef struct {
     Cons32DeviceStatus status; /* OK, BUSY when refused, INVALID past G2_PASS_TRANSFERS */
     uint32_t generation;
     uint32_t slot[G2_PASS_TRANSFERS][G2_SLOT_USED];
-    uint32_t list[G2_PASS_TRANSFERS];
+    Gfx2Copies copies;
+    uint32_t words;
+    uint32_t list[G2_PASS_WORDS];
     uint8_t same[G2_PASS_TRANSFERS];
-    uint16_t node[G2_PASS_TRANSFERS]; /* the list node, from 0, each transfer came from */
+    uint16_t node[G2_PASS_WORDS]; /* the list node, from 0, each transfer came from */
 } G2Part;
 
 extern G2Part g2_part;
@@ -171,7 +172,7 @@ uint32_t g2_part_surface(uint32_t base, uint32_t width, uint32_t height, uint32_
 Cons32DeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence);
 uint32_t g2_part_slot(uint32_t n);
 /* Stores transfer `n` of the part, its operands already slots. */
-void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t);
+void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t, uint32_t node);
 
 /* shadow.c: the RAM shadow of the owner part (spec/abi/libg2-v1.md#incremental-writes, design
  * ruling V13). g2_shadow_write writes the words of `part` that differ from what the library last

@@ -28,7 +28,7 @@ bench_open :: proc(
 	b: ^Bench,
 	path: string,
 	with_disk := false,
-	config := machine.V1_CONFIG,
+	config := machine.EMULATOR_1_CONFIG,
 ) -> bool {
 	b.ui = new(Ui)
 	ui_init(b.ui)

@@ -27,7 +27,7 @@ cmp "$scratch/GUI" "$5"
 
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"graphics-v2-system-test","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
-GRAPHICS_ARGS='--graphics v2-full --tram-input-kib 512 --tram-map-kib 64'
+GRAPHICS_ARGS='--graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64'
 PANE=3 # MAIN's text pane, the GUI's console after the rescue SHELL's console 2
 
 gui_tests=$(dirname "$0")/gui

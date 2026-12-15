@@ -20,7 +20,7 @@ oracle=$GRAPHICS_ARGS
 
 install_probe() {
     build/cons32cc --isa=6 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
-    build/cons32-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/$2.o"
+    build/cons32-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/compat/$2.o"
     system_img=$scratch/$1.img
     cp build/shell.img "$system_img"
     build/cons32-disk "$system_img" put "$scratch/GB" /BIN/GB
@@ -38,8 +38,8 @@ rows() {
 
 measure() {
     GRAPHICS_ARGS=$oracle
-    if [ "$1" = V1 ]; then
-        GRAPHICS_ARGS='--graphics v1'
+    if [ "$1" = emulator_1 ]; then
+        GRAPHICS_ARGS='--graphics emulator_1'
     fi
     start "$1"
     cmd "run /BIN/GB${3:-}" "$2"
@@ -53,7 +53,7 @@ case $1 in
         for demo in FLUX1 FLUX2 TUNNEL; do
             GRAPHICS_ARGS=$oracle
             if [ "$demo" = FLUX1 ]; then
-                GRAPHICS_ARGS='--graphics v1'
+                GRAPHICS_ARGS='--graphics emulator_1'
             fi
             start "$demo"
             cmd "run /DEMO/$demo bench" 250000000
@@ -75,30 +75,30 @@ case $1 in
         install_probe gfx-scenes libgfx
         echo 'machine scene streamed submit_edges wait_edges submit_blanks wait_blanks starts final_cost'
         measure oracle "$STEP_CLOCKS"
-        oracle='--graphics v2'
+        oracle='--graphics emulator_2'
         measure minimum "$STEP_CLOCKS"
         install_probe gfx-upload-v1 libgfx
         echo 'machine bytes offset lock edges refusals edges/byte'
-        measure V2 800000000 >"$scratch/data"
+        measure emulator_2 800000000 >"$scratch/data"
         awk '{printf "%s %.4f\n", $0, $5 / $2}' "$scratch/data"
         ;;
     pair)
         install_probe gfx-pair libgfx
-        measure V1 "$STEP_CLOCKS"
-        measure V2 "$STEP_CLOCKS"
+        measure emulator_1 "$STEP_CLOCKS"
+        measure emulator_2 "$STEP_CLOCKS"
         ;;
     text)
         install_probe gfx-text-v1 libgfx
-        measure V1 "$STEP_CLOCKS"
+        measure emulator_1 "$STEP_CLOCKS"
         install_probe g2-text libg2
-        measure V2 "$STEP_CLOCKS"
+        measure emulator_2 "$STEP_CLOCKS"
         ;;
     upload)
         install_probe gfx-upload-v1 libgfx
-        measure V1 800000000 >"$scratch/data"
+        measure emulator_1 800000000 >"$scratch/data"
         install_probe g2-upload libg2
-        measure V2 800000000 >>"$scratch/data"
-        measure V2 800000000 " locked" >>"$scratch/data"
+        measure emulator_2 800000000 >>"$scratch/data"
+        measure emulator_2 800000000 " locked" >>"$scratch/data"
         echo 'machine bytes offset lock edges refusals bytes/edge'
         awk '{printf "%s %.7f\n", $0, $2 / $5}' "$scratch/data"
         ;;

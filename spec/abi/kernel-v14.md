@@ -3,12 +3,12 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v14 · Compact raster handoff
+# CONS-32 kernel ABI v14 · V2 raster handoff
 
 Append `I32 GraphicsYieldOnAcquire(I32 on)` at profile export index 125
 after [SoundDspVersion](kernel-v13.md). Earlier indices are unchanged.
 
-Only the compact V2 graphics owner can offer its raster. On other
+Only the V2 graphics owner can offer its raster. On other
 profiles or for values outside 0 and 1 the call returns KERR_INVALID.
 A non-owner, a borrower or an owner enabling the offer without
 GraphicsRestores(1) receives KERR_NOT_FOUND. Success returns zero.

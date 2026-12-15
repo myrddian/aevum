@@ -24,7 +24,7 @@ def capture(directory):
                              ("write", cfg, "/SYS/BOOT.CFG")):
         subprocess.run(["build/cons32-disk", disk, op, source, dest], check=True)
     result = subprocess.run(["build/cons32-monitor", "--native", "build/kernel.c32n",
-                             "--graphics", "v2", "--disk", disk, "--disk-volatile",
+                             "--graphics", "emulator_2", "--disk", disk, "--disk-volatile",
                              "--vblanks", "180", "--gfx-profile", TRACE],
                             check=True, text=True, stdout=subprocess.PIPE)
     if "commit_refusals=0 upload_refusals=0" not in result.stdout:

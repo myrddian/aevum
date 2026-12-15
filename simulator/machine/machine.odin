@@ -121,12 +121,12 @@ init :: proc(
 	machine: ^Machine,
 	allocator := context.allocator,
 	ram_bytes: u32 = cpu.RAM_BYTES,
-	config := V1_CONFIG,
+	config := EMULATOR_1_CONFIG,
 ) -> bool {
 	if cpu.cons32_cpu_abi_version() != cpu.ABI_VERSION || !ram_size_valid(ram_bytes) {
 		return false
 	}
-	if config == COMPACT_CONFIG && ram_bytes != cpu.RAM_BYTES {
+	if config == V2_CONFIG && ram_bytes != cpu.RAM_BYTES {
 		return false
 	}
 	device_bytes := config_device_bytes(config)

@@ -39,7 +39,7 @@ line_of() {
 # The golden raster indices of the last frame (frame 120): sky 01 at (0, 0), a spark 03 at
 # (23, 27), the stage line 02 at (0, 152), the shadow 04 at (320, 429), and the object box's
 # cleared sky 01 at its top left corner (187, 175).
-GRAPHICS_ARGS='--graphics v2-full --tram-input-kib 512 --tram-map-kib 64'
+GRAPHICS_ARGS='--graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64'
 start v2
 keys 'run /DEMO/COPBLIT2 test 120\n'
 clocks 150000000
@@ -64,7 +64,7 @@ cmd 'run /DEMO/COPBLIT2 bench' 100000000
 finish "$system_v2_img"
 echo "copblit v2: $(line_of 1001 'COPBLIT2 submit')"
 
-GRAPHICS_ARGS='--graphics v1'
+GRAPHICS_ARGS='--graphics emulator_1'
 cp "$system_img" "$scratch/v1.img"
 "$disk_tool" "$scratch/v1.img" put "$copblit1" /BIN/TST/COPBLIT1
 start v1

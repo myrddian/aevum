@@ -22,7 +22,7 @@
 
 static bool target_valid(uint32_t target, uint32_t value)
 {
-    if (g2_state.compact) {
+    if (g2_state.single_raster) {
         return target >= CONS32_COPPER_RASTER_RGB(0) && target <= CONS32_COPPER_RASTER_RGB(255) &&
                value <= 0xFFFFFFu;
     }

@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as folder:
         image = str(Path(folder) / f"{device}.img")
         disk = "build/gui-v2.img" if device == "v2" else "build/gui-v1.img"
         with Machine("build/cons32-mcp", "build/kernel.c32n", disk,
-                     "--graphics", "v2-full" if device == "v2" else "v1", "--disk-out", image) as machine:
+                     "--graphics", "emulator_2" if device == "v2" else "emulator_1", "--disk-out", image) as machine:
             run(machine)
         verify(image, folder)
         print(f"MUSIC {device} piano roll, timing, clipboard, save, replay and silence passed")

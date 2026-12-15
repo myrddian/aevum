@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// CORE owns the 1024 display session. On compact V2 the glyph rows
+// CORE owns the 1024 display session. On V2 the glyph rows
 // are part of the raster draft. Full V2 has a separate hardware plane.
 static CoreContext display;
 static CoreFrame draft;

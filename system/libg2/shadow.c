@@ -24,16 +24,17 @@ static struct {
     uint32_t slots_known, surfaces_known, list_known; /* the prefixes the shadow holds */
     /* Surface slots from 3 that may still name a surface: written since they were last
      * withdrawn. Every gfx2_set_init withdraws them all, so forgetting keeps this. */
-    uint32_t surfaces_live;
+    uint32_t surfaces_live, copies_live, copies_known;
     uint32_t slot[G2_PASS_TRANSFERS][G2_SLOT_USED];
-    uint32_t surface[GFX2_OWNER_SURFACES][G2_SURFACE_USED];
-    uint32_t list[G2_PASS_TRANSFERS + 2u]; /* list words 0 to 224; 0 is the gate, never used */
+    uint32_t surface[GFX2_OWNER_SURFACES + GFX2_COPY_VIEWS][G2_SURFACE_USED];
+    uint32_t list[G2_PASS_WORDS + 2u];
 } shadow;
 
 void g2_shadow_invalidate(void)
 {
     shadow.generation++;
     shadow.slots_known = 0;
+    shadow.copies_known = 0;
     shadow.surfaces_known = 0;
     shadow.list_known = 0;
 }
@@ -42,6 +43,7 @@ void g2_shadow_reset(void)
 {
     g2_shadow_invalidate();
     shadow.surfaces_live = 0;
+    shadow.copies_live = 0;
 }
 
 uint32_t g2_shadow_generation(void)
@@ -49,7 +51,7 @@ uint32_t g2_shadow_generation(void)
     return shadow.generation;
 }
 
-/* Words 4 and 5 of a held slot are zero, as every write leaves them. */
+/* A program may have occupied this slot. Compare the reserved words too. */
 bool g2_shadow_holds(uint32_t n, const Gfx2Transfer *t)
 {
     if (n >= shadow.slots_known) {
@@ -57,8 +59,8 @@ bool g2_shadow_holds(uint32_t n, const Gfx2Transfer *t)
     }
     const uint32_t *row = shadow.slot[n];
     return row[0] == t->source && row[1] == t->destination && row[2] == t->src_xy &&
-           row[3] == t->dst_xy && row[6] == t->size && row[7] == t->color && row[8] == t->mode &&
-           row[9] == t->end_xy;
+           row[3] == t->dst_xy && !row[4] && !row[5] && row[6] == t->size &&
+           row[7] == t->color && row[8] == t->mode && row[9] == t->end_xy;
 }
 
 static uint32_t span_open(Writer *w)
@@ -188,7 +190,7 @@ static void list_run(Writer *w, const uint32_t *words, uint32_t first, uint32_t 
 /* The list words 1 to count and JUMP 512 after them, in runs of G2_SPAN_WORDS. */
 static void list_put(Writer *w, const G2Part *part)
 {
-    uint32_t count = part->head.count;
+    uint32_t count = part->words;
     uint32_t words[G2_SPAN_WORDS];
 
     for (uint32_t done = 0; done <= count && w->status == CONS32_DEVICE_OK;) {
@@ -236,6 +238,27 @@ static void surfaces_withdraw(Writer *w, uint32_t used)
     }
 }
 
+/* Slots 16..31 are private to V2 copies. Withdraw stale views before the
+ * next commit so an earlier asset cannot keep an upload page locked. */
+static void copy_views(Writer *w, const Gfx2Copies *copies)
+{
+    uint32_t used = copies->used;
+    uint32_t live = shadow.copies_live;
+    if (used > live) {
+        shadow.copies_live = used;
+    }
+    for (uint32_t i = 0; i < shadow.copies_live && w->status == CONS32_DEVICE_OK; i++) {
+        const Gfx2SurfaceKey *v = &copies->views[i];
+        uint32_t data[4] = {v->base, v->size, v->stride, i < used ? v->word3 : 0};
+        slot_put(w, GFX2_SLOT_SCENE_SURFACES + i, data, 4, shadow.surface[GFX2_OWNER_SURFACES + i],
+                 i < shadow.copies_known);
+    }
+    if (w->status == CONS32_DEVICE_OK) {
+        shadow.copies_live = used;
+        shadow.copies_known = used;
+    }
+}
+
 Cons32DeviceStatus g2_shadow_write(const G2Part *part, uint32_t *words)
 {
     Writer w = {CONS32_DEVICE_OK, 0};
@@ -247,6 +270,7 @@ Cons32DeviceStatus g2_shadow_write(const G2Part *part, uint32_t *words)
     transfers_put(&w, part);
     list_put(&w, part);
     surfaces_withdraw(&w, part->head.surfaces);
+    copy_views(&w, &part->copies);
     *words += w.words;
     if (w.status != CONS32_DEVICE_OK) {
         g2_shadow_invalidate();

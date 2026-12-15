@@ -179,7 +179,7 @@ run_program() {
     status=0
     # The MOD device fixtures directly address the historical sound SRAM.
     case "$1" in
-        */mod_*.HC) profile=v2-full ;;
+        */mod_*.HC) profile=emulator_2 ;;
         *) profile=v2 ;;
     esac
     "$monitor" --graphics "$profile" --native "$scratch/out.c32n" --max-clocks 50000000 \

@@ -13,7 +13,7 @@ import "core:testing"
 
 @(private = "file")
 fill_machine :: proc(t: ^testing.T, system: ^Machine) -> bool {
-	if !testing.expect(t, init(system, config = V2_MIN_CONFIG)) {
+	if !testing.expect(t, init(system, config = EMULATOR_2_MIN_CONFIG)) {
 		return false
 	}
 	if !testing.expect(t, load_native(system, V2_FILL_IMAGE)) {
@@ -59,7 +59,7 @@ timeline_v1_refused :: proc(t: ^testing.T) {
 @(test)
 timeline_zero_set_odin :: proc(t: ^testing.T) {
 	system: Machine
-	if !testing.expect(t, init(&system, config = V2_MIN_CONFIG)) {
+	if !testing.expect(t, init(&system, config = EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer destroy(&system)
@@ -161,7 +161,7 @@ timeline_snapshot_neutral :: proc(t: ^testing.T) {
 	testing.expect(t, bytes.equal(before, after))
 
 	restored: Machine
-	if !testing.expect(t, init(&restored, config = V2_MIN_CONFIG)) {
+	if !testing.expect(t, init(&restored, config = EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer destroy(&restored)
@@ -174,7 +174,7 @@ timeline_snapshot_neutral :: proc(t: ^testing.T) {
 @(test)
 timeline_csv :: proc(t: ^testing.T) {
 	system: Machine
-	if !testing.expect(t, init(&system, config = V2_MIN_CONFIG)) {
+	if !testing.expect(t, init(&system, config = EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer destroy(&system)

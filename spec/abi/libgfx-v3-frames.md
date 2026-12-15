@@ -20,6 +20,34 @@ The device side is [peripherals v14](../devices/mmio-v14.md), the
 [command-list ISA](../graphics/command-list-v1.md) and the
 [pixel-processor ISA](../graphics/pixel-processor-v1.md).
 
+## V2 bitmap copies
+
+V2 exposes one indexed raster pair. The scene and lease layouts below
+describe the extended emulator. The following rules take precedence on V2.
+
+LIBGFX batches and LIBG2 draw lists keep their logical transfers for
+admission, pass splitting and diagnostics. The first eight eligible copies
+per batch or pass each use two free surface descriptors in slots 16–31.
+The source is a managed 8 bpp input view. The target is the clipped
+rectangle of the raster back page. Both retain their original row strides.
+The transfer descriptor holds a PP program instead. Ten list words encode
+a fence, SURF, PROG, BANDS, DRAW, ENDB and a final fence. Each band uses
+at most 32 KiB with its pitch rounded up to four bytes.
+
+- A replace COPY from an independent bitmap or staging area qualifies at
+  32 pixels wide and 4,096 pixels in area after clipping.
+- A replace KEY also needs an immediately preceding replace FILL covering
+  exactly the same destination rectangle. The PP emits that colour for
+  transparent pixels. A fresh band cannot recover earlier raster contents.
+- Other copies keep the original transfer, including small draws, overlap,
+  logic modes, front-page sources and copies after the eight available pairs.
+  Explicit raw lists and LIBDRAW commands are unchanged.
+- In direct mode a full raster replacement by the first fill or independent
+  copy supersedes the initial front-to-back sync. Partial draws preserve it.
+
+Run `make test-v2-copy` to verify the installed objects, pixels and traffic.
+The [host profile](gfx-profile-v1.md) reports expensive scalar copies.
+
 ## VRAM map
 
 The driver divides VRAM by fixed addresses (*ruling F1*). Every region starts on a 64 KiB upload

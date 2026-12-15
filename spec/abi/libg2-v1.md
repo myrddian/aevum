@@ -19,6 +19,15 @@ writes, `g2_list_measure` and the submit flags (Task 7B), the release and debug 
 and text commands with the atlas, `g2_text_atlas` and `g2_font_reload` (Task 8). The header
 declares every call of this page.
 
+## V2 hardware
+
+The default, debug and driver objects target the [V2 hardware](../devices/mister-compact-v2.md).
+V2 has one indexed raster pair and palette Copper. Hardware overlay, glyph,
+scene and region operations are unavailable. Use raster text and PP draws.
+The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies) applies to draw lists.
+Raw commands are explicit. The historical device behavior below applies to
+the compatibility build on `--graphics emulator_2`. See [ADR 0063](../../docs/adr/0063-v2-graphics-sdk.md).
+
 ## Names and build
 
 Include `cons32_g2.h` in C and pass `build/libg2.o` as an explicit linker input with the normal
@@ -32,8 +41,9 @@ system image (`build/system-v2.img`) installs them at `/SYS/LIB/LIBG2.O` and
 - Use one graphics library per claim. A launcher may link LIBGFX alongside one G2
   implementation for separate claims under [ADR 0047](../../docs/adr/0047-graphics-sessions.md).
   `g2_open` returns `CONS32_DEVICE_BUSY` if the task already owns graphics.
-- LIBG2 is built from `system/libg2/` and six of LIBGFX's V2 driver objects
-  (`v2_set.o`, `v2_commit.o`, `v2_fence.o`, `v2_upload.o`, `v2_cost.o`, `v2_flight.o`) as LIBGFX
+- LIBG2 is built from `system/libg2/` and a subset of LIBGFX's V2 driver objects
+  (`v2_set.o`, `v2_commit.o`, `v2_fence.o`, `v2_upload.o`, `v2_cost.o`, `v2_flight.o`,
+  `v2_copy.o` and `target.o`) as LIBGFX
   builds them. `system/libg2/host.c` defines the seven names those objects take from the rest of
   LIBGFX (design ruling V10), so LIBGFX's object is built exactly as before.
 - Calls return a `Cons32DeviceStatus` and take 32-bit scalars and word-aligned records in RAM.
@@ -113,7 +123,7 @@ The others keep their meanings: OK, PENDING, NO_SPACE, INVALID, IO (a library fa
 refused a list the library built), BUSY (the call would have to wait and cannot, or must not),
 CONFLICT (another task has the screen), REFUSED (a lock that cannot clear, or from `g2_submit`
 a list the device refused: [release and debug builds](#release-and-debug-builds)) and
-FAULT_UNAVAILABLE (a V1 machine).
+FAULT_UNAVAILABLE (unsupported profile).
 
 **Interrupts off** (the design's owner decision 5). A call that would have to wait for a vertical blank or a
 publication returns `CONS32_DEVICE_BUSY` and changes nothing it does not state. A commit's copy
@@ -134,9 +144,10 @@ committed frame is unpublished, and closes nothing.
   flags of LIBGFX v1's `gfx_open`, with the same values, since MODE is a kept register: 0,
   `CONS32_G2_TEXT_OVERLAY` or `CONS32_G2_HIDDEN`, in the 640 mode only. Any other value, both
   flags (3) included, and any flag in the 1024 mode return INVALID, as LIBGFX v1's do.
-  1. It reads SYSTEM_FEATURES. With bit 3 clear it returns
-     `CONS32_DEVICE_FAULT_UNAVAILABLE` before it takes the claim, reads another register or
-     changes any state. This is the only thing the library does on a V1 machine.
+  1. The SDK checks IRQ enable bit 8 before reading SYSTEM_FEATURES, then requires
+     SYSTEM_FEATURES equal to 8 and STATUS bit 10. Other machines return
+     `CONS32_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility
+     object `build/compat/libg2.o` accepts V2 and `emulator_2` and refuses `emulator_1`.
   2. It returns BUSY if a G2 session is open, interrupts are off or the task already owns
      graphics (`GraphicsOwned()` is 1). This includes a claim taken by LIBGFX.
      Otherwise it takes the kernel claim with `GraphicsAcquire`, as LIBGFX v1 does, and declares
@@ -384,10 +395,10 @@ library's own, over the same addresses LIBGFX's shared code uses.
   - `g2_glyph_read` reads `length` bytes from `offset`, with `offset + length` at most 32,768.
     `g2_font_read` reads the 16 rows of each of `glyphs` glyphs from `first`, with `first +
     glyphs` at most 256. Both work in either resolution on extended V2.
-    On [compact V2](../devices/mister-compact-v2.md#display), `g2_font_read` uses
+    On [V2](../devices/mister-compact-v2.md#display), `g2_font_read` uses
     the guest copy of the 8 × 16 boot font in either resolution. Each row is
     one byte with the left pixel in bit 7. The same rows supply raster text.
-    `g2_glyph_read` and the glyph plane calls return UNAVAILABLE on compact.
+    `g2_glyph_read` and the glyph plane calls return UNAVAILABLE on V2.
   - `g2_copper_commit` takes `count` moves, at most 1,023, of two words each:
     `CONS32_COPPER_MOVE(line, target)` and the value. It checks them as LIBGFX v1's
     `gfx_copper_move` checks a display move (line below 768, lines in order, at most 8 on a

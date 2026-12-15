@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 kernel ABI v9
 
-On the [compact MiSTer board](../devices/mister-compact-v2.md) GraphicsLend(1)
+On the [V2 board](../devices/mister-compact-v2.md) GraphicsLend(1)
 and SceneLease return KERR_INVALID. The kernel leaves both list banks to
 their MMIO owners and acknowledges IRQ 8 without reading a global pending
 register. The kernel job service is unavailable. Disk and console code use

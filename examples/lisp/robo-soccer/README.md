@@ -66,13 +66,13 @@ Lisp omits the generic `DEVICE-CALL` bindings, which depend on LIBGFX.
 Use `run robolisp` on the same disk for those bindings and the compatibility
 renderer.
 
-On compact V2, both libraries unpack the pitch tiles, robots, ball and
+On V2, both libraries unpack the pitch tiles, robots, ball and
 direction markers into a single indexed bitmap in VRAM. Each match frame
 copies the pitch, applies five keyed blits in sprite priority order and
 flips the raster page. The HUD uses palette entries 32 and up, leaving
 entries 0–15 for the original art. The music uses the compact PCM mixer.
 
-On the full reference machine (`--graphics v2-full`), ROBOLISP uses
+On the full reference machine (`--graphics emulator_2`), ROBOLISP uses
 `gfx_scene_submit_next` to queue a scene after the previous one starts.
 On V1 it uses `gfx_scene_submit` and waits for publication. Run
 `PATH="/usr/bin:$PATH" make demo-duel-v2` for the full reference DUEL

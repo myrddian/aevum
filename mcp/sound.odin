@@ -84,7 +84,7 @@ sound_inspect :: proc(system: ^machine.Machine, call: Reply, arguments: json.Obj
 		}
 		voice = {words[0], words[1], words[2], words[3], words[4], words[5], words[6], words[7], words[8], words[9]}
 	}
-	if system.config == machine.COMPACT_CONFIG {
+	if system.config == machine.V2_CONFIG {
 		return inspect_compact_sound(system, call, state.globals, state.voices)
 	}
 	for &channel, index in state.channels {

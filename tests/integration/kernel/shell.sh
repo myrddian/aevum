@@ -301,7 +301,7 @@ expect_lines 11 'boot: launching /BIN/SHELL' '' "$hello" "$hello" "$hello" "$hel
 
 # Session 7: run the disk's graphics demo and return to the foreground shell.
 # Inspect the legacy raster flip counters on their reference device.
-GRAPHICS_ARGS='--graphics v1'
+GRAPHICS_ARGS='--graphics emulator_1'
 start graphics
 cmd 'run copblit' 40000000 # Wait for a visible flip after loading COPBLIT, which links LIBGFX.
 call video_inspect

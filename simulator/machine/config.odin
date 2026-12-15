@@ -11,10 +11,10 @@ import cpu "cons32:simulator/bindings"
 
 // The machine configuration of C/Odin ABI v22 (spec/abi/c-odin-v22.md, Creating a machine): the
 // graphics selection and the four sizes of the V2 device. A machine is given one at init and
-// keeps it for life. Snapshot v19 covers V1 and the full V2 reference.
+// keeps it for life. Snapshot v19 covers the two historical emulators.
 
 Machine_Config :: struct {
-	// Host selector. Compact and full V2 both expose guest graphics version 2.
+	// Host selector. V2 and emulator_2 both expose guest graphics version 2.
 	graphics:    u32,
 	// Bytes of input TRAM, map RAM, each output band buffer and VRAM. All zero for V1.
 	tram_input:  u32,
@@ -24,13 +24,13 @@ Machine_Config :: struct {
 }
 
 // The legacy device and differential reference.
-V1_CONFIG :: Machine_Config{graphics = cpu.GRAPHICS_V1}
+EMULATOR_1_CONFIG :: Machine_Config{graphics = cpu.GRAPHICS_V1}
 
 // The hardware profile fixes both the memory geometry and the device set.
-COMPACT_CONFIG :: Machine_Config{cpu.GRAPHICS_COMPACT, 65_536, 16_384, 32_768, 16_777_216}
+V2_CONFIG :: Machine_Config{cpu.GRAPHICS_COMPACT, 65_536, 16_384, 32_768, 16_777_216}
 
-// A V2 machine with the guaranteed minimum sizes of peripherals v14.
-V2_MIN_CONFIG :: Machine_Config {
+// The second historical emulator with its minimum sizes.
+EMULATOR_2_MIN_CONFIG :: Machine_Config {
 	graphics    = cpu.GRAPHICS_V2,
 	tram_input  = 65_536,
 	tram_map    = 16_384,
@@ -57,16 +57,29 @@ config_bus_contract :: proc(config: Machine_Config) -> u32 {
 	return 9 if config.graphics != cpu.GRAPHICS_V1 else 8
 }
 
-// Names the selection and, for V2, the sizes. Allocated with context.temp_allocator.
+// Profile names are independent of the guest device version and snapshot IDs.
+profile_name :: proc(config: Machine_Config) -> string {
+	switch config.graphics {
+	case cpu.GRAPHICS_V1:
+		return "emulator_1"
+	case cpu.GRAPHICS_V2:
+		return "emulator_2"
+	case cpu.GRAPHICS_COMPACT:
+		return "v2"
+	}
+	return "unknown"
+}
+
+// Describe the machine for snapshot diagnostics.
 config_name :: proc(config: Machine_Config) -> string {
-	if config == COMPACT_CONFIG {
+	if config == V2_CONFIG {
 		return "MiSTer V2 build 51"
 	}
 	if config.graphics == cpu.GRAPHICS_V1 {
-		return fmt.tprintf("V1")
+		return profile_name(config)
 	}
 	return fmt.tprintf(
-		"V2 with %d bytes of input TRAM, %d of map RAM, %d per band buffer and %d of VRAM",
+		"emulator_2 with %d bytes of input TRAM, %d of map RAM, %d per band buffer and %d of VRAM",
 		config.tram_input,
 		config.tram_map,
 		config.tram_output,

@@ -4,7 +4,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 SCENE2_SOURCES = $(SCENE_BENCH)/fixture.c $(SCENE_BENCH)/managed/main.c
-SCENE2_LIBS = build/libscene2.o build/libgfxcore.o build/libg2-driver.o
+SCENE2_LIBS = build/libscene2.o build/libgfxcore.o build/compat/libg2-driver.o
 
 build/scene2-bench.o: $(SCENE2_SOURCES) $(SCENE_BENCH)/bench.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(SCENE2_SOURCES)
