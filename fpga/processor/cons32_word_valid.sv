@@ -24,7 +24,7 @@ module cons32_word_valid (
 			0: sequence_ok = cond == 0;
 			1, 2: sequence_ok = 1;
 			3, 4: sequence_ok = target == 0;
-			5: sequence_ok = target < 1024 && width_m1 < 10 && alu < 12 && mem == 0;
+			5: sequence_ok = target < 1024 && width_m1 < 10 && alu != 12 && alu != 13 && mem == 0;
 			6: sequence_ok = word == 64'h6000000000000000;
 			7: sequence_ok = target < 256;
 			8: sequence_ok = word == 64'h8000000040000000;
@@ -33,7 +33,7 @@ module cons32_word_valid (
 	end
 	wire ctx_ok = alu == 1 && l == 0 && mem == 0 && m != 26 && !rpush &&
 		(ctx_write ? m != 30 && ((a >= 11 && a <= 14) || a == 17) : (a >= 11 && a <= 19));
-	assign valid = sequence_ok && cond <= 6 && alu <= 13 && kind <= 2 && mem <= 4 &&
+	assign valid = sequence_ok && cond <= 6 && kind <= 2 && mem <= 4 &&
 		(kind != 0 || dest == 0) && (!space_write || dest <= 31) &&
 		(!deep || ((a <= 62 || a == 255) && l != 0 && m != 30 && (a != 255 || m != 21) &&
 			(!deep_write || stack != 1) && (!exchange || stack == 0))) &&

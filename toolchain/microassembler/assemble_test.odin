@@ -224,7 +224,7 @@ image_round_trip :: proc(t: ^testing.T) {
 }
 
 @(test)
-decode_matches_validity_rules :: proc(t: ^testing.T) {
+decode_rejects_invalid_words :: proc(t: ^testing.T) {
 	halt := microcode.HALT_WORD
 	invalid := [?]u64 {
 		u64(8) << 60,
@@ -235,7 +235,8 @@ decode_matches_validity_rules :: proc(t: ^testing.T) {
 		u64(3) << 60 | u64(1) << 45,
 		u64(4) << 60 | u64(1) << 45,
 		u64(7) << 57 | u64(1) << 60,
-		u64(14) << 41,
+		u64(14) << 41 | 1, // MULH cannot take a bit-field width.
+		u64(15) << 41 | u64(1) << 5,
 		u64(3) << 39 | u64(63) << 31, // DEEP beyond the near reach (ADR 0033)
 		u64(30) << 26,
 		u64(3) << 24,
@@ -260,9 +261,16 @@ decode_matches_validity_rules :: proc(t: ^testing.T) {
 		_, ok := microcode.decode(word)
 		testing.expectf(t, !ok, "%016X decoded", word)
 	}
+}
+
+@(test)
+decode_roundtrips_valid_words :: proc(t: ^testing.T) {
 	valid := [?]u64 {
 		0,
-		halt,
+		microcode.HALT_WORD,
+		u64(14) << 41,
+		u64(15) << 41,
+		u64(5) << 60 | u64(14) << 41 | 9,
 		u64(26) << 26,
 		u64(27) << 26,
 		u64(2) << 24 | u64(21) << 16,

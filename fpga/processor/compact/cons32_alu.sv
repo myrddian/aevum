@@ -34,6 +34,7 @@ module cons32_alu (
 	generate for (b=1;b<31;b++) begin : field_bits
 		assign mask[b] = low_bit <= b && high_bit >= b;
 	end endgenerate
+	wire signed [63:0] product = $signed(l) * $signed(m);
 	always_comb begin
 		case (op)
 			0: value = l;
@@ -44,9 +45,11 @@ module cons32_alu (
 			6: value = l ^ m;
 			7: value = ~l;
 			8,9,10: value = shifted_word;
-			11: value = l * m;
+			11: value = product[31:0];
 			12: value = shifted_word & mask;
 			13: value = (l & ~mask) | (shifted_word & mask);
+			14: value = product[63:32];
+			15: value = product[47:16];
 			default: value = 0;
 		endcase
 		flags = {(op == 2 || op == 3) && sum[32], value[31], value == 0};

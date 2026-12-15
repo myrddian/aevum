@@ -37,6 +37,9 @@ alu_value :: proc(micro: Micro, l, m: u32) -> u32 {
 		return u32(i32(l) >> shift)
 	case .MUL:
 		return l * m
+	case .MULH, .MULQ16:
+		product := u64(i64(i32(l)) * i64(i32(m)))
+		return u32(product >> 32) if micro.alu == .MULH else u32(product >> 16)
 	case .EXTRACT:
 		return (m >> position) & mask
 	case .DEPOSIT:

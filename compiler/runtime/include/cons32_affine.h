@@ -9,7 +9,7 @@
 
 #include <cons32.h>
 
-/* Affine arithmetic stores the low word first. Products use 16-bit partials. */
+/* Affine arithmetic stores the low word first. Old firmware uses 16-bit partials. */
 static inline void cons32_affine_negate(uint32_t value[2])
 {
     value[0] = 0u - value[0];
@@ -18,6 +18,10 @@ static inline void cons32_affine_negate(uint32_t value[2])
 
 static inline void cons32_affine_product(int32_t a, int32_t b, uint32_t value[2])
 {
+#if defined(__CONS32__) && defined(CONS32_WIDE_MUL)
+    value[0] = (uint32_t)a * (uint32_t)b;
+    value[1] = (uint32_t)__builtin_mulh(a, b);
+#else
     uint32_t x = a < 0 ? 0u - (uint32_t)a : (uint32_t)a;
     uint32_t y = b < 0 ? 0u - (uint32_t)b : (uint32_t)b;
     uint32_t low = (x & 0xFFFFu) * (y & 0xFFFFu);
@@ -29,6 +33,7 @@ static inline void cons32_affine_product(int32_t a, int32_t b, uint32_t value[2]
     if ((a < 0) != (b < 0)) {
         cons32_affine_negate(value);
     }
+#endif
 }
 
 static inline void cons32_affine_subtract(uint32_t value[2], const uint32_t term[2])

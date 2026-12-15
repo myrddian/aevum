@@ -9,6 +9,7 @@ module cons32_alu (
 );
 	logic carry;
 	wire [31:0] mask = 32'hffffffff >> (31 - width_minus_one);
+	wire signed [63:0] product = $signed(l) * $signed(m);
 	always_comb begin
 		carry = 0;
 		case (op)
@@ -23,9 +24,11 @@ module cons32_alu (
 			8: value = l << m[4:0];
 			9: value = l >> m[4:0];
 			10: value = $signed(l) >>> m[4:0];
-			11: value = l * m;
+			11: value = product[31:0];
 			12: value = (m >> position) & mask;
 			13: value = (l & ~(mask << position)) | ((m & mask) << position);
+			14: value = product[63:32];
+			15: value = product[47:16];
 			default: value = 0;
 		endcase
 		flags = {carry, value[31], value == 0};

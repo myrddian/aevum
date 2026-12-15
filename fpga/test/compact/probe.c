@@ -67,6 +67,9 @@ static int check_profile(void)
     uint32_t readback = 0;
     Cons32GfxRegion region = {0};
 
+    CHECK(__builtin_mulh(-65536, 65536) == -1);
+    CHECK(__builtin_mulq16(-98304, 163840) == -245760);
+    CHECK(__builtin_mulq16(-1, 1) == -1);
     CHECK((*CONS32_SYSTEM_FEATURES & 8u) != 0);
     CHECK((*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0);
     CHECK(*CONS32_GFX2_TRAM_INPUT_SIZE == 65536u && *CONS32_GFX2_VRAM_SIZE == 16777216u);

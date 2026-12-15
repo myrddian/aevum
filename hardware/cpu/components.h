@@ -28,7 +28,9 @@ enum alu_operation {
     ALU_SAR,
     ALU_MUL,
     ALU_EXTRACT,
-    ALU_DEPOSIT
+    ALU_DEPOSIT,
+    ALU_MULH,
+    ALU_MULQ16
 };
 /* L_DEEP and the DEEP and XCHG destinations take their depth from A_ADDR (ADR 0033). */
 enum l_source { L_A, L_TOS, L_NOS, L_DEEP };

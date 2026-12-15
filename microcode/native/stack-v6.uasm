@@ -40,5 +40,18 @@ op_waitirq:
 
 .include "lisp.uasm"
 
+; Append after the previous image's handlers to keep their addresses stable.
+.dispatch 0x4D op_mulh
+.dispatch 0x4E op_mulq16
+.dispatch 0x4F op_mulw
+op_mulh:
+    MULH NOS TOS -> TOS POP NATIVE
+op_mulq16:
+    MULQ16 NOS TOS -> TOS POP NATIVE
+op_mulw:
+    MULH NOS TOS -> M7
+    MUL NOS TOS -> NOS
+    PASS_M A0 M7 -> TOS NATIVE
+
 ; SPDX-FileCopyrightText: 2026 Enzo Reyes
 ; SPDX-License-Identifier: GPL-3.0-or-later

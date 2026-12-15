@@ -40,6 +40,8 @@ static uint64_t respond_to_bus(Vcons32_lockstep &dut, TestRam &ram, unsigned cmd
 struct GuestCase {
     TestRam ram;
     unsigned top, depth, instructions;
+    unsigned low = 0;
+    bool check_low = false;
 };
 
 template <typename Check>
@@ -47,6 +49,7 @@ static void check_guest_result(const Vcons32_lockstep &dut, const GuestCase *gue
 {
     if (guest != nullptr) {
         check(dut.tos, guest->top, "expected TOS");
+        if (guest->check_low) check(dut.nos, guest->low, "expected low product");
         if (guest->depth != UINT32_MAX) check(dut.buffered, guest->depth, "final stack depth");
         if (guest->instructions) check(dut.native_count, guest->instructions, "guest instructions dispatched");
     }
@@ -103,6 +106,35 @@ static void run(const char *label, const Words &words, const Dispatch &dispatch,
     std::cout << label << " passed\n";
 }
 
+// Exercise all three v6 slots, both halves of MULW and underflow before
+// the first microinstruction. Compute the oracle with unsigned corrections.
+static void check_multiply(const Words &words, const Dispatch &dispatch)
+{
+    const uint32_t cases[][2] = {
+        {0xfffffffe, 0x8000}, {0xffffffff, 1}, {0x80000000, 0x80000000},
+        {0x7fffffff, 0x80000001}, {0xfffe8000, 0x28000},
+    };
+    unsigned wait = 0;
+    for (const auto &pair : cases) {
+        uint32_t a = pair[0], b = pair[1];
+        uint64_t bits = uint64_t(a) * b;
+        if (a >> 31) bits -= uint64_t(b) << 32;
+        if (b >> 31) bits -= uint64_t(a) << 32;
+        for (unsigned op : {0x21, 0x4d, 0x4e, 0x4f}) {
+            uint32_t top = bits >> (op == 0x21 ? 0 : op == 0x4e ? 16 : 32);
+            bool wide = op == 0x4f;
+            GuestCase guest{{(a << 16) | 0x01fe, (a >> 16) | 0x01fe0000, b, op},
+                            top, wide ? 2u : 1u, 4, uint32_t(bits), wide};
+            run("multiply", words, dispatch, CONS32_HALTED, 0, false, &guest, wait);
+        }
+        wait++;
+    }
+    for (unsigned op : {0x4d, 0x4e, 0x4f}) {
+        GuestCase guest{{(op << 16) | 0x0701, 0}, 7, 1, 2};
+        run("multiply underflow", words, dispatch, CONS32_FAULTED, CONS32_MICRO_TRAP, false, &guest);
+    }
+}
+
 static void check_clock_context()
 {
     Words words(4096, halt);
@@ -140,6 +172,7 @@ extern "C" int run_rtl_suite(int argc, char **argv)
         run(argv[i], words, dispatch, CONS32_HALTED, 0, false, i == 3 ? &guest : nullptr);
         if (i == 3) run("native add, immediate memory", words, dispatch, CONS32_HALTED, 0, false, &guest, 0);
         if (i == 3) {
+            check_multiply(words, dispatch);
             run("RAM-backed stack", words, dispatch, CONS32_HALTED, 0, false, &far, 1);
             run("compiled C recursion", words, dispatch, CONS32_HALTED, 0, false, &compiled, 1);
             run("resident stack exchange", words, dispatch, CONS32_HALTED, 0, false, &exchange, 0);
@@ -151,9 +184,9 @@ extern "C" int run_rtl_suite(int argc, char **argv)
     // Populate A0 with all ones and M1 with four, then chain every ALU operation.
     words[0] = (UINT64_C(7)<<41) | (UINT64_C(1)<<24);
     words[1] = (UINT64_C(1)<<41) | (UINT64_C(18)<<26) | (UINT64_C(2)<<24) | (1u<<16);
-    for (unsigned op=0; op<14; ++op)
+    for (unsigned op=0; op<16; ++op)
         words[2+op] = (uint64_t(op)<<41) | (UINT64_C(1)<<26) | (1u<<24) |
-                      ((op+1)<<16) | (1u<<10) | (op>=12 ? (4u<<5)|7u : 0u);
+                      ((op+1)<<16) | (1u<<10) | (op==12 || op==13 ? (4u<<5)|7u : 0u);
     run("all ALU operations", words, dispatch, CONS32_HALTED, 0);
     words[0] = UINT64_C(2)<<60;
     run("recursive call overflow", words, dispatch, CONS32_FAULTED, CONS32_RETURN_OVERFLOW);

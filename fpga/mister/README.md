@@ -22,6 +22,8 @@ The [programmable audio endpoint](../sound/synth/README.md#compact-board)
 shares the 64 MHz PLL output. Its reset, local registers and sample deadlines
 are independent of the graphics engine. See [build 61b](compact-audio.md) for
 the placement, timing and verification record.
+[Build 62](compact-multiply.md) adds the signed wide CPU multiply and
+records the placement and timing change from 61b.
 
 The [47a PP schedule and board fit](../../docs/research/compact-v2-pp-issue.md)
 overlap instruction reads with launch and retirement. The compact build
