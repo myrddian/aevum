@@ -1,0 +1,18 @@
+usage: dsp info [file] | load file | play | drop
+
+DSP INFO shows the installed instrument, generation, cost and fault word.
+State 0 is factory, 1 stopped, 2 loading, 3 priming, 4 running, 5 faulted.
+DSP INFO file checks a C32D image without touching the sound device.
+DSP LOAD file installs one instrument. A new load replaces the previous one.
+DSP PLAY plays its defaults until Q or Ctrl-C. DSP DROP forgets the image.
+
+Try the included patches
+  dsp load /sys/sound/tone.dsp
+  dsp play
+  dsp info /sys/sound/echo.dsp
+  dsp load /sys/sound/echo.dsp
+  dsp play
+
+The patch stays installed between tasks until DROP, replacement or reset.
+The player owns sound during playback. Some patches need note controls
+from a custom player. On older machines only file inspection is available.

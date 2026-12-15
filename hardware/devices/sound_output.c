@@ -5,7 +5,7 @@
  */
 
 #include "graphics_layout.h"
-#include "sound_internal.h"
+#include "sound_dsp.h"
 
 void sound_mix_add(SoundMix *mix, int32_t value, uint32_t pan, bool filtered)
 {
@@ -40,6 +40,9 @@ void sound_tick_ingress(uint8_t *state, uint32_t packed)
 {
     uint32_t accumulator = sound_read(state, SOUND_ACCUMULATOR) + CONS32_SAMPLE_RATE;
     if (accumulator < SOUND_CLOCK_RATE) {
+        if (graphics_is_compact(state) && dsp_get(state, DSP_MODE) == DSP_RUNNING) {
+            sound_dsp_progress(state, 1);
+        }
         sound_write(state, SOUND_ACCUMULATOR, accumulator);
         return;
     }
@@ -56,7 +59,11 @@ void sound_tick_ingress(uint8_t *state, uint32_t packed)
         sound_write(state, SOUND_STATUS, sound_read(state, SOUND_STATUS) | events);
         irq_raise(state, IRQ_SOUND);
     }
-    sound_voice_frame(state, &mix);
+    if (compact) {
+        sound_dsp_frame(state, &mix);
+    } else {
+        sound_voice_frame(state, &mix);
+    }
     int32_t filtered = sound_filter_frame(state, mix.filter_in);
     mix.left += sound_signed_i16(packed & UINT32_C(0xffff));
     mix.right += sound_signed_i16(packed >> 16);

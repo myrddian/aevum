@@ -5,7 +5,7 @@
  */
 
 #include "graphics_layout.h"
-#include "sound_internal.h"
+#include "sound_dsp.h"
 
 enum sound_register_offset {
     SRAM_ADDR = 0,
@@ -65,6 +65,9 @@ static uint64_t sound_read_register(const uint8_t *state, uint32_t offset)
     }
     uint32_t reg = offset % BANK_STRIDE / 4;
     if (graphics_is_compact(state)) {
+        if (dsp_port(offset) || in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x24)) {
+            return sound_dsp_read(state, offset);
+        }
         if (offset == RAMP_STATUS) {
             return CONS32_BUS_READY | sound_read(state, SOUND_RAMP_STATUS);
         }
@@ -132,8 +135,10 @@ static bool sound_write_global(uint8_t *state, uint32_t offset, uint32_t data)
 
 uint64_t sound_register_access(uint8_t *state, uint32_t offset, bool write, uint32_t data)
 {
+    bool compact = graphics_is_compact(state);
+    uint32_t overlay = compact ? sound_dsp_probe(state, offset, write, data) : 0;
     if (!write) {
-        uint64_t result = sound_read_register(state, offset);
+        uint64_t result = sound_read_register(state, offset) | overlay;
         if (offset == SRAM_DATA) {
             advance_sample_address(state);
         }
@@ -142,7 +147,9 @@ uint64_t sound_register_access(uint8_t *state, uint32_t offset, bool write, uint
     if (offset & 3u) {
         return BUS_FAILURE;
     }
-    bool compact = graphics_is_compact(state);
+    if (compact && (dsp_port(offset) || in_bank(offset, VOICE, CONS32_SOUND_VOICE_COUNT, 0x24))) {
+        return sound_dsp_write(state, offset, data);
+    }
     bool accepted;
     uint32_t reg = offset % BANK_STRIDE / 4;
     if (offset <= FILTER_MODE) {
@@ -171,7 +178,7 @@ uint64_t sound_register_access(uint8_t *state, uint32_t offset, bool write, uint
 uint32_t cons32_sound_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
 {
     uint64_t result = sound_read_register(state, offset);
-    if (result & CONS32_BUS_ERROR) {
+    if (result & (CONS32_BUS_ERROR | CONS32_BUS_REFUSED)) {
         return 0;
     }
     *value = (uint32_t)result;
@@ -186,6 +193,7 @@ void sound_reset(uint8_t *state)
     sound_write(state, SOUND_MASTER, 0xffffu);
     if (graphics_is_compact(state)) {
         sound_compact_reset(state);
+        sound_dsp_reset(state);
     }
     for (uint32_t voice = 0; voice < CONS32_SOUND_VOICE_COUNT; voice++) {
         sound_write(state, sound_voice_index(voice) + VOICE_LFSR, SOUND_LFSR_MASK);
@@ -211,7 +219,7 @@ uint32_t sound_valid(const uint8_t *state)
             return 0;
         }
     }
-    return sound_filter_valid(state) && sound_voice_valid(state) &&
+    return (!compact || sound_dsp_valid(state)) && sound_filter_valid(state) && sound_voice_valid(state) &&
            (compact ? sound_compact_valid(state) : sound_channel_valid(state));
 }
 

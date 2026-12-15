@@ -375,3 +375,26 @@ and zero otherwise. This query leaves playback state untouched.
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
+
+## Programmable synthesis
+
+The [v12 sound claim](kernel-v12.md) covers both the twelve PCM channels and
+the synthesis engine. Factory voices and a running user patch exclude one another.
+All seven calls return `Cons32DeviceStatus`. Pass four-byte-aligned guest buffers.
+
+| Call | Behavior |
+| --- | --- |
+| `snd_dsp_validate(file, bytes)` | Check an entire 4,128-byte v1 or 35,872-byte v2 image, including CRC, schedule and instruction legality. No hardware needed. |
+| `snd_dsp_info(&info)` | Read full device ID, status, generation, patch ID, shape, cost, fault and frame without acquiring sound. Generation zero means empty. |
+| `snd_dsp_load(file, bytes)` | Validate first, open a session if needed and install a silent image. Keep the buffer unchanged until the call returns. BEGIN invalidates the old image. |
+| `snd_dsp_play(patch_id, generation)` | Check both identifiers and start the installed program with its initial parameters. A stale selection returns LOST. |
+| `snd_dsp_apply(edits, count)` | Submit 1–32 ordered index and value pairs as one update. Use the low 24 bits, including for signed values. Local validation precedes any staging. |
+| `snd_dsp_stop()` | Silence the user patch and restore factory access. The installed image remains available. |
+| `snd_dsp_drop()` | Forget the installed image and restore factory access. |
+
+For an installed patch call `snd_init()`, read `SndDspInfo`, check the expected
+patch ID, then play that generation. Set master levels with `snd_set_master`.
+For the [tone](../../toolchain/dsp/examples/tone.asm) patch, edit index 0 for
+phase step and index 1 for gain. Split larger changes across batches. Complete
+the session with `snd_shutdown()`. The kernel releases the claim at task exit.
+The [guest test](../../tests/dsp/client.c) plays PCM alongside an instrument.

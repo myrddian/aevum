@@ -8,7 +8,7 @@
 
 #include "cons32_machine.h"
 #include "gfx2_internal.h"
-#include "sound_internal.h"
+#include "sound_dsp.h"
 #include "video_blit.h"
 #include "video_extension_internal.h"
 #include "video_internal.h"
@@ -68,6 +68,9 @@ void device_advance_quiet(uint8_t *state, uint32_t edges)
     advance_countdown(state, TIMER1 + 1, edges);
     advance_countdown(state, DISK_WAIT, edges);
 
+    if (graphics_is_compact(state) && dsp_get(state, DSP_MODE) == DSP_RUNNING) {
+        sound_dsp_progress(state, edges);
+    }
     sound_write(state, SOUND_ACCUMULATOR,
                 sound_read(state, SOUND_ACCUMULATOR) + edges * CONS32_SAMPLE_RATE);
     video_write(state, VIDEO_ACCUMULATOR,

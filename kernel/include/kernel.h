@@ -80,6 +80,8 @@ const char *DirCurrent(void);
 
 /* Playback programs share one cooperative device claim. It is released on task exit. */
 int32_t SoundAcquire(void);
+/* ABI v12, cached compact DSP ID or zero. */
+uint32_t SoundDspVersion(void);
 
 /* Cooperatively claim graphics effects and save the current display controls. */
 int32_t GraphicsAcquire(void);

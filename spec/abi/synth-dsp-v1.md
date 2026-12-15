@@ -7,7 +7,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 **Status — accepted for the next MiSTer audio revision.** The [device contract](../devices/synth-dsp-v1.md) and [ISA](../isa/synth-dsp-v1.md)
 specify execution. This document defines the required loader and tooling behavior.
-Build 51 has no DSP export, commands or DSP snapshot state.
+[Kernel v12](kernel-v12.md) and [LIBSND](libsnd-v1.md#programmable-synthesis) implement loading
+and playback on the compact emulator. [Revision 2](../devices/synth-dsp-v2.md) extends this format.
+Build 51 has no DSP. Debugger stepping and resumable DSP snapshots remain future work.
 
 ## Image format
 
@@ -49,16 +51,16 @@ The existing [sound claim](../../kernel/sound.c) belongs to one task. The
 Changing a program requires the ordinary cooperative claim even when PCM is idle. Direct MMIO has the same
 cooperative limitations as the present hardware. A foreign task issuing raw stores is outside this ABI.
 
-Provide one new kernel export `U32 SoundDspVersion()` returning the cached device ID or zero.
-Allocate its index when adopting a new kernel ABI after [v11](kernel-v11.md). Existing exports stay fixed.
-User programs must check for the new kernel ABI before calling. The old kernel and non-profile builds
-are unsupported by the DSP tools and retain their existing sound paths.
+[Kernel v12](kernel-v12.md) exports `U32 SoundDspVersion()` at profile index 123.
+LIBSND uses dynamic lookup. A missing export or zero device ID disables hardware operations.
+Offline inspection and the [host tools](../../toolchain/dsp/README.md) still work.
 
 The shell provides the following operations. Mutating operations require the kernel claim.
 
 | Command | Effect |
 | --- | --- |
 | `DSP LOAD /USER/ENZO/ACID.DSP` | Install and verify metadata, report generation and release the claim |
+| `DSP INFO /SYS/SOUND/TONE.DSP` | Validate a file and display its schedule without acquiring sound |
 | `DSP INFO` | Report capabilities and installed ID, generation, state and cycle use without altering sound |
 | `DSP PLAY` | Acquire sound, select the installed generation, play with defaults and retain ownership until quit |
 | `DSP DROP` | Acquire sound, stop, invalidate the image and return to the factory profile on release |

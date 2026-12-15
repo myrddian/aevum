@@ -13,6 +13,10 @@ Keep the 12 PCM voices and the current mixer. Only the synth is replaceable. Bui
 both revisions. Budget 2,500 required ALMs for the standalone replacement including factory
 support, decode, memories and DSP arithmetic. Measure separately from the GUS and board.
 
+The compact emulator implements the device for [kernel v12](../abi/kernel-v12.md).
+[Assemble and play a patch](../../toolchain/dsp/README.md) with the supplied shell disk.
+The standalone FPGA prototype still needs integration into the board sound subsystem.
+
 ## Boundary and ownership
 
 One synchronous unit owns the program, factory state, arithmetic and outgoing frame register.

@@ -133,6 +133,7 @@ void sched_start(void)
         IRQ_TIMER_0 | IRQ_TIMER_1 | CONS32_IRQ_SOUND | CONS32_IRQ_VBLANK | CONS32_IRQ_BLIT;
     seq_init();
     gfx_device_init();
+    sound_probe();
     if (gfx_device_v2) {
         *CONS32_IRQ_ENABLE |= CONS32_IRQ_FRAME_PUBLISHED; /* kernel v9 §Interrupts */
     }

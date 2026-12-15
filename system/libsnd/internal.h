@@ -65,12 +65,15 @@ typedef struct SndSession {
     uint32_t pending_sample_refs[SND_SAMPLE_SLOTS];
     uint32_t voice_holds[SND_CHANNELS];
     bool compact;
+    bool dsp;
+    uint32_t dsp_generation;
     uint32_t origin[SND_CHANNELS]; /* absolute first point of a resident effect */
 } SndSession;
 
 extern SndSession snd_session;
 
 Cons32DeviceStatus snd_owner(void);
+uint32_t snd_dsp_stride(uint32_t shape);
 bool snd_buffer(const void *data, uint32_t length, uint32_t alignment);
 uint32_t snd_handle(uint32_t kind, uint32_t index, uint32_t generation);
 int32_t snd_handle_index(uint32_t kind, uint32_t handle, uint32_t limit);

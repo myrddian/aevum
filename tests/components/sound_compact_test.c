@@ -161,6 +161,19 @@ static void program_mixer(uint8_t *state)
     set_word(state, FILTER_CUTOFF, 123);
     set_word(state, FILTER_RESONANCE, 7);
     set_word(state, FILTER_MODE, 5);
+    for (uint32_t i = 0; i < 8; i++) {
+        uint32_t synth = VOICE(i);
+        set_word(state, synth + V_FREQ, 0x1efaa + i * 0x100);
+        set_word(state, synth + V_PULSE_WIDTH, 0x280);
+        set_word(state, synth + V_CONTROL, V_GATE | (16u << (i % 4)));
+        set_word(state, synth + V_SUSTAIN_RELEASE, 240);
+        set_word(state, synth + V_VOLUME, 45);
+        set_word(state, synth + V_PAN, 255 - i * 32);
+        set_word(state, synth + V_ROUTE, i % 2);
+    }
+    /* DSP revision 2 adds a synth pipeline tick. Prime those voices before
+     * launching PCM to retain the exact build 51 mixed-output oracle below. */
+    expect_frame(state, 0, 0);
     for (uint32_t i = 0; i < 12; i++) {
         uint32_t ch = CHANNEL(i);
         uint32_t mode = CH_PLAY | CH_IRQ | INTERPOLATE | LOOP;
@@ -183,16 +196,6 @@ static void program_mixer(uint8_t *state)
             set_word(state, ch + NEXT_POS, 120);
             set_word(state, ch + SWAP, i / 3);
         }
-    }
-    for (uint32_t i = 0; i < 8; i++) {
-        uint32_t synth = VOICE(i);
-        set_word(state, synth + V_FREQ, 0x1efaa + i * 0x100);
-        set_word(state, synth + V_PULSE_WIDTH, 0x280);
-        set_word(state, synth + V_CONTROL, V_GATE | (16u << (i % 4)));
-        set_word(state, synth + V_SUSTAIN_RELEASE, 240);
-        set_word(state, synth + V_VOLUME, 45);
-        set_word(state, synth + V_PAN, 255 - i * 32);
-        set_word(state, synth + V_ROUTE, i % 2);
     }
 }
 
