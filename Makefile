@@ -1821,9 +1821,11 @@ build/system-objs/RAILBALL.o: $(RAILBALL_SOURCES) $(wildcard $(RAILBALL_DIR)/*.h
 	mkdir -p $(@D)
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I build/railball -o $@ $(RAILBALL_SOURCES)
 
-build/programs/RAILBALL: build/system-objs/RAILBALL.o build/libgfx.o build/libsnd.o build/libc.o build/cons32-ld
+RAILBALL_LIBS = build/libgfx.o build/libsnd.o build/libdraw.o build/libtext.o build/libpp.o \
+                build/libgfxcore.o build/libg2-driver.o
+build/programs/RAILBALL: build/system-objs/RAILBALL.o $(RAILBALL_LIBS) build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
+	build/cons32-ld --libc build/libc.o -o $@ $< $(RAILBALL_LIBS)
 
 play-railball: build/cons32-desktop build/kernel.c32n build/shell.img
 	@printf 'At the guest prompt, enter: run railball\n'

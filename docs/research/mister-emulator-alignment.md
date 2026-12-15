@@ -452,14 +452,13 @@ binaries and the default V2 profile.
   checks the highlighted F2 and F1 menus, then exits with Ctrl+Q. In a
   separate capture, the complete initial 480 × 448 panel matched all
   215,040 pixels of both V1 and extended V2.
-* [RAILBALL](../../examples/railball/raster.c) builds a doubled rink in
-  VRAM, copies the camera rectangle and draws keyed sprites in priority
-  order. A sheet contains the small objects and 24 puck angles. Six
-  cached skater images hold the current poses. The eight bitmaps take
-  566,784 bytes in the 1 MiB LIBGFX heap. The guest test checks the HUD,
-  skater movement, frame publication, Enter to play and Escape to exit.
-  These are functional checks. Measure frame cadence separately on
-  hardware.
+* [RAILBALL](../../examples/railball/raster.c) keeps the original 4-bit
+  tiles, skater poses and 64 × 32 map in VRAM. The PP samples the rink at
+  double size and draws keyed sprites in priority order. The game advances
+  once per video refresh, including refreshes missed by the renderer.
+  The [guest test](../../tests/integration/compact_games.py) checks the HUD,
+  frame cadence, spoken faceoff, dash, shot, mute and return to the shell.
+  Measure frame cadence separately on hardware.
 * The [Robo Soccer checks](../../tests/integration/robo_soccer_compact.py)
   cover DUEL and ROBOLISP. The [maze checks](../../tests/integration/robo_maze_compact.py)
   exercise ROBOMAZE.

@@ -65,7 +65,8 @@ def launch(machine):
     before = video(machine)["published"]
     machine.line("run railball")
     heard_whistle = False
-    for _ in range(100):
+    # Allow two seconds to load the game with both graphics backends.
+    for _ in range(120):
         audio = machine.tool("sound_measure", clocks=FRAME)
         heard_whistle |= audio["nonsilent_frames"] > 0 and any(
             voice["env"] > 0 for voice in sound(machine)["voices"]
@@ -79,14 +80,18 @@ def launch(machine):
     raise AssertionError(f"Railball did not reveal its scene: {machine.console()}")
 
 
-def start_play(machine):
+def start_play(machine, compact=False):
     tap(machine, ENTER)
     starts = []
     positions = []
     for frames in (13, 60, 60):
         machine.step(frames * FRAME)
         music, _, _, pa = sound(machine)["channels"][:4]
-        assert music["control"] & 1 and music["loop_length"] == music["length"] > 0
+        assert music["control"] & 1
+        if compact:
+            assert music["control"] & 64 and music["end"] > music["start"]
+        else:
+            assert music["loop_length"] == music["length"] > 0
         assert 0 < music["volume"] < pa["volume"] and pa["control"] & 1
         assert player_x(machine) is None, "faceoff released before the third call"
         starts.append(pa["start"])
@@ -154,10 +159,10 @@ def rink_position(machine):
     raise AssertionError("missing center-circle landmark")
 
 
-def take_puck(machine):
-    three = start_play(machine)
+def take_puck(machine, compact=False):
+    three = start_play(machine, compact)
     wait_frames(machine, lambda: color_x(machine, MARKER, 220, 275, 204, 28) is not None,
-                "player marker did not compose")
+                "player marker did not compose", limit=8 if compact else 30)
     pa = sound(machine)["channels"][3]
     assert pa["control"] & 1 and pa["start"] > three, "missing spoken go on the whistle"
     start = color_x(machine, MARKER, 220, 275, 204, 28)
