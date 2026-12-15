@@ -21,11 +21,12 @@ corresponding stream for reading those results.
 
 ## Proposed decision
 
-Keep one four-lane SIMD array. Interleave independent groups, use the existing
-REMAP memories for programmable functions and let a dispatch preserve 8, 16
-or 32 bits per result. Use VRAM as the handoff point for another draw, the
-display or a bounded CPU download. Keep the CP responsible for ordering and
-the blitter responsible for band export.
+Keep one four-lane SIMD array. Give it **256 instruction pairs, two levels
+of bounded loops and 16 registers per lane**. Interleave independent groups,
+use the existing REMAP memories for programmable functions and let a dispatch
+preserve 8, 16 or 32 bits per result. Use VRAM as the handoff point for
+another draw, the display or a bounded CPU download. Keep the CP responsible
+for ordering and the blitter responsible for band export.
 
 [Open the full-size block diagram](../research/machine-review/pp-compute.svg) ·
 [Pipeline timing](../research/machine-review/proposed-pp.md) ·
@@ -39,6 +40,47 @@ semantics](../../spec/graphics/pixel-processor-v1.md), architectural charges
 and error rules under the [V2 contract](0059-hardware-canonical-v2.md).
 New operations require an advertised capability and corresponding specification,
 C model, RTL and [SDK](0063-v2-graphics-sdk.md) changes before use.
+
+## Keep repeated work in one group
+
+A filter can visit a row of texels in an inner loop and advance to the next
+row in an outer loop. Each lane keeps its coordinates, weights and partial
+sums until the kernel finishes. A 16 × 16 filter visits 256 taps with one
+copy of the tap code and can write a single result per lane. This saves
+program storage and intermediate surface traffic. Every iteration still
+consumes execution time.
+
+| Resource | Proposed limit | Scope |
+| --- | --- | --- |
+| Program | 1–256 pairs of 32-bit FETCH and 32-bit ALU | One shared 2 KiB store with independent reads for T and I |
+| Control | 8-bit PC and two loop frames | Private to each group, shared by its four lanes |
+| Registers | R0–R15, 32 bits each | Private to each lane, zeroed on group admission |
+| Repeat count | 1–256 iterations per loop | Fixed in the program and independent of lane predicates |
+
+Load and validate the program once while the array is drained. Reuse it
+across draws until replaced. The [command format](../../spec/graphics/command-list-v1.md)
+has room for an eight-bit length minus one in PROG alongside the starting
+slot. A full program occupies 32 descriptor slots. Check the entire extent
+before loading. Keep the existing encoding for short programs. An extended
+format can carry the high bits of all six register selectors in the reserved
+FETCH bits, including ALU operands paired with a NOP fetch. Preserve the
+16-bit immediate and reject extensions without the advertised capability.
+
+Use structured `REPEAT` and `ENDREP` pairs. Each occupies one program slot.
+On entry save the body start and remaining count. At `ENDREP` retirement,
+repeat from the body start if another iteration remains, otherwise pop the
+frame and continue. Re-entering an inner loop reloads its count. Preserve
+registers and predicates across iterations. All lanes follow the same PC.
+Exclude arbitrary jumps, calls and data-dependent exits. Keep the single
+final numerical output outside both loops.
+
+Reject empty, unmatched or over-nested loops before execution. Compute the
+expanded pair count recursively. A loop with count `n` and expanded body
+length `b` costs `1 + n × (b + 1)` pairs including its control instructions.
+Use that count in place of N in the [group charge](../../spec/graphics/pixel-processor-v1.md#fetch-charges).
+Use checked wide arithmetic for the whole draw. At slot 255, resolve any
+loop back edge before testing for completion. Falling through the last
+slot finishes the group without wrapping to slot zero.
 
 ## Keep ready groups moving
 
@@ -63,6 +105,13 @@ cache stream. Other groups can execute while their operands are ready.
 Retire pairs across groups out of order, but write completed groups to the
 band in admission order. Return credit only after the last band reply or
 an ordered skip. An occupied result slot must survive backpressure.
+
+For the first implementation, stop each group's texture lookahead at loop
+control pairs. Restart at the resolved PC after retirement. This keeps a
+sample from an earlier iteration from matching a later visit to the same PC.
+Use eight-bit PCs in sample tags and dependency tracking. A TEX.REG at the
+start of an iteration sees the preceding iteration's committed coordinates.
+Other groups can keep issuing while one group resolves a loop boundary.
 
 ## Use tables as functions
 
@@ -157,10 +206,22 @@ ports instead. Local tables avoid repeated DDR reads. Sending a complete
 640 × 480 × 32-bit surface back costs 307,200 MMIO data reads. Keep large
 intermediates in VRAM and download small result sets when possible.
 
+The [pipeline study](../research/machine-review/proposed-pp.md) sizes the
+original 16-pair, eight-register design. At twelve contexts, R0–R15 require
+3 KiB of architectural state across 48 lanes. With the study's split FETCH
+and ALU banks and four read copies, the data alone occupies 15 KiB. Measure
+the cost of the extra ports, forwarding, loop state and wider tags in the fit.
+
 The [schedule model](../research/machine-review/proposed-pp-schedule.js)
 gives 0.999 pairs/clock for AFTERGLOW chrome and 0.998 for Velvet with
-twelve contexts and a ten-clock hit lead. It excludes cache misses, wider
-stores and readback. These figures describe the schedule only.
+twelve contexts and a ten-clock hit lead. It excludes loop boundaries,
+cache misses, wider stores and readback. These figures describe the schedule only.
+
+Compare nested loops with an unrolled reference for a small filter and
+check the 16 × 16 case against the C model. Exercise lengths 16, 17 and
+256, counts 1 and 256, a rejected third level, R7/R8 and R15 forwarding,
+and loop-carried TEX.REG dependencies under stalls. Verify the expanded
+charge, final output and rejection of malformed programs before any writes.
 
 Before acceptance, compare eight and twelve contexts on the complete 64 MHz
 Cyclone V design. Measure stalls by cause, DDR traffic, download throughput,
