@@ -10,9 +10,9 @@ multiply and the 61b audio DSP. It changes the blitter and its compact
 emulator timing model. The game, library API, CP packet and transfer bus
 are unchanged.
 
-**Status** — Build 63c fits the board, with one internal SDRAM setup
-endpoint still failing. The additional placements 63d through 63g use
-the same RTL. Build 62 is the last timing-clean comparison.
+**Status** — Builds 63c through 63g missed timing. [Build 64](compact-64.md)
+closed timing with the packed blitter, wide multiply and a registered
+SDRAM mask. It booted RAILBALL on a physical MiSTer.
 
 ## Data path
 
@@ -104,7 +104,7 @@ example. No timing exceptions, clock changes or game edits were used.
 ## Full board measurements
 
 The standard fits through 63c use the same clocks, device, options and
-seed 8 as 61b. The next two placements reuse the 63c synthesis database.
+seed 8 as 61b. The next four placements reuse the 63c synthesis database.
 Required ALMs use Quartus's estimate after packing. Placed ALMs count the
 sites occupied in that layout. The blitter and CPU are included in the
 board figures. Other logic also changes packing between fits.
@@ -149,8 +149,8 @@ the upload controller, PP and memory controller. The extra DSP in 63d
 through 63f comes from the framework's `yc_out` block.
 
 In 63f the external SDRAM inputs and PP failed setup. In 63g both
-`SDRAM_A[11]` and a blitter-to-DDR output missed setup. The board build
-therefore retains seed 8. In 63c the SDRAM setup path misses by 0.117 ns
+`SDRAM_A[11]` and a blitter-to-DDR output missed setup. Build 63c
+used seed 8. In 63c the SDRAM setup path misses by 0.117 ns
 at 100 °C and 0.076 ns at −40 °C. It has four logic levels. Both checks
 start at the same state register and end at the same address register.
 The worst hold, recovery, removal and minimum pulse width slacks are
@@ -158,7 +158,7 @@ The worst hold, recovery, removal and minimum pulse width slacks are
 
 The 63c fit passed the 145-pin assignment audit, isolation and 408 SDRAM
 pin checks. As in build 62, four inputs and 50 outputs remain unconstrained.
-All clocks have constraints. No combined bitstream has passed timing yet.
+All clocks have constraints. No 63-series bitstream passed timing.
 
 ## Verification
 

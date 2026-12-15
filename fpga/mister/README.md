@@ -26,6 +26,8 @@ the placement, timing and verification record.
 records the placement and timing change from 61b.
 [Packed VRAM blits](compact-blitter.md) covers the copy engine, transparent
 lanes, logic operations, overlap handling and the 640 × 384 replay.
+[Build 64](compact-64.md) registers SDRAM masks and records the
+timing-closed fit and RAILBALL measurements from a physical board.
 
 The [47a PP schedule and board fit](../../docs/research/compact-v2-pp-issue.md)
 overlap instruction reads with launch and retirement. The compact build

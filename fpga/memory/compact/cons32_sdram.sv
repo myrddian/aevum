@@ -148,6 +148,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	                         27'(ROM_START) + {10'd0,slot_address[16:0]} : slot_address[26:0];
 	wire [26:0] target = state == CLEAR ? 27'(clear_word) << 2 :
 	                     aux_accept ? (27'd1 << RAM_BITS) + {9'd0,aux_word,2'b0} : guest_byte;
+	wire power_done = guest_edge && power_slots == 3199;
 	wire init_select = state >= CLOSE_ALL && state <= MODE_SET && phase == 1;
 	wire init_command = state >= CLOSE_ALL && state <= MODE_SET && phase == 3;
 
@@ -158,7 +159,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 			init_chip <= 0;
 			clear_word <= 0;
 		end else if (state == POWER_WAIT && guest_edge) begin
-			if (power_slots == 3199) state <= CLOSE_ALL;
+			if (power_done) state <= CLOSE_ALL;
 			else power_slots <= power_slots + 1'b1;
 		end else if (state >= CLOSE_ALL && state <= MODE_SET && guest_edge) begin
 			init_chip <= !init_chip;
@@ -228,6 +229,21 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	assign aux_reply = reply_valid;
 	assign aux_q = reply;
 
+	// A[12:11] double as DQM. Prepare them on the intervening 128 MHz
+	// edge, after step and location settle. Only the pad registers launch
+	// on the next odd phase. POWER_WAIT ends on that preparation edge.
+	(* preserve *) logic [1:0] upper_next;
+	always_ff @(posedge clk_mem) begin
+		if (power_reset) upper_next <= 2'b11;
+		else if (!launch) begin
+			if (state == POWER_WAIT && !power_done) upper_next <= 2'b11;
+			else if (step == 1) upper_next <= location[26:25];
+			else if (!refreshing && writing && step == 3) upper_next <= ~enables[1:0];
+			else if (!refreshing && writing && step == 5) upper_next <= ~enables[3:2];
+			else upper_next <= 0;
+		end
+	end
+
 	// All external outputs, including the tri-state enable, launch together.
 	logic [2:0] pins;
 	logic [15:0] dq_out;
@@ -244,13 +260,13 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	always_ff @(posedge clk_mem) begin
 		if (launch || power_reset) begin
 			pins <= NOP;
-			SDRAM_A <= 0;
+			SDRAM_A[12:11] <= power_reset ? 2'b11 : upper_next;
+			SDRAM_A[10:0] <= 0;
 			SDRAM_BA <= 0;
 			drive <= !power_reset && drive_next;
 			dq_out <= step == 3 ? payload[15:0] : payload[31:16];
 			if (power_reset || state == POWER_WAIT) begin
 				SDRAM_nCS <= 0;
-				SDRAM_A[12:11] <= 3;
 			end else if (init_select) SDRAM_nCS <= init_chip;
 			else if (init_command) begin
 				case (state)
@@ -260,7 +276,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 					end
 					MODE_SET: begin
 						pins <= MODE;
-						SDRAM_A <= 13'h020;
+						SDRAM_A[10:0] <= 11'h020;
 					end
 					default: pins <= REFRESH;
 				endcase
@@ -268,7 +284,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 			else if (issue) SDRAM_nCS <= target[11];
 			else if (step == 1) begin
 				pins <= refreshing ? REFRESH : ACTIVE;
-				SDRAM_A <= location[26:14];
+				SDRAM_A[10:0] <= location[24:14];
 				SDRAM_BA <= location[13:12];
 			end else if (!refreshing && (step == 3 || step == 5)) begin
 				// A10 requests auto-precharge only on the second column.
@@ -276,7 +292,6 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 				pins <= writing ? WRITE : READ;
 				SDRAM_BA <= location[13:12];
 				SDRAM_A[10:0] <= {step == 5,location[10:2],step == 5};
-				if (writing) SDRAM_A[12:11] <= step == 3 ? ~enables[1:0] : ~enables[3:2];
 			end
 		end
 	end
