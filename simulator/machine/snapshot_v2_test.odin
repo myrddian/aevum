@@ -45,7 +45,7 @@ get_word :: proc(data: []byte, offset: int) -> u32 {
 @(test)
 v2_file_layout :: proc(t: ^testing.T) {
 	system: Machine
-	snapshot := boot_image(t, &system, V2_MIN_CONFIG)
+	snapshot := boot_image(t, &system, EMULATOR_2_MIN_CONFIG)
 	defer delete(snapshot)
 	if snapshot == nil {
 		return
@@ -170,7 +170,7 @@ run_graphics :: proc(t: ^testing.T, system: ^Machine) -> bool {
 @(test)
 v2_round_trip :: proc(t: ^testing.T) {
 	system: Machine
-	if !testing.expect(t, init(&system, config = V2_MIN_CONFIG)) {
+	if !testing.expect(t, init(&system, config = EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer destroy(&system)
@@ -231,20 +231,20 @@ run_to_frame :: proc(t: ^testing.T, system: ^Machine) -> bool {
 @(private = "file")
 expect_mismatch :: proc(t: ^testing.T, system: ^Machine, data: []byte, loc := #caller_location) {
 	message := snapshot_config_mismatch(system, data)
-	testing.expectf(t, strings.contains(message, "V1"), "no V1 in %q", message, loc = loc)
-	testing.expectf(t, strings.contains(message, "V2"), "no V2 in %q", message, loc = loc)
+	testing.expectf(t, strings.contains(message, "emulator_1"), "no emulator_1 in %q", message, loc = loc)
+	testing.expectf(t, strings.contains(message, "emulator_2"), "no emulator_2 in %q", message, loc = loc)
 }
 
 @(test)
 v2_refusals :: proc(t: ^testing.T) {
 	v2, v1: Machine
-	snapshot := boot_image(t, &v2, V2_MIN_CONFIG)
+	snapshot := boot_image(t, &v2, EMULATOR_2_MIN_CONFIG)
 	defer delete(snapshot)
 	if snapshot == nil {
 		return
 	}
 	defer destroy(&v2)
-	v1_image := boot_image(t, &v1, V1_CONFIG)
+	v1_image := boot_image(t, &v1, EMULATOR_1_CONFIG)
 	defer delete(v1_image)
 	if v1_image == nil {
 		return
@@ -284,7 +284,7 @@ v1_default :: proc(t: ^testing.T) {
 		return
 	}
 	defer destroy(&implicit)
-	if !testing.expect(t, init(&explicit, config = V1_CONFIG)) {
+	if !testing.expect(t, init(&explicit, config = EMULATOR_1_CONFIG)) {
 		return
 	}
 	defer destroy(&explicit)
@@ -300,7 +300,7 @@ v1_default :: proc(t: ^testing.T) {
 	}
 	defer delete(images[0])
 	defer delete(images[1])
-	testing.expect_value(t, implicit.config, V1_CONFIG)
+	testing.expect_value(t, implicit.config, EMULATOR_1_CONFIG)
 	testing.expect_value(t, len(implicit.devices), cpu.DEVICE_BYTES)
 	testing.expect_value(t, len(images[0]), 57_250_784)
 	testing.expect_value(t, string(images[0][12:16]), "\x01\x00\x00\x00")

@@ -149,10 +149,10 @@ finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (
 		return {}, message
 	}
 	if options.tram_ways != 0 && (config.graphics != cpu.GRAPHICS_V2 || options.restore != "") {
-		return {}, "--tram-ways requires a fresh --graphics v2-full machine"
+		return {}, "--tram-ways requires a fresh --graphics emulator_2 machine"
 	}
-	if config == machine.COMPACT_CONFIG && options.restore == "" && options.save != "" {
-		return {}, "Snapshot v19 requires --graphics v1 or --graphics v2-full"
+	if config == machine.V2_CONFIG && options.restore == "" && options.save != "" {
+		return {}, "Snapshot v19 requires --graphics emulator_1 or --graphics emulator_2"
 	}
 	options.config = config
 	options.config_explicit = machine.config_explicit(config_parse)
@@ -373,7 +373,7 @@ restore_config :: proc(path: string) -> (machine.Machine_Config, bool) {
 		return {}, false
 	}
 	config, valid := machine.snapshot_config(header[:count])
-	return config if valid else machine.V1_CONFIG, true
+	return config if valid else machine.EMULATOR_1_CONFIG, true
 }
 
 save_file :: proc(system: ^machine.Machine, path: string) -> bool {

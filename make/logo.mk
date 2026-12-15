@@ -12,9 +12,9 @@ build/system-objs/LOGO.o: build/logo-art.h $(LOGO_SOURCES) $(LOGO_HEADERS) $(KER
 	mkdir -p $(@D)
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I build -o $@ $(LOGO_SOURCES)
 
-build/programs/LOGO: build/system-objs/LOGO.o build/libgui.o build/libgfx.o build/libsnd.o build/libc.o build/cons32-ld
+build/programs/LOGO: build/system-objs/LOGO.o build/libgui.o build/compat/libgfx.o build/libsnd.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgui.o build/libgfx.o build/libsnd.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/libgui.o build/compat/libgfx.o build/libsnd.o
 
 .PHONY: run-logo run-logo-v2 run-logo-gui run-logo-gui-v2 test-logo
 

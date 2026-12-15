@@ -20,7 +20,7 @@ capture_sound :: proc(data: rawptr, frame: []byte) -> bool {
 @(test)
 sound_inspect_profiles :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
-	configs := [?]machine.Machine_Config{machine.V1_CONFIG, machine.V2_MIN_CONFIG, machine.COMPACT_CONFIG}
+	configs := [?]machine.Machine_Config{machine.EMULATOR_1_CONFIG, machine.EMULATOR_2_MIN_CONFIG, machine.V2_CONFIG}
 	for config in configs {
 		system: machine.Machine
 		if !testing.expect(t, machine.init(&system, config = config)) {
@@ -39,7 +39,7 @@ sound_inspect_profiles :: proc(t: ^testing.T) {
 		if !testing.expect(t, ok) {
 			return
 		}
-		compact := config == machine.COMPACT_CONFIG
+		compact := config == machine.V2_CONFIG
 		globals := content["globals"].(json.Object)
 		testing.expect(t, "sram_data" not_in globals)
 		testing.expect(t, ("ramp_status" in globals) == compact)

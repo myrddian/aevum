@@ -75,8 +75,7 @@ bool g2_pass_take(G2PassHead *head, G2Part *store, const G2Emit *emit, uint32_t 
         Gfx2Transfer t = emit->transfer[i];
         t.source = source[i];
         t.destination = destination[i];
-        g2_part_put(store, head->count + i, &t);
-        store->node[head->count + i] = (uint16_t)node;
+        g2_part_put(store, head->count + i, &t, node);
     }
     head->surfaces = kept;
     head->cost = cost;

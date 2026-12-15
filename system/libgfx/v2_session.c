@@ -61,14 +61,14 @@ static void bind_set(bool high)
     uint32_t surface[CONS32_GFX2_SLOT_WORDS] = {
         0, gfx_state.width | gfx_state.height << 16, gfx_state.width,
         GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_BACK)};
-    bool compact = gfx_compact_display();
-    bool leased = !compact && SceneLessee() != 0;
+    bool single_raster = gfx_single_raster();
+    bool leased = !single_raster && SceneLessee() != 0;
     uint32_t last = leased ? GFX2_SLOT_SCENE_SURFACES : GFX2_SLOT_SPRITES;
 
     if (leased && CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[GFX2_FRAME_FLAGS] != 0) {
         gfx2_owner_reopen();
     } else {
-        gfx2_set_init(GFX2_FRAME_RASTER_VALID | (compact ? 0u : GFX2_FRAME_SCENE_VALID));
+        gfx2_set_init(GFX2_FRAME_RASTER_VALID | (single_raster ? 0u : GFX2_FRAME_SCENE_VALID));
     }
     if (!high) {
         CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = GFX2_RASTER_640_0;
@@ -80,7 +80,7 @@ static void bind_set(bool high)
     gfx2_slot_write(GFX2_SLOT_RASTER, surface);
     surface[3] = GFX2_SURFACE_WORD3(GFX2_FORMAT_8BPP, GFX2_ROLE_RASTER_FRONT);
     gfx2_slot_write(GFX2_SLOT_RASTER_FRONT, surface);
-    if (!leased && !compact) {
+    if (!leased && !single_raster) {
         gfx2_programs_write();
     }
 }
@@ -91,7 +91,7 @@ static void bind_display(uint32_t mode)
 {
     *CONS32_VIDEO_RASTER = gfx_state.raster;
     *CONS32_MODE = gfx_state.mode;
-    if (!gfx_compact_display()) {
+    if (!gfx_single_raster()) {
         *CONS32_PRESENT_CONTROL = 0;
         *CONS32_GLYPH_CONTROL = 0;
         gfx_regions_reset();

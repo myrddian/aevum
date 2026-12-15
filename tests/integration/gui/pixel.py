@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory() as directory:
         saved = str(Path(directory) / f"{graphics}.img")
         sprite = Path(directory) / f"{graphics}.px"
         with Machine("build/cons32-mcp", "build/kernel.c32n", image,
-                     "--graphics", "v2-full" if graphics == "v2" else "v1", "--disk-out", saved) as machine:
+                     "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-out", saved) as machine:
             run(machine)
         subprocess.run(["build/cons32-disk", saved, "get", "/WORK/B.PX", str(sprite)], check=True)
         rows = ["0" * 16] * 16

@@ -52,7 +52,7 @@ check_showcase() {
 # how many scenes have been published, not on the blank.
 STRIDE=8
 SEARCH_LIMIT=600
-graphics=v1
+graphics=emulator_1
 
 # step_blanks STATE OUT BLANKS FRAME [OPTION...]: runs BLANKS from STATE into OUT, keeping the
 # frame, and sets found_blank and published.
@@ -65,7 +65,7 @@ step_blanks() {
     "$monitor" "$@" --restore "$from" --vblanks "$blanks" --save "$to" --frame "$image" > "$scratch/run"
     found_blank=$(sed -n 's/^Video: frames=\([0-9][0-9]*\) .*/\1/p' "$scratch/run")
     published=$(sed -n 's/^Video: .* published=\([0-9][0-9]*\) .*/\1/p' "$scratch/run")
-    if [ "$graphics" = v1 ]; then
+    if [ "$graphics" = emulator_1 ]; then
         grep -Eq "^Video: .* render_edges=(0|2753) .* dropped=0$" "$scratch/run"
     else
         grep -Eq "^Video: .* commit_refusals=0 upload_refusals=0$" "$scratch/run"
@@ -111,7 +111,7 @@ showcase_blank=$found_blank
 check_showcase "$first"
 if [ -n "$desktop" ]; then
     showcase_clock=$(((showcase_blank * 16000000 + 59) / 60))
-    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --graphics v1 --once --disk "$disk" \
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$desktop" --graphics emulator_1 --once --disk "$disk" \
         --vblanks "$showcase_blank" --frame "$scratch/desktop.ppm" "$demo" > "$scratch/desktop-run"
     grep -q "^Presented 640 x 480 framebuffer at clock $showcase_clock$" "$scratch/desktop-run"
     cmp "$first" "$scratch/desktop.ppm"
@@ -173,7 +173,7 @@ echo "COPBLIT publications 30 and 60 blanks after scene 13: $next, $last"
 
 # V2 publishes the bind frame and both stage pages before animation begins.
 # Compare the entire composed RGB image at the same two poses as V1.
-graphics=v2-full
+graphics=emulator_2
 wait_published 6 "$scratch/v2.snap" "$scratch/v2.ppm"
 cmp "$first" "$scratch/v2.ppm"
 step_blanks "$scratch/v2.snap" "$scratch/v2-later.snap" 10 "$scratch/v2.ppm"

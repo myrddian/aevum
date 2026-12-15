@@ -28,7 +28,7 @@ build/cons32cc --isa=6 -I kernel/include -I system/libgfx \
     -o "$scratch/queue_seq.o" "$scratch/queue_trial.c"
 # Use the packaged object's order and export list for the private comparison library.
 make --no-print-directory -f Makefile -f - SEQ_GFX_BENCH="$scratch" "$scratch/libgfx-trial.o" >&2 <<'MAKE'
-trial_objects = $(patsubst build/libgfx-objs/queue_seq.o,$(SEQ_GFX_BENCH)/queue_seq.o,$(LIBGFX_OBJECTS))
+trial_objects = $(patsubst build/libgfx-objs/queue_seq.o,$(SEQ_GFX_BENCH)/queue_seq.o,$(LIBGFX_COMPAT))
 $(SEQ_GFX_BENCH)/libgfx-trial.o: $(trial_objects) build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBGFX_NAMES)) -o $@ $(trial_objects)
 MAKE
@@ -58,7 +58,7 @@ run_queue() {
 }
 
 printf 'backend\tpeer\tdescriptors\tsubmit_edges\tdrain_edges\tpeer_at_submit\tpeer_at_drain\tchanged_generation\tpixel\n'
-run_queue direct build/libgfx.o
+run_queue direct build/compat/libgfx.o
 run_queue seq "$scratch/libgfx-trial.o"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

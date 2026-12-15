@@ -81,7 +81,7 @@ window_tracks_the_guest_raster :: proc(t: ^testing.T) {
 @(test)
 desktop_v2_texture :: proc(t: ^testing.T) {
 	system: machine.Machine
-	if !testing.expect(t, machine.init(&system, config = machine.V2_MIN_CONFIG)) {
+	if !testing.expect(t, machine.init(&system, config = machine.EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer machine.destroy(&system)

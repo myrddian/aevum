@@ -71,7 +71,7 @@ def handoffs(m):
     settle(m)
     cat = pixels(m, 336, 272, 64, 64)
     assert len(set(cat)) >= 4 and 9 in cat
-    print("Compact raster returned to Shell and Pixel after eight full-screen claims")
+    print("V2 raster returned to Shell and Pixel after eight full-screen claims")
 
 
 def music(m):

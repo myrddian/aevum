@@ -7,22 +7,27 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v3
 
-The [compact MiSTer profile](../devices/mister-compact-v2.md) binds only a
+The standard SDK and `/SYS/LIB/LIBGFX.O` on the V2 image target V2.
+Use `build/compat/libgfx.o` for `emulator_1` or `emulator_2`. This is the
+only build that binds the V1 driver. Historical plane and scene behavior
+below applies only to emulators exposing those devices.
+See [ADR 0063](../../docs/adr/0063-v2-graphics-sdk.md).
+
+The [V2 display](../devices/mister-compact-v2.md) binds only a
 raster pair. It rejects scene, overlay, region and glyph operations and
 limits display Copper to raster palette moves. An inline list error on a
 started frame returns INVALID when waiting for the failed publication.
-Raster text and pane text on compact use a guest copy of the 8 × 16
-boot font. Calling `gfx_font_reload` invalidates cached glyphs. On V1
-and extended V2, the next use reads writable Font RAM as before.
+Raster text and pane text on V2 use a guest copy of the 8 × 16
+boot font. Calling `gfx_font_reload` invalidates cached glyphs. On `emulator_1`
+and `emulator_2`, the next use reads writable Font RAM as before.
 
 **Status:** Implemented by Stage 7. This is the library side of
 [ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner).
 See [Rulings](#rulings) for the implementation decisions.
 
 LIBGFX v3 puts a driver layer under the calls of [LIBGFX v1](libgfx-v1.md) and
-[v2](libgfx-v2.md). A hardware session binds a **V1 driver** or a **V2 driver** when it opens, by
-the graphics device the machine carries. Programs call only LIBGFX, so the same binary runs on
-either device. Every v1 and v2 call keeps its name, arguments and status values. This page gives
+[v2](libgfx-v2.md). The compatibility build chooses a driver on open.
+Every v1 and v2 call keeps its name, arguments and status values. This page gives
 the driver layer, what each call does under the V2 driver, the few places where a caller can
 observe a difference, and the new calls. Its companion,
 [the V2 frame builder](libgfx-v3-frames.md), gives the lists, descriptors and uploads the V2
@@ -41,13 +46,11 @@ The header `<cons32_gfx.h>`, the object `/SYS/LIB/LIBGFX.O` and the
 
 ## The driver layer
 
-- **Detection.** `gfx_open` and `gfx_open_begin` read
-  [SYSTEM_FEATURES](../devices/mmio-v12-system.md) once, after their argument checks. Bit 3 set
-  binds the V2 driver. Bit 3 clear binds the V1 driver. A machine that predates the register is a
-  V1 machine, and the library does not read it there. The binding lasts until `gfx_close` and is
-  made again at the next open.
-- **One library.** Both drivers are in the one object. No build flag, link option or call selects
-  between them, and a program cannot bind a driver the machine does not have (*ruling G1*).
+- **Detection.** Before any claim, `gfx_open` and `gfx_open_begin` in the SDK require
+  IRQ enable bit 8, SYSTEM_FEATURES equal to 8 and the inline CP status bit.
+  They return `CONS32_DEVICE_FAULT_UNAVAILABLE` on other machines. In the compatibility
+  build the historical rule G1 still selects the driver from SYSTEM_FEATURES bit 3.
+  When the CPU aperture is absent the probe skips SYSTEM_FEATURES entirely.
 - **The V1 driver** is LIBGFX v2 as it stands: the registers of
   [peripherals v13](../devices/mmio-v13.md), CPU-mapped graphics memory, the Blitter and its
   queue. Nothing it does changes.

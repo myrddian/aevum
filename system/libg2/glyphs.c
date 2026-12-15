@@ -21,7 +21,7 @@ static Cons32DeviceStatus plane_session(void)
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.compact) {
+    if (status == CONS32_DEVICE_OK && g2_state.single_raster) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
 
@@ -162,7 +162,7 @@ Cons32DeviceStatus g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t lengt
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.compact) {
+    if (status == CONS32_DEVICE_OK && g2_state.single_raster) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
 

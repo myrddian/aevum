@@ -35,7 +35,7 @@ case $mcp in
 esac
 cat >"$scratch/mcp-v2" <<WRAPPER
 #!/bin/sh
-exec "$real_mcp" "\$@" --graphics v2-full --tram-input-kib 512 --tram-map-kib 64
+exec "$real_mcp" "\$@" --graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64
 WRAPPER
 chmod +x "$scratch/mcp-v2"
 mcp=$scratch/mcp-v2

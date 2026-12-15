@@ -117,7 +117,7 @@ main :: proc() {
 	}
 	defer delete(image)
 	system: machine.Machine
-	if !machine.init(&system, config = machine.V2_MIN_CONFIG) {
+	if !machine.init(&system, config = machine.EMULATOR_2_MIN_CONFIG) {
 		os.exit(1)
 	}
 	defer machine.destroy(&system)

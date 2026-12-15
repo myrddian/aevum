@@ -11,10 +11,6 @@
 #include <cons32_gfx2.h>
 
 typedef struct {
-    uint32_t base, size, stride, word3;
-} Gfx2SurfaceKey;
-
-typedef struct {
     uint32_t moves[COPPER_WORDS];
     uint32_t count;
     uint32_t height, widths[3];
@@ -44,7 +40,8 @@ void gfx2_history_frame(const Gfx2SurfaceKey *keys, uint32_t surfaces, const Gfx
 Cons32DeviceStatus gfx2_history_replay(void);
 bool gfx2_history_full(void);
 void gfx2_batch_rewrite(void);
-void gfx2_write_transfer(uint32_t index, const Gfx2Transfer *t);
+uint32_t gfx2_write_transfer(uint32_t index, uint32_t at, const Gfx2Transfer *t,
+                             Gfx2Copies *copies, const Gfx2SurfaceKey *keys);
 void gfx2_write_batch(const Gfx2SurfaceKey *keys, uint32_t surfaces, const Gfx2Transfer *commands,
                       uint32_t count);
 Cons32DeviceStatus gfx2_replay_frame(const Gfx2SurfaceKey *keys, uint32_t surfaces,

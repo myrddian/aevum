@@ -18,7 +18,7 @@ static void display_save(void)
 {
     g2_state.saved[0] = *CONS32_MODE;
     g2_state.saved[1] = *CONS32_VIDEO_RASTER;
-    if (g2_state.compact) {
+    if (g2_state.single_raster) {
         return;
     }
     g2_state.saved[2] = *CONS32_PRESENT_CONTROL;
@@ -46,7 +46,7 @@ static Cons32DeviceStatus regions_reset(bool closing)
 {
     Cons32DeviceStatus status = CONS32_DEVICE_OK;
 
-    if (g2_state.compact) {
+    if (g2_state.single_raster) {
         return status;
     }
     for (uint32_t group = 0; group < G2_REGION_GROUPS && status == CONS32_DEVICE_OK; group++) {
@@ -65,7 +65,7 @@ static Cons32DeviceStatus regions_reset(bool closing)
 static void display_release(void)
 {
     *CONS32_GRAPHICS_RELEASE = 1;
-    if (g2_state.compact) {
+    if (g2_state.single_raster) {
         *CONS32_VIDEO_RASTER = g2_state.saved[1];
         *CONS32_MODE = g2_state.saved[0];
         return;
@@ -132,7 +132,7 @@ static Cons32DeviceStatus bind(void)
     if (status == CONS32_DEVICE_OK) {
         *CONS32_VIDEO_RASTER = g2_state.raster;
         *CONS32_MODE = g2_state.display_mode;
-        if (!g2_state.compact) {
+        if (!g2_state.single_raster) {
             *CONS32_PRESENT_CONTROL = 0;
             *CONS32_GLYPH_CONTROL = 0;
             display_keep();
@@ -184,12 +184,12 @@ static bool exports_found(void)
            g2_state.graphics_wait != NULL && g2_state.graphics_restores != NULL;
 }
 
-/* SYSTEM_FEATURES first: on a V1 machine nothing else is read or written. The display flags
+/* Check the target before taking the claim or touching display controls. The display flags
  * select MODE in the 640 mode only, as LIBGFX v1's do. */
 static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool managed)
 {
     static bool managed_claim;
-    if ((*CONS32_SYSTEM_FEATURES & G2_SYSTEM_V2) == 0) {
+    if (!gfx2_target_allowed() || (*CONS32_SYSTEM_FEATURES & G2_SYSTEM_V2) == 0) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
     if (mode > CONS32_G2_640 || flags > CONS32_G2_HIDDEN ||
@@ -209,8 +209,8 @@ static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool manag
          g2_state.mode != mode || g2_state.epoch != g2_epoch_now())) {
         return CONS32_DEVICE_BUSY;
     }
-    bool compact = (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0;
-    if (compact && (flags & CONS32_G2_TEXT_OVERLAY)) {
+    bool single_raster = (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0;
+    if (single_raster && (flags & CONS32_G2_TEXT_OVERLAY)) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
     Cons32DeviceStatus status = GraphicsAcquire();
@@ -220,7 +220,7 @@ static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool manag
     (void)g2_state.graphics_restores(1); /* the session handles LOST: a hold keeps it (D3) */
     managed_claim = managed;
     session_begin(mode, flags);
-    g2_state.compact = compact;
+    g2_state.single_raster = single_raster;
     status = bind();
     if (status != CONS32_DEVICE_OK) {
         session_end();

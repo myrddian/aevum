@@ -159,7 +159,7 @@ def main():
     mcp, kernel, image, *modes = sys.argv[1:]
     for mode in modes or ["robo", "1", "2", "3", "3-v2", "4"]:
         # Star Seeker still requires the two-layer scene compositor.
-        options = ["--graphics", "v2-full" if mode == "3-v2" else "v1"]
+        options = ["--graphics", "emulator_2" if mode == "3-v2" else "emulator_1"]
         with Machine(mcp, kernel, image, *options) as machine:
             machine.await_prompt("/>")
             if mode == "3-v2":

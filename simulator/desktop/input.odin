@@ -241,7 +241,7 @@ mouse_event :: proc(system: ^machine.Machine, debugger: ^Debugger, event: ^sdl.E
 		width, height := machine.frame_size(system)
 		x := u32(clamp(event.motion.x, 0, i32(width - 1)))
 		y := u32(clamp(event.motion.y, 0, i32(height - 1)))
-		if system.config.graphics == machine.COMPACT_CONFIG.graphics && width == 1024 && height == 768 {
+		if system.config.graphics == machine.V2_CONFIG.graphics && width == 1024 && height == 768 {
 			x, y = compact_mouse(x, y)
 		}
 		debugger.guest_motion = 0x02000000 | y << 10 | x // queued by flush_coalesced

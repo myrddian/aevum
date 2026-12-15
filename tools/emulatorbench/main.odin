@@ -83,7 +83,7 @@ warm_workload :: proc(system: ^machine.Machine, panel: bool) -> bool {
 
 prepare_workload :: proc(system: ^machine.Machine, label: string, image: []byte, disk: string, panel: bool) -> bool {
 	if is_v2(system.config) {
-		fmt.printfln("%s | V2 machine, %d device bytes", label, len(system.devices))
+		fmt.printfln("%s | emulator_2, %d device bytes", label, len(system.devices))
 	}
 	if !machine.load_disk_file(system, disk) || !machine.load_native(system, image) {
 		fmt.eprintfln("Could not load benchmark %s", label)
@@ -179,7 +179,7 @@ verify_workload :: proc(system: ^machine.Machine, panel: bool, progress: Progres
 	}
 	scenes := published_count(system) - progress.before
 	if is_v2(system.config) {
-		fmt.printfln("Robo-Soccer V2 total publications %d", scenes)
+		fmt.printfln("Robo-Soccer emulator_2 total publications %d", scenes)
 		scenes = progress.scenes
 	}
 	fmt.printfln("Robo-Soccer published %d scenes in %d vblanks", scenes, SAMPLES)

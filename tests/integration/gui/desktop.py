@@ -131,7 +131,7 @@ for alias in ("build/system.img", "build/gui.img"):
 
 # The explicit shell image still supports starting the desktop by hand.
 with Machine("build/cons32-mcp", "build/kernel.c32n", "build/shell.img",
-             "--graphics", "v2-full", "--disk-volatile") as machine:
+             "--graphics", "emulator_2", "--disk-volatile") as machine:
     machine.await_prompt("/>")
     machine.line("gui")
     for _ in range(3):
@@ -141,7 +141,7 @@ with Machine("build/cons32-mcp", "build/kernel.c32n", "build/shell.img",
 print("V2 shell image launched the FRIENDLY object desktop from the shell")
 
 with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
-             "--graphics", "v2-full", "--disk-volatile") as machine:
+             "--graphics", "emulator_2", "--disk-volatile") as machine:
     run(machine)
 print("V2 desktop: overlap, input, repaint, resize, restore, switch, close and launch passed")
 

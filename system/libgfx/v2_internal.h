@@ -11,6 +11,8 @@
  * the layout of the working set, the commit span and the fences. Only the v2_*.c files reach the
  * device, through <cons32_gfx2.h>. */
 
+bool gfx2_target_allowed(void);
+
 #define GFX2_RASTER_STAGING 0x400000u
 #define GFX2_BITMAP_BASE 0x500000u
 
@@ -177,6 +179,23 @@ void gfx2_sync_flushed(bool flipped);
 typedef struct {
     uint32_t op, source, destination, src_xy, dst_xy, size, color, mode, end_xy;
 } Gfx2Transfer;
+
+typedef struct {
+    uint32_t base, size, stride, word3;
+} Gfx2SurfaceKey;
+
+/* V2 has no scene lessee. Use pairs of slots 16..31 for temporary copy views.
+ * The original transfer slot holds the PP program, keeping pass limits intact. */
+#define GFX2_COPY_VIEWS 16u
+#define GFX2_COPY_WORDS 10u
+typedef struct {
+    Gfx2SurfaceKey views[GFX2_COPY_VIEWS];
+    uint32_t used;
+    uint32_t fill, xy, size, color;
+} Gfx2Copies;
+
+bool gfx2_copy_program(Gfx2Copies *copies, const Gfx2SurfaceKey *keys, uint32_t stride,
+                       const Gfx2Transfer *t, uint32_t slot, uint32_t *code, uint32_t *list);
 
 /* v2_batch.c: the drawing recorded since the last flush. gfx2_reserve opens the batch, waiting
  * for the earlier flush to start, and makes room for `transfers` commands of `cost` edges in all,

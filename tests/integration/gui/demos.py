@@ -117,7 +117,7 @@ def show(machine, name):
 
 def main():
     with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
-                 "--graphics", "v2-full", "--disk-volatile") as m:
+                 "--graphics", "emulator_2", "--disk-volatile") as m:
         for _ in range(3):
             m.step(50_000_000)
         command(m, "help demos")

@@ -15,7 +15,14 @@ static uint32_t transfer_slot(uint32_t n)
                                 : GFX2_SLOT_SPRITES + (n - GFX2_OWNER_SLOTS);
 }
 
-void gfx2_write_transfer(uint32_t index, const Gfx2Transfer *t)
+static void copy_view(uint32_t id, const Gfx2SurfaceKey *key)
+{
+    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {key->base, key->size, key->stride, key->word3};
+    gfx2_slot_write(GFX2_SLOT_SCENE_SURFACES + id, words);
+}
+
+uint32_t gfx2_write_transfer(uint32_t index, uint32_t at, const Gfx2Transfer *t,
+                             Gfx2Copies *copies, const Gfx2SurfaceKey *keys)
 {
     uint32_t words[CONS32_GFX2_SLOT_WORDS] = {t->source, t->destination, t->src_xy, t->dst_xy, 0,
                                               0, t->size, t->color, t->mode, t->end_xy};
@@ -29,13 +36,26 @@ void gfx2_write_transfer(uint32_t index, const Gfx2Transfer *t)
         CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_OWNER_WIDE] = 1;
         gfx_irq_restore(enabled);
     }
+    uint32_t list[GFX2_COPY_WORDS];
+    uint32_t count = 1;
+    if (copies && gfx2_copy_program(copies, keys, gfx_state.width, t, slot, words, list)) {
+        for (uint32_t i = copies->used - 2; i < copies->used; i++) {
+            copy_view(i, &copies->views[i]);
+        }
+        count = GFX2_COPY_WORDS;
+    } else {
+        list[0] = (t->op << 24) | slot;
+    }
     gfx2_slot_write(slot, words);
     if (slot >= GFX2_SLOT_PROGRAMS && slot <= GFX2_SLOT_UNIFORMS) {
         gfx2_state.programs_stale = true;
     } else if (slot == GFX2_SLOT_SPRITES) {
         gfx2_state.sprites_stale = true;
     }
-    CONS32_GFX2_LIST[GFX2_OWNER_FIRST + index] = (t->op << 24) | slot;
+    for (uint32_t i = 0; i < count; i++) {
+        CONS32_GFX2_LIST[GFX2_OWNER_FIRST + at + i] = list[i];
+    }
+    return count;
 }
 
 /* Replay uses the same slot layout as recording. Never mark an unfinished batch armed. */
@@ -54,7 +74,7 @@ void gfx2_write_batch(const Gfx2SurfaceKey *keys, uint32_t surfaces, const Gfx2T
     for (uint32_t i = 0; i < count; i++) {
         uint32_t enabled = gfx_irq_save();
         if (gfx2_epoch_current()) {
-            gfx2_write_transfer(i, &commands[i]);
+            gfx2_write_transfer(i, i, &commands[i], NULL, NULL);
         }
         gfx_irq_restore(enabled);
     }

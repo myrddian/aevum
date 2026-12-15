@@ -72,7 +72,7 @@ jq -se '
     ($audio[1].nonsilent_frames == 0 and $audio[2].nonsilent_frames == 0) and
     ($audio[3] | .peak_left > 11000 and .peak_left == .peak_right)
 ' "$out" >/dev/null || fail "unexpected stereo level or task cleanup"
-GRAPHICS_ARGS='--graphics v2-full'
+GRAPHICS_ARGS='--graphics emulator_2'
 start previous
 cmd 'dsp info'
 cmd 'dsp info /sys/sound/tone.dsp' 45000000

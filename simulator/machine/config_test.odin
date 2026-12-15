@@ -15,12 +15,12 @@ import cpu "cons32:simulator/bindings"
 
 @(test)
 config_sizes :: proc(t: ^testing.T) {
-	testing.expect_value(t, config_device_bytes(V1_CONFIG), 40_294_272)
-	testing.expect_value(t, config_device_bytes(V2_MIN_CONFIG), 53_095_296)
-	testing.expect_value(t, config_bus_contract(V1_CONFIG), 8)
-	testing.expect_value(t, config_bus_contract(V2_MIN_CONFIG), 9)
+	testing.expect_value(t, config_device_bytes(EMULATOR_1_CONFIG), 40_294_272)
+	testing.expect_value(t, config_device_bytes(EMULATOR_2_MIN_CONFIG), 53_095_296)
+	testing.expect_value(t, config_bus_contract(EMULATOR_1_CONFIG), 8)
+	testing.expect_value(t, config_bus_contract(EMULATOR_2_MIN_CONFIG), 9)
 
-	bad := V2_MIN_CONFIG
+	bad := EMULATOR_2_MIN_CONFIG
 	bad.tram_input = 196_608
 	testing.expect_value(t, config_device_bytes(bad), 0)
 	tracker: mem.Tracking_Allocator
@@ -35,8 +35,8 @@ config_sizes :: proc(t: ^testing.T) {
 @(test)
 compact_hardware :: proc(t: ^testing.T) {
 	system: Machine
-	testing.expect(t, !init(&system, ram_bytes = 32 * 1_048_576, config = COMPACT_CONFIG))
-	if !testing.expect(t, init(&system, config = COMPACT_CONFIG)) {
+	testing.expect(t, !init(&system, ram_bytes = 32 * 1_048_576, config = V2_CONFIG))
+	if !testing.expect(t, init(&system, config = V2_CONFIG)) {
 		return
 	}
 	defer destroy(&system)
@@ -74,7 +74,7 @@ guest_features :: proc(t: ^testing.T, system: ^Machine) -> u32 {
 
 @(private = "file")
 expect_v2_machine :: proc(t: ^testing.T, system: ^Machine) {
-	testing.expect_value(t, system.config, V2_MIN_CONFIG)
+	testing.expect_value(t, system.config, EMULATOR_2_MIN_CONFIG)
 	testing.expect_value(t, len(system.devices), 53_095_296)
 	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .Bus_Contract), 8 + 1)
 	version, ok := video_peek(system, GFX_VERSION)
@@ -86,7 +86,7 @@ expect_v2_machine :: proc(t: ^testing.T, system: ^Machine) {
 @(test)
 v2_machine_boots :: proc(t: ^testing.T) {
 	system: Machine
-	if !testing.expect(t, init(&system, config = V2_MIN_CONFIG)) {
+	if !testing.expect(t, init(&system, config = EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer destroy(&system)
@@ -99,7 +99,7 @@ v2_machine_boots :: proc(t: ^testing.T) {
 		return
 	}
 	defer destroy(&v1)
-	testing.expect_value(t, v1.config, V1_CONFIG)
+	testing.expect_value(t, v1.config, EMULATOR_1_CONFIG)
 	testing.expect_value(t, cpu.cons32_cpu_observe(v1.cpu_state, .Bus_Contract), 8)
 	testing.expect_value(t, guest_features(t, &v1) & 8, 0)
 }

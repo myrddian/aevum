@@ -22,7 +22,7 @@ static bool move_valid(uint32_t line, uint32_t target, uint32_t value)
     if (line >= 768u) {
         return false;
     }
-    if (gfx_compact_display()) {
+    if (gfx_single_raster()) {
         return target >= CONS32_COPPER_RASTER_RGB(0) && target <= CONS32_COPPER_RASTER_RGB(255) &&
                value <= 0xffffffu;
     }

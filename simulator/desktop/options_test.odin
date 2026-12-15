@@ -16,11 +16,11 @@ desktop_options :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
 	plain, plain_ok := parse_options({"--once", "p.c32n"})
 	testing.expect(t, plain_ok)
-	testing.expect_value(t, plain.config, machine.COMPACT_CONFIG)
+	testing.expect_value(t, plain.config, machine.V2_CONFIG)
 
-	legacy, legacy_ok := parse_options({"--graphics", "v1", "--once", "p.c32n"})
+	legacy, legacy_ok := parse_options({"--graphics", "emulator_1", "--once", "p.c32n"})
 	testing.expect(t, legacy_ok)
-	testing.expect_value(t, legacy.config, machine.V1_CONFIG)
+	testing.expect_value(t, legacy.config, machine.EMULATOR_1_CONFIG)
 
 	testing.expect(t, !plain.fast_boot)
 	quick, quick_ok := parse_options({"--fast-boot", "p.c32n"})
@@ -30,16 +30,16 @@ desktop_options :: proc(t: ^testing.T) {
 
 	v2, v2_ok := parse_options({"--graphics", "v2", "--once", "p.c32n"})
 	testing.expect(t, v2_ok)
-	testing.expect_value(t, v2.config, machine.COMPACT_CONFIG)
+	testing.expect_value(t, v2.config, machine.V2_CONFIG)
 	testing.expect_value(t, v2.config.graphics, cpu.GRAPHICS_COMPACT)
 
-	sized, sized_ok := parse_options({"--graphics", "v2-full", "--vram-mib", "32", "--once", "p.c32n"})
+	sized, sized_ok := parse_options({"--graphics", "emulator_2", "--vram-mib", "32", "--once", "p.c32n"})
 	testing.expect(t, sized_ok)
 	testing.expect_value(t, sized.config.vram, u32(32 * 1_048_576))
 
 	refused, refused_ok := parse_options({"--tram-map-kib", "64", "--once", "p.c32n"})
 	testing.expect(t, !refused_ok)
-	testing.expect(t, strings.contains(refused.message, "--tram-map-kib needs --graphics v2"))
+	testing.expect(t, strings.contains(refused.message, "--tram-map-kib needs --graphics emulator_2"))
 
 	_, bad_ok := parse_options({"--graphics", "v3", "--once", "p.c32n"})
 	testing.expect(t, !bad_ok)

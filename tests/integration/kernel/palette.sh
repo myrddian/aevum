@@ -40,7 +40,7 @@ $2" || fail "the $1 banner row is not $2 on 000000: $(tr '\n' ' ' <"$scratch/col
         fail "the background is not 000000"
 }
 check_banner v2 ffffff
-check_banner v2-full aaaaaa
+check_banner emulator_2 aaaaaa
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

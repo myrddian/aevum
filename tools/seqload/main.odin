@@ -92,7 +92,7 @@ main :: proc() {
 	fmt.println("Guard 0 stock, 1 deadline, 2 space all cancelled RAM reads, 3 space repeated ones.")
 	if !workload(image, os.args[2], "soccer", 480, machine.ORACLE_CONFIG) ||
 	   !workload(image, os.args[3], "affine", 180, machine.ORACLE_CONFIG) ||
-	   !workload(image, os.args[4], "tunnel", 180, machine.V2_MIN_CONFIG) {
+	   !workload(image, os.args[4], "tunnel", 180, machine.EMULATOR_2_MIN_CONFIG) {
 		os.exit(1)
 	}
 }

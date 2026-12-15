@@ -71,7 +71,7 @@ echo "libgfx identity: self_identity passed"
 
 # harness_sees_a_difference: the skew variant draws (7, 9) only for the machine whose answer to
 # checkpoint 1 carried the flag, and without the flag the two agree.
-diff_fails skew 'checkpoint 2: (7, 9) v1 f9e79f v2 e16055' \
+diff_fails skew 'checkpoint 2: (7, 9) emulator_1 f9e79f emulator_1 e16055' \
     --self --skew-second "$kernel" "$scratch/skew.img" 4
 "$gfxdiff" --self "$kernel" "$scratch/skew.img" 4 >"$scratch/skew-plain.log" 2>&1 ||
     fail "the skew variant without the flag: $(cat "$scratch/skew-plain.log")"
@@ -79,9 +79,9 @@ echo "libgfx identity: harness_sees_a_difference passed"
 
 # harness_counts: a fifth checkpoint that the program never posts, and a program that exits 1
 # after checkpoint 2, which its restart shows as checkpoint 1 posted again.
-diff_fails count 'checkpoint 5: v1 posted 4758ffff, not 47580005' \
+diff_fails count 'checkpoint 5: emulator_1 posted 4758ffff, not 47580005' \
     --self "$kernel" "$scratch/shared.img" 5
-diff_fails exit 'checkpoint 3: v1 posted 47580001, not 47580003' \
+diff_fails exit 'checkpoint 3: emulator_1 posted 47580001, not 47580003' \
     --self "$kernel" "$scratch/fail.img" 4
 echo "libgfx identity: harness_counts passed"
 
@@ -91,16 +91,16 @@ echo "libgfx identity: harness_counts passed"
 identity_disk blank
 identity_disk early
 identity_disk uniform
-diff_fails blank-self 'checkpoint 1: v1 frame is uniform, 000000' \
+diff_fails blank-self 'checkpoint 1: emulator_1 frame is uniform, 000000' \
     --self "$kernel" "$scratch/blank.img" 5
-diff_fails blank 'checkpoint 1: v1 frame is uniform, 000000' "$kernel" "$scratch/blank.img" 5
+diff_fails blank 'checkpoint 1: emulator_1 frame is uniform, 000000' "$kernel" "$scratch/blank.img" 5
 identical uniform-self --self "$kernel" "$scratch/uniform.img" 1
 identical uniform "$kernel" "$scratch/uniform.img" 1
 identical early "$kernel" "$scratch/early.img" 4
 # A uniform checkpoint numbered 32,767 would be the end word: the program posts checkpoint 0
 # instead, and the harness names it.
 identity_disk range
-diff_fails range 'checkpoint 1: v1 posted 47580000, not 47580001' \
+diff_fails range 'checkpoint 1: emulator_1 posted 47580000, not 47580001' \
     --self "$kernel" "$scratch/range.img" 4
 echo "libgfx identity: harness_guards passed"
 
@@ -200,12 +200,12 @@ session_device() {
         "$out" >/dev/null || fail "video_inspect with GRAPHICS_ARGS '${GRAPHICS_ARGS:-}': $(cat "$out")"
 }
 
-GRAPHICS_ARGS='--graphics v1'
+GRAPHICS_ARGS='--graphics emulator_1'
 session_device 1
-GRAPHICS_ARGS='--graphics v2-full'
+GRAPHICS_ARGS='--graphics emulator_2'
 session_device 2
 unset GRAPHICS_ARGS
-GRAPHICS_ARGS='--graphics v2-full' sh "$(dirname "$0")/libgfx_pane.sh" "$mcp" "$kernel" "$disk_tool" \
+GRAPHICS_ARGS='--graphics emulator_2' sh "$(dirname "$0")/libgfx_pane.sh" "$mcp" "$kernel" "$disk_tool" \
     "$system_img" "$pane"
 echo "libgfx identity: session_args passed"
 

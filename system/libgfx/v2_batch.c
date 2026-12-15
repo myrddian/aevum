@@ -11,7 +11,7 @@
 
 /* The batch (spec/abi/libgfx-v3.md#the-v2-drivers-model, libgfx-v3-frames.md#building-the-owner-
  * part): the transfers recorded since the last flush, written straight into the disarmed owner
- * part, one list word and one descriptor each. A flush closes the part with JUMP 512 and commits
+ * part. Copy programs can take several words. A flush closes the part with JUMP 512 and commits
  * it. The part is rewritten only once the frame of the earlier flush has started, so one frame
  * is in flight at a time. */
 
@@ -21,6 +21,8 @@
 
 typedef struct {
     bool open; /* the earlier flush has started and the owner part is this batch's */
+    Gfx2Copies copies;
+    uint32_t words;
     uint32_t id; /* counts the batches from 1, so that staging and bitmaps tell them apart */
     uint32_t count; /* transfers recorded */
     uint32_t cost; /* an upper bound of the frame's edges so far */
@@ -112,8 +114,19 @@ static void append(const Gfx2Transfer *t, uint32_t charge, bool drawing)
 {
     GfxBox box;
 
+    Gfx2Copies *copies = gfx_single_raster() ? &batch.copies : NULL;
+    /* A direct page sync is dead when the first draw replaces the whole
+     * raster without reading it. Retain partial and destination-dependent syncs. */
+    if (copies && batch.count == 1 && batch.commands[0].source == GFX2_SLOT_RASTER_FRONT &&
+        t->destination == GFX2_SLOT_RASTER && !t->mode && !t->dst_xy &&
+        t->size == CONS32_PACK_XY(gfx_state.width, gfx_state.height) &&
+        (t->op == GFX2_OP_FILL || (t->op == GFX2_OP_COPY && t->source >= GFX2_SLOT_OWNER_SURFACES))) {
+        batch.words = 0;
+        batch.count = 0;
+        batch.cost = FRAME_FIXED;
+    }
     batch.commands[batch.count] = *t;
-    gfx2_write_transfer(batch.count, t);
+    batch.words += gfx2_write_transfer(batch.count, batch.words, t, copies, batch.keys);
     batch.count++;
     batch.cost += charge;
     if (drawing && gfx_state.route == 0 && raster_box(t, &box)) {
@@ -126,6 +139,8 @@ void gfx2_batch_rewrite(void)
 {
     if (batch.open) {
         gfx2_write_batch(batch.keys, batch.surfaces, batch.commands, batch.count);
+        batch.words = batch.count;
+        batch.copies.fill = 0;
     }
 }
 
@@ -163,7 +178,16 @@ static Cons32DeviceStatus batch_take(bool sleeps)
         CONS32_GFX2_SLOT(GFX2_SLOT_OWNER_SURFACES + i)[3] = 0;
     }
     gfx2_reclaim_scene();
-    gfx2_scene_withdraw();
+    if (gfx_single_raster()) {
+        for (uint32_t i = 0; i < batch.copies.used; i++) {
+            CONS32_GFX2_SLOT(GFX2_SLOT_SCENE_SURFACES + i)[3] = 0;
+        }
+    } else {
+        gfx2_scene_withdraw();
+    }
+    batch.copies.used = 0;
+    batch.copies.fill = 0;
+    batch.words = 0;
     batch.open = true;
     batch.id += batch.id == 0xffffffffu ? 2u : 1u;
     batch.count = 0;
@@ -215,7 +239,7 @@ Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, ui
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
-    CONS32_GFX2_LIST[GFX2_OWNER_FIRST + batch.count] = GFX2_JUMP(GFX2_SCENE_GATE);
+    CONS32_GFX2_LIST[GFX2_OWNER_FIRST + batch.words] = GFX2_JUMP(GFX2_SCENE_GATE);
     status = step ? gfx2_commit_start(part, flip, stamp) : gfx2_commit(part, flip, stamp);
     if (status == CONS32_DEVICE_BUSY || (status == CONS32_DEVICE_CONFLICT && !gfx2_epoch_current())) {
         return status;

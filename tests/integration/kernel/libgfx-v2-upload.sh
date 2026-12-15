@@ -34,7 +34,7 @@ cp "$system_img" "$scratch/upload.img"
 "$disk_tool" "$scratch/upload.img" put "$program" /BIN/TST/GFXUP
 printf 'SESSION=/BIN/TST/GFXUP\n' >"$scratch/boot.cfg"
 "$disk_tool" "$scratch/upload.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/upload.img" --disk-volatile --graphics v2-full \
+"$monitor" --native "$kernel" --disk "$scratch/upload.img" --disk-volatile --graphics emulator_2 \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks "$BLANKS" --save "$scratch/upload.c32s" \
     --text "$scratch/screen.txt" >"$scratch/monitor.log" ||
     fail "cons32-monitor failed: $(cat "$scratch/monitor.log")"

@@ -15,7 +15,7 @@ printf '%s\n' "$trace" | grep -qx 'Halted at uPC=009 after 9 clocks   A0=1 A1=2 
 compact=$("$1" --sequencer-state)
 test "$(printf '%s\n' "$compact" | grep -c '^SEQ ')" = 2
 test "$(printf '%s\n' "$compact" | grep -c '^SEQ [01]  Idle  PC 0  pair 0 .* wait none ')" = 2
-report=$("$1" --graphics v2-full --sequencer-state)
+report=$("$1" --graphics emulator_2 --sequencer-state)
 test "$(printf '%s\n' "$report" | grep -c '^SEQ [0-3]  Idle  PC 0  pair 0 .* wait none ')" = 4
 test "$(printf '%s\n' "$trace" | grep -c '^SEQ ')" = 0
 
@@ -79,7 +79,7 @@ spin:
     JMP spin
 PROGRAM
 "$2" asm "$scratch/vblank.s32" > "$scratch/vblank.c32n"
-"$1" --graphics v1 --native "$scratch/vblank.c32n" --vblanks 8 --wav "$scratch/vblank.wav" \
+"$1" --graphics emulator_1 --native "$scratch/vblank.c32n" --vblanks 8 --wav "$scratch/vblank.wav" \
     --save "$scratch/vblank.c32s" > "$scratch/out"
 grep -q ' after 2133334 clocks ' "$scratch/out"
 grep -qx 'Video: frames=8 published=0 render_edges=0 sprite_samples=0 dropped=0' "$scratch/out"

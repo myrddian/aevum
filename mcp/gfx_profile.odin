@@ -7,6 +7,7 @@
 package mcp
 
 import "core:encoding/json"
+import "core:fmt"
 import "cons32:simulator/machine"
 
 @(rodata)
@@ -20,7 +21,27 @@ gfx_profile_tool :: proc() -> Tool {
 	s.properties["count"] = {type = "integer", minimum = 1, maximum = 16}
 	return {"gfx_profile", "Graphics V2 host capture. Start clears history. Read a captured frame " +
 		"(back 0 = latest) and page events and bands by first/count. One and two are schedule estimates. " +
-		"Stop frees history.", s}
+		"Large scalar V2 COPYs include a bandwidth warning. Stop frees history.", s}
+}
+
+// V2 issues a 128-byte read per source byte. Flag the worst COPY in the
+// entire frame, even when the caller only requests the first page.
+copy_warning :: proc(p: machine.Gfx_Profile) -> string {
+	if p.config != machine.V2_CONFIG {
+		return ""
+	}
+	worst: machine.Gfx_Work
+	for event in p.events {
+		if event.work.opcode == 0x33 && event.work.vram > worst.vram {
+			worst = event.work
+		}
+	}
+	if worst.vram < 4096 * 129 {
+		return ""
+	}
+	return fmt.tprintf("COPY at list word %d moved %d VRAM bytes. V2 uses 1 of 128 bytes per read (0.78%%). " +
+		"For independent bitmap copies, use a managed PP texture or split the update into dirty rectangles.",
+		worst.index, worst.vram)
 }
 
 call_gfx_profile :: proc(m: ^machine.Machine, call: Reply, args: json.Object) -> bool {
@@ -71,7 +92,8 @@ call_gfx_profile :: proc(m: ^machine.Machine, call: Reply, args: json.Object) ->
 	return tool_result(call, struct {
 		first, band_count: u32,
 		profile: machine.Gfx_Profile,
-	}{first, u32(len(p.bands)), page})
+		warning: string `json:"warning,omitempty"`,
+	}{first, u32(len(p.bands)), page, copy_warning(p)})
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

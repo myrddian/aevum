@@ -31,6 +31,9 @@ static bool part_refused(void)
 void g2_part_open(void)
 {
     g2_pass_reset(&g2_part.head);
+    g2_part.words = 0;
+    g2_part.copies.used = 0;
+    g2_part.copies.fill = 0;
     g2_part.generation = g2_shadow_generation();
     g2_part.status = part_refused() ? CONS32_DEVICE_BUSY : CONS32_DEVICE_OK;
 }
@@ -55,9 +58,20 @@ uint32_t g2_part_slot(uint32_t n)
 
 /* A slot the shadow already holds is compared, not stored: an unchanged command costs no
  * stores and no second pass over its words. */
-void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t)
+void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t, uint32_t node)
 {
-    part->list[n] = (t->op << 24) | g2_part_slot(n);
+    uint32_t slot = g2_part_slot(n);
+    if (g2_state.single_raster &&
+        gfx2_copy_program(&part->copies, part->head.keys, g2_state.mode == CONS32_G2_640 ? 640 : 1024,
+                          t, slot, part->slot[n], &part->list[part->words])) {
+        part->same[n] = 0;
+        for (uint32_t i = 0; i < GFX2_COPY_WORDS; i++) {
+            part->node[part->words++] = (uint16_t)node;
+        }
+        return;
+    }
+    part->node[part->words] = (uint16_t)node;
+    part->list[part->words++] = (t->op << 24) | slot;
     part->same[n] = g2_shadow_holds(n, t) ? 1u : 0u;
     if (part->same[n] != 0) {
         return;
@@ -90,8 +104,7 @@ void g2_part_append(const Gfx2Transfer *t, uint32_t charge)
         }
         return;
     }
-    g2_part_put(&g2_part, head->count, t);
-    g2_part.node[head->count] = (uint16_t)head->count;
+    g2_part_put(&g2_part, head->count, t, head->count);
     head->count++;
     head->cost += charge;
 }
@@ -150,7 +163,7 @@ static uint32_t refusal(void)
     if (!same) {
         return node << 16; /* a later commit's result: the code is not known */
     }
-    if (word >= GFX2_OWNER_FIRST && word < GFX2_OWNER_FIRST + g2_part.head.count) {
+    if (word >= GFX2_OWNER_FIRST && word < GFX2_OWNER_FIRST + g2_part.words) {
         node = g2_part.node[word - GFX2_OWNER_FIRST];
     }
     return (result & 0xFFu) | node << 16;

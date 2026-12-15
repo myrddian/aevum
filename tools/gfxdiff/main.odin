@@ -75,8 +75,8 @@ main :: proc() {
 	if !machine.tram_trace_export(trace, options.trace) {
 		os.exit(1)
 	}
-	second := "a second V1 machine" if options.self else machine.config_text(pair.second.config)
-	fmt.printfln("gfxdiff: %d checkpoints identical, V1 against %s", options.count, second)
+	second := "a second emulator_1" if options.self else machine.config_text(pair.second.config)
+	fmt.printfln("gfxdiff: %d checkpoints identical, emulator_1 against %s", options.count, second)
 }
 
 parse_options :: proc(args: []string) -> (options: Options, ok: bool) {
@@ -132,10 +132,10 @@ parse_options :: proc(args: []string) -> (options: Options, ok: bool) {
 // The second machine: ORACLE_CONFIG, the minimum sizes with --minimum, or V1 with --self.
 second_config :: proc(options: Options) -> machine.Machine_Config {
 	if options.self {
-		return machine.V1_CONFIG
+		return machine.EMULATOR_1_CONFIG
 	}
 	if options.minimum {
-		return machine.V2_MIN_CONFIG
+		return machine.EMULATOR_2_MIN_CONFIG
 	}
 	return machine.ORACLE_CONFIG
 }
@@ -148,7 +148,7 @@ start_pair :: proc(pair: ^Pair, options: Options) -> bool {
 	}
 	defer delete(image)
 	pair.a, pair.b, pair.skew = frame_make(), frame_make(), options.skew
-	if !machine.init(&pair.first, config = machine.V1_CONFIG) ||
+	if !machine.init(&pair.first, config = machine.EMULATOR_1_CONFIG) ||
 	   !machine.init(&pair.second, config = second_config(options)) {
 		fmt.eprintln("Could not initialize the machines")
 		return false
@@ -201,8 +201,8 @@ run_checkpoints :: proc(pair: ^Pair, count: int) -> bool {
 
 // Both machines post word, or both post it with the optional flag. Returns the word posted.
 reach :: proc(pair: ^Pair, word, optional: u32, name: string) -> (posted: u32, ok: bool) {
-	posted = wait_word(&pair.first, "v1", word, optional, name) or_return
-	wait_word(&pair.second, "v2", posted, 0, name) or_return
+	posted = wait_word(&pair.first, machine.profile_name(pair.first.config), word, optional, name) or_return
+	wait_word(&pair.second, machine.profile_name(pair.second.config), posted, 0, name) or_return
 	return posted, true
 }
 
@@ -211,7 +211,8 @@ reach :: proc(pair: ^Pair, word, optional: u32, name: string) -> (posted: u32, o
 // commit is waiting and no frame is in flight: a Graphics V2 frame starts at one vertical blank
 // and is published at a later one, so its picture may not be on the display when the guest posts.
 settle :: proc(pair: ^Pair, name: string) -> bool {
-	return settle_machine(&pair.first, "v1", name) && settle_machine(&pair.second, "v2", name)
+	return settle_machine(&pair.first, machine.profile_name(pair.first.config), name) &&
+	       settle_machine(&pair.second, machine.profile_name(pair.second.config), name)
 }
 
 settle_machine :: proc(system: ^machine.Machine, label: string, name: string) -> bool {

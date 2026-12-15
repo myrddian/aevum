@@ -106,7 +106,7 @@ if __name__ == "__main__":
         history(machine)
     with tempfile.TemporaryDirectory() as tmp, guest(BUILD, load_disk(BUILD, tmp)) as machine:
         attributes(machine)
-    print("Compact console passed scanout FPS, anchored history, arrows, paging, thumb, wheel and 256 attributes")
+    print("V2 console passed scanout FPS, anchored history, arrows, paging, thumb, wheel and 256 attributes")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

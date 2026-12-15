@@ -174,7 +174,7 @@ io_pane_preserves_copper_and_blitter_run :: proc(t: ^testing.T) {
 pane_v2_has_timeline :: proc(t: ^testing.T) {
 	b: Bench
 	defer bench_close(&b)
-	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.V2_MIN_CONFIG) {
+	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.EMULATOR_2_MIN_CONFIG) {
 		return
 	}
 	testing.expect_value(t, debugview.advance(&b.view, 1_066_667), debugview.Stop.Budget)
@@ -201,7 +201,7 @@ pane_v2_has_timeline :: proc(t: ^testing.T) {
 pane_timeline_neutral :: proc(t: ^testing.T) {
 	b: Bench
 	defer bench_close(&b)
-	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.V2_MIN_CONFIG) {
+	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.EMULATOR_2_MIN_CONFIG) {
 		return
 	}
 	testing.expect_value(t, debugview.advance(&b.view, 1_066_667), debugview.Stop.Budget)
@@ -233,7 +233,7 @@ pane_v1_has_no_timeline :: proc(t: ^testing.T) {
 timeline_lines_exact :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
 	system: machine.Machine
-	if !testing.expect(t, machine.init(&system, config = machine.V2_MIN_CONFIG)) {
+	if !testing.expect(t, machine.init(&system, config = machine.EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer machine.destroy(&system)
@@ -274,7 +274,7 @@ timeline_now_line_exact :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
 	b: Bench
 	defer bench_close(&b)
-	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.V2_MIN_CONFIG) {
+	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.EMULATOR_2_MIN_CONFIG) {
 		return
 	}
 	for _ in 0 ..< 600_000 {
@@ -297,7 +297,7 @@ timeline_now_line_exact :: proc(t: ^testing.T) {
 pane_v2_lines :: proc(t: ^testing.T) {
 	b: Bench
 	defer bench_close(&b)
-	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.V2_MIN_CONFIG) {
+	if !bench_open(t, &b, "build/graphics-v2-fill.c32n", config = machine.EMULATOR_2_MIN_CONFIG) {
 		return
 	}
 	testing.expect_value(t, debugview.advance(&b.view, 1_066_667), debugview.Stop.Budget)

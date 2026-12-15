@@ -41,13 +41,13 @@ jq -ers '
     if $i < 24 then
         $tl.events[1] as $cmd |
         (if $cmd.opcode == "LINE" then $w else $w * $h end) as $pixels |
-        ["V2",$cmd.opcode,"\($w)x\($h)",$cost,($pixels / $cost),$cmd.duration,$tl.summary.memory_edges]
+        ["emulator_2",$cmd.opcode,"\($w)x\($h)",$cost,($pixels / $cost),$cmd.duration,$tl.summary.memory_edges]
     else
         ($details[$i-24].spans[2] | if .kind == "GROUP" then .duration_q
             else error("missing PP group span") end) as $group |
         [$tl.events[] | select(.opcode == "DRAW").duration] as $draw |
         [$tl.events[] | select(.opcode == "ENDB").duration] as $store |
-        ["V2","BANDS",$h,($draw|length),$cost,($group * ($w / 4) * 480 / 4),
+        ["emulator_2","BANDS",$h,($draw|length),$cost,($group * ($w / 4) * 480 / 4),
          $draw[0],$store[0],($draw|add),($store|add),$tl.summary.memory_edges]
     end | @tsv' "$out" >"$scratch/video"
 echo 'device op size frame pixels/edge command memory'
