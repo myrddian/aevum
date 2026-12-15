@@ -52,6 +52,13 @@ verilator --binary --timing --assert --top-module managed_pp_test -j 3 -Wno-fata
 verilator --binary --timing --assert --top-module packed_write_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/packed" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/packed_write_test.sv"
 "$work/packed/Vpacked_write_test"
+verilator --binary --timing --assert --top-module copy_test -j 3 -Igfx -Wno-WIDTH \
+    --Mdir "$work/copy" v2_review_pkg.sv gfx/vr_blitter.sv "$tests/copy_test.sv"
+"$work/copy/Vcopy_test"
+verilator --binary --timing --assert --top-module copy_bus_test -j 3 -Igfx -Wno-WIDTH \
+    --Mdir "$work/ddr_copy" v2_review_pkg.sv gfx/vr_blitter.sv gfx/vr_fabric.sv gfx/vr_ddr_bridge.sv \
+    "$tests/copy_bus_test.sv"
+"$work/ddr_copy/Vcopy_bus_test"
 verilator --binary --timing --assert --top-module band_pipeline_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/band_pipeline" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_pipeline_test.sv"
 "$work/band_pipeline/Vband_pipeline_test"

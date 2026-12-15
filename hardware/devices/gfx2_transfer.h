@@ -53,6 +53,9 @@ Video_Box gfx2_transfer_box(const Gfx2Surface *surface, uint32_t xy);
 VideoBlitOperand gfx2_transfer_operand(const Gfx2Surface *surface, uint32_t xy, Video_Box box);
 VideoBlitOperand gfx2_transfer_operand_at(const Gfx2Surface *surface, uint64_t offset);
 
+/* Packed VRAM service on the compact board. */
+uint32_t gfx2_compact_blit_ticks(const Gfx2Cp *cp, const Gfx2Transfer *t, uint64_t *bytes);
+
 /* Performs a resolved transfer on the device array attached to cp, in V1's row and byte order,
  * or V1's step order for a line (gfx2_transfer_run.c). It does nothing for an empty rectangle.
  * The caller has charged it, and cp->memory is not NULL. */

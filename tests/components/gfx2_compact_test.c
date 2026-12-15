@@ -6,6 +6,7 @@
 
 #include "gfx2_draw_test.h"
 
+#include "../../hardware/devices/gfx2_transfer.h"
 #include "../../hardware/devices/tick_window.h"
 
 static uint8_t *compact_machine(void)
@@ -250,6 +251,42 @@ static uint32_t time_draw(bool gradient)
     return ticks * 4;
 }
 
+static void compact_blitter(void)
+{
+    uint8_t *state = compact_machine();
+    Gfx2Cp cp = {.memory = state};
+    Gfx2Transfer t = {0};
+    VideoBlit *b = &t.blit;
+    uint64_t bytes = 0;
+    t.source.space = t.destination.space = GFX2_SPACE_VRAM;
+    b->operation = VIDEO_BLIT_COPY;
+    b->source.stride = 960;
+    b->destination.stride = 640;
+    b->destination.offset = 0x300000 + 56 * 640;
+    b->width = 640;
+    b->height = 384;
+    /* RTL's 640 x 384 replay excludes the six issue words and INIT here. */
+    for (uint32_t x = 80; x < 84; x++) {
+        b->source.offset = 0x400000 + 2 * x;
+        uint32_t ticks = gfx2_compact_blit_ticks(&cp, &t, &bytes);
+        assert(4 * ticks == (x == 80 ? 167808 : 168576));
+        assert(bytes == 2304 * 128 + 30720 * 8);
+    }
+
+    b->source.offset = 0x400000;
+    b->operation = VIDEO_BLIT_COLOR_KEY;
+    b->width = 17;
+    b->height = 1;
+    b->mode = 1;
+    memset(gfx2_vram(state) + b->source.offset, 0, 17);
+    assert(gfx2_compact_blit_ticks(&cp, &t, &bytes) == 8 && bytes == 128);
+    gfx2_vram(state)[b->source.offset + 8] = 1;
+    assert(gfx2_compact_blit_ticks(&cp, &t, &bytes) == 14 && bytes == 264);
+    b->operation = VIDEO_BLIT_FILL;
+    assert(gfx2_compact_blit_ticks(&cp, &t, &bytes) == 10 && bytes == 152);
+    free(state);
+}
+
 static void compact_service(void)
 {
     uint32_t solid = time_draw(false);
@@ -267,13 +304,15 @@ static void compact_service(void)
     gfx2_run_frame(state);
     gfx2_ticks(state, 1);
     uint32_t clocks = 4 * gfx2_word(state, GFX2_FRAME_REMAINING);
-    assert(clocks >= 4730880 && clocks <= 4731060);
+    /* 26,880 destination beats, 1,680 source sectors and 448 row setups. */
+    assert(clocks >= 140784 && clocks <= 140804);
     free(state);
 }
 
 void test_gfx2_compact(void)
 {
     compact_service();
+    compact_blitter();
     compact_metadata();
     inline_failure();
     page_wait();

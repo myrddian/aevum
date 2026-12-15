@@ -117,6 +117,102 @@ uint32_t gfx2_compact_write_ticks(uint32_t first, uint32_t stride, uint32_t widt
     return (beats + 1) / 2;
 }
 
+/* A command-local sector survives a row boundary. The CP reverses both
+ * axes together, so adjacent rows share only their boundary sector. */
+static uint32_t sectors(uint32_t start, uint32_t width, bool reverse, uint32_t *tag)
+{
+    uint32_t lo = start / GFX2_CACHE_LINE;
+    uint32_t hi = (start + width - 1) / GFX2_CACHE_LINE;
+    bool hit = *tag == (reverse ? hi : lo);
+    *tag = reverse ? lo : hi;
+    return hi - lo + 1 - hit;
+}
+
+typedef struct {
+    uint32_t reads, writes, skipped, tag;
+} BlitTraffic;
+
+/* KEY skips fully transparent beats, even for a logical operation. Look at
+ * the original source before gfx2_transfer_run modifies an overlapping view. */
+static void keyed_row(BlitTraffic *bus, const VideoBlit *b, const uint8_t *src,
+                      uint32_t dst, bool reverse)
+{
+    uint32_t end = dst + b->width;
+    for (uint32_t pos = 0; pos < b->width;) {
+        uint32_t addr = reverse ? end - 1 - pos : dst + pos;
+        uint32_t room = reverse ? (addr & 7) + 1 : 8 - (addr & 7);
+        uint32_t stop = pos + room < b->width ? pos + room : b->width;
+        bool opaque = false;
+        while (pos < stop) {
+            opaque |= src[reverse ? b->width - 1 - pos : pos] != b->color;
+            pos++;
+        }
+        if (opaque) {
+            bus->writes++;
+            if (b->mode != VIDEO_BLIT_LOGIC_REPLACE) {
+                bus->reads += sectors(addr, 1, reverse, &bus->tag);
+            }
+        } else {
+            bus->skipped++;
+        }
+    }
+}
+
+/* Ideal 64 MHz responder measured by fpga/test/compact/copy_test.sv.
+ * The compact service rounds to 16 MHz ticks after the entire rectangle. */
+uint32_t gfx2_compact_blit_ticks(const Gfx2Cp *cp, const Gfx2Transfer *t, uint64_t *bytes)
+{
+    const VideoBlit *b = &t->blit;
+    if (!b->height || !b->width) {
+        *bytes = 0;
+        return 0;
+    }
+    const uint8_t *vram = cp->memory + gfx2_offset_vram(cp->memory);
+    const uint8_t *to = gfx2_surface_memory(cp, &t->destination) + b->destination.offset;
+    uint32_t dest = (uint32_t)(to - vram);
+    bool fill = b->operation == VIDEO_BLIT_FILL;
+    if (fill && b->mode == VIDEO_BLIT_LOGIC_REPLACE) {
+        return gfx2_compact_write_ticks(dest, b->destination.stride, b->width, b->height);
+    }
+    const uint8_t *from = fill ? vram : gfx2_surface_memory(cp, &t->source) + b->source.offset;
+    uint32_t source = (uint32_t)(from - vram);
+    bool reverse = !fill && t->source.role == t->destination.role &&
+                   b->source.stride == b->destination.stride && dest > source;
+    uint32_t tag = UINT32_MAX, reads = 0, primes = 0;
+    BlitTraffic bus = {.tag = UINT32_MAX};
+    for (uint32_t i = 0; i < b->height; i++) {
+        uint32_t y = reverse ? b->height - 1 - i : i;
+        uint32_t src = source + y * b->source.stride;
+        uint32_t dst = dest + y * b->destination.stride;
+        if (!fill) {
+            reads += sectors(src, b->width, reverse, &tag);
+            uint32_t last = reverse ? b->width - 1 : 0;
+            uint32_t mirror = reverse ? 7 : 0;
+            primes += (((src + last) & 7) ^ mirror) > (((dst + last) & 7) ^ mirror);
+        }
+        if (b->operation == VIDEO_BLIT_COLOR_KEY) {
+            keyed_row(&bus, b, vram + src, dst, reverse);
+        } else {
+            bus.writes += ((dst & 7) + b->width + 7) / 8;
+            if (b->mode != VIDEO_BLIT_LOGIC_REPLACE) {
+                bus.reads += sectors(dst, b->width, reverse, &bus.tag);
+            }
+        }
+    }
+    *bytes = (uint64_t)(reads + bus.reads) * GFX2_CACHE_LINE + 8 * bus.writes;
+    /* Plain COPY goes straight from alignment to the registered write.
+     * KEY checks the mask. Logical operations check and then combine. */
+    uint32_t per_word = fill ? 3 : 4;
+    if (b->mode != VIDEO_BLIT_LOGIC_REPLACE) {
+        per_word += 2;
+    } else if (b->operation == VIDEO_BLIT_COLOR_KEY) {
+        per_word++;
+    }
+    uint32_t clocks = 3 * b->height + 2 * primes + 19 * (reads + bus.reads) +
+                      per_word * bus.writes + 3 * bus.skipped;
+    return (clocks + 3) / 4;
+}
+
 /* An export can overlap the next independent band's work. A managed binding
  * may access VRAM, so charge it conservatively even for an unused binding. */
 static bool independent_draw(const Gfx2Cp *cp)
@@ -152,7 +248,7 @@ static uint32_t service(Gfx2Cp *cp, uint32_t op, uint32_t fills)
         delay = 1;
         gfx2_word_write(state, GFX2_EXPORT_SERVICE, exporting);
     } else {
-        if (op != GFX2_OP_COPY && op != GFX2_OP_FILL) {
+        if (op != GFX2_OP_COPY && op != GFX2_OP_KEY && op != GFX2_OP_FILL) {
             delay += (cp->bytes + GFX2_R_MIN - 1) / GFX2_R_MIN;
         }
         gfx2_word_write(state, GFX2_EXPORT_SERVICE,
