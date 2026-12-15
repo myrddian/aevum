@@ -5,8 +5,10 @@
  */
 
 #include "railball.h"
+#include "raster.h"
 
 #include <cons32.h>
+#include <cons32_compact.h>
 #include <cons32_gfx.h>
 #include <kernel.h>
 
@@ -42,6 +44,23 @@ static void read_controls(Controls *controls)
     controls->dy = held[KEY_DOWN] - held[KEY_UP];
 }
 
+/* A compact PP frame can span multiple refreshes. Advance at 60 Hz and
+ * consume button edges only once, even when catching up after a late frame. */
+static uint32_t match_ticks(uint32_t *last)
+{
+    if (!arena_raster) {
+        return 1;
+    }
+    uint32_t now = *CONS32_VIDEO_FRAME;
+    if (now == *last) {
+        WaitFrame();
+        now = *CONS32_VIDEO_FRAME;
+    }
+    uint32_t ticks = now - *last;
+    *last = now;
+    return ticks;
+}
+
 static bool run_match(void)
 {
     bool audio = audio_open();
@@ -51,8 +70,10 @@ static bool run_match(void)
     if (audio) {
         audio_update(&match, muted);
     }
-    bool ok = arena_draw(&match, !audio) && gfx_reveal() == CONS32_DEVICE_OK;
+    bool ok = arena_draw(&match, !audio) && (arena_raster || gfx_reveal() == CONS32_DEVICE_OK);
+    uint32_t last = arena_raster ? *CONS32_VIDEO_FRAME - 1u : 0;
     while (ok) {
+        uint32_t ticks = match_ticks(&last);
         Controls controls = {0};
         read_controls(&controls);
         if (controls.quit) {
@@ -61,9 +82,14 @@ static bool run_match(void)
         if (controls.mute) {
             muted = !muted;
         }
-        match_step(&match, &controls);
-        if (audio) {
-            audio_update(&match, muted);
+        for (uint32_t i = 0; i < ticks; i++) {
+            match_step(&match, &controls);
+            if (audio) {
+                audio_update(&match, muted);
+            }
+            controls.start = false;
+            controls.action = false;
+            controls.pass = false;
         }
         ok = arena_draw(&match, muted || !audio);
     }
@@ -75,12 +101,16 @@ static bool run_match(void)
 
 int main(void)
 {
-    if (gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_HIDDEN) != CONS32_DEVICE_OK) {
+    arena_raster = (*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    bool opened = arena_raster ? raster_open() :
+                  gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_HIDDEN) == CONS32_DEVICE_OK;
+    if (!opened) {
         Print("Railball could not open graphics. Run from the full-screen guest shell.\n");
         return 1;
     }
     bool ok = arena_open() && run_match();
-    if (gfx_close() != CONS32_DEVICE_OK || !ok) {
+    bool closed = arena_raster ? raster_close() : gfx_close() == CONS32_DEVICE_OK;
+    if (!closed || !ok) {
         Print("Railball could not publish the arena.\n");
         return 1;
     }

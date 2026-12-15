@@ -386,8 +386,9 @@ and **M** toggles sound. Press **Esc** to return to the shell. Play to seven goa
 the end of the 90-second clock. Press **Enter** for a rematch.
 
 The camera follows play across a 480 × 256 rink in a 320 × 192 viewport, with the
-scoreboard fixed above it. The CONS-32 tile background and hardware sprites scroll
-together on vblank. Each skater uses a hand-drawn 24 × 32 sprite with team colors,
+scoreboard fixed above it. On V2 the pixel processor draws the rink and
+sprites directly from the original tiles at double size. The game clock follows
+the 60 Hz video refresh. Each skater uses a hand-drawn 24 × 32 sprite with team colors,
 helmet and armor details, and articulated limbs. The 12-frame stride bends the knees,
 leans into the push, and swings the arms. A shot winds up overhead, a pass pushes off
 low with both hands, and a dash starts with a crouch and lunge. Shots and passes release
@@ -396,7 +397,8 @@ grunt on dashes and checks, and the crowd reacts to knockdowns and goals. An 8-b
 calls “three, two, one” with the rink display, then “go” on the faceoff whistle. A longer
 “goal” cuts through the crowd when either team scores. The PA also counts down the final
 three seconds before the buzzer. **M** mutes the full mix.
-`make test-railball` exercises the game through the emulated devices.
+`make test-railball` exercises the V1 game through the emulated devices.
+`make test-compact-games` checks V2 gameplay and frame cadence.
 
 ### Play Robo Maze
 

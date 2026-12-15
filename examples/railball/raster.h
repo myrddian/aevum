@@ -12,12 +12,17 @@
 
 /* Compact draws the same art into the buffered 640 raster. */
 extern bool arena_raster;
-const uint8_t *arena_tile(uint32_t index);
 bool raster_open(void);
+bool raster_close(void);
+bool raster_begin(void);
+bool raster_tiles(const uint8_t *tiles, const uint8_t *poses, uint32_t bytes, const uint16_t *map);
+Cons32DeviceStatus raster_color(uint32_t index, uint32_t rgb);
+Cons32DeviceStatus raster_fill(int x, int y, int w, int h, uint32_t color);
+bool raster_label(int x, int y, const char *text, uint32_t fg, uint32_t bg);
 bool raster_scroll(int x, int y);
 bool arena_sprite(uint32_t slot, const Cons32GfxSprite *sprite);
 bool arena_disable(uint32_t slot, uint32_t count);
-bool raster_show(uint32_t tick);
+bool raster_show(void);
 
 #endif
 
