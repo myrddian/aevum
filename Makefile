@@ -842,6 +842,7 @@ include make/managed-bench.mk
 include make/liquid.mk
 include make/afterglow.mk
 include make/gravitas.mk
+include make/overtone.mk
 
 # Copy from the same prepared disk independently. A saved session in one
 # public image must never become the template for another.
