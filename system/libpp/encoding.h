@@ -20,6 +20,10 @@ static bool pp_fetch_valid(uint32_t word)
     case 0: /* NOP */
         return word == 0;
     case 1: /* TEX may use ru and rv only in REG mode. */
+        if (((word >> 17) & 7u) > PP_TEX32) {
+            return false;
+        }
+        word &= ~0xe0000u;
         if (mode == 2) {
             return (word & 0x000e07ffu) == 0;
         }

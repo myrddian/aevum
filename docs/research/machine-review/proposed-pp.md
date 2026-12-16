@@ -7,6 +7,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # A PP that can retire one FETCH / ALU pair per clock
 
+This is a design proposal. The [implemented PP64](pp-compute-results.md) uses
+four lanes, eight interleaved groups and two tagged sample slots per group.
+One pair per clock is a retirement limit. See the [replay results](pp-evolution.md)
+for the sustained rates and the experimental changes since ADR 0064.
+
 [Full-size proposal](proposed-pp.svg) · [Implemented PP](compact-pp.md) ·
 [Current CP](compact-cp.md) · [Schedule model](proposed-pp-schedule.js) ·
 [Instruction contract](../../../spec/graphics/pixel-processor-v1.md)

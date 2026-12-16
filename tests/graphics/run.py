@@ -68,6 +68,25 @@ def run(directory):
         if rows[-3:] != ["IO async DMA and reuse passed", "exit 0", "/>"]:
             raise RuntimeError(rows)
         print("Compact PP async, DMA and descriptor reuse passed")
+        m.line("run ppcheck downloads")
+        m.await_line("Downloads verified", 150)
+        m.await_prompt("/>")
+        rows = m.console()
+        if rows[-2:] != ["exit 0", "/>"]:
+            raise RuntimeError(rows)
+        for row in rows:
+            if " ticks" in row:
+                print(row, flush=True)
+        for demo, expected in (("numbers", "Numerical inputs and packed operations verified"),
+                               ("fields", "Fields published")):
+            m.line("run ppcheck " + demo)
+            m.await_prompt("/>")
+            rows = m.console()
+            if rows[-3:] != [expected, "exit 0", "/>"]:
+                raise RuntimeError(rows)
+            for row in rows:
+                if "checked PP" in row or "VTAB setup" in row or row == expected:
+                    print(row, flush=True)
     subprocess.run(disk + ["put", "build/managed-tests", "/BIN/GC"], check=True)
     check(image, 640, 480)
     check(image, 1024, 768)

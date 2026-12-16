@@ -34,7 +34,8 @@ always_ff @(posedge clk) begin
 	end else if (cfg && ca >= 32 && ca < 64) begin
 		if (!ca[0]) begin
 			if (cd[31:28] == 1) tex_used[cd[22:20]] <= 1;
-			if (cd[31:28] > 1 || has_export) general_only <= 1;
+			if (cd[31:28] > 1 || (cd[31:28] == 1 && |cd[19:17]) || has_export)
+				general_only <= 1;
 		end else if (operation == 23 || operation == 26) has_export <= 1;
 	end
 end

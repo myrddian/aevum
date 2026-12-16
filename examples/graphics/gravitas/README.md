@@ -65,10 +65,13 @@ continues directly from the current bank.
 
 LIBPP's pp_load_le helper assembles 16- or 32-bit little-endian values
 using four or ten instruction pairs. The existing 8 bpp sampler can
-therefore read both widths on the fitted core. A native wide FETCH
-would require changes to the managed byte sampler, group scheduling
-and fetch charge model. The current design keeps the repeated gravity
-loop on single-byte bin and field samples. Wide reads occur outside it.
+therefore read both widths on the fitted core. Run `run /demo/gravitas wide`
+to try native TEX16 for projection, TEX32 for state and TEX16S for force.
+The guest checks PP capability bit 4 and prints a confirmation when enabled.
+Without that capability it runs the byte baseline. The ordinary demo and
+`bench` keep using byte assembly because the serial gather lost throughput
+in the [RTL comparison](../../../docs/research/machine-review/pp-evolution.md).
+Both paths keep the repeated gravity loop on single-byte samples.
 
 ## Reading the counters
 

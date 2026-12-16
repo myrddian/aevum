@@ -3,9 +3,11 @@
 
 #include "gravitas.h"
 #include <cons32_g2_driver.h>
+#include <cons32_gfx2.h>
 #include <cons32_pp.h>
 
 CoreView state_view[2];
+bool numeric_tex;
 static CoreResource state[2];
 static CoreView target[2], bins, forces;
 static CoreBinding gravity, quantize[2], advance[2], snapshot[2];
@@ -39,6 +41,10 @@ Cons32DeviceStatus gravity_init(void)
     CoreProgram force, project, drift, copy;
     CoreResource grid, output, field;
     CoreView xy, fx, lut, x, y;
+    numeric_tex = numeric_tex && g2_driver_pp_check(CONS32_GFX2_CAP_NUMERIC_TEX) == CONS32_DEVICE_OK;
+    if (numeric_tex) {
+        Print("GRAVITAS native TEX enabled\n");
+    }
     TRY(force_kernel(&force));
     TRY(project_kernel(&project, true));
     TRY(drift_kernel(&drift));

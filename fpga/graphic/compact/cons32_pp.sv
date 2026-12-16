@@ -77,6 +77,8 @@ module cons32_pp #(
 	wire handoff = !texture_mode && available && (plain || address_done);
 	wire advance = (handoff && front != MAP_ADDR) || phase == TILE_ADDR;
 	`include "pp_compute.svh"
+	wire slow_wrap;
+	logic axis_y, r_valid;
 	`include "pp_prefetch.svh"
 	`include "pp_groups.svh"
 	wire [5:0] next_op = next_alu[31:26];
@@ -95,7 +97,21 @@ module cons32_pp #(
 	logic [4:0] uniform_index;
 	logic [15:0] written;
 	wire store_dst = handoff && plain && fop == DST;
-	wire store_fetch = store_dst || phase == SAMPLE;
+	// A typed TEX remains with the general sampler until its final byte.
+	// The next instruction can already occupy the front end.
+	logic [2:0] sample_type;
+	logic [1:0] byte_index;
+	wire [1:0] last_byte = sample_type[2] ? 3 : sample_type[1] ? 1 : 0;
+	wire gather_more = phase == SAMPLE && byte_index != last_byte;
+	wire sample_complete = phase == SAMPLE && !gather_more;
+	wire store_fetch = store_dst || sample_complete;
+	always_ff @(posedge clk) begin
+		if (reset || handoff) begin
+			sample_type <= !reset && fop == TEX ? fetch[19:17] : 3'd0;
+			byte_index <= 0;
+		end else if (gather_more)
+			byte_index <= byte_index + 1'b1;
+	end
 	wire store_alu = phase == RETIRE && aop != 0 && aop < 23 && !(aop >= 13 && aop <= 16);
 	`include "pp_arithmetic.svh"
 	assign v_read_enable = v_read;
@@ -191,12 +207,11 @@ module cons32_pp #(
 
 	`include "pp_alu.svh"
 	logic [1:0] term;
-	logic axis_y;
 	logic [5:0] remaining;
-	wire slow_wrap, reuse_seed;
+	wire reuse_seed;
 	wire [3:0] near_wrap;
 	wire all_near = &(near_wrap | ~mask);
-	wire direct_out = phase == SAMPLE && last && aop == 23 && {alu_high[1],alu[22:20]} == fetch_rd;
+	wire direct_out = sample_complete && last && aop == 23 && {alu_high[1],alu[22:20]} == fetch_rd;
 	// A busy request holds its entire payload, including nibble selectors.
 	wire blocked = !available && front == DECODE && reg_fetch;
 	genvar i;
@@ -236,7 +251,14 @@ module cons32_pp #(
 	generate
 	for (k = 0; k < 4; k = k + 1) begin : lane
 		wire [7:0] sampled = sample_byte[k];
-		wire [31:0] fetch_data = {24'd0, phase == SAMPLE ? sampled : original[k*8+:8]};
+		logic [23:0] gathered;
+		always_ff @(posedge clk)
+			if (gather_more) gathered <= {sampled,gathered[23:8]};
+		wire [7:0] extension = {8{sample_type[0] && sampled[7]}};
+		wire [31:0] assembled = sample_type[2] ? {sampled,gathered} :
+			sample_type[1] ? {extension,extension,sampled,gathered[23:16]} :
+			{extension,extension,extension,sampled};
+		wire [31:0] fetch_data = sample_complete ? assembled : {24'd0,original[k*8+:8]};
 		wire [31:0] alu_data = aop == 18 ? {24'd0, present[k] ? reply[k*16+:8] : 8'd0} : value[k];
 		// The following pair can be running REMAP while W retires an integer ALU.
 		wire [31:0] retired = w_op == 18 ? {24'd0,table_data[k*8+:8]} : value[k];
@@ -273,7 +295,7 @@ module cons32_pp #(
 				predicate[k] <= 1;
 				indexed_data[k*8+:8] <= initial_dst[k*8+:8];
 			end else if (direct_out && predicate[k] && exec_mask[k])
-				indexed_data[k*8+:8] <= sampled;
+				indexed_data[k*8+:8] <= assembled[7:0];
 			else if (phase == RETIRE) begin
 				if (aop >= 13 && aop <= 16)
 					predicate[k] <= value[k][0];
@@ -300,7 +322,8 @@ module cons32_pp #(
 	always_ff @(posedge clk) begin
 		if (reset || fail)
 			front <= IDLE;
-		else if (stream_tex) front <= IDLE;
+		else if (finish_coords) front <= t_start ? DECODE : IDLE;
+		else if (hold_coords) front <= NORMALIZE;
 		else if (t_start || (launch && !texture_mode && !vector_mode))
 			front <= DECODE;
 		else if (advance)
@@ -351,7 +374,7 @@ module cons32_pp #(
 					default: phase <= SAMPLE;
 				endcase
 			end
-			SAMPLE: phase <= direct_out ? RESULT : GET_ALU;
+			SAMPLE: phase <= gather_more ? REQUEST : direct_out ? RESULT : GET_ALU;
 			GET_ALU: phase <= EVALUATE;
 			EVALUATE: phase <= aop == 18 ? REQUEST : RETIRE;
 			RETIRE: phase <= last ? RESULT : IDLE;

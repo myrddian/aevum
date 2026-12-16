@@ -110,7 +110,11 @@ ListRequest compact_list_request(const ListEngine *engine)
     case LIST_PHASE_COPY_READ:
     case LIST_PHASE_COPY_WRITE: {
         bool write = job->phase == LIST_PHASE_COPY_WRITE;
-        request.address = (job->desc[write ^ (job->desc[3] & 1)] & ~3u) + 4 * job->progress;
+        bool fixed = (job->pair[1] & (write ? 0x200u : 0x100u)) != 0;
+        request.address = job->desc[write ^ (job->desc[3] & 1)] & ~3u;
+        if (!fixed) {
+            request.address += 4 * job->progress;
+        }
         if (write) {
             request.command = CONS32_BUS_WRITE;
             request.data = job->copy_word;
@@ -152,7 +156,7 @@ static void compact_operand(ListEngine *engine, uint32_t index, uint32_t operand
         job->phase = LIST_PHASE_DECODE;
         return;
     case LIST_COPY:
-        if (argument >= job->config.desc_count || operand != 0) {
+        if (argument >= job->config.desc_count || (operand & ~0x300u)) {
             list_terminal(engine, index, LIST_ERROR, LIST_INVALID, 0);
             cons32_devices_seq_irq(devices);
             return;

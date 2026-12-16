@@ -14,6 +14,7 @@
 #define GC_TEX 1u
 #define GC_TILE 2u
 #define GC_MAP 3u
+#define GC_NUMERIC 4u
 
 typedef struct {
     CoreProgram id;

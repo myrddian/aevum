@@ -3,7 +3,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 MATH_SOURCES = system/libmath/tables.c system/libmath/lighting.c
-MATH_EXPORTS = math_load math_generate math_build math_compose math_quantize math_blend4 math_diffuse
+MATH_EXPORTS = math_load math_generate math_build math_compose math_quantize math_blend4 math_diffuse math_q15_mac
 
 build/math_tables.h: system/libmath/generate.py compiler/runtime/include/cons32_math.h | build
 	python3 -B $^ $@.tmp

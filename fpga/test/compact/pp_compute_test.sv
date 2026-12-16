@@ -21,10 +21,22 @@ module pp_compute_test;
 	logic [63:0] ram [0:4095];
 	bit job, lookup, blank, hold_reply, rejecting;
 	bit seen [0:20479];
-	bit bulk, scan, raster_read, scan_complete;
+	bit bulk, scan, raster_read, scan_complete, short_program, jitter;
+	int issued, active_clocks, output_wait, beats, read_wait;
+	logic [31:0] random_state = 32'h30250103;
+	always @(posedge clk) begin
+		random_state <= {random_state[30:0], ^(random_state & 32'h80200003)};
+		if (dut.u_pp.engine.texture_mode) active_clocks <= active_clocks+1;
+		if (dut.u_pp.engine.w_valid) issued <= issued+1;
+		if (dut.u_pp.engine.out_valid) begin
+			if (dut.u_pp.engine.out_ready) beats <= beats+1;
+			else output_wait <= output_wait+1;
+		end
+		if (dut.download_fwd.valid && !dut.download_rev.ready) read_wait <= read_wait+1;
+	end
 	assign timebase_fwd={cycles[1:0]==3,blank};
-	assign ddram_rev.DDRAM_BUSY=cycles%13<4;
-	assign ddram_rev.DDRAM_DOUT_READY=!hold_reply && returning!=0 && cycles%7!=1;
+	assign ddram_rev.DDRAM_BUSY=jitter ? random_state[0] : cycles%13<4;
+	assign ddram_rev.DDRAM_DOUT_READY=!hold_reply && returning!=0 && (jitter ? random_state[3] : cycles%7!=1);
 	assign ddram_rev.DDRAM_DOUT=lookup ? 64'hff123456ff654321 : raster_read ? 0 : ram[beat];
 
 	task automatic check_byte(input int address, input logic [7:0] data);
@@ -118,6 +130,7 @@ module pp_compute_test;
 		int status, token, word, expected, total, pos, shift, started;
 		put('hf0260004,'hc0000);
 		put('hf0260014,1);
+		started=cycles;
 		put('hf005c374,1);
 		get('h378,token);
 		assert(token==1);
@@ -125,6 +138,11 @@ module pp_compute_test;
 		refused('hf005c38c,0,4,0);
 		do get('h374,status); while(status==1);
 		assert(status==2) else $fatal(1,"job %d, code %h",status,dut.u_control.job_error);
+		if (short_program) begin
+			assert(issued == WIDTH*HEIGHT*3/4 && beats == WIDTH*HEIGHT*bytes/4);
+			$display("output bits=%d job=%d active=%d pairs=%d beats=%d wait=%d",
+				8*bytes,cycles-started,active_clocks,issued,beats,output_wait);
+		end
 		total=WIDTH*HEIGHT*bytes-2;
 		put('hf005c37c,1);
 		put('hf005c380,total+2);
@@ -156,7 +174,7 @@ module pp_compute_test;
 			end
 			assert(word==expected) else $fatal(1,"at %d expected %h got %h",start,expected,word);
 		end
-		$display("readback bytes=%0d cycles=%0d scanout=%b",total,cycles-started,scan);
+		$display("readback bytes=%0d cycles=%0d scanout=%b wait=%0d",total,cycles-started,scan,read_wait);
 		get('h380,status);
 		assert(status==0);
 		if(scan) begin
@@ -220,6 +238,8 @@ module pp_compute_test;
 	initial begin
 		scan=$test$plusargs("scan");
 		bulk=$test$plusargs("bulk");
+		short_program=bulk && $test$plusargs("short");
+		jitter=$test$plusargs("jitter");
 		WIDTH=bulk ? 640 : 5;
 		HEIGHT=bulk ? 8 : 5;
 		STRIDE=bulk ? 2560 : 24;
@@ -227,7 +247,7 @@ module pp_compute_test;
 		rejecting=$test$plusargs("reject");
 		job=$test$plusargs("job");
 		bytes=$test$plusargs("word") ? 4 : $test$plusargs("half") ? 2 : 1;
-		length=bytes==4 ? 256 : bytes==2 ? 17 : 16;
+		length=short_program ? 3 : bytes==4 ? 256 : bytes==2 ? 17 : 16;
 		guest_fwd='0;
 		scaler_rev='0;
 		repeat(3) @(negedge clk);
@@ -239,11 +259,14 @@ module pp_compute_test;
 		put('hf0260048,STRIDE);
 		put('hf026004c,'h80000003);
 		pair(0,'h80,'h57800000);  // LDX R15
-		pair(1,0,'h6000000f);
-		pair(2,0,'h6000000f);
-		pair(3,'hc0,'h07f80001);  // ADD R15,R15,1
-		pair(4,0,'h64000000);
-		pair(5,0,'h64000000);
+		if (short_program) pair(1,'hc0,'h07f80100);
+		else begin
+			pair(1,0,'h6000000f);
+			pair(2,0,'h6000000f);
+			pair(3,'hc0,'h07f80001);  // ADD R15,R15,1
+			pair(4,0,'h64000000);
+			pair(5,0,'h64000000);
+		end
 		pair(length-1,'h40,'h68700000);
 		put('hf0264000,'h11000020|((length-1)<<8));
 		put('hf0264004,'h22010001|(bytes==4 ? 96 : bytes==2 ? 64 : 32));
@@ -262,7 +285,7 @@ module pp_compute_test;
 		end
 		@(negedge clk);
 		assert(elements==(rejecting ? 0 : WIDTH*HEIGHT*bytes));
-		if(!rejecting) $display("PASS %0d pairs, 16x16 loops, R15 and %0d-bit A/B/A export",length,bytes*8);
+		if(!rejecting) $display("PASS %0d pairs, R15 and %0d-bit export",length,bytes*8);
 		$finish;
 	end
 	initial #90000000 $fatal(1,"numerical band timeout");

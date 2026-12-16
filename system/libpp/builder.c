@@ -81,6 +81,14 @@ uint32_t pp_tex_reg(uint32_t rd, uint32_t s, uint32_t ru, uint32_t rv)
            (ru & 8u) << 6 | (rv & 8u) << 5;
 }
 
+uint32_t pp_numeric(uint32_t tex, uint32_t type)
+{
+    if ((tex >> 28) != 1 || (tex & 0xe0000u) || type > PP_TEX32 || !pp_pair_valid(tex, 0)) {
+        return PP_INVALID_WORD;
+    }
+    return tex | (type << 17);
+}
+
 uint32_t pp_tile_lin(uint32_t rd, uint32_t s, uint32_t map)
 {
     return sample(0x20000000u, rd, s, map);
@@ -183,6 +191,39 @@ void pp_load_le(PPProgram *p, uint32_t rd, uint32_t s, uint32_t x, uint32_t y,
         }
     }
     pp_emit_i(p, 0, PP_SUB, x, x, bits / 8 - 1);
+}
+
+/* Separate each field's high bit before addition. For subtraction bias
+ * the minuend by one high bit so no borrow escapes into the next field.
+ * The last XOR restores the parity of the original high bits. */
+void pp_packed(PPProgram *p, uint32_t op, uint32_t bits, uint32_t rd, uint32_t a, uint32_t b)
+{
+    if ((op != PP_ADD && op != PP_SUB) || rd >= 12 || a >= 12 || b >= 12 ||
+        (bits != 4 && bits != 8 && bits != 16 && bits != 32)) {
+        pp_emit(p, PP_INVALID_WORD, 0);
+        return;
+    }
+    if (bits == 32) {
+        pp_emit_r(p, 0, op, rd, a, b);
+        return;
+    }
+    uint32_t high = bits == 4 ? 0x8888u : bits == 8 ? 0x8080u : 0x8000u;
+    pp_emit_i(p, 0, PP_LDI, 12, 0, high);
+    pp_emit_i(p, 0, PP_SHL, 12, 12, 16);
+    pp_emit_i(p, 0, PP_OR, 12, 12, high);
+    pp_emit_r(p, 0, PP_XOR, 13, a, b);
+    pp_emit_r(p, 0, PP_AND, 13, 13, 12);
+    pp_emit_r(p, 0, PP_AND, 14, b, 12);
+    pp_emit_r(p, 0, PP_XOR, 14, b, 14);
+    if (op == PP_SUB) {
+        pp_emit_r(p, 0, PP_OR, 15, a, 12);
+        pp_emit_r(p, 0, PP_XOR, 13, 13, 12);
+    } else {
+        pp_emit_r(p, 0, PP_AND, 15, a, 12);
+        pp_emit_r(p, 0, PP_XOR, 15, a, 15);
+    }
+    pp_emit_r(p, 0, op, 15, 15, 14);
+    pp_emit_r(p, 0, PP_XOR, rd, 15, 13);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

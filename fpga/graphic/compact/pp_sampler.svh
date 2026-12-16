@@ -78,7 +78,7 @@ always_ff @(posedge clk) begin
 		else
 			seed_x <= seed_x + {{2{product[49]}}, product};
 	end
-	if (front == NORMALIZE) begin
+	if (front == NORMALIZE && !hold_coords) begin
 		axis_y <= 0;
 		eligible <= mask & {4{map_ok}} & (outside_xy ^ 4'hf | {4{wrap}});
 	end
@@ -93,6 +93,8 @@ end
 // TILE and REMAP are dependent backend requests. Both have exclusive
 // use of the request registers while the next address is being formed.
 wire send_tex = (handoff && front == TEX_ADDR) || stream_tex;
+wire [3:0] fits_row;
+wire [12:0] input_bytes = fetch[19] ? 13'd4 : fetch[18] ? 13'd2 : 13'd1;
 assign tex_byte = fmt[24];
 wire send_sprite = handoff && front == SPR_ADDR;
 wire send_map = handoff && front == MAP_ADDR;
@@ -111,8 +113,8 @@ always_ff @(posedge clk) begin
 		end
 		send_tex, send_sprite, send_tile: begin
 			req_kind <= INPUT_BYTE;
-			req_slot <= binding_s;
-			req_mask <= send_tile ? present : eligible;
+			req_slot <= stream_tex ? sum_binding : binding_s;
+			req_mask <= send_tile ? present : eligible & (send_tex && !texture_mode ? fits_row : 4'hf);
 		end
 		send_remap: begin
 			req_kind <= REMAP_BYTE;
@@ -165,7 +167,7 @@ for (i = 0; i < 4; i = i + 1) begin : sampler
 			sx <= point(seed_x, uniforms[18], i[1:0]);
 			sy <= point(seed_y, uniforms[20], i[1:0]);
 		end
-		if (front == NORMALIZE) begin
+		if (front == NORMALIZE && !hold_coords) begin
 			// Mask only on an actual overflow. In-range coordinates may have arbitrary sides.
 			tx <= sx[11:0] & (sx >= {22'd0, side_x} ? side_x[11:0] - 1'b1 : 12'hfff);
 			ty <= sy[11:0] & (sy >= {22'd0, side_y} ? side_y[11:0] - 1'b1 : 12'hfff);
@@ -189,6 +191,7 @@ for (i = 0; i < 4; i = i + 1) begin : sampler
 	end
 
 	logic [23:0] row_base;
+	assign fits_row[i] = {1'b0,tx} + input_bytes <= width;
 	logic [8:0] obj_x, obj_y;
 	logic [12:0] tile_row;
 	logic [14:0] map_row;
@@ -211,7 +214,7 @@ for (i = 0; i < 4; i = i + 1) begin : sampler
 	end
 
 	always_ff @(posedge clk) begin
-		if (front == ADDRESS) begin
+		if (front == ADDRESS || (texture_mode && row_pending)) begin
 			row_base <= ty * fmt[23:0];
 			map_row <= {2'd0, ty[9:3], 6'd0} << layer[5:4];
 			obj_x <= flips[2] ? spr_w[8:0] - 1'b1 - tx[8:0] : tx[8:0];
@@ -219,8 +222,10 @@ for (i = 0; i < 4; i = i + 1) begin : sampler
 			tile_row <= flipped_y[8:3] * spr_w[9:3];
 		end
 		case (1'b1)
+			gather_more: req_offset[i*24+:24] <= req_offset[i*24+:24] + 24'd1;
 			send_tex: begin
-				req_offset[i*24+:24] <= row_base + (fmt[24] ? {12'd0, tx} : {13'd0, tx[11:1]});
+				req_offset[i*24+:24] <= row_base +
+					((stream_tex ? sum_byte : fmt[24]) ? {12'd0, tx} : {13'd0, tx[11:1]});
 				high <= tx[0];
 				bank <= 0;
 			end

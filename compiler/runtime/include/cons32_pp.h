@@ -34,6 +34,14 @@ uint32_t pp_dst(uint32_t rd);
 uint32_t pp_tex_lin(uint32_t rd, uint32_t s);
 uint32_t pp_tex_aff(uint32_t rd, uint32_t s);
 uint32_t pp_tex_reg(uint32_t rd, uint32_t s, uint32_t ru, uint32_t rv);
+#define PP_TEX8 0u
+#define PP_TEX8S 1u
+#define PP_TEX16 2u
+#define PP_TEX16S 3u
+#define PP_TEX32 4u
+uint32_t pp_numeric(uint32_t tex, uint32_t type);
+/* Packed wrapping addition or subtraction. Reserve R12..R15 as scratch. */
+void pp_packed(PPProgram *p, uint32_t op, uint32_t bits, uint32_t rd, uint32_t a, uint32_t b);
 /* Assemble a little-endian 16- or 32-bit sample from managed byte coordinates. */
 void pp_load_le(PPProgram *p, uint32_t rd, uint32_t s, uint32_t x, uint32_t y,
                 uint32_t tmp, uint32_t bits);

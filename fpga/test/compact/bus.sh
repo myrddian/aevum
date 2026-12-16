@@ -20,6 +20,9 @@ verilator --xml-only --xml-output sync.xml --top-module cons32_board_sync core/m
 python3 -B "$tests/ports.py" machine.xml sync.xml >ports.md
 python3 -B "$tests/isolation.py" machine.xml
 diff -u "$root/fpga/mister/compact-ports.md" ports.md
+verilator --binary --timing --assert --top-module fixed_dma_test -j 2 --Mdir "$work/fixed" \
+    core/io/cons32_single_dma.sv core/io/cons32_compact_seq.sv "$tests/fixed_dma_test.sv"
+"$work/fixed/Vfixed_dma_test"
 verilator --binary --timing --assert --top-module board_sync_test -j 2 -Wno-TIMESCALEMOD \
     --Mdir "$work/board" core/mister/cons32_board_sync.sv "$tests/board_sync_test.sv"
 "$work/board/Vboard_sync_test"
@@ -96,6 +99,10 @@ verilator --binary --timing --assert --top-module pp_compute_test -j 3 -Wno-fata
 "$work/compute/Vpp_compute_test" +job +word
 "$work/compute/Vpp_compute_test" +job +word +bulk
 "$work/compute/Vpp_compute_test" +job +word +bulk +scan
+for format in byte half word; do
+    "$work/compute/Vpp_compute_test" +job +bulk +short "+$format"
+done
+"$work/compute/Vpp_compute_test" +job +bulk +short +word +jitter
 verilator --binary --timing --assert --top-module band_hazard_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/hazard" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_hazard_test.sv"
 "$work/hazard/Vband_hazard_test"

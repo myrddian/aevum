@@ -183,6 +183,38 @@ static void copy_and_move(void)
     bench_free(&bench);
 }
 
+static void fixed_endpoints(void)
+{
+    Bench bench;
+    setup(&bench);
+    le_write(bench.ram + 0x3000, 0x5000);
+    le_write(bench.ram + 0x3004, 0x4000);
+    le_write(bench.ram + 0x3008, 4);
+    le_write(bench.ram + 0x300c, 3);
+    for (uint32_t bank = CHANNEL_A; bank <= CHANNEL_B; bank += 128) {
+        put(&bench, bank + 8, 0x3000);
+        put(&bench, bank + 12, 1);
+        for (uint32_t mode = 0; mode < 4; mode++) {
+            for (uint32_t i = 0; i < 4; i++) {
+                le_write(bench.ram + 0x4000 + 4 * i, 10 + i);
+                le_write(bench.ram + 0x5000 + 4 * i, 0);
+            }
+            start(&bench, bank, (uint32_t[]){0x30000000, mode << 8, 0, 0}, 2);
+            advance(&bench);
+            assert(peek(&bench, bank + 0x28) == LIST_DONE);
+            assert(peek(&bench, bank + 0x3c) == 4);
+            for (uint32_t i = 0; i < 4; i++) {
+                uint32_t expected = mode & 1 ? 10 : 10 + (mode & 2 ? 3 : i);
+                assert(le_read(bench.ram + 0x5000 + 4 * i) == ((mode & 2) && i ? 0 : expected));
+            }
+        }
+        start(&bench, bank, (uint32_t[]){0x30000000, 0x101, 0, 0}, 2);
+        advance(&bench);
+        assert(peek(&bench, bank + 0x28) == (LIST_ERROR | (LIST_INVALID << 8)));
+    }
+    bench_free(&bench);
+}
+
 static void failures(void)
 {
     Bench bench;
@@ -262,6 +294,7 @@ void test_cpu_list_compact(void)
     feature_reads();
     registers();
     copy_and_move();
+    fixed_endpoints();
     failures();
     graphics_waits();
 }

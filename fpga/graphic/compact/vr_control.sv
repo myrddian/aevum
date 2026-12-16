@@ -124,7 +124,7 @@ module vr_control (
 					'h364: rd=16384;
 					'h368: rd=32768;
 					'h36c: rd=16777216;
-					'h370: rd=7;
+					'h370: rd=31;
 					'h374: begin rd=job_status; readonly=0; badvalue=d>1; end
 					'h378: rd=job_token;
 					'h37c: begin rd=job_error; readonly=0; end
