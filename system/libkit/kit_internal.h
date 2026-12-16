@@ -26,16 +26,15 @@ extern const KitClassTable kit_status_class;
 extern const KitClassTable kit_tree_class;
 extern const KitClassTable kit_list_class;
 extern const KitClassTable kit_textfield_class;
-extern const KitClassTable kit_tree_class;
-extern const KitClassTable kit_list_class;
-extern const KitClassTable kit_textfield_class;
 
-/* What a container knows of the pointer: where it is, the child a press went to (which gets the
- * motion and the release until the button is up), and the child that gets the keys. */
+/* What a container knows of the pointer: where it last was, the child a press went to (which gets
+ * the motion and the release until the button is up), the child that gets the keys, and the child
+ * that had the last motion, which gets the next one too when the pointer leaves it. */
 typedef struct {
     int32_t x, y;
     KitObject *grab;
     KitObject *focus;
+    KitObject *hover;
 } KitPointer;
 
 bool kit_inside(KitRect area, int32_t x, int32_t y);

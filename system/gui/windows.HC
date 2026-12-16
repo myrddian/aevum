@@ -168,6 +168,7 @@ static U0 DeskZoom(class GuiState *g, I32 slot)
         DeskMove(p, slot, p->saved_x, p->saved_y, p->saved_w, p->saved_h);
     }
     p->zoomed = !p->zoomed;
+    SurfaceResized(p);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

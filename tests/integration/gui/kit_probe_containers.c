@@ -125,9 +125,10 @@ static KitEvent motion(int32_t x, int32_t y)
     return e;
 }
 
-static KitEvent button(bool pressed)
+/* A button event carries the pointer's position, as the window host stamps it. */
+static KitEvent button(int32_t x, int32_t y, bool pressed)
 {
-    KitEvent e = {KIT_EV_BUTTON, 0, 0, 1, pressed};
+    KitEvent e = {KIT_EV_BUTTON, x, y, 1, pressed};
     return e;
 }
 
@@ -138,8 +139,8 @@ static void check_split_min(void)
     KitObject *s = split_of(&a, &b);
     kit_place(s, (KitRect){0, 0, 204, 40});
     KitEvent over = motion(101, 5);
-    KitEvent down = button(true);
-    KitEvent up = button(false);
+    KitEvent down = button(101, 5, true);
+    KitEvent up = button(60, 5, false);
     KitEvent drag = motion(10, 5);
     kit_event(s, &over);
     bool ok = kit_event(s, &down);
@@ -183,8 +184,8 @@ static KitObject *tabs_of(KitObject **a, KitObject **b, bool closable)
 static void click(KitObject *t, int32_t x, int32_t y)
 {
     KitEvent at = motion(x, y);
-    KitEvent down = button(true);
-    KitEvent up = button(false);
+    KitEvent down = button(x, y, true);
+    KitEvent up = button(x, y, false);
     kit_event(t, &at);
     kit_event(t, &down);
     kit_event(t, &up);
@@ -317,8 +318,8 @@ static void check_split_unset(void)
     KitCanvas c = canvas(10);
     kit_draw(s, &c);
     KitEvent over = motion(50, 20);
-    KitEvent down = button(true);
-    KitEvent up = button(false);
+    KitEvent down = button(50, 20, true);
+    KitEvent up = button(50, 20, false);
     KitEvent key = {KIT_EV_KEY, 0, 0, 'A', true};
     kit_event(s, &over);
     kit_event(s, &down);

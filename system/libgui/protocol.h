@@ -30,6 +30,15 @@
 #define GUI_THEME_REPLY_BYTES (GUI_THEME_ROLES + 4u)
 /* The one-way event word posted to every pixel window's events port after a theme switch. */
 #define GUI_EVENT_THEME 0x0C000000u
+/* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */
+#define GUI_OPEN_KIT 13u
+/* A GuiSurface request: the resizable window's image moves to a new shared range. */
+#define GUI_SURFACE 14u
+/* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
+#define GUI_EVENT_RESIZE 0x0B000000u
+/* The largest body a desktop window has, the zoomed window under its 16 pixel title. */
+#define GUI_KIT_W_MAX 1024
+#define GUI_KIT_H_MAX 688
 
 typedef struct GuiPatch {
     KSharedRange page;
@@ -57,6 +66,26 @@ typedef struct GuiOpenRequest {
     int32_t height;
     char title[GUI_TITLE_BYTES];
 } GuiOpenRequest;
+
+/* GuiOpenRequest with the least body size added. The sizes are 16-bit so that the request keeps
+ * the full title and still fits the 48 bytes of a message. */
+typedef struct GuiOpenKit {
+    int32_t events;
+    int32_t handle;
+    uint16_t width;
+    uint16_t height;
+    uint16_t min_w;
+    uint16_t min_h;
+    char title[GUI_TITLE_BYTES];
+} GuiOpenKit;
+
+/* The window's current handle, the fresh one holding two images of the new size, and the size. */
+typedef struct GuiSurface {
+    int32_t old_handle;
+    int32_t new_handle;
+    int32_t width;
+    int32_t height;
+} GuiSurface;
 
 /* A task ID names a mailbox. Its non-reused port handle identifies this incarnation. */
 static void gui_mailbox(char *name, uint32_t id)

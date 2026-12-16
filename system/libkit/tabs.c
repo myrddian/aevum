@@ -149,14 +149,14 @@ void kit_tabs_select(KitObject *tabs, int32_t index)
     tell(t, KIT_SELECTED, index);
 }
 
-static bool strip_press(KitTabs *t)
+static bool strip_press(KitTabs *t, int32_t x, int32_t y)
 {
     for (int32_t i = 0; i < t->count; i++) {
-        if (t->closable[i] && kit_inside(close_rect(t, i), t->pointer.x, t->pointer.y)) {
+        if (t->closable[i] && kit_inside(close_rect(t, i), x, y)) {
             tell(t, KIT_CLOSED, i);
             return true;
         }
-        if (kit_inside(tab_rect(t, i), t->pointer.x, t->pointer.y)) {
+        if (kit_inside(tab_rect(t, i), x, y)) {
             kit_tabs_select(&t->base, i);
             return true;
         }
@@ -173,13 +173,9 @@ static bool tabs_event(KitObject *self, const KitEvent *e)
     if (e->kind == KIT_EV_THEME || e->kind == KIT_EV_TIMER || e->kind == KIT_EV_FOCUS) {
         return kit_broadcast(t->child, t->count, e);
     }
-    if (e->kind == KIT_EV_MOTION) {
-        t->pointer.x = e->x;
-        t->pointer.y = e->y;
-    }
-    if (e->kind == KIT_EV_BUTTON && e->pressed && kit_inside(strip, t->pointer.x, t->pointer.y)) {
+    if (e->kind == KIT_EV_BUTTON && e->pressed && kit_inside(strip, e->x, e->y)) {
         t->strip_down = true;
-        return strip_press(t);
+        return strip_press(t, e->x, e->y);
     }
     if (e->kind == KIT_EV_BUTTON && !e->pressed && t->strip_down) {
         t->strip_down = false;

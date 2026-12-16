@@ -4,6 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include <cons32.h>
+
 #include "protocol.h"
 
 /* Exercise both the public API and the server's own validation via raw messages. */
@@ -125,8 +127,62 @@ static int patches(void)
     return gui_close(&window);
 }
 
+static void paint(uint8_t colour)
+{
+    memset(gui_pixels(&window), colour, window.width * window.height);
+    gui_present(&window);
+}
+
+/* The GUI refuses a surface for another window, a bad size or a handle that is in use. */
+static bool surface_checks(void)
+{
+    GuiSurface s = {window.handle + 1000, window.handle, 400, 300};
+    if (!rejected(GUI_SURFACE, &s, sizeof s, KERR_NOT_FOUND)) {
+        return false;
+    }
+    s.old_handle = window.handle;
+    s.width = 402;
+    if (!rejected(GUI_SURFACE, &s, sizeof s, KERR_INVALID)) {
+        return false;
+    }
+    s.width = 400;
+    return rejected(GUI_SURFACE, &s, sizeof s, KERR_INVALID) && gui_resize(&window, 1028, 300) == KERR_INVALID &&
+           gui_resize(&window, 400, GUI_KIT_H_MAX + 1) == KERR_INVALID;
+}
+
+/* A resizable window: each resize event gets an image of the new size in colour 12. */
+static int resizable(void)
+{
+    uint32_t event;
+    int32_t got;
+    if (gui_open_kit(&window, "Kit", 400, 300, 404, 200) != KERR_INVALID ||
+        gui_open_kit(&window, "Kit", 1024, GUI_KIT_H_MAX + 1, 320, 200) != KERR_INVALID ||
+        gui_open_kit(&window, "Kit", 400, 300, 320, 200)) {
+        return 20;
+    }
+    if (!surface_checks()) {
+        return 21;
+    }
+    paint(8);
+    Print("KIT READY\n");
+    while ((got = gui_poll(&window, &event)) >= 0) {
+        if (got == 0) {
+            TaskSleep(10);
+        } else if (event >> 24 == 0x0B) {
+            int32_t w = (int32_t)(event & 0x7FF);
+            int32_t h = (int32_t)(event >> 11 & 0x3FF);
+            Print("RESIZE %d %d %d\n", w, h, gui_resize(&window, w, h));
+            paint(12);
+        }
+    }
+    return gui_close(&window);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "kit")) {
+        return resizable();
+    }
     if (argc > 1 && !strcmp(argv[1], "patch")) {
         return patches();
     }

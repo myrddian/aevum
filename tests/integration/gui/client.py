@@ -134,6 +134,45 @@ def run(machine):
     expect(machine, len(machine.tool("console_list")["consoles"]) == 3)
 
 
+def kit_window(machine):
+    """A resizable window from MAIN: it opens on DESKTOP, at (256, 144) behind the desktop's shell,
+    400 x 320 with its title. Each resize event is answered with gui_resize and an image in 12."""
+    def gui(events):
+        machine.tool("console_send", id=1, events=events)
+        machine.step(20_000_000)
+
+    def motion(x, y):
+        return 0x02000000 | (y << 10) | x
+
+    def drag(start, end):
+        gui([motion(*start), 0x03010001, motion(*end), 0x03000001])
+
+    def resizes():
+        return [line for line in lines(machine, 3) if line.startswith("RESIZE")]
+
+    expect(machine, not any("GUI frame DESKTOP" in line for line in lines(machine, 1)))
+    machine.tool("console_send", id=3, text="run /WORK/PROBE kit\n")
+    machine.step(45_000_000)
+    expect(machine, "KIT READY" in lines(machine, 3) and "GUI frame DESKTOP" in lines(machine, 1))
+    pixel(machine, 256 + 390, 160 + 290, "ff004d")
+    # Grow by [#] (96 to 72 pixels from the right edge): 520 x 416, a body of 520 x 400.
+    drag((570, 152), (690, 248))
+    expect(machine, resizes() == ["RESIZE 520 400 0"])
+    pixel(machine, 256 + 510, 160 + 390, "29adff")
+    # Move it down without a resize, then shrink past the minimum, 320 x 200 rounded up to cells.
+    drag((300, 152), (300, 312))
+    drag((690, 312), (300, 20))
+    expect(machine, resizes() == ["RESIZE 520 400 0", "RESIZE 320 208 0"])
+    # [+] then [=]: the zoomed body and back.
+    gui([motion(540, 312), 0x03010001, 0x03000001])
+    pixel(machine, 1000, 650, "29adff")
+    gui([motion(988, 24), 0x03010001, 0x03000001])
+    expect(machine, resizes()[2:] == ["RESIZE 1024 688 0", "RESIZE 320 208 0"])
+    gui([0x01010043] + [0x07000000 | ord(c) for c in "close\n"])
+    machine.step(15_000_000)
+    expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])
+
+
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
     for graphics in ("v1", "v2"):
@@ -142,6 +181,8 @@ with tempfile.TemporaryDirectory() as directory:
         with Machine("build/cons32-mcp", "build/kernel.c32n", image,
                      "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-volatile") as machine:
             run(machine)
+            if graphics == "v2":
+                kit_window(machine)
             print(f"LIBGUI {graphics} shared pages, consoles, resize, input and cleanup passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

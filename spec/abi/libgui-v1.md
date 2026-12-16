@@ -283,6 +283,8 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
+| `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
+| `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
 
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
@@ -292,6 +294,42 @@ frame the GUI splits the focused pane along its longer side or fills an
 empty frame. It clips the fixed image to the body under the title
 and fills any unused area in the theme's body colour. Resizing changes the
 viewport. It preserves the image dimensions.
+
+### Resizable windows
+
+`gui_open_kit` opens a window whose image follows its size, as LIBKIT's
+window host uses it. It takes the same title and width rules as `gui_open`,
+a height from 1 to 688 and a least body size: `min_w` from 4 to the width
+and `min_h` from 1 to the height. The window opens on DESKTOP. When MAIN or
+another tiled frame is showing, the GUI shows DESKTOP first, as F9 does,
+and F9 returns to that frame.
+
+A desktop window's body, the part under its 16 pixel title, is at most
+1024 × 688: the zoomed window is 1024 × 704 including the title, between
+the frame bar and the command line. That is the largest image
+`gui_open_kit` and `gui_resize` accept. Dragging `[#]` stops at the least
+body rounded up to whole cells, 8 pixels across and 16 down, and at no
+less than the desktop's 192 × 80 window. A window opened with a least body
+of 320 × 200 stops at a body of 320 × 208.
+
+When the release of `[#]`, a zoom with `[+]` or a restore with `[=]` leaves
+the body a different size, the GUI posts the resize event word
+`0x0B000000 | height << 11 | width` with the new body size. A move, an
+Escape that restores the old bounds, minimising and the live steps of a
+`RESIZE=LIVE` gesture post nothing. The GUI posts the event again on each
+turn while the window's port is full. Until the client replaces its images
+the window shows the old image, clipped, in the theme's body colour beyond
+it. The opening body is the image size rounded up to whole cells.
+
+`gui_resize` creates and maps a zeroed range for two images of the new
+size, which need not be the posted one, and asks the GUI to use it. On
+success it releases the old range and updates `w.width` and `w.height`.
+The GUI shows image A of the new range and the client writes image B.
+Reacquire `gui_pixels` and draw a whole image. On failure, including
+`KERR_BUSY` while the compositor still holds the previous image's
+texture, the old images stay in use. A window opened with `gui_open`
+cannot be resized, and on `emulator_1`, which has no DESKTOP,
+`gui_open_kit` opens an ordinary fixed window that `gui_resize` refuses.
 
 The desktop's [Logo shortcut](../tools/logo-v1.md) launches the client
 directly and lets it open a single shared window. In tiled frames the
@@ -454,6 +492,8 @@ other direction as a one-way post with the event word in `type`.
 | 10, clipboard clear | Empty |
 | 11, present rectangle | Same `KSharedRange` as type 2 followed by signed x, y, width and height |
 | 12, theme get | Empty |
+| 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
+| 14, replace images | Current handle, fresh shared handle, width, height |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -477,6 +517,21 @@ The GUI starts displaying A. The client starts writing B. The handle
 identifies the window and may only be used for that window. The GUI checks
 the sender, mailbox incarnation and expected back image for both kinds of present.
 As elsewhere on this machine, these checks rely on cooperative tasks.
+
+Open resizable (type 13, `GuiOpenKit`) packs its four sizes into 16-bit
+fields so that the request keeps the 32-byte title within a message's 48
+bytes. Its reply and checks match type 1's, plus the size limits above.
+Replace images (type 14, `GuiSurface`) names the window by its current
+handle, which must belong to a resizable window of the sender's live
+mailbox, or the reply is `KERR_NOT_FOUND` for no such window and
+`KERR_INVALID` for another task's window or a fixed one. The new handle
+must hold two images of the stated size and must not already be a window,
+launch record or clipboard item. A size outside 4 to 1024 (a multiple of 4)
+by 1 to 688 is `KERR_INVALID`. On success the GUI releases its mapping of
+the old range and shows image A of the new one in full. The resize event
+word is type 11, `CONS32_EVENT_SURFACE` in `cons32.h`, unlike the
+[console resize event](kernel-v6.md#console-events) of type 8, which
+counts cells.
 
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its

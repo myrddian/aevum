@@ -16,8 +16,8 @@
 /* A scroll bar, vertical unless KIT_PROP_VERTICAL says 0. range packs total << 16 | visible and
  * value is the first visible line. Arrow cells hold atlas icons. A press on the track pages by
  * visible lines, a press on the thumb drags it, a wheel event scrolls by its code in notches of 3
- * lines (a negative count, as an unsigned word, scrolls up). A change that the pointer made notifies
- * KIT_CHANGED; one that the owner set does not. */
+ * lines (a positive count scrolls up, a negative one, as an unsigned word, down). A change that
+ * the pointer made notifies KIT_CHANGED; one that the owner set does not. */
 typedef struct {
     KitObject base;
     int32_t total, visible, value;
@@ -160,7 +160,7 @@ static bool scroll_event(KitObject *self, const KitEvent *e)
     KitScroll *s = (KitScroll *)self;
 
     if (e->kind == KIT_EV_WHEEL && kit_inside(self->area, e->x, e->y)) {
-        move_to(s, s->value + (int32_t)e->code * WHEEL_LINES);
+        move_to(s, s->value - (int32_t)e->code * WHEEL_LINES);
         return true;
     }
     if (e->kind == KIT_EV_MOTION && s->grab >= 0) {

@@ -52,42 +52,54 @@ static KitObject *focused(const KitPointer *p, KitObject *const *visible, int32_
     return count > 0 ? visible[0] : NULL;
 }
 
+/* Hit tests use the event's own position: a tracked one goes stale when a relayout moves a child
+ * under a pointer that has not moved since. */
 static bool route_button(KitPointer *p, KitObject *const *visible, int32_t count, const KitEvent *e)
 {
-    KitEvent at = *e;
     KitObject *target;
 
-    at.x = p->x;
-    at.y = p->y;
+    p->x = e->x;
+    p->y = e->y;
     if (e->pressed) {
-        target = child_at(visible, count, p->x, p->y);
+        target = child_at(visible, count, e->x, e->y);
         p->grab = target;
         if (target) {
             p->focus = target;
         }
     } else {
-        target = p->grab ? p->grab : child_at(visible, count, p->x, p->y);
+        target = p->grab ? p->grab : child_at(visible, count, e->x, e->y);
         p->grab = NULL;
     }
-    return target && kit_event(target, &at);
+    return target && kit_event(target, e);
+}
+
+/* The child that the pointer left gets the motion too, outside its area, to drop its hover. The
+ * motion counts as consumed when either child consumed it, so that the host redraws. */
+static bool route_motion(KitPointer *p, KitObject *const *visible, int32_t count, const KitEvent *e)
+{
+    KitObject *target;
+    bool left = false;
+
+    p->x = e->x;
+    p->y = e->y;
+    target = p->grab ? p->grab : child_at(visible, count, e->x, e->y);
+    if (p->hover && p->hover != target) {
+        left = kit_event(p->hover, e);
+    }
+    p->hover = target;
+    return (target && kit_event(target, e)) || left;
 }
 
 bool kit_route(KitPointer *p, KitObject *const *visible, int32_t count, const KitEvent *e)
 {
-    KitEvent at = *e;
     KitObject *target;
 
     switch (e->kind) {
     case KIT_EV_MOTION:
-        p->x = e->x;
-        p->y = e->y;
-        target = p->grab ? p->grab : child_at(visible, count, p->x, p->y);
-        return target && kit_event(target, e);
+        return route_motion(p, visible, count, e);
     case KIT_EV_WHEEL:
-        at.x = p->x;
-        at.y = p->y;
-        target = child_at(visible, count, p->x, p->y);
-        return target && kit_event(target, &at);
+        target = child_at(visible, count, e->x, e->y);
+        return target && kit_event(target, e);
     case KIT_EV_BUTTON:
         return route_button(p, visible, count, e);
     case KIT_EV_KEY:
@@ -117,6 +129,9 @@ void kit_forget(KitPointer *p, const KitObject *child)
     }
     if (p->focus == child) {
         p->focus = NULL;
+    }
+    if (p->hover == child) {
+        p->hover = NULL;
     }
 }
 

@@ -10,7 +10,8 @@
 /* Console event words: the kind in bits 31:24. Key (1) and button (3) carry a code in bits 15:0 and
  * the pressed bit in bit 16. Motion (2) has x in bits 9:0 and y in bits 19:10. Char (7) has the
  * character in bits 23:0. Menu (10) has a command in bits 23:0. Resize (11) has the width in bits
- * 10:0 and the height in bits 20:11. Theme changed (12) has no payload. */
+ * 10:0 and the height in bits 20:11. Theme changed (12) has no payload. Buttons 6 and 7 are the
+ * wheel's notches up and down, each a press and a release. */
 
 #define WORD_KEY 1u
 #define WORD_MOTION 2u
@@ -19,6 +20,16 @@
 #define WORD_MENU 10u
 #define WORD_RESIZE 11u
 #define WORD_THEME 12u
+#define WHEEL_UP 6u
+#define WHEEL_DOWN 7u
+
+/* A wheel press is a notch; its release decodes to nothing. */
+static bool wheel(uint32_t word, KitEvent *out)
+{
+    out->kind = KIT_EV_WHEEL;
+    out->code = (word & 0xFFFFu) == WHEEL_UP ? 1u : (uint32_t)-1;
+    return (word & 0x10000u) != 0;
+}
 
 bool kit_decode(uint32_t word, KitEvent *out)
 {
@@ -27,8 +38,12 @@ bool kit_decode(uint32_t word, KitEvent *out)
     out->code = 0;
     out->pressed = false;
     switch (word >> 24) {
-    case WORD_KEY:
     case WORD_BUTTON:
+        if ((word & 0xFFFFu) == WHEEL_UP || (word & 0xFFFFu) == WHEEL_DOWN) {
+            return wheel(word, out);
+        }
+        /* fall through */
+    case WORD_KEY:
         out->kind = (word >> 24) == WORD_KEY ? KIT_EV_KEY : KIT_EV_BUTTON;
         out->code = word & 0xFFFFu;
         out->pressed = (word & 0x10000u) != 0;

@@ -72,6 +72,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "repair.HC"
 #include "compose.HC"
 #endif
+#include "surface.HC"
 #include "launcher.HC"
 
 #define GUI_SECOND_MS 1000

@@ -1,0 +1,193 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+// Resizable pixel windows (gui.v1 types 13 and 14). GUI_OPEN_KIT opens a shared window on DESKTOP,
+// showing DESKTOP first when a tiled frame is shown, and records the client's least body size.
+// The sizing control stops at that size, rounded up to whole cells. When a release of [#], a zoom
+// or a restore changes the body, the client gets GUI_EVENT_RESIZE with the new body size, posted
+// again each turn while its queue is full. The window keeps showing the old image, clipped, until
+// the client's GUI_SURFACE hands over a range of images in the new size. V1 has no DESKTOP: there
+// GUI_OPEN_KIT opens an ordinary fixed window and GUI_SURFACE is refused.
+
+// Whether handle names a range the session already holds.
+static Bool SurfaceInUse(class GuiState *g, I32 handle)
+{
+    I32 i;
+
+    if (handle == clipboard.handle) {
+        return true;
+    }
+    for (i = 0; i < GUI_PANES_MAX; i++) {
+        if (g->panes[i].used && (g->panes[i].shared_id == handle || g->panes[i].control == handle)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static Bool SurfaceSize(I32 w, I32 h)
+{
+    return PixelsSize(w, h) && h <= GUI_KIT_H_MAX;
+}
+
+static I32 SurfaceOpen(class GuiState *g, KMessage *msg)
+{
+    GuiOpenKit kit;
+    GuiOpenRequest req;
+    I32 slot;
+
+    if (msg->size != sizeof(kit)) {
+        return KERR_INVALID;
+    }
+    memcpy(&kit, msg->data, sizeof(kit));
+    if (!SurfaceSize(kit.width, kit.height) || kit.min_w < 4 || kit.min_w > kit.width || kit.min_h < 1 ||
+        kit.min_h > kit.height) {
+        return KERR_INVALID;
+    }
+#ifdef GUI_V2
+    if (!ON_DESK(g)) {
+        DeskToggle(g);
+    }
+#endif
+    req.events = kit.events;
+    req.handle = kit.handle;
+    req.width = kit.width;
+    req.height = kit.height;
+    memcpy(req.title, kit.title, GUI_TITLE_BYTES);
+    slot = ClientAttach(g, msg->sender, &req);
+    if (slot < 0) {
+        return slot;
+    }
+    class Pane *p = &g->panes[slot];
+#ifdef GUI_V2
+    p->resizable = ON_DESK(g);
+#endif
+    p->least_w = kit.min_w;
+    p->least_h = kit.min_h;
+    p->told_w = p->w;
+    p->told_h = p->h - GUI_CELL_H;
+    return 0;
+}
+
+// The shared window whose images handle names, or -1.
+static I32 SurfaceFind(class GuiState *g, I32 handle)
+{
+    I32 i;
+
+    for (i = 0; i < GUI_PANES_MAX; i++) {
+        if (g->panes[i].used && g->panes[i].kind == PANE_SHARED && g->panes[i].shared_id == handle) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Moves a resizable window to the client's new range. The GUI shows image A of it next, in full.
+static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
+{
+    GuiSurface s;
+    class Pane *p;
+    I32 slot;
+    U8 *base;
+
+    if (msg->size != sizeof(s)) {
+        return KERR_INVALID;
+    }
+    memcpy(&s, msg->data, sizeof(s));
+    if (!SurfaceSize(s.width, s.height)) {
+        return KERR_INVALID;
+    }
+    slot = SurfaceFind(g, s.old_handle);
+    if (slot < 0) {
+        return KERR_NOT_FOUND;
+    }
+    p = &g->panes[slot];
+    if (p->task != msg->sender || ClientPort(p->task) != p->events || !p->resizable ||
+        SurfaceInUse(g, s.new_handle)) {
+        return KERR_INVALID;
+    }
+#ifdef GUI_V2
+    // The compositor releases one retired texture a window per frame.
+    if (p->texture && retired[slot]) {
+        return KERR_BUSY;
+    }
+#endif
+    base = ShmMap(s.new_handle, 0, GUI_HEADER_BYTES + 2 * s.width * s.height);
+    if (base == NULL) {
+        return KERR_INVALID;
+    }
+    ShmClose(p->shared_id);
+    p->shared_id = s.new_handle;
+    p->shared_base = base;
+    p->surface = base + GUI_HEADER_BYTES;
+    p->surface_w = s.width;
+    p->surface_h = s.height;
+    p->shared_dirty = true;
+    p->pages = GUI_RASTER_PAGES;
+    memset(p->patch, 0, sizeof(p->patch));
+#ifdef GUI_V2
+    retired[slot] = p->texture;
+    p->texture = 0;
+    p->image = 0;
+    WindowDamage(g, p);
+#endif
+    return 0;
+}
+
+static I32 SurfaceRequest(class GuiState *g, KMessage *msg)
+{
+    return msg->type == GUI_OPEN_KIT ? SurfaceOpen(g, msg) : SurfaceReplace(g, msg);
+}
+
+// Posts the resize events that a full queue held back.
+static U0 SurfaceFlush(class GuiState *g)
+{
+    I32 i;
+
+    for (i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (p->used && p->kind == PANE_SHARED && p->size_event && PostInput(p, p->size_event)) {
+            p->size_event = 0;
+        }
+    }
+}
+
+#ifdef GUI_V2
+// The sizing control's least window: the client's least body under the title, in whole cells.
+static I32 SurfaceLeastW(class Pane *p)
+{
+    I32 w = (p->least_w + GUI_CELL_W - 1) & ~(GUI_CELL_W - 1);
+
+    return p->resizable && w > DESK_MIN_W ? w : DESK_MIN_W;
+}
+
+static I32 SurfaceLeastH(class Pane *p)
+{
+    I32 h = ((p->least_h + GUI_CELL_H - 1) & ~(GUI_CELL_H - 1)) + GUI_CELL_H;
+
+    return p->resizable && h > DESK_MIN_H ? h : DESK_MIN_H;
+}
+
+// After a sizing release, a zoom or a restore: tells a resizable window's client of a new body.
+static U0 SurfaceResized(class Pane *p)
+{
+    I32 w = p->w;
+    I32 h = p->h - GUI_CELL_H;
+
+    if (!p->resizable || (w == p->told_w && h == p->told_h)) {
+        return;
+    }
+    p->told_w = w;
+    p->told_h = h;
+    p->size_event = GUI_EVENT_RESIZE | (U32)h << 11 | (U32)w;
+    if (PostInput(p, p->size_event)) {
+        p->size_event = 0;
+    }
+}
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

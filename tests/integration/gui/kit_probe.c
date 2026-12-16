@@ -204,6 +204,9 @@ int main(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "theme") == 0) {
         return check_theme_event();
     }
+    if (argc > 1 && strcmp(argv[1], "window") == 0) {
+        return check_window();
+    }
     check_create_unknown();
     check_register_create();
     check_fill_clips();
@@ -215,6 +218,7 @@ int main(int argc, char **argv)
     check_containers();
     check_controls();
     check_views();
+    check_routing();
     return 0;
 }
 

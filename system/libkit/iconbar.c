@@ -31,11 +31,14 @@ typedef struct {
     char tip[TIP_MAX];
 } Item;
 
-/* A toolbar of icon buttons. It owns a Tooltip and draws it at the pointer in its own draw pass,
- * over everything, limited only by the canvas. */
+/* A toolbar of icon buttons. It owns a Tooltip, placed at the pointer limited only by the canvas.
+ * On a window's canvas the tooltip goes on the window's overlay, which is drawn after everything
+ * else; window remembers that window so that the bar can take it off again when destroyed. With no
+ * window the bar draws it in its own draw pass. */
 typedef struct {
     KitObject base;
     KitObject *tooltip;
+    KitWindow *window;
     int32_t count;
     int32_t hover;
     int32_t pressed;
@@ -56,7 +59,10 @@ static void bar_init(KitObject *self)
 
 static void bar_destroy(KitObject *self)
 {
-    kit_destroy(((KitIconBar *)self)->tooltip);
+    KitIconBar *b = (KitIconBar *)self;
+
+    kit_window_overlay(b->window, self, NULL);
+    kit_destroy(b->tooltip);
 }
 
 static int32_t item_x(const KitIconBar *b, int32_t index)
@@ -109,10 +115,9 @@ static void draw_item(const KitIconBar *b, KitCanvas *canvas, int32_t i)
              !it->enabled);
 }
 
-static void draw_tooltip(const KitIconBar *b, KitCanvas *canvas)
+static void place_tooltip(const KitIconBar *b, const KitCanvas *canvas)
 {
     KitSize size;
-    KitRect saved = canvas->clip;
     KitValue text = {KIT_VALUE_TEXT, 0, b->item[b->hover].tip};
     int32_t x = b->px + TIP_DX;
     int32_t y = b->py + TIP_DY;
@@ -121,22 +126,29 @@ static void draw_tooltip(const KitIconBar *b, KitCanvas *canvas)
     kit_measure(b->tooltip, &size);
     x = x + size.w > canvas->stride ? canvas->stride - size.w : x;
     y = y + size.h > canvas->height ? b->py - size.h - 2 : y;
-    canvas->clip = (KitRect){0, 0, canvas->stride, canvas->height};
     kit_place(b->tooltip, (KitRect){x < 0 ? 0 : x, y < 0 ? 0 : y, size.w, size.h});
-    kit_draw(b->tooltip, canvas);
-    canvas->clip = saved;
 }
 
 static void bar_draw(KitObject *self, KitCanvas *canvas)
 {
     KitIconBar *b = (KitIconBar *)self;
+    bool tip = b->shown && b->hover >= 0;
+    KitRect saved = canvas->clip;
 
     kit_fill(canvas, self->area, KIT_ROLE_BAR);
     for (int32_t i = 0; i < b->count; i++) {
         draw_item(b, canvas, i);
     }
-    if (b->shown && b->hover >= 0) {
-        draw_tooltip(b, canvas);
+    if (tip) {
+        place_tooltip(b, canvas);
+    }
+    if (canvas->window) {
+        b->window = canvas->window;
+        kit_window_overlay(b->window, self, tip ? b->tooltip : NULL);
+    } else if (tip) {
+        canvas->clip = (KitRect){0, 0, canvas->stride, canvas->height};
+        kit_draw(b->tooltip, canvas);
+        canvas->clip = saved;
     }
 }
 
@@ -149,19 +161,21 @@ static void tell(KitIconBar *b, uint32_t what, int32_t command)
     }
 }
 
+/* Consumed over a button, and wherever the pointer left one, so that the host redraws the bar. */
 static bool bar_motion(KitIconBar *b, const KitEvent *e)
 {
     int32_t over = item_at(b, e->x, e->y);
+    bool changed = over != b->hover;
 
     b->px = e->x;
     b->py = e->y;
-    if (over != b->hover) {
+    if (changed) {
         b->hover = over;
         b->ticks = 0;
         b->shown = false;
         tell(b, KIT_CHANGED, over >= 0 ? b->item[over].command : KIT_NO_COMMAND);
     }
-    return over >= 0;
+    return over >= 0 || changed;
 }
 
 static bool bar_timer(KitIconBar *b)

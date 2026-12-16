@@ -12,7 +12,7 @@ SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT)
 
-LIBGUI_NAMES = gui_open gui_pixels gui_present gui_present_rect gui_poll gui_close \
+LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
 

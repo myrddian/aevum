@@ -4,7 +4,8 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 """Run the LIBKIT probe on the shell image (an in-memory canvas, no desktop) and read its verdicts, then
-run it as a client of the tiled desktop, where theme WORK must reach it as the theme-changed event."""
+run it as a desktop client: first its window host checks, then theme WORK must reach it as the
+theme-changed event."""
 
 from pathlib import Path
 import shutil
@@ -20,8 +21,9 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "iconbar_click", "iconbar_disabled", "tooltip_delay", "scrollbar_drag", "scrollbar_icons",
             "status_fields", "button_click", "tree_expand", "tree_activate_double",
             "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow",
-            "text_set_before_place", "empty_keys"]
+            "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
+WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel"]
 F10 = 0x01010043
 
 
@@ -51,6 +53,11 @@ def theme_run(directory):
                  "--disk-volatile") as machine:
         for _ in range(3):
             machine.step(50_000_000)
+        machine.tool("console_send", id=3, text="run /WORK/KITPROBE window\n")
+        wait_for(machine, "WINDOW DONE", steps=120)
+        failed, missing = verdicts(console(machine, 3), WINDOW_EXPECTED)
+        if failed or missing:
+            raise RuntimeError((console(machine, 3), failed, missing))
         machine.tool("console_send", id=3, text="run /WORK/KITPROBE theme\n")
         wait_for(machine, "READY")
         keys = [F10] + [0x07000000 | ord(ch) for ch in "theme WORK\n"]
@@ -75,7 +82,7 @@ def main():
         if result["exitCode"] != 0 or failed or missing:
             raise RuntimeError((result, failed, missing))
         theme_run(directory)
-    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED)} probes passed")
+    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED)} probes passed")
 
 
 main()

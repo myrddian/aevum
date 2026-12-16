@@ -22,6 +22,12 @@ void check_controls(void);
 /* The data view probes (kit_probe_views.c). */
 void check_views(void);
 
+/* The pointer routing probes (kit_probe_routing.c). */
+void check_routing(void);
+
+/* The window host probes, a desktop client (kit_probe_window.c). Returns the exit code. */
+int check_window(void);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

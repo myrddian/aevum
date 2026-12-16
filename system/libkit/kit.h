@@ -59,13 +59,17 @@ struct KitTheme {
     uint32_t icon_count;
 };
 
+typedef struct KitWindow KitWindow;
+
 /* One byte per pixel, stride bytes per row. clip is in canvas pixels and is further limited to the
- * stride by height area. */
+ * stride by height area. window is the host whose image this is, or null for a canvas of the
+ * program's own: an object reaches its window's overlay through it (kit_window_overlay). */
 typedef struct {
     uint8_t *pixels;
     int32_t stride, height;
     KitRect clip;
     const struct KitTheme *theme;
+    KitWindow *window;
 } KitCanvas;
 
 typedef enum {
@@ -81,8 +85,10 @@ typedef enum {
     KIT_EV_TIMER
 } KitEventKind;
 
-/* Motion carries x and y. Button and key carry code and pressed. Char carries code. Menu carries
- * the command in code. Resize carries the new width in x and height in y. */
+/* Motion carries x and y. Button and key carry code and pressed, and a button also the pointer's x
+ * and y. Wheel carries the pointer's x and y and in code a signed count of notches, +1 for each
+ * notch up (towards the top) and -1 for each down. Char carries code. Menu carries the command in
+ * code. Resize carries the new width in x and height in y. */
 typedef struct {
     KitEventKind kind;
     int32_t x, y;
@@ -166,9 +172,12 @@ int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value);
 void kit_notify(KitObject *object, uint32_t what);
 
 /* Built-in classes, available to kit_create without kit_register: "Stack", "Split" and "Tabs" (the controls follow). A
- * container owns its children and destroys them with itself. It forwards pointer events to the
- * child under the pointer (a button event reaches a child with x and y set to the pointer) and key,
- * char and menu events to the child last pressed on, or else the first.
+ * container owns its children and destroys them with itself. It forwards motion, button and wheel
+ * events to the child under the event's own x and y (a pressed child keeps the motion and the
+ * release until the button is up) and key, char and menu events to the child last pressed on, or
+ * else the first. When the pointer moves off a child, onto another or out of the container, the
+ * child it left gets that motion too, with the pointer outside its area, so that it can drop its
+ * hover state. Timer, theme and focus events reach every child.
  *
  * Stack: children in a row, or in a column with KIT_PROP_VERTICAL. A fixed size above 0 is in
  * pixels; 0 shares what is left equally. Split: two children, a 4 pixel divider and permille of
@@ -195,12 +204,13 @@ void kit_tabs_remove(KitObject *tabs, int32_t index);
  * the item's command. The pointer reaching a button notifies KIT_CHANGED with its command, and
  * leaving it KIT_CHANGED with KIT_NO_COMMAND, so that the owner can describe the command in the
  * status line. The bar shows its Tooltip (tip) after two KIT_EV_TIMER events of 250 ms each
- * without the pointer moving to another button, and draws it at the pointer limited only by the
- * canvas, in the bar's own draw pass.
+ * without the pointer moving to another button, at the pointer limited only by the canvas. On a
+ * window's canvas the tooltip goes on the window's overlay; on a canvas with no window the bar
+ * draws it in its own draw pass.
  *
  * ScrollBar: KIT_PROP_RANGE is total << 16 | visible, KIT_PROP_VALUE the first visible line,
  * KIT_PROP_VERTICAL 1 (the default) or 0. The pointer's changes notify KIT_CHANGED; an owner's set
- * does not. A wheel event moves by its code, a signed count of notches of 3 lines.
+ * does not. A wheel event moves 3 lines a notch, up for a positive code.
  *
  * StatusLine: left text, and fields 0 to 2 packed against the right edge (2 outermost). */
 #define KIT_NO_COMMAND (-1)
@@ -268,8 +278,42 @@ enum {
 
 int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out);
 
-/* Decode a console event word. Returns false for a kind that the toolkit has no decoding for. */
+/* Decode a console event word. Buttons 6 and 7 are the wheel, a press and a release for each notch:
+ * the press decodes to KIT_EV_WHEEL with code +1 (6, up) or -1 (7, down) and the release to
+ * nothing. Returns false for that release and for a kind that the toolkit has no decoding for. A
+ * button or wheel word carries no position: the window host adds the pointer's. */
 bool kit_decode(uint32_t word, KitEvent *out);
+
+/* Window host: a resizable LIBGUI window on DESKTOP (gui_open_kit) whose image a root object fills.
+ * kit_window_open takes the window's title, its image size and its least size, loads the theme and
+ * returns null on a failure. The window owns its root: kit_window_root destroys the previous one,
+ * places the new one over the whole image and redraws, and kit_window_close destroys it with the
+ * window. kit_window_step polls up to 16 event words and handles each as kit_window_input does,
+ * sends the root a KIT_EV_TIMER every 250 ms of TimeMs, redraws what was damaged and presents it.
+ * It returns 0 to go on, or a negative KERR once the window has closed; call it from the program's
+ * loop with a short sleep between calls.
+ *
+ * kit_window_input handles one console event word, for programs that make their own: a resize
+ * replaces the image (gui_resize) and places the root again, a theme change reloads the theme and
+ * sends the root KIT_EV_THEME, a motion moves the pointer, and a button or wheel word goes to the
+ * root at the pointer. Any event the root consumes, and every resize and theme change, damages the
+ * whole window. Returns 0, or a negative KERR when the image could not be replaced; unless the size
+ * was invalid the window then tries again at the next step.
+ *
+ * kit_window_damage marks part of the image for the next step to draw, for a change the program
+ * made itself. kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root,
+ * where no sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
+ * kit_window_gui gives the LIBGUI window for calls LIBKIT does not wrap: its writable page holds the
+ * image last drawn. */
+KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
+void kit_window_root(KitWindow *kw, KitObject *root);
+int32_t kit_window_step(KitWindow *kw);
+int32_t kit_window_input(KitWindow *kw, uint32_t word);
+void kit_window_damage(KitWindow *kw, KitRect r);
+void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay);
+const struct KitTheme *kit_window_theme(KitWindow *kw);
+GuiWindow *kit_window_gui(KitWindow *kw);
+void kit_window_close(KitWindow *kw);
 
 #endif
 

@@ -126,19 +126,15 @@ static bool split_event(KitObject *self, const KitEvent *e)
     KitSplit *s = (KitSplit *)self;
     KitObject *both[2];
 
-    if (e->kind == KIT_EV_MOTION) {
-        s->pointer.x = e->x;
-        s->pointer.y = e->y;
-    }
     if (s->dragging && (e->kind == KIT_EV_MOTION || e->kind == KIT_EV_BUTTON)) {
         return drag_event(s, e);
     }
     both[0] = s->a;
     both[1] = s->b;
-    if (e->kind == KIT_EV_BUTTON && e->pressed && kit_inside(divider_rect(s), s->pointer.x, s->pointer.y)) {
+    if (e->kind == KIT_EV_BUTTON && e->pressed && kit_inside(divider_rect(s), e->x, e->y)) {
         KitRect d = divider_rect(s);
         s->dragging = true;
-        s->grip = s->vertical ? s->pointer.y - d.y : s->pointer.x - d.x;
+        s->grip = s->vertical ? e->y - d.y : e->x - d.x;
         return true;
     }
     if (e->kind == KIT_EV_THEME || e->kind == KIT_EV_TIMER || e->kind == KIT_EV_FOCUS) {

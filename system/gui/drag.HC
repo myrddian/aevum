@@ -125,8 +125,8 @@ static U0 DeskDrag(class GuiState *g)
     I32 w = p->w;
     I32 h = p->h;
     if (sizing) {
-        w = DeskClamp(x, DESK_MIN_W, GUI_WIDTH - p->x);
-        h = DeskClamp(y, DESK_MIN_H, DESK_BOTTOM - p->y);
+        w = DeskClamp(x, SurfaceLeastW(p), GUI_WIDTH - p->x);
+        h = DeskClamp(y, SurfaceLeastH(p), DESK_BOTTOM - p->y);
         x = p->x;
         y = p->y;
     } else {
@@ -151,6 +151,9 @@ static U0 DragEnd(class GuiState *g)
         DeskDrag(g);
         if (preview) {
             DragApply(g);
+        }
+        if (sizing) {
+            SurfaceResized(&g->panes[held_window]);
         }
     }
 }

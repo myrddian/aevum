@@ -1,0 +1,250 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#include "kit_internal.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#define POLL_MAX 16
+#define TICK_MS 250
+
+/* The host draws into the writable page and presents with gui_present_rect alone, which copies to
+ * the front without swapping pages, so the writable page always holds the whole current image and
+ * a step need only draw what was damaged. */
+struct KitWindow {
+    GuiWindow gui;
+    struct KitTheme theme;
+    KitObject *root;
+    KitObject *overlay;
+    KitObject *overlay_owner;
+    KitRect damage; /* w 0 when nothing is to be drawn */
+    int32_t px, py; /* the pointer, from the last motion */
+    uint32_t tick;  /* TimeMs at the last timer tick */
+    int32_t want_w; /* a resize still to make, or 0 */
+    int32_t want_h;
+};
+
+static KitRect whole(const KitWindow *kw)
+{
+    return (KitRect){0, 0, kw->gui.width, kw->gui.height};
+}
+
+void kit_window_damage(KitWindow *kw, KitRect r)
+{
+    if (!kw) {
+        return;
+    }
+    int32_t x0 = r.x < 0 ? 0 : r.x;
+    int32_t y0 = r.y < 0 ? 0 : r.y;
+    int32_t x1 = r.x + r.w > kw->gui.width ? kw->gui.width : r.x + r.w;
+    int32_t y1 = r.y + r.h > kw->gui.height ? kw->gui.height : r.y + r.h;
+    KitRect d = kw->damage;
+
+    if (x1 <= x0 || y1 <= y0) {
+        return;
+    }
+    if (d.w > 0) {
+        x0 = d.x < x0 ? d.x : x0;
+        y0 = d.y < y0 ? d.y : y0;
+        x1 = d.x + d.w > x1 ? d.x + d.w : x1;
+        y1 = d.y + d.h > y1 ? d.y + d.h : y1;
+    }
+    kw->damage = (KitRect){x0, y0, x1 - x0, y1 - y0};
+}
+
+KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h)
+{
+    KitWindow *kw = malloc(sizeof *kw);
+
+    if (!kw) {
+        return NULL;
+    }
+    memset(kw, 0, sizeof *kw);
+    if (gui_open_kit(&kw->gui, title, w, h, min_w, min_h) != 0) {
+        free(kw);
+        return NULL;
+    }
+    if (kit_theme_load(&kw->gui, &kw->theme) != 0) {
+        gui_close(&kw->gui);
+        free(kw);
+        return NULL;
+    }
+    kw->tick = TimeMs();
+    kit_window_damage(kw, whole(kw));
+    return kw;
+}
+
+void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay)
+{
+    if (!kw) {
+        return;
+    }
+    if (overlay) {
+        kw->overlay = overlay;
+        kw->overlay_owner = owner;
+    } else if (kw->overlay_owner == owner) {
+        kw->overlay = NULL;
+        kw->overlay_owner = NULL;
+    }
+}
+
+void kit_window_root(KitWindow *kw, KitObject *root)
+{
+    if (!kw) {
+        return;
+    }
+    if (kw->root != root) {
+        kit_destroy(kw->root);
+        kw->overlay = NULL;
+        kw->overlay_owner = NULL;
+    }
+    kw->root = root;
+    kit_place(root, whole(kw));
+    kit_window_damage(kw, whole(kw));
+}
+
+/* Gives the root an event, damaging the whole window when it is consumed: the host cannot tell
+ * which object changed. */
+static void deliver(KitWindow *kw, KitEvent *e)
+{
+    if (kit_event(kw->root, e)) {
+        kit_window_damage(kw, whole(kw));
+    }
+}
+
+/* Makes the pending resize. On a failure that a later try can mend, such as KERR_BUSY while the
+ * desktop still releases the last image, it stays pending for the next step. */
+static int32_t resize(KitWindow *kw)
+{
+    int32_t status = gui_resize(&kw->gui, kw->want_w, kw->want_h);
+
+    if (status == KERR_INVALID) {
+        kw->want_w = 0;
+        kw->want_h = 0;
+    }
+    if (status != 0) {
+        return status;
+    }
+    kw->want_w = 0;
+    kw->want_h = 0;
+    kit_place(kw->root, whole(kw));
+    kw->damage.w = 0;
+    kit_window_damage(kw, whole(kw));
+    return 0;
+}
+
+int32_t kit_window_input(KitWindow *kw, uint32_t word)
+{
+    KitEvent e;
+
+    if (!kw || !kit_decode(word, &e)) {
+        return 0;
+    }
+    switch (e.kind) {
+    case KIT_EV_RESIZE:
+        kw->want_w = e.x;
+        kw->want_h = e.y;
+        return resize(kw);
+    case KIT_EV_THEME:
+        kit_theme_load(&kw->gui, &kw->theme);
+        deliver(kw, &e);
+        kit_window_damage(kw, whole(kw));
+        return 0;
+    case KIT_EV_MOTION:
+        kw->px = e.x;
+        kw->py = e.y;
+        break;
+    case KIT_EV_BUTTON:
+    case KIT_EV_WHEEL:
+        e.x = kw->px;
+        e.y = kw->py;
+        break;
+    default:
+        break;
+    }
+    deliver(kw, &e);
+    return 0;
+}
+
+static void tick(KitWindow *kw)
+{
+    uint32_t now = TimeMs();
+    KitEvent e = {KIT_EV_TIMER, 0, 0, 0, false};
+
+    if (now - kw->tick >= TICK_MS) {
+        kw->tick = now;
+        deliver(kw, &e);
+    }
+}
+
+/* Fills the damage with the face, draws the root and then the overlay over it, clipped to the
+ * damage, and copies that part to the front. */
+static void draw(KitWindow *kw)
+{
+    uint8_t *pixels = gui_pixels(&kw->gui);
+    KitRect d = kw->damage;
+
+    if (d.w <= 0 || !pixels) {
+        return;
+    }
+    KitCanvas canvas = {pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw};
+    kit_fill(&canvas, d, KIT_ROLE_FACE);
+    kit_draw_child(kw->root, &canvas);
+    kit_draw(kw->overlay, &canvas);
+    if (gui_present_rect(&kw->gui, d.x, d.y, d.w, d.h) == 0) {
+        kw->damage.w = 0;
+    }
+}
+
+int32_t kit_window_step(KitWindow *kw)
+{
+    uint32_t word;
+
+    if (!kw) {
+        return KERR_INVALID;
+    }
+    if (kw->want_w) {
+        resize(kw);
+    }
+    for (int32_t i = 0; i < POLL_MAX; i++) {
+        int32_t got = gui_poll(&kw->gui, &word);
+        if (got < 0) {
+            return got;
+        }
+        if (got == 0) {
+            break;
+        }
+        kit_window_input(kw, word);
+    }
+    tick(kw);
+    draw(kw);
+    return 0;
+}
+
+const struct KitTheme *kit_window_theme(KitWindow *kw)
+{
+    return kw ? &kw->theme : NULL;
+}
+
+GuiWindow *kit_window_gui(KitWindow *kw)
+{
+    return kw ? &kw->gui : NULL;
+}
+
+void kit_window_close(KitWindow *kw)
+{
+    if (!kw) {
+        return;
+    }
+    kit_destroy(kw->root);
+    gui_close(&kw->gui);
+    free(kw);
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

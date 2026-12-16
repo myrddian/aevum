@@ -199,7 +199,7 @@ static void check_list_scroll(void)
 {
     KitObject *l = list_of(10);
     KitCanvas c = canvas();
-    send(l, KIT_EV_WHEEL, 20, 20, 1, false);
+    send(l, KIT_EV_WHEEL, 20, 20, (uint32_t)-1, false); /* one notch down */
     press(l, 20, 4); /* row 0 now holds item 3 */
     bool ok = last_select == 3 && selected(l) == 3;
     press(l, 92, 44); /* the bar's down arrow */

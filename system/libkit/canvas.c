@@ -6,6 +6,9 @@
  */
 
 #include "kit.h"
+
+#include <string.h>
+
 #include "../include/software_font.h"
 
 /* The visible part of area: inside the clip, and inside the pixel buffer. Empty gives w or h of 0. */
@@ -40,9 +43,7 @@ static void fill_color(KitCanvas *canvas, KitRect area, uint8_t color)
 {
     KitRect r = visible(canvas, area);
     for (int32_t y = r.y; y < r.y + r.h; y++) {
-        for (int32_t x = r.x; x < r.x + r.w; x++) {
-            canvas->pixels[y * canvas->stride + x] = color;
-        }
+        memset(canvas->pixels + y * canvas->stride + r.x, color, (size_t)r.w);
     }
 }
 

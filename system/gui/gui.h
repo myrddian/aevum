@@ -154,6 +154,10 @@ class Pane {
     U8 *shared_base;
     I32 patch[4]; // pending shared damage, merged until the next visible upload
     Bool shared_dirty; // a new front image awaits its first copy
+    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP, whose images GUI_SURFACE replaces (surface.HC)
+    I32 least_w, least_h; // a resizable window's least body size
+    I32 told_w, told_h;   // the body size its client last heard of
+    U32 size_event;       // a resize event word still to post, or 0
     U8 *surface;    // a pixel pane's surface, surface_w x surface_h bytes (ConSurface)
     I32 surface_w;
     I32 surface_h;
@@ -268,7 +272,14 @@ static U0 DeskDrag(class GuiState *g);
 static U0 DeskTasks(class GuiState *g);
 static U0 DeskTitle(class Pane *p, class Theme *t);
 static Bool DeskDraw(class GuiState *g);
+static I32 SurfaceLeastW(class Pane *p);
+static I32 SurfaceLeastH(class Pane *p);
+static U0 SurfaceResized(class Pane *p);
 #endif
+
+// surface.HC
+static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
+static U0 SurfaceFlush(class GuiState *g);
 
 // chrome.HC and doc.HC
 static U0 ChromeDraw(class Theme *t, class GuiState *g);

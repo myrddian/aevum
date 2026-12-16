@@ -39,14 +39,40 @@ static int32_t call(GuiWindow *w, uint32_t op, const void *payload, uint32_t byt
     return (int32_t)msg.type;
 }
 
-int32_t gui_open(GuiWindow *w, const char *title, int32_t width, int32_t height)
+static bool size_ok(int32_t width, int32_t height, int32_t most_h)
 {
-    GuiOpenRequest request = {0};
-    char name[PORT_NAME_SIZE];
-    if (!w || w->base || !title || !*title || strlen(title) >= GUI_TITLE_BYTES || width < 4 ||
-        width > 1024 || width % 4 || height < 1 || height > 768) {
-        return KERR_INVALID;
+    return width >= 4 && width <= 1024 && width % 4 == 0 && height >= 1 && height <= most_h;
+}
+
+/* A fresh zeroed range holding the closed flag and two images, mapped. Returns the handle or a
+ * negative KERR. */
+static int32_t share(int32_t width, int32_t height, uint8_t **base)
+{
+    uint32_t bytes = GUI_HEADER_BYTES + 2 * width * height;
+    int32_t handle = ShmCreate(bytes);
+    if (handle < 0) {
+        return handle;
     }
+    *base = ShmMap(handle, 0, bytes);
+    if (!*base) {
+        ShmClose(handle);
+        return KERR_NOT_FOUND;
+    }
+    return handle;
+}
+
+/* The client writes image B first while the GUI shows A. */
+static void use_images(GuiWindow *w, int32_t width, int32_t height)
+{
+    w->width = width;
+    w->height = height;
+    w->offset = GUI_HEADER_BYTES + width * height;
+}
+
+/* Makes the events port and the images. The caller then names both in its request. */
+static int32_t attach(GuiWindow *w, int32_t width, int32_t height)
+{
+    char name[PORT_NAME_SIZE];
     int32_t service = PortFind(GUI_SERVICE);
     if (service < 0) {
         return service;
@@ -58,31 +84,99 @@ int32_t gui_open(GuiWindow *w, const char *title, int32_t width, int32_t height)
     }
     w->service = service;
     w->events = events;
-    uint32_t bytes = GUI_HEADER_BYTES + 2 * width * height;
-    int32_t handle = ShmCreate(bytes);
+    int32_t handle = share(width, height, &w->base);
     if (handle < 0) {
         detach(w);
         return handle;
     }
     w->handle = handle;
-    w->base = ShmMap(handle, 0, bytes);
-    if (!w->base) {
-        detach(w);
-        return KERR_NOT_FOUND;
-    }
-    request.events = events;
-    request.handle = handle;
-    request.width = width;
-    request.height = height;
-    strcpy(request.title, title);
-    int32_t status = call(w, GUI_OPEN, &request, sizeof request);
+    return 0;
+}
+
+static int32_t opened(GuiWindow *w, int32_t width, int32_t height, uint32_t op, const void *request,
+                      uint32_t bytes)
+{
+    int32_t status = call(w, op, request, bytes);
     if (status != 0) {
         detach(w);
         return status;
     }
-    w->width = width;
-    w->height = height;
-    w->offset = GUI_HEADER_BYTES + width * height;
+    use_images(w, width, height);
+    return 0;
+}
+
+static bool title_ok(const char *title)
+{
+    return title && *title && strlen(title) < GUI_TITLE_BYTES;
+}
+
+int32_t gui_open(GuiWindow *w, const char *title, int32_t width, int32_t height)
+{
+    GuiOpenRequest request = {0};
+    if (!w || w->base || !title_ok(title) || !size_ok(width, height, 768)) {
+        return KERR_INVALID;
+    }
+    int32_t status = attach(w, width, height);
+    if (status != 0) {
+        return status;
+    }
+    request.events = w->events;
+    request.handle = w->handle;
+    request.width = width;
+    request.height = height;
+    strcpy(request.title, title);
+    return opened(w, width, height, GUI_OPEN, &request, sizeof request);
+}
+
+int32_t gui_open_kit(GuiWindow *w, const char *title, int32_t width, int32_t height, int32_t min_w,
+                     int32_t min_h)
+{
+    GuiOpenKit request = {0};
+    if (!w || w->base || !title_ok(title) || !size_ok(width, height, GUI_KIT_H_MAX) || min_w < 4 ||
+        min_w > width || min_h < 1 || min_h > height) {
+        return KERR_INVALID;
+    }
+    int32_t status = attach(w, width, height);
+    if (status != 0) {
+        return status;
+    }
+    request.events = w->events;
+    request.handle = w->handle;
+    request.width = (uint16_t)width;
+    request.height = (uint16_t)height;
+    request.min_w = (uint16_t)min_w;
+    request.min_h = (uint16_t)min_h;
+    strcpy(request.title, title);
+    return opened(w, width, height, GUI_OPEN_KIT, &request, sizeof request);
+}
+
+int32_t gui_resize(GuiWindow *w, int32_t width, int32_t height)
+{
+    GuiSurface request;
+    uint8_t *base;
+    if (!w || !w->base || !size_ok(width, height, GUI_KIT_H_MAX)) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    int32_t handle = share(width, height, &base);
+    if (handle < 0) {
+        return handle;
+    }
+    request.old_handle = w->handle;
+    request.new_handle = handle;
+    request.width = width;
+    request.height = height;
+    int32_t status = call(w, GUI_SURFACE, &request, sizeof request);
+    if (status != 0) {
+        ShmClose(handle);
+        return status;
+    }
+    ShmClose(w->handle);
+    w->handle = handle;
+    w->base = base;
+    use_images(w, width, height);
     return 0;
 }
 

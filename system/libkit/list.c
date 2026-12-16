@@ -215,7 +215,7 @@ static bool list_event(KitObject *self, const KitEvent *e)
         return false;
     }
     if (e->kind == KIT_EV_WHEEL && kit_inside(self->area, e->x, e->y)) {
-        l->top += (int32_t)e->code * WHEEL_LINES;
+        l->top -= (int32_t)e->code * WHEEL_LINES;
         sync(l);
         return true;
     }
