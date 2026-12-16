@@ -326,8 +326,9 @@ an RBF and verified all 145 physical pins with zero virtual pins.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | ADR 0064 | 34764 | 37469 | 33026 | 472 | 65 | +0.043 | +0.075 |
 | Seed 1 | 34989 | 37630 | 33170 | 472 | 66 | −0.244 | +0.111 |
+| Seed 2 | 34762 | 37494 | 33032 | 472 | 65 | −0.212 | +0.117 |
 
-The PP hierarchy including vr_pp used 7596.0 ALMs, 5925 registers, 26
+For seed 1 the PP including vr_pp used 7596.0 ALMs, 5925 registers, 26
 M10Ks and 15 DSPs. The whole-machine change was +225 required ALMs,
 +144 registers, unchanged RAM blocks and one additional DSP. Graphics
 setup cleared 64 MHz by 0.177 ns at worst. Minimum slow-corner Fmax
@@ -345,6 +346,40 @@ address setup check. Its worst external read setup and hold slacks
 were +1.523 and +4.305 ns.
 Changing the PP can move unrelated placements. A successful graphics
 clock alone cannot qualify the board.
+
+### Placement retry
+
+In a copy of the same synthesis database, change only the project SEED
+assignment from 1 to 2. Run quartus_fit, quartus_sta and quartus_asm
+on CONS32, followed by the same pin, violation, isolation and SDRAM
+reports. This produced another RBF with the same 145 pins and zero
+virtual pins. The PP including vr_pp used 7488.2 ALMs, 5913 registers,
+26 M10Ks and 15 DSPs. Slow-corner Fmax estimates reached 63.14 MHz
+graphics, 17.94 MHz CPU, 127.84 MHz memory and 148.02 MHz HDMI.
+
+Four setup endpoints still failed. Two blitter WAIT_MEM paths to the
+HPS SDRAM interface reached −0.212 ns. The scaler o_dir to o_hfrac
+path reached −0.024 ns. SDRAM dq_in[8] to low_half[8] missed by 0.010 ns.
+All three worst paths occurred at slow −40 °C. Both seeds meet hold.
+The second isolation check passed. The SDRAM report flagged captured
+data setup at −0.010 ns. External read setup and hold were +1.532 and
++4.299 ns, respectively.
+Neither is qualified for deployment. Keep the pinned template, clocks,
+timing exceptions, external DDR3 interface and SDRAM design unchanged.
+
+## Remaining work
+
+The branch is a development configuration. It does not include a
+hit-under-miss queue, a wider output bank, simultaneous standalone
+jobs, new packed opcodes, four-bit floating point or wide local REMAP
+ports. A faster wide-input path would need tagged byte gathering without
+serialising the whole kernel. A second compute lease needs independent
+descriptor lifetime, range tracking, revocation and fault retirement.
+The current measurements support keeping the single-token API, byte
+fallback, scalar packed macros and CPU download default. The conformance
+checks for RAILBALL and LUTLIGHT do not measure whole-application hardware
+speed. Full board timing closure and sustained physical throughput remain
+open.
 
 JTAG enumeration found no hardware. No new board timings, power figures
 or physical pixel checks are available. Keep the qualified reference
