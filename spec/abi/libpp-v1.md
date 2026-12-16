@@ -233,6 +233,15 @@ capacity before choosing this effect.
   equivalent custom programs. Change one uniform for 120 frames and check
   that no frame rebuilds the program.
 
+## Numerical surface loads
+
+Call pp_load_le(p, rd, s, x, y, tmp, bits) to read 16 or 32 little-endian
+bits into rd, zero extended. Bind s as an 8 bpp texture. The registers
+rd, x, y and tmp must all be distinct. The builder preserves both byte
+coordinates and the predicate. It consumes tmp and emits four or ten
+pairs using REG byte samples. Each byte follows the usual texture bounds
+and wrapping rules. The helper adds no opcode or capability requirement.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

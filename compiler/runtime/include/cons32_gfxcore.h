@@ -146,6 +146,16 @@ Cons32DeviceStatus core_bind_remap(CoreContext ctx, CoreBinding binding, uint32_
                                    const uint8_t *indices);
 Cons32DeviceStatus core_bind_rows(CoreContext ctx, CoreBinding binding, CoreView rows,
                                   uint32_t first, uint32_t count);
+/* A submitted job holds the draft resources until finish. Only one job
+ * can be outstanding. Poll never blocks. Finish waits and consumes the job. */
+typedef uint32_t CoreJob;
+Cons32DeviceStatus core_job_start(CoreFrame *frame, CoreJob *job);
+Cons32DeviceStatus core_job_poll(CoreContext ctx, CoreJob job);
+Cons32DeviceStatus core_job_finish(CoreContext ctx, CoreJob job, uint32_t first,
+                                   uint32_t bytes, void *out);
+/* Compact only. Reserve list bank 0 or 1 exclusively for the duration of this call. */
+Cons32DeviceStatus core_job_dma(CoreContext ctx, CoreJob job, uint32_t first,
+                                uint32_t bytes, void *out, uint32_t bank);
 /* Submit a numerical draft once and copy visible bytes of its last result. */
 Cons32DeviceStatus core_readback(CoreFrame *frame, uint32_t first, uint32_t bytes, void *out);
 Cons32DeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits);

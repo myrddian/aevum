@@ -26,6 +26,13 @@ Cons32DeviceStatus g2_driver_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, u
 Cons32DeviceStatus g2_driver_words(uint32_t first, const uint32_t *words, uint32_t count);
 Cons32DeviceStatus g2_driver_slot(uint32_t slot, const uint32_t *words);
 Cons32DeviceStatus g2_driver_pp_check(uint32_t caps);
+/* Guest edges to observed completion and from there through download. */
+void g2_driver_compute_times(uint32_t *job, uint32_t *download);
+Cons32DeviceStatus g2_driver_job_start(uint32_t *token);
+Cons32DeviceStatus g2_driver_job_poll(uint32_t token);
+/* Bank 0 or 1 selects compact DMA. Bank 2 selects the CPU FIFO reader. */
+Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t bytes,
+                                        uint8_t *out, uint32_t bank);
 Cons32DeviceStatus g2_driver_compute(uint32_t first, uint32_t bytes, uint8_t *out);
 Cons32DeviceStatus g2_driver_patch(const Cons32G2Patch *patches, uint32_t count);
 Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t count,

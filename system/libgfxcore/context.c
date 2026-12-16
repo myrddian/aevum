@@ -89,7 +89,7 @@ bool gc_context(CoreContext ctx)
 
 bool gc_frame(CoreFrame *frame)
 {
-    return gc_state.token != 0 && gc_buffer(frame, sizeof(*frame)) &&
+    return !gc_state.job && gc_state.token != 0 && gc_buffer(frame, sizeof(*frame)) &&
            frame->token == gc_state.token && gc_context(gc_state.id);
 }
 

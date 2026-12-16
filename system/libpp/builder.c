@@ -164,5 +164,26 @@ void pp_emit_i(PPProgram *p, uint32_t fetch, uint32_t op, uint32_t rd, uint32_t 
     pp_emit(p, fetch | hi, alu);
 }
 
+/* REG observes x before the paired increment. Keep both coordinates
+ * intact for callers and use just one temporary for the upper bytes. */
+void pp_load_le(PPProgram *p, uint32_t rd, uint32_t s, uint32_t x, uint32_t y,
+                uint32_t tmp, uint32_t bits)
+{
+    if ((bits != 16 && bits != 32) || rd == tmp || rd == x || rd == y ||
+        tmp == x || tmp == y || x == y) {
+        pp_emit(p, PP_INVALID_WORD, 0);
+        return;
+    }
+    pp_emit_i(p, pp_tex_reg(rd, s, x, y), PP_ADD, x, x, 1);
+    for (uint32_t shift = 8; shift < bits; shift += 8) {
+        pp_emit_i(p, pp_tex_reg(tmp, s, x, y), PP_SHL, tmp, tmp, shift);
+        pp_emit_r(p, 0, PP_OR, rd, rd, tmp);
+        if (shift + 8 < bits) {
+            pp_emit_i(p, 0, PP_ADD, x, x, 1);
+        }
+    }
+    pp_emit_i(p, 0, PP_SUB, x, x, bits / 8 - 1);
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: LGPL-3.0-or-later

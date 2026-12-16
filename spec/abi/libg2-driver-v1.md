@@ -103,6 +103,44 @@ A source overlapping data stack homes uses the checked scalar path in
 spans of up to 16 words. Every guard checks ownership and epoch before
 writing. A handover may leave earlier groups visible.
 
+## Compute readback and timings
+
+`g2_driver_compute(first, bytes, out)` requires a nonempty range of visible
+bytes in the final result and a writable RAM destination of that length.
+The destination may be unaligned. The driver checks the session, epoch
+and job token for each burst. It checks FIFO availability before each
+pop, leaves the guard on empty or after 16 words and copies the
+little-endian data to RAM with the caller's interrupt state restored.
+It skips row padding and excludes unused bytes from the final word.
+A failed call can leave a prefix in the output buffer.
+
+The split path uses g2_driver_job_start to obtain a device token,
+g2_driver_job_poll to observe progress and g2_driver_job_finish to
+wait and release. The caller checks the token's range, buffer and
+profile at the managed boundary. Bank 2 uses the CPU reader. Banks 0
+and 1 select direct compact list DMA. A zero length releases the result
+without a download.
+
+The compact engine increments both COPY addresses, so each descriptor
+copies one word from the fixed FIFO port directly to its final RAM word.
+Each 16-word burst starts only after the full burst is available. The
+final burst can be shorter. The driver caches a plan for up to 256 words
+per destination window. It rejects a running bank or one with pending
+events. FIFO waits occur outside the graphics guard. A ready list runs
+inside one guard to prevent task or screen handover during writes to RAM.
+After 256 unsuccessful status probes the driver stops the list and
+reports IO. The caller must own the bank for the whole transfer.
+
+After a successful nonempty readback, call
+`g2_driver_compute_times(&job, &download)` with two writable words.
+Both values are guest TimeEdges deltas. The job starts just before
+the start register write and ends when finish requests the download.
+Download starts there and includes requesting and copying the result.
+Both include polling, guards and scheduling. For a split job, time spent
+on other CPU work or preparing the initial DMA plan before the download
+request counts toward the first interval. Measure finish around the API
+call for a complete comparison. Failed jobs retain the last sample.
+
 ## Commit and recovery
 
 Commit waits for the previous submission to start and for uploads to

@@ -144,6 +144,55 @@ available for retry. Discard the output on any error. Use `core_submit`
 instead when all results stay in VRAM. The [guest test](../../tests/graphics/compute.c)
 covers reuse of one allocation, a 256-pair program and a prepared list.
 
+### Asynchronous numerical jobs
+
+~~~c
+typedef uint32_t CoreJob;
+Cons32DeviceStatus core_job_start(CoreFrame *frame, CoreJob *job);
+Cons32DeviceStatus core_job_poll(CoreContext ctx, CoreJob job);
+Cons32DeviceStatus core_job_finish(CoreContext ctx, CoreJob job, uint32_t first,
+                                   uint32_t bytes, void *out);
+Cons32DeviceStatus core_job_dma(CoreContext ctx, CoreJob job, uint32_t first,
+                                uint32_t bytes, void *out, uint32_t bank);
+~~~
+
+Start accepts the same nonempty numerical draft as core_readback. It
+performs any pending uploads, installs the working list and starts the
+device. Success consumes the public frame handle and returns immediately
+after launch. BUSY before launch leaves the draft available for retry.
+The owner can do independent CPU work. One job holds the context's draft
+and pins its resources until completion. A new draft, a second submission
+or an upload must wait. Stale copies of the submitted frame cannot
+change the frozen draft.
+
+Poll once for PENDING or OK. OK leaves the completed result reserved.
+Finish waits if necessary, copies the requested bytes using the CPU and
+releases the job. Pass offset zero, size zero and NULL to release without
+downloading. Use core_submit to combine compute with display work.
+A refused or lost job is terminal. After a screen handover follow the
+usual context recovery procedure. Invalid range arguments leave the
+job intact. A stale job handle is invalid.
+
+On compact PP64, core_job_dma is an alternative blocking finish. The
+caller reserves compact list bank 0 or 1 exclusively for this call. The
+driver programs its configuration and acknowledges its terminal events.
+Use a word-aligned RAM destination outside data-stack homes and a nonzero
+multiple of four bytes. The first visible byte can be unaligned. The
+driver skips row padding. A valid DMA finish consumes the job, including
+on BUSY from an occupied bank or IO from a failed transfer. Discard all
+partial data on failure. INVALID and FAULT_UNAVAILABLE before transfer
+allow retry using the CPU path. The default core_readback never takes a
+DMA bank.
+
+An accepted job retains the list and descriptor words known to occupy
+the working bank, including data slots beyond a short job's prefix.
+The driver still withdraws surplus surface bindings. Sprite and compiled
+list shortcuts do not survive a job. A failed bank write, a rejected job
+or a lost context invalidates the shadow. Use core_status after start
+to inspect this submission's write counts. See the
+[guest checks](../../tests/graphics/io.c) and the
+[PP64 measurements](../../docs/research/machine-review/pp-io.md).
+
 ### Capture and reuse
 
 A draw captures its binding revision. Subsequent uniform edits affect later
