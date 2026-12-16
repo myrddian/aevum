@@ -202,7 +202,8 @@ static uint32_t long_operand(const FetchState *fetch)
 static FetchKind admit(Cpu *cpu, NativeInstruction instruction, uint32_t *result)
 {
     FetchState *fetch = &cpu->fetch;
-    uint32_t target = cpu->dispatch[native_dispatch_index(&instruction)];
+    uint32_t index = cpu->stack.private_operands ? instruction.opcode : native_dispatch_index(&instruction);
+    uint32_t target = cpu->dispatch[index];
     if (target == CONS32_DISPATCH_UNSET) {
         *result = CONS32_DISPATCH_MISSING;
         return FETCH_FAULT;

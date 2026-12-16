@@ -234,11 +234,11 @@ store :: proc(builder: ^Builder, address, value: u32) {
 	op(builder, .STORE)
 }
 
-// Ends the fixture with HALT and returns its C32N v6 image, owned by the caller.
+// Ends the fixture with HALT and returns its C32N v7 image, owned by the caller.
 finish :: proc(builder: ^Builder) -> []byte {
 	op(builder, .HALT)
 	image := make([]byte, native.HEADER_BYTES + 2 * len(builder.slots))
-	copy(image, native.HEADER_V6)
+	copy(image, native.HEADER_V7)
 	for slot, index in builder.slots {
 		offset := native.HEADER_BYTES + 2 * index
 		image[offset], image[offset + 1] = byte(slot), byte(slot >> 8)

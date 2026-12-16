@@ -22,7 +22,7 @@ run_leaf_test() {
     fi
     for form in default optimized; do
         if ! "$monitor" --native "$scratch/$form.c32n" --max-clocks 5000000 > "$scratch/$form.out" ||
-            ! grep -q ' SP=00EFFFFC RP=01000000 .* TOS=0000600D$' "$scratch/$form.out"; then
+            ! grep -q ' SP=00F00000 RP=01000000 .* TOS=0000600D$' "$scratch/$form.out"; then
             fail "$option clocks" "$form did not preserve the result and stack pointers"
             return
         fi

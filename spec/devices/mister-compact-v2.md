@@ -57,20 +57,23 @@ Graphics initialization holds CPU and list execution until the
 first ready indication has passed through two guest clock registers.
 Only machine reset rearms this interlock. A subsequent loss of graphics
 readiness cannot reset a peripheral or restart the guest. Graphics
-backpressure delays only a selected graphics access. The machine
-[registers requests and replies](../../docs/adr/0053-compact-isolation.md),
-adding two waits for graphics MMIO. Unmapped F0 bank accesses take one
-probe wait before faulting. PCM keeps running throughout startup and
-graphics stalls. PCM read data is meaningful on completion only.
+backpressure delays only a selected graphics access. PCM keeps running
+throughout startup and graphics stalls. PCM read data is meaningful on completion only.
 
-On the [buffered board](../../docs/adr/0051-compact-sdram.md), RAM and
-ROM wait counts are minimums. The master waits for READY during refresh,
-PCM arbitration and registered read completion. A write commits once at
-READY. All later accesses observe it in order. Invalid requests still
-fault on the first response edge. An 8 KiB write-through cache can satisfy
-main RAM reads in one wait. The reference bus timing is unchanged.
+The [CSC](../../fpga/mister/csc-io.md) accepts one CPU or list transaction at a
+time. CPU requests use physical byte addresses. A selected MMIO slot receives a
+single strobe and a stable shared payload through completion. CPU replies are
+registered. Wait for completion even when a RAM request starts at acceptance.
+Refresh, PCM arbitration and a transfer already in progress can extend service.
+A successful store commits once. Later reads observe it in order.
 
-The board clocks graphics at 64 MHz and the CPU at 16 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
+The CSC shares an 8 KiB write-through RAM cache across the CPU and both lists.
+The SDRAM controller can prefetch four adjacent words within a 2 KiB stripe.
+It discards the stream on a store to that stripe and never trains on ROM, MMIO
+or PCM. See [build 71b](../../fpga/mister/compact-71b.md) for measured timing.
+The 16 MHz reference emulator keeps its own bus timing.
+
+The [compact board](../../docs/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
 The size register at `F005C368` reports one bank (32,768 bytes).
 See the [build 51 emulator alignment plan](../../docs/research/mister-emulator-alignment.md)
 for the measured register replies and software compatibility cases.

@@ -21,7 +21,7 @@ RAM_BYTES :: 0x01000000
 RAM_MAX_BYTES :: 0x10000000
 RAM_UNIT_BYTES :: 0x00100000
 ROM_BYTES :: 0x00020000
-// CPU block v8 of spec/snapshots/format-v19.md, for both graphics selections.
+// CPU block v9 of spec/snapshots/format-v20.md, for both graphics selections.
 CPU_SNAPSHOT_WORDS :: 6024
 MMIO_BASE :: 0xf0000000
 MMIO_END :: 0xf0060000
@@ -175,6 +175,7 @@ foreign cons32 {
 	cons32_cpu_snoop_ram_write :: proc "c" (state: rawptr, address, length: u32) ---
 	cons32_cpu_save          :: proc "c" (state: rawptr, words: ^u64) ---
 	cons32_cpu_restore       :: proc "c" (state: rawptr, words: ^u64) -> u32 ---
+	cons32_cpu_load_private_program :: proc "c" (state: rawptr, control: ^u64, dispatch: ^u16) -> u32 ---
 	cons32_cpu_load_program  :: proc "c" (state: rawptr, control: ^u64, dispatch: ^u16) -> u32 ---
 	cons32_cpu_load_program_profile :: proc "c" (
 		state: rawptr, control: ^u64, dispatch: ^u16, profile: u32,

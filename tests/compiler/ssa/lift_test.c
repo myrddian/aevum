@@ -5,6 +5,9 @@
  */
 
 #include "ssa.h"
+#include "stack_locals.h"
+
+#include <stdlib.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -240,8 +243,51 @@ static void refusals(void)
     image_free(&im);
 }
 
+/* Logical depth can exceed 64 across an explicit save. Only the resident words count.
+ * Without that boundary, the same stream must expose all 65 words to the diagnostic. */
+static void operand_peak(int split)
+{
+    StackFunction f;
+    Image im;
+    int i;
+
+    image_init(&im);
+    emit_imm(&im, OP_ENTER, 0);
+    for (i = 0; i < 65; i++) {
+        if (split && i == 64) {
+            emit_op(&im, OP_SAVE);
+        }
+        emit_imm(&im, OP_LIT, (uint32_t)i);
+    }
+    emit_op(&im, OP_DROP);
+    if (split) {
+        emit_op(&im, OP_RESTORE);
+    }
+    for (i = 0; i < 64; i++) {
+        emit_op(&im, OP_DROP);
+    }
+    emit_op(&im, OP_SAVE);
+    emit_op(&im, OP_RESTORE);
+    emit_op(&im, OP_LEAVE);
+    emit_op(&im, OP_RET);
+    memset(&f, 0, sizeof f);
+    f.image = &im;
+    f.end = im.count;
+    CHECK(stack_operand_flow(&f) == NULL);
+    CHECK(f.peak == (split ? 64 : 65));
+    CHECK(f.depth[f.end - 4] == -2 && f.depth[f.end - 3] == -2);
+    if (split) {
+        CHECK(f.depth[65] == 64 && f.depth[68] == 64);
+    }
+    free(f.depth);
+    free(f.loop);
+    image_free(&im);
+}
+
 int lift_test(void)
 {
+    operand_peak(0);
+    operand_peak(1);
     expression();
     diamond();
     loop_carried();

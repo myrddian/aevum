@@ -13,7 +13,7 @@
 /*
  * elflink -o out.c32n -base ADDR obj... (spec/abi/elf-v1.md#elflink). Lays out every object's
  * .text and .data from ADDR in command-line order, then every .bss, resolves the globals across
- * the objects, applies both packed relocation types and writes a C32N v6 image with the stub of stub.c at 0. The
+ * the objects, applies both packed relocation types and writes a C32N v7 image with the stub of stub.c at 0. The
  * entry is the __cc_entry of the one program object among them.
  */
 
@@ -111,7 +111,7 @@ static void relocate(Link *l, uint8_t *image, const Object *o, int target, int r
 
 static int write_image(const char *path, const uint8_t *image, uint32_t size)
 {
-    static const uint8_t header[8] = { 'C', '3', '2', 'N', 6, 0, 0, 0 };
+    static const uint8_t header[8] = { 'C', '3', '2', 'N', 7, 0, 0, 0 };
     FILE *f = fopen(path, "wb");
     int ok;
 

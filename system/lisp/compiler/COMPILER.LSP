@@ -64,8 +64,11 @@
 (defun %cc-advance (next)
   (append (%cc-args) (%cc-lit next) (%cc-bridge 2)))
 
+; Framed bridges use world and frame. Reuse the unused process slot (-8)
+; for the computed value, so no destination operands remain live across CALLI.
 (defun %cc-store (dst value-code next)
-  (append (%cc-args) (%cc-lit dst) value-code (%cc-bridge 1) (%cc-advance next)))
+  (append value-code '(51 -8) (%cc-args) (%cc-lit dst) '(50 -8)
+          (%cc-bridge 1) (%cc-advance next)))
 
 (defun %cc-copy (s src dst next)
   (if (= src dst)

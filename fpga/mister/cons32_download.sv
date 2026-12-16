@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MiSTer WIDE transfers use byte addresses and little-endian 16-bit data.
-module cons32_download (
+module cons32_download #(parameter [15:0] IMAGE_VERSION=3) (
 	input logic clk, reset, download, wr, accepted,
 	input logic [26:0] address,
 	input logic [15:0] data,
@@ -24,7 +24,7 @@ module cons32_download (
 		case (index)
 			0: header = 16'h3343;
 			1: header = 16'h5532;
-			2: header = 3;
+			2: header = IMAGE_VERSION;
 			default: header = 0;
 		endcase
 	endfunction

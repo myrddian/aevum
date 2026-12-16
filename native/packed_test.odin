@@ -53,16 +53,16 @@ packed_encoder_boundaries :: proc(t: ^testing.T) {
 packed_header_is_exclusive :: proc(t: ^testing.T) {
 	headers := [?]string{
 		"C32N\x01\x00\x00\x00", "C32N\x02\x00\x00\x00", "C32N\x03\x00\x00\x00",
-		"C32N\x04\x00\x00\x00", "C32N\x05\x00\x00\x00", "C32N\x05\x01\x00\x00",
+		"C32N\x04\x00\x00\x00", "C32N\x05\x00\x00\x00", "C32N\x05\x01\x00\x00", "C32N\x06\x00\x00\x00",
 	}
 	for previous in headers {
 		image := transmute([]byte)previous
 		_, version := unpack(image)
 		testing.expect_value(t, version, 0)
 	}
-	valid := [?]byte{'C', '3', '2', 'N', 6, 0, 0, 0, 0xFF, 0xFF}
+	valid := [?]byte{'C', '3', '2', 'N', 7, 0, 0, 0, 0xFF, 0xFF}
 	payload, version := unpack(valid[:])
-	testing.expect_value(t, version, VERSION_V6)
+	testing.expect_value(t, version, VERSION_V7)
 	testing.expect_value(t, validate_v6(payload), Validation.Valid)
 	testing.expect_value(t, validate_v6(payload[:0]), Validation.Image_Size)
 	testing.expect_value(t, validate_v6(payload[:1]), Validation.Image_Size)

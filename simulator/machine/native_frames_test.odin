@@ -38,20 +38,20 @@ shuffles :: proc(t: ^testing.T) {
 	lit(&b, 7)
 	with(&b, .PICK, 0) // 7 7
 	record(&b, 2, 10)
-	// 70 entries exceed the 64-entry buffer, so PICK 69 reads the deepest entry from RAM.
-	for value in 0..<u32(70) {
+	// Leave room for both a copy and the STORE address.
+	for value in 0..<u32(62) {
 		lit(&b, value)
 	}
-	with(&b, .PICK, 69)
+	with(&b, .PICK, 61)
 	record(&b, 1, 12)
 	with(&b, .PICK, 0)
 	record(&b, 1, 13)
-	for _ in 0..<70 {
+	for _ in 0..<62 {
 		op(&b, .DROP)
 	}
 	op(&b, .HALT)
 	run_v2(t, &system, &b)
-	expect_ram(t, &system, RESULTS, {1, 2, 1, 1, 3, 2, 1, 3, 2, 1, 7, 7, 0, 69})
+	expect_ram(t, &system, RESULTS, {1, 2, 1, 1, 3, 2, 1, 3, 2, 1, 7, 7, 0, 61})
 }
 
 @(test)
@@ -62,7 +62,8 @@ shuffle_traps :: proc(t: ^testing.T) {
 	lit(&rot, 2)
 	op(&rot, .ROT)
 	state := expect_native_fault(t, &rot, .Micro_Trap, 1)
-	testing.expect_value(t, state.native.dsp, 0x00EFFFF8)
+	testing.expect_value(t, state.native.dsp, 0x00F00000)
+	testing.expect_value(t, state.native.buffered, 2)
 	testing.expect_value(t, state.native.tos, 2)
 	testing.expect_value(t, state.native.nos, 1)
 
@@ -75,23 +76,23 @@ shuffle_traps :: proc(t: ^testing.T) {
 		pick: Builder
 		lit(&pick, 1)
 		with(&pick, .PICK, n)
-		testing.expect_value(t, expect_native_fault(t, &pick, .Micro_Trap, 1).native.dsp, 0x00EFFFFC)
+		testing.expect_value(t, expect_native_fault(t, &pick, .Micro_Trap, 1).native.buffered, 1)
 	}
 
-	// With DS_LIMIT at DSP a push overflows (reason 2), but a missing entry is still reason 1.
+	// Capacity applies independently of the frame pointer or software limits.
 	full :: proc(b: ^Builder) {
-		lit(b, 1)
-		with(b, .RDCTX, 0) // pushes 00EFFFFC
-		with(b, .WRCTX, 2)
+		for _ in 0..<64 {
+			lit(b, 1)
+		}
 	}
 	pick: Builder
 	full(&pick)
 	with(&pick, .PICK, 0)
-	testing.expect_value(t, expect_native_fault(t, &pick, .Micro_Trap, 2).native.dsp, 0x00EFFFFC)
+	testing.expect_value(t, expect_native_fault(t, &pick, .Micro_Trap, 2).native.buffered, 64)
 	over_full: Builder
 	full(&over_full)
 	op(&over_full, .OVER)
-	expect_native_fault(t, &over_full, .Micro_Trap, 1)
+	expect_native_fault(t, &over_full, .Micro_Trap, 2)
 	local: Builder
 	full(&local)
 	with(&local, .LDL, 0)
@@ -130,7 +131,8 @@ calli_frames :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.native.npc, 10) // HALT at 8 consumed
 	testing.expect_value(t, state.native.rsp, 0x01000000)
 	testing.expect_value(t, state.a[12], 0x01000000)
-	testing.expect_value(t, state.native.dsp, 0x00EFFFF8)
+	testing.expect_value(t, state.native.dsp, 0x00F00000)
+	testing.expect_value(t, state.native.buffered, 2)
 	testing.expect_value(t, state.native.tos, 0x00FFFFF0)
 	testing.expect_value(t, state.native.nos, 42)
 	expect_ram(t, &system, RESULTS, {0x00FFFFF8, 0x00FFFFF0})
@@ -209,7 +211,8 @@ frame_traps :: proc(t: ^testing.T) {
 	lit(&full, 0)
 	op(&full, .CALLI)
 	state = expect_native_fault(t, &full, .Micro_Trap, 4)
-	testing.expect_value(t, state.native.dsp, 0x00EFFFFC)
+	testing.expect_value(t, state.native.dsp, 0x00F00000)
+	testing.expect_value(t, state.native.buffered, 1)
 	testing.expect_value(t, state.native.tos, 0)
 
 	empty: Builder

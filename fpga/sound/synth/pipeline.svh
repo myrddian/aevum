@@ -84,7 +84,7 @@
 	end
 
 	// Stage 2 pairs a state and parameter read, or interpolates with
-	// the same multiplier. Factory mode owns it exclusively during its scan.
+	// the programmable multiplier. Factory scaling has separate operands.
 	wire signed [15:0] sample0 = odd2 ? odd_q : even_q;
 	wire signed [15:0] sample1 = odd2 ? even_q : odd_q;
 	logic signed [23:0] mx,my;
@@ -106,12 +106,8 @@
 			end
 			default: ;
 		endcase
-		if (mode==FACTORY) begin
-			mx = 24'(fx_sample);
-			my = {16'd0,factor};
-		end
 	end
-	assign product = mx*my;
+	wire signed [47:0] product = mx*my;
 	logic signed [47:0] product3;
 	always_ff @(posedge clk) begin
 		valid3 <= valid2;

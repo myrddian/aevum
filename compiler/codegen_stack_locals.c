@@ -5,6 +5,7 @@
  */
 
 #include "gen.h"
+#include "diag.h"
 
 #include "value_model.h"
 #include "stack_locals.h"
@@ -30,6 +31,9 @@ int gen_arg_words(const Obj *fn)
     const Obj *p;
     int words = type_is_record(fn->type->base) ? 1 : 0;
 
+    if (gen_arg_block(fn->type)) {
+        return words + 1;
+    }
     for (p = fn->params; p != NULL; p = p->next_param) {
         words += type_is_record(p->type) ? (p->type->size + 3) / 4 : 1;
     }
@@ -215,6 +219,59 @@ int gen_stack_locals(Gen *g, int enter, int marker)
     free(f.loop);
     free(f.slots);
     return chosen > 0;
+}
+
+/* Run once, after all decisions which may leave locals in registers. Unknown instructions,
+ * context switches and handwritten assembly retain their original save boundaries. */
+void gen_finish_operands(Gen *g, int enter)
+{
+    StackFunction f;
+    int i;
+    int out = enter;
+    int saves = 0;
+
+    if (enter >= g->im->count || enter <= 0) {
+        return;
+    }
+    for (i = enter; i < g->im->count; i++) {
+        if (g->im->code[i].fixed) {
+            return;
+        }
+        saves += g->im->code[i].op == OP_SAVE;
+    }
+    /* A native instruction adds at most one word. Avoid building a CFG for short leaves. */
+    if (!saves && g->im->count - enter + gen_arg_words(g->fn) <= 64) {
+        return;
+    }
+    memset(&f, 0, sizeof f);
+    f.image = g->im;
+    /* The flow starts immediately after ENTER, or the label preceding a frameless body. */
+    f.begin = g->im->code[enter].op == OP_ENTER ? enter : enter - 1;
+    f.end = g->im->count;
+    f.arg_words = gen_arg_words(g->fn);
+    f.result_words = g->fn->type->base->kind != TY_VOID;
+    mark_labels(g, &f, 1);
+    f.labels = g->stack_labels;
+    if (stack_operand_flow(&f) == NULL) {
+        if (f.peak > 64) {
+            const Token *t = g->fn->tok;
+
+            diag_error(t ? t->file : NULL, t ? t->line : 0, t ? t->col : 0,
+                       "function '%s' needs %d live operand registers, maximum is 64",
+                       g->fn->name ? g->fn->name : "<top level>", f.peak);
+        }
+        if (!saves || !gen_loop_registers(g, &f)) {
+            for (i = enter; i < f.end; i++) {
+                if (f.depth[i - f.begin] != -2) {
+                    g->im->code[out++] = g->im->code[i];
+                }
+            }
+            g->im->count = out;
+        }
+    }
+    mark_labels(g, &f, 0);
+    free(f.depth);
+    free(f.loop);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

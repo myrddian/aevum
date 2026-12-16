@@ -17,7 +17,7 @@ packed_snapshot_replays_unread_operand :: proc(t: ^testing.T) {
 	}
 	defer destroy(&system)
 	// NOP, LIT.long 0x12345678 in the upper slot of word zero, HALT.
-	image := [?]byte{0x43, 0x33, 0x32, 0x4e, 6, 0, 0, 0, 0x43, 0, 0xfe, 1, 0x78, 0x56, 0x34, 0x12, 0, 0}
+	image := [?]byte{0x43, 0x33, 0x32, 0x4e, 7, 0, 0, 0, 0x43, 0, 0xfe, 1, 0x78, 0x56, 0x34, 0x12, 0, 0}
 	if !testing.expect(t, load_native(&system, image[:])) {
 		return
 	}
@@ -51,7 +51,7 @@ packed_debugger_ram_write_invalidates_next_slot :: proc(t: ^testing.T) {
 		return
 	}
 	defer destroy(&system)
-	image := [?]byte{0x43, 0x33, 0x32, 0x4e, 6, 0, 0, 0, 0x43, 0, 0x43, 0, 0, 0}
+	image := [?]byte{0x43, 0x33, 0x32, 0x4e, 7, 0, 0, 0, 0x43, 0, 0x43, 0, 0, 0}
 	if !testing.expect(t, load_native(&system, image[:])) {
 		return
 	}
@@ -63,7 +63,7 @@ packed_debugger_ram_write_invalidates_next_slot :: proc(t: ^testing.T) {
 	testing.expect_value(t, second.state.native.ir_address, 2)
 	testing.expect_value(t, second.state.native.ir, 0)
 
-	for legacy in 1 ..= 5 {
+	for legacy in 1 ..= 6 {
 		image[4] = byte(legacy)
 		testing.expect(t, !load_native(&system, image[:]))
 	}
@@ -81,7 +81,7 @@ packed_block_restarts_upper_slot_after_timer_irq :: proc(t: ^testing.T) {
 	}
 	defer destroy(&system)
 	image := [?]byte{
-		0x43, 0x33, 0x32, 0x4e, 6, 0, 0, 0,
+		0x43, 0x33, 0x32, 0x4e, 7, 0, 0, 0,
 		1, ISR, 0x38, 0, 0x35, 0, // SETIVEC, EI
 		0xfe, 1, 0, 0x50, 0, 0, 1, 0x55, 1, 33, 0x43, 0, // destination, value, count, NOP
 		0x41, 0, 0, 0, 0x43, 0, // FILLB, HALT, NOP
@@ -104,7 +104,9 @@ packed_block_restarts_upper_slot_after_timer_irq :: proc(t: ^testing.T) {
 	}
 	preempted := step_native(&system)
 	testing.expect_value(t, preempted.state.native.ir_address, ISR)
-	testing.expect_value(t, preempted.state.native.tos, 1)
+	testing.expect_value(t, preempted.state.native.buffered, 0)
+	testing.expect_value(t, preempted.state.native.tos, 0)
+	expect_ram(t, &system, preempted.state.native.dsp, {3, DEST + 32, 0x55, 1})
 	saved_npc, valid := peek_ram_word(&system, preempted.state.native.rsp)
 	testing.expect(t, valid)
 	testing.expect_value(t, saved_npc, BLOCK_PC)
@@ -133,7 +135,7 @@ packed_block_protects_its_slot_only :: proc(t: ^testing.T) {
 		return
 	}
 	defer destroy(&system)
-	image := [?]byte{0x43, 0x33, 0x32, 0x4e, 6, 0, 0, 0, 1, 4, 1, 0x55, 1, 1, 0x41, 0, 0, 0}
+	image := [?]byte{0x43, 0x33, 0x32, 0x4e, 7, 0, 0, 0, 1, 4, 1, 0x55, 1, 1, 0x41, 0, 0, 0}
 	testing.expect(t, load_native(&system, image[:]))
 	accepted, _ := run_clocks(&system, 300)
 	testing.expect_value(t, accepted.state.phase, cpu.Phase.Halted)

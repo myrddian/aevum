@@ -24,7 +24,7 @@ pane_stacks :: proc(ui: ^Ui, v: ^debugview.Debug_View, body: Rect) {
 	}
 	rows := pane_rows(body)
 	entries := debugview.data_stack(v)
-	depth := (n.ds_base - n.dsp) / 4 if n.ds_base > n.dsp else 0
+	depth := n.buffered
 	pane_row(ui, body, 0, fmt.tprintf("DATA STACK  depth %d  DSP %08X  DS_BASE %08X", depth, n.dsp, n.ds_base))
 	shown := min(len(entries), max(rows / 2 - 1, 1))
 	if len(entries) == 0 {

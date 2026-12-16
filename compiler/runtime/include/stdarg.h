@@ -7,7 +7,7 @@
 #ifndef CONS32_STDARG_H
 #define CONS32_STDARG_H
 
-/* Variadic arguments are one word each, copied to the callee's frame (spec/abi/c-calling-v1.md). */
+/* va_list walks the caller-owned argument block. Records occupy their rounded word count. */
 typedef __builtin_va_list va_list;
 
 #define va_start(ap, last) __builtin_va_start(ap, last)

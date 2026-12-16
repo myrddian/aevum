@@ -5,7 +5,7 @@
 
 ; The loader's walk with stack exchange (ADR 0033), the study's hand version: the stack holds
 ; forms end p for the whole loop. Fixture as walk-today.s32.
-.version 6
+.version 7
     LIT.long 10
     LIT 0x100
     LIT.long 0x200000

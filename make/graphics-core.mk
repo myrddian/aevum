@@ -95,7 +95,7 @@ build/draw-device: tests/graphics/draw_device.c system/libdraw/draw.c system/lib
 
 GRAPHICS_GUEST = $(filter-out tests/graphics/pp_test.c tests/graphics/draw_device.c,$(wildcard tests/graphics/*.c))
 build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
 
 build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/compat/libg2-driver.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/compat/libg2-driver.o
@@ -110,7 +110,7 @@ build/ppcheck.img: build/system-v2.img build/ppcheck build/cons32-disk
 
 build/v2-copy: tests/integration/kernel/v2_copy.c build/libgfx.o build/libg2.o build/libc.o \
                $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
 
 .PHONY: test-v2-copy

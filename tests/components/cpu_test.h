@@ -50,6 +50,7 @@ void test_cpu_refresh_list(void);
 void test_cpu_list_console(void);
 void test_bus(void);
 void test_stack(void);
+void test_private_operands(void);
 void test_coherence(void);
 void test_packed_native(void);
 void test_packed_boundaries(void);

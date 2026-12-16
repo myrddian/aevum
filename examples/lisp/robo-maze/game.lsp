@@ -58,8 +58,19 @@
         ((and (eq direction :centre) (eq distance 0)) 0)
         (t (error "Try :ahead, :back, :left, :right, or (scan 0 :centre)"))))
 
+; The forward probe is one grid offset. Guard row wraps and keep the
+; same (1, 0) probe encoding as rm-scan-offsets.
 (defun scan (distance direction &optional (extra nil extra-p) extra-direction)
-  (cond ((and (numberp direction) (not extra-p))
+  (cond ((and (eq direction :ahead) (eq distance 1) (not extra-p))
+         (let* ((pos (aref *factory* 2)) (face (aref *factory* 3))
+                (cell (+ pos (aref *offsets* face)))
+                (tile (if (or (< cell 0) (>= cell 300)
+                              (and (= face 1) (= (mod pos 20) 19))
+                              (and (= face 3) (= (mod pos 20) 0)))
+                          1 (rm-tile cell))))
+           (setq *rm-probe* (+ 170 tile))
+           (aref *terrain* tile)))
+        ((and (numberp direction) (not extra-p))
          (rm-scan-offsets distance direction))
         (t (let* ((dir (rm-scan-direction distance direction))
                   (forward (* distance (aref #(1 0 -1 0) dir)))

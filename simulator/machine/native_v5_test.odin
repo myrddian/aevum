@@ -58,7 +58,8 @@ v5_pairset_and_pair_access :: proc(t: ^testing.T) {
 
 	state := run_native(t, &system, finish(&b))
 	testing.expect_value(t, state.phase, cpu.Phase.Halted)
-	testing.expect_value(t, state.native.dsp, 0x00effffc)
+	testing.expect_value(t, state.native.dsp, 0x00F00000)
+	testing.expect_value(t, state.native.buffered, 1)
 	testing.expect_value(t, state.native.tos, 0x10009)
 	testing.expect_value(t, pair_tuple(state), [4]u32{0x10000, 0x10010, 0x10010, 0x10010})
 	expect_ram(t, &system, RESULTS, {0x00e00000, 0x00e00000, 0x00e00000,
@@ -122,7 +123,8 @@ v5_invalid_pairset_preserves_tuple_and_operands :: proc(t: ^testing.T) {
 			"case %d: %v %v", index, state.phase, state.fault)
 		testing.expect_value(t, state.instruction >> 45 & 255, 13)
 		testing.expect_value(t, pair_tuple(state), [4]u32{valid[0], valid[1], valid[2], valid[2]})
-		testing.expect_value(t, state.native.dsp, 0x00effff8)
+		testing.expect_value(t, state.native.dsp, 0x00F00000)
+		testing.expect_value(t, state.native.buffered, 2)
 		testing.expect_value(t, state.native.tos, at)
 		testing.expect_value(t, state.native.nos, 0xace)
 	}
@@ -145,9 +147,9 @@ v5_pairset_delivers_reason_13 :: proc(t: ^testing.T) {
 	halting_handler(&b)
 	state := run_native(t, &system, finish(&b))
 	expected := initial_frame(13, pc)
-	expected.dsp -= 8
 	expect_delivered(t, &system, state, expected)
-	expect_ram(t, &system, expected.dsp, {3, 0xcafe})
+	// Abandoning the private file must leave the old RAM operand homes untouched.
+	expect_ram(t, &system, expected.dsp - 8, {0, 0})
 	testing.expect_value(t, pair_tuple(state), [4]u32{0x11000, 0x11008, 0x11010, 0x11010})
 }
 
@@ -188,12 +190,12 @@ v5_invalid_images_leave_running_machine_unchanged :: proc(t: ^testing.T) {
 	before := run_native(t, &system, finish(&b))
 	invalid := make([]byte, native.HEADER_BYTES + 14 * MIB + 4)
 	defer delete(invalid)
-	copy(invalid, native.HEADER_V6)
+	copy(invalid, native.HEADER_V7)
 	testing.expect(t, !load_native(&system, invalid))
 	testing.expect(t, !load_native(&system, invalid[:native.HEADER_BYTES + 3]))
 	invalid[4] = 5
 	testing.expect(t, !load_native(&system, invalid[:native.HEADER_BYTES + 4]))
-	testing.expect_value(t, system.version, 6)
+	testing.expect_value(t, system.version, 7)
 	testing.expect_value(t, inspect(&system).native.tos, before.native.tos)
 	expect_ram(t, &system, 0, {0x002a01fe, 0})
 }

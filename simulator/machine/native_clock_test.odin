@@ -28,7 +28,7 @@ clock_irq_program :: proc() -> []byte {
 	mark(&b, "interrupt")
 	poke(&b, 0, TIMER0_PERIOD)
 	poke(&b, 1, IRQ_ACK)
-	op(&b, .SPILL)
+	// Interrupt entry saves the private operand frame before running the handler.
 	with(&b, .RDCTX, 0)
 	record(&b, 1, 3)
 	with(&b, .RDCTX, 17)
@@ -119,8 +119,8 @@ v5_1_clock_wrap_irq_and_snapshot_replay :: proc(t: ^testing.T) {
 	// The alternate stack has a pair sampled in the new clock epoch. The interrupted task's
 	// own pair still combines FFFFFFFF with its earlier epoch as if the IRQ had not captured.
 	// The timer becomes visible one edge later, so the following LIT has also pushed
-	// its destination address when the IRQ reaches the native dispatch boundary.
-	recorded := [?]u32{0, 0xffffffff, 7, CLOCK_ORIGINAL_STACK - 8, 7, 8}
+	// its destination address. The two operands and the saved count take three words.
+	recorded := [?]u32{0, 0xffffffff, 7, CLOCK_ORIGINAL_STACK - 12, 7, 8}
 	expect_ram(t, &system, RESULTS, recorded[:])
 	expect_ram(t, &fork, RESULTS, recorded[:])
 }

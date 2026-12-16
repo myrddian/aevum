@@ -3,14 +3,12 @@
 ; Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
-; Native ISA v2 interrupts, context registers and SPILL: opcodes 35-3B and vector 6
-; (spec/isa/native-v2.md#interrupts and #context-registers). The handler address is A13.
-
-; Vector 6 has set Z from A13. Hardware has cleared IE, and NPC addresses the interrupted
-; opcode, which is pushed as the return address.
+; Private operand ABI. IRQ entry uses no operand slot, even at depth 64.
+; Hardware has cleared IE. A13 holds the handler and NPC is the suspended PC.
 interrupt:
     PASS_M A0 ZERO -> A51 IF Z TRAP 10  ; no handler set. A rectangle resumes from its descriptor
     PASS_M A0 NPC -> RPUSH              ; a full return stack enters vector 4
+    CALL save_operands
     PASS_L A13 ZERO -> NPC NATIVE
 
 op_ei:
@@ -19,6 +17,10 @@ op_di:
     PASS_M A0 ZERO -> IE NATIVE
 ; IE is set by the NATIVE word, before its boundary check, so a pending source interrupts again.
 op_iret:
+    PASS_M A20 CTX FLAGS
+    IF NZ TRAP 2
+    CALL restore_operands
+op_ei_ret:
     PASS_M A0 RPOP -> NPC               ; an empty return stack enters vector 3
     PASS_M A0 ONE -> IE NATIVE
 op_setivec:
@@ -45,10 +47,10 @@ rd_fp:
 rd_ie:
     PASS_M A0 IE -> TOS PUSH NATIVE
 
-; Writing DSP or DS_BASE discards the on-chip entries. WRCTX 0 makes the value the final DSP,
-; so it does not pop. WRCTX 3 pops its operand first, then writes DS_BASE.
+; The RAM data pointer has no implicit connection to the register file.
 wr_dsp:
-    PASS_L TOS ZERO -> DSP NATIVE
+    PASS_L TOS ZERO -> A5 POP
+    PASS_L A5 ZERO -> DSP NATIVE
 wr_rsp:
     PASS_L TOS ZERO -> RSP POP NATIVE
 wr_ds_limit:
@@ -68,18 +70,21 @@ wr_fp:
 wr_ie:
     PASS_L TOS ZERO -> IE POP NATIVE
 
-; SPILL loads the home of TOS, which writes back every on-chip entry (stack coherence). An
-; empty stack makes no access.
-op_spill:
-    SUB A15 DSP FLAGS
-    IF Z NATIVE
-    PASS_M A0 DSP LOAD NATIVE
+; Explicit caller save. IRQ uses the same layout with interrupted PC on RSP.
+op_save:
+    CALL save_operands
+    NATIVE
+op_restore:
+    CALL restore_operands
+    NATIVE
 
 .dispatch 0x35 op_ei
 .dispatch 0x36 op_di
 .dispatch 0x37 op_iret
 .dispatch 0x38 op_setivec
-.dispatch 0x3b op_spill
+.dispatch 0x3b op_save
+.dispatch 0x50 op_restore
+.dispatch 0x51 op_ei_ret
 .dispatch 0x100 rd_dsp
 .dispatch 0x101 rd_rsp
 .dispatch 0x102 rd_ds_limit

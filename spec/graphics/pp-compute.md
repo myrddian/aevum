@@ -117,6 +117,11 @@ generation. The graphics owner must release on handoff. A reset clears validity.
 | F005C388 | Available words, 0 through 16 | Reserved |
 | F005C38C | Pop little-endian word or Busy | Reserved |
 
+The compact CSC routes this full-word range to graphics slot 0 for
+both the CPU and list engines. The local word numbers are 20DC through
+20E3 hexadecimal. F005C390 is outside the range. An address with a
+different upper byte cannot alias the FIFO through this route.
+
 A download skips stride padding and zero-fills a final partial word. The model
 produces up to one word per tick, stopping before a full FIFO. Empty and stale
 requests cannot expose prior data. Poll the available count before popping.
@@ -194,7 +199,7 @@ and a 32-bit synchronous input from the existing four REMAP copies.
 Read at X and consume on the following clock. Both sides are internal
 to vr_pp. No external ports change.
 
-### Experimental overlapping sampler (ADR 0065)
+### Experimental overlapping sampler (ADR 0067)
 
 Release the front end at normalisation. Retain the request identity through
 row multiplication and horizontal addition on the following two edges.

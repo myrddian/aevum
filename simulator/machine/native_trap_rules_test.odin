@@ -58,8 +58,7 @@ settvec_sets_vector :: proc(t: ^testing.T) {
 
 }
 
-// A push at DS_LIMIT delivers, and the handler pushes on the trap stack, not the full one. The
-// trapped stack's entries were on chip only, and delivery spilled them to their homes.
+// A 65th push traps. Handler operands start empty and RAM near DSP is untouched.
 @(test)
 trap_stack_overflow_delivers :: proc(t: ^testing.T) {
 	system: Machine
@@ -74,14 +73,14 @@ trap_stack_overflow_delivers :: proc(t: ^testing.T) {
 	halting_handler(&b)
 	state := run_with_trap(t, &system, &b)
 	testing.expect_value(t, state.phase, cpu.Phase.Halted)
-	expect_ram(t, &system, FRAME + 16, {0x00EFFFF8})
+	expect_ram(t, &system, FRAME + 16, {0x00F00000})
 	expect_ram(t, &system, FRAME + 28, {0x00EFFFF8})
-	expect_ram(t, &system, 0x00EFFFF8, {2, 1})
-	testing.expect_value(t, state.native.dsp, TRAP_DS_BASE - 4)
+	expect_ram(t, &system, 0x00EFFFF8, {0, 0})
+	testing.expect_value(t, state.native.dsp, TRAP_DS_BASE)
 }
 
 @(test)
-trap_spills_buffer :: proc(t: ^testing.T) {
+trap_discards_private_operands :: proc(t: ^testing.T) {
 	system: Machine
 	if !testing.expect(t, init(&system)) {
 		return
@@ -98,8 +97,8 @@ trap_spills_buffer :: proc(t: ^testing.T) {
 	state := run_with_trap(t, &system, &b)
 	testing.expect_value(t, state.phase, cpu.Phase.Halted)
 	expect_ram(t, &system, FRAME + 4, {9})
-	expect_ram(t, &system, FRAME + 16, {0x00EFFFF0})
-	expect_ram(t, &system, 0x00EFFFF0, {0, 3, 5, 7})
+	expect_ram(t, &system, FRAME + 16, {0x00F00000})
+	expect_ram(t, &system, 0x00EFFFF0, {0, 0, 0, 0})
 }
 
 // A trap in a vector 6 handler records IE = 0, which hardware cleared on entry, and the RSP
@@ -130,6 +129,7 @@ trap_in_interrupt_handler :: proc(t: ^testing.T) {
 	expected := initial_frame(11, pc)
 	expected.npc = pc + 6
 	expected.rsp = 0x00FFFFFC
+	expected.dsp -= 4 // IRQ saved a zero count.
 	expect_delivered(t, &system, state, expected)
 }
 
@@ -152,7 +152,7 @@ double_fault_halts :: proc(t: ^testing.T) {
 	state := run_with_trap(t, &system, &busy)
 	testing.expect_value(t, state.fault, cpu.Fault.Micro_Trap)
 	testing.expect_value(t, state.instruction >> 45 & 255, 1)
-	expect_ram(t, &system, FRAME, {1, 9, pc, pc + 2, 0x00EFFFF8})
+	expect_ram(t, &system, FRAME, {1, 9, pc, pc + 2, 0x00F00000})
 	testing.expect(t, state.native.fault_vector)
 
 	// The handler counts its runs at COUNTER: the first frees the frame and traps again.
@@ -241,8 +241,8 @@ repeated_divide_traps :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.return_depth, 0)
 }
 
-// v2's "operands stay" holds for ROT in the v3 image, delivered or halted: on one or two entries
-// its depth check traps with reason 1 and the entries remain, on chip or spilled by delivery.
+// ROT validates before any exchange. A delivered trap discards the old file.
+// An unhandled trap preserves each live operand without writing a RAM copy.
 @(test)
 rot_operands_stay :: proc(t: ^testing.T) {
 	for depth in 1..=2 {
@@ -258,11 +258,11 @@ rot_operands_stay :: proc(t: ^testing.T) {
 		op(&b, .ROT)
 		halting_handler(&b)
 		state := run_with_trap(t, &system, &b)
-		dsp := 0x00F00000 - 4 * u32(depth)
+		dsp := u32(0x00F00000)
 		testing.expect_value(t, state.phase, cpu.Phase.Halted)
 		expect_ram(t, &system, FRAME + 4, {1})
 		expect_ram(t, &system, FRAME + 16, {dsp})
-		expect_ram(t, &system, dsp, {0x22, 0x11} if depth == 2 else {0x11})
+		expect_ram(t, &system, dsp - 8, {0, 0})
 
 		halted: Builder
 		for value in 1..=depth {

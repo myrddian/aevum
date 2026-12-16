@@ -88,7 +88,6 @@ module cons32_synth (
 	wire execute = valid && mode==RUNNING && !tick;
 	wire good = execute && reason==0;
 
-	wire signed [47:0] product;
 	`include "host.svh"
 	`include "scheduler.svh"
 	`include "factory.svh"

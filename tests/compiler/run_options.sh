@@ -3,13 +3,13 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Compiler option checks, sourced by run.sh. Packed v6 is the sole native target.
+# Compiler option checks, sourced by run.sh. Packed v7 is the sole native target.
 # The default and explicit target have the same header, assembly and ELF markers.
 
 options_header() {
-    printf 'C32N\006\000\000\000' > "$scratch/opt-header"
+    printf 'C32N\007\000\000\000' > "$scratch/opt-header"
     if ! head -c 8 "$scratch/opt.c32n" | cmp -s - "$scratch/opt-header"; then
-        fail "$1" "image does not start with the C32N v6 header"
+        fail "$1" "image does not start with the C32N v7 header"
     else
         passed=$((passed + 1))
     fi
@@ -37,31 +37,31 @@ run_option_isa() {
         options_header "isa default"
         cp "$scratch/opt.c32n" "$scratch/default.c32n"
     fi
-    if ! options_compile --isa=6; then
-        fail "isa 6" "compile failed: $(head -n 1 "$scratch/err")"
+    if ! options_compile --isa=7; then
+        fail "isa 7" "compile failed: $(head -n 1 "$scratch/err")"
     elif ! cmp -s "$scratch/default.c32n" "$scratch/opt.c32n"; then
-        fail "isa 6" "explicit and default image targets differ"
+        fail "isa 7" "explicit and default image targets differ"
     else
-        options_header "isa 6"
+        options_header "isa 7"
     fi
-    if ! "$cc" --compile-all --isa=6 -S -I "$include" "$here/programs/return42.c" \
+    if ! "$cc" --compile-all --isa=7 -S -I "$include" "$here/programs/return42.c" \
         -o "$scratch/opt.s32" 2> "$scratch/err"; then
-        fail "isa 6 -S" "compile failed: $(head -n 1 "$scratch/err")"
-    elif [ "$(head -n 2 "$scratch/opt.s32" | tail -n 1)" != ".version 6" ]; then
-        fail "isa 6 -S" "the assembly does not declare .version 6"
+        fail "isa 7 -S" "compile failed: $(head -n 1 "$scratch/err")"
+    elif [ "$(head -n 2 "$scratch/opt.s32" | tail -n 1)" != ".version 7" ]; then
+        fail "isa 7 -S" "the assembly does not declare .version 7"
     else
         passed=$((passed + 1))
     fi
-    for opt in --isa=1 --isa=2 --isa=3 --isa=4 --isa=5 --isa=5.1 --isa=5.2 --isa=44 --isa=; do
-        if options_rejected "--isa must be 6" "$opt"; then
+    for opt in --isa=1 --isa=2 --isa=3 --isa=4 --isa=5 --isa=5.1 --isa=5.2 --isa=6 --isa=44 --isa=; do
+        if options_rejected "--isa must be 7" "$opt"; then
             passed=$((passed + 1))
         else
-            fail "isa $opt" "not rejected with '--isa must be 6'"
+            fail "isa $opt" "not rejected with '--isa must be 7'"
         fi
     done
-    if ! options_compile --isa=6 -c || ! head -c 4 "$scratch/opt.c32n" | grep -q ELF ||
-        [ "$(od -An -tx1 -j36 -N4 "$scratch/opt.c32n" | tr -d '[:space:]')" != 06000000 ]; then
-        fail "isa 6 -c" "no packed ELF object: $(head -n 1 "$scratch/err")"
+    if ! options_compile --isa=7 -c || ! head -c 4 "$scratch/opt.c32n" | grep -q ELF ||
+        [ "$(od -An -tx1 -j36 -N4 "$scratch/opt.c32n" | tr -d '[:space:]')" != 07000000 ]; then
+        fail "isa 7 -c" "no packed ELF object: $(head -n 1 "$scratch/err")"
     else
         passed=$((passed + 1))
     fi
@@ -78,7 +78,7 @@ run_option_nostart() {
     # is a library object. The runtime object is run_elf.sh's.
     printf 'int main(void) { return 1; }\nint _start(void) { return 42; }\n' > "$scratch/start.c"
     rm -f "$scratch/prog.c32n"
-    if ! "$cc" --isa=6 -nostart -I "$include" "$scratch/start.c" -o "$scratch/start.o" \
+    if ! "$cc" --isa=7 -nostart -I "$include" "$scratch/start.c" -o "$scratch/start.o" \
         2> "$scratch/err" || ! elf_link "$scratch/start.o" "$scratch/rt.o"; then
         fail "nostart object" "build failed: $(head -n 1 "$scratch/err")"
     elif elf_run "$scratch/prog.c32n" start > /dev/null && [ "$(elf_result start)" != 0000002A ]; then
@@ -86,7 +86,7 @@ run_option_nostart() {
     else
         passed=$((passed + 1))
     fi
-    if ! "$cc" --isa=6 -nostart -I "$include" "$here/programs/return42.c" -o "$scratch/lib.o" \
+    if ! "$cc" --isa=7 -nostart -I "$include" "$here/programs/return42.c" -o "$scratch/lib.o" \
         2> "$scratch/err" || elf_has_entry "$scratch/lib.o"; then
         fail "nostart library" "a file without _start has an entry or failed: $(head -n 1 "$scratch/err")"
     else
@@ -204,32 +204,32 @@ U0 WriteFault() {
 PROGRAM
     for suffix in c HC; do
         src="$scratch/profile.$suffix"
-        if ! "$cc" --isa=6 -S "$src" -o "$scratch/profile.s32" 2> "$scratch/err" ||
+        if ! "$cc" --isa=7 -S "$src" -o "$scratch/profile.s32" 2> "$scratch/err" ||
             ! grep -q '^    RDCTX\.short 15$' "$scratch/profile.s32" ||
             ! grep -q '^    RDCTX\.short 16$' "$scratch/profile.s32" ||
             ! grep -q '^    RDCTX\.short 17$' "$scratch/profile.s32" ||
             ! grep -q '^    RDCTX\.short 18$' "$scratch/profile.s32"; then
-            fail "v6 $suffix context" "compile failed or omitted the read: $(head -n 1 "$scratch/err")"
+            fail "v7 $suffix context" "compile failed or omitted the read: $(head -n 1 "$scratch/err")"
         elif [ "$suffix" = HC ] && ! grep -q '^    WRCTX\.short 17$' "$scratch/profile.s32"; then
-            fail "v6 HolyC32 context" "compile omitted the latch restore"
+            fail "v7 HolyC32 context" "compile omitted the latch restore"
         else
             passed=$((passed + 1))
         fi
     done
     for code in 19 31; do
         printf 'unsigned int read_fault(void) { return __builtin_rdctx(%s); }\n' "$code" > "$scratch/profile.c"
-        if "$cc" --isa=6 --check "$scratch/profile.c" 2> "$scratch/err" ||
+        if "$cc" --isa=7 --check "$scratch/profile.c" 2> "$scratch/err" ||
             ! grep -Fq 'needs a context register code from 0 to 18' "$scratch/err"; then
-            fail "v6 C RDCTX $code" "missing diagnostic for an unavailable context selector"
+            fail "v7 C RDCTX $code" "missing diagnostic for an unavailable context selector"
         else
             passed=$((passed + 1))
         fi
     done
     for code in 8 15 16 18 31; do
         printf 'U0 WriteFault() { asm { LIT 0; WRCTX %s } }\n' "$code" > "$scratch/profile.HC"
-        if "$cc" --isa=6 --check "$scratch/profile.HC" 2> "$scratch/err" ||
+        if "$cc" --isa=7 --check "$scratch/profile.HC" 2> "$scratch/err" ||
             ! grep -Fq 'context code must be 0 to 7, 11 to 14 or 17' "$scratch/err"; then
-            fail "v6 HolyC32 WRCTX $code" "missing diagnostic for an unavailable context selector"
+            fail "v7 HolyC32 WRCTX $code" "missing diagnostic for an unavailable context selector"
         else
             passed=$((passed + 1))
         fi
@@ -243,18 +243,22 @@ void swap_profile(unsigned int *save, unsigned int *load) {
     __builtin_switch_context_v5_1(save, load);
 }
 PROGRAM
-    if ! "$cc" --isa=6 -S "$scratch/profile-switch.c" -o "$scratch/profile-switch.s32" 2> "$scratch/err" ||
+    if ! "$cc" --isa=7 -S "$scratch/profile-switch.c" -o "$scratch/profile-switch.s32" 2> "$scratch/err" ||
         [ "$(grep -c '^    WRCTX\.short 17$' "$scratch/profile-switch.s32")" -ne 2 ] ||
         ! grep -q '^    RDCTX\.short 17$' "$scratch/profile-switch.s32" ||
-        ! grep -q '^    WRCTX\.short 11$' "$scratch/profile-switch.s32"; then
-        fail "v6 C context switch" "compile failed or omitted fault context: $(head -n 1 "$scratch/err")"
+        ! grep -q '^    WRCTX\.short 11$' "$scratch/profile-switch.s32" ||
+        ! grep -q '^    SAVE$' "$scratch/profile-switch.s32" ||
+        ! grep -q '^    RESTORE$' "$scratch/profile-switch.s32" ||
+        ! grep -q '^    EI_RET$' "$scratch/profile-switch.s32" ||
+        grep -q '^    IRET$' "$scratch/profile-switch.s32"; then
+        fail "v7 C context switch" "compile failed or omitted fault context: $(head -n 1 "$scratch/err")"
     else
         passed=$((passed + 1))
     fi
     printf 'void write_high(void) { __builtin_wrctx(16, 0); }\n' > "$scratch/readonly-context.c"
-    if "$cc" --isa=6 --check "$scratch/readonly-context.c" 2> "$scratch/err" ||
+    if "$cc" --isa=7 --check "$scratch/readonly-context.c" 2> "$scratch/err" ||
         ! grep -Fq 'needs a context register code from 0 to 7, 11 to 14 or 17' "$scratch/err"; then
-        fail "v6 C WRCTX" "missing diagnostic for a read-only context selector"
+        fail "v7 C WRCTX" "missing diagnostic for a read-only context selector"
     else
         passed=$((passed + 1))
     fi

@@ -32,8 +32,9 @@ uint32_t slot_return_limit(uint32_t slot)
 }
 
 /* Builds a context in slot's stacks that starts at entry with the given IE, as a fresh context
- * of __builtin_switch_context_v5: the return stack holds the entry, FP is RS_BASE and the
- * data stack is empty. entry must never return. */
+ * of switch_task_context. RET or EI_RET takes the entry from the return stack with no operand
+ * image to restore. Suspended contexts instead return to an explicit RESTORE in the switch
+ * builtin. Only interrupted code uses IRET and its additional saved image. Entry never returns. */
 void slots_fresh_context(uint32_t slot, void (*entry)(void), uint32_t ie, uint32_t *context)
 {
     uint32_t ds_limit = slot_data_limit(slot);

@@ -11,7 +11,10 @@
 // ssa-has: store_global @a:0..4
 // ssa-has: store_global @b:0..4
 // ssa-has: store_pointer @ptr
-// ssa-has: call_clobbers = CALL notify m
+// ssa-seq: call_clobbers STORE | CALL notify
+// ssa-asm-count: call_clobbers 2 ; a
+// ssa-asm-count: call_clobbers 1 LOAD
+// ssa-refused: call_clobbers context
 // ssa-count: fresh_twice 2 = LOAD.fresh
 // ssa-has: fresh_twice @v:0..4
 // ssa-has: fresh_twice -> m

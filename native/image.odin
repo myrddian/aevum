@@ -9,10 +9,10 @@ package native
 import "core:encoding/endian"
 import "core:fmt"
 
-// Packed images carry the v6 marker and three reserved zero bytes.
-HEADER_V6 :: "C32N\x06\x00\x00\x00"
-VERSION_V6 :: 6
-HEADER_BYTES :: len(HEADER_V6)
+// Packed images carry the v7 marker and three reserved zero bytes.
+HEADER_V7 :: "C32N\x07\x00\x00\x00"
+VERSION_V7 :: 7
+HEADER_BYTES :: len(HEADER_V7)
 MAX_CODE_BYTES_V6 :: 0x0FE00000 // maximum 256 MiB RAM, less 2 MiB for the stacks
 MAX_IMAGE_BYTES :: HEADER_BYTES + MAX_CODE_BYTES_V6
 // Images end below the default data stack at the top of RAM less the stack reservation.
@@ -24,7 +24,7 @@ Opcode :: enum u32 {
 	// Native ISA v2, opcodes 18-3B.
 	LOADB, LOADBS, STOREB, LOADH, LOADHS, STOREH, SHL, SHR, SAR, MUL, DIV, MOD, DIVU, MODU,
 	NEG, NOT, LT, GT, LE, OVER, ROT, PICK, CALLI, JMPI, ENTER, LEAVE, LDL, STL, LEAL,
-	EI, DI, IRET, SETIVEC, RDCTX, WRCTX, SPILL,
+	EI, DI, IRET, SETIVEC, RDCTX, WRCTX, SAVE,
 	// Native ISA v3, opcode 3C.
 	SETTVEC,
 	// Native ISA v5, opcode 3D.
@@ -39,17 +39,20 @@ Opcode :: enum u32 {
 	XCH, PUT,
 	STACKROOM, LIVEPAIR,
 	MULH, MULQ16, MULW,
+	RESTORE, EI_RET,
 }
 
-#assert(u32(Opcode.LOADB) == 0x18 && u32(Opcode.SPILL) == 0x3B && u32(Opcode.SETTVEC) == 0x3C)
+#assert(u32(Opcode.LOADB) == 0x18 && u32(Opcode.SAVE) == 0x3B && u32(Opcode.SETTVEC) == 0x3C)
 #assert(u32(Opcode.PAIRSET) == 0x3D && u32(Opcode.MOVEW) == 0x3E && u32(Opcode.OUTW) == 0x42)
 #assert(u32(Opcode.MOVER) == 0x46 && u32(Opcode.MOVEK) == 0x48)
 #assert(u32(Opcode.XCH) == 0x49 && u32(Opcode.PUT) == 0x4A)
 
 #assert(u32(Opcode.MULH) == 0x4D && u32(Opcode.MULQ16) == 0x4E && u32(Opcode.MULW) == 0x4F)
 
+#assert(u32(Opcode.RESTORE) == 0x50 && u32(Opcode.EI_RET) == 0x51)
+
 stock_opcode :: proc(op: Opcode) -> bool {
-	return op <= .NOP || (op >= .WAITIRQ && op <= .MULW)
+	return op <= .NOP || (op >= .WAITIRQ && op <= .EI_RET)
 }
 
 // Literal operands take any 32-bit word, Address operands a branch target and Context
@@ -99,10 +102,10 @@ version_name :: proc(version: int) -> string {
 
 // Returns the code and packed image version. An unrecognized header returns version 0.
 unpack :: proc(image: []byte) -> (code: []byte, version: int) {
-	if len(image) < HEADER_BYTES || string(image[:HEADER_BYTES]) != HEADER_V6 {
+	if len(image) < HEADER_BYTES || string(image[:HEADER_BYTES]) != HEADER_V7 {
 		return nil, 0
 	}
-	return image[HEADER_BYTES:], VERSION_V6
+	return image[HEADER_BYTES:], VERSION_V7
 }
 
 validate_v6 :: proc(code: []byte, max_code_bytes := MAX_CODE_BYTES_V6) -> Validation {

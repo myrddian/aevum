@@ -12,7 +12,7 @@
 .traps trap_
 
 op_movew:
-    SUB A15 DSP -> A35 FLAGS CALL block_operands
+    CALL block_operands
     PASS_L A23 ZERO -> M3 IF Z JMP block_zero
     PASS_M A0 M6 FLAGS
     OR A24 M3 -> M4 IF NZ JMP block_movew_explicit
@@ -55,7 +55,7 @@ block_movew_explicit:
     SUB A0 FOUR -> M4 JMP block_movew_backward
 
 op_fillw:
-    SUB A15 DSP -> A35 FLAGS CALL block_operands
+    CALL block_operands
     PASS_L A23 ZERO -> M3 IF Z JMP block_zero
     PASS_M A0 M6 FLAGS
     EXTRACT A0 M3 0 2 FLAGS IF NZ TRAP 15

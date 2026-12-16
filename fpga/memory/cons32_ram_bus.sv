@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-module cons32_ram_bus #(parameter integer RAM_BITS = 24, ROM_BITS = 0, parameter bit BUS_AGE = 0) (
+module cons32_ram_bus #(parameter integer RAM_BITS = 24, ROM_BITS = 0,
+	parameter bit BUS_AGE = 0, REGISTERED_STORE = 0) (
 	input logic cpu_clk, reset, hold, initialized, rom_upload,
 	input logic external_age,
 	input logic [1:0] age, command,
@@ -18,10 +19,13 @@ module cons32_ram_bus #(parameter integer RAM_BITS = 24, ROM_BITS = 0, parameter
 	// A redirected prefetch can start immediately after cancelling its predecessor.
 	wire waited = from_bus ? (rom && command == 1 ? age >= 2 : age != 0) : local_wait;
 	wire rom_wait = from_bus ? age != 0 : local_rom_wait;
-	assign ready = selected && (bad || waited);
+	// CSC and loader stores arrive fully registered. Only the main RAM slot
+	// can accept them immediately. The controller still owns backpressure.
+	wire eligible = waited || (REGISTERED_STORE && from_bus && !rom_upload && command == 2);
+	assign ready = selected && (bad || eligible);
 	assign error = selected && bad;
 	assign start_read = selected && !bad && !waited && (!rom || rom_wait) && command == 1;
-	assign finish_write = selected && !bad && waited && command == 2;
+	assign finish_write = selected && !bad && eligible && command == 2;
 	wire [31:0] mask = {{8{lanes[3]}}, {8{lanes[2]}}, {8{lanes[1]}}, {8{lanes[0]}}};
 	assign rdata = ready && !bad && command == 1 ? memory_data & mask : 0;
 

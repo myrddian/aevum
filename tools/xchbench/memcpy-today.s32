@@ -5,7 +5,7 @@
 
 ; The word loop of libc memcpy (compiler/runtime/string.c) as cons32cc emits it today, from the
 ; codegen study: n, sw and dw in the frame. N words from 00100000 to 00180000.
-.version 6
+.version 7
     LIT.long 10
     LIT 2
     SHL                         ; n = 4N

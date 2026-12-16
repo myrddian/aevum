@@ -20,8 +20,8 @@ mkdir -p "$results"
 
 odin build tools/seqbench -collection:cons32=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do "-out:$results/wavbench"
-build/cons32cc --isa=6 -I kernel/include -o "$results/wav.o" tests/benchmarks/sequencer-wav.c
-build/cons32cc --isa=6 -I kernel/include -o "$results/wav-load.o" tests/benchmarks/sequencer-wav-load.c
+build/cons32cc --isa=7 -I kernel/include -o "$results/wav.o" tests/benchmarks/sequencer-wav.c
+build/cons32cc --isa=7 -I kernel/include -o "$results/wav-load.o" tests/benchmarks/sequencer-wav-load.c
 build/cons32-ld --libc build/libc.o -o "$results/SEQWAV" "$results/wav.o" "$results/wav-load.o"
 python3 - "$results" <<'PY'
 import math

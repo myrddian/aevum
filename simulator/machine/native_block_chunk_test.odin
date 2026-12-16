@@ -58,13 +58,12 @@ block_hard_fault_reports_chunk_start_operands :: proc(t: ^testing.T) {
 	}
 	pattern_source(&system, 64)
 
+	trap_operands(t, &system, {64 - 32, BLOCK_BUFFER + 128, DESTINATION + 128})
 	state := run_loaded(t, &system)
 	expected := initial_frame(12, trap_pc)
-	expected.dsp -= 12
+
 	expected.fault_address = RAM_END
 	expect_delivered(t, &system, state, expected)
-	// The fault came in the chunk that started at word 32, so its operands remain.
-	expect_ram(t, &system, expected.dsp, {64 - 32, BLOCK_BUFFER + 128, DESTINATION + 128})
 	// Every word before the faulting one was stored.
 	source := system.ram[BLOCK_BUFFER:BLOCK_BUFFER + 39 * 4]
 	testing.expect(t, bytes.equal(source, system.ram[DESTINATION:RAM_END]))

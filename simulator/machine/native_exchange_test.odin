@@ -10,7 +10,7 @@ import "core:testing"
 import "cons32:native"
 
 // The stack exchanges of ADR 0033 (spec/isa/native-v6.md#stack-exchange): PICK n, XCH n and
-// PUT n, with n counted from TOS = 0. Depths up to 62 run on the buffer, deeper ones on RAM.
+// PUT n, with n counted from TOS = 0. Only live registers are accessible.
 // Expected stacks come from a list model of the semantics, not from the machine.
 
 @(private = "file")
@@ -18,7 +18,7 @@ Exchange_Case :: struct {
 	op:      native.Opcode,
 	depth:   u32,
 	pushed:  int, // values 1000, 1001, ... pushed, the last on top
-	dropped: int, // then dropped from the top, so deeper entries can be spilled to RAM
+	dropped: int, // then dropped from the top
 	short:   bool,
 }
 
@@ -69,15 +69,18 @@ expect_exchange :: proc(t: ^testing.T, c: Exchange_Case, loc := #caller_location
 		op(&b, .DROP)
 	}
 	operation(&b, c)
-	record(&b, len(expected))
 	op(&b, .HALT)
-	run_v2(t, &system, &b, loc)
-	expect_ram(t, &system, RESULTS, expected[:], loc)
+	run_v2(t, &system, &b, loc, len(expected))
+	got := read_data_stack(&system, 64)
+	defer delete(got)
+	if testing.expect_value(t, len(got), len(expected), loc) {
+		for value, i in expected {
+			testing.expect_value(t, got[i], value, loc)
+		}
+	}
 }
 
-// Each op at depth 1, 15, the near limit 62 and beyond it, with the entry on chip and spilled.
-// 70 pushes leave 64 entries on chip and 1000-1005 in RAM; dropping 60 then leaves only the
-// top 4 on chip. Depth 63 is on chip at 64 entries but takes the far path through RAM.
+// PICK needs one free register. XCH and PUT also cover the full file.
 @(test)
 exchange_semantics :: proc(t: ^testing.T) {
 	layouts := [?]struct {
@@ -87,20 +90,17 @@ exchange_semantics :: proc(t: ^testing.T) {
 		{0, 3, 0},
 		{1, 3, 0},
 		{2, 3, 0}, // n = depth - 1, the deepest valid entry
-		{9, 70, 60},
-		{62, 63, 0},
+		{9, 64, 54},
 		{15, 20, 0},
-		{7, 70, 60},
+		{62, 63, 0},
 		{62, 64, 0},
-		{62, 70, 0},
-		{62, 130, 60},
-		{63, 70, 0},
-		{69, 70, 0},
-		{70, 140, 60},
-		{200, 210, 0},
+		{63, 64, 0},
 	}
 	for op in ([?]native.Opcode{.PICK, .XCH, .PUT}) {
 		for layout in layouts {
+			if op == .PICK && layout.pushed - layout.dropped == 64 {
+				continue
+			}
 			for short in ([?]bool{false, true}) {
 				c := Exchange_Case{op, layout.depth, layout.pushed, layout.dropped, short}
 				expect_exchange(t, c)
@@ -109,7 +109,7 @@ exchange_semantics :: proc(t: ^testing.T) {
 	}
 }
 
-// SWAP is XCH 1 in one microword and keeps its results, on chip and from RAM.
+// SWAP is XCH 1 in one microword and keeps its results, after register reuse.
 @(test)
 exchange_swap :: proc(t: ^testing.T) {
 	system: Machine
@@ -123,13 +123,13 @@ exchange_swap :: proc(t: ^testing.T) {
 	lit(&b, 2)
 	op(&b, .SWAP)
 	record(&b, 2, 0)
-	for value in 0 ..< u32(66) {
+	for value in 0 ..< u32(64) {
 		lit(&b, value)
 	}
-	for _ in 0 ..< 64 {
+	for _ in 0 ..< 62 {
 		op(&b, .DROP)
 	}
-	op(&b, .SWAP) // both entries come back from RAM
+	op(&b, .SWAP)
 	record(&b, 2, 2)
 	op(&b, .HALT)
 	run_v2(t, &system, &b)
@@ -147,7 +147,8 @@ exchange_traps :: proc(t: ^testing.T) {
 			lit(&b, 6)
 			with(&b, op, n)
 			state := expect_native_fault(t, &b, .Micro_Trap, 1)
-			testing.expect_value(t, state.native.dsp, 0x00EFFFF8)
+			testing.expect_value(t, state.native.dsp, 0x00F00000)
+			testing.expect_value(t, state.native.buffered, 2)
 			testing.expect_value(t, state.native.tos, 6)
 			testing.expect_value(t, state.native.nos, 5)
 		}
@@ -155,12 +156,16 @@ exchange_traps :: proc(t: ^testing.T) {
 		with(&empty, op, 0)
 		expect_native_fault(t, &empty, .Micro_Trap, 1)
 	}
-	full: Builder
-	lit(&full, 1)
-	with(&full, .RDCTX, 0)
-	with(&full, .WRCTX, 2) // DS_LIMIT = DSP
-	with(&full, .PICK, 0)
-	expect_native_fault(t, &full, .Micro_Trap, 2)
+	for n in ([?]u32{0, 63, 64, 0xffffffff}) {
+		full: Builder
+		for i in 0..<64 {
+			lit(&full, u32(i))
+		}
+		with(&full, .PICK, n)
+		state := expect_native_fault(t, &full, .Micro_Trap, 2 if n < 64 else 1)
+		testing.expect_value(t, state.native.buffered, 64)
+		testing.expect_value(t, state.native.tos, 63)
+	}
 }
 
 @(private = "file")
@@ -193,15 +198,14 @@ identity_exchanges :: proc(b: ^Builder) {
 	short_op(b, .PUT, 11)
 }
 
-// Pushes and drops 70 entries, which spills the interrupted task's entries to RAM, counts and
-// acknowledges timer 0.
+// Interrupt entry saved all live registers. Use every slot before acknowledging timer 0.
 @(private = "file")
-spilling_handler :: proc(b: ^Builder) {
+full_file_handler :: proc(b: ^Builder) {
 	mark(b, "handler")
-	for _ in 0 ..< 70 {
+	for _ in 0 ..< 64 {
 		short_op(b, .LIT, 0)
 	}
-	for _ in 0 ..< 70 {
+	for _ in 0 ..< 64 {
 		op(b, .DROP)
 	}
 	lit(b, COUNTER)
@@ -214,7 +218,7 @@ spilling_handler :: proc(b: ^Builder) {
 	op(b, .IRET)
 }
 
-// Interrupts land between exchanges, and the handler's spill makes the next exchange refill.
+// Interrupts land between exchanges, and IRET restores the interrupted operands.
 // The loop ends after N interrupts and must leave the stack as it found it.
 @(test)
 exchange_interrupted :: proc(t: ^testing.T) {
@@ -247,7 +251,7 @@ exchange_interrupted :: proc(t: ^testing.T) {
 	store_word(&b, 0, TIMER0_PERIOD)
 	record(&b, ENTRIES)
 	op(&b, .HALT)
-	spilling_handler(&b)
+	full_file_handler(&b)
 
 	run_v2(t, &system, &b)
 	expect_ram(t, &system, COUNTER, {N})

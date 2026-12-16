@@ -15,9 +15,9 @@ static const char *const mnemonics[OP_LAST_NATIVE + 1] = {
     "LOADB", "LOADBS", "STOREB", "LOADH", "LOADHS", "STOREH", "SHL", "SHR", "SAR", "MUL", "DIV",
     "MOD", "DIVU", "MODU", "NEG", "NOT", "LT", "GT", "LE", "OVER", "ROT", "PICK", "CALLI",
     "JMPI", "ENTER", "LEAVE", "LDL", "STL", "LEAL", "EI", "DI", "IRET", "SETIVEC", "RDCTX",
-    "WRCTX", "SPILL", "SETTVEC", "PAIRSET", "MOVEW", "MOVEB", "FILLW", "FILLB", "OUTW", "NOP",
+    "WRCTX", "SAVE", "SETTVEC", "PAIRSET", "MOVEW", "MOVEB", "FILLW", "FILLB", "OUTW", "NOP",
     NULL, "WAITIRQ", "MOVER", "FILLR", "MOVEK", "XCH", "PUT", "STACKROOM", "LIVEPAIR",
-    "MULH", "MULQ16", "MULW"
+    "MULH", "MULQ16", "MULW", "RESTORE", "EI_RET"
 };
 
 const char *op_mnemonic(int op)
@@ -100,7 +100,7 @@ void asm_write(const Image *im, Buffer *b)
 {
     int i;
 
-    buf_puts(b, "; cons32cc output (spec/abi/c-calling-v1.md)\n.version 6\n");
+    buf_puts(b, "; cons32cc output (spec/abi/c-calling-v1.md)\n.version 7\n");
     for (i = 0; i < im->count; i++) {
         const Insn *in = &im->code[i];
 

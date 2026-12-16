@@ -18,7 +18,7 @@ module compact_test;
 	bit cpu_clk;
 	initial begin
 		#3.90625 cpu_clk = 1;
-		forever #31.25 cpu_clk = !cpu_clk;
+		forever #15.625 cpu_clk = !cpu_clk;
 	end
 	logic [26:0] file_address;
 	logic [15:0] file_data;
@@ -47,6 +47,7 @@ module compact_test;
 
 	task automatic upload(input int length);
 		download = 1;
+		do @(negedge cpu_clk); while(file_wait);
 		for (int i=0; i<length; i+=2) begin
 			wr = 1;
 			file_address = i[26:0];

@@ -24,7 +24,7 @@ cat > "$scratch/queue_trial.c" <<'C'
 #define GFX_SEQ_QUEUE_TRIAL 1
 #include "queue_seq.c"
 C
-build/cons32cc --isa=6 -I kernel/include -I system/libgfx \
+build/cons32cc --isa=7 -I kernel/include -I system/libgfx \
     -o "$scratch/queue_seq.o" "$scratch/queue_trial.c"
 # Use the packaged object's order and export list for the private comparison library.
 make --no-print-directory -f Makefile -f - SEQ_GFX_BENCH="$scratch" "$scratch/libgfx-trial.o" >&2 <<'MAKE'
@@ -35,7 +35,7 @@ MAKE
 
 sh tests/integration/kernel/gfx_seq.sh "$mcp" "$kernel" build/cons32cc build/cons32-ld \
     build/cons32-disk "$system_img" build/libc.o "$scratch/libgfx-trial.o" trial >&2
-build/cons32cc --isa=6 -I kernel/include -o "$scratch/queue-bench.o" \
+build/cons32cc --isa=7 -I kernel/include -o "$scratch/queue-bench.o" \
     tests/benchmarks/sequencer-gfx.c
 
 run_queue() {

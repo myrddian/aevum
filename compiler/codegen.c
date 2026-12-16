@@ -111,7 +111,6 @@ int gen_raw_function(Gen *g, Obj *fn, int *marker)
     }
     if (fn->type->is_variadic) {
         g->va_slot = gen_frame_alloc(g, 4);
-        g->count_slot = gen_frame_alloc(g, 4);
     }
     gen_label(g, gen_obj_ref(g, fn));
     enter = emit_imm(g->im, OP_ENTER, 0);
@@ -138,6 +137,9 @@ static void gen_function(Gen *g, Obj *fn)
         g->frameless_leaves) {
         gen_omit_leaf_frame(g, enter);
     }
+    /* Loop regions keep label IDs. Finalize their bounds after any save pairs are removed.
+     * Loop-local caching rejects regions containing calls or operand saves. */
+    gen_finish_operands(g, enter);
     if (g->loop_stack != NULL) {
         loop_stack_end_function(g->loop_stack, g->im->count);
     }

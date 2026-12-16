@@ -66,6 +66,14 @@ module factory_test;
 		repeat (2) @(negedge clk);
 	endtask
 
+	// The factory path truncates after each gain. Check every step,
+	// including negative products that would round differently at zero.
+	always @(posedge clk) if (!reset && dut.step>=dut.ENV) begin
+		int wide_product;
+		wide_product = 32'(dut.fx_sample)*int'(dut.factor);
+		assert(32'(dut.trunc_product)==(wide_product>>>8)) else $fatal(1,"factory scale");
+	end
+
 	task automatic fill;
 		for (int v=0;v<8;v++) begin
 			access(v,0,120103*(v+1),0);
@@ -73,7 +81,7 @@ module factory_test;
 			access(v,2,(16<<(v%4))|7,0);
 			access(v,3,0,0);
 			access(v,4,208,0);
-			access(v,5,220-v*7,0);
+			access(v,5,v==0 ? 255 : v==7 ? 0 : 220-v*7,0);
 			access(v,6,v*31,0);
 			access(v,7,v%3==1 ? 1 : 0,0);
 		end

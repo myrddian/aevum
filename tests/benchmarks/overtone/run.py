@@ -35,9 +35,17 @@ def press(machine, keys):
         raise RuntimeError("panel stalled on " + keys)
 
 
+def score_position(machine):
+    # The active column has a mint top edge. Sample all sixteen positions
+    # so that a step outside the first two columns is visible too.
+    active = [i for i in range(16) if region(machine, 88 + 33*i, 143, 1, 1) == ("64efcf",)]
+    if len(active) != 1:
+        raise RuntimeError(f"expected one score cursor, found {active}")
+    return active[0]
+
+
 def tour(machine):
     machine.await_state("panel", lambda _: published(machine) >= 4, 12)
-    start = region(machine, 83, 143)
     for n in range(6):
         if region(machine, 30+101*n, 70, 1, 1) != ("64efcf",):
             raise RuntimeError(f"missing tour patch {n+1}")
@@ -46,13 +54,19 @@ def tour(machine):
                 raise RuntimeError(f"quiet tour patch {n+1}")
     if region(machine, 30, 70, 1, 1) != ("64efcf",):
         raise RuntimeError("tour did not wrap")
+    start = score_position(machine)
+    # One 6615-sample step takes 2.4 million emulator clocks.
     machine.step(2800000)
-    if region(machine, 83, 143) == start:
+    if (score_position(machine) - start) % 16 not in (1, 2):
         raise RuntimeError("stalled score")
 
 
 def play(machine):
-    machine.line("run /demo/overtone")
+    machine.line("help demos")
+    machine.await_prompt("/>")
+    if not any(line.startswith("run overtone ") for line in machine.console()):
+        raise RuntimeError("OVERTONE missing from help demos")
+    machine.line("run overtone")
     machine.await_state("panel", lambda _: published(machine) >= 4, 12)
     if measure(machine) < 200:
         raise RuntimeError("no music")
@@ -88,7 +102,7 @@ def play(machine):
 
 
 if __name__ == "__main__":
-    with guest("overtone.img") as m:
+    with guest("shell.img") as m:
         m.await_prompt("/>")
         play(m)
     with guest("overtone-demo.img") as m:

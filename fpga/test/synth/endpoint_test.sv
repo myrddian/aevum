@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The three PLL outputs share every eighth memory edge.
+// The three PLL outputs share every fourth memory edge.
 module endpoint_test;
 	bit clk, dsp_clk, clk_mem, reset = 1, request, write;
-	initial begin #4 clk = 1; forever #32 clk = !clk; end
+	initial begin #4 clk = 1; forever #16 clk = !clk; end
 	initial begin #4 dsp_clk = 1; forever #8 dsp_clk = !dsp_clk; end
 	always #4 clk_mem = !clk_mem;
 	logic [11:0] offset;
@@ -17,6 +17,20 @@ module endpoint_test;
 	logic aux_reply;
 	always_ff @(posedge clk_mem) aux_reply <= aux_valid;
 	cons32_audio_endpoint dut (.*, .aux_accept(aux_valid), .aux_q(32'h08000800));
+
+	// Sample between DSP edges, away from the coincident PLL transitions.
+	// A single CPU tick must qualify exactly one rising DSP edge.
+	always @(negedge dsp_clk) if (!reset && !dut.dsp_reset)
+		assert(dut.boundary == !clk) else $fatal(1,"DSP completion edge out of phase");
+
+	int frame_clocks;
+	always @(posedge clk) begin
+		if (reset) frame_clocks <= 0;
+		else if (dut.tick) begin
+			assert(frame_clocks==724 || frame_clocks==725) else $fatal(1,"audio tick interval");
+			frame_clocks <= 0;
+		end else frame_clocks <= frame_clocks+1;
+	end
 
 	task automatic transfer(input bit writing, input logic [11:0] addr,
 		input logic [31:0] value, input logic [2:0] reject = 0);
@@ -32,6 +46,7 @@ module endpoint_test;
 			if (clocks > 12) $fatal(1, "stalled %h", addr);
 		end while (!ready);
 		assert(!error && refusal == reject) else $fatal(1,"refusal %d for %h",refusal,addr);
+		if (addr == 'h628) assert(clocks == 4);
 		if (addr >= 'h400 || addr == 'h01c) assert(clocks == 3 || clocks == 4);
 		if (!writing && reject==0) assert(rdata == value)
 			else $fatal(1,"read %h got %h expected %h",addr,rdata,value);
@@ -127,9 +142,9 @@ module endpoint_test;
 		reset = 1;
 		repeat (5) @(posedge clk);
 		#1 reset = 0;
-		// Arrange the reply capture (edge 363) on the first tick. The
+		// First tick at ceil(320000 / 441) = 726 CPU edges after reset. The
 		// bus must retry the capture rather than returning stale FRAME.
-		repeat (361) @(posedge clk);
+		repeat (724) @(posedge clk);
 		#1;
 		transfer(0,'h628,1);
 		transfer(0,'h60c,0);

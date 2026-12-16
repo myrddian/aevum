@@ -18,7 +18,7 @@ Alu_Op :: enum u8 {
 // DEEP and the DEEP and XCHG destinations take their depth from the A field (ADR 0033):
 // 0 to NEAR_DEPTH, or OPERAND_DEPTH for the decoded operand of the instruction.
 L_Source :: enum u8 {A, TOS, NOS, DEEP}
-NEAR_DEPTH :: 62
+NEAR_DEPTH :: 63
 OPERAND_DEPTH :: 255
 M_Source :: enum u8 {
 	M0, M1, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, M12, M13, M14, M15,
@@ -151,7 +151,7 @@ indexed_context_valid :: proc(m: Micro, writes: bool) -> bool {
 	if writes {
 		return (11 <= m.a && m.a <= 14) || m.a == 17
 	}
-	return 11 <= m.a && m.a <= 19
+	return 11 <= m.a && m.a <= 20
 }
 
 validate_fields :: proc(m: Micro) -> string {

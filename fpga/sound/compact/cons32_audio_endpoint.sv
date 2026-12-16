@@ -45,18 +45,18 @@ module cons32_audio_endpoint (
 		writing <= write;
 	end
 
-	// Both PLL outputs rise together every fourth DSP clock. Retiming
-	// the toggle by three slots selects exactly that edge, even after a
+	// Both PLL outputs rise together every second DSP clock. Retiming
+	// the toggle by one slot selects exactly that edge, even after a
 	// warm reset. No clock gating or graphics-state dependency.
 	logic tag = 0;
-	logic [3:0] slots = 0;
+	logic [1:0] slots = 0;
 	logic dsp_reset;
 	always_ff @(posedge clk) tag <= !tag;
 	always_ff @(posedge dsp_clk) begin
-		slots <= {slots[2:0],tag};
+		slots <= {slots[0],tag};
 		dsp_reset <= reset;
 	end
-	wire boundary = slots[3] != slots[2];
+	wire boundary = slots[1] != slots[0];
 	wire [31:0] synth_q;
 	wire [2:0] synth_reason;
 	wire signed [21:0] dry_l, dry_r, send;

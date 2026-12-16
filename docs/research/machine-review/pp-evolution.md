@@ -5,8 +5,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # PP64 evolution log
 
-Branch codex/pp64-evolution begins at 4abc226d. Keep hardware qualification separate from
-simulation. No clock, external interface or lane-count changes are planned.
+Branch codex/pp64-evolution began at 4abc226d. The first two placements
+and original guest timings below apply to that 16 MHz CPU baseline.
+Main advanced to 22973e49 during qualification, adopting the 32 MHz board
+CPU and CSC in ADR 0066. See the 71b integration section for the merged
+configuration.
 
 | Order | Dependency and decision | Evidence needed |
 |---|---|---|
@@ -27,7 +30,7 @@ The earlier [fit and board results](pp-compute-results.md) apply only to the ref
 
 ## Reproduction
 
-See [ADR 0065](../../adr/0065-pp64-evolution.md) and [twelve data paths](pp-evolution-diagrams.md).
+See [ADR 0067](../../adr/0067-pp64-evolution.md) and [twelve data paths](pp-evolution-diagrams.md).
 Use the normal repository toolchain, Clang as CC, and a fresh build directory
 per revision. Run these commands from the root.
 
@@ -39,8 +42,13 @@ PP_CONTEXTS=8 PP_CACHE_STUDY=1 make test-pp-replay
 make test-pp-packed
 sh fpga/test/compact/bus.sh
 sh fpga/test/compact/memory.sh
-sh fpga/test/test.sh
+# For the separate legacy processor, set REF_ROOT to a v6 reference tree.
+REF_ROOT=/path/to/v6 sh fpga/test/test.sh
+make build/cons32-microasm build/native-stack-v6.c32u build/kernel.c32n build/compact-probe build/system.img build/shell.img
+sh fpga/test/compact/private.sh
+sh fpga/test/compact/test.sh
 make test-gfxcore test-libpp test-libmath test-gravitas test-afterglow
+PYTHONPATH=tests/integration python3 -B tests/benchmarks/pp64/run.py
 make bench-afterglow
 make test
 make test-all
@@ -290,7 +298,7 @@ motion, pause, resume, exit and 4096-byte table checks passed in the guest.
 
 ## Verification status
 
-The final staged tree passed `make -j3 test test-all` with Clang in
+Before the 71b integration the tree passed `make -j3 test test-all` with Clang in
 Ubuntu under WSL, including the desktop checks with dummy SDL audio
 and video. The initial parallel run failed at the second boot of the
 Lisp workspace. Its fs.read request raced the two-second host boot limit.
@@ -314,7 +322,7 @@ targets 5CSEBA6U23I7 with the same clock constraints. Analysis and
 synthesis counted 32001 registers, 3347084 memory bits, 66 DSP blocks,
 145 pins and zero virtual pins. Treat these as pre-fit counts.
 
-### Whole-machine fit
+### Whole-machine fit before the 71b merge
 
 Production eight contexts, direct indexing, retiming disabled, standard
 fit, Quartus Prime Lite 23.1std.1 build 993. Use the existing MiSTer
@@ -380,6 +388,232 @@ fallback, scalar packed macros and CPU download default. The conformance
 checks for RAILBALL and LUTLIGHT do not measure whole-application hardware
 speed. Full board timing closure and sustained physical throughput remain
 open.
+
+## 71b integration
+
+Main introduced [ADR 0066](../../adr/0066-compact-csc.md) with a measured
+and separately qualified 32 MHz CPU and CSC. Preserve that upstream clock
+and the v7 ABI for the integrated board. The reference emulator retains
+its 16 MHz clock. The PP work makes no PLL, memory interface, constraint
+or SDRAM controller edits relative to either baseline. Retain the new
+CSC and read-ahead tests and the PP DMA cases. Run both GRAVITAS modes
+through the standard launch command and preserve the shell and autoboot
+checks. The prior [71b fit](../../../fpga/mister/compact-71b.md) required
+34919 ALMs, 37609 placed, 33768 registers, 471 M10Ks and 66 DSPs, with
++0.069 ns setup and +0.070 ns hold.
+
+### Guest measurements after the v7 transition
+
+The first integration delivered only 58 publications during the
+RAILBALL one-second demo check, twice. The unmodified 22973e49 build
+reached 59. LIBGFXCORE now records the last required surface at
+program creation. Draw validation and state emission skip trailing
+unused slots, unused table ranges and empty low uniform ranges. Scene
+overrides still check all three reserved slots. Alias removal still
+inspects all eight previously bound views, even those unused by the
+new program. The same demo check then reached 59, followed by 216
+publications through count-in, dash and shot. No frame limit changed.
+
+| Mixed guest draw | Before CPU ticks | After CPU ticks | Device ticks in both |
+|---|---:|---:|---:|
+| 640 first | 390497 | 379884 | 110159 |
+| 640 second | 301424 | 293075 | 110159 |
+| 640 third | 267053 | 254211 | 110159 |
+| 1024 first | 401212 | 390696 | 266062 |
+| 1024 second | 311760 | 303493 | 266062 |
+| 1024 third | 275185 | 266859 | 266062 |
+
+The PP64 benchmark runs the bundled games on a volatile shell image
+with V2 graphics. Poll every 200000 guest edges and hash all 640 × 480
+indexed bytes in scanline order at publications 5 and 65. Count refreshes
+between those two publications. Reuse the same guest binaries on another
+simulator with `--guest-build /path/to/main/build`.
+
+| Guest publications 5 to 65 | 22973e49 | New simulator, old guest | New simulator and SDK |
+|---|---:|---:|---:|
+| RAILBALL refreshes | 61 | 61 | 60 |
+| LUTLIGHT refreshes | 120 | 120 | 120 |
+
+All four SHA-256 values match between the two simulators for a fixed
+guest. The rebuilt LUTLIGHT also matches. The rebuilt RAILBALL differs
+at both points. Its game tick advances by elapsed display frames, so
+matching publication numbers need not select the same game state.
+The game checks for glyphs, player movement, audio and goals complement
+these hashes. No pixel equivalence claim applies to the rebuilt game.
+
+These replace the earlier measurements for current guest binaries. Units
+are still 16 MHz reference-emulator ticks. Use the same ready-to-finish
+and submission-to-finish intervals. A separate v7 build forcing the
+legacy descriptor path provides the comparison.
+
+| Bytes | CPU finish | Legacy DMA finish | Fixed DMA finish | CPU total | Fixed total | CPU MB/s | Fixed MB/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 16 | 3894 | 5741 | 4943 | 54077 | 46232 | 0.066 | 0.052 |
+| 64 | 4494 | 9238 | 5470 | 45039 | 47860 | 0.228 | 0.187 |
+| 256 | 10986 | 25860 | 13879 | 51531 | 54424 | 0.373 | 0.295 |
+| 512 | 19642 | 45224 | 25091 | 60187 | 66379 | 0.417 | 0.326 |
+| 1024 | 36954 | 87736 | 48687 | 77499 | 89232 | 0.443 | 0.337 |
+| 4096 | 142672 | 367343 | 183901 | 183217 | 224446 | 0.459 | 0.356 |
+| 16384 | 563351 | 1531118 | 728320 | 604589 | 768865 | 0.465 | 0.360 |
+| 65536 | 2252106 | 6121534 | 2900811 | 2293443 | 2941356 | 0.466 | 0.361 |
+
+The driver removes 52.6% of the legacy finish time at 64 KiB. CPU
+readback still wins on finish time across the entire sweep.
+
+| GRAVITAS frame µs | Genesis | Disc | Collision | Singularity | Chaos |
+|---|---:|---:|---:|---:|---:|
+| Unmodified 22973e49 | 67582 | 67357 | 66483 | 67293 | 65947 |
+| bench | 67748 | 67519 | 66695 | 67484 | 66145 |
+| wide | 67940 | 67749 | 66894 | 67705 | 66362 |
+
+Both modes again verified 1920 force vectors and 640 resident states.
+The ordinary launcher in the shell, motion and the autoboot image passed.
+
+| Width | CPU add | Checked PP add | CPU sub | Checked PP sub |
+|---|---:|---:|---:|---:|
+| I4 | 127311 | 142313 | 126190 | 131337 |
+| I8 | 78390 | 133804 | 76181 | 151185 |
+| I16 | 54229 | 149259 | 52847 | 130621 |
+| I32 | 40085 | 107578 | 39829 | 104432 |
+
+The equivalent scalar PP byte sequence took 134670 / 133606 ticks.
+The table sequence took 150494 / 150487 with an additional 91833 /
+86875 for the initial setup. The CPU reference wins on this small
+v7 case when PP costs include setup, download and checking.
+
+The v7 graphics test image took longer to load. Its initial six-step
+publication deadline expired after two mixed submissions. The rerun
+allows ten steps and checks all three submissions, the original pixels,
+refusal counters and exit status at both resolutions.
+
+### Integrated verification
+
+The eight- and twelve-context replay suites passed again, including the
+seeded stalls. The eight-context periodic results for title, solid,
+products, Chrome, Velvet and stagger reproduced both the old and new
+columns above with 22973e49 as the fresh control. The forced legacy
+download and normal graphics tests passed. The final SDK playback of
+AFTERGLOW again published all 10800 frames in 10800 refreshes.
+
+Compact memory, bus, private CPU and integrated Verilator tests passed.
+The integrated run used the first merged RTL and v7 guest build,
+before the SDK draw optimisation and CSC address correction. It
+checked image downloads, bands, the boot
+console, VGA text, shell input and the real guest probe. At guest cycle
+52106557 the RAM report counted 14962649 CPU reads and 14026597 hits.
+The default smoke test shortens cold clears. It uses a simulated disk.
+
+The separate legacy processor test in `fpga/test/test.sh` expects a
+C32U v3 image. On both 22973e49 and the merged tree the v7 assembler
+emits C32U v4, which the legacy sound trace loader rejects. Keep the
+version check. Use `REF_ROOT` pointing to a separate checkout of
+148d29d1 for its C reference and assembler. With this pairing the
+legacy tests, including lockstep, passed against the merged RTL.
+
+The final merged code, including the register correction below, passed
+`make -k -j3 test test-all` with Clang, Ubuntu WSL and dummy SDL
+drivers. This was a full pass in one invocation. Under high host load
+the first run hit host deadlines in test-workspace, test-guest-run,
+test-developer-workbench and test-workspace-desktop. All four passed
+in the full rerun with their original deadlines and assertions.
+
+### Integrated Cyclone V fits before correcting PP address decode
+
+Quartus Prime Lite 23.1std.1 build 993, standard fit on 5CSEBA6U23I7,
+CompactV2, eight contexts, direct indexing, unmodified 71b clocks.
+The pre-fit report counted 32311 registers, 3338892 memory bits and
+67 DSPs. Use the fitted totals below for comparisons.
+
+| Board | ALMs needed | Placed | Registers | M10K | DSP | Setup ns | Hold ns |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 71b | 34919 | 37609 | 33768 | 471 | 66 | +0.069 | +0.070 |
+| Integrated seed 1 | 35331 | 37774 | 33353 | 471 | 67 | −0.042 | +0.082 |
+| Integrated seed 2 | 35274 | 37780 | 33319 | 471 | 66 | +0.050 | +0.087 |
+
+Seed 1 produced an RBF. Pin verification passed for all 145 pins with
+zero virtual pins. Device isolation and audio timing passed. The PP
+hierarchy used 7633.1 ALMs, 5946 registers, 26 M10Ks and 15 DSPs.
+Minimum slow-corner Fmax estimates in MHz were 67.57 graphics, 34.11
+CPU, 127.28 memory and 159.77 HDMI. Worst graphics setup was +0.825 ns.
+The one failing setup endpoint was the SDRAM capture from dq_in[5] to
+reply[21] at slow −40 °C. The SDRAM check failed on that same path.
+Worst external read setup and hold were +1.523 and +4.305 ns.
+**Do not deploy the seed 1 RBF.**
+
+The placement retry used the same mapped database and seed 2.
+The PP hierarchy used 7602.0 ALMs, 5941 registers, 26 M10Ks and
+15 DSPs. Minimum slow-corner Fmax estimates in MHz were 65.89
+graphics, 34.83 CPU, 129.70 memory and 152.23 HDMI. The smallest
+setup margin was on the SDRAM reset address. Graphics reached +0.449 ns.
+Pin, isolation, audio, violation and SDRAM reports all passed.
+This configuration met timing but still lacked the register route
+described below. **It cannot be used as the final board image.**
+
+### PP address routing
+
+The original 71b CSC decode stopped at F005C36C. That omitted all
+eight PP job and capability registers even though the graphics endpoint
+itself decoded them. Direct endpoint tests and guest software running
+in the emulator bypass this decoder. Extend the existing graphics range
+through F005C38C, leaving F005C390 and the high-byte alias unmapped.
+This corrects reachability without changing arbitration or memory timing.
+The CSC test reads all eight words and sends one fixed-source descriptor
+through each of the two real list engines. A test responder delays
+each graphics reply. Check one select per word, all 16 consecutive
+RAM destinations, payloads, snoops, completion and error boundaries.
+Both channels passed. The test does not model the bandwidth of SDRAM.
+The full bus suite passed after the change. Its CPU microcode now reads
+the graphics version, the capability value 31 and the empty FIFO level
+through the integrated CSC and real graphics endpoint before provoking
+the expected unmapped-address fault at F005C3FC.
+
+On 71b the PP download FIFO holds 16 words. Each CPU pop visits graphics
+MMIO, then the CPU copies the block to guest RAM. DMA reads its command
+and descriptor through the shared bus and alternates graphics reads and
+RAM writes. A list store waits for memory completion and CPU snoop
+acceptance. The CPU fast RAM path does not apply to those list transfers.
+Neither simulated finish time nor the RAM copy benchmark isolates the
+cost of the board's FIFO, memory, CPU and list arbitration. Recheck all
+sizes on the same board and clock configuration after any CSC rework.
+
+### Final fit with all eight registers routed
+
+**Neither corrected placement meets timing. Do not deploy either image.**
+Use the same board and settings as the preceding 71b fits. Build seed 1
+from source and repeat placement, assembly and timing on a separate copy
+of its mapping database with only SEED changed to 2. Both copies have
+the same CSC decoder as the branch.
+
+| Seed | ALMs needed | Placed | Registers | M10K | DSP | Setup ns | Hold ns |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 34948 | 37604 | 33410 | 471 | 67 | −0.063 | −0.272 |
+| 2 | 34994 | 37608 | 33319 | 471 | 66 | −0.476 | −0.026 |
+
+Both fits use 3338892 block memory bits. The PP hierarchy alone
+requires 7551.2 / 7603.8 ALMs and 5989 / 5915 registers for seeds
+1 / 2, with 26 M10Ks and 15 DSPs each.
+
+Seed 1 has worst 64 MHz setup of +0.554 ns. Minimum slow-corner
+Fmax estimates in MHz are 66.35 graphics, 34.53 CPU, 130.79 memory
+and 162.05 HDMI. These single-clock estimates cannot characterise
+the failing crossings. At slow 100 °C the 32 MHz cold_pipe[2] to
+128 MHz SDRAM_A[9] path misses setup by 0.063 ns. Two audio
+payload transfers from the CPU clock to the 64 MHz domain fail
+hold, worst at payload[8] to synth bus_data[8] by 0.272 ns.
+The external read setup and hold margins are +1.523 and +4.305 ns.
+
+Seed 2 has worst 64 MHz setup of +0.682 ns. Minimum slow-corner
+Fmax estimates in MHz are 66.92 graphics, 34.91 CPU, 125.25 memory
+and 155.40 HDMI. Four reset address paths fail setup, worst at
+cold_pipe[2] to SDRAM_A[9] at slow 100 °C. Two capture paths fail
+setup, worst at dq_in[2] to low_half[2] by 0.159 ns at slow −40 °C.
+Two hold failures in the same corner include phase[0] to dq_in[12].
+External read setup and hold are +1.532 and +4.299 ns.
+
+Both corrected builds generated an RBF and passed the 145-pin
+check and device isolation. Both failed the full timing and SDRAM
+checks. Neither the PP work nor either placement changes the
+constraints, the SDRAM reset or the audio endpoint.
 
 JTAG enumeration found no hardware. No new board timings, power figures
 or physical pixel checks are available. Keep the qualified reference

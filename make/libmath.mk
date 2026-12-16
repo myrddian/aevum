@@ -10,11 +10,11 @@ build/math_tables.h: system/libmath/generate.py compiler/runtime/include/cons32_
 	mv $@.tmp $@
 
 build/libmath.o: $(MATH_SOURCES) build/math_tables.h $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld make/libmath.mk
-	build/cons32cc --compile-all --isa=6 -c -I build -o build/libmath-tables.o $(MATH_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I build -o build/libmath-tables.o $(MATH_SOURCES)
 	build/cons32-ld --library $(addprefix --export ,$(MATH_EXPORTS)) -o $@ build/libmath-tables.o
 
 build/math-cpu: tests/libmath/cpu.c build/libmath.o build/libc.o build/cons32cc build/cons32-ld $(COMPILER_RUNTIME)
-	build/cons32cc --isa=6 -o $@.o $<
+	build/cons32cc --isa=7 -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libmath.o
 
 MATH_PP_LIBS = build/libmath.o build/libpp.o build/libgfxcore.o build/libg2-driver.o

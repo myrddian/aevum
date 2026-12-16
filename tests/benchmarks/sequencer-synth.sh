@@ -20,7 +20,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
-build/cons32cc --isa=6 -I kernel/include -o "$scratch/guest.o" "$fixture"
+build/cons32cc --isa=7 -I kernel/include -o "$scratch/guest.o" "$fixture"
 build/cons32-ld --libc build/libc.o -o "$scratch/QSYNTH" "$scratch/guest.o" build/libsnd.o
 cp build/shell.img "$scratch/synth.img"
 build/cons32-disk "$scratch/synth.img" put "$scratch/QSYNTH" /BIN/QSYNTH

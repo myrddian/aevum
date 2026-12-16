@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# 0065. Overlap PP64 sampling and reuse the compact memory interfaces
+# 0067. Overlap PP64 sampling and reuse the compact memory interfaces
 
 Experimental extension of [0064](0064-four-lane-pp-compute.md).
 
@@ -22,8 +22,12 @@ recommending deployment. See the [experiment log](../research/machine-review/pp-
 
 ## Scope and decisions
 
-The Compact V2 target keeps the clocks, memory map, SDRAM, DDR3, display,
-Copper and four lanes of ADR 0064. The [data paths](../research/machine-review/pp-evolution-diagrams.md)
+The PP changes leave each baseline's clocks, memory map, SDRAM, DDR3,
+display, Copper and four lanes unchanged. The original experiments used
+the 16 MHz board CPU. The merged target follows [ADR 0066](0066-compact-csc.md)
+and [build 71b](../../fpga/mister/compact-71b.md) with the 32 MHz CPU and
+CSC, 64 MHz graphics and 128 MHz memory. The emulator remains at 16 MHz.
+The [data paths](../research/machine-review/pp-evolution-diagrams.md)
 show what changes. Keep the existing two sample slots per context. Only issue
 a second sample when the current slot is reserved or the current instruction
 has no sample. During configuration, compare the previous FETCH and ALU
@@ -66,6 +70,13 @@ guarded software owner. The two list engines retain their ordinary MMIO
 handshake and cannot hold an empty FIFO indefinitely by design of this
 driver. Release, timeout and cancellation keep using their existing paths.
 
+Route the existing F005C370–F005C38C PP register block through the
+compact CSC. The 71b decoder stopped at F005C36C, so a test driving
+the graphics endpoint directly could pass even though the CPU and
+list engines could not reach the job registers. Retain full address
+checks, the neighbouring hole and the normal service handshake.
+This change does not alter CSC arbitration or RAM scheduling.
+
 Keep palette and table lifetimes with CoreResource and CoreView. These
 already provide allocation, subviews, upload, pinning and loss handling.
 Switch VTAB when a binding changes and stage VPAL with the frame. No
@@ -75,6 +86,12 @@ consumer dispatches together when they can share one completion. The
 existing range checks reject a managed feedback alias and each numerical
 pass retains its FENCE. Concurrent allocation of this bank to a second
 submitter would break descriptor pinning and guarded download ownership.
+
+Track the highest sampled slot plus one when validating each CORE
+program. Use this bound to shorten draw checks and command generation.
+Keep the three scene overrides reserved even when unused. Check every
+old bound slot during feedback alias removal. This preserves the CP's
+view of the complete input set and avoids redundant scans per sprite.
 
 Use unmodified integer instructions for the SDK's packed wrap operations.
 An isolated hardware experiment explores other families. It allocates no

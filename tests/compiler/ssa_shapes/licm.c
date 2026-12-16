@@ -19,7 +19,9 @@
 // ssa-report: fresh_poll_loop hoisted 0
 // ssa-count: fresh_poll_loop.opt 1 LOAD.fresh
 // ssa-report: store_in_loop hoisted 0
-// ssa-report: call_in_loop hoisted 0
+// ssa-refused: call_in_loop context
+// ssa-seq: call_in_loop LDL -4 | LIT 1 | ADD | STL -4 | CALL bump
+// ssa-asm-count: call_in_loop 1 LOAD
 // ssa-report: irreducible_goto hoisted 0
 // ssa-report: zero_trip_division hoisted 0
 // ssa-count: zero_trip_division.opt 1 DIV

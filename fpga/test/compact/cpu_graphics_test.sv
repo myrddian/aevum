@@ -22,7 +22,7 @@ module cpu_graphics_test;
 	bit cpu_clk;
 	initial begin
 		#3.90625 cpu_clk = 1;
-		forever #31.25 cpu_clk = !cpu_clk;
+		forever #15.625 cpu_clk = !cpu_clk;
 	end
 	logic [26:0] file_address;
 	logic [15:0] file_data;
@@ -52,6 +52,7 @@ module cpu_graphics_test;
 
 	task automatic upload(input int length);
 		download = 1;
+		do @(negedge cpu_clk); while(file_wait);
 		for (int i=0; i<length; i+=2) begin
 			wr = 1;
 			file_address = i[26:0];
@@ -83,22 +84,22 @@ module cpu_graphics_test;
 	end
 	always @(posedge cpu_clk) if(!machine.reset) begin
 		if(phase==4) $fatal(1,"CPU fault pc=%h",machine.soc.cpu.pc);
-		if(machine.irq6) frames<=frames+1;
-		if(machine.irq9) starts<=starts+1;
-		if(machine.irq10) pubs<=pubs+1;
-		if(machine.gfx_sel && machine.ready) begin
+		if(machine.gfx_aux_irq6) frames<=frames+1;
+		if(machine.gfx_aux_irq9) starts<=starts+1;
+		if(machine.gfx_aux_irq10) pubs<=pubs+1;
+		if(machine.slot0_status!=0) begin
 			acks<=acks+1;
 			$display("graphics reply %d %x read %x write %x",
-				machine.command,machine.address,machine.rdata,machine.wdata);
-			assert(!machine.error && machine.reason==0);
+				machine.csc.cmd,machine.csc.addr,machine.slot0_rdata,machine.csc.payload);
+			assert(machine.slot0_status==1);
 		end
 	end
 	// Both PLL edges coincide at memory phase zero. Consume the guest
 	// request on the first graphics edge following the falling CPU edge.
-	always @(posedge cpu_clk) if (!cold) assert(machine.ram.phase == 0);
-	always @(negedge cpu_clk) if (!cold) assert(machine.ram.phase == 4);
-	always @(posedge gfx_clk) if (!cold && !machine.video.reset)
-		assert(machine.video.due == (machine.ram.phase == 6));
+	always @(posedge cpu_clk) if (!cold) assert(machine.ram.phase[1:0] == 0);
+	always @(negedge cpu_clk) if (!cold) assert(machine.ram.phase[1:0] == 2);
+	always @(posedge gfx_clk) if (!cold && !machine.gfx.video.reset)
+		assert(machine.gfx.video.due == (machine.ram.phase[1:0] == 0));
 
 	bit saw_both, saw_pcm, saw_synth, saw_stall;
 	int moves, done0, done1, cpu_cycles, last_tick;
@@ -106,16 +107,16 @@ module cpu_graphics_test;
 		last_tick=0;
 	end else begin
 		cpu_cycles++;
-		if (machine.audio.tick) begin
-			if(last_tick != 0 && !(cpu_cycles-last_tick inside {362,363})) $fatal(1,"audio cadence");
+		if (machine.sound.audio.tick) begin
+			if(last_tick != 0 && !(cpu_cycles-last_tick inside {725,726})) $fatal(1,"audio cadence");
 			last_tick=cpu_cycles;
 		end
-		if (machine.soc.port.lists[0].sequencer.busy && machine.soc.port.lists[1].sequencer.busy) saw_both=1;
-		if (machine.soc.list_owner && machine.advance && machine.ready) begin
-			if (machine.soc.port.owner) done1++; else done0++;
-			if (machine.address == 'hf005b11c && machine.command == 2) moves++;
+		if (machine.csc.lists[0].sequencer.busy && machine.csc.lists[1].sequencer.busy) saw_both=1;
+		if (machine.csc.from_list && machine.csc.seq_done) begin
+			if ((machine.csc.owner==2)) done1++; else done0++;
+			if (machine.csc.addr == 'hf005b11c && machine.csc.cmd == 2) moves++;
 		end
-		if (machine.soc.list_owner && machine.sound_sel && !machine.ready) saw_stall=1;
+		if ((machine.csc.from_list && machine.csc.drain) && machine.sound.request && !machine.cpu_done) saw_stall=1;
 		if (audio_left == 16'sd4064) saw_pcm=1;
 		if (audio_right != 0) saw_synth=1;
 	end
@@ -123,35 +124,61 @@ module cpu_graphics_test;
 	bit pcm_progress, list_waited;
 	int sample_writes, video_writes;
 	always @(posedge cpu_clk)
-		if (machine.soc.list_owner && machine.video_ack && machine.command==2) video_writes++;
+		if (machine.csc.from_list && machine.slot0_status==1 && machine.csc.cmd==2) video_writes++;
 	always @(posedge cpu_clk)
-		if (machine.sound_request && machine.ready && machine.command==2 &&
-			machine.address=='hf005b004) sample_writes++;
+		if (machine.slot1_status==1 && machine.csc.cmd==2 &&
+			machine.csc.addr=='hf005b004) sample_writes++;
 	initial if ($test$plusargs("audio")) begin
-		do @(posedge cpu_clk); while (!(machine.audio.samples.engine.ram_access && machine.address=='hf005b004));
+		do @(posedge cpu_clk); while (!(machine.sound.audio.samples.engine.ram_access && machine.csc.addr=='hf005b004));
 		@(negedge cpu_clk);
 		test_hold = 1;
-		repeat (400) begin
+		repeat (800) begin
 			@(negedge cpu_clk);
-			assert(machine.advance && !machine.video_ack);
+			assert(machine.sys_aux_advance && !(machine.slot0_status==1));
 		end
 		assert(sample_writes==4 && last_tick>0);
 		assert(machine.soc.cpu.a_regs[2]=='h12342000);
 		test_hold = 0;
 		pcm_progress=1;
-		do @(negedge cpu_clk); while (!(machine.soc.list_owner && machine.gfx_sel));
+		do @(negedge cpu_clk); while (!((machine.csc.from_list && machine.csc.drain) && machine.gfx.request));
 		test_hold=1;
-		repeat (400) begin
+		repeat (800) begin
 			@(negedge cpu_clk);
-			assert(machine.soc.list_owner && machine.address=='hf0260000);
-			assert(machine.command==2 && machine.wdata=='h12345678);
-			assert(!machine.ready && !machine.video_ack && machine.advance);
+			assert((machine.csc.from_list && machine.csc.drain) && machine.csc.addr=='hf0260000);
+			assert(machine.csc.cmd==2 && machine.csc.payload=='h12345678);
+			assert(!machine.cpu_done && !(machine.slot0_status==1) && machine.sys_aux_advance);
 		end
 		test_hold=0;
 		list_waited=1;
 	end
+	int requests, read_requests, overflows, underflows;
+	always @(posedge cpu_clk) if (!machine.reset && ($test$plusargs("stack") || $test$plusargs("indexed"))) begin
+		if (machine.cpu_grant && machine.cpu_cmd!=0) begin
+			requests++;
+			if (machine.cpu_cmd==1) read_requests++;
+			if ($test$plusargs("stack")) assert(machine.cpu_addr=='h1000 || machine.cpu_addr=='h1ffc);
+		end
+		if (machine.soc.cpu.vector_stack) begin
+			if (machine.soc.cpu.stack_vector==2) overflows++;
+			if (machine.soc.cpu.stack_vector==1) underflows++;
+		end
+	end
+	task automatic stack_test;
+		repeat (8000) @(negedge cpu_clk);
+		assert(overflows==1 && underflows==1 && machine.soc.cpu.pc==1);
+		assert(requests==6 && read_requests==3);
+		assert(machine.soc.cpu.live==63 && machine.soc.cpu.tos==4);
+		assert(machine.soc.cpu.dsp=='h1000 && machine.soc.cpu.rsp=='h2000);
+		assert(architectural_a2==1 && machine.soc.cpu.a_regs[3]==1 && machine.soc.cpu.a_regs[4]==1);
+		assert(machine.soc.cpu.a_regs[5]==64 && machine.soc.cpu.a_regs[10]==64);
+		assert(machine.soc.cpu.a_regs[6]=='hfffe8000 && machine.soc.cpu.a_regs[7]=='hffffffff);
+		assert(machine.soc.cpu.a_regs[8]=='hfffffffe && machine.soc.cpu.a_regs[9]=='h60000);
+		assert(!machine.soc.cpu.a_valid[11]);
+		$display("PASS private 64 words, precise vectors, CTX count, explicit save/restore and six expected bus transfers");
+		$display("PASS signed multiply, Q16 and single-read RPOP multiply");
+	endtask
 	task automatic dsp_test;
-		repeat (12000) @(negedge cpu_clk);
+		repeat (30000) @(negedge cpu_clk);
 		assert(architectural_a2 == 'h44531000);
 		assert(machine.soc.cpu.a_regs[3] == 'h44535002);
 		assert(machine.soc.cpu.a_regs[4] == 1024);
@@ -162,7 +189,7 @@ module cpu_graphics_test;
 		$display("PASS CPU -> DSP probe, 1024 consecutive IMAGE words, RUN and stereo output");
 	endtask
 	task automatic audio_test;
-		repeat(15000) @(negedge cpu_clk);
+		repeat(32000) @(negedge cpu_clk);
 		$display("MMIO sample=%h volume=%d states=%h %h first=%h last=%h IRQ=%h",
 			machine.soc.cpu.a_regs[2],machine.soc.cpu.a_regs[3],machine.soc.cpu.a_regs[4],
 			machine.soc.cpu.a_regs[6],machine.soc.cpu.a_regs[7],machine.soc.cpu.a_regs[8],machine.soc.cpu.a_regs[9]);
@@ -171,85 +198,84 @@ module cpu_graphics_test;
 		assert(machine.soc.cpu.a_regs[2]=='h12342000 && machine.soc.cpu.a_regs[3]==128);
 		assert(machine.soc.cpu.a_regs[4]==9 && machine.soc.cpu.a_regs[6]==9);
 		assert(machine.soc.cpu.a_regs[7]=='h12345678 && machine.soc.cpu.a_regs[8]=='hdeadbeef);
-		assert((machine.soc.cpu.a_regs[9]&'h120)=='h120 && machine.irq);
-		assert(machine.soc.port.lists[0].sequencer.events=='h10002);
-		assert(machine.soc.port.lists[1].sequencer.events=='h10008);
+		assert((machine.soc.cpu.a_regs[9]&'h120)=='h120 && machine.cpu_irq);
+		assert(machine.csc.lists[0].sequencer.events=='h10002);
+		assert(machine.csc.lists[1].sequencer.events=='h10008);
 		assert(done0==138 && done1==19 && moves==2 && saw_both && saw_stall);
 		assert(list_waited && video_writes==1 && machine.soc.cpu.a_regs[10]=='h12345678);
 		assert(saw_pcm && saw_synth && last_tick>0 && pcm_progress && sample_writes==4);
-		$display("PASS PCM read and four writes during a 400-clock graphics stall");
-		$display("PASS DMA held one video write for 400 clocks, single commit and CPU readback");
+		$display("PASS PCM read and four writes during an 800-clock graphics stall");
+		$display("PASS DMA held one video write for 800 clocks, single commit and CPU readback");
 		$display("PASS CPU -> PCM upload/read, synth stereo, 2 lists, 6 opcodes, stalled MOVE, COPY, IRQ5/8");
 	endtask
 	initial if ($test$plusargs("alias")) begin
-		assert($bits(machine.soc.cpu.bus_addr) == 32 && $bits(machine.soc.port.cpu_address) == 32);
-		assert($bits(machine.soc.port.address) == 32 && $bits(machine.video.address) == 32);
-		do @(posedge cpu_clk); while (machine.reset || machine.command != 2 ||
-			machine.address != 32'h0105a004 || !machine.ready);
-		assert(machine.error && machine.ram_error && !machine.irq_sel);
+		assert($bits(machine.soc.cpu.bus_addr) == 32 && $bits(machine.cpu_addr) == 32);
+		assert($bits(machine.csc.addr) == 32 && $bits(machine.gfx.video.address) == 32);
+		do @(posedge cpu_clk); while (machine.reset || machine.csc.cmd != 2 ||
+			machine.csc.addr != 32'h0105a004 || !machine.cpu_done);
+		assert(machine.cpu_fault && !machine.slot3_sel);
 		assert(architectural_a2 == 32'h12345678 && machine.soc.cpu.a_regs[3] == 'h120);
-		assert(machine.interrupts.enables == 'h120);
+		assert(machine.devices.interrupts.enables == 'h120);
 		$display("PASS independent RAM and IRQ ENABLE, high address rejected");
 		$finish;
 	end
 	initial if ($test$plusargs("hole")) begin
-		do @(posedge cpu_clk); while (machine.command!=1 || machine.address!='hf005c3fc);
-		assert(machine.probe && !machine.ready && !machine.error);
-		@(posedge cpu_clk);
-		assert(!machine.gfx_sel && machine.ready && machine.error && machine.ram_error);
-		assert(architectural_a2==2 && acks==1);
-		$display("PASS registered graphics read followed by unmapped F0 fault");
+		do @(posedge cpu_clk); while (machine.csc.cmd!=1 || machine.csc.addr!='hf005c3fc);
+		do @(posedge cpu_clk); while(!machine.cpu_done);
+		assert(!machine.slot0_sel && machine.cpu_fault);
+		assert(architectural_a2==2 && acks==3);
+		assert(machine.soc.cpu.a_regs[4]==31 && machine.soc.cpu.a_regs[6]==0);
+		$display("PASS CPU read of graphics version, PP caps and FIFO level before unmapped F0 fault");
 		$finish;
 	end
 
 	task automatic isolation_test;
 		logic [63:0] previous;
 		// Delay video startup without holding the PCM timebase in reset.
-		repeat (400) begin
+		repeat (800) begin
 			@(negedge cpu_clk);
-			assert(!machine.gfx_up && !machine.reset && !machine.advance);
-			assert(!machine.soc.cpu.clocks && !machine.command && !machine.soc.list_owner);
+			assert(!machine.gfx_aux_initialized && !machine.reset && !machine.sys_aux_advance);
+			assert(!machine.soc.cpu.clocks && !machine.cpu_cmd && !(machine.csc.from_list && machine.csc.drain));
 		end
 		assert(last_tick > 0);
 		test_hold=1;
 		test_video_reset=0;
-		wait(machine.gfx_up);
-		@(posedge cpu_clk);
+		wait(machine.sup_start_ready);
 		@(negedge cpu_clk);
-		assert(!machine.guest_started);
+		assert(machine.parked);
 		@(negedge cpu_clk);
-		assert(machine.guest_started);
-		wait(machine.gfx_sel);
-		repeat (400) begin
+		assert((!machine.parked));
+		wait(machine.gfx.request);
+		repeat (800) begin
 			@(negedge cpu_clk);
-			assert(machine.gfx_sel && !machine.ready && !machine.error);
-			assert(machine.advance && !machine.reset && !acks);
+			assert(machine.gfx.request && !machine.cpu_done && !machine.cpu_fault);
+			assert(machine.sys_aux_advance && !machine.reset && !acks);
 		end
 		test_hold=0;
 		wait(acks==9 && starts==1);
 		repeat (100) @(negedge cpu_clk);
 		// Once polling the IRQ register, reset only the video port.
 		test_video_reset=1;
-		wait(!machine.gfx_up);
+		wait(!machine.gfx_aux_initialized);
 		@(negedge cpu_clk);
 		previous=machine.soc.cpu.clocks;
-		repeat (400) begin
+		repeat (800) begin
 			@(negedge cpu_clk);
-			assert(!machine.reset && machine.guest_started && machine.advance);
+			assert(!machine.reset && (!machine.parked) && machine.sys_aux_advance);
 			assert(machine.soc.cpu.clocks==previous+1);
 			previous=machine.soc.cpu.clocks;
 		end
-		assert(cpu_cycles-last_tick < 364 && architectural_a2==2);
+		assert(cpu_cycles-last_tick < 727 && architectural_a2==2);
 		warm=1;
-		repeat (2) @(negedge cpu_clk);
-		assert(machine.reset && !machine.guest_started && !machine.soc.cpu.clocks);
-		assert(!machine.audio.samples.engine.phase);
+		repeat (14) @(negedge cpu_clk);
+		assert(machine.reset && !(!machine.parked) && !machine.soc.cpu.clocks);
+		assert(!machine.sound.audio.samples.engine.phase);
 		warm=0;
 		repeat (4) @(negedge cpu_clk);
-		assert(!machine.reset && !machine.advance && !machine.soc.cpu.clocks);
+		assert(!machine.reset && !machine.sys_aux_advance && !machine.soc.cpu.clocks);
 		test_video_reset=0;
 		wait(machine.soc.cpu.clocks==10);
-		assert(machine.gfx_up && machine.guest_started);
+		assert(machine.gfx_aux_initialized && !machine.parked);
 		$display("PASS delayed graphics startup, isolated video reset, continuous PCM and warm restart");
 	endtask
 
@@ -257,7 +283,9 @@ module cpu_graphics_test;
 		int fd;
 		test_video_reset=$test$plusargs("isolation");
 		scaler_rev='0;
-		if ($test$plusargs("audio")) fd=$fopen("audio.uco","rb");
+		if ($test$plusargs("indexed")) fd=$fopen("indexed.uco","rb");
+		else if ($test$plusargs("stack")) fd=$fopen("stack.uco","rb");
+		else if ($test$plusargs("audio")) fd=$fopen("audio.uco","rb");
 		else if ($test$plusargs("dsp")) fd=$fopen("dsp.uco","rb");
 		else if ($test$plusargs("alias")) fd=$fopen("alias.uco","rb");
 		else if ($test$plusargs("hole")) fd=$fopen("hole.uco","rb");
@@ -275,16 +303,29 @@ module cpu_graphics_test;
 			isolation_test();
 			$finish;
 		end
-		wait(machine.gfx_up);
+		wait(machine.gfx_aux_initialized);
 		if ($test$plusargs("audio")) begin
 			audio_test();
+			$finish;
+		end
+		if ($test$plusargs("indexed")) begin
+			repeat (4000) @(negedge cpu_clk);
+			assert(machine.soc.cpu.pc==1 && machine.soc.cpu.native_count==5);
+			assert(machine.soc.cpu.ir_address==8 && machine.soc.cpu.native_length==6);
+			assert(machine.soc.cpu.tos==1 && machine.soc.cpu.nos==4 && machine.soc.cpu.live==64);
+			assert(underflows==1 && overflows==1 && requests-read_requests==4);
+			$display("PASS native XCH 63, PICK 63 overflow, PUT 63, PICK 62 and full-width invalid index");
+			$finish;
+		end
+		if ($test$plusargs("stack")) begin
+			stack_test();
 			$finish;
 		end
 		if ($test$plusargs("dsp")) begin
 			dsp_test();
 			$finish;
 		end
-		repeat(5000) @(negedge cpu_clk);
+		repeat(9000) @(negedge cpu_clk);
 		assert(architectural_a2==2);
 		assert(machine.soc.cpu.a_regs[3]=='hffffffff);
 		assert(machine.soc.cpu.a_regs[4]==4);
@@ -294,7 +335,7 @@ module cpu_graphics_test;
 		assert(frames==1 && starts==1);
 		assert((machine.soc.cpu.a_regs[6]&'h640)=='h640)
 			else $fatal(1,"IRQ pending %x",machine.soc.cpu.a_regs[6]);
-		wait(machine.video.graphics.scan_fwd.done);
+		wait(machine.gfx.video.graphics.scan_fwd.done);
 		scaler_rev.FB_VBL=1;
 		repeat(10) @(negedge cpu_clk);
 		assert(scaler_fwd.FB_EN && scaler_fwd.FB_WIDTH==640 && scaler_fwd.FB_HEIGHT==480);
@@ -302,5 +343,5 @@ module cpu_graphics_test;
 		$finish;
 	end
 	initial #35000000 $fatal(1,"timeout clk %d phase %d init=%b loaded=%b gfx=%b",
-		clocks,phase,initialized,loaded,machine.gfx_up);
+		clocks,phase,initialized,loaded,machine.gfx_aux_initialized);
 endmodule

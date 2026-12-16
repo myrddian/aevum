@@ -48,6 +48,9 @@ static bool require_sample(GcProgram *p, uint32_t s, uint32_t type)
     if (type > old) {
         p->samples[s] = type;
     }
+    if (s >= p->sample_end) {
+        p->sample_end = (uint8_t)(s + 1);
+    }
     return true;
 }
 
@@ -361,15 +364,20 @@ bool gc_ready(const GcBinding *b, const GcSceneInputs *inputs)
         return false;
     }
     CoreSurface rows;
-    for (uint32_t i = 0; i < 4; i++) {
-        if (b->lookup[i] && (b->program->tables & (1u << i)) && !gc_view(b->lookup[i], &rows)) {
+    for (uint32_t i = 0, mask = b->program->tables; mask; i++, mask >>= 1) {
+        if ((mask & 1u) && b->lookup[i] && !gc_view(b->lookup[i], &rows)) {
             return false;
         }
     }
     if (b->rows && !gc_view(b->rows, &rows)) {
         return false;
     }
-    for (uint32_t i = 0; i < 8; i++) {
+    /* Scene overrides reserve S0..S2 even for a program that omits them. */
+    uint32_t end = b->program->sample_end;
+    if (inputs && end < 3) {
+        end = 3;
+    }
+    for (uint32_t i = 0; i < end; i++) {
         CoreView v = b->surfaces[i];
         if (inputs && i < 3) {
             if (v) {

@@ -511,7 +511,7 @@ test-gfx-demos: build/cons32-monitor-v1 build/cons32-desktop-v1 build/graphics-d
 build/graphics-check.img: build/shell.img $(GRAPHICS_GUEST_SOURCES) \
                           tests/integration/kernel/libgfx/checkpoint.h force-graphics-export
 	printf '#define GFX_DEMO_FRAME %su\n#include "desktop.c"\n' $$(( $(GRAPHICS_VBLANKS) - 1 )) > $@.c
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I examples/graphics/guest \
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I examples/graphics/guest \
 	    -I tests/integration/kernel/libgfx -o $@.o $@.c $(filter-out %/desktop.c,$(GRAPHICS_GUEST_SOURCES))
 	build/cons32-ld --libc build/libc.o -o $@.bin $@.o build/compat/libgfx.o
 	cp $< $@.tmp
@@ -598,7 +598,7 @@ LIBGFX_NAMES = gfx_open gfx_close gfx_present gfx_reveal gfx_wait_frame gfx_clip
                gfx_scene_submit_next
 
 # The command that compiles each LIBGFX object, shared with the determinism check below.
-LIBGFX_CC = build/cons32cc --isa=6 -I kernel/include -I system/include
+LIBGFX_CC = build/cons32cc --isa=7 -I kernel/include -I system/include
 
 build/libgfx-objs/%.o: system/libgfx/%.c $(wildcard system/libgfx/*.h) $(KERNEL_HEADERS) \
                       $(wildcard system/include/*.h) $(COMPILER_RUNTIME) build/cons32cc
@@ -634,7 +634,7 @@ build/libgfx-objs/stub_session.o: tests/integration/kernel/libgfx-v2/stub_sessio
                                   $(wildcard system/libgfx/*.h) $(KERNEL_HEADERS) \
                                   $(wildcard system/include/*.h) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -I system/include -I system/libgfx -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -I system/include -I system/libgfx -o $@ $<
 
 build/libgfx-core.o: $(LIBGFX_COMPAT) build/libgfx-objs/stub_session.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBGFX_NAMES) $(LIBGFX_CORE_NAMES)) -o $@ \
@@ -727,7 +727,7 @@ LIBG2_SESSION_SOURCES = tests/integration/kernel/libg2/session.c tests/integrati
 build/libg2-session.o: $(LIBG2_SESSION_SOURCES) tests/integration/kernel/libg2/probe.h \
                       tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
                       build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(LIBG2_SESSION_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_SESSION_SOURCES)
 
 build/libg2-session: build/libg2-session.o build/libg2-core.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libg2-session.o build/libg2-core.o
@@ -735,7 +735,7 @@ build/libg2-session: build/libg2-session.o build/libg2-core.o build/libc.o build
 build/libg2-frames: tests/integration/kernel/libg2/frames.c tests/integration/kernel/libg2/probe.h \
                     tests/integration/kernel/libgfx/checkpoint.h build/libg2-core.o build/libc.o \
                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2-core.o
 
 LIBG2_DISPLAY_SOURCES = tests/integration/kernel/libg2/display.c \
@@ -744,7 +744,7 @@ LIBG2_DISPLAY_SOURCES = tests/integration/kernel/libg2/display.c \
 build/libg2-display.o: $(LIBG2_DISPLAY_SOURCES) tests/integration/kernel/libg2/probe.h \
                       tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
                       build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(LIBG2_DISPLAY_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_DISPLAY_SOURCES)
 
 build/libg2-display: build/libg2-display.o build/libg2-core.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libg2-display.o build/libg2-core.o
@@ -752,7 +752,7 @@ build/libg2-display: build/libg2-display.o build/libg2-core.o build/libc.o build
 build/libg2-assets: tests/integration/kernel/libg2/assets.c tests/integration/kernel/libg2/probe.h \
                     tests/integration/kernel/libgfx/checkpoint.h build/libg2-core.o build/libc.o \
                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2-core.o
 
 LIBG2_RAW_SOURCES = tests/integration/kernel/libg2/raw.c tests/integration/kernel/libg2/raw_named.c
@@ -760,7 +760,7 @@ LIBG2_RAW_SOURCES = tests/integration/kernel/libg2/raw.c tests/integration/kerne
 build/libg2-raw.o: $(LIBG2_RAW_SOURCES) tests/integration/kernel/libg2/probe.h \
                   tests/integration/kernel/libgfx/checkpoint.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
                   build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(LIBG2_RAW_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_RAW_SOURCES)
 
 build/libg2-raw: build/libg2-raw.o build/libg2-core.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libg2-raw.o build/libg2-core.o
@@ -768,19 +768,19 @@ build/libg2-raw: build/libg2-raw.o build/libg2-core.o build/libc.o build/cons32-
 build/libg2-list: tests/integration/kernel/libg2/list.c tests/integration/kernel/libg2/probe.h \
                   tests/integration/kernel/libgfx/checkpoint.h build/libg2-core-debug.o build/libc.o \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2-core-debug.o
 
 build/libg2-text: tests/integration/kernel/libg2/text.c tests/integration/kernel/libg2/probe.h \
                   tests/integration/kernel/libgfx/checkpoint.h build/libg2-core-debug.o build/libc.o \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2-core-debug.o
 
 build/libg2-release: tests/integration/kernel/libg2/release.c tests/integration/kernel/libg2/probe.h \
                      tests/integration/kernel/libgfx/checkpoint.h build/libg2-core.o build/libc.o \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2-core.o
 
 LIBG2_PASSES_SOURCES = tests/integration/kernel/libg2/passes.c \
@@ -789,7 +789,7 @@ LIBG2_PASSES_SOURCES = tests/integration/kernel/libg2/passes.c \
 build/libg2-passes.o: $(LIBG2_PASSES_SOURCES) tests/integration/kernel/libg2/passes.h \
                      tests/integration/kernel/libg2/probe.h tests/integration/kernel/libgfx/checkpoint.h \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(LIBG2_PASSES_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_PASSES_SOURCES)
 
 build/libg2-passes: build/libg2-passes.o build/libg2-core.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libg2-passes.o build/libg2-core.o
@@ -799,17 +799,17 @@ build/libg2-passes-debug: build/libg2-passes.o build/libg2-core-debug.o build/li
 
 build/compact-fill: fpga/test/compact/pp_fill.c build/libg2.o build/libc.o \
                     $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2.o
 
 build/compact-probe: fpga/test/compact/probe.c build/libgfx.o build/libg2.o build/libsnd.o build/libc.o \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o build/libsnd.o
 
 build/libg2-both: tests/integration/kernel/libg2/both.c build/compat/libgfx.o build/compat/libg2.o build/libc.o Makefile \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/compat/libgfx.o build/compat/libg2.o
 
 LIBSCENE_NAMES = scene_open scene_close scene_scroll scene_sprite scene_move scene_move_many scene_submit
@@ -818,7 +818,7 @@ LIBSCENE_OBJECTS = build/libscene/load.o build/libscene/compile.o build/libscene
 build/libscene/%.o: system/libscene/%.c system/libscene/internal.h $(KERNEL_HEADERS) \
                     $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/libscene.o: $(LIBSCENE_OBJECTS) build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBSCENE_NAMES)) -o $@ $(LIBSCENE_OBJECTS)
@@ -826,7 +826,7 @@ build/libscene.o: $(LIBSCENE_OBJECTS) build/cons32-ld
 SCENE_BENCH = tests/benchmarks/libscene
 build/scene-bench.o: $(wildcard $(SCENE_BENCH)/*.c) $(SCENE_BENCH)/bench.h $(KERNEL_HEADERS) \
                      $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(sort $(wildcard $(SCENE_BENCH)/*.c))
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(sort $(wildcard $(SCENE_BENCH)/*.c))
 
 build/scene-bench: build/scene-bench.o build/libscene.o build/compat/libg2.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/compat/libg2.o
@@ -843,12 +843,14 @@ include make/liquid.mk
 include make/afterglow.mk
 include make/gravitas.mk
 include make/overtone.mk
+include make/patchbay.mk
 
 # Copy from the same prepared disk independently. A saved session in one
 # public image must never become the template for another.
 $(DESKTOP_IMAGES): build/desktop-v2.img
-build/shell.img build/liquid.img build/afterglow.img: build/system-v2.img
-$(DESKTOP_IMAGES) build/shell.img build/liquid.img build/afterglow.img:
+SHELL_IMAGES = build/shell.img build/liquid.img build/afterglow.img build/overtone.img build/patchbay.img
+$(SHELL_IMAGES): build/system-v2.img
+$(DESKTOP_IMAGES) $(SHELL_IMAGES):
 	cp $< $@.tmp
 	mv $@.tmp $@
 
@@ -858,6 +860,9 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
                      build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/gravitas build/GRAV.DAT \
+                     build/patchbay build/BAY.DAT \
+                     build/overtone build/OVER.DSP build/PANEL.DAT \
                      build/lutlight build/LUTLIGHT.DAT \
                      build/liquid-bin build/LIQUID.DAT build/glow-bin build/GLOW.DAT build/GLOW.PCM \
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
@@ -889,6 +894,13 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	build/cons32-disk $@.tmp put $(DUEL)/DUEL2 /DEMO/DUEL
+	build/cons32-disk $@.tmp put build/gravitas /DEMO/GRAVITAS
+	build/cons32-disk $@.tmp put build/GRAV.DAT /DEMO/GRAV.DAT
+	build/cons32-disk $@.tmp put build/patchbay /DEMO/PATCHBAY
+	build/cons32-disk $@.tmp put build/BAY.DAT /DEMO/BAY.DAT
+	build/cons32-disk $@.tmp put build/overtone /DEMO/OVERTONE
+	build/cons32-disk $@.tmp put build/OVER.DSP /DEMO/OVER.DSP
+	build/cons32-disk $@.tmp put build/PANEL.DAT /DEMO/PANEL.DAT
 	build/cons32-disk $@.tmp put build/lutlight /DEMO/LUTLIGHT
 	build/cons32-disk $@.tmp put build/LUTLIGHT.DAT /DEMO/LUTLIGHT.DAT
 	build/cons32-disk $@.tmp put build/liquid-bin /DEMO/LIQUID
@@ -923,7 +935,7 @@ LIBG2_EPOCH_SOURCES = tests/integration/kernel/libg2/epoch.c tests/integration/k
 build/libg2-epoch.o: $(LIBG2_EPOCH_SOURCES) tests/integration/kernel/libg2/probe.h \
                      tests/integration/kernel/libg2/epoch.h tests/integration/kernel/libgfx/checkpoint.h \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(LIBG2_EPOCH_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBG2_EPOCH_SOURCES)
 
 build/libg2-epoch: build/libg2-epoch.o build/libg2-core.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libg2-epoch.o build/libg2-core.o
@@ -935,7 +947,7 @@ COPBLIT1_SOURCES = tests/integration/kernel/libg2/demo.c system/graphics/logo.c 
 
 build/copblit1.o: $(COPBLIT1_SOURCES) $(wildcard system/graphics/*.h) $(KERNEL_HEADERS) \
                   build/cons32cc $(COMPILER_RUNTIME)
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(COPBLIT1_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(COPBLIT1_SOURCES)
 
 build/copblit1: build/copblit1.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
@@ -969,7 +981,7 @@ LIBGFX_PROBE_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx/*.c))
 
 build/libgfx-probe.o: $(LIBGFX_PROBE_SOURCES) tests/integration/kernel/libgfx/probe.h \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(LIBGFX_PROBE_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(LIBGFX_PROBE_SOURCES)
 
 build/libgfx-probe: build/libgfx-probe.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-probe.o build/compat/libgfx.o
@@ -979,20 +991,20 @@ GLYPHS_TEST_SOURCES = tests/integration/graphics/glyphs.c tests/integration/grap
 
 build/gfx-glyphs.o: $(GLYPHS_TEST_SOURCES) tests/integration/graphics/glyphs.h \
                    $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(GLYPHS_TEST_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(GLYPHS_TEST_SOURCES)
 
 build/gfx-glyphs: build/gfx-glyphs.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/gfx-glyphs.o build/compat/libgfx.o
 
 build/gfx-prepared.o: examples/graphics/guest/prepared.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/gfx-prepared: build/gfx-prepared.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/gfx-prepared.o build/compat/libgfx.o
 
 build/gfx-prepared-lease.o: tests/integration/graphics/prepared_lease.c kernel/seq_abi.h \
                             $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/gfx-prepared-lease: build/gfx-prepared-lease.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/gfx-prepared-lease.o build/compat/libgfx.o
@@ -1001,7 +1013,7 @@ PANE_TEST_SOURCES = tests/integration/graphics/pane.c tests/integration/graphics
 
 build/gfx-pane.o: $(PANE_TEST_SOURCES) tests/integration/graphics/pane.h $(KERNEL_HEADERS) \
                  $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(PANE_TEST_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(PANE_TEST_SOURCES)
 
 build/gfx-pane: build/gfx-pane.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/gfx-pane.o build/compat/libgfx.o
@@ -1030,7 +1042,7 @@ LIBGFX_V2_HEADERS = $(wildcard tests/integration/kernel/libgfx-v2/*.h) \
 LIBGFX_V2_SESSION_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/session*.c))
 
 build/libgfx-v2-session.o: $(LIBGFX_V2_SESSION_SOURCES) $(LIBGFX_V2_HEADERS) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/include -I system/libgfx \
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/include -I system/libgfx \
 	    -o $@ $(LIBGFX_V2_SESSION_SOURCES)
 
 build/libgfx-v2-session: build/libgfx-v2-session.o build/libgfx-core.o build/libc.o build/cons32-ld
@@ -1039,7 +1051,7 @@ build/libgfx-v2-session: build/libgfx-v2-session.o build/libgfx-core.o build/lib
 LIBGFX_V2_CORE_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/core*.c))
 
 build/libgfx-v2-core.o: $(LIBGFX_V2_CORE_SOURCES) $(LIBGFX_V2_HEADERS) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/include -I system/libgfx \
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/include -I system/libgfx \
 	    -o $@ $(LIBGFX_V2_CORE_SOURCES)
 
 build/libgfx-v2-core: build/libgfx-v2-core.o build/libgfx-core.o build/libc.o build/cons32-ld
@@ -1047,7 +1059,7 @@ build/libgfx-v2-core: build/libgfx-v2-core.o build/libgfx-core.o build/libc.o bu
 
 build/libgfx-v2-upload.o: tests/integration/kernel/libgfx-v2/upload.c $(LIBGFX_V2_HEADERS) \
                          build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -I system/include -I system/libgfx -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -I system/include -I system/libgfx -o $@ $<
 
 build/libgfx-v2-upload: build/libgfx-v2-upload.o build/libgfx-core.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-v2-upload.o build/libgfx-core.o
@@ -1057,7 +1069,7 @@ build/libgfx-v2-upload: build/libgfx-v2-upload.o build/libgfx-core.o build/libc.
 LIBGFX_V2_SCENE_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/scene*.c))
 
 build/libgfx-v2-scene.o: $(LIBGFX_V2_SCENE_SOURCES) $(LIBGFX_V2_HEADERS) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/include \
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/include \
 	    -o $@ $(LIBGFX_V2_SCENE_SOURCES)
 
 build/libgfx-v2-scene: build/libgfx-v2-scene.o build/compat/libgfx.o build/libc.o build/cons32-ld
@@ -1067,7 +1079,7 @@ build/libgfx-v2-scene: build/libgfx-v2-scene.o build/compat/libgfx.o build/libc.
 LIBGFX_V2_RESIDENCY_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/residency*.c))
 
 build/libgfx-v2-residency.o: $(LIBGFX_V2_RESIDENCY_SOURCES) $(LIBGFX_V2_HEADERS) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/include \
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/include \
 	    -o $@ $(LIBGFX_V2_RESIDENCY_SOURCES)
 
 build/libgfx-v2-residency: build/libgfx-v2-residency.o build/compat/libgfx.o build/libc.o build/cons32-ld
@@ -1076,7 +1088,7 @@ build/libgfx-v2-residency: build/libgfx-v2-residency.o build/compat/libgfx.o bui
 build/libgfx-v2-tile-write: tests/integration/kernel/libgfx-v2/tile_write.c $(KERNEL_HEADERS) \
                             $(wildcard system/include/*.h) $(COMPILER_RUNTIME) build/cons32cc \
                             build/libc.o build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -I system/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -I system/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
 test-libgfx-v2: build/cons32-mcp build/cons32-monitor build/kernel.c32n build/cons32-disk \
@@ -1113,7 +1125,7 @@ build/gfxid/lease.o build/gfxid/lessee.o: tests/integration/kernel/libgfx-identi
 $(GFXID_SESSIONS:%=build/gfxid/%.o): build/gfxid/%.o: \
         tests/integration/kernel/libgfx-identity/%.c $(GFXID_HEADERS) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 GFXID_VARIANTS = skew fail blank early uniform range
 
@@ -1125,7 +1137,7 @@ $(GFXID_VARIANTS:%=build/gfxid/%.c): Makefile
 $(GFXID_VARIANTS:%=build/gfxid/%.o): build/gfxid/%.o: build/gfxid/%.c \
                                        tests/integration/kernel/libgfx-identity/shared.c \
                                        $(GFXID_HEADERS) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -I tests/integration/kernel/libgfx-identity -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -I tests/integration/kernel/libgfx-identity -o $@ $<
 
 GFXID_PROGRAMS = $(GFXID_SESSIONS:%=build/gfxid/%) $(GFXID_VARIANTS:%=build/gfxid/%)
 
@@ -1143,7 +1155,7 @@ G2ID_PROGRAMS = build/gfxid/display_g1 build/gfxid/display_g2 build/gfxid/drawin
 
 $(G2ID_PROGRAMS:%=%.o): build/gfxid/%.o: $(G2ID_DIR)/%.c $(G2ID_HEADERS) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/gfxid/display_g1 build/gfxid/drawing_g1 build/gfxid/text_g1: build/gfxid/%: build/gfxid/%.o \
                                                 build/compat/libgfx.o build/libc.o build/cons32-ld
@@ -1163,7 +1175,7 @@ test-libgfx-identity: build/cons32-gfxdiff build/cons32-mcp build/kernel.c32n bu
 
 build/libgfx-view.o: tests/integration/kernel/libgfx-view.HC $(KERNEL_HEADERS) \
                     $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/libgfx-view: build/libgfx-view.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-view.o build/compat/libgfx.o
@@ -1371,11 +1383,11 @@ kernel_objects = $(patsubst %,build/kernel-objs/%.o,$(basename $(1) $(KERNEL_RUN
 
 build/kernel-objs/%.o: %.c $(KERNEL_OBJECT_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	$(KERNEL_OBJECT_CC) --isa=6 -o $@ $<
+	$(KERNEL_OBJECT_CC) --isa=7 -o $@ $<
 
 build/kernel-objs/%.o: %.HC $(KERNEL_OBJECT_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	$(KERNEL_OBJECT_CC) --isa=6 -o $@ $<
+	$(KERNEL_OBJECT_CC) --isa=7 -o $@ $<
 
 # $(call kernel_image,NAME,SOURCES) defines one packed build/NAME.c32n.
 define kernel_image
@@ -1408,7 +1420,7 @@ $(patsubst %.c,build/kernel-objs/%.o,$(wildcard tests/kernel/timing/*.c)): tests
 build/kernel-objs/tests/kernel/timing_upper/timer.o: kernel/timing/timer.c
 build/kernel-objs/timing-frames/%.o: %.c kernel/timing/timer.c $(KERNEL_OBJECT_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	$(KERNEL_OBJECT_CC) --isa=6 --frames -o $@ $<
+	$(KERNEL_OBJECT_CC) --isa=7 --frames -o $@ $<
 $(eval $(call kernel_image,kernel-input-flow-test,$(KERNEL_CORE_SOURCES) tests/kernel/input_flow/main.c))
 $(eval $(call kernel_image,kernel-console-bench,$(KERNEL_CORE_SOURCES) tests/kernel/console_bench.c \
                             tests/kernel/console_bench_hold.c tests/kernel/console_bench_switch.c \
@@ -1501,7 +1513,7 @@ CART_LIBS = build/libscene2.o build/libdraw.o build/libtext.o build/libgfxcore.o
 CART_LISP = $(LISP_CORE) $(wildcard system/lisp/program*.c)
 build/lispcart.o: system/create/lisp.c system/create/lisp_device_config.h system/create/runtime.h \
                   system/create/cart.h $(CART_LISP) $(LISP_HEADERS) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/create -I system/lisp -o $@ $< $(CART_LISP)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/create -I system/lisp -o $@ $< $(CART_LISP)
 
 build/lispcart: build/lispcart.o build/cart-runtime.o $(CART_LIBS) build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/lispcart.o build/cart-runtime.o $(CART_LIBS)
@@ -1551,7 +1563,7 @@ BASIC_LIBS = build/libscene2.o build/libdraw.o build/libgfxcore.o build/compat/l
 build/system-objs/BASIC.o: $(BASIC_SOURCES) $(wildcard system/basic/*.h) $(KERNEL_HEADERS) \
                            build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(BASIC_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(BASIC_SOURCES)
 
 build/programs/BASIC: build/system-objs/BASIC.o $(BASIC_LIBS) build/libc.o build/cons32-ld
 	mkdir -p $(@D)
@@ -1574,18 +1586,18 @@ build/tst-objs/lispseed.o build/tst-objs/lispproc.o build/tst-objs/lispgc.o buil
         tests/kernel/programs/%.c $(LISP_CORE) $(LISP_HEADERS) \
                           $(KERNEL_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/lisp -o $@ $< $(LISP_CORE)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/lisp -o $@ $< $(LISP_CORE)
 
 build/tst-objs/lispband.o: tests/kernel/programs/lispband.c tests/kernel/lispband_module.c \
                           tests/kernel/lispband_module.h $(LISP_CORE) $(LISP_HEADERS) \
                           $(KERNEL_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/lisp -o $@ $< tests/kernel/lispband_module.c $(LISP_CORE)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/lisp -o $@ $< tests/kernel/lispband_module.c $(LISP_CORE)
 
 build/tst-objs/trapguard.o: tests/kernel/programs/trapguard.HC $(KERNEL_HEADERS) build/cons32cc \
                            $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 # The objects are kept, as the system programs' are, for --symbols.
 .SECONDARY: $(TST_OBJECTS)
@@ -1677,7 +1689,7 @@ build/EMACS.C32M: build/EMACS.LSP build/cons32-lispcache $(LISP_COMPILER)
 build/system-objs/EMACS.o: system/emacs/launch.c $(LISP_CORE) $(LISP_HEADERS) \
                           $(KERNEL_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/lisp -o $@ $< $(LISP_CORE)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/lisp -o $@ $< $(LISP_CORE)
 
 LISP_DESKTOP = $(wildcard system/lisp/desktop/*.c)
 build/system-objs/LISP.o: $(LISP_DESKTOP) $(wildcard system/lisp/desktop/*.h) system/gui/desktop_protocol.h
@@ -1729,12 +1741,12 @@ build/programs/COPBLIT2: build/system-objs/COPBLIT2.o build/compat/libg2.o build
 build/system-objs/GFXDESK.o: $(GRAPHICS_GUEST_SOURCES) examples/graphics/demo.h $(KERNEL_HEADERS) \
                              $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(GRAPHICS_GUEST_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(GRAPHICS_GUEST_SOURCES)
 
 build/system-objs/GFXPANEL.o: examples/graphics/guest/panel.HC $(KERNEL_HEADERS) \
                               $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 $(GRAPHICS_GUEST_PROGRAMS): build/programs/%: build/system-objs/%.o build/compat/libgfx.o \
                                              build/libc.o build/cons32-ld
@@ -1847,7 +1859,7 @@ build/railball/skater-tiles.h: build/railball/skater-art
 build/system-objs/RAILBALL.o: $(RAILBALL_SOURCES) $(wildcard $(RAILBALL_DIR)/*.h) \
                              build/railball/skater-tiles.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I build/railball -o $@ $(RAILBALL_SOURCES)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I build/railball -o $@ $(RAILBALL_SOURCES)
 
 RAILBALL_LIBS = build/compat/libgfx.o build/libsnd.o build/libdraw.o build/libtext.o build/libpp.o \
                 build/libgfxcore.o build/libg2-driver.o
@@ -1983,7 +1995,7 @@ demo-lisp-av: build/cons32-desktop build/kernel.c32n build/kernel.o build/shell.
 
 build/device-profile.o: tests/integration/kernel/device-profile.c $(KERNEL_HEADERS) \
                         $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/device-profile: build/device-profile.o build/libc.o build/compat/libgfx.o \
                       build/libsnd.o build/cons32-ld
@@ -2008,7 +2020,7 @@ test-lisp-packed-module: build/lisp-packed-module.c32n build/cons32-monitor
 
 build/lisp-media-sample-fault.o: tests/integration/lisp/media-sample-fault.c \
                                  $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/lisp-media-sample-fault: build/lisp-media-sample-fault.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $<
@@ -2028,7 +2040,7 @@ test-lisp-av: test-device-profile build/cons32-mcp-v1 build/kernel.c32n build/sh
 build/lisp-av-band.o: tests/kernel/lisp_av_band.c tests/kernel/lispband_module.c \
                         tests/kernel/lispband_module.h $(LISP_CORE) $(LISP_HEADERS) \
                         $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/lisp -o $@ \
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I system/lisp -o $@ \
 	    tests/kernel/lisp_av_band.c tests/kernel/lispband_module.c $(LISP_CORE)
 
 build/lisp-av-band: build/lisp-av-band.o build/libc.o build/cons32-ld
@@ -2061,7 +2073,7 @@ build/selfhost.img: build/shell.img build/selfhost/MAKEFILE build/cons32-disk $(
 
 build/ipc-bench: tests/benchmarks/ipc/main.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
                  build/cons32cc build/cons32-ld build/libc.o
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
 .PHONY: bench-ipc
@@ -2091,7 +2103,7 @@ KERNEL_DEPS = build/cons32-mcp build/cons32-monitor build/cons32cc build/kernel.
 
 build/kernel-profile-task.o: tests/integration/kernel/profile-task.HC $(KERNEL_HEADERS) \
                              $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -c -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -c -o $@ $<
 
 build/kernel-profile-task: build/kernel-profile-task.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ build/kernel-profile-task.o

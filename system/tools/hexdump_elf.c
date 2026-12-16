@@ -211,7 +211,7 @@ static void inspect(const ElfObject *object, int32_t operation)
     page.page_rows = height - 3;
     page.rows_left = page.page_rows;
     page_row(&page);
-    Print("ELF32 little-endian CONS-32 relocatable object (ISA 6)\n");
+    Print("ELF32 little-endian CONS-32 relocatable object (ISA 7)\n");
     if ((operation == 1 || operation == 4) && !show_sections(&page, object)) {
         return;
     }

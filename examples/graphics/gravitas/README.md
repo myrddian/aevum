@@ -8,10 +8,13 @@ kinetic energy sets the upper voice.
 
 ## Running it
 
-Run `make demo-gravitas` for the desktop simulator or `make test-gravitas`
-for the native guest tests. The demo requires the PP64 compute/readback
-core. The shell disk is `build/gravitas.img`. From the CONS-32 prompt run
-`run /demo/gravitas` or `run /demo/gravitas bench`.
+Type `run gravitas` in the standard V2 shell or the desktop's floating shell.
+Use `run gravitas bench` for the benchmark and `help demos` for the demo list.
+GRAVITAS requires PP64 compute and readback, available on the default V2 simulator.
+
+Run `make demo-gravitas` to boot directly into the simulator demo or
+`make test-gravitas` for the native guest tests. The separate `build/gravitas.img`
+also includes `/BIN/PPCHECK`.
 
 For the MiSTer bundle copy the contents of `sd` to the SD card root,
 keeping your existing CONS32_PP64.rbf if its hash matches. Select

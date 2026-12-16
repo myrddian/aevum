@@ -47,7 +47,8 @@ uint32_t unit_read_m(const Cpu *cpu, const Microinstruction *ins)
     case M_IE: return cpu->exec.ie;
     case M_FAULT_ADDRESS: return cpu->exec.fault_address;
     case M_FAULT_PC: return cpu->exec.fault_pc;
-    case M_CTX: return context_read(&cpu->exec, ins->a);
+    case M_CTX:
+        return ins->a == CTX_LIVE_OPERANDS ? cpu->stack.count : context_read(&cpu->exec, ins->a);
     default: return ins->m < CONS32_M_WORDS ? cpu->exec.m[ins->m] : fetch_read_m(cpu, ins);
     }
 }

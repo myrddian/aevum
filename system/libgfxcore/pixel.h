@@ -22,6 +22,7 @@ typedef struct {
     uint32_t pairs, charge, expanded;
     uint32_t samples[8], uniforms, tables, refs;
     bool dst, numerical;
+    uint8_t sample_end;
 } GcProgram;
 
 typedef struct {

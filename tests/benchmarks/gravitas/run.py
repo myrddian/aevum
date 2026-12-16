@@ -77,7 +77,7 @@ def interactive(machine):
 
 def benchmark(machine, mode):
     print("GRAVITAS", mode)
-    machine.line("run /demo/gravitas " + mode)
+    machine.line("run gravitas " + mode)
     machine.await_prompt("/>")
     rows = machine.console()
     if mode == "wide" and "GRAVITAS native TEX enabled" not in rows:
@@ -99,9 +99,13 @@ if __name__ == "__main__":
         with guest("gravitas.img") as m:
             m.await_prompt("/>")
             benchmark(m, mode)
-    with guest("gravitas.img") as m:
+    with guest("shell.img") as m:
         m.await_prompt("/>")
-        m.line("run /demo/gravitas")
+        m.line("help demos")
+        m.await_prompt("/>")
+        if not any(row.startswith("run gravitas ") for row in m.console()):
+            raise RuntimeError("GRAVITAS missing from help demos")
+        m.line("run gravitas")
         interactive(m)
     with guest("gravitas-demo.img") as m:
         m.await_state("autoboot", lambda _: published(m) >= 3, 10)

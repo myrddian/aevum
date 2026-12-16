@@ -34,6 +34,7 @@ void cons32_cpu_init(void *state)
     for (uint32_t address = 0; address < CONS32_DISPATCH_WORDS; address++) {
         cpu->dispatch[address] = CONS32_DISPATCH_UNSET;
     }
+    cpu->stack.private_operands = false;
     cpu->bus_contract_9 = false;
     cons32_cpu_reset(cpu);
 }
@@ -57,7 +58,7 @@ void cons32_cpu_reset(void *state)
 {
     Cpu *cpu = state;
     cpu->exec = (ExecutionState){.phase = CONS32_FETCH, .fault_control = 1};
-    cpu->stack = (StackState){0};
+    cpu->stack = (StackState){.private_operands = cpu->stack.private_operands};
     cpu->fetch = (FetchState){0};
     cpu->bus = (BusState){0};
     cpu->idle = (BusIdleCounters){0};
@@ -70,16 +71,12 @@ void cons32_cpu_reset(void *state)
     cpu->refresh_denied = false;
 }
 
-uint32_t cons32_cpu_load_program_profile(void *state, const uint64_t *control,
-                                        const uint16_t *dispatch, uint32_t profile)
+static uint32_t load_control_store(Cpu *cpu, const uint64_t *control,
+                                   const uint16_t *dispatch, bool private_operands)
 {
-    Cpu *cpu = state;
     Microinstruction decoded;
-    if (profile != CONS32_BUS_PROFILE_V5_1) {
-        return 0;
-    }
     for (uint32_t address = 0; address < CONS32_CONTROL_WORDS; address++) {
-        if (!cons32_decode(control[address], &decoded)) {
+        if (!decode_control(control[address], &decoded, private_operands)) {
             return 0;
         }
     }
@@ -90,13 +87,25 @@ uint32_t cons32_cpu_load_program_profile(void *state, const uint64_t *control,
     }
     for (uint32_t address = 0; address < CONS32_CONTROL_WORDS; address++) {
         cpu->control[address] = control[address];
-        (void)cons32_decode(control[address], &cpu->decoded_control[address]);
+        (void)decode_control(control[address], &cpu->decoded_control[address], private_operands);
     }
     for (uint32_t address = 0; address < CONS32_DISPATCH_WORDS; address++) {
         cpu->dispatch[address] = dispatch[address];
     }
+    cpu->stack.private_operands = private_operands;
     cons32_cpu_reset(cpu);
     return 1;
+}
+
+uint32_t cons32_cpu_load_private_program(void *state, const uint64_t *control, const uint16_t *dispatch)
+{
+    return load_control_store(state, control, dispatch, true);
+}
+
+uint32_t cons32_cpu_load_program_profile(void *state, const uint64_t *control,
+                                        const uint16_t *dispatch, uint32_t profile)
+{
+    return profile == CONS32_BUS_PROFILE_V5_1 && load_control_store(state, control, dispatch, false);
 }
 
 uint32_t cons32_cpu_load_program(void *state, const uint64_t *control, const uint16_t *dispatch)
@@ -117,7 +126,7 @@ uint32_t cons32_cpu_write_control(void *state, uint32_t address, uint64_t word)
     Cpu *cpu = state;
     Microinstruction decoded;
     if (address >= CONS32_CONTROL_WORDS || !can_write_store(cpu) ||
-        !cons32_decode(word, &decoded)) {
+        !decode_control(word, &decoded, cpu->stack.private_operands)) {
         return 0;
     }
     cpu->control[address] = word;
@@ -190,8 +199,10 @@ uint64_t cons32_cpu_observe(const void *state, uint32_t signal)
     case CONS32_PREFETCHED: return cpu->fetch.queued;
     case CONS32_NATIVE_MODE: return cpu->fetch.native_mode;
     case CONS32_NATIVE_COUNT: return cpu->fetch.native_count;
-    case CONS32_DS_LIMIT: return cpu->stack.ds_limit;
-    case CONS32_DS_BASE: return cpu->stack.ds_base;
+    /* C32U v4 tracks RAM frame bounds in A14 and A15. The old stack
+     * limit latches stay zero in private operand mode. */
+    case CONS32_DS_LIMIT: return cpu->stack.private_operands ? exec->a[14] : cpu->stack.ds_limit;
+    case CONS32_DS_BASE: return cpu->stack.private_operands ? exec->a[15] : cpu->stack.ds_base;
     case CONS32_RS_LIMIT: return cpu->stack.rs_limit;
     case CONS32_RS_BASE: return cpu->stack.rs_base;
     case CONS32_IR_ADDRESS: return cpu->fetch.ir_address;

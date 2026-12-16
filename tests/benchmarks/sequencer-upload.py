@@ -21,7 +21,7 @@ def prepare(directory):
     guest = directory / "SEQUP"
     obj = directory / "upload.o"
     image = directory / "upload.img"
-    subprocess.run([BUILD / "cons32cc", "--isa=6", "-I", "kernel/include", "-o", obj, SOURCE],
+    subprocess.run([BUILD / "cons32cc", "--isa=7", "-I", "kernel/include", "-o", obj, SOURCE],
                    check=True)
     subprocess.run([BUILD / "cons32-ld", "--libc", BUILD / "libc.o", "-o", guest, obj],
                    check=True)

@@ -17,7 +17,7 @@ round_trip() {
     source=$1
     shift
     "$cc" --compile-all "$@" "$source" -o "$scratch/flat.c32n"
-    "$cc" --compile-all --isa=6 "$@" -S "$source" -o "$scratch/source.s32"
+    "$cc" --compile-all --isa=7 "$@" -S "$source" -o "$scratch/source.s32"
     "$native" asm "$scratch/source.s32" > "$scratch/assembled.c32n"
     cmp "$scratch/flat.c32n" "$scratch/assembled.c32n"
 }
@@ -27,8 +27,10 @@ grep -q '^    LIT.long 1$' "$scratch/source.s32"
 grep -q '^    LIT.short 127$' "$scratch/source.s32"
 grep -q '^    RDCTX.short 18$' "$scratch/source.s32"
 grep -q '^    NOP$' "$scratch/source.s32"
+grep -q '^    SAVE$' "$scratch/source.s32"
+grep -q '^    RESTORE$' "$scratch/source.s32"
 "$cc" tests/compiler/packed/forms.HC -o "$scratch/forms.o"
-[ "$(od -An -tx1 -j36 -N4 "$scratch/forms.o" | tr -d '[:space:]')" = 06000000 ]
+[ "$(od -An -tx1 -j36 -N4 "$scratch/forms.o" | tr -d '[:space:]')" = 07000000 ]
 
 cat > "$scratch/short_absolute.HC" <<'SOURCE'
 I32 main() { asm { JMP.short 0 }; return 42; }
@@ -70,7 +72,7 @@ if "$cc" --compile-all --isa=5.1 tests/benchmarks/mix.c -o "$scratch/unexpected"
     echo "The compiler unexpectedly accepted a v5.1 target" >&2
     exit 1
 fi
-grep -q -- '--isa must be 6' "$scratch/error"
+grep -q -- '--isa must be 7' "$scratch/error"
 echo "Packed C and HolyC32 output, assembly round-trips and loop cache checks passed."
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

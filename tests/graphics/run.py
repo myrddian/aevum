@@ -30,7 +30,9 @@ def check(image, width, height):
     with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
         m.await_prompt("/>")
         m.line(f"run gc {width}")
-        m.await_line("graphics published", 6)
+        # The v7 test image also loads the numerical workloads. Wait through
+        # all three mixed submissions before reading the published pixels.
+        m.await_line("graphics published", 10)
         for line in m.console():
             if line.startswith("mixed "):
                 print(width, line, flush=True)
@@ -93,7 +95,7 @@ def run(directory):
     with Machine("build/cons32-mcp", "build/kernel.c32n", str(image), "--graphics", "emulator_2") as m:
         m.await_prompt("/>")
         m.line("run gc refusal")
-        m.await_line("exit 0", 3)
+        m.await_line("exit 0", 6)
         if m.tool("video_inspect")["v2"]["commit_refusals"] != 1:
             raise RuntimeError("expected a single refused patch commit")
 

@@ -94,6 +94,8 @@ static U0 ScreenReopen(class GuiState *g)
 #ifdef GUI_V2
     DeskCancel();
 #endif
+    // A full-screen program such as GRAVITAS can opt the system console out on exit.
+    ConPointer(1, 1);
     ResetCapture(g);
     g->reopen = false;
     g->reopen_failed = false;

@@ -21,7 +21,7 @@ module buffered #(parameter bit CACHE = 1);
 	bit cpu_clk;
 	initial begin
 		#3.90625 cpu_clk = 1;
-		forever #31.25 cpu_clk = !cpu_clk;
+		forever #15.625 cpu_clk = !cpu_clk;
 	end
 	cons32_sdram #(.RAM_BITS(15), .SOUND_BITS(18), .ROM_BITS(17), .BUS_AGE(1), .CACHE(CACHE)) ram (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n), .SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n),
@@ -57,9 +57,9 @@ module buffered #(parameter bit CACHE = 1);
 			assert({ram.phase[2],ram.step,ram.drive,ram.accepted,ram.reply} === previous_launch);
 		previous_launch = {ram.phase[2],ram.step,ram.drive,ram.accepted,ram.reply};
 	end
-	always @(negedge cpu_clk) if (!power_reset) assert(ram.phase == 4);
+	always @(negedge cpu_clk) if (!power_reset) assert(ram.phase[1:0] == 2);
 
-	int stores, reads, writes, pauses[2][10], refresh_busy;
+	int stores, reads, writes, pauses[2][25], refresh_busy;
 	bit last_chip;
 	realtime previous_pin_edge;
 	logic [18:0] launched;
@@ -94,7 +94,7 @@ module buffered #(parameter bit CACHE = 1);
 		int stalls;
 		stalls = 0;
 		#1;
-		while (!ready && stalls < 9) begin
+		while (!ready && stalls < 24) begin
 			sample(0);
 			stalls++;
 			#1;
@@ -131,7 +131,7 @@ module buffered #(parameter bit CACHE = 1);
 		end
 		$fclose(fd);
 		assert(reads > 18000 && writes > 4000 && stores == writes && refresh_busy > 0);
-		for (int i=0; i<10; i++)
+		for (int i=0; i<25; i++)
 			if (pauses[0][i] || pauses[1][i])
 				$display("waits=%d reads=%d writes=%d", i+1, pauses[0][i], pauses[1][i]);
 		$display("PASS %d reads %d writes %d refresh overlaps",reads,writes,refresh_busy);

@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact PP64 data paths
 
-Read beside [ADR 0065](../../adr/0065-pp64-evolution.md) and the
+Read beside [ADR 0067](../../adr/0067-pp64-evolution.md) and the
 [measurements](pp-evolution.md). Unmarked blocks are inherited from the compact
 machine. **New** means implemented on this branch. **Trial** is a selectable
 experiment. **Deferred** blocks have no production connections.
@@ -15,7 +15,7 @@ experiment. **Deferred** blocks have no production connections.
 
 ```mermaid
 flowchart LR
-    CPU[CONS-32 16 MHz] --> Bus[32-bit address bus]
+    CPU[CONS-32 32 MHz] --> Bus[32 MHz CSC, 32-bit addresses]
     DMA[Two list engines] --> Bus
     Bus --> RAM[SDRAM controller 128 MHz]
     Bus --> IO[Audio, IRQ, disk and input]

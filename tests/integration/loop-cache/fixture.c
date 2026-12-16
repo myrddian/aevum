@@ -39,10 +39,11 @@ static uint32_t carry(uint32_t i, uint32_t stop)
 
 static void worker(void)
 {
-    uint32_t saved_dsp = irq_context[0];
+    const uint32_t *frame = (const uint32_t *)irq_context[0];
 
     if (__builtin_rdctx(3) == (uint32_t)&worker_data[STACK_WORDS] &&
-        saved_dsp + 4u == original_dsp && *(const uint32_t *)saved_dsp == STEP) {
+        /* Empty context-switch SAVE, then IRQ count and cached value. */
+        irq_context[0] + 12u == original_dsp && frame[0] == 0u && frame[1] == 1u && frame[2] == STEP) {
         worker_status = WORKER_OK;
     }
     __builtin_switch_context_v5_1(0, irq_context);
@@ -77,7 +78,11 @@ uint32_t _start(void)
 
     if (mode >= LIMIT_RUN) {
         __builtin_wrctx(2, __builtin_rdctx(0) - (mode - LIMIT_RUN) * 4u);
-        return carry(0u, NO_STOP);
+        if (mode == LIMIT_RUN) {
+            return carry(0u, NO_STOP);
+        }
+        /* Keep mode live across the call, forcing a two-word SAVE. */
+        return mode - carry(0u, NO_STOP);
     }
     if (mode == IRQ_RUN) {
         make_worker();

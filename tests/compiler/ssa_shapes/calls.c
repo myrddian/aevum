@@ -4,19 +4,17 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Values live across calls (ssa_alloc_calls.c) and the frame's fixed cost (ssa_cost.c), checked by
-// run_ssa.sh. deep_callee's own words fill the 64-entry buffer, so every call pushes the caller's
-// words out: across_deep, which keeps a frame for v's address anyway, sends x to the frame.
-// once_deep holds x across one such call outside any loop: its spill costs less than ENTER, LEAVE
-// and the frame word together, so the function stays frameless. address_deep holds the address of
-// its array across such calls: it is made again at each use (LEAL), not kept in a frame word.
-// self_loop calls itself in a loop, whose depth has no bound, so x, live across the call, goes
-// to the frame however few words the call would add.
-// ssa-asm: across_deep STL
-// ssa-asm-not: once_deep ENTER
-// ssa-asm-not: address_deep STL
-// ssa-asm-not: address_deep LDL
-// ssa-asm: self_loop STL
+// The callee receives only its arguments. Frame locals survive calls without an operand save.
+// A pending addition saves its accumulator explicitly, including on recursive calls.
+// ssa-seq: across_deep LDL -16 | SAVE | LDL -4 | CALL deep_callee | RESTORE | ADD
+// ssa-seq: once_deep LOAD | STL -12 | LDL -4 | CALL deep_callee | DUP | STL -16
+// ssa-asm-not: once_deep SAVE
+// ssa-asm-not: once_deep RESTORE
+// ssa-seq: address_deep LEAL -12 | STL -16
+// ssa-seq: address_deep LDL -20 | SAVE | LDL -4 | CALL deep_callee | RESTORE | ADD
+// ssa-seq: self_loop LDL -12 | SAVE | LDL -4 | LIT 2 | SUB | CALL self_loop | RESTORE | ADD
+// ssa-asm-count: self_loop 1 SAVE
+// ssa-asm-count: self_loop 1 RESTORE
 
 int g;
 int h;

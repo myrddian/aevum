@@ -7,9 +7,8 @@
 // expect: 0x600D
 // __builtin_switch_context between two contexts whose data stacks are adjacent, as the kernel's
 // stack slots are (spec/lang/c-builtins-v1.md#context-switch): one's DS_BASE is the other's
-// DS_LIMIT. task_one switches with an empty data stack, so its DSP equals its DS_BASE, which is
-// task_two's DS_LIMIT. The sequence keeps a floor entry below that DSP while the new DS_LIMIT is
-// in force, so it never pushes at it, which would trap with reason 2.
+// DS_LIMIT. task_one saves an empty register file to a single count word. main suspends with
+// a live expression operand. Switching the RAM stack pointers cannot discard a live operand.
 // main starts task_one, task_one starts task_two, task_two switches back, and task_one returns
 // to main with save = 0.
 #include <stdint.h>
@@ -22,6 +21,7 @@ static uint32_t ctx_two[8];
 static uint32_t data[2][WORDS]; /* data[0] ends where data[1] starts */
 static uint32_t returns[2][WORDS];
 static volatile int steps;
+static volatile int initial = 17;
 
 static void task_two(void)
 {
@@ -52,17 +52,22 @@ static void make_context(uint32_t *ctx, int slot, void (*entry)(void))
 
 int main(void)
 {
+    int resumed;
+
     make_context(ctx_one, 0, task_one);
     make_context(ctx_two, 1, task_two);
     if (ctx_one[4] != ctx_two[3]) {
         return 0xBAD1;
     }
-    __builtin_switch_context(ctx_main, ctx_one);
+    resumed = initial + (__builtin_switch_context(ctx_main, ctx_one), 25);
     if (steps != 123) {
         return 0xBAD2;
     }
-    if (ctx_one[0] != ctx_one[4]) {
-        return 0xBAD3; /* task_one switched with an empty data stack */
+    if (ctx_one[0] + 4u != ctx_one[4] || data[0][WORDS - 1] != 0) {
+        return 0xBAD3;
+    }
+    if (resumed != 42 || ctx_main[0] + 8u != ctx_main[4]) {
+        return 0xBAD4;
     }
     return 0x600D;
 }

@@ -23,9 +23,9 @@ One synchronous unit owns the program, factory state, arithmetic and outgoing fr
 Its caller is the compact audio endpoint after full F005Bxxx selection. Internal RAMs,
 multipliers, scheduler and pipeline stages share that owner. They expose no ports to peers.
 Clock the unit at 64 MHz. The parent qualifies each accepted audio transaction once on
-the 64 MHz edge E aligned with its 16 MHz bus edge. Drive offset and data by E−1.
+the 64 MHz edge E aligned with its 32 MHz bus edge. Drive offset and data by E−1.
 Capture both and the structural SHAPE check on E−1. Present accept and writing on E.
-This fits within the four clocks of a CPU cycle. Separate accepted transfers by at least
+There are two DSP clocks per CPU cycle. Separate accepted transfers by at least
 four clocks. The caller can cancel after setup by keeping accept low. No clocks are gated. A held bus that has
 not completed presents no accept. The parent checks width, alignment and holes as before.
 
@@ -50,7 +50,9 @@ before control issue. Writes during the copy go to the other page. The result en
 mixer on N+1. With accept low no cursor advances. A QUIET before N drops the edit, mutes
 the next contribution and never stalls PCM. The synchronous RAMs take one clock to read.
 Four interleaved contexts separate dependencies. One shared 24-bit multiplier handles
-user products and interpolation. Factory waveform and envelope assistance runs serially.
+user products and interpolation. The factory scan uses a separate signed sample
+by unsigned gain product under [ADR 0065](../../docs/adr/0065-factory-scaling.md).
+It retains bits 23 through 8 after each gain and visits eight voices in 56 clocks.
 
 ## Image and schedule
 
@@ -136,8 +138,8 @@ separately from functional tests and any board-level claims.
 
 ## Compact board adapter
 
-The 16 MHz and 64 MHz outputs of the same PLL have coincident rising edges.
-A local toggle selects one of four DSP edges for tick and MMIO completion.
+The 32 MHz and 64 MHz outputs of the same PLL have coincident rising edges.
+A local toggle selects one of two DSP edges for tick and MMIO completion.
 The clock continues during bus and graphics stalls. No combinational path
 connects video state to audio reset or to the sample clock.
 

@@ -23,6 +23,20 @@ diff -u "$root/fpga/mister/compact-ports.md" ports.md
 verilator --binary --timing --assert --top-module fixed_dma_test -j 2 --Mdir "$work/fixed" \
     core/io/cons32_single_dma.sv core/io/cons32_compact_seq.sv "$tests/fixed_dma_test.sv"
 "$work/fixed/Vfixed_dma_test"
+verilator --binary --timing --assert --top-module prefetch_test -j 2 -Wno-WIDTH -Wno-TIMESCALEMOD \
+    -Werror-UNOPTFLAT --Mdir "$work/prefetch" core/memory/cons32_ram_bus.sv core/memory/cons32_sdram.sv \
+    "$tests/../sdram_chip.sv" "$tests/prefetch_test.sv"
+"$work/prefetch/Vprefetch_test"
+verilator --binary --timing --assert --top-module csc_test -j 2 -Wno-WIDTH \
+    --Mdir "$work/csc" core/processor/cons32_csc.sv core/processor/cons32_csc_decode.sv \
+    core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv "$tests/csc_test.sv"
+"$work/csc/Vcsc_test"
+verilator --binary --timing --assert --top-module stream_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
+    --Mdir "$work/stream" core/processor/*.sv "$tests/stream_test.sv"
+"$work/stream/Vstream_test"
+verilator --cc --exe --build --top-module cons32_operand_file -j 2 --Mdir "$work/operands" \
+    core/processor/cons32_operand_file.sv "$tests/operand_file.cpp"
+"$work/operands/Vcons32_operand_file"
 verilator --binary --timing --assert --top-module board_sync_test -j 2 -Wno-TIMESCALEMOD \
     --Mdir "$work/board" core/mister/cons32_board_sync.sv "$tests/board_sync_test.sv"
 "$work/board/Vboard_sync_test"
@@ -71,6 +85,8 @@ verilator --binary --timing --assert --top-module band_pipeline_test -j 3 -Wno-f
 verilator --binary --timing --assert --top-module engine_fault_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/fault" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/engine_fault_test.sv"
 "$work/fault/Vengine_fault_test"
+python3 -B "$tests/register_program.py" >stack.uco
+python3 -B "$tests/register_program.py" --native >indexed.uco
 python3 -B "$tests/audio_program.py" >audio.uasm
 "$images/cons32-microasm" audio.uasm >audio.uco
 python3 -B "$tests/audio_program.py" --dsp >dsp.uasm
@@ -110,13 +126,16 @@ verilator --binary --timing --assert --top-module display_write_test -j 3 -Wno-f
     --Mdir "$work/display" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/display_write_test.sv"
 "$work/display/Vdisplay_write_test"
 sed -i 's/wire terminal=/wire terminal=!cpu_graphics_test.test_hold \&\& /' gfx/vr_control.sv
+sed -i 's/\.machine_reset(guest_reset)/.machine_reset(guest_reset || cpu_graphics_test.test_video_reset)/' \
+    core/io/cons32_csc_media.sv
 sed -e 's/input logic gfx_clk,/input logic gfx_clk, test_video_reset,/' \
-    -e 's/\.machine_reset(reset)/.machine_reset(reset || test_video_reset)/' \
     core/mister/cons32_machine.sv >cons32_machine.sv
 verilator --binary --timing --assert --top-module cpu_graphics_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/sim" -I"$work/gfx" -Icore/sound -Wno-TIMESCALEMOD -Wno-WIDTH \
     v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv core/memory/*.sv \
     cons32_machine.sv core/mister/cons32_download.sv "$tests/../sdram_chip.sv" "$tests/cpu_graphics_test.sv"
+"$work/sim/Vcpu_graphics_test" +stack
+"$work/sim/Vcpu_graphics_test" +indexed
 "$work/sim/Vcpu_graphics_test" +alias
 "$work/sim/Vcpu_graphics_test" +hole
 "$work/sim/Vcpu_graphics_test" +audio

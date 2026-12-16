@@ -29,7 +29,7 @@ typedef struct Options {
     int compile_all; /* --compile-all: one program from all the inputs, a C32N image by default */
     int object_flag; /* -c: with --compile-all, an ELF object of the inputs; otherwise a no-op */
     int object;      /* the result is an ELF object: always per file, -c with --compile-all */
-    int isa;      /* the sole packed native target, --isa=6 */
+    int isa;      /* the sole packed native target, --isa=7 */
     int no_start; /* -nostart: leave compiler/runtime/start.c out, the program defines _start */
     int keep_frames; /* --frames: retain the physical FP chain */
     int frameless_leaves; /* --frameless-leaves: omit eligible private C32N leaf frames */

@@ -29,13 +29,13 @@ static bool writes_deep(const Microinstruction *ins)
  * TOS and the deep entry, so it takes no stack operation. With TOS in a register, a PUSH writes
  * the old TOS to the buffer, so DEEP with PUSH would need two buffer writes on one edge.
  */
-bool stack_deep_fields_valid(const Microinstruction *ins)
+bool stack_deep_fields_valid(const Microinstruction *ins, bool private_operands)
 {
     if (ins->l != L_DEEP && !writes_deep(ins) && !exchanges(ins)) {
         return true;
     }
     bool operand_depth = ins->a == STACK_DEEP_OPERAND;
-    if (ins->a > STACK_NEAR_DEPTH && !operand_depth) {
+    if (ins->a > (private_operands ? 63u : STACK_NEAR_DEPTH) && !operand_depth) {
         return false;
     }
     if (ins->l == L_A || ins->m == M_CTX || (operand_depth && ins->m == M_NEXT_WORD)) {
@@ -80,7 +80,8 @@ bool stack_deep_bad(const Cpu *cpu, const Microinstruction *ins)
     if (!(ins->deep & DEEP_FROM_OPERAND)) {
         return false;
     }
-    return !cpu->fetch.operand_valid || cpu->fetch.operand > STACK_NEAR_DEPTH;
+    return !cpu->fetch.operand_valid ||
+           (!cpu->stack.private_operands && cpu->fetch.operand > STACK_NEAR_DEPTH);
 }
 
 static uint32_t deep_index(const Cpu *cpu, const Microinstruction *ins)
@@ -88,7 +89,7 @@ static uint32_t deep_index(const Cpu *cpu, const Microinstruction *ins)
     return (ins->deep & DEEP_FROM_OPERAND) ? cpu->fetch.operand : ins->a;
 }
 
-/* Called after stack_deep_bad has passed, so an operand depth is at most STACK_NEAR_DEPTH. */
+/* Only the legacy stack computes a dynamic depth requirement. */
 uint32_t stack_deep_need(const Cpu *cpu, const Microinstruction *ins)
 {
     return (ins->deep & DEEP_FROM_OPERAND) ? cpu->fetch.operand + 1u : 0u;

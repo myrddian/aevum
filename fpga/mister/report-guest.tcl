@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Report passing and failing setup paths for the 16 MHz guest clock and for CPU registers alone.
+# Report passing and failing setup paths for the 32 MHz guest clock and for CPU registers alone.
 package require ::quartus::project
 if {$argc != 1} {error "supply the fitted compact CONS32 directory"}
 cd [lindex $argv 0]
@@ -12,9 +12,9 @@ set cpu [get_registers {*|machine|soc|cpu|*}]
 if {![get_collection_size $cpu]} {error "missing CPU registers"}
 set guest_clk ""
 foreach_in_collection clk [get_clocks {*|mem_pll|*|divclk}] {
-    if {abs([get_clock_info -period $clk] - 62.5) < 0.01} {set guest_clk $clk}
+    if {abs([get_clock_info -period $clk] - 31.25) < 0.01} {set guest_clk $clk}
 }
-if {$guest_clk eq ""} {error "expected the 16 MHz guest clock"}
+if {$guest_clk eq ""} {error "expected the 32 MHz guest clock"}
 set out [open output_files/guest-delay.tsv w]
 puts $out "corner\tgroup\tslack\tlevels\tdata\tfrom\tto"
 foreach_in_collection op [get_available_operating_conditions] {

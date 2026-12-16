@@ -16,7 +16,7 @@
 // asm-seq-not: DUP | LOAD | LIT 5 | ADD | SWAP | STORE
 // asm-seq: LEAL -12 | LOADB | LIT 3 | ADD | LEAL -12 | STOREB
 // asm-seq: LEAL -10 | LOADHS | DUP | LIT 1 | ADD | LEAL -10 | STOREH
-// asm-seq: CALL __S13_read_once | ADD | DUP | LOADB | LIT 1 | ADD | SWAP | STOREB
+// asm-seq: SAVE | CALL __S13_read_once | RESTORE | ADD | DUP | LOADB | LIT 1 | ADD | SWAP | STOREB
 #include "check.h"
 
 /* Narrow stores and the value of an update before its address (peephole_store.c and

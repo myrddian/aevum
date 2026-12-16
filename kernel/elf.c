@@ -26,7 +26,7 @@
 #define TYPE_AND_MACHINE 0xC0320001u /* e_type 1 (ET_REL), e_machine C032 */
 #define SHENTSIZE_AND_PHNUM 0x00280000u
 #define SHNUM_AND_SHSTRNDX 0x00060009u
-#define ELF_FLAGS_V6 6u
+#define ELF_FLAGS_V7 7u
 #define R_CONS32_32 1u
 #define R_CONS32_N32 2u
 
@@ -50,7 +50,7 @@ static int32_t check_header(const uint8_t *file, uint32_t size, uint32_t *shoff)
     const uint32_t *h = words_at(file, 0);
 
     if (size < HEADER_BYTES || memcmp(file, ident, sizeof ident) != 0 || h[4] != TYPE_AND_MACHINE ||
-        h[5] != 1u || h[9] != ELF_FLAGS_V6) {
+        h[5] != 1u || h[9] != ELF_FLAGS_V7) {
         return KERR_NOT_PROGRAM;
     }
     *shoff = h[8];

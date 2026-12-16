@@ -141,7 +141,7 @@ refill_image :: proc(exchange: bool) -> []byte {
 // The image is kept for the bench run, which the caller's temp allocator releases.
 finish :: proc(builder: ^Builder) -> []byte {
 	image := make([]byte, native.HEADER_BYTES + 2 * len(builder.slots), context.temp_allocator)
-	copy(image, native.HEADER_V6)
+	copy(image, native.HEADER_V7)
 	for slot, index in builder.slots {
 		offset := native.HEADER_BYTES + 2 * index
 		image[offset] = byte(slot)

@@ -17,26 +17,19 @@ Call_Frame :: struct {
 	return_address: u32,
 }
 
-// The data stack from the top, at most max (and 256) entries. The first on-chip entries come
-// from the stack buffer, where entry 0 is TOS, and the rest from RAM at DSP + 4 * index, up to
-// DS_BASE. The result is allocated with context.allocator. Outside native mode it is empty.
+// Expose only the live operand file, top first. Saved frames remain in RAM.
 read_data_stack :: proc(machine: ^Machine, max: int) -> []u32 {
 	state := machine.cpu_state
 	if cpu.cons32_cpu_observe(state, .Native_Mode) == 0 {
 		return nil
 	}
-	dsp, base := observe(state, .DSP), observe(state, .DS_Base)
-	depth := int((base - dsp) / 4) if base > dsp else 0
+	depth := int(observe(state, .Buffered))
 	count := min(depth, max, MAX_STACK_ENTRIES)
 	values := make([dynamic]u32, 0, count)
 	for index in 0..<count {
 		value: u32
 		if !cpu.cons32_cpu_stack_buffer(state, u32(index), &value) {
-			word, ok := peek_ram_word(machine, dsp + 4 * u32(index))
-			if !ok {
-				break
-			}
-			value = word
+			break
 		}
 		append(&values, value)
 	}
