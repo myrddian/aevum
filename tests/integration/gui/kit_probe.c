@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "kit.h"
+#include "kit_probe.h"
 
 /* LIBKIT on an in-memory canvas: no desktop is needed. Each check prints PASS or FAIL with a name.
  * With the argument theme the probe is a desktop client instead (see check_theme_event). */
@@ -31,7 +32,7 @@ static void probe_destroy(KitObject *self)
 
 static const KitClassTable probe_class = {KIT_OBJECT_V1, "Probe", 64, probe_init, probe_destroy, 0, 0, 0, 0, 0, 0};
 
-static void report(const char *name, bool ok, const char *detail)
+void report(const char *name, bool ok, const char *detail)
 {
     Print(ok ? "PASS %s\n" : "FAIL %s %s\n", name, detail);
 }
@@ -211,6 +212,7 @@ int main(int argc, char **argv)
     check_icon();
     check_decode_words();
     check_theme_no_desktop();
+    check_containers();
     return 0;
 }
 

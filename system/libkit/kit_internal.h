@@ -1,0 +1,47 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#ifndef CONS32_LIBKIT_INTERNAL_H
+#define CONS32_LIBKIT_INTERNAL_H
+
+#include "kit.h"
+
+/* Shared by the built-in container classes. Not part of the library's interface. */
+
+#define KIT_MAX_CHILDREN 16
+
+extern const KitClassTable kit_stack_class;
+extern const KitClassTable kit_split_class;
+extern const KitClassTable kit_tabs_class;
+
+/* What a container knows of the pointer: where it is, the child a press went to (which gets the
+ * motion and the release until the button is up), and the child that gets the keys. */
+typedef struct {
+    int32_t x, y;
+    KitObject *grab;
+    KitObject *focus;
+} KitPointer;
+
+bool kit_inside(KitRect area, int32_t x, int32_t y);
+
+/* Draws child with the clip narrowed to the child's area. */
+void kit_draw_child(KitObject *child, KitCanvas *canvas);
+
+/* Routes a motion, wheel, button, key, char or menu event among the visible children. Returns
+ * whether a child consumed it, and false for the other kinds. */
+bool kit_route(KitPointer *p, KitObject *const *visible, int32_t count, const KitEvent *e);
+
+/* Sends a theme, timer or focus event to every child. */
+bool kit_broadcast(KitObject *const *children, int32_t count, const KitEvent *e);
+
+/* Drops a child that is going away from the pointer's memory. */
+void kit_forget(KitPointer *p, const KitObject *child);
+
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

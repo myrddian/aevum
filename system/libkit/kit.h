@@ -130,6 +130,16 @@ typedef struct {
 
 #define KIT_NO_PROPERTY (-1)
 
+/* Property numbers shared by the classes. A class answers the ones that mean something to it. */
+#define KIT_PROP_VERTICAL 1 /* number: 1 for a column or stacked children, 0 for a row */
+#define KIT_PROP_TEXT 2     /* text */
+#define KIT_PROP_ICON 3     /* number: icon in the atlas */
+#define KIT_PROP_ENABLED 4  /* number: 0 or 1 */
+#define KIT_PROP_CHECKED 5  /* number: 0 or 1 */
+#define KIT_PROP_SELECTED 6 /* number: index of the selected item */
+#define KIT_PROP_VALUE 7    /* number */
+#define KIT_PROP_RANGE 8    /* number: the largest value */
+
 struct KitObject {
     const KitClassTable *table;
     KitRect area;
@@ -154,6 +164,23 @@ bool kit_event(KitObject *object, const KitEvent *event);
 int32_t kit_get(KitObject *object, uint32_t property, KitValue *out);
 int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value);
 void kit_notify(KitObject *object, uint32_t what);
+
+/* Built-in classes, available to kit_create without kit_register: "Stack", "Split" and "Tabs". A
+ * container owns its children and destroys them with itself. It forwards pointer events to the
+ * child under the pointer (a button event reaches a child with x and y set to the pointer) and key,
+ * char and menu events to the child last pressed on, or else the first.
+ *
+ * Stack: children in a row, or in a column with KIT_PROP_VERTICAL. A fixed size above 0 is in
+ * pixels; 0 shares what is left equally. Split: two children, a 4 pixel divider and permille of
+ * the rest for the first child, kept when the split is placed again. vertical puts the children
+ * one above the other. Each side keeps 48 pixels; the divider drags. Tabs: a strip over one child
+ * per tab; KIT_SELECTED and KIT_CLOSED reach the owner with the tab index as the command. A close
+ * box only notifies; the owner calls kit_tabs_remove, which destroys that tab's child. */
+void kit_stack_add(KitObject *stack, KitObject *child, int32_t fixed);
+void kit_split_set(KitObject *split, KitObject *a, KitObject *b, bool vertical, int32_t permille);
+int32_t kit_tabs_add(KitObject *tabs, const char *label, KitObject *child, bool closable);
+void kit_tabs_select(KitObject *tabs, int32_t index);
+void kit_tabs_remove(KitObject *tabs, int32_t index);
 
 /* Canvas. Everything clips to canvas->clip. */
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);

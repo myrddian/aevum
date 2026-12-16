@@ -1,0 +1,22 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#ifndef KIT_PROBE_H
+#define KIT_PROBE_H
+
+#include <stdbool.h>
+
+/* Prints PASS or FAIL with a name, the way kit.py reads the verdicts. */
+void report(const char *name, bool ok, const char *detail);
+
+/* The container probes (kit_probe_containers.c). */
+void check_containers(void);
+
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

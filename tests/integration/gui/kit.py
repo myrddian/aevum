@@ -15,7 +15,8 @@ from lisp_demos import Machine
 from workspace import Client
 
 EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "text_clips", "icon_draws",
-            "decode_words", "theme_no_desktop"]
+            "decode_words", "theme_no_desktop", "stack_layout", "split_ratio", "split_min", "tabs_switch",
+            "tabs_close", "tabs_route", "theme_redraw"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 F10 = 0x01010043
 

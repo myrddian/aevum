@@ -5,7 +5,7 @@
  * redistribution.
  */
 
-#include "kit.h"
+#include "kit_internal.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -13,8 +13,16 @@
 static const KitClassTable *classes[KIT_MAX_CLASSES];
 static uint32_t class_count;
 
+/* The classes that every application has, without registering them. */
+static const KitClassTable *const builtin[] = {&kit_stack_class, &kit_split_class, &kit_tabs_class};
+
 static const KitClassTable *find(const char *name)
 {
+    for (uint32_t i = 0; i < sizeof builtin / sizeof builtin[0]; i++) {
+        if (strcmp(builtin[i]->name, name) == 0) {
+            return builtin[i];
+        }
+    }
     for (uint32_t i = 0; i < class_count; i++) {
         if (strcmp(classes[i]->name, name) == 0) {
             return classes[i];
