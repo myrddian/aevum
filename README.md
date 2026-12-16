@@ -242,6 +242,13 @@ disk or in the floating shell. Try `run afterglow`, `run liquid`, `run flux2`,
 for the full catalogue. The FLUX renderer for `emulator_1` has its own `make demo-flux-v1` target.
 Run `make test-gui-demo-rates` to check [visible frame rates on V2 with 64 KiB input TRAM](docs/research/gui-demo-rates-2026-12-13.md).
 
+Type `run overtone` to play [OVERTONE](examples/sound/overtone/README.md) on
+PP64 or the default V2 simulator with DSP revision 2. Press Space to stop the
+score, choose a preset with 1-6 and play the keyboard with A-K.
+Type `run patchbay` for [PATCHBAY](examples/sound/patchbay/README.md).
+Use Z to route modules, X to draw a wave and P to compile the new sound.
+The standalone shell also accepts `run patchbay mouse` for pointer editing.
+
 AFTERGLOW and LIQUID run on the minimum V2 configuration with 64 KiB of
 hardware-managed input TRAM.
 Run `make demo-afterglow` for [AFTERGLOW](examples/graphics/afterglow/README.md),

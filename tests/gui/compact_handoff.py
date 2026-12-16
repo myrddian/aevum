@@ -51,11 +51,14 @@ def handoffs(m):
     before = sample()
     assert len(set(before[0])) >= 9
     # Enough transitions to exhaust the program pool if CORE handles leak.
-    for game in ("afterglow", "liquid", "tunnel", "flux2", "duel", "copblit", "copblit2", "railball"):
+    games = ("afterglow", "overtone", "patchbay", "liquid", "tunnel", "flux2", "duel",
+             "copblit", "copblit2", "railball")
+    for game in games:
         task = launch(m, game)
         if game == "afterglow":
             for _ in range(7):
                 m.step(CLOCK)
+        if game in ("afterglow", "overtone", "patchbay"):
             assert m.tool("sound_measure", clocks=CLOCK // 2)["nonsilent_frames"] > 100
         if game == "railball":
             send(m, 0x01010028, 0x01000028)  # Enter starts play
@@ -71,7 +74,7 @@ def handoffs(m):
     settle(m)
     cat = pixels(m, 336, 272, 64, 64)
     assert len(set(cat)) >= 4 and 9 in cat
-    print("V2 raster returned to Shell and Pixel after eight full-screen claims")
+    print(f"V2 raster returned to Shell and Pixel after {len(games)} full-screen claims")
 
 
 def music(m):

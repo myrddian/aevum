@@ -62,7 +62,11 @@ def tour(machine):
 
 
 def play(machine):
-    machine.line("run /demo/overtone")
+    machine.line("help demos")
+    machine.await_prompt("/>")
+    if not any(line.startswith("run overtone ") for line in machine.console()):
+        raise RuntimeError("OVERTONE missing from help demos")
+    machine.line("run overtone")
     machine.await_state("panel", lambda _: published(machine) >= 4, 12)
     if measure(machine) < 200:
         raise RuntimeError("no music")
@@ -98,7 +102,7 @@ def play(machine):
 
 
 if __name__ == "__main__":
-    with guest("overtone.img") as m:
+    with guest("shell.img") as m:
         m.await_prompt("/>")
         play(m)
     with guest("overtone-demo.img") as m:

@@ -15,16 +15,20 @@ you can compare the six lead sounds at the same pitch and tempo.
 
 ## Play
 
-Run `make demo-overtone` for the desktop simulator. From the shell on
-`build/overtone.img`, enter `run /demo/overtone`. The separate
-`build/overtone-demo.img` boots directly into the instrument.
+Type `run overtone` in the standard V2 shell or the desktop's floating shell.
+Use `help demos` to see the bundled shows. OVERTONE needs DSP revision 2,
+available on PP64 and the simulator's default `--graphics v2` profile.
 
-For MiSTer, copy the contents of the bundle's `sd` folder to the SD card root.
+Run `make demo-overtone` to boot directly into the instrument in the
+simulator. The direct-boot disk is `build/overtone-demo.img`.
+
+For the original PP64 MiSTer bundle, copy the contents of the bundle's `sd` folder to the SD card root.
 Keep the existing `_Computer/CONS32_PP64.rbf` if it matches the supplied
 checksum. The launcher and disks have separate Overtone names. Select
 **CONS32-Overtone** for continuous play or **CONS32-Overtone-Shell** for a prompt.
 Quitting the direct boot session restarts it. Quitting from the shell returns
 to the prompt and restores the factory synth.
+Use the matching 71b core and kernel for newly built ISA v7 images.
 
 | Key | Action |
 | --- | --- |
