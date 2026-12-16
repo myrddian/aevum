@@ -73,6 +73,8 @@ records the placement and timing change from 61b.
 lanes, logic operations, overlap handling and the 640 × 384 replay.
 [Build 64](compact-64.md) registers SDRAM masks and records the
 timing-closed fit and RAILBALL measurements from a physical board.
+[Build 66](compact-66.md) covers TILE handoff, independent TRAM writes,
+the pre-fit path checks and the deferred CPU timing review.
 
 The [47a PP schedule and board fit](../../docs/research/compact-v2-pp-issue.md)
 overlap instruction reads with launch and retirement. The compact build
