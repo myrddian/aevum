@@ -65,7 +65,7 @@ typedef struct {
     int32_t owner;
     CoreCaps caps;
     CoreStatus status;
-    uint32_t epoch, token;
+    uint32_t epoch, token, job;
     bool lost, compact;
     GcMark draft;
     GcSpan spans[GC_DESCRIPTORS];
@@ -104,7 +104,8 @@ void gc_accept_list(bool accepted);
 uint32_t gc_scroll_slot(uint32_t index);
 Cons32DeviceStatus gc_recharge(GcSpriteBatch *batch, uint32_t width, uint32_t height,
                                uint32_t rows);
-Cons32DeviceStatus gc_download(uint32_t first, uint32_t bytes, uint8_t *out);
+Cons32DeviceStatus gc_start_job(void);
+void gc_forget_bank(void);
 Cons32DeviceStatus gc_flush(uint32_t *stamp);
 
 #endif

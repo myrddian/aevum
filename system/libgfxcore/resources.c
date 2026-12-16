@@ -177,6 +177,9 @@ Cons32DeviceStatus core_upload(CoreContext ctx, CoreResource res, uint32_t offse
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
+    if (gc_state.job) {
+        return CONS32_DEVICE_BUSY;
+    }
     return gc_result(g2_asset_upload(a->asset, offset, bytes, count, done));
 }
 

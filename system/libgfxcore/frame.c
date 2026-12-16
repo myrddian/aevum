@@ -237,6 +237,7 @@ void gc_retire(CoreFence fence)
     }
     trim_borrows(0);
     gc_pp_finish();
+    gc_state.job = 0;
     gc_state.token = 0;
 }
 

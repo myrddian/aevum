@@ -62,6 +62,12 @@ def run(directory):
         m.step(20_000_000)
         assert m.console()[-2:] == ["exit 0", "/>"], m.console()
         print("Compact PP guest jobs, REMAP, bounded loops and readback passed")
+        m.line("run ppcheck io")
+        m.await_prompt("/>")
+        rows = m.console()
+        if rows[-3:] != ["IO async DMA and reuse passed", "exit 0", "/>"]:
+            raise RuntimeError(rows)
+        print("Compact PP async, DMA and descriptor reuse passed")
     subprocess.run(disk + ["put", "build/managed-tests", "/BIN/GC"], check=True)
     check(image, 640, 480)
     check(image, 1024, 768)

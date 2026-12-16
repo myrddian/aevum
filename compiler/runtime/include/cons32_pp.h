@@ -34,6 +34,9 @@ uint32_t pp_dst(uint32_t rd);
 uint32_t pp_tex_lin(uint32_t rd, uint32_t s);
 uint32_t pp_tex_aff(uint32_t rd, uint32_t s);
 uint32_t pp_tex_reg(uint32_t rd, uint32_t s, uint32_t ru, uint32_t rv);
+/* Assemble a little-endian 16- or 32-bit sample from managed byte coordinates. */
+void pp_load_le(PPProgram *p, uint32_t rd, uint32_t s, uint32_t x, uint32_t y,
+                uint32_t tmp, uint32_t bits);
 uint32_t pp_tile_lin(uint32_t rd, uint32_t s, uint32_t map);
 uint32_t pp_tile_aff(uint32_t rd, uint32_t s, uint32_t map);
 uint32_t pp_spr_lin(uint32_t rd, uint32_t s);

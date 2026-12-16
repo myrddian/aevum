@@ -272,8 +272,27 @@ static void test_extended(void)
     assert(pp_repeat(0) == UINT32_MAX && pp_repeat(257) == UINT32_MAX);
 }
 
+static void test_load_le(void)
+{
+    PPProgram p;
+    for (uint32_t bits = 16; bits <= 32; bits *= 2) {
+        pp_begin(&p);
+        pp_load_le(&p, 15, 7, 8, 9, 10, bits);
+        assert(p.pairs == (bits == 16 ? 4u : 10u));
+        pp_result(&p, 15);
+        assert(pp_end(&p) == CONS32_DEVICE_OK);
+    }
+    pp_begin(&p);
+    pp_load_le(&p, 1, 0, 2, 3, 2, 16);
+    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+    pp_begin(&p);
+    pp_load_le(&p, 1, 0, 2, 3, 4, 24);
+    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+}
+
 int main(void)
 {
+    test_load_le();
     test_constructors();
     test_bad_operands();
     test_raw();

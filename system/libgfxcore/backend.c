@@ -11,7 +11,7 @@
 #include <cons32_g2_driver.h>
 #include <string.h>
 
-/* Only a successful commit advances the cache. On any failed write, invalidate all
+/* Only a successful submission advances the cache. On any failed write, invalidate all
  * cached words. Keep the high-water surface count so a retry after rollback also
  * withdraws every possibly live surface in the working bank. */
 static GcBank installed;
@@ -277,10 +277,7 @@ static Cons32DeviceStatus finish(Cons32DeviceStatus status, uint32_t flips, uint
         }
     }
     if (status != CONS32_DEVICE_OK) {
-        descriptors = 0;
-        list_words = 0;
-        prior_count = 0;
-        gc_accept_list(false);
+        gc_forget_bank();
     }
     return status;
 }
@@ -344,7 +341,15 @@ static Cons32DeviceStatus prepare(void)
     return status;
 }
 
-Cons32DeviceStatus gc_download(uint32_t first, uint32_t bytes, uint8_t *out)
+void gc_forget_bank(void)
+{
+    descriptors = 0;
+    list_words = 0;
+    prior_count = 0;
+    gc_accept_list(false);
+}
+
+Cons32DeviceStatus gc_start_job(void)
 {
     Cons32DeviceStatus status = g2_driver_pp_check(3);
     if (status != CONS32_DEVICE_OK) {
@@ -352,18 +357,29 @@ Cons32DeviceStatus gc_download(uint32_t first, uint32_t bytes, uint8_t *out)
     }
     status = prepare();
     if (status == CONS32_DEVICE_OK) {
-        status = g2_driver_patch(patches, pending);
+        status = flush_patches();
     }
     if (status == CONS32_DEVICE_OK) {
-        gc_state.status.descriptor_words += pending;
-        status = g2_driver_compute(first, bytes, out);
+        status = g2_driver_job_start(&gc_state.job);
     }
-    /* A job changes the working descriptors without publishing a frame. */
-    descriptors = 0;
-    list_words = 0;
+    if (status != CONS32_DEVICE_OK) {
+        gc_forget_bank();
+        return status;
+    }
+    /* The job reads the working bank in place. Retain unchanged tails
+     * of a longer preceding frame, but invalidate sprite shortcuts.
+     * Surface slots were explicitly withdrawn by flush_surfaces. */
+    uint32_t end = 32u + gc_state.draft.slots;
+    uint32_t words = gc_state.draft.words + 1u;
+    if (descriptors < end) {
+        descriptors = end;
+    }
+    if (list_words < words) {
+        list_words = words;
+    }
     prior_count = 0;
     gc_accept_list(false);
-    return status;
+    return CONS32_DEVICE_OK;
 }
 
 Cons32DeviceStatus gc_flush(uint32_t *stamp)
