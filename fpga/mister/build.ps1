@@ -78,6 +78,12 @@ try {
         if ($LASTEXITCODE) {throw "Timing endpoint report failed"}
         & python -B (Join-Path $PSScriptRoot violations.py) $Build
         if ($LASTEXITCODE) {throw "Timing endpoint grouping failed"}
+        # A successful compile can still leave negative timing slack.
+        if (Import-Csv -LiteralPath output_files/violation-groups.tsv -Delimiter "`t") {
+            $failures += "Timing failed. Inspect output_files/violation-groups.tsv."
+        }
+        & $sta -t (Join-Path $PSScriptRoot report-audio.tcl) $Build
+        if ($LASTEXITCODE) {$failures += "Audio path check failed. Inspect output_files/audio-paths.tsv."}
         & $sta -t (Join-Path $PSScriptRoot report-isolation.tcl) $Build
         if ($LASTEXITCODE) {$failures += "Device isolation check failed. Inspect output_files/isolation.tsv."}
     }

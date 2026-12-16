@@ -41,16 +41,19 @@ enum write_back { WRITE_BACK_PENDING, WRITE_BACK_ACTIVE, WRITE_BACK_DONE };
 typedef struct {
     uint32_t dsp, rsp, ds_limit, ds_base, rs_limit, rs_base;
     uint32_t count, write_back, write_back_floor;
+    bool private_operands;
     uint32_t entries[CONS32_STACK_BUFFER_WORDS];
 } StackState;
 
 _Static_assert((CONS32_STACK_BUFFER_WORDS & (CONS32_STACK_BUFFER_WORDS - 1u)) == 0,
                "stack buffer indexing requires a power of two");
 
-/* Successive guest stack words occupy successive slots, including across address wrap. */
+/* V4 keeps the oldest register at slot 63. Only the live count moves the top.
+ * Legacy images keep the original guest address mapping. */
 static inline uint32_t stack_slot(const StackState *stack, uint32_t index)
 {
-    return ((stack->dsp >> 2) + index) & (CONS32_STACK_BUFFER_WORDS - 1u);
+    uint32_t head = stack->private_operands ? 0u - stack->count : stack->dsp >> 2;
+    return (head + index) & (CONS32_STACK_BUFFER_WORDS - 1u);
 }
 
 /*

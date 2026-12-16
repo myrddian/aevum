@@ -5,7 +5,7 @@
 
 ; Debug view fixture: the callee divides by zero with a trap handler installed, so the trap is
 ; delivered and the handler runs instead of the return.
-.version 6
+.version 7
     LIT 0x4000      ; 00000000, the trap frame
     LIT handler     ; 00000006
     SETTVEC         ; 0000000C

@@ -152,7 +152,7 @@ static void gen_unary(Gen *g, Node *n)
     }
 }
 
-void gen_expr(Gen *g, Node *n)
+static void gen_value(Gen *g, Node *n)
 {
     if (n->type != NULL && n->type->kind == TY_VOID) {
         gen_discard(g, n);
@@ -190,6 +190,22 @@ void gen_expr(Gen *g, Node *n)
         return;
     }
     gen_internal_error(n, "this expression");
+}
+
+/* Split deeply right-nested expressions at a value boundary. Each inner value leaves at most
+ * one word and needs no outer operands. Left-spine iteration does not consume this budget. */
+void gen_expr(Gen *g, Node *n)
+{
+    int split = ++g->expr_depth % 12 == 0;
+
+    if (split) {
+        gen_op(g, OP_SAVE);
+    }
+    gen_value(g, n);
+    if (split) {
+        gen_op(g, OP_RESTORE);
+    }
+    g->expr_depth--;
 }
 
 /* Evaluates n for its side effects only. Only a volatile scalar lvalue is read. */

@@ -11,7 +11,7 @@ DISPATCH_COUNT :: 1024
 DISPATCH_UNSET :: 4096
 HALT_WORD :: u64(6) << 60
 WAIT_IRQ_WORD :: u64(8) << 60 | u64(16) << 26
-IMAGE_HEADER :: "C32U\x03\x00\x00\x00"
+IMAGE_HEADER :: "C32U\x04\x00\x00\x00"
 CONTROL_BYTES :: 8 * WORD_COUNT
 IMAGE_SIZE :: len(IMAGE_HEADER) + CONTROL_BYTES + 2 * DISPATCH_COUNT
 
@@ -32,7 +32,7 @@ empty_program :: proc() -> Program {
 	return program
 }
 
-// Serializes the C32U v3 image: header, little-endian microwords, little-endian dispatch entries.
+// Serializes the C32U v4 image: header, little-endian microwords, little-endian dispatch entries.
 image_bytes :: proc(program: ^Program) -> [IMAGE_SIZE]byte {
 	data: [IMAGE_SIZE]byte
 	copy(data[:], string(IMAGE_HEADER))
@@ -51,7 +51,7 @@ image_bytes :: proc(program: ^Program) -> [IMAGE_SIZE]byte {
 	return data
 }
 
-// Parses a C32U v3 image. It rejects a wrong header or length, any microword that decode
+// Parses a C32U v4 image. It rejects a wrong header or length, any microword that decode
 // refuses and any dispatch entry above 4096, so nothing invalid reaches a machine.
 read_image :: proc(data: []byte) -> (Program, bool) {
 	if len(data) != IMAGE_SIZE || string(data[:len(IMAGE_HEADER)]) != IMAGE_HEADER {

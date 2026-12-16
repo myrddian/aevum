@@ -48,7 +48,7 @@ typedef struct Gen {
     uint32_t frame; /* frame bytes allocated so far in fn */
     int32_t ret_slot;   /* the result pointer of a record-returning function */
     int32_t va_slot;    /* the variadic base */
-    int32_t count_slot; /* the variadic word count during the prologue */
+    int expr_depth; /* nesting of scalar and record expressions */
     Jump *jumps;
     int jump_count;
     int jump_cap;
@@ -105,18 +105,21 @@ void gen_inline_body(Gen *g, Obj *callee, const Node *site);
 struct StackFunction;
 void gen_set_effect(Gen *g, int index, int pop, int push);
 int gen_stack_locals(Gen *g, int enter, int marker);
+void gen_finish_operands(Gen *g, int enter);
 /* The function's own peephole pass over its code from index enter, with the prologue marker of
  * gen_function in place so that no rule reaches into the prologue; with lift, peephole_lift, for
  * the code the SSA path lifts. */
 void gen_peephole_function(Gen *g, int enter, int lift);
 /* Proves the flow of the function's current instructions and chooses its slots: the number
  * chosen, or -1 when it keeps its frame. */
+int gen_loop_registers(Gen *g, struct StackFunction *f);
 int gen_stack_analyse(Gen *g, struct StackFunction *f);
 /* Replaces the image from begin with the n entries of code. */
 void gen_set_tail(Gen *g, int begin, const Insn *code, int n);
 
 /* The words a call of fn pushes: a record result's pointer, then the arguments. */
 int gen_arg_words(const Obj *fn);
+int gen_arg_block(const Type *ft);
 
 /* codegen_ssa.c: lifts the function just generated, from its ENTER at index enter, and prints
  * its SSA form, or why it is refused, and its --ssa-report line to the diagnostic stream. On the
@@ -200,6 +203,7 @@ int gen_inline_static_call(Gen *g, Node *call, const Obj *callee);
 /* codegen_record.c */
 void gen_copy_value(Gen *g, Node *source, const Type *t);
 void gen_zero_slot(Gen *g, int32_t slot, int size);
+void gen_copy(Gen *g, const Type *t);
 int gen_push_record(Gen *g, Node *n);
 void gen_pop_record(Gen *g, int32_t slot, int size);
 

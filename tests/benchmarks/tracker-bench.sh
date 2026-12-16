@@ -29,7 +29,7 @@ else
     validate_score=no
 fi
 
-build/cons32cc --isa=6 -I kernel/include -o "$scratch/guest.o" tests/benchmarks/tracker-bench-guest.c
+build/cons32cc --isa=7 -I kernel/include -o "$scratch/guest.o" tests/benchmarks/tracker-bench-guest.c
 build/cons32-ld --libc build/libc.o -o "$scratch/MODBENCH" "$scratch/guest.o" "$library"
 cp build/shell.img "$scratch/tracker.img"
 build/cons32-disk "$scratch/tracker.img" put "$scratch/MODBENCH" /BIN/MODBENCH

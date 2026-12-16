@@ -37,7 +37,7 @@ enum {
 #define SYM_SIZE 16u
 #define REL_SIZE 8u
 #define E_MACHINE_CONS32 0xC032u
-#define E_FLAGS_CONS32 6u
+#define E_FLAGS_CONS32 7u
 #define R_CONS32_32 1u  /* S + A in an aligned .data word */
 #define R_CONS32_N32 2u /* S + A in a packed .text long operand */
 

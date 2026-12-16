@@ -13,7 +13,7 @@ trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
 cat >"$scratch/block.s32" <<'PROGRAM'
-.version 6
+.version 7
     LIT 0x8000
     LIT 42
     LIT 33
@@ -29,10 +29,10 @@ cat >"$scratch/block.s32" <<'PROGRAM'
     HALT
 PROGRAM
 "$tool" asm "$scratch/block.s32" >"$scratch/block.c32n"
-printf 'C32N\006\000\000\000' >"$scratch/header"
+printf 'C32N\007\000\000\000' >"$scratch/header"
 head -c 8 "$scratch/block.c32n" | cmp - "$scratch/header"
 "$tool" disasm "$scratch/block.c32n" >"$scratch/disassembled.s32"
-grep -Fx '.version 6' "$scratch/disassembled.s32" >/dev/null
+grep -Fx '.version 7' "$scratch/disassembled.s32" >/dev/null
 grep -Fx 'FILLW ; 0000000A' "$scratch/disassembled.s32" >/dev/null
 grep -Fx 'MOVEW ; 0000001C' "$scratch/disassembled.s32" >/dev/null
 "$tool" asm "$scratch/disassembled.s32" | cmp - "$scratch/block.c32n"
@@ -42,7 +42,7 @@ grep -F 'TOS=0000002A' "$scratch/trace" >/dev/null
 
 # The rectangle operations take only the descriptor address and round-trip as no-operand slots.
 cat >"$scratch/rect.s32" <<'PROGRAM'
-.version 6
+.version 7
     LIT 0x6000
     MOVER
     FILLR
@@ -59,7 +59,7 @@ printf '\106\000\107\000\110\000' >"$scratch/rect-slots"
 tail -c +15 "$scratch/rect.c32n" | head -c 6 | cmp - "$scratch/rect-slots"
 
 cat >"$scratch/context.s32" <<'PROGRAM'
-.version 6
+.version 7
     RDCTX 11
     RDCTX 12
     RDCTX 13
@@ -84,7 +84,7 @@ grep -F 'WRCTX.short 17' "$scratch/context.disassembled" >/dev/null
 "$tool" asm "$scratch/context.disassembled" | cmp - "$scratch/context.c32n"
 
 reject_context() {
-    printf '.version 6\n%s %s\n' "$1" "$2" >"$scratch/context-invalid.s32"
+    printf '.version 7\n%s %s\n' "$1" "$2" >"$scratch/context-invalid.s32"
     if "$tool" asm "$scratch/context-invalid.s32" >"$scratch/context-invalid.c32n" 2>"$scratch/error"; then
         echo "Native assembler accepted $1 $2" >&2
         exit 1

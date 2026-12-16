@@ -10,7 +10,7 @@ from board_scaler import pipeline_scaler
 
 fpga = Path(__file__).resolve().parents[1]
 shared = {
-    "processor": "bus context processor stack_ram word_valid",
+    "processor": "context word_valid",
     "memory": "ram_bus",
     "io": ("disk gamepads input_fifo io_ram keyboard mouse native_loader sector_buffer "
            "single_dma stream_fifo text_rows timer"),

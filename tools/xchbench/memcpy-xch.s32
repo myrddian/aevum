@@ -5,7 +5,7 @@
 
 ; The memcpy word loop with stack exchange (ADR 0033), the study's hand version: the stack
 ; holds dw sw n. Fixture as memcpy-today.s32.
-.version 6
+.version 7
     LIT.long 10
     LIT.long 0x180000           ; dw
     SWAP

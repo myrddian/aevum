@@ -16,7 +16,8 @@ trap 'exit 1' HUP INT TERM
 
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"emacs-test","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
-STEP_CLOCKS=180000000
+# Allow the native Lisp editor to finish its cold start before sending keystrokes.
+STEP_CLOCKS=300000000
 . "$(dirname "$0")/session.sh"
 
 # One physical Ctrl chord, including both releases. Ctrl-C also has a text event.

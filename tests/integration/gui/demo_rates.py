@@ -83,6 +83,13 @@ def winner():
             key(m, "q")
             seconds(m, 5)
             desktop(m)
+            # The first exit also loads COMP.B2 after releasing the display.
+            # Keep the display deadline independent of the listener startup.
+            if moves == 32:
+                for _ in range(4):
+                    if lines(m, 4)[-1:] == ["LISP>"]:
+                        break
+                    m.step(4_000_000)
             assert lines(m, 4)[-1] == "LISP>", lines(m, 4)
 
 

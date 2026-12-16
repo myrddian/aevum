@@ -13,9 +13,9 @@ module handoff;
 	wire [63:0] word_data;
 	int cycles, count, controls, dispatches;
 	wire ready=cycles%11!=3;
-	cons32_native_loader loader(.clk,.cold(reset),.initialized(1'b1),.download(native_dl),
+	cons32_native_loader #(.IMAGE_VERSION(7)) loader(.clk,.cold(reset),.initialized(1'b1),.download(native_dl),
 		.wr,.ready,.file_address,.file_data,.stall,.hold_cpu,.request,.address,.data,.lanes);
-	cons32_download micro(.clk,.reset,.download(micro_dl),.wr,.accepted(1'b1),
+	cons32_download #(.IMAGE_VERSION(4)) micro(.clk,.reset,.download(micro_dl),.wr,.accepted(1'b1),
 		.address(file_address),.data(file_data),.loaded,.control_we(cw),.dispatch_we(dw),
 		.program_addr(index),.program_data(word_data));
 	bit mount, ack, buffer_wr, selected;
@@ -56,6 +56,34 @@ module handoff;
 			dispatches++;
 		end
 	end
+	// Present valid payloads under incompatible headers. Both loaders
+	// must reject the files before writing the first word, then allow retry.
+	task automatic reject_legacy;
+		native_dl=1;
+		wr=1;
+		for (int i=0;i<16;i+=2) begin
+			file_address=i;
+			file_data=i==4 ? 6 : {kernel[i+1],kernel[i]};
+			@(negedge clk);
+			assert(!request);
+		end
+		native_dl=0;
+		wr=0;
+		@(negedge clk);
+		assert(hold_cpu && count==0);
+		micro_dl=1;
+		wr=1;
+		for (int i=0;i<34824;i+=2) begin
+			file_address=i;
+			file_data=i==4 ? 3 : {ucode[i+1],ucode[i]};
+			@(negedge clk);
+		end
+		micro_dl=0;
+		wr=0;
+		@(negedge clk);
+		assert(!loaded && controls==0 && dispatches==0);
+		$display("PASS legacy C32N v6 and C32U v3 rejected before first write");
+	endtask
 	task automatic check_lba(input int lba);
 		if($fseek(fd,lba*512,0)!=0 || $fread(sector,fd)!=512) $fatal(1,"short sector");
 		selected=1; cmd=2; offset=512; value=lba;
@@ -104,7 +132,9 @@ module handoff;
 		repeat(3) @(negedge clk);
 		reset=0; mount=1;
 		@(negedge clk);
-		mount=0; native_dl=1;
+		mount=0;
+		reject_legacy();
+		native_dl=1;
 		@(negedge clk);
 		for(int i=0;i<length;i+=2) begin
 			while(stall) @(negedge clk);

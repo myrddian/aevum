@@ -202,13 +202,13 @@ image_round_trip :: proc(t: ^testing.T) {
 	program, _ := assemble(assemble_file_text("examples/dispatch.uasm"))
 	data := microcode.image_bytes(&program)
 	testing.expect_value(t, len(data), 34824)
-	testing.expect_value(t, string(data[:8]), "C32U\x03\x00\x00\x00")
+	testing.expect_value(t, string(data[:8]), "C32U\x04\x00\x00\x00")
 	loaded, ok := microcode.read_image(data[:])
 	testing.expect(t, ok)
 	testing.expect(t, loaded == program)
 
 	bad := data
-	bad[4] = 2
+	bad[4] = 3
 	_, ok = microcode.read_image(bad[:])
 	testing.expect(t, !ok)
 	bad = data
@@ -237,7 +237,7 @@ decode_rejects_invalid_words :: proc(t: ^testing.T) {
 		u64(7) << 57 | u64(1) << 60,
 		u64(14) << 41 | 1, // MULH cannot take a bit-field width.
 		u64(15) << 41 | u64(1) << 5,
-		u64(3) << 39 | u64(63) << 31, // DEEP beyond the near reach (ADR 0033)
+		u64(3) << 39 | u64(64) << 31, // DEEP beyond the near reach (ADR 0033)
 		u64(30) << 26,
 		u64(3) << 24,
 		u64(1) << 16,

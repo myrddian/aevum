@@ -13,7 +13,9 @@
 // ssa-has: choose = JZ B
 // ssa-has: count = JMP B
 // ssa-has: count depth 1
-// ssa-has: twice = CALL add2, v
+// ssa-seq: twice DUP | CALL add2 | LEAVE | RET
+// ssa-asm-not: twice SAVE
+// ssa-asm-not: twice RESTORE
 // ssa-has: first refused variadic
 // ssa-has: handler refused interrupt
 // ssa-has: pick = JMPI v

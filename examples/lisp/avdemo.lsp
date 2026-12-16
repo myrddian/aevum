@@ -17,11 +17,16 @@
   (device-call :gfx-palette-set 20 1583590)
   (device-call :gfx-palette-set 21 15762773)
   (handler-case
-      (dotimes (i 4000)
-        (when *av-stop* (av-stopped))
-        (device-call :gfx-fill 24 176 176 64 20)
-        (device-call :gfx-fill (+ 32 (mod (* i 4) 128)) 192 32 32 21)
-        (device-call :gfx-present))
+      ; Replay the same 32 positions 125 times, checking stop on every frame.
+      (dotimes (pass 125)
+        (dotimes (i 32)
+          (when *av-stop* (av-stopped))
+          (device-call :gfx-fill 24 176 176 64 20)
+          (device-call :gfx-fill
+                       (aref #(32 36 40 44 48 52 56 60 64 68 72 76 80 84 88 92
+                               96 100 104 108 112 116 120 124 128 132 136 140 144 148 152 156) i)
+                       192 32 32 21)
+          (device-call :gfx-present)))
     (control-error () nil))
   (device-call :gfx-close)
   :graphics-closed)

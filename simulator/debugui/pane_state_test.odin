@@ -235,13 +235,13 @@ stacks_pane_shows_a_deep_stack_top_first_and_counts_the_rest :: proc(t: ^testing
 	shown := pane_rows(pane_body(b.ui.layout.panes[.Stacks])) / 2 - 1
 	testing.expect_value(t, stacks[1 + shown], fmt.tprintf("  ... %d more", 20 - shown))
 
-	// Past the 256 entries data_stack reads, the count is a lower bound.
+	// The push loop fills all 64 private operands. The next push traps without spilling.
 	debugview.step(&b.view, 4 * 280)
 	bench_frame(&b)
 	stacks = pane_text(&b, .Stacks)
-	expect_prefix(t, stacks[0], "DATA STACK  depth 300  ")
-	testing.expect_value(t, stacks[1], "  0  0000012B")
-	testing.expect_value(t, stacks[1 + shown], fmt.tprintf("  ... at least %d more", 256 - shown))
+	expect_prefix(t, stacks[0], "DATA STACK  depth 64  ")
+	testing.expect_value(t, stacks[1], "  0  0000003E")
+	testing.expect_value(t, stacks[1 + shown], fmt.tprintf("  ... %d more", 64 - shown))
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -11,9 +11,8 @@ import "cons32:native"
 
 // Machine-level debugging for the MCP tools and other hosts (spec/abi/c-odin-v7.md, ADR 0011
 // "Debugging through MCP"). Memory access is RAM only, 0 to RAM_SIZE - 1: a read of the device
-// range pops FIFOs and clears flags, so it is never offered. RAM is read as stored. The home
-// word of an on-chip data-stack entry is stale until a SPILL or a coherence write-back, so read
-// the data stack with read_data_stack.
+// range pops FIFOs and clears flags, so it is never offered. RAM is read as stored.
+// Read private operands separately with read_data_stack.
 
 MAX_ACCESS_COUNT :: 256
 MAX_BREAKPOINTS :: 16

@@ -5,7 +5,7 @@
 
 ; The bitmap loop with nothing between pushing the arguments and dropping a result, so the
 ; bench can subtract it from the bitmap rows.
-.version 6
+.version 7
     LIT.long 10
     NOP
 loop:

@@ -70,7 +70,7 @@ rect_flagged_refusal_returns_the_units_outstanding :: proc(t: ^testing.T) {
 		state := result.state.native
 		testing.expectf(t, reason == .Halted && state.tos == entry.result, "case %d: %v result %d",
 		                index, reason, state.tos)
-		testing.expectf(t, state.dsp == 0x00f00000 - 4 && state.fault_count == 1,
+		testing.expectf(t, state.dsp == 0x00f00000 && state.fault_count == 1,
 		                "case %d: dsp %08X, %d refusals", index, state.dsp, state.fault_count)
 		rect := entry.rect
 		resumed := entry.resumed

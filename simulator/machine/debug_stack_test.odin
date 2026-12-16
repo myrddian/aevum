@@ -12,35 +12,35 @@ import cpu "cons32:simulator/bindings"
 // Stack, frame chain and trap frame reads of the debugger (debug_stack.odin, debug_trap.odin).
 
 @(test)
-data_stack_spilled_and_on_chip :: proc(t: ^testing.T) {
+data_stack_full_private_file :: proc(t: ^testing.T) {
 	system: Machine
 	if !testing.expect(t, init(&system)) {
 		return
 	}
 	defer destroy(&system)
 
-	// 70 entries exceed the 64-entry buffer, so the deepest ones live in RAM.
+	// Every live register is visible at the breakpoint, including the oldest word.
 	b: Builder
-	for value in 0..<u32(70) {
+	for value in 0..<u32(64) {
 		lit(&b, value + 100)
 	}
 	op(&b, .HALT)
 	load_packed(t, &system, &b)
-	testing.expect(t, set_breakpoint(&system, 70 * 6))
+	testing.expect(t, set_breakpoint(&system, 64 * 6))
 	_, reason := run_until(&system, 100_000)
 	testing.expect_value(t, reason, Stop_Reason.Breakpoint)
-	testing.expect(t, inspect(&system).native.buffered < 70)
+	testing.expect(t, inspect(&system).native.buffered == 64)
 
 	stack := read_data_stack(&system, 1000)
 	defer delete(stack)
-	if testing.expect_value(t, len(stack), 70) {
+	if testing.expect_value(t, len(stack), 64) {
 		for entry, index in stack {
-			testing.expect_value(t, entry, 169 - u32(index))
+			testing.expect_value(t, entry, 163 - u32(index))
 		}
 	}
 	few := read_data_stack(&system, 3)
 	defer delete(few)
-	testing.expect(t, len(few) == 3 && few[0] == 169 && few[2] == 167)
+	testing.expect(t, len(few) == 3 && few[0] == 163 && few[2] == 161)
 
 	// A short stack lies wholly on chip, and an empty one has no entries.
 	small: Builder

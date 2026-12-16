@@ -26,7 +26,7 @@ BOOT_CLOCKS=50000000
 STEP_CLOCKS=50000000
 . "$here/session.sh"
 
-"$cc" --isa=6 -I kernel/include -o "$scratch/client.o" "$here/snd-clip/client.c"
+"$cc" --isa=7 -I kernel/include -o "$scratch/client.o" "$here/snd-clip/client.c"
 "$ld" --libc "$libc" -o "$scratch/SNDCLIP" "$scratch/client.o" "$libsnd"
 cp "$system_img" "$scratch/clip.img"
 "$disk_tool" "$scratch/clip.img" put "$scratch/SNDCLIP" /BIN/SNDCLIP

@@ -74,7 +74,8 @@ lisp_pair_short_stack :: proc(t: ^testing.T) {
 		}
 		op(&b, .LIVEPAIR)
 		state := expect_native_fault(t, &b, .Micro_Trap, 1)
-		testing.expect_value(t, state.native.dsp, 0x00f00000 - 4*u32(depth))
+		testing.expect_value(t, state.native.dsp, 0x00f00000)
+		testing.expect_value(t, state.native.buffered, u32(depth))
 	}
 }
 
@@ -86,7 +87,8 @@ lisp_bitmap_fault_preserves_operands :: proc(t: ^testing.T) {
 	lit(&b, 1)
 	op(&b, .LIVEPAIR)
 	state := expect_native_fault(t, &b, .Memory_Error)
-	testing.expect_value(t, state.native.dsp, 0x00f00000 - 12)
+	testing.expect_value(t, state.native.dsp, 0x00f00000)
+	testing.expect_value(t, state.native.buffered, 3)
 }
 
 @(test)

@@ -15,7 +15,9 @@
 // ssa-asm-count: count_bytes 2 PUT
 // ssa-asm-count: fill_halves 1 PUT
 // ssa-asm-count: walk_global 3 PUT
-// ssa-asm-count: walk_call 4 PUT
+// ssa-seq: walk_call LDL -12 | SAVE | LDL -4 | DUP | LIT 4 | ADD | STL -4 | LOAD | CALL twice | RESTORE | ADD
+// ssa-asm-count: walk_call 1 SAVE
+// ssa-asm-count: walk_call 1 RESTORE
 
 int g;
 

@@ -19,7 +19,8 @@ expect_result :: proc(
 	loc := #caller_location,
 ) {
 	testing.expect_value(t, state.phase, cpu.Phase.Halted, loc)
-	testing.expect_value(t, state.native.dsp, 0x00EFFFFC, loc)
+	testing.expect_value(t, state.native.dsp, 0x00F00000, loc)
+	testing.expect_value(t, state.native.buffered, 1, loc)
 	testing.expect_value(t, state.native.rsp, 0x01000000, loc)
 	testing.expect_value(t, state.a[3], 0x00E00000, loc)
 	value, has_tos := native_tos(system)
@@ -190,7 +191,9 @@ native_stack_traps :: proc(t: ^testing.T) {
 	mark(&overflow, "push")
 	lit(&overflow, 1)
 	branch(&overflow, .JMP, "push")
-	testing.expect_value(t, expect_trap(t, &overflow, 2).native.dsp, 0x00E00000)
+	full := expect_trap(t, &overflow, 2)
+	testing.expect_value(t, full.native.dsp, 0x00F00000)
+	testing.expect_value(t, full.native.buffered, 64)
 
 	return_underflow: Builder
 	op(&return_underflow, .RET)

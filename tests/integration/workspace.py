@@ -371,7 +371,7 @@ def inspection(directory, mcp, kernel, source, disk, cc):
         else:
             raise AssertionError(lines)
         output = "\n".join(pages)
-        assert "ELF32 little-endian CONS-32 relocatable object (ISA 6)" in output, output
+        assert "ELF32 little-endian CONS-32 relocatable object (ISA 7)" in output, output
         assert "Sections" in output and ".symtab" in output and "Symbols (" in output, output
         assert re.search(r"GLOBAL +OBJECT +\.bss +values", output), output
         assert re.search(r"GLOBAL +NOTYPE +UNDEF +External", output), output

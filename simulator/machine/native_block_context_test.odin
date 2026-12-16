@@ -33,9 +33,10 @@ v5_1_block_interrupt_can_switch_stacks :: proc(t: ^testing.T) {
 	mark(&b, "irq")
 	poke(&b, 0, TIMER0_PERIOD)
 	poke(&b, 1, IRQ_ACK)
-	op(&b, .SPILL)
+	// Interrupt entry saves the private operand frame before running the handler.
 	with(&b, .RDCTX, 0)
 	record(&b, 1, 0)
+	// Skip the count word and read the three saved operands, oldest first.
 	for index in 0..<3 {
 		lit(&b, BASE - 12 + 4 * u32(index))
 		op(&b, .LOAD)
@@ -67,7 +68,7 @@ v5_1_block_interrupt_can_switch_stacks :: proc(t: ^testing.T) {
 	result, reason := run_until(&system, 16_000)
 	testing.expect_value(t, reason, Stop_Reason.Halted)
 	testing.expect_value(t, result.state.native.tos, u32(0))
-	expect_ram(t, &system, RESULTS, {BASE - 12, 33, BLOCK_BUFFER + 128, DESTINATION + 128, 0})
+	expect_ram(t, &system, RESULTS, {BASE - 16, DESTINATION + 128, BLOCK_BUFFER + 128, 33, 0})
 	expect_ram(t, &system, 0x7900, {0x11223344, 0x11223344, 0x11223344, 0x11223344})
 	testing.expect(t, bytes.equal(source, system.ram[DESTINATION:DESTINATION + len(source)]))
 }
@@ -130,7 +131,7 @@ v5_1_block_breakpoints_steps_and_snapshot :: proc(t: ^testing.T) {
 	if !testing.expect(t, save_snapshot(&system, snapshot) && restore_snapshot(&fork, snapshot)) {
 		return
 	}
-	testing.expect_value(t, fork.version, native.VERSION_V6)
+	testing.expect_value(t, fork.version, native.VERSION_V7)
 	testing.expect_value(t, inspect(&fork).native.bus_profile, cpu.BUS_PROFILE_V5_1)
 	final, original_end := run_until(&system, 16_000)
 	replay, replay_end := run_until(&fork, 16_000)

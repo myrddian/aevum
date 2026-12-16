@@ -81,7 +81,8 @@ interrupt_round_trip :: proc(t: ^testing.T) {
 	expect_ram(t, &system, COUNTER, {N})
 	// The handler ran on the task's stacks with NPC pushed and IE clear.
 	expect_ram(t, &system, RESULTS, {0x00FFFFFC, 0})
-	testing.expect_value(t, state.native.dsp, 0x00EFFFFC)
+	testing.expect_value(t, state.native.dsp, 0x00F00000)
+	testing.expect_value(t, state.native.buffered, 1)
 	testing.expect_value(t, state.native.rsp, 0x01000000)
 	loops, _ := native_tos(&system)
 	testing.expect(t, loops > 50)
@@ -167,7 +168,7 @@ ctx_registers :: proc(t: ^testing.T) {
 		0x00F00000, 0x01000000, 0x00E00000, 0x00F00000, 0x00F00000, 0x01000000, 0x01000000, 0,
 		1, 0, 0x00D00000, 0x00F00100, 0x00FFFF00, 0x01000000, 0x00FFFFF0, 0x01000000, 0x00123450,
 	})
-	testing.expect_value(t, state.native.ds_limit, 0x00D00000)
+	testing.expect_value(t, state.a[14], 0x00D00000)
 	testing.expect_value(t, state.native.rs_limit, 0x00F00100)
 	testing.expect_value(t, state.a[9], 0x00E00000) // WRCTX 2 leaves the pair heap end
 	testing.expect_value(t, state.a[12], 0x00123450)
@@ -181,36 +182,32 @@ ctx_stack_switch :: proc(t: ^testing.T) {
 	}
 	defer destroy(&system)
 
-	// SPILL writes 3 2 1 to their homes, so the stack survives WRCTX 0 of the same DSP.
+	// SAVE pushes 3, 2, 1 and count onto descending RAM. RESTORE
+	// leaves the old top above the two older operands.
 	b: Builder
 	lit(&b, 1)
 	lit(&b, 2)
 	lit(&b, 3)
-	op(&b, .SPILL)
-	with(&b, .RDCTX, 0) // 00EFFFF4
-	with(&b, .WRCTX, 0)
-	op(&b, .ADD, .ADD)
+	op(&b, .SAVE)
+	with(&b, .RDCTX, 0)
 	record(&b, 1, 0)
-	// Without SPILL the entries are discarded and their homes hold what SPILL left there.
+	op(&b, .RESTORE, .ADD, .ADD)
+	record(&b, 1, 1)
+	// A DSP or DS_BASE write consumes its own argument only.
 	lit(&b, 5)
 	lit(&b, 6)
-	with(&b, .RDCTX, 0) // 00EFFFF8
+	with(&b, .RDCTX, 0)
 	with(&b, .WRCTX, 0)
-	record(&b, 2, 1)
-	// WRCTX 3 pops its operand, then discards the unspilled 9, so its home shows the 2 spilled
-	// there earlier. The spilled 6 remains below it.
-	lit(&b, 6)
-	op(&b, .SPILL)
-	lit(&b, 9)
 	lit(&b, 0x00F00000)
 	with(&b, .WRCTX, 3)
+	record(&b, 2, 2)
+	op(&b, .SAVE, .RESTORE)
 	with(&b, .RDCTX, 0)
-	record(&b, 3, 3)
-	op(&b, .SPILL) // Empty: nothing visible.
+	record(&b, 1, 4)
 	op(&b, .HALT)
 	run_v2(t, &system, &b)
-	expect_ram(t, &system, RESULTS, {6, 2, 1, 0x00EFFFF8, 2, 6})
-	expect_ram(t, &system, 0x00EFFFF4, {3, 2, 6})
+	expect_ram(t, &system, RESULTS, {0x00EFFFF0, 6, 6, 5, 0x00F00000})
+	expect_ram(t, &system, 0x00EFFFF0, {3, 1, 2, 0})
 }
 
 @(test)

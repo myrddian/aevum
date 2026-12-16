@@ -8,7 +8,7 @@ LIQUID_LIBS = build/libpp.o build/libgfxcore.o build/compat/libg2-driver.o
 
 build/liquid-bin: $(LIQUID)/main.c $(LIQUID_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
                   build/cons32cc build/cons32-ld build/libc.o
-	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o $(LIQUID_LIBS)
 
 build/LIQUID.DAT: $(LIQUID)/art.py | build

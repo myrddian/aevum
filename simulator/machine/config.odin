@@ -11,7 +11,7 @@ import cpu "cons32:simulator/bindings"
 
 // The machine configuration of C/Odin ABI v22 (spec/abi/c-odin-v22.md, Creating a machine): the
 // graphics selection and the four sizes of the V2 device. A machine is given one at init and
-// keeps it for life. Snapshot v19 covers the two historical emulators.
+// keeps it for life. Snapshot v20 covers the two historical emulators.
 
 Machine_Config :: struct {
 	// Host selector. V2 and emulator_2 both expose guest graphics version 2.

@@ -65,7 +65,7 @@ int ssa_add_param(SsaFunc *f, int b, int code)
 /* Raw context and interrupt operations, which the old path keeps as written. */
 int ssa_is_context(Op op)
 {
-    return op == OP_RDCTX || op == OP_WRCTX || op == OP_SPILL || op == OP_SETTVEC ||
+    return op == OP_RDCTX || op == OP_WRCTX || op == OP_EI_RET || op == OP_SETTVEC ||
            op == OP_SETIVEC || op == OP_IRET || op == OP_EI || op == OP_DI || op == OP_STACKROOM;
 }
 
@@ -85,7 +85,7 @@ static SsaRefusal scan(const SsaFunc *f)
         if (code[i].fixed) {
             return SSA_REFUSE_FIXED;
         }
-        if (ssa_is_context(code[i].op)) {
+        if (ssa_is_context(code[i].op) || code[i].op == OP_SAVE || code[i].op == OP_RESTORE) {
             context = SSA_REFUSE_CONTEXT;
         }
     }

@@ -7,9 +7,9 @@
 // expect: 0x7356F180
 // Interrupts arriving mid-loop while the loop's locals live on the data stack (ADR 0034).
 // Timer 0 raises IRQ source 0 every 2003 edges, so ticks land between arbitrary instructions of
-// the loops below. The handler runs on the same data stack, above the interrupted locals and
-// temporaries, and calls a recursion deep enough to push them out of the 64-entry buffer into
-// RAM, from where they are filled again after IRET. Every result must equal host cc's, every
+// the loops below. Interrupt entry saves all live registers, the handler runs a recursive C
+// workload in a clean register file, then IRET restores the interrupted locals and temporaries.
+// Every result must equal host cc's, every
 // churn must give its value, and enough ticks must arrive during the work.
 //   result: the check hash, or 0xBAD when too few ticks arrived or a churn went wrong
 #include <cons32.h>
@@ -28,7 +28,7 @@ static volatile int churn_errors;
 
 __interrupt void tick(void);
 
-/* Three words a level: 24 levels fill more than the buffer. */
+/* The recursion exercises the call ABI while the interrupted operands remain saved. */
 static unsigned churn(unsigned depth, unsigned seed)
 {
     unsigned here = seed * 3u + depth;
@@ -121,11 +121,13 @@ int main(void)
 
 void __interrupt tick(void)
 {
-    *CONS32_IRQ_ACK = 1;
     ticks = ticks + 1;
     if (churn(24u, (unsigned)ticks & 3u) != churn_want[(unsigned)ticks & 3u]) {
         churn_errors = churn_errors + 1;
     }
+    /* Churn can outlast a timer period. Acknowledge its level after doing the work so IRET
+     * can make forward progress without changing the interrupt rate or recursion depth. */
+    *CONS32_IRQ_ACK = 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

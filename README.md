@@ -646,22 +646,24 @@ reports exact virtual edge counts and separate host timings for rendering, blitt
 
 ## Packed native instructions and the console
 
-[Native ISA v6](spec/isa/native-v6.md) uses 16-bit instruction slots and even byte PCs. Common
+[Native ISA v7](spec/isa/native-v7.md) uses 16-bit instruction slots and even byte PCs. Common
 literals, frame slots and relative control transfers fit in one slot. A long instruction carries
-a full 32-bit operand. Native assembly uses `.version 6`. Rebuild the kernel and system disk with
-the current toolchain to run native code. The monitor reads C32N v6, C32U v3, and snapshots v12 through v16.
+a full 32-bit operand. Native assembly uses `.version 7`. Rebuild the kernel and system disk with
+the current toolchain to run native code. Current images use C32N v7 and C32U v4. Use [snapshot v20](spec/snapshots/format-v20.md)
+only for profiles with serializable device state. The compact processor has 64 private operand
+registers. SAVE and RESTORE transfer the live set explicitly. See the [v7 calling convention](spec/abi/c-calling-v7.md).
 The packed ISA retains tagged pairs, device refusals, clock reads and block transfers, and adds the rectangle operations MOVER, FILLR and MOVEK and the stack exchanges XCH and PUT beside a one-clock PICK ([ADR 0033](docs/adr/0033-stack-exchange.md)).
 
 The reset layout sets the data stack to the region from T − 2 MiB to T − 1 MiB and the return
 stack to the top MiB of RAM. The pair arena starts empty. A kernel or standalone program can
-configure one with `PAIRSET`. [Packed ABI and file formats](spec/abi/packed-native-v6.md) ·
+configure one with `PAIRSET`. [Packed instruction layout](spec/abi/packed-native-v6.md) ·
 [ADR 0024](docs/adr/0024-packed-native-instructions.md)
 
 `make demo-phase5a` opens the desktop and runs [console.s32](examples/console.s32), an echo program. It polls the input FIFO, shows typed printable ASCII in the text plane, handles Enter and Backspace as LF, CR and BS characters (the desktop sends those keys as characters as well as key events), wraps at column 80 and scrolls at the bottom. To drive it headlessly, start `build/cons32-mcp build/console-echo.c32n` after `make build/console-echo.c32n`, call `console_type` with the text, advance with `run_clocks` (4,096 clocks cover a few characters, while a scroll takes more than 32,768, so the test allows 98,304 per line) and call `console_read` to get the screen as 30 lines of text. [tests/integration/console.sh](tests/integration/console.sh) does this.
 
 ## The C and HolyC32 compiler
 
-`cons32cc` compiles C and HolyC32 to packed C32N v6 images and relocatable ELF objects. `make` builds it as `build/cons32cc` with the host C compiler. Its own source is written in the subset it accepts, and `make compiler-selfcheck` (part of `make test`) proves it: `build/cons32cc` compiles every compiler source except `sys_host.c`, plus the stub portability layer `compiler/sys_stub.c`, into `build/cons32cc-self.c32n`. The monitor runs that image, which loads, starts and calls `main`. `main` reaches its first host request and the stub's `abort` halts with TOS `DEADBEEF`.
+`cons32cc` compiles C and HolyC32 to packed C32N v7 images and relocatable ELF objects. `make` builds it as `build/cons32cc` with the host C compiler. Its own source is written in the subset it accepts, and `make compiler-selfcheck` (part of `make test`) proves it: `build/cons32cc` compiles every compiler source except `sys_host.c`, plus the stub portability layer `compiler/sys_stub.c`, into `build/cons32cc-self.c32n`. The monitor runs that image, which loads, starts and calls `main`. `main` reaches its first host request and the stub's `abort` halts with TOS `DEADBEEF`.
 
 ```text
 cons32cc [-HC | -std=c] [-c] [-S | -E] [--check] [--isa=6] [-nostart] [-I dir]... [-o out] file
@@ -677,7 +679,7 @@ cons32cc --compile-all [-HC | -std=c] [-c | -S | -E] [--check] [--isa=6] [-nosta
 | `-E` | Write the preprocessed text |
 | `-S` | Write native assembly, which `cons32-native asm` turns into the same image |
 | `--check` | Parse and check only, writing nothing |
-| `--isa=6` | Select the default packed [native ISA v6](spec/isa/native-v6.md) target. |
+| `--isa=7` | Select the default packed [native ISA v7](spec/isa/native-v7.md) target. |
 | `-nostart` | Leave the runtime's `start.c` out. The program defines `_start`, and may define `abort`, `exit` and `abs`. In an object, the file that defines `_start` is the program object, and its `__cc_entry` is `CALL _start; HALT` |
 | `-I dir` | Add an include directory, searched before the runtime headers |
 | `--ssa`, `--no-ssa` | SSA is the default for host and guest C and HolyC32. Use `--no-ssa` for one translation or `make CONS32CC_SSA=0` for a whole-system opt-out. [Compiler default](docs/adr/0037-default-ssa.md) |
@@ -1379,7 +1381,7 @@ build/cons32-disk old-v2.img upgrade
 | Research and provenance | [CADR analysis](docs/research/cadr.md), [source provenance](docs/provenance/sources.md) and [decision records](docs/adr/0001-0005.md) |
 | Processor | [CPU v1 datapath and timing](spec/microarchitecture/processor-v1.md), [microcode encoding v1](spec/microcode/format-v1.md), [C/Odin ABI v13](spec/abi/c-odin-v13.md) and decisions [0009](docs/adr/0009-cpu-v1.md), [0010](docs/adr/0010-phase5a-platform-and-compiler.md) and [0011](docs/adr/0011-phase5c-kernel.md). The [v0 design](spec/microarchitecture/processor.md) is retired |
 | VM | [Synchronous memory bus](spec/bus/memory-v5.md), trace monitor, [snapshots](spec/snapshots/format-v11.md), headless and desktop attach MCP and [architecture decision](docs/adr/0006-phase2-memory.md) |
-| Native programming | [Packed native ISA v6](spec/isa/native-v6.md), 16-bit slots, full-width long operands, even byte PCs, tagged fixnums and cons cells. Sequential single-microword operations can dispatch one per clock. |
+| Native programming | [Packed native ISA v7](spec/isa/native-v7.md), 16-bit slots, full-width long operands, even byte PCs, tagged fixnums and cons cells. Sequential single-microword operations can dispatch one per clock. |
 | Peripherals | [MMIO map and protocol](spec/devices/mmio-v8.md), the [FAT-simple disk format](spec/disk/fat-v2.md), text mode, interrupt controller, SDL desktop, monitor exports and MCP input, mailbox and console |
 | Graphics | C17 reference model, SDL display and headless export implemented. [Plan G1](docs/superpowers/plans/2026-11-26-graphics-device.md), [host measurements](docs/superpowers/specs/2026-11-26-graphics-design.md#open-measurements) and [ADR 0013](docs/adr/0013-graphics-device.md) (Proposed) |
 | Copper and Blitter | Dual Copper lists, graphics-memory blits and explicit page flips implemented. [ADR 0017](docs/adr/0017-copper-blitter.md) (Proposed) and [delivery graph](docs/superpowers/plans/2026-11-27-copper-blitter-delivery.md) |

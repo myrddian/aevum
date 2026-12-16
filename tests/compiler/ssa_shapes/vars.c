@@ -12,8 +12,9 @@
 // ssa-not: counter LDL
 // ssa-not: counter STL
 // ssa-has: counter = PHI
-// ssa-has: addr_taken LDL
-// ssa-has: addr_taken LEAL
+// ssa-seq: addr_taken STL -4 | LEAL -4 | CALL take | LDL -4 | LEAVE | RET
+// ssa-asm-not: addr_taken SAVE
+// ssa-refused: addr_taken context
 // ssa-refused: vararg_sum variadic
 // ssa-has: ret_record LDL
 

@@ -12,7 +12,7 @@
 ; scrolls up one row.
 ;
 ; Try it with `make demo-phase5a`, or headlessly through MCP console_type and console_read.
-.version 6
+.version 7
     LIT 1
     LIT 0xf0056000
     STORE

@@ -4,8 +4,8 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Checks the images lisp_desktop.sh boots: a C32N v6 kernel, and a C32U v3 microstore that is
-# the packed v6 build. Prints the count of assembled words other than HALT and of dispatch
+# Checks the images lisp_desktop.sh boots: a C32N v7 kernel, and a C32U v4 microstore that is
+# the packed v7 build. Prints the count of assembled words other than HALT and of dispatch
 # entries other than UNSET.
 set -eu
 
@@ -21,8 +21,8 @@ fail() {
 image_header() {
     od -An -tx1 -N 8 "$1" | tr -d '[:space:]'
 }
-[ "$(image_header "$kernel")" = 4333324e06000000 ] || fail 'the cold kernel image is not C32N v6'
-[ "$(image_header "$microcode")" = 4333325503000000 ] || fail 'the microstore image is not C32U v3'
+[ "$(image_header "$kernel")" = 4333324e07000000 ] || fail 'the cold kernel image is not C32N v7'
+[ "$(image_header "$microcode")" = 4333325504000000 ] || fail 'the microstore image is not C32U v4'
 microstore=$(od -An -v -tu1 -j 8 "$microcode" | awk '
     { for (i = 1; i <= NF; i++) {
         if (byte < 32768) {
@@ -37,11 +37,11 @@ microstore=$(od -An -v -tu1 -j 8 "$microcode" | awk '
     } }
     END {
         if (byte != 34816) exit 1
-        printf "C32N v6 boot, C32U v3: %d non-HALT microwords through 0x%03X, %d dispatch entries\n",
+        printf "C32N v7 boot, C32U v4: %d non-HALT microwords through 0x%03X, %d dispatch entries\n",
                count, last, entries
     }') || fail 'the native microstore image has the wrong size'
 build/cons32-microasm microcode/native/stack-v6.uasm > "$scratch/stack-v6.c32u"
-cmp -s "$microcode" "$scratch/stack-v6.c32u" || fail 'the native microstore differs from the packed v6 build'
+cmp -s "$microcode" "$scratch/stack-v6.c32u" || fail 'the native microstore differs from the packed v7 build'
 printf '%s\n' "$microstore"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -12,8 +12,17 @@ import "core:testing"
 import "cons32:native"
 
 @(test)
+private_register_operations :: proc(t: ^testing.T) {
+	image, error := assemble(".version 7\nSAVE\nRESTORE\nEI_RET\n", context.allocator)
+	defer delete(image)
+	testing.expect_value(t, error.message, "")
+	want := [?]byte{0x3B, 0, 0x50, 0, 0x51, 0}
+	testing.expect(t, bytes.equal(image[8:], want[:]))
+}
+
+@(test)
 mixed_code_data_aligns_before_label :: proc(t: ^testing.T) {
-	source := `.version 6
+	source := `.version 7
 NOP
 LIT.long 0x12345678
 JMP target
@@ -28,7 +37,7 @@ LIT alias
 	defer delete(image)
 	testing.expect_value(t, error.message, "")
 	want := [?]byte{
-		'C', '3', '2', 'N', 6, 0, 0, 0,
+		'C', '3', '2', 'N', 7, 0, 0, 0,
 		0x43, 0, 0xFE, 0x01, 0x78, 0x56, 0x34, 0x12,
 		0x0E, 3, 0xFF, 0xFF, 16, 0, 0, 0, 0, 0,
 		0x0E, 0xFE, 0xFE, 0x01, 12, 0, 0, 0, 0xFE, 0x01, 12, 0, 0, 0,
@@ -38,7 +47,7 @@ LIT alias
 
 @(test)
 packed_disassembly_round_trips_invalid_bytes :: proc(t: ^testing.T) {
-	source := `.version 6
+	source := `.version 7
 .half 0xFE0E
 .half 0x0EFE
 .half 0x0001
@@ -57,7 +66,7 @@ packed_disassembly_round_trips_invalid_bytes :: proc(t: ^testing.T) {
 	}
 
 	text := strings.builder_make(context.temp_allocator)
-	strings.write_string(&text, ".version 6\n")
+	strings.write_string(&text, ".version 7\n")
 	code, _ := native.unpack(image)
 	for pc := 0; pc < len(code); {
 		buffer: [96]byte
@@ -104,7 +113,7 @@ relaxation_revisits_an_earlier_branch :: proc(t: ^testing.T) {
 packed_assembly_refuses_legacy_and_unrepresentable_forms :: proc(t: ^testing.T) {
 	bad := [?]string{
 		".version 5.1\nHALT\n",
-		".version 6\n",
+		".version 7\n",
 		"LIT.short 128\n",
 		"LDL.short -1028\n",
 		"ADD.long\n",

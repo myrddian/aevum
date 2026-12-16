@@ -5,7 +5,7 @@
 
 ; Debug view fixture: pushes 0, 1, 2 and so on without end, one value per DUP, LIT 1, ADD,
 ; so the data stack grows one entry deeper each loop with the largest value on top.
-.version 6
+.version 7
     LIT 0           ; 00000000
 loop:
     DUP             ; 00000002

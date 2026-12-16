@@ -33,7 +33,7 @@ expect_v4_layout :: proc(t: ^testing.T, ram_mib: u32, loc := #caller_location) {
 	defer destroy(&system)
 	state := run_native(t, &system, halt_image())
 	testing.expect_value(t, state.phase, cpu.Phase.Halted, loc)
-	testing.expect_value(t, system.version, 6, loc)
+	testing.expect_value(t, system.version, 7, loc)
 	testing.expect_value(t, state.native.dsp, top - MIB, loc)
 	testing.expect_value(t, state.native.rsp, top, loc)
 	testing.expect_value(t, state.native.ds_limit, top - 2 * MIB, loc)
@@ -92,16 +92,16 @@ v4_image_end_limit :: proc(t: ^testing.T) {
 	defer destroy(&system)
 	image := make([]byte, native.HEADER_BYTES + 14 * MIB + 4)
 	defer delete(image)
-	copy(image, native.HEADER_V6)
+	copy(image, native.HEADER_V7)
 	testing.expect(t, !load_native(&system, image))
-	testing.expect_value(t, system.version, 6)
+	testing.expect_value(t, system.version, 7)
 	message := native_load_error(&system, image)
 	testing.expectf(t, strings.contains(message, "14680068 bytes"), "message: %s", message)
 	testing.expectf(t, strings.contains(message, "14680064 bytes"), "message: %s", message)
 
 	fits := image[:native.HEADER_BYTES + 14 * MIB]
 	testing.expect(t, load_native(&system, fits))
-	testing.expect_value(t, system.version, 6)
+	testing.expect_value(t, system.version, 7)
 	testing.expect_value(t, native_load_error(&system, image[:9]), "invalid CONS-32 native image")
 }
 

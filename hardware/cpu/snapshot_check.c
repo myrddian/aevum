@@ -74,6 +74,10 @@ static bool stack_consistent(const StackState *stack)
         stack->write_back_floor > CONS32_STACK_BUFFER_WORDS) {
         return false;
     }
+    if (stack->private_operands) {
+        return stack->write_back == WRITE_BACK_PENDING && stack->write_back_floor == 0 &&
+               stack->ds_base == 0 && stack->ds_limit == 0;
+    }
     if (stack->write_back == WRITE_BACK_PENDING) {
         return stack->write_back_floor == 0;
     }
@@ -191,7 +195,7 @@ static bool bus_consistent(const Cpu *cpu)
     switch (bus->purpose) {
     case BUS_OWN: return own_consistent(cpu);
     case BUS_FILL:
-    case BUS_SPILL: return stack_transfer_consistent(cpu);
+    case BUS_SPILL: return !cpu->stack.private_operands && stack_transfer_consistent(cpu);
     case BUS_PREFETCH: return bus->lanes == FULL_LANES && prefetch_consistent(cpu);
     default: return false;
     }

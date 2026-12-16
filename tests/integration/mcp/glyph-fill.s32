@@ -6,7 +6,7 @@
 ; Fill the 128 x 96 glyph map (peripherals v10) with the cell word FFFFFFFF, so glyph_read of the
 ; whole map has a reply over the MCP response cap: each cell is 10 decimal digits in cells and a
 ; U+FFFD in lines.
-.version 6
+.version 7
     LIT 0xf02a0000
 fill:
     LIT 0xffffffff

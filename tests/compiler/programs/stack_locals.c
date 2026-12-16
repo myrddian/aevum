@@ -6,7 +6,8 @@
 
 // expect: 0x32B1A261
 // asm-seq: PICK 2 | PICK 2 | ADD | OVER | ADD | PUT 3 | DROP | DROP | RET
-// asm-seq: ENTER 16 | DUP | LIT 1 | ADD | LIT 0 | STL -12
+// asm-seq: ENTER 16 | DUP | STL -4 | LIT 1 | ADD | STL -8 | LIT 0 | STL -12
+// asm-seq: LEAL -12 | LDL -8 | LDL -16 | ADD | CALL __S68_set_through | LDL -16 | LDL -12 | ADD
 // asm-seq-not: OVER | PUT 2
 // asm-seq-not: DUP | PUT 1
 #include "check.h"

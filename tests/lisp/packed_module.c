@@ -31,7 +31,7 @@ uint32_t module_bridge(uint32_t ordinal)
 
 static bool begin(ModuleBuffer *image)
 {
-    const uint32_t header[] = {MODULE_MAGIC, 2, 6, 0, 1, 0, 1, 0};
+    const uint32_t header[] = {MODULE_MAGIC, MODULE_VERSION, MODULE_ISA, 0, 1, 0, 1, 0};
     for (uint32_t i = 0; i < MODULE_HEADER_WORDS; i++) {
         if (!module_put(image, header[i])) {
             return false;

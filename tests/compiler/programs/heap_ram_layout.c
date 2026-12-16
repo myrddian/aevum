@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// cc: --isa=6
+// cc: --isa=7
 // expect: 0xD
-// The default v6 image uses RAM up to DS_LIMIT (T - 2 MiB). On the default 16 MiB
+// The default v7 image uses RAM up to DS_LIMIT (T - 2 MiB). On the default 16 MiB
 // machine, 13 separate 1 MiB allocations fit. Both ends of each piece must be RAM.
 #include <stdlib.h>
 
-#if __CONS32_ISA__ != 6
-#error "__CONS32_ISA__ is not 6 with --isa=6"
+#if __CONS32_ISA__ != 7
+#error "__CONS32_ISA__ is not 7 with --isa=7"
 #endif
 
 #define PIECE 0x00100000

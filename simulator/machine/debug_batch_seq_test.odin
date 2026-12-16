@@ -44,9 +44,10 @@ seq_call_loop :: proc() -> (image: []byte, hot: u32) {
 	mark(&b, "done")
 	op(&b, .HALT)
 	mark(&b, "hot")
-	hot = builder_pc(&b)
 	lit(&b, 3)
 	mark(&b, "spin")
+	// Break once per iteration so even a short DMA transfer exercises repeated resumes.
+	hot = builder_pc(&b)
 	lit(&b, 1)
 	op(&b, .SUB, .DUP)
 	branch(&b, .JZ, "back")
@@ -72,7 +73,8 @@ start_seq_loop :: proc(t: ^testing.T, system: ^Machine, image: []byte) -> bool {
 		system.devices[cpu.DISK_OFFSET + DISK_LBA * 512 + i] = u8(11 + i * 37)
 	}
 	devices := &system.devices[0]
-	ok := cpu.cons32_devices_bus(devices, .Write, TIMER0_PERIOD, 97, 15) == cpu.BUS_READY
+	// Leave time for IRQ register save, acknowledgement and restore before the next tick.
+	ok := cpu.cons32_devices_bus(devices, .Write, TIMER0_PERIOD, 197, 15) == cpu.BUS_READY
 	ok &&= cpu.cons32_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15) == cpu.BUS_READY
 	return testing.expect(t, ok)
 }

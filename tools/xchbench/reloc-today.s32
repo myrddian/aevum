@@ -5,7 +5,7 @@
 
 ; check_relocations (kernel/elf.c) reduced to its own loop, as cons32cc -S emits it on
 ; main 473148d, with a stub text_relocation. N valid entries; the bench times the call.
-.version 6
+.version 7
     LIT.long 10
     DUP                         ; N entries at 00100000: offset 4k, info 0x109 (index 1, type 9)
 gen:

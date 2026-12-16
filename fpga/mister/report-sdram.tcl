@@ -24,11 +24,11 @@ if {[file exists gfx/v2_review.sv]} {
     set sdram_dst(captured_data) [get_registers {*|machine|ram|low_half[*] *|machine|ram|reply[*]}]
     set guest {}
     foreach_in_collection clk [get_clocks {*|mem_pll|*|divclk}] {
-        if {abs([get_clock_info -period $clk] - 62.5) < 0.01} {
+        if {abs([get_clock_info -period $clk] - 31.25) < 0.01} {
             lappend guest [get_clock_info -name $clk]
         }
     }
-    if {[llength $guest] != 1} {error "expected one 16 MHz CPU PLL output"}
+    if {[llength $guest] != 1} {error "expected one 32 MHz CPU PLL output"}
 } else {
     lappend required cons32_cpu
 }

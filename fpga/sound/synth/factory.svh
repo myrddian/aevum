@@ -185,7 +185,11 @@
 	logic signed [15:0] fx_sample, scaled;
 	logic [7:0] factor;
 	logic signed [21:0] fl, fr, fs;
-	wire signed [15:0] trunc_product = product[23:8];
+	// One scaler for the entire 56-clock scan. Keep the wave RAM and
+	// programmable multiplier off both factory accumulation paths.
+	wire signed [8:0] gain = {1'b0,factor};
+	wire signed [23:0] factory_product = fx_sample * gain;
+	wire signed [15:0] trunc_product = factory_product[23:8];
 	always_ff @(posedge clk) begin
 		if (factory_clear || tick) begin
 			epoch <= factory_clear ? 0 : ~epoch;

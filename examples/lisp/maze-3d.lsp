@@ -37,13 +37,15 @@
   (when *mz3-controls* (mz3-handle-key (%maze-key nil)))
   (and (not (eq *mz3-state* :quit)) (not (eq *mz3-state* :restart))))
 
+; Poll once per move. A paused player blocks until a control key arrives.
 (defun mz3-wait-for-play ()
   (when *mz3-controls*
-    (mz3-handle-key (%maze-key nil))
+    (let ((key (%maze-key nil)))
+      (when key (mz3-handle-key key)))
     (loop
       (unless (or (eq *mz3-state* :ready) (eq *mz3-state* :paused)) (return nil))
       (mz3-handle-key (%maze-key t))))
-  (mz3-draw-p))
+  (and (not (eq *mz3-state* :quit)) (not (eq *mz3-state* :restart))))
 
 (defun mz3-fill (x y w h ink)
   (when (mz3-draw-p) (device-call :gfx-fill x y w h ink)))
@@ -211,7 +213,8 @@
                    (mz3-frame path 0 0 moves success nil)))))
     (dotimes (i (truncate (+ moves (1- stride)) stride))
       (when (mz3-wait-for-play)
-        (setq step (mz-min (+ step stride) moves))
+        (setq step (+ step stride))
+        (when (> step moves) (setq step moves))
         (if *mz3-native*
             (mz3-native-frame path older step nil)
             (mz3-frame path older step moves success last))

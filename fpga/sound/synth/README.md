@@ -15,13 +15,18 @@ oscillators remain available to the standalone equivalence tests.
 ## Compact board
 
 The [audio endpoint](../compact/cons32_audio_endpoint.sv) uses the existing
-16 MHz CPU bus and the related 64 MHz PLL clock. No processor receives
+32 MHz CSC bus and the related 64 MHz PLL clock. No processor receives
 a new private interface. Only the GUS uses the sample SDRAM port.
 The GUS produces the 44.1 kHz tick independently of CPU stalls. The endpoint
 captures three signed 22-bit sums on that edge. The mixer adds them once
 after the twelve-channel scan, then runs the existing filter and master.
 Captured sums survive a delayed scan start. The output is published on the
 following tick. This removes the previous eight-slot mixer walk.
+
+[ADR 0065](../../../docs/adr/0065-factory-scaling.md) gives the factory voices
+one shared signed 16-bit by unsigned 8-bit scaler. This isolates the factory
+stereo sums from programmable waveform reads. The earlier standalone results
+below describe the previous shared product.
 
 The [bus timing](../../../spec/devices/synth-dsp-v2.md#compact-board-adapter)
 includes two wait cycles for factory registers, DSP registers and RAMP_STATUS.

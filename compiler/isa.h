@@ -9,8 +9,8 @@
 
 #include <stdint.h>
 
-/* C32N v6 has no profile selector. All v5.1 facilities remain enabled. */
-#define CONS32_ISA_V6 6
+/* C32N v7 has no profile selector. All v5.1 facilities remain enabled. */
+#define CONS32_ISA_V7 7
 
 int isa_context_code_valid(int isa, int is_read, uint32_t code);
 const char *isa_context_code_range(int isa, int is_read);

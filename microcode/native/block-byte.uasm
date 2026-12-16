@@ -9,7 +9,7 @@
 .traps trap_
 
 op_moveb:
-    SUB A15 DSP -> A35 FLAGS CALL block_operands
+    CALL block_operands
     PASS_L A23 ZERO -> M3 IF Z JMP block_zero
     SUB A23 IR_ADDRESS -> A38
     PASS_M A0 M6 FLAGS
@@ -55,7 +55,7 @@ block_moveb_explicit:
     SUB A0 ONE -> M4 JMP block_moveb_backward
 
 op_fillb:
-    SUB A15 DSP -> A35 FLAGS CALL block_operands
+    CALL block_operands
     PASS_L A23 ZERO -> M3 IF Z JMP block_zero
     SUB A23 IR_ADDRESS -> A38
     PASS_M A0 M6 FLAGS

@@ -25,7 +25,7 @@
 #   // asm-seq-not: A | B  optional, repeatable. No consecutive lines may equal A, B, ..., for
 #                        tests that pin a rewrite away.
 #   // with: PATH        optional, repeatable. As in diagnostics/: a further input file.
-#   // cc: OPTIONS       optional, repeatable. Compiler options such as -nostart or --isa=6,
+#   // cc: OPTIONS       optional, repeatable. Compiler options such as -nostart or --isa=7,
 #                        passed before FILE to the compile and to the -S compile. Such a program
 #                        is not repeated as an ELF object, whose code is native ISA v2.
 # The run is `MONITOR --native out.c32n --max-clocks 50000000 --text screen.txt` and must halt

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Compact MiSTer profile. Two related PLL clocks, four graphics ticks per guest tick.
+// Compact MiSTer profile. Two related PLL clocks, two graphics ticks per guest tick.
 // Requests are stable through the falling guest clock. Register the reply before
 // the next rising edge. Keep the memory service running while the CPU waits.
 module cons32_video_port (
@@ -28,14 +28,14 @@ module cons32_video_port (
 	logic marker = 0;
 	logic cpu_sample;
 	always_ff @(negedge cpu_clk) marker <= !marker;
-	logic [19:0] refresh;
+	logic [20:0] refresh;
 	wire due=cpu_sample != marker && !reset;
-	wire blank=refresh>=20'd799997;
+	wire blank=refresh>=21'd1599997;
 	guest_fwd_t guest_fwd;
 	guest_rev_t guest_rev,reply;
 	timebase_fwd_t timebase_fwd;
 	timebase_rev_t timebase_rev;
-	assign guest_fwd={command,address,lanes,wdata};
+	assign guest_fwd={reply.ready ? 2'd0 : command,address,lanes,wdata};
 	assign timebase_fwd={due,blank};
 	logic refresh_irq,start_irq,publish_irq,init_q;
 	always_ff @(posedge clk) begin
@@ -50,7 +50,7 @@ module cons32_video_port (
 			start_irq<=timebase_rev.irq9;
 			publish_irq<=timebase_rev.irq10;
 			if(!blank || timebase_rev.irq6)
-				refresh<=blank ? refresh-20'd799997 : refresh+20'd3;
+				refresh<=blank ? refresh-21'd1599997 : refresh+21'd3;
 		end
 	end
 	assign initialized=init_q && !reset;

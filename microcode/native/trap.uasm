@@ -9,19 +9,9 @@
 ; or the frame is busy, and otherwise delivers. A18 is the frame and A19 the handler. The stubs
 ; and delivery use only temporaries: A10, M3, M4, M6 and M7.
 
-; A mapped TRAP commits its own microword. Only ROT's depth check (frames.uasm) changes state
-; there: on one or two entries it has popped c into M5, with the depth in A5, so the stub pushes c
-; back and the operands stay, as in v2. Vector 1 in ROT comes from depth 0 with A5 = 0.
-; Coupling: this stub depends on op_rot keeping the depth in A5 and c in M5 at its TRAP 1.
+; The operand unit checks the entire index before changing the register file.
 trap_1:
-    PASS_M A0 IR -> A10
-    SUB A10 M11 -> A10                  ; M11 = 24
-    SUB A10 M12 -> A10                  ; M12 = 16
-    SUB A10 FOUR FLAGS                  ; Z when IR = 0x2C, ROT
-    PASS_M A0 ONE -> M3 IF NZ JMP trap_at_ir
-    PASS_L A5 ZERO FLAGS
-    IF Z JMP trap_at_ir
-    PASS_M A0 M5 -> TOS PUSH JMP trap_at_ir
+    PASS_M A0 ONE -> M3 JMP trap_at_ir
 trap_2:
     PASS_M A0 M2 -> M3 JMP trap_at_ir
 trap_3:
@@ -58,7 +48,7 @@ trap_at_ir:
     PASS_M A0 IR_ADDRESS -> M6
 
 ; FAULT_VECTOR is clear from the first frame access until the handler starts, so a bus error on
-; the frame or on the trapped stack's spill stops the machine instead of re-entering vector 7.
+; the frame stops the machine instead of re-entering vector 7.
 trap_check:
     PASS_L A19 ZERO FLAGS
     IF Z JMP trap_halt                  ; no handler: halt as v2 does
@@ -97,12 +87,12 @@ trap_fields:
     PASS_L A10 IE STORE                 ; 44 IE
     ADD A10 FOUR -> A10
     PASS_L A10 M7 STORE                 ; 48 FAULT_ADDRESS
-; SPILL as opcode 3B does it, then the task-switch order of native ISA v2: RS_LIMIT, RS_BASE,
-; RSP, FP, DS_LIMIT, DS_BASE and DSP last. Writing DS_BASE and DSP discards no entry, since the
-; spill left none on chip.
-    SUB A15 DSP FLAGS
+; A trap terminates the failed continuation. Discard private operands without
+; touching the failing stack. Recovery runs with its own stacks and empty file.
+trap_discard:
+    PASS_M A20 CTX FLAGS
     IF Z JMP trap_switch
-    PASS_M A0 DSP LOAD
+    PASS_M A0 ZERO POP JMP trap_discard
 trap_switch:
     ADD A10 M12 -> A10                  ; 64, M12 = 16
     PASS_L A10 ZERO -> A16 LOAD

@@ -148,6 +148,7 @@ typedef struct Walk {
     StackFunction *f;
     int *queue;
     int tail;
+    int operands;
 } Walk;
 
 static int visit(Walk *w, int at, int depth)
@@ -183,12 +184,16 @@ static int visit_table(Walk *w, int i, int depth)
 }
 
 /* A return is LEAVE then RET, with exactly the result above the function's part. */
-static int valid_end(const StackFunction *f, int i, int depth)
+static int valid_end(const StackFunction *f, int i, int depth, int operands)
 {
     const Insn *code = f->image->code;
 
     if (code[i].op == OP_LEAVE) {
-        return depth == f->result_words && i + 1 < f->end && code[i + 1].op == OP_RET;
+        return depth == f->result_words && i + 1 < f->end &&
+               (code[i + 1].op == OP_RET || (operands && code[i + 1].op == OP_IRET));
+    }
+    if (operands && code[i].op == OP_RET) {
+        return depth == f->result_words; /* includes frameless leaves */
     }
     return code[i].op != OP_RET || code[i - 1].op == OP_LEAVE;
 }
@@ -202,13 +207,26 @@ static const char *step(Walk *w, int i)
     int push;
     StackFlow flow = stack_locals_effect(in, &pop, &push);
 
+    /* The post-allocation proof counts logical operands across nested save pairs. It never
+     * changes frame slots or the order of context instructions. */
+    if (w->operands && !in->fixed) {
+        switch (in->op) {
+        case OP_SAVE:
+        case OP_RESTORE: flow = FLOW_NEXT; break;
+        case OP_RDCTX:
+        case OP_STACKROOM: push = 1; flow = FLOW_NEXT; break;
+        case OP_WRCTX: pop = 1; flow = FLOW_NEXT; break;
+        case OP_IRET: flow = FLOW_END; break;
+        default: break;
+        }
+    }
     if (flow == FLOW_UNKNOWN || in->op == OP_WORD) {
         return "unknown-operation";
     }
     if (pop > depth) {
         return "operand-underflow";
     }
-    if (!valid_end(f, i, depth)) {
+    if (!valid_end(f, i, depth, w->operands)) {
         return "unbalanced-return";
     }
     depth = depth - pop + push;
@@ -256,7 +274,7 @@ static void loop_weights(StackFunction *f)
     }
 }
 
-const char *stack_locals_flow(StackFunction *f)
+static const char *walk_flow(StackFunction *f, int operands)
 {
     int count = f->end - f->begin;
     const char *failure = NULL;
@@ -273,6 +291,7 @@ const char *stack_locals_flow(StackFunction *f)
         f->depth[i] = -1;
     }
     w.f = f;
+    w.operands = operands;
     w.tail = 0;
     f->peak = f->arg_words;
     visit(&w, f->begin + 1, f->arg_words);
@@ -280,10 +299,72 @@ const char *stack_locals_flow(StackFunction *f)
         failure = step(&w, w.queue[i]);
     }
     free(w.queue);
-    if (failure == NULL) {
+    if (!operands && failure == NULL) {
         loop_weights(f);
     }
     return failure;
+}
+
+const char *stack_locals_flow(StackFunction *f)
+{
+    return walk_flow(f, 0);
+}
+
+/* Each compiler-generated pair delimits an expression with no incoming or outgoing jump.
+ * Depth includes words saved by enclosing pairs. Subtract their base to get the physical
+ * register count. Keep both instructions whenever a caller operand survives the call. */
+static int measure_operands(StackFunction *f)
+{
+    /* This walk does not compute loop weights. Reuse its workspace for the save nesting. */
+    uint32_t *stack = f->loop;
+    int base = 0;
+    int level = 0;
+    int i;
+
+    f->peak = 0;
+    for (i = 0; i < f->end - f->begin; i++) {
+        const Insn *in = &f->image->code[f->begin + i];
+        int depth = f->depth[i];
+
+        if (depth < 0) {
+            continue;
+        }
+        if (depth < base) {
+            return 0;
+        }
+        if (depth - base > f->peak) {
+            f->peak = depth - base;
+        }
+        if (in->op == OP_SAVE) {
+            stack[level++] = i;
+            base = depth;
+        } else if (in->op == OP_RESTORE) {
+            int open;
+
+            if (!level || depth - base > 1) {
+                return 0;
+            }
+            open = stack[--level];
+            base = level ? f->depth[stack[level - 1]] : 0;
+            if (f->depth[open] == base) {
+                f->depth[open] = -2;
+                f->depth[i] = -2;
+            }
+        } else if ((in->op == OP_CALL || in->op == OP_CALLI) && depth - base != in->pop) {
+            return 0;
+        }
+    }
+    return level == 0;
+}
+
+const char *stack_operand_flow(StackFunction *f)
+{
+    const char *failure = walk_flow(f, 1);
+
+    if (failure != NULL) {
+        return failure;
+    }
+    return measure_operands(f) ? NULL : "unknown-save-boundary";
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

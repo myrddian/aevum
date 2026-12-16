@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#if __CONS32_ISA__ != 6 || __CONS32_PROFILE__ != 1
+#if __CONS32_ISA__ != 7 || __CONS32_PROFILE__ != 1
 #error packed native code must have the extended instruction profile
 #endif
 
@@ -16,6 +16,8 @@ U0 Probe() {
         LIT.long &Data
         DROP
         NOP
+        SAVE
+        RESTORE
         LIT.long 1
         DROP
         LIT.short 127

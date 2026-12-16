@@ -8,7 +8,7 @@
 // A fresh context starts with its own IE (spec/lang/c-builtins-v1.md#context-switch). main runs
 // with interrupts disabled and lets timer 0 raise IRQ source 0, which stays pending. It then
 // switches to a hand-built context with IE = 1: return stack [fresh_entry], FP at the return
-// stack's base, an empty data stack. The switch ends with IRET, so the pending interrupt is
+// stack's base, an empty data stack. The switch ends with EI_RET, so the pending interrupt is
 // taken before fresh_entry's first instruction and the handler, a C __interrupt function
 // installed with __builtin_setivec, has counted a tick when fresh_entry starts. fresh_entry
 // waits for two more ticks with interrupts still on, then switches back. main was saved with

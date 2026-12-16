@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Strip the C32N header, fill low RAM, then clear its unused suffix before releasing the CPU.
-module cons32_native_loader #(parameter integer RAM_BITS=24, parameter bit ROM=0) (
+module cons32_native_loader #(parameter integer RAM_BITS=24, parameter bit ROM=0,
+	parameter [15:0] IMAGE_VERSION=6) (
 	input logic clk, cold, initialized, download, wr, ready,
 	input logic [26:0] file_address,
 	input logic [15:0] file_data,
@@ -19,7 +20,7 @@ module cons32_native_loader #(parameter integer RAM_BITS=24, parameter bit ROM=0
 		case (n)
 			0: return 16'h3343;
 			1: return 16'h4e32;
-			2: return 6;
+			2: return IMAGE_VERSION;
 			default: return 0;
 		endcase
 	endfunction

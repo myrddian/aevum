@@ -92,6 +92,9 @@ const char *loop_stack_candidate(const Image *image, const LoopStackRegion *regi
     if (region->raw_native || region->unsafe_memory) {
         return region->raw_native ? "raw-native" : "unproven-memory";
     }
+    if (flow->peak >= 64) {
+        return "operand-limit"; /* the proposed cache slot would need a 65th register */
+    }
     if (region->nested) {
         return "nested-loop";
     }

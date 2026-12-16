@@ -21,7 +21,8 @@ trap 'exit 1' HUP INT TERM
 
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"libgfx-prepared","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
-STEP_CLOCKS=20000000
+# Include both six-frame waits and the upload on the v7 guest.
+STEP_CLOCKS=40000000
 
 . "$(dirname "$0")/session.sh"
 

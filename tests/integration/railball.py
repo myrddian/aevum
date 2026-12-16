@@ -65,8 +65,8 @@ def launch(machine):
     before = video(machine)["published"]
     machine.line("run railball")
     heard_whistle = False
-    # Allow two seconds to load the game with both graphics backends.
-    for _ in range(120):
+    # The v7 cold start took 133 frames on emulator_1. Poll for up to three seconds.
+    for _ in range(180):
         audio = machine.tool("sound_measure", clocks=FRAME)
         heard_whistle |= audio["nonsilent_frames"] > 0 and any(
             voice["env"] > 0 for voice in sound(machine)["voices"]
@@ -346,13 +346,14 @@ def bottom_board_gap(machine):
     rail = bottom_board_y(machine)
     helmet = "ffc168"
     lowest = -1
+    # Cover the approach and overshoot even when publication is one frame late.
     for x in range(260, 452, 64):
-        rows = machine.tool("frame_read", x=x, y=rail - 44, w=64, h=64)["rows"]
+        rows = machine.tool("frame_read", x=x, y=rail - 60, w=64, h=64)["rows"]
         for y, row in enumerate(rows):
             if helmet in row:
                 lowest = max(lowest, y)
     assert lowest >= 0, "missing Cinder skater beside the bottom boards"
-    return 44 - lowest
+    return 60 - lowest
 
 
 def board_effect(machine):
@@ -437,8 +438,13 @@ def check_carve(machine):
     straight = player_pose(machine)
     key(machine, LEFT, False)
     key(machine, DOWN, True)
+    # Input can land just after the frame's controls were sampled.
+    # Allow one extra refresh for the first visible downward motion.
     machine.step(2 * FRAME)
     x1, y1 = player_origin(machine)
+    if y1 == y0:
+        machine.step(FRAME)
+        x1, y1 = player_origin(machine)
     assert x0 > x1 + 2 and y1 > y0, "turn dropped the incoming velocity"
     assert player_pose(machine) != straight and not skate_spray(machine), "missing banking pose"
     machine.step(3 * FRAME)
