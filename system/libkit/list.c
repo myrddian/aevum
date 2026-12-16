@@ -176,6 +176,9 @@ static bool key(KitList *l, uint32_t code)
 {
     int32_t next = l->selected;
 
+    if (l->count == 0) {
+        return code == KEY_UP || code == KEY_DOWN || code == KEY_HOME || code == KEY_END || code == KEY_ENTER;
+    }
     switch (code) {
     case KEY_UP:
         next = l->selected > 0 ? l->selected - 1 : 0;

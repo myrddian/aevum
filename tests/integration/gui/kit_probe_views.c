@@ -282,8 +282,46 @@ static void check_text_overflow(void)
     kit_destroy(f);
 }
 
+static void check_text_set_before_place(void)
+{
+    KitObject *f = kit_create("TextField", note, 0, 0);
+    KitCanvas c = canvas();
+    KitValue v = {KIT_VALUE_TEXT, 0, "hello"};
+    kit_set(f, KIT_PROP_TEXT, &v);
+    kit_place(f, (KitRect){0, 0, 84, 20});
+    kit_draw(f, &c);
+    int ink = 0;
+    for (int y = 0; y < 20; y++) {
+        for (int x = 0; x < 84; x++) {
+            ink += pixels[y * CW + x] == BASE + KIT_ROLE_PANE_INK;
+        }
+    }
+    report("text_set_before_place", ink > 0, "text drawn after placement");
+    kit_destroy(f);
+}
+
+static void check_empty_keys(void)
+{
+    KitObject *l = kit_create("List", note, 0, 0);
+    KitObject *t = kit_create("Tree", note, 0, 0);
+    kit_place(l, (KitRect){0, 0, 100, 48});
+    kit_place(t, (KitRect){0, 0, 100, 48});
+    reset();
+    uint32_t keys[5] = {82, KEY_DOWN, KEY_HOME, KEY_END, KEY_ENTER};
+    for (int i = 0; i < 5; i++) {
+        key(l, keys[i]);
+        key(t, keys[i]);
+    }
+    bool ok = selects == 0 && activates == 0 && selected(l) == -1 && selected(t) == -1;
+    report("empty_keys", ok, "no phantom selection");
+    kit_destroy(l);
+    kit_destroy(t);
+}
+
 void check_views(void)
 {
+    check_text_set_before_place();
+    check_empty_keys();
     check_tree_expand();
     check_tree_activate_double();
     check_tree_single();

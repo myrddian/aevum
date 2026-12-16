@@ -46,6 +46,11 @@ static void reveal(KitField *f)
     if (f->caret - f->first > columns(f) - 1) {
         f->first = f->caret - (columns(f) - 1);
     }
+    /* Never scrolled further than the end of the text needs, so a field set before it was placed
+     * shows its text once it has its width. */
+    int32_t most = f->length + 1 > columns(f) ? f->length + 1 - columns(f) : 0;
+
+    f->first = f->first > most ? most : f->first;
 }
 
 static void field_place(KitObject *self, KitRect area)
