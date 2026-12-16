@@ -3,6 +3,7 @@
 
 """Check bus sources on the elaborated compact board, independent of port sizes."""
 from collections import defaultdict
+from copy import deepcopy
 from pathlib import Path
 import sys
 from xml.etree import ElementTree
@@ -172,7 +173,24 @@ def arbitration(modules):
         check(name, writes[name], {"reg_data"})
 
 
+def scratch_writes(module):
+    # Verilator lowers packed local_fwd fields to bit selects. Only its
+    # control bits above the 64-bit PP payload can arbitrate TRAM writes.
+    scratch = deepcopy(module)
+    for sel in scratch.iter("sel"):
+        bus, offset = sel[0], sel[1]
+        if bus.tag == "varref" and bus.get("name") == "local_fwd" and offset.tag == "const":
+            if int(offset.get("name").split("'h")[1], 16) >= 64:
+                bus.set("name", "local_fwd.control")
+    logic = Wiring(scratch)
+    for name in ("wr_mask", "wr_row", "wr_data"):
+        pin = "input_store." + name
+        wires, = logic.inputs[pin]
+        check(pin + " PP payload bypass", logic.sources(wires) & {"local_fwd"}, set())
+
+
 def graphics(modules):
+    scratch_writes(modules["vr_scratch"])
     # Check the production registers, including vector fields lowered into
     # separate XML assignments. Port widths alone cannot detect a bypass.
     boundaries = {

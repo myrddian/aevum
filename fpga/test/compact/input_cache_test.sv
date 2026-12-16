@@ -267,6 +267,37 @@ module input_cache_test;
 		$display("PASS reserved scratch read, write during hit lookup and sibling invalidation under stall");
 	endtask
 
+	// A PP band write and a copy into TRAM must both commit on this edge.
+	// Alternate payload bits 13 and 14, including a first masked TRAM write.
+	task automatic independent_stores;
+		for (int i=0;i<4;i++) begin
+			// The first claim clears the remaining rows before the next offer.
+			if (i==1) while (!local_copy_rev.ready) @(negedge clk);
+			local_fwd={1'b1,2'd3,4'hf,32'hfeedc000+i,17'd0,i[1:0],13'(i)};
+			local_copy_fwd={1'b1,2'd0,14'(i),4'h5,32'h12345678+i};
+			@(posedge clk);
+			assert(local_rev.ready && local_copy_rev.ready);
+			@(negedge clk);
+			local_fwd='0;
+			local_copy_fwd='0;
+			assert(local_rev.done && !local_rev.fault);
+			assert(local_copy_rev.done && !local_copy_rev.fault);
+			@(negedge clk);
+			assert(!local_rev.done && !local_copy_rev.done);
+		end
+		for (int i=0;i<4;i++) begin
+			scratch_word(16'(4*i),0,32'h00340078+i);
+			local_copy_fwd={1'b1,1'b1,i[0],14'(i),4'd0,32'd0};
+			@(posedge clk);
+			assert(local_copy_rev.ready);
+			@(negedge clk);
+			local_copy_fwd='0;
+			assert(local_copy_rev.done && !local_copy_rev.fault && local_copy_rev.data==32'hfeedc000+i);
+			@(negedge clk);
+		end
+		$display("PASS same-cycle independent band and masked TRAM writes");
+	endtask
+
 	task automatic restart;
 		reset=1;
 		repeat(3) @(negedge clk);
@@ -293,6 +324,7 @@ module input_cache_test;
 		sector_read(0,0);
 		$display("PASS reset released reservations and discarded tags");
 		arbitration();
+		independent_stores();
 		$finish;
 	end
 	initial #1000000 $fatal(1,"input cache timeout");
