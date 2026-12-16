@@ -26,6 +26,8 @@ extern const KitClassTable kit_status_class;
 extern const KitClassTable kit_tree_class;
 extern const KitClassTable kit_list_class;
 extern const KitClassTable kit_textfield_class;
+extern const KitClassTable kit_dialog_class;
+extern const KitClassTable kit_filepicker_class;
 
 /* What a container knows of the pointer: where it last was, the child a press went to (which gets
  * the motion and the release until the button is up), the child that gets the keys, and the child
@@ -70,6 +72,9 @@ KitRect kit_clip_enter(KitCanvas *canvas, KitRect area);
 
 /* Calls the object's owner with command in place of the object's own. */
 void kit_notify_as(KitObject *object, uint32_t what, int32_t command);
+
+/* A dialog's content asks for the dialog to close with OK, which it does when OK is enabled. */
+void kit_dialog_accept(KitObject *dialog);
 
 #endif
 

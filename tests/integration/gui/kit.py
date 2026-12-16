@@ -25,6 +25,8 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "split_replace_hover"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel"]
+DIALOGS_EXPECTED = ["dialog_modal", "dialog_buttons", "dialog_centre", "file_list", "file_enter_up",
+                    "file_empty_folder", "file_missing", "dialog_theme"]
 F10 = 0x01010043
 
 
@@ -50,6 +52,9 @@ def theme_run(directory):
     image = str(Path(directory) / "gui.img")
     shutil.copyfile("build/gui-v2.img", image)
     subprocess.run(["build/cons32-disk", image, "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
+    for command in (["mkdir", "/WORK/FD"], ["put", "build/kit-probe", "/WORK/FD/A.SPR"],
+                    ["put", "build/kit-probe", "/WORK/FD/B.MUS"], ["mkdir", "/WORK/FD/SUB"]):
+        subprocess.run(["build/cons32-disk", image, *command], check=True)
     with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2",
                  "--disk-volatile") as machine:
         for _ in range(3):
@@ -57,6 +62,11 @@ def theme_run(directory):
         machine.tool("console_send", id=3, text="run /WORK/KITPROBE window\n")
         wait_for(machine, "WINDOW DONE", steps=120)
         failed, missing = verdicts(console(machine, 3), WINDOW_EXPECTED)
+        if failed or missing:
+            raise RuntimeError((console(machine, 3), failed, missing))
+        machine.tool("console_send", id=3, text="run /WORK/KITPROBE dialogs\n")
+        wait_for(machine, "DIALOGS DONE", steps=120)
+        failed, missing = verdicts(console(machine, 3), DIALOGS_EXPECTED)
         if failed or missing:
             raise RuntimeError((console(machine, 3), failed, missing))
         machine.tool("console_send", id=3, text="run /WORK/KITPROBE theme\n")
@@ -83,7 +93,7 @@ def main():
         if result["exitCode"] != 0 or failed or missing:
             raise RuntimeError((result, failed, missing))
         theme_run(directory)
-    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED)} probes passed")
+    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED)} probes passed")
 
 
 main()

@@ -207,6 +207,9 @@ int main(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "window") == 0) {
         return check_window();
     }
+    if (argc > 1 && strcmp(argv[1], "dialogs") == 0) {
+        return check_dialogs();
+    }
     check_create_unknown();
     check_register_create();
     check_fill_clips();

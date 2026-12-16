@@ -22,6 +22,8 @@ struct KitWindow {
     KitObject *root;
     KitObject *overlay;
     KitObject *overlay_owner;
+    KitObject *modal; /* takes every input event while it is set */
+    KitObject *modal_owner;
     KitRect damage; /* w 0 when nothing is to be drawn */
     int32_t px, py; /* the pointer, from the last motion */
     uint32_t tick;  /* TimeMs at the last timer tick */
@@ -93,6 +95,22 @@ void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay)
     }
 }
 
+void kit_window_modal(KitWindow *kw, KitObject *owner, KitObject *modal)
+{
+    if (!kw) {
+        return;
+    }
+    if (modal) {
+        kw->modal = modal;
+        kw->modal_owner = owner;
+        kit_place(modal, whole(kw));
+    } else if (kw->modal_owner == owner) {
+        kw->modal = NULL;
+        kw->modal_owner = NULL;
+    }
+    kit_window_damage(kw, whole(kw));
+}
+
 void kit_window_root(KitWindow *kw, KitObject *root)
 {
     if (!kw) {
@@ -108,11 +126,27 @@ void kit_window_root(KitWindow *kw, KitObject *root)
     kit_window_damage(kw, whole(kw));
 }
 
+static bool is_input(KitEventKind kind)
+{
+    return kind == KIT_EV_MOTION || kind == KIT_EV_BUTTON || kind == KIT_EV_KEY || kind == KIT_EV_CHAR ||
+           kind == KIT_EV_WHEEL || kind == KIT_EV_MENU;
+}
+
 /* Gives the root an event, damaging the whole window when it is consumed: the host cannot tell
- * which object changed. */
+ * which object changed. While a modal object is up it takes all input and the root sees none; timer,
+ * focus and theme events reach the root and then the modal object. The modal object may be
+ * destroyed by what it is told, so nothing here touches it afterwards. */
 static void deliver(KitWindow *kw, KitEvent *e)
 {
+    if (kw->modal && is_input(e->kind)) {
+        kit_event(kw->modal, e);
+        kit_window_damage(kw, whole(kw));
+        return;
+    }
     if (kit_event(kw->root, e)) {
+        kit_window_damage(kw, whole(kw));
+    }
+    if (kw->modal && kit_event(kw->modal, e)) {
         kit_window_damage(kw, whole(kw));
     }
 }
@@ -133,6 +167,7 @@ static int32_t resize(KitWindow *kw)
     kw->want_w = 0;
     kw->want_h = 0;
     kit_place(kw->root, whole(kw));
+    kit_place(kw->modal, whole(kw));
     kw->damage.w = 0;
     kit_window_damage(kw, whole(kw));
     return 0;
@@ -195,6 +230,7 @@ static void draw(KitWindow *kw)
     KitCanvas canvas = {pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw};
     kit_fill(&canvas, d, KIT_ROLE_FACE);
     kit_draw_child(kw->root, &canvas);
+    kit_draw(kw->modal, &canvas);
     kit_draw(kw->overlay, &canvas);
     if (gui_present_rect(&kw->gui, d.x, d.y, d.w, d.h) == 0) {
         kw->damage.w = 0;
@@ -241,6 +277,7 @@ void kit_window_close(KitWindow *kw)
     if (!kw) {
         return;
     }
+    kit_destroy(kw->modal);
     kit_destroy(kw->root);
     gui_close(&kw->gui);
     free(kw);

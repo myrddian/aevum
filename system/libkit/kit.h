@@ -303,6 +303,11 @@ bool kit_decode(uint32_t word, KitEvent *out);
  * kit_window_damage marks part of the image for the next step to draw, for a change the program
  * made itself. kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root,
  * where no sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
+ * kit_window_modal puts modal, owned by owner, over the window until a null modal takes owner's off.
+ * It is placed over the whole image (again after a resize), drawn after the root and before the
+ * overlay, and gets every motion, button, key, char, wheel and menu event, which the root then never
+ * sees; timer and theme events reach the root and then the modal object. A modal object that is
+ * destroyed while up, or when its window closes (kit_window_close destroys it), takes itself off.
  * kit_window_gui gives the LIBGUI window for calls LIBKIT does not wrap: its writable page holds the
  * image last drawn. */
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
@@ -311,9 +316,40 @@ int32_t kit_window_step(KitWindow *kw);
 int32_t kit_window_input(KitWindow *kw, uint32_t word);
 void kit_window_damage(KitWindow *kw, KitRect r);
 void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay);
+void kit_window_modal(KitWindow *kw, KitObject *owner, KitObject *modal);
 const struct KitTheme *kit_window_theme(KitWindow *kw);
 GuiWindow *kit_window_gui(KitWindow *kw);
 void kit_window_close(KitWindow *kw);
+
+/* Dialogs, also built in: "Dialog" and "FilePicker" (the body of the file dialog). kit_dialog_open
+ * makes a bevelled panel with a title bar, content and an OK and a Cancel button, centred within
+ * the window's current size, and puts it up as the window's modal object (kit_window_modal), so it
+ * captures all input to the window until it closes. The dialog owns content and destroys it with
+ * itself, also when it returns null; a null ok or cancel leaves out that button. The caller then
+ * sets notify, owner and command on the returned object. The panel is the content's measured size
+ * and a margin of 8 around it, kept 4 pixels within the window; the buttons are in a row at the
+ * bottom edge, right aligned, Cancel outermost, each 24 high and at least 72 wide, 8 apart. Mouse
+ * events go to the content or a button under the pointer, key and char events to the content. Escape
+ * closes the dialog with KIT_CLOSED, as does Cancel. OK, and Enter when the content does not take
+ * it, closes with KIT_ACTIVATED. A dialog whose content answers KIT_PROP_ENABLED (when it does not,
+ * OK is enabled) enables OK only when that is 1. KIT_PROP_TEXT is the content's. A closing dialog
+ * takes itself off the window before the notification, which is the last thing it does, so the
+ * owner may destroy it there or later; it must do so, as only a dialog still up when its window
+ * closes is destroyed with it. kit_dialog_panel gives the panel's area.
+ *
+ * kit_file_dialog is a dialog whose content is a path field over a list of the folder's entries
+ * from DirList, folders first and each group in directory order, each with KIT_ICON_FOLDER or
+ * KIT_ICON_FILE, led by ".." except at "/" and in a path that names no folder. A press on an entry
+ * puts its full path in the field; a double click or Enter on a folder enters it (".." goes up) and
+ * on a file takes it. The field edits the path, which lists the folder it names, or the folder
+ * that holds the file it names. OK delivers the field's text, at most 127 bytes, through
+ * kit_get(dialog, KIT_PROP_TEXT). It is enabled when the path names a folder or a file, and in a
+ * save dialog also when it names a new file in a folder. A path that names nothing, in an open
+ * dialog, lists nothing, leaves the field editable and disables OK until a valid path is typed. */
+KitObject *kit_dialog_open(KitWindow *kw, const char *title, KitObject *content, const char *ok, const char *cancel);
+KitRect kit_dialog_panel(KitObject *dialog);
+KitObject *kit_file_dialog(KitWindow *kw, const char *title, const char *start_path, bool save, KitNotify notify,
+                           void *owner, int32_t command);
 
 #endif
 
