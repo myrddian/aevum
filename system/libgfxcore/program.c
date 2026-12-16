@@ -9,6 +9,7 @@
 #include "pixel.h"
 #include "storage.h"
 
+#include <cons32_g2_driver.h>
 #include <string.h>
 
 #define PROGRAMS 32u
@@ -16,6 +17,8 @@
 #define CAPTURES 16u
 
 static GcProgram programs[PROGRAMS];
+/* Keep the large program payload off the task stack. Copy only the live pairs. */
+static uint32_t program_words[PROGRAMS][512];
 static GcBinding bindings[BINDINGS + CAPTURES];
 
 void gc_pp_reset(bool lost)
@@ -86,16 +89,18 @@ static GcProgram *lookup(CoreProgram id)
 Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *words,
                                 uint32_t pairs, CoreProgram *out)
 {
-    if (!gc_context(ctx) || isa != CORE_PP_V1 || !pairs || pairs > 16 ||
+    if (!gc_context(ctx) || isa != CORE_PP_V1 || !pairs || pairs > 256 ||
         !gc_buffer(words, 8 * pairs) || !gc_buffer(out, 4)) {
         return CONS32_DEVICE_INVALID;
     }
     GcProgram code = {0};
+    bool extended = pairs > 16;
     code.pairs = pairs;
     code.charge = 1;
     for (uint32_t i = 0; i < pairs; i++) {
         uint32_t fetch = words[2 * i];
         uint32_t alu = words[2 * i + 1];
+        extended |= (fetch & 0x7e0u) != 0 || (alu >> 26) >= 24;
         if (!pp_pair_valid(fetch, alu) || !sample(&code, fetch)) {
             return CONS32_DEVICE_INVALID;
         }
@@ -105,11 +110,23 @@ Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *w
             code.tables |= 1u << (alu & 3u);
         }
     }
+    code.expanded = pp_length(words, pairs);
+    if (!code.expanded) {
+        return CONS32_DEVICE_INVALID;
+    }
+    if (extended) {
+        Cons32DeviceStatus status = g2_driver_pp_check(1);
+        if (status != CONS32_DEVICE_OK) {
+            return gc_result(status);
+        }
+    }
+    code.numerical = (words[2 * pairs - 1] >> 26) == 26;
     GcProgram *p = lookup(0);
     if (!p) {
         gc_shortage(CORE_POOL, 1, 0);
         return CONS32_DEVICE_NO_SPACE;
     }
+    code.words = program_words[p - programs];
     memcpy(code.words, words, 8 * pairs);
     code.id = gc_gen();
     if (!code.id) {
@@ -280,9 +297,26 @@ Cons32DeviceStatus core_bind_remap(CoreContext ctx, CoreBinding id, uint32_t t,
     if (!b || t >= 4 || !gc_bytes(indices, 256)) {
         return CONS32_DEVICE_INVALID;
     }
+    b->lookup[t] = 0;
     memcpy(b->remap[t], indices, 256);
     b->tables |= 1u << t;
     return CONS32_DEVICE_OK;
+}
+
+Cons32DeviceStatus core_bind_table(CoreContext ctx, CoreBinding id, uint32_t t, CoreView source)
+{
+    GcBinding *b = editable(ctx, id);
+    CoreSurface s;
+    if (!b || t >= 4 || !gc_view(source, &s) || s.space != CORE_VRAM || s.bpp != 8 ||
+        s.role || (s.offset & 3) || s.width < 256) {
+        return CONS32_DEVICE_INVALID;
+    }
+    Cons32DeviceStatus status = g2_driver_pp_check(4);
+    if (status == CONS32_DEVICE_OK) {
+        b->lookup[t] = source;
+        b->tables |= 1u << t;
+    }
+    return gc_result(status);
 }
 
 Cons32DeviceStatus core_bind_rows(CoreContext ctx, CoreBinding id, CoreView rows, uint32_t first,
@@ -311,10 +345,15 @@ bool gc_ready(const GcBinding *b, const GcSceneInputs *inputs)
     if (!b || (b->tables & b->program->tables) != b->program->tables) {
         return false;
     }
-    if (inputs && ((b->assigned >> 16) || b->first + b->count > 16)) {
+    if (inputs && (b->program->numerical || (b->assigned >> 16) || b->first + b->count > 16)) {
         return false;
     }
     CoreSurface rows;
+    for (uint32_t i = 0; i < 4; i++) {
+        if (b->lookup[i] && (b->program->tables & (1u << i)) && !gc_view(b->lookup[i], &rows)) {
+            return false;
+        }
+    }
     if (b->rows && !gc_view(b->rows, &rows)) {
         return false;
     }

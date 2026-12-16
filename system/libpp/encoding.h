@@ -61,14 +61,30 @@ static bool pp_operands_valid(uint32_t op, uint32_t rd, uint32_t ra, uint32_t b,
 
 static bool pp_pair_valid(uint32_t fetch, uint32_t alu)
 {
-    if (!pp_fetch_valid(fetch)) {
+    uint32_t op = alu >> 26;
+    if (op == 24 || op == 25) {
+        return !fetch && !(alu & (op == 24 ? 0x03ffff00u : 0x03ffffffu));
+    }
+    uint32_t mask = fetch >> 28 ? 0x400u : 0;
+    if ((fetch & 0xf1800000u) == 0x11000000u) {
+        mask |= 0x300u;
+    }
+    if ((op && op <= PP_LDY) && (op < PP_CMPEQ || op > PP_KEY)) {
+        mask |= 0x80u;
+    }
+    if ((op && op <= PP_REMAP) || op == 23 || op == 26) {
+        mask |= 0x40u;
+    }
+    if (op && op <= PP_BANK && !(alu & 0x80000u)) {
+        mask |= 0x20u;
+    }
+    if (!pp_fetch_valid(fetch & ~mask)) {
         return false;
     }
-    uint32_t op = alu >> 26;
     if (op == 0) {
         return alu == 0;
     }
-    if (op == 0x17u) { /* OUT uses only ra. */
+    if (op == 23 || op == 26) { /* OUT uses only ra. */
         return (alu & 0x038fffffu) == 0;
     }
     bool imm = (alu & 0x80000u) != 0;
@@ -77,6 +93,37 @@ static bool pp_pair_valid(uint32_t fetch, uint32_t alu)
     }
     uint32_t b = imm ? alu & 0xffffu : (alu >> 16) & 7u;
     return pp_operands_valid(op, (alu >> 23) & 7u, (alu >> 20) & 7u, b, imm);
+}
+
+static uint32_t pp_length(const uint32_t *words, uint32_t pairs)
+{
+    uint32_t depth = 0, length[3] = {0}, repeat[2];
+    bool indexed = false;
+    for (uint32_t i = 0; i < pairs; i++) {
+        uint32_t alu = words[2 * i + 1];
+        uint32_t op = alu >> 26;
+        if (op == 24) {
+            if (depth == 2) {
+                return 0;
+            }
+            repeat[depth] = (alu & 255u) + 1;
+            depth++;
+            length[depth] = 0;
+        } else if (op == 25) {
+            if (!depth || !length[depth]) {
+                return 0;
+            }
+            depth--;
+            length[depth] += 1 + repeat[depth] * (length[depth + 1] + 1);
+        } else {
+            indexed = indexed || op == 23 || (words[2 * i] >> 28) == 4;
+            if (op == 26 && (indexed || depth || i + 1 != pairs)) {
+                return 0;
+            }
+            length[depth]++;
+        }
+    }
+    return depth ? 0 : length[0];
 }
 
 #endif

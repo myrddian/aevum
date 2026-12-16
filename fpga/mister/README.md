@@ -58,6 +58,38 @@ has one indexed raster. The CPU has no direct mapping of VRAM.
    blank. The [boot console](../io/compact/cons32_boot_video.sv) supplies an alternate
    RGB input from mirrored text writes.
 
+### PP64 reference
+
+PP64 is the compact V2 reference on DE10-Nano. It keeps one four-lane
+pixel processor, eight groups and 64 KiB of input TRAM. See
+[ADR 0064](../../docs/adr/0064-four-lane-pp-compute.md), the
+[guest interface](../../spec/graphics/pp-compute.md) and the
+[fit and board tests](../../docs/research/machine-review/pp-compute-results.md#board-qualification).
+
+Use the standard compact build with the default seed and group count.
+Run the following command on the host to build the matching disk, kernel
+and microcode. The disk includes the production PP driver and PPCHECK.
+
+~~~sh
+make CC=clang build/ppcheck.img build/kernel.c32n build/native-stack-v6.c32u
+~~~
+
+For a separate installation, copy the fitted CONS32.rbf to
+_Computer/CONS32_PP64.rbf. Under games/CONS32/PP64, copy ppcheck.img
+as Shell.img, kernel.c32n as Kernel.c3n and native-stack-v6.c32u as
+Native.uco. Mount the disk, load the kernel and load the microcode last.
+Run the commands below from the guest shell. Wait for each program to
+exit before starting the next. AFTERGLOW lasts three minutes. Q exits
+RAILBALL. Each command should return an exit status of zero.
+
+~~~text
+run ppcheck compute
+run ppcheck compute
+run /demo/afterglow
+run railball
+run ppcheck compute
+~~~
+
 ### Board configuration
 
 The [compact PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the
@@ -614,6 +646,10 @@ groups. The 128 MHz memory clock also has −13.278 ns setup slack on its
 worst receiving path at slow 100 °C.
 
 The build script keeps the RBF and returns a failing timing-check status
-when the report finds negative external slack or a missing pin path.
-Under the build directory, `output_files/sdram-pins.tsv` contains the per-pin
-results and `output_files/sdram-paths.rpt` gives the worst paths in full.
+for negative slack or missing paths in the [SDRAM report](report-sdram.tcl).
+On compact builds this includes the internal routes from cold reset to
+the address registers and from the DQ input registers to the halfword
+and reply registers. TimeQuest checks setup and hold at every corner.
+`output_files/sdram-pins.tsv` contains the external pin results.
+`output_files/sdram-paths.rpt` gives the worst paths in full, including
+the two internal groups. Check the whole-board summary separately.

@@ -56,8 +56,8 @@ module pp_pipeline_test;
 		cfg(33,23<<26);
 		cfg(34,32'h40000000); // Stale DST outside the one-word program.
 		cfg(64,32'h2000);
-		cfg(65,32'h00010010);
-		cfg(66,16);
+		cfg(65,32'h00010040);
+		cfg(66,64);
 		cfg(67,32'h203);
 	endtask
 
@@ -73,12 +73,7 @@ module pp_pipeline_test;
 		issue(0,14'd9,4'hf);
 		issue(1,14'd10,4'h5);
 		assert(issued==2 && retired==0);
-		// A blocked front stage must hold B and reject configuration changes.
-		issue_fwd={1'b1,2'd1,42'd0};
-		repeat(4) begin
-			@(negedge clk);
-			assert(!shade_fwd.ready && !local_fwd.valid);
-		end
+		// Configuration stays blocked even with free context slots.
 		issue_fwd={1'b1,2'd0,42'd0};
 		repeat(4) begin
 			@(negedge clk);
@@ -149,15 +144,20 @@ module pp_pipeline_test;
 		end
 	endtask
 
-	// Withhold every reply until all four groups have issued their
+	`ifdef PP_EIGHT
+	localparam int GROUPS = 8;
+	`else
+	localparam int GROUPS = 12;
+	`endif
+	// Withhold every reply until all groups have issued their
 	// requests, then return them back to back against a stalled writer.
 	task automatic batch(input bit broken);
 		int offered_count;
 		setup();
 		offered_count=0;
 		demand_rev.ready=1;
-		while (offered_count<4) begin
-			if (issued<4)
+		while (offered_count<GROUPS) begin
+			if (issued<GROUPS)
 				issue_fwd={1'b1,2'd1,8'(issued),12'd0,4'hf,14'(issued),4'd0};
 			else issue_fwd='0;
 			@(posedge clk);
@@ -170,24 +170,24 @@ module pp_pipeline_test;
 			@(negedge clk);
 		end
 		issue_fwd='0;
-		assert(issued==4 && !retired && !writes);
-		for(int i=0;i<4;i++) begin
+		assert(issued==GROUPS && !retired && !writes);
+		for(int i=0;i<GROUPS;i++) begin
 			demand_rev={1'b0,1'b1,broken && i==2,32'h01020304+i};
 			@(negedge clk);
 		end
 		demand_rev='0;
-		for(int i=0;i<(broken ? 2 : 4);i++) begin
-			band_word(i,15,32'h01020304+i,0,i<(broken ? 1 : 3));
+		for(int i=0;i<(broken ? 2 : GROUPS);i++) begin
+			band_word(i,15,32'h01020304+i,0,i<(broken ? 1 : GROUPS-1));
 			check_done(0);
 		end
 		if (broken) check_done(1);
-		assert(writes==(broken ? 2 : 4));
+		assert(writes==(broken ? 2 : GROUPS));
 	endtask
 
 	initial begin
 		batch(0);
 		batch(1);
-		$display("PASS four managed groups outstanding, ordered returns, stalled writer and third-group fault");
+		$display("PASS %0d managed groups outstanding, ordered returns, stalled writer and third-group fault",GROUPS);
 		pair();
 		texture('h2000,15,'h12345678,0);
 		band_word(9,15,'h12345678);

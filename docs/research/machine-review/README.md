@@ -11,10 +11,12 @@ For compact V2 build 51, see the [system block diagram](compact-v2.svg),
 [graphics data paths](compact-graphics.md), [command processor](compact-cp.md)
 and [pixel processor pipeline](compact-pp.md).
 That checkpoint integrates Graphics V2, two DMA lists and twelve PCM voices.
-The [proposed interleaved PP](proposed-pp.md) explores one FETCH/ALU pair per
+The [interleaved PP study](proposed-pp.md) explores one FETCH/ALU pair per
 clock with a separate [schedule model](proposed-pp-schedule.js).
 [ADR 0064](../../adr/0064-four-lane-pp-compute.md) connects that pipeline
 to [function tables, numerical surfaces and CPU readback](pp-compute.svg).
+The [PP64 reference](pp-compute-results.md) records the implementation,
+timing and board verification.
 
 The sheets below document an earlier baseline and its proposed extensions.
 

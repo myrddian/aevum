@@ -16,7 +16,8 @@
  * validates the frame once, takes a mark and rolls back on any reservation failure. */
 typedef struct {
     uint32_t words, slots, surfaces, flips, commands, edges, bytes;
-    uint32_t hooks, uploads, borrows, constants, batches;
+    uint32_t hooks, uploads, borrows, constants, batches, result_bytes, compute_words;
+    uint8_t bound[8];
 } GcMark;
 
 bool gc_buffer(const void *ptr, uint32_t bytes);

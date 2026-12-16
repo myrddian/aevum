@@ -13,7 +13,15 @@ puts $file "corner\tdirection\tcheck\tpin\tslack_ns\tfrom\tto"
 set missing 0
 array set worst {}
 set required {xsds_ck}
+set internal {}
 if {[file exists gfx/v2_review.sv]} {
+    # The pin checks end at the I/O registers. Also time both internal
+    # routes between these registers and the rest of the controller.
+    set internal {reset_address captured_data}
+    set sdram_src(reset_address) [get_registers {emu|cold_pipe[2]}]
+    set sdram_dst(reset_address) [get_registers {*|machine|ram|SDRAM_A[*]}]
+    set sdram_src(captured_data) [get_registers {*|machine|ram|dq_in[*]}]
+    set sdram_dst(captured_data) [get_registers {*|machine|ram|low_half[*] *|machine|ram|reply[*]}]
     set guest {}
     foreach_in_collection clk [get_clocks {*|mem_pll|*|divclk}] {
         if {abs([get_clock_info -period $clk] - 62.5) < 0.01} {
@@ -38,6 +46,14 @@ foreach_in_collection op [get_available_operating_conditions] {
     update_timing_netlist
     set corner [get_operating_conditions_info -display_name $op]
     foreach check {setup hold} {
+        foreach group $internal {
+            set result [report_timing -$check -from $sdram_src($group) -to $sdram_dst($group) -npaths 1 \
+                            -detail full_path -file $details -append]
+            lassign $result count slack
+            if {!$count} {error "missing $group $check path at $corner"}
+            set key "$group/$check"
+            if {![info exists worst($key)] || $slack < $worst($key)} {set worst($key) $slack}
+        }
         report_timing -$check -from_clock xsds_ck -from $dq -npaths 1 -detail full_path -file $details -append
         report_timing -$check -to_clock xsds_ck -to $dq -npaths 1 -detail full_path -file $details -append
         report_timing -$check -to_clock xsds_ck -to $controls -npaths 1 -detail full_path -file $details -append
@@ -83,4 +99,4 @@ foreach key [lsort [array names worst]] {
 }
 project_close
 if {$missing} {error "$missing pin/corner checks have no path; inspect output_files/sdram-pins.tsv"}
-if {$failed} {error "External SDRAM timing failed; see output_files/sdram-pins.tsv"}
+if {$failed} {error "SDRAM timing failed. See output_files/sdram-paths.rpt and output_files/sdram-pins.tsv"}

@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
+	output v2_review_pkg::demand_fwd_t download_fwd,
+	input v2_review_pkg::demand_rev_t download_rev,
+	output wire download_busy,
 	input wire clk,
 	input wire reset,
 	input v2_review_pkg::guest_fwd_t guest_fwd,

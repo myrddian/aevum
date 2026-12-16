@@ -9,6 +9,9 @@ The MiSTer hardware defines V2. The default emulator implements this contract un
 
 ## Persistent surfaces
 
+The [pixel compute extension](../graphics/pp-compute.md) specifies long programs,
+bounded loops and numerical targets on capable compact devices.
+
 A list describes work. The bytes written to a VRAM allocation persist
 across submissions while the owner retains the allocation and its
 contents. A surface descriptor describes a view of those bytes.

@@ -61,6 +61,10 @@ apply horizontal scroll. The third samples the circuit and writes the result.
 raster. Display Copper changes two palette entries on each picture row.
 ROWTAB shifts the water independently. The title, tunnel, road and glass
 use two sampled fields as the address for a third texture via TEX.REG.
+Setup reuses one 2,056-byte program builder across effects. The
+[title](optics.h) uses nine instruction pairs during a dissolve and
+six while solid. All generated wave values are positive, so at threshold
+zero the letter mask alone selects the same pixels.
 
 [The crystal](crystal.c) uses fixed-point rotation and perspective projection
 on the guest CPU. A projected face supplies the inverse affine transform for

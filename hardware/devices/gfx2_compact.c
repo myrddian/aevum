@@ -34,7 +34,7 @@ static void fields(Cursor *cursor, uint32_t *values, uint32_t count)
     }
 }
 
-static void context(Gfx2Cp *cp, bool saving)
+void gfx2_context(Gfx2Cp *cp, bool saving)
 {
     Cursor c = {cp->memory, GFX2_CP_CONTEXT, saving};
     cp->index = field(&c, cp->index);
@@ -57,6 +57,10 @@ static void context(Gfx2Cp *cp, bool saving)
     cp->band.count = field(&c, cp->band.count);
     cp->band.body = field(&c, cp->band.body);
     cp->band.open = field(&c, cp->band.open);
+    cp->expanded = field(&c, cp->expanded);
+    cp->numerical = field(&c, cp->numerical);
+    cp->band.format = field(&c, cp->band.format);
+    cp->band.populated = field(&c, cp->band.populated);
     cp->loop_depth = field(&c, cp->loop_depth);
     fields(&c, cp->loop_start, GFX2_LOOP_DEPTH);
     fields(&c, cp->loop_count, GFX2_LOOP_DEPTH);
@@ -65,8 +69,8 @@ static void context(Gfx2Cp *cp, bool saving)
     fields(&c, cp->call_loops, GFX2_CALL_DEPTH);
 }
 
-_Static_assert(GFX2_CP_CONTEXT + 23 + GFX2_SURFACE_BINDINGS + GFX2_UNIFORMS +
-                   2 * (GFX2_LOOP_DEPTH + GFX2_CALL_DEPTH) <= CONS32_V2_GFX_WORDS,
+_Static_assert(GFX2_CP_CONTEXT + 27 + GFX2_SURFACE_BINDINGS + GFX2_UNIFORMS +
+                   2 * (GFX2_LOOP_DEPTH + GFX2_CALL_DEPTH) <= GFX2_JOB,
                "compact walker fits the internal register page");
 
 void gfx2_compact_start(uint8_t *state, void *profile)
@@ -77,7 +81,7 @@ void gfx2_compact_start(uint8_t *state, void *profile)
     cp.profile = profile;
     cp.front[0] = gfx2_word(state, GFX2_RASTER_FRONT);
     gfx2_word_write(state, GFX2_EXPORT_SERVICE, 0);
-    context(&cp, true);
+    gfx2_context(&cp, true);
     gfx2_word_write(state, GFX2_FRAME_REMAINING, 1);
     if (profile != NULL) {
         gfx2_profile_begin(&cp, 0);
@@ -89,6 +93,9 @@ void gfx2_compact_start(uint8_t *state, void *profile)
 static void fail(uint8_t *state, uint32_t code, uint32_t index)
 {
     bool saved = gfx2_word(state, GFX2_READY) != 0;
+    if (!saved) {
+        gfx2_word_write(state, GFX2_PALETTE_PENDING, 0);
+    }
     gfx2_word_write(state, GFX2_FRAME_STATE, saved ? GFX2_FRAME_COMPLETE : GFX2_FRAME_IDLE);
     gfx2_word_write(state, GFX2_CONTROL, GFX2_CONTROL_STOP);
     gfx2_word_write(state, GFX2_COMMIT_STATE, GFX2_COMMIT_REFUSED);
@@ -238,7 +245,7 @@ static uint32_t service(Gfx2Cp *cp, uint32_t op, uint32_t fills)
     uint8_t *state = cp->memory;
     uint32_t pending = gfx2_word(state, GFX2_EXPORT_SERVICE);
     bool draw = op == GFX2_OP_DRAW || op == GFX2_OP_DRAWD;
-    bool wait = op == GFX2_OP_END || op >= GFX2_OP_BANDS ||
+    bool wait = op == GFX2_OP_VTAB || op == GFX2_OP_VPAL || op == GFX2_OP_END || op >= GFX2_OP_BANDS ||
                 (pending && draw && !independent_draw(cp));
     uint64_t delay = cp->cost + (uint64_t)fills * GFX2_CACHE_COST;
     if (op == GFX2_OP_ENDB) {
@@ -271,19 +278,23 @@ void gfx2_compact_issue(uint8_t *state, void *profile)
     cp.memory = state;
     cp.profile = profile;
     cp.fill_limit = UINT32_MAX;
-    context(&cp, false);
+    gfx2_context(&cp, false);
     if (cp.ended) {
         return;
     }
     uint32_t fills = gfx2_word(state, GFX2_CACHE_FILLS);
     uint32_t op = GFX2_OPCODE(gfx2_list_word(cp.set, cp.index));
+    if (op == GFX2_OP_VPAL && gfx2_word(state, GFX2_READY)) {
+        gfx2_word_write(state, GFX2_FRAME_REMAINING, 1);
+        return;
+    }
     uint32_t code = gfx2_walk_step(&cp, state);
     if (code != GFX2_VALID) {
         fail(state, code, cp.index);
         return;
     }
     cp.index = cp.next;
-    context(&cp, true);
+    gfx2_context(&cp, true);
     uint32_t ticks = service(&cp, op, gfx2_word(state, GFX2_CACHE_FILLS) - fills);
     gfx2_word_write(state, GFX2_FRAME_REMAINING, ticks);
     gfx2_word_write(state, GFX2_FRAME_COST, gfx2_word(state, GFX2_FRAME_COST) + ticks);

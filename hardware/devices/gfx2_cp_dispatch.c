@@ -16,6 +16,42 @@
 
 #define DRAWD_IMM_RESERVED UINT32_C(0xff00)
 
+static uint64_t extent(const Gfx2Surface *s)
+{
+    return (uint64_t)s->base + (uint64_t)(s->height - 1) * s->stride + s->row_bytes;
+}
+
+static uint32_t numerical_draw(Gfx2Cp *cp, const uint32_t *args)
+{
+    Gfx2Surface dst, src;
+    if (cp->band.populated || !gfx2_surface_read(cp->set, cp->band.target, &dst)) {
+        return GFX2_STATE;
+    }
+    uint32_t elements = dst.width >> (cp->band.format - 1);
+    if (args[0] || args[1] != (dst.height << 16 | elements)) {
+        return GFX2_BOUNDS;
+    }
+    for (uint32_t i = 0; i <= GFX2_SURFACE_BINDINGS; i++) {
+        uint32_t slot = i < GFX2_SURFACE_BINDINGS ? cp->surface[i] : cp->rowtab.slot;
+        if (gfx2_surface_read(cp->set, slot, &src) && src.managed &&
+            src.base < extent(&dst) && dst.base < extent(&src)) {
+            return GFX2_TRANSFER;
+        }
+    }
+    cp->band.populated = true;
+    return GFX2_VALID;
+}
+
+static uint32_t charge_draw(Gfx2Cp *cp, const Gfx2Rect *rect)
+{
+    uint64_t cost = gfx2_draw_cost(cp, rect);
+    if (cp->expanded > cp->program.count && cost > GFX2_FRAME_COST_MAX) {
+        return GFX2_COST;
+    }
+    gfx2_cp_charge(cp, cost, 0);
+    return GFX2_VALID;
+}
+
 /* DRAW has no IMM operand. */
 static uint32_t dispatch_draw(Gfx2Cp *cp, uint32_t header, const uint32_t *args)
 {
@@ -27,7 +63,16 @@ static uint32_t dispatch_draw(Gfx2Cp *cp, uint32_t header, const uint32_t *args)
     if (code != GFX2_VALID) {
         return code;
     }
-    gfx2_cp_charge(cp, gfx2_draw_cost(cp, &rect), 0);
+    if (cp->numerical) {
+        code = numerical_draw(cp, args);
+        if (code != GFX2_VALID) {
+            return code;
+        }
+    }
+    code = charge_draw(cp, &rect);
+    if (code != GFX2_VALID) {
+        return code;
+    }
     if (cp->memory != NULL) {
         gfx2_pp_draw(cp, &rect);
     }
@@ -49,7 +94,13 @@ static uint32_t dispatch_drawd(Gfx2Cp *cp, uint32_t header)
     if (code != GFX2_VALID) {
         return code;
     }
-    gfx2_cp_charge(cp, gfx2_draw_cost(cp, &rect), 0);
+    if (cp->numerical) {
+        return GFX2_STATE;
+    }
+    code = charge_draw(cp, &rect);
+    if (code != GFX2_VALID) {
+        return code;
+    }
     if (enabled) {
         gfx2_draw_sprite_load(cp, imm);
     }

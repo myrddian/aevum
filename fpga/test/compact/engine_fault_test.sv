@@ -31,6 +31,7 @@ module engine_fault_test;
 	issue_fwd_t issue_fwd;
 	vr_cp cp (.*);
 	vr_control control (
+		.download_fwd(),.download_rev('0),.download_busy(),
 		.*,
 		.copper_bus_rev_initialized(1'b1), .copper_bus_rev_locked(1'b0), .copper_bus_rev_data('0),
 		.compose_bus_rev_initialized(1'b1), .compose_bus_rev_data('0), .palette_bus_rev('1),

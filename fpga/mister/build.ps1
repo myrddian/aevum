@@ -6,6 +6,7 @@ param(
     [string] $Quartus = "quartus_sh",
     [switch] $FastFit,
     [switch] $CompactV2,
+    [ValidateSet(8,12)] [int] $PpGroups = 8,
     [switch] $ClockWait
 )
 $ErrorActionPreference = "Stop"
@@ -46,6 +47,10 @@ if ($CompactV2) {
     $retiming = 'set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING'
     if (!$qsf.Contains("$retiming ON")) {throw "Pinned template lacks the register retiming switch"}
     $qsf = $qsf.Replace("$retiming ON", "$retiming OFF")
+    # A synthesis comparison only. Both sizes expose the same guest contract.
+    if ($PpGroups -eq 8) {
+        $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "PP_EIGHT=1"'
+    }
     # Build 64c closes timing with the template seed, including the packed blitter.
     $seed = 'set_global_assignment -name SEED'
     if (($qsf -split "\r?\n") -notcontains "$seed 1") {throw "Pinned template lacks the expected placement seed"}
@@ -77,6 +82,6 @@ try {
         if ($LASTEXITCODE) {$failures += "Device isolation check failed. Inspect output_files/isolation.tsv."}
     }
     & $sta -t (Join-Path $PSScriptRoot report-sdram.tcl) $Build
-    if ($LASTEXITCODE) {$failures += "SDRAM timing check failed. Inspect output_files/sdram-pins.tsv and the TimeQuest messages."}
+    if ($LASTEXITCODE) {$failures += "SDRAM timing check failed. Inspect output_files/sdram-paths.rpt and sdram-pins.tsv."}
     if ($failures.Count) {throw ($failures -join [Environment]::NewLine)}
 } finally {Pop-Location}

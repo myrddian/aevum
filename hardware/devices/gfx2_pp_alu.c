@@ -33,6 +33,9 @@ static uint32_t shift_arithmetic(uint32_t a, uint32_t count)
 static uint32_t remap(const Gfx2Cp *cp, uint32_t a, uint32_t b)
 {
     uint32_t i = a & 0xffu;
+    if (cp->remap[b & 3u] == 256) {
+        return cp->memory[GFX2_REMAP_OFFSET + (b & 3u) * 256 + i];
+    }
     uint32_t slot = cp->remap[b & 3u] + i / REMAP_SLOT_BYTES;
     return cp->set[CONS32_V2_LIST_BYTES + 4 * GFX2_SLOT_WORDS * slot + i % REMAP_SLOT_BYTES];
 }
@@ -88,10 +91,15 @@ static bool alu_compare(uint32_t aop, uint32_t a, uint32_t b)
 /* Operand a is R[ra]. Operand b is the zero-extended immediate when I is set, else R[rb]. */
 void gfx2_pp_alu(const Gfx2PpRow *row, uint32_t alu, Gfx2Lane *lane)
 {
+    gfx2_pp_pair_alu(row, 0, alu, lane);
+}
+
+void gfx2_pp_pair_alu(const Gfx2PpRow *row, uint32_t fetch, uint32_t alu, Gfx2Lane *lane)
+{
     uint32_t aop = GFX2_ALU_AOP(alu);
-    uint32_t a = lane->r[GFX2_ALU_RA(alu)];
-    uint32_t b = GFX2_ALU_I(alu) ? GFX2_ALU_IMM(alu) : lane->r[GFX2_ALU_RB(alu)];
-    uint32_t *rd = &lane->r[GFX2_ALU_RD(alu)];
+    uint32_t a = lane->r[GFX2_ALU_RA(alu) | ((fetch >> 3) & 8u)];
+    uint32_t b = GFX2_ALU_I(alu) ? GFX2_ALU_IMM(alu) : lane->r[GFX2_ALU_RB(alu) | ((fetch >> 2) & 8u)];
+    uint32_t *rd = &lane->r[GFX2_ALU_RD(alu) | ((fetch >> 4) & 8u)];
     switch (aop) {
     case GFX2_AOP_SEL:
         *rd = lane->p ? a : b;
@@ -113,6 +121,10 @@ void gfx2_pp_alu(const Gfx2PpRow *row, uint32_t alu, Gfx2Lane *lane)
         break;
     case GFX2_AOP_LDY:
         *rd = (uint32_t)lane->y;
+        break;
+    case GFX2_RESULT:
+        lane->out = a;
+        lane->wrote = true;
         break;
     case GFX2_AOP_OUT:
         if (lane->p) {

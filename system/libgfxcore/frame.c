@@ -99,10 +99,10 @@ bool gc_words(const uint32_t *words, uint32_t count)
     return true;
 }
 
-/* One consecutive reservation, including the two-slot PP and four-slot remap cases. */
+/* One consecutive reservation, including full programs and four-slot remaps. */
 uint32_t gc_slot(const uint32_t *words, uint32_t count)
 {
-    if (!count || count > 64u) {
+    if (!count || count > 512u) {
         return 0;
     }
     uint32_t slots = (count + 15u) / 16u;
@@ -128,7 +128,7 @@ uint32_t gc_slot(const uint32_t *words, uint32_t count)
 uint32_t gc_constant(const uint32_t *words, uint32_t count)
 {
     uint8_t *slots = gc_state.constant_slots;
-    uint8_t *lengths = gc_state.lengths;
+    uint16_t *lengths = gc_state.lengths;
     uint32_t n = gc_state.draft.constants;
     for (uint32_t i = 0; i < n; i++) {
         if (lengths[i] == count && !memcmp(gc_state.bank.data + slots[i], words, count * 4u)) {
@@ -138,7 +138,7 @@ uint32_t gc_constant(const uint32_t *words, uint32_t count)
     uint32_t slot = gc_slot(words, count);
     if (slot) {
         slots[n] = (uint8_t)slot;
-        lengths[n] = (uint8_t)count;
+        lengths[n] = (uint16_t)count;
         gc_state.draft.constants++;
     }
     return slot;

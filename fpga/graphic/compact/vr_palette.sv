@@ -4,7 +4,26 @@ module vr_palette (
 	`include "palette_ports.svh"
 );
 	// Snapshot the old raster colour on its first CPU update after APPLY.
-	logic [31:0] live [0:255];
+	// A bank flip publishes all its entries together. Unchanged banks share
+	// their physical storage between the current and pending palette.
+	logic [31:0] live [0:511];
+	logic [15:0] selected, pending;
+	wire [7:0] entry = load_data[31:24];
+	wire [8:0] staged = {~selected[entry[7:4]],entry};
+	wire [8:0] current = {selected[h[7:4]],h};
+	assign palette_bus_rev.busy = |pending || load_valid;
+	always_ff @(posedge clk) begin
+		if (reset) begin
+			selected <= 0;
+			pending <= 0;
+		end else if (palette_bus_fwd.discard)
+			pending <= 0;
+		else if (palette_bus_fwd.publish) begin
+			selected <= selected ^ pending;
+			pending <= 0;
+		end else if (load_valid)
+			pending[entry[7:4]] <= 1;
+	end
 	logic [23:0] rsaved [0:255], rover [0:255];
 	logic [255:0] rdirt,rvalid;
 	logic [7:0] scrub;
@@ -33,8 +52,9 @@ module vr_palette (
 	wire [7:0] ti=state_word_fwd.target[7:0];
 	wire move_r=state_word_fwd.valid && state_word_fwd.target[9:8]==1;
 	always_ff @(posedge clk) begin
-		if (!initialized || wr_r) live[h] <= host_word;
-		else old <= live[h];
+		if (load_valid) live[staged] <= {8'd0,load_data[23:0]};
+		else if (!initialized || wr_r) live[current] <= host_word;
+		old <= live[current];
 		if (wr_r && !rdirt[h]) rsaved[h] <= old[23:0];
 		if (move_r) rover[ti] <= state_word_fwd.data[23:0];
 	end
@@ -67,7 +87,7 @@ module vr_palette (
 		if (flush) sending<=0;
 		else if (ready) sending<=colour_fwd.valid;
 		if (ready) begin
-			qr<=live[px][23:0];
+			qr<=live[{selected[px[7:4]],px}][23:0];
 			qr_old<=rsaved[px];
 			qr_move<=rover[px];
 			pick<=colour_fwd.copper && rvalid[px] ? 2'd2 :

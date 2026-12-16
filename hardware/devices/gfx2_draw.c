@@ -33,7 +33,7 @@
  * checked on every band's replay). */
 static uint32_t draw_state(const Gfx2Cp *cp)
 {
-    if (!cp->band.open) {
+    if (!cp->band.open || cp->numerical != (cp->band.format != 0)) {
         return GFX2_STATE;
     }
     return gfx2_program_bound(cp);
@@ -155,9 +155,9 @@ static bool forward_out(const Gfx2Cp *cp)
 
 /* DRAW_BASE + R x (ROW_EDGES + t) + ceil(N x r x G x R / PP_CYCLES_PER_EDGE). A clipped
  * rectangle starts at x0 >= 0, so the group floors are plain divisions. R is at most a band's
- * 1,024 rows and G at most 256 for a 1,024-pixel target, so the 64-bit product cannot wrap and
- * the sum fits 32 bits. */
-uint32_t gfx2_draw_cost(const Gfx2Cp *cp, const Gfx2Rect *rect)
+ * 1,024 rows and G at most 256 for a 1,024-pixel target, so the 64-bit product cannot wrap
+ * even with 24 bits of expanded length. */
+uint64_t gfx2_draw_cost(const Gfx2Cp *cp, const Gfx2Rect *rect)
 {
     if (rect->x0 >= rect->x1 || rect->y0 >= rect->y1) {
         return DRAW_BASE;
@@ -165,13 +165,14 @@ uint32_t gfx2_draw_cost(const Gfx2Cp *cp, const Gfx2Rect *rect)
     uint64_t rows = (uint64_t)(rect->y1 - rect->y0);
     uint64_t groups = (uint64_t)((rect->x1 - 1) / GROUP_PIXELS - rect->x0 / GROUP_PIXELS + 1);
     uint64_t row_edges = DRAW_ROW_EDGES + (cp->rowtab.enabled ? 1u : 0u);
-    uint32_t count = cp->program.count;
-    if (cp->memory != NULL && graphics_is_compact(cp->memory) && forward_out(cp)) {
+    uint32_t count = cp->expanded ? cp->expanded : cp->program.count;
+    if (cp->memory != NULL && graphics_is_compact(cp->memory) && count == cp->program.count &&
+        forward_out(cp)) {
         count--;
     }
     uint64_t cycles = (uint64_t)count * cp->program.charge * groups * rows;
     uint64_t edges = (cycles + PP_CYCLES_PER_EDGE - 1) / PP_CYCLES_PER_EDGE;
-    return (uint32_t)(DRAW_BASE + rows * row_edges + edges);
+    return DRAW_BASE + rows * row_edges + edges;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

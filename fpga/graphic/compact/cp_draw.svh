@@ -18,9 +18,9 @@ always_comb case (beat)
 	0: band_word = {26'd0,bank ? 3'd4 : 3'd3,3'd1};
 	1: band_word = 0;
 	2: band_word = {8'd0,store_address};
-	3: band_word = visible_rows == 1 ? 0 : {21'd0,pitch};
+	3: band_word = visible_rows == 1 ? 0 : {19'd0,pitch};
 	4: band_word = visible_rows == 1 ? 0 : {8'd0,band_stride};
-	default: band_word = {8'd0,visible_rows[11:0]-1'b1,{1'b0,target_width}-1'b1};
+	default: band_word = {8'd0,visible_rows[11:0]-1'b1,target_bytes[11:0]-1'b1};
 endcase
 wire affine = sprite_words[3][1];
 wire [31:0] pos = sprite_words[0];
@@ -32,8 +32,8 @@ wire [4:0] spr_idx = u < 4 ? u+5'd24 : u+5'd14;
 wire [31:0] spr_uniform = u < 4 || affine ? sprite_words[u[3:0]] : initial_u(spr_idx);
 wire [12:0] origin = {2'b0,target_width};
 wire [12:0] row_delta = upper - band_top;
-wire [8:0] row_words = pitch[10:2];
-assign row_addr = row_base + row_product + {18'd0,ri,2'b0};
+wire [10:0] row_words = pitch[12:2];
+assign row_addr = state == LUT_REQ ? d0[23:0] : row_base + row_product + {18'd0,ri,2'b0};
 
 task automatic draw_box;
 	begin
@@ -63,7 +63,7 @@ task automatic finish_row;
 		else begin
 			cursor_y <= cursor_y + 1'b1;
 			cursor_x <= left[9:2];
-			row_word <= row_word + {4'b0,row_words};
+			row_word <= row_word + {2'b0,row_words};
 			ri <= 0;
 			state <= row_count == 0 ? GROUP : ROW;
 		end
@@ -73,6 +73,18 @@ endtask
 task automatic render_step;
 	begin
 		case (state)
+			CHECK_INPUT: if (check_slot == 8) begin
+				if (row_count != 0 && uniform_managed && row_base < target_end && band_base < row_end)
+					refuse(TRANSFER);
+				else begin
+					populated <= 1;
+					state <= DRAW_BOX;
+				end
+			end else if (managed[check_slot[2:0]] && bound_start[check_slot[2:0]] < target_end &&
+				band_base < bound_end[check_slot[2:0]])
+				refuse(TRANSFER);
+			else
+				check_slot <= check_slot + 1'b1;
 			BAND_PREP: state <= BAND_CHECK;
 			BAND_CHECK: if (band_size > 32768)
 				refuse(BOUNDS);

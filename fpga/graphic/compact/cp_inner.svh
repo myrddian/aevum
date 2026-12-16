@@ -8,7 +8,7 @@
 	input logic [12:0] host_index,
 	input logic [3:0] host_be,
 	input logic [31:0] host_data,
-	input logic commit,
+	input logic commit, job,
 	input logic cancel,
 	input logic permit,
 	input logic replay,

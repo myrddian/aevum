@@ -48,7 +48,7 @@ def check(image, width, height):
 
 def run(directory):
     image = directory / "test.img"
-    shutil.copyfile("build/system-v2.img", image)
+    shutil.copyfile("build/ppcheck.img", image)
     disk = ["build/cons32-disk", str(image)]
     for name in ("libg2-driver", "libgfxcore", "libpp", "libdraw", "libscene2", "libtext"):
         guest = "LIBG2DRV" if name == "libg2-driver" else name.upper()
@@ -56,6 +56,12 @@ def run(directory):
         subprocess.run(disk + ["get", f"/SYS/LIB/{guest}.O", str(obj)], check=True)
         if obj.read_bytes() != Path(f"build/{name}.o").read_bytes():
             raise RuntimeError(f"stale {name} in system image")
+    with Machine("build/cons32-mcp", "build/kernel.c32n", str(image)) as m:
+        m.await_prompt("/>")
+        m.line("run ppcheck compute")
+        m.step(20_000_000)
+        assert m.console()[-2:] == ["exit 0", "/>"], m.console()
+        print("Compact PP guest jobs, REMAP, bounded loops and readback passed")
     subprocess.run(disk + ["put", "build/managed-tests", "/BIN/GC"], check=True)
     check(image, 640, 480)
     check(image, 1024, 768)

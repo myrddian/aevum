@@ -31,7 +31,7 @@ static uint32_t band_pitch(const Gfx2Surface *target)
 /* Ruling D1 after the encoding: DESCRIPTOR, TRANSFER, then BOUNDS. The width is at most 4,096
  * and h at most 1,024, so Wp x h cannot wrap. */
 static uint32_t target_code(const Gfx2Cp *cp, const uint8_t *state, uint32_t slot,
-                            uint32_t height, Gfx2Surface *target)
+                            uint32_t height, uint32_t format, Gfx2Surface *target)
 {
     if (!gfx2_surface_read(cp->set, slot, target) || target->format != BAND_FORMAT) {
         return GFX2_DESCRIPTOR;
@@ -39,7 +39,12 @@ static uint32_t target_code(const Gfx2Cp *cp, const uint8_t *state, uint32_t slo
     if (target->space != GFX2_SPACE_VRAM || target->role >= GFX2_ROLE_RASTER_FRONT) {
         return GFX2_TRANSFER;
     }
-    if (target->width > BAND_WIDTH_MAX ||
+    uint32_t bytes = format ? 1u << (format - 1) : 1;
+    if (format && (target->role || ((target->base | target->stride) & 3u) ||
+                   target->width % bytes)) {
+        return GFX2_TRANSFER;
+    }
+    if (target->width > BAND_WIDTH_MAX * bytes ||
         (uint64_t)band_pitch(target) * height > reg_read(state, TRAM_OUTPUT_BYTES)) {
         return GFX2_BOUNDS;
     }
@@ -52,21 +57,23 @@ static uint32_t target_code(const Gfx2Cp *cp, const uint8_t *state, uint32_t slo
 uint32_t gfx2_band_open(Gfx2Cp *cp, const uint8_t *state, uint32_t header, uint32_t height)
 {
     uint32_t imm = GFX2_IMM(header);
-    if ((imm & BANDS_IMM_RESERVED) || height < 1 || height > BAND_HEIGHT_MAX) {
+    uint32_t format = graphics_is_compact(state) ? imm >> 5 : 0;
+    imm &= graphics_is_compact(state) ? 31u : 0xffffu;
+    if (format > 3 || (imm & BANDS_IMM_RESERVED) || height < 1 || height > BAND_HEIGHT_MAX) {
         return GFX2_ENCODING;
     }
     if (cp->band.open || cp->loop_depth != 0 || cp->call_depth != 0) {
         return GFX2_NESTING;
     }
     Gfx2Surface target;
-    uint32_t code = target_code(cp, state, imm, height, &target);
+    uint32_t code = target_code(cp, state, imm, height, format, &target);
     if (code != GFX2_VALID) {
         return code;
     }
     uint32_t count = (target.height + height - 1) / height;
     gfx2_cp_charge(cp, count, 0);
     cp->band = (Gfx2Band){.target = imm, .height = height, .count = count, .body = cp->next,
-                          .open = true};
+                          .format = format, .open = true};
     return GFX2_VALID;
 }
 
@@ -141,6 +148,10 @@ uint32_t gfx2_band_close(Gfx2Cp *cp)
     if (!cp->band.open || cp->loop_depth != 0 || cp->call_depth != 0) {
         return GFX2_NESTING;
     }
+    if (cp->band.format && !cp->band.populated) {
+        return GFX2_STATE;
+    }
+    cp->band.populated = false;
     Gfx2Surface target = band_target(cp);
     uint32_t rows = gfx2_band_rows(cp);
     uint32_t ticks = BAND_STORE_BASE + BAND_ROW_EDGES * rows;

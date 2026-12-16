@@ -43,6 +43,9 @@ verilator --binary --timing --assert --top-module pp_issue_test -j 3 -Wno-fatal 
 verilator --binary --timing --assert --top-module pp_pipeline_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/pp_pipeline" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_pipeline_test.sv"
 "$work/pp_pipeline/Vpp_pipeline_test"
+verilator --binary --timing --assert --top-module pp_context_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/pp_context" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_context_test.sv"
+"$work/pp_context/Vpp_context_test"
 verilator --binary --timing --assert --top-module pp_vector_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/pp_vector" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_vector_test.sv"
 "$work/pp_vector/Vpp_vector_test"
@@ -80,6 +83,19 @@ verilator --binary --timing --assert --top-module band_output_test -j 3 -Wno-fat
     --Mdir "$work/band" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_output_test.sv"
 "$work/band/Vband_output_test"
 "$work/band/Vband_output_test" +clear
+verilator --binary --timing --assert --top-module pp_compute_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/compute" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_compute_test.sv"
+"$work/compute/Vpp_compute_test"
+"$work/compute/Vpp_compute_test" +lookup
+"$work/compute/Vpp_compute_test" +job +reject
+"$work/compute/Vpp_compute_test" +job +abort
+"$work/compute/Vpp_compute_test" +half
+"$work/compute/Vpp_compute_test" +word
+"$work/compute/Vpp_compute_test" +job
+"$work/compute/Vpp_compute_test" +job +half
+"$work/compute/Vpp_compute_test" +job +word
+"$work/compute/Vpp_compute_test" +job +word +bulk
+"$work/compute/Vpp_compute_test" +job +word +bulk +scan
 verilator --binary --timing --assert --top-module band_hazard_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/hazard" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_hazard_test.sv"
 "$work/hazard/Vband_hazard_test"

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 	input wire clk,
 	input wire reset,
+	input wire load_valid,
+	input wire [31:0] load_data,
 	input v2_review_pkg::host_fwd_t host_fwd,
 	input v2_review_pkg::write_data_fwd_t write_data_fwd,
 	input v2_review_pkg::palette_bus_fwd_t palette_bus_fwd,

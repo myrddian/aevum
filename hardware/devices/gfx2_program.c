@@ -131,18 +131,71 @@ static bool alu_valid(uint32_t word)
     return (word & ~used) == 0 && GFX2_ALU_IMM(word) <= alu_immediate_max(aop);
 }
 
-uint32_t gfx2_program_check(const uint8_t *set, uint32_t first, uint32_t count)
+/* The six extensions are legal only on a selector the corresponding slot uses. */
+static bool extended_pair(Gfx2PpWord w)
 {
-    if (count < 1 || count > GFX2_PROGRAM_WORDS_MAX || first < GFX2_FREE_SLOT ||
+    uint32_t fop = GFX2_FETCH_FOP(w.fetch);
+    uint32_t op = GFX2_ALU_AOP(w.alu);
+    uint32_t allowed = fop ? 0x400u : 0;
+    if (fop == GFX2_FOP_TEX && GFX2_FETCH_CM(w.fetch) == GFX2_CM_REG) {
+        allowed |= 0x300u;
+    }
+    if (op == GFX2_RESULT) {
+        return !(w.alu & 0x038fffffu) && fetch_valid(w.fetch & ~(allowed | 0x40u));
+    }
+    if (!alu_valid(w.alu)) {
+        return false;
+    }
+    uint32_t uses = alu_uses[op];
+    allowed |= uses & USES_RD ? 0x80u : 0;
+    allowed |= uses & USES_RA ? 0x40u : 0;
+    allowed |= (uses & USES_B) && !GFX2_ALU_I(w.alu) ? 0x20u : 0;
+    return fetch_valid(w.fetch & ~allowed);
+}
+
+/* One linear pass. Each body contributes once per iteration including ENDREP.
+ * Two levels bound the maximum to 256 * 256 * 256 pairs before control overhead
+ * is discounted. No unrolling and no partial state update on a rejected load. */
+uint32_t gfx2_program_decode(Gfx2Cp *cp, uint32_t first, uint32_t count, bool compact)
+{
+    if (!count || count > (compact ? 256u : 16u) || first < GFX2_FREE_SLOT || first > PROGRAM_SLOT_LAST ||
         first + (count - 1) / GFX2_PROGRAM_WORDS_PER_SLOT > PROGRAM_SLOT_LAST) {
         return GFX2_DESCRIPTOR;
     }
-    for (uint32_t j = 0; j < count; j++) {
-        Gfx2PpWord word = gfx2_program_word(set, first, j);
-        if (!fetch_valid(word.fetch) || !alu_valid(word.alu)) {
+    uint32_t depth = 0, lengths[3] = {0}, repeats[2] = {0};
+    bool indexed = false, result = false;
+    for (uint32_t i = 0; i < count; i++) {
+        Gfx2PpWord w = gfx2_program_word(cp->set, first, i);
+        uint32_t op = GFX2_ALU_AOP(w.alu);
+        if (!compact && ((w.fetch & 0x7e0u) || op >= GFX2_REPEAT)) {
             return GFX2_DESCRIPTOR;
         }
+        if (op == GFX2_REPEAT) {
+            if (depth == 2 || w.fetch || (w.alu & 0x03ffff00u)) {
+                return GFX2_DESCRIPTOR;
+            }
+            repeats[depth++] = (w.alu & 255u) + 1;
+            lengths[depth] = 0;
+        } else if (op == GFX2_ENDREP) {
+            if (!depth || !lengths[depth] || w.fetch || (w.alu & 0x03ffffffu)) {
+                return GFX2_DESCRIPTOR;
+            }
+            depth--;
+            lengths[depth] += 1 + repeats[depth] * (lengths[depth + 1] + 1);
+        } else {
+            indexed |= op == GFX2_AOP_OUT || GFX2_FETCH_FOP(w.fetch) == GFX2_FOP_DST;
+            result = op == GFX2_RESULT;
+            if (!extended_pair(w) || (result && (depth || indexed || i + 1 != count))) {
+                return GFX2_DESCRIPTOR;
+            }
+            lengths[depth]++;
+        }
     }
+    if (depth) {
+        return GFX2_DESCRIPTOR;
+    }
+    cp->expanded = lengths[0];
+    cp->numerical = result;
     return GFX2_VALID;
 }
 

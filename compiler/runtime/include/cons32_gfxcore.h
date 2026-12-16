@@ -139,10 +139,16 @@ Cons32DeviceStatus core_bind_surface(CoreContext ctx, CoreBinding binding, uint3
                                      CoreView view);
 Cons32DeviceStatus core_bind_uniform(CoreContext ctx, CoreBinding binding, uint32_t u,
                                      uint32_t value);
+#define CORE_PALETTE_ALL 16u
+Cons32DeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t bank);
+Cons32DeviceStatus core_bind_table(CoreContext ctx, CoreBinding binding, uint32_t t, CoreView source);
 Cons32DeviceStatus core_bind_remap(CoreContext ctx, CoreBinding binding, uint32_t t,
                                    const uint8_t *indices);
 Cons32DeviceStatus core_bind_rows(CoreContext ctx, CoreBinding binding, CoreView rows,
                                   uint32_t first, uint32_t count);
+/* Submit a numerical draft once and copy visible bytes of its last result. */
+Cons32DeviceStatus core_readback(CoreFrame *frame, uint32_t first, uint32_t bytes, void *out);
+Cons32DeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits);
 Cons32DeviceStatus core_begin_bands(CoreFrame *frame, CoreView target, uint32_t backdrop);
 Cons32DeviceStatus core_draw(CoreFrame *frame, CoreBinding binding, CoreRect area);
 Cons32DeviceStatus core_end_bands(CoreFrame *frame);

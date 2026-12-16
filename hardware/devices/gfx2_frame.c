@@ -52,6 +52,10 @@ static void publish(uint8_t *state, void *profile)
         return;
     }
     uint8_t *ready = gfx2_set(state, GFX2_PRESENTATION);
+    if (graphics_is_compact(state) && gfx2_word(state, GFX2_PALETTE_PENDING)) {
+        memcpy(state + CONS32_PALETTE_OFFSET, state + GFX2_STAGED_OFFSET, 1024);
+        gfx2_word_write(state, GFX2_PALETTE_PENDING, 0);
+    }
     publish_pair(state, ready, 0);
     if (!graphics_is_compact(state)) {
         publish_pair(state, ready, 1);
@@ -180,7 +184,11 @@ VideoListOwner gfx2_tick(uint8_t *state, bool list_enabled, void *profile)
         publish(state, profile);
         video_write(state, VIDEO_FRAME, next);
     }
-    frame_start(state, blank && !(compact && checking), profile);
+    if (compact && gfx2_word(state, GFX2_JOB)) {
+        gfx2_job_tick(state);
+    } else {
+        frame_start(state, blank && !(compact && checking), profile);
+    }
     if (blank) {
         irq_raise(state, IRQ_VBLANK);
     }

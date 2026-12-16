@@ -6,6 +6,8 @@
 
 #include "gfx2_cp.h"
 
+#include <string.h>
+
 /* ROWTAB and RTAB (§Commands, State; rulings D5 and D6). Both only latch bindings in the CP
  * state. Every check reads the list and descriptor words and the CP state, never device memory
  * (ruling T13), so the pre-pass and the frame agree. */
@@ -72,5 +74,58 @@ uint32_t gfx2_cp_rtab(Gfx2Cp *cp, uint32_t header)
     }
     gfx2_cp_charge(cp, COST_TABLE, 0);
     cp->remap[(imm >> 8) & 3u] = first;
+    return GFX2_VALID;
+}
+
+static void stage(uint8_t *state, const uint8_t *src, uint32_t offset, uint32_t bytes)
+{
+    uint8_t *staged = state + GFX2_STAGED_OFFSET;
+    if (!gfx2_word(state, GFX2_PALETTE_PENDING) && bytes < 1024) {
+        memcpy(staged, state + CONS32_PALETTE_OFFSET, 1024);
+    }
+    for (uint32_t i = 0; i < bytes; i += 4) {
+        le_write(staged + offset + i, le_read(src + i) & 0xffffffu);
+    }
+    gfx2_word_write(state, GFX2_PALETTE_PENDING, 1);
+}
+
+uint32_t gfx2_cp_lookup(Gfx2Cp *cp, uint32_t header)
+{
+    uint32_t imm = GFX2_IMM(header);
+    bool palette = GFX2_OPCODE(header) == GFX2_OP_VPAL;
+    bool partial = palette && (imm & 4096);
+    uint32_t bytes = !palette ? 256 : partial ? 64 : 1024;
+    uint32_t bank = (imm >> 8) & 15;
+    Gfx2Surface s;
+    if (imm & ~(partial ? 0x1f1fu : palette ? 0x1fu : 0x31fu)) {
+        return GFX2_ENCODING;
+    }
+    if (!gfx2_surface_read(cp->set, imm & 31, &s) || s.format != 3) {
+        return GFX2_DESCRIPTOR;
+    }
+    if (s.space != GFX2_SPACE_VRAM || s.role || (s.base & 3)) {
+        return GFX2_TRANSFER;
+    }
+    if (s.width < bytes) {
+        return GFX2_BOUNDS;
+    }
+    for (uint32_t i = 0; i < 2 && (gfx2_slot_word(cp->set, 0, 5) & GFX2_RASTER_VALID); i++) {
+        uint32_t page = gfx2_slot_word(cp->set, 0, i);
+        if (s.base < page + GFX2_RASTER_PAGE_BYTES && page < s.base + bytes) {
+            return GFX2_TRANSFER;
+        }
+    }
+    gfx2_cp_charge(cp, 1 + bytes / 4, bytes);
+    if (!palette) {
+        cp->remap[bank] = 256;
+    }
+    if (cp->memory) {
+        const uint8_t *src = cp->memory + gfx2_offset_vram(cp->memory) + s.base;
+        if (palette) {
+            stage(cp->memory, src, bank * 64, bytes);
+        } else {
+            memcpy(cp->memory + GFX2_REMAP_OFFSET + bank * 256, src, bytes);
+        }
+    }
     return GFX2_VALID;
 }

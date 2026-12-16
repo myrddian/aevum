@@ -25,7 +25,7 @@ module cons32_cp (
 	logic deferred;
 	wire launch = initialized && !fatal && permit && !bad_run && (!running || finishing) &&
 		(switch_slot || (replay && have_active && !queued && !checked));
-	wire swap = launch && switch_slot;
+	wire swap = launch && switch_slot && !job;
 	wire execute = (launch || deferred) && !issue_hold;
 	always_ff @(posedge clk) begin
 		if (reset) deferred <= 0;
@@ -57,7 +57,7 @@ module cons32_cp (
 	always_ff @(posedge clk) begin
 		if (reset)
 			events <= 0;
-		else if (checking)
+		else if (checking || (job && running && !ended && !retiring))
 			events <= cancel ? 34'd0 : walk_events;
 		else if (ended && walk_code != 0)
 			events <= {2'd0,1'b1,5'd0,walk_pc,12'd0,walk_code};
@@ -65,9 +65,9 @@ module cons32_cp (
 			events <= 0;
 	end
 	cp_walk executor (
-		.clk,.reset(reset || (cancel && checking)),.metadata,
+		.clk,.reset(reset || (cancel && checking)),.metadata,.job,
 		.launch(execute || (check_start)),.front,.events(walk_events),
-		.address(ea),.q(metadata ? vq : eq),.done(walk_done),.failed(fatal),
+		.address(ea),.q(metadata || job ? vq : eq),.done(walk_done),.failed(fatal),
 		.reason(walk_code),.index(walk_pc),.cfg_valid,.cfg_addr,.cfg_data,.cfg_ready,
 		.group_valid,.group_x,.group_y,.group_mask,.group_word,.last_pc,
 		.group_ready,.group_done,.group_error,
@@ -104,10 +104,11 @@ module cons32_cp (
 			if (ended || retiring) begin
 				retiring <= !finishing;
 				running <= !finishing;
-				if (bad_run && finishing) have_active <= 0;
+				if (bad_run && finishing && !job) have_active <= 0;
 			end
 			if (launch) begin
 				running <= 1;
+				if (job) queued <= 0;
 				if (swap) begin
 					active <= !active;
 					have_active <= 1;

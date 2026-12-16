@@ -23,6 +23,7 @@ static const Gfx2Command commands[256] = {
     [GFX2_OP_SURF] = {gfx2_cp_state, 0}, [GFX2_OP_PROG] = {gfx2_cp_state, 0},
     [GFX2_OP_UNI] = {gfx2_cp_state, 1},  [GFX2_OP_UNIL] = {gfx2_cp_state, 1},
     [GFX2_OP_ROWTAB] = {gfx2_cp_state, 1}, [GFX2_OP_RTAB] = {gfx2_cp_state, 0},
+    [GFX2_OP_VTAB] = {gfx2_cp_state, 0}, [GFX2_OP_VPAL] = {gfx2_cp_state, 0},
     [GFX2_OP_DRAW] = {gfx2_cp_dispatch, 2},  [GFX2_OP_DRAWD] = {gfx2_cp_dispatch, 0},
     [GFX2_OP_BANDS] = {gfx2_cp_dispatch, 1}, [GFX2_OP_ENDB] = {gfx2_cp_dispatch, 0},
     [GFX2_OP_LOAD] = {gfx2_cp_transfer, 0}, [GFX2_OP_STORE] = {gfx2_cp_transfer, 0},
@@ -57,7 +58,7 @@ void gfx2_cp_reset(Gfx2Cp *cp, const uint8_t *set)
     cp->uniform[GFX2_U_PD] = GFX2_UNIFORM_ONE;
 }
 
-void gfx2_cp_charge(Gfx2Cp *cp, uint32_t c, uint64_t bytes)
+void gfx2_cp_charge(Gfx2Cp *cp, uint64_t c, uint64_t bytes)
 {
     cp->cost += c;
     cp->bytes += bytes;

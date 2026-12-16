@@ -10,10 +10,10 @@
 
 #include <cons32_device.h>
 
-/* LIBPP v1, spec/abi/libpp-v1.md. A successful program occupies 2 * pairs words,
+/* LIBPP, spec/abi/libpp-v1.md. A successful program occupies 2 * pairs words,
  * FETCH first. Emit remembers the first error until the next begin. */
 typedef struct {
-    uint32_t words[32];
+    uint32_t words[512];
     uint32_t pairs;
     Cons32DeviceStatus status;
 } PPProgram;
@@ -24,6 +24,12 @@ Cons32DeviceStatus pp_end(PPProgram *p);
 
 /* Constructors return 0xffffffff on invalid operands. Emit also checks raw words. */
 uint32_t pp_nop(void);
+uint32_t pp_repeat(uint32_t count);
+uint32_t pp_endrep(void);
+void pp_emit_out(PPProgram *p, uint32_t fetch, uint32_t ra);
+void pp_result(PPProgram *p, uint32_t ra);
+void pp_emit_r(PPProgram *p, uint32_t fetch, uint32_t op, uint32_t rd, uint32_t ra, uint32_t rb);
+void pp_emit_i(PPProgram *p, uint32_t fetch, uint32_t op, uint32_t rd, uint32_t ra, uint32_t imm);
 uint32_t pp_dst(uint32_t rd);
 uint32_t pp_tex_lin(uint32_t rd, uint32_t s);
 uint32_t pp_tex_aff(uint32_t rd, uint32_t s);

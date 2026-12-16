@@ -25,6 +25,8 @@ Cons32DeviceStatus g2_driver_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, u
                                         uint32_t w, uint32_t h);
 Cons32DeviceStatus g2_driver_words(uint32_t first, const uint32_t *words, uint32_t count);
 Cons32DeviceStatus g2_driver_slot(uint32_t slot, const uint32_t *words);
+Cons32DeviceStatus g2_driver_pp_check(uint32_t caps);
+Cons32DeviceStatus g2_driver_compute(uint32_t first, uint32_t bytes, uint8_t *out);
 Cons32DeviceStatus g2_driver_patch(const Cons32G2Patch *patches, uint32_t count);
 Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t count,
                                           uint32_t flags, uint32_t *fence, uint32_t *written);
