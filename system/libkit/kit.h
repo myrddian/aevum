@@ -175,7 +175,10 @@ void kit_notify(KitObject *object, uint32_t what);
  * the rest for the first child, kept when the split is placed again. vertical puts the children
  * one above the other. Each side keeps 48 pixels; the divider drags. Tabs: a strip over one child
  * per tab; KIT_SELECTED and KIT_CLOSED reach the owner with the tab index as the command. A close
- * box only notifies; the owner calls kit_tabs_remove, which destroys that tab's child. */
+ * box only notifies; the owner calls kit_tabs_remove, which destroys that tab's child. Removing the
+ * selected tab selects the one that takes its index (the last, if it was last) and notifies
+ * KIT_SELECTED; removing any other tab, or the only one, does not notify. The first tab added to an
+ * empty Tabs is selected without a notification. */
 void kit_stack_add(KitObject *stack, KitObject *child, int32_t fixed);
 void kit_split_set(KitObject *split, KitObject *a, KitObject *b, bool vertical, int32_t permille);
 int32_t kit_tabs_add(KitObject *tabs, const char *label, KitObject *child, bool closable);

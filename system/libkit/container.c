@@ -14,6 +14,9 @@ bool kit_inside(KitRect area, int32_t x, int32_t y)
 
 void kit_draw_child(KitObject *child, KitCanvas *canvas)
 {
+    if (!child) {
+        return;
+    }
     KitRect saved = canvas->clip;
     int32_t x0 = child->area.x > saved.x ? child->area.x : saved.x;
     int32_t y0 = child->area.y > saved.y ? child->area.y : saved.y;
@@ -32,7 +35,7 @@ void kit_draw_child(KitObject *child, KitCanvas *canvas)
 static KitObject *child_at(KitObject *const *visible, int32_t count, int32_t x, int32_t y)
 {
     for (int32_t i = 0; i < count; i++) {
-        if (kit_inside(visible[i]->area, x, y)) {
+        if (visible[i] && kit_inside(visible[i]->area, x, y)) {
             return visible[i];
         }
     }

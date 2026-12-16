@@ -228,6 +228,107 @@ static void check_tabs_close(void)
     report("tabs_close", ok, "close notification or removal");
 }
 
+static KitObject *tabs_three(KitObject *kid[3])
+{
+    KitObject *t = kit_create("Tabs", note, 0, 9);
+    for (int i = 0; i < 3; i++) {
+        kid[i] = leaf(KIT_ROLE_GO + i);
+        kit_tabs_add(t, "t", kid[i], true);
+    }
+    kit_place(t, (KitRect){0, 0, 200, 60});
+    return t;
+}
+
+static int selected_of(KitObject *t)
+{
+    KitValue v;
+    return kit_get(t, KIT_PROP_SELECTED, &v) == 0 ? v.number : -99;
+}
+
+/* Draws and returns how many of the kids were drawn, as a bitmask. */
+static int drawn_mask(KitObject *t, KitObject *const *kid, int n)
+{
+    int mask = 0;
+    for (int i = 0; i < n; i++) {
+        ((Leaf *)kid[i])->drawn = 0;
+    }
+    KitCanvas c = canvas(10);
+    kit_draw(t, &c);
+    for (int i = 0; i < n; i++) {
+        mask |= ((Leaf *)kid[i])->drawn ? 1 << i : 0;
+    }
+    return mask;
+}
+
+static void check_tabs_remove_cases(void)
+{
+    KitObject *kid[3];
+    KitObject *t = tabs_three(kid);
+    kit_tabs_select(t, 1);
+    notified = 0;
+    kit_tabs_remove(t, 0);
+    bool ok = selected_of(t) == 0 && notified == 0 && drawn_mask(t, kid + 1, 2) == 1;
+    kit_tabs_select(t, 1);
+    notified = 0;
+    kit_tabs_remove(t, 1);
+    ok = ok && selected_of(t) == 0 && notified == KIT_SELECTED && notified_command == 0 &&
+         drawn_mask(t, kid + 1, 1) == 1;
+    notified = 0;
+    kit_tabs_remove(t, 0);
+    ok = ok && selected_of(t) == -1 && notified == 0;
+    KitCanvas c = canvas(10);
+    kit_draw(t, &c);
+    KitObject *again = leaf(KIT_ROLE_ERROR);
+    ok = ok && kit_tabs_add(t, "n", again, false) == 0 && selected_of(t) == 0 &&
+         drawn_mask(t, &again, 1) == 1 && again->area.y == 22;
+    kit_destroy(t);
+    report("tabs_remove_cases", ok, "selection after removing before, last, only, then adding");
+}
+
+static void check_tabs_remove_last(void)
+{
+    KitObject *kid[3];
+    KitObject *t = tabs_three(kid);
+    kit_tabs_select(t, 2);
+    notified = 0;
+    kit_tabs_remove(t, 2);
+    bool ok = selected_of(t) == 1 && notified == KIT_SELECTED && notified_command == 1 &&
+              drawn_mask(t, kid, 2) == 2 && kid[1]->area.y == 22;
+    kit_destroy(t);
+    report("tabs_remove_last", ok, "clamp after removing the selected last tab");
+}
+
+static int count_outside(KitRect area)
+{
+    int n = 0;
+    for (int i = 0; i < CW * CH; i++) {
+        int x = i % CW;
+        int y = i / CW;
+        bool in = x >= area.x && y >= area.y && x < area.x + area.w && y < area.y + area.h;
+        n += !in && pixels[i];
+    }
+    return n;
+}
+
+static void check_split_unset(void)
+{
+    KitObject *s = kit_create("Split", 0, 0, 0);
+    kit_place(s, (KitRect){10, 10, 100, 40});
+    KitCanvas c = canvas(10);
+    kit_draw(s, &c);
+    KitEvent over = motion(50, 20);
+    KitEvent down = button(true);
+    KitEvent up = button(false);
+    KitEvent key = {KIT_EV_KEY, 0, 0, 'A', true};
+    kit_event(s, &over);
+    kit_event(s, &down);
+    kit_event(s, &key);
+    kit_event(s, &up);
+    bool ok = count_outside((KitRect){10, 10, 100, 40}) == 0;
+    kit_destroy(s);
+    report("split_unset", ok, "crash or drawing outside before kit_split_set");
+}
+
 static void check_tabs_route(void)
 {
     KitObject *a;
@@ -278,6 +379,9 @@ void check_containers(void)
     check_split_min();
     check_tabs_switch();
     check_tabs_close();
+    check_tabs_remove_cases();
+    check_tabs_remove_last();
+    check_split_unset();
     check_tabs_route();
     check_theme_redraw();
 }
