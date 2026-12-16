@@ -76,7 +76,7 @@ def interactive(machine):
 
 
 def benchmark(machine):
-    machine.line("run /demo/gravitas bench")
+    machine.line("run gravitas bench")
     machine.await_prompt("/>")
     rows = machine.console()
     if "GRAVITAS 1920 force vectors and states matched" not in rows:
@@ -95,9 +95,13 @@ if __name__ == "__main__":
     with guest("gravitas.img") as m:
         m.await_prompt("/>")
         benchmark(m)
-    with guest("gravitas.img") as m:
+    with guest("shell.img") as m:
         m.await_prompt("/>")
-        m.line("run /demo/gravitas")
+        m.line("help demos")
+        m.await_prompt("/>")
+        if not any(row.startswith("run gravitas ") for row in m.console()):
+            raise RuntimeError("GRAVITAS missing from help demos")
+        m.line("run gravitas")
         interactive(m)
     with guest("gravitas-demo.img") as m:
         m.await_state("autoboot", lambda _: published(m) >= 3, 10)

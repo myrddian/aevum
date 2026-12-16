@@ -860,6 +860,7 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
                      build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/gravitas build/GRAV.DAT \
                      build/patchbay build/BAY.DAT \
                      build/overtone build/OVER.DSP build/PANEL.DAT \
                      build/lutlight build/LUTLIGHT.DAT \
@@ -893,6 +894,8 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	build/cons32-disk $@.tmp put $(DUEL)/DUEL2 /DEMO/DUEL
+	build/cons32-disk $@.tmp put build/gravitas /DEMO/GRAVITAS
+	build/cons32-disk $@.tmp put build/GRAV.DAT /DEMO/GRAV.DAT
 	build/cons32-disk $@.tmp put build/patchbay /DEMO/PATCHBAY
 	build/cons32-disk $@.tmp put build/BAY.DAT /DEMO/BAY.DAT
 	build/cons32-disk $@.tmp put build/overtone /DEMO/OVERTONE

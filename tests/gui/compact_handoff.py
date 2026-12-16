@@ -52,13 +52,13 @@ def handoffs(m):
     assert len(set(before[0])) >= 9
     # Enough transitions to exhaust the program pool if CORE handles leak.
     games = ("afterglow", "overtone", "patchbay", "liquid", "tunnel", "flux2", "duel",
-             "copblit", "copblit2", "railball")
+             "copblit", "copblit2", "railball", "gravitas")
     for game in games:
         task = launch(m, game)
         if game == "afterglow":
             for _ in range(7):
                 m.step(CLOCK)
-        if game in ("afterglow", "overtone", "patchbay"):
+        if game in ("afterglow", "overtone", "patchbay", "gravitas"):
             assert m.tool("sound_measure", clocks=CLOCK // 2)["nonsilent_frames"] > 100
         if game == "railball":
             send(m, 0x01010028, 0x01000028)  # Enter starts play

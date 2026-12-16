@@ -242,6 +242,9 @@ disk or in the floating shell. Try `run afterglow`, `run liquid`, `run flux2`,
 for the full catalogue. The FLUX renderer for `emulator_1` has its own `make demo-flux-v1` target.
 Run `make test-gui-demo-rates` to check [visible frame rates on V2 with 64 KiB input TRAM](docs/research/gui-demo-rates-2026-12-13.md).
 
+Type `run gravitas` for [GRAVITAS](examples/graphics/gravitas/README.md) on
+PP64 or the default V2 simulator. Use 1-5 to switch gravity scenes and B for telemetry.
+
 Type `run overtone` to play [OVERTONE](examples/sound/overtone/README.md) on
 PP64 or the default V2 simulator with DSP revision 2. Press Space to stop the
 score, choose a preset with 1-6 and play the keyboard with A-K.
