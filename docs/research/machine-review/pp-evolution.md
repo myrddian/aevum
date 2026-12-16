@@ -578,7 +578,7 @@ sizes on the same board and clock configuration after any CSC rework.
 
 ### Final fit with all eight registers routed
 
-**Neither corrected placement meets timing. Do not deploy either image.**
+**Corrected seeds 1 and 2 fail timing. Do not deploy either image.**
 Use the same board and settings as the preceding 71b fits. Build seed 1
 from source and repeat placement, assembly and timing on a separate copy
 of its mapping database with only SEED changed to 2. Both copies have
@@ -614,6 +614,100 @@ Both corrected builds generated an RBF and passed the 145-pin
 check and device isolation. Both failed the full timing and SDRAM
 checks. Neither the PP work nor either placement changes the
 constraints, the SDRAM reset or the audio endpoint.
+
+### Placement sweep on the routed register map
+
+Keep the integrated 71b source and seed 1 mapping database. Use one
+fresh copy per seed and change only SEED in CONS32.qsf. To start a
+new build from source, use the compact build option shown below.
+Omitting PlacementSeed keeps the template default of 1.
+
+```powershell
+.\fpga\mister\build.ps1 -CompactV2 -PlacementSeed 8 -Template $template -Build $fresh
+```
+
+Staging for seeds 1, 3, 4, 8 and 12 matched the 107 graphics and core
+files in the respective fit directories by SHA-256. The generated
+project settings differed only in SEED. The follow-up fits used 471
+M10Ks, 3338892 block memory bits and 67 DSPs each. All margins below
+are in ns and include all four corners. The 64 MHz column gives the
+worst setup slack for the shared graphics clock.
+
+| Seed | ALMs needed | Placed | Registers | Setup | Hold | 64 MHz | Worst setup path |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 3 | 35025 | 37647 | 33321 | −0.355 | +0.083 | +0.777 | slot_address[12] → SDRAM_nCS |
+| 4 | 34934 | 37583 | 33290 | −0.193 | +0.102 | +0.713 | refresh_age[4] → SDRAM_A[9] |
+| 8 | 35012 | 37692 | 33302 | −0.113 | +0.036 | +0.357 | refresh_age[6] → SDRAM_A[7] |
+| 12 | 34967 | 37610 | 33291 | −2.695 | +0.077 | +0.614 | SDRAM_DQ[5] → dq_in[5] |
+
+| Seed | Graphics MHz | CPU MHz | Memory MHz | HDMI MHz |
+|---|---:|---:|---:|---:|
+| 3 | 67.35 | 34.74 | 127.62 | 154.06 |
+| 4 | 67.06 | 34.72 | 124.92 | 159.44 |
+| 8 | 65.50 | 33.03 | 126.18 | 152.79 |
+| 12 | 66.62 | 35.53 | 135.96 | 162.55 |
+
+These are minimum slow-corner single-clock Fmax estimates. Seed 12
+illustrates the importance of checking the external interface too.
+Ten read pins failed setup despite the memory Fmax estimate exceeding
+128 MHz. Seed 8 passed hold but also missed setup on the captured data
+path from dq_in[1] to low_half[1] by 0.084 ns. All four placements
+passed the 145-pin, isolation and audio checks and failed SDRAM setup.
+None is a deployment candidate.
+
+### Fitter-only routing targets
+
+The 7.2 ns reset-to-address and captured-data limits are already
+tighter than the memory clock period. In separate build copies,
+temporarily tighten both `set_max_delay` values during quartus_fit.
+For the 7.0 ns trials also give refresh_age to SDRAM_A a 7.35 ns
+target. Restore the exact branch cons32.sdc before quartus_sta and
+all board checks. Verify its SHA-256 against the source. No timing
+exceptions, clock or pin changes carry into qualification.
+
+| Seed | Target ns | ALMs needed / placed | Registers | Setup ns | Hold ns | 64 MHz setup ns | Worst setup |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 1 | 6.6 | 35072 / 37592 | 33394 | −0.479 | −0.045 | +0.802 | reset → SDRAM_A[9] |
+| 8 | 6.8 | 35023 / 37603 | 33399 | −0.648 | +0.067 | +0.663 | reset → SDRAM_A[8] |
+| 1 | 7.0 | 35014 / 37592 | 33273 | −0.530 | −0.041 | +0.520 | reset → SDRAM_A[7] |
+| 8 | 7.0 | 35024 / 37572 | 33363 | −0.118 | +0.100 | +0.492 | reset → SDRAM_A[7] |
+
+All four used 471 M10Ks and 67 DSPs. Minimum slow-corner estimates
+for graphics / CPU / memory / HDMI in MHz were 68.87 / 34.91 / 123.15 /
+162.47, 67.38 / 34.02 / 126.47 / 153.82, 66.20 / 33.77 / 128.53 /
+155.98 and 66.80 / 35.09 / 126.41 / 148.19 respectively. The tighter
+targets alone did not improve the worst setup result. The 7.0 ns
+trials included a malformed, ignored location assignment (136021).
+TimeQuest confirmed that the fitter placed cold_pipe[2] freely at
+FF_X65_Y10_N20 and FF_X62_Y16_N47 respectively.
+
+Repeat the last two trials with the following generated QSF assignment.
+The site comes from the unmodified seed 8 fit, where reset to address
+had +0.348 ns. Both new sdram-paths.rpt files confirmed this exact FF.
+
+```tcl
+set_location_assignment FF_X51_Y10_N14 -to emu|cold_pipe[2]
+```
+
+| Seed | ALMs needed / placed | Registers | Setup ns | Hold ns | 64 MHz setup ns | Graphics / CPU / memory / HDMI MHz |
+|---|---:|---:|---:|---:|---:|---|
+| 1 | 34981 / 37626 | 33266 | −0.903 | −0.015 | +0.317 | 65.33 / 33.34 / 123.90 / 151.77 |
+| 8 | 35058 / 37632 | 33392 | −0.299 | +0.058 | +0.212 | 64.88 / 35.07 / 130.36 / 142.23 |
+
+Both used 471 M10Ks and 67 DSPs. Seed 1 missed reset to SDRAM_A[9]
+and a PLL reconfiguration hold check. With seed 8, reset to SDRAM_A[9]
+missed by 0.029 ns at slow 100 °C. The scaler path from o_v_poly_t.b1[8]
+to o_v_poly_pix.b[1] missed by 0.299 ns at slow −40 °C. Captured data
+setup reached +0.130 ns. External read setup and hold reached +1.616
+and +4.299 ns.
+
+**None of the twelve corrected fits closes board timing.** The nearest
+one that passed hold was standard seed 8. All twelve passed 64 MHz
+setup. Keep the placement override optional and leave the location
+and temporary routing targets out of the board project. Repeat the
+board sweep on the integrated memory design before selecting a seed.
+The build option passed staging and invalid-input checks. The software
+tree passed `make -k -j3 test test-all` with Clang and SDL under WSL.
 
 JTAG enumeration found no hardware. No new board timings, power figures
 or physical pixel checks are available. Keep the qualified reference
