@@ -43,11 +43,11 @@ bench_transfers :: proc() -> bool {
 			}
 			edges := drain(&system) or_return
 			if edges == 0 {
-				fmt.eprintfln("V1 %s did not start", name)
+				fmt.eprintfln("emulator_1 %s did not start", name)
 				return false
 			}
 			pixels := w if name == "LINE" else w * h
-			fmt.printfln("V1 %s %dx%d %d %.6f", name, w, h, edges, f64(pixels) / f64(edges))
+			fmt.printfln("emulator_1 %s %dx%d %d %.6f", name, w, h, edges, f64(pixels) / f64(edges))
 		}
 	}
 	return true

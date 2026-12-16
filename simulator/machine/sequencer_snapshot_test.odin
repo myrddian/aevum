@@ -64,7 +64,7 @@ start_disk_list :: proc(t: ^testing.T, system: ^Machine) -> bool {
 @(test)
 compact_sequencer_observer :: proc(t: ^testing.T) {
 	system: Machine
-	if !testing.expect(t, init(&system, config = COMPACT_CONFIG)) {
+	if !testing.expect(t, init(&system, config = V2_CONFIG)) {
 		return
 	}
 	defer destroy(&system)

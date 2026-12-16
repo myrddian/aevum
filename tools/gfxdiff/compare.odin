@@ -45,8 +45,11 @@ compare_checkpoint :: proc(
 		fmt.printfln("checkpoint %s: a frame could not be composed", n)
 		return false
 	}
+	left_name := machine.profile_name(first.config)
+	right_name := machine.profile_name(second.config)
 	if a.width != b.width || a.height != b.height {
-		fmt.printfln("checkpoint %s: v1 %d x %d v2 %d x %d", n, a.width, a.height, b.width, b.height)
+		fmt.printfln("checkpoint %s: %s %d x %d %s %d x %d",
+			n, left_name, a.width, a.height, right_name, b.width, b.height)
 		return false
 	}
 	// A checkpoint follows drawing, so a frame of one colour is a picture that never reached the
@@ -54,7 +57,7 @@ compare_checkpoint :: proc(
 	// show one says so in the word it posts.
 	for frame, side in ([]^Frame{a, b}) {
 		if !uniform_allowed && uniform(frame) {
-			label := "v1" if side == 0 else "v2"
+			label := left_name if side == 0 else right_name
 			fmt.printfln("checkpoint %s: %s frame is uniform, %06x", n, label, rgb_at(frame, 0))
 			return false
 		}
@@ -65,7 +68,8 @@ compare_checkpoint :: proc(
 		if left != right {
 			pixel := u32(offset / 3)
 			x, y := pixel % a.width, pixel / a.width
-			fmt.printfln("checkpoint %s: (%d, %d) v1 %06x v2 %06x", n, x, y, left, right)
+			fmt.printfln("checkpoint %s: (%d, %d) %s %06x %s %06x",
+				n, x, y, left_name, left, right_name, right)
 			return false
 		}
 	}

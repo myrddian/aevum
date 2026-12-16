@@ -9,16 +9,16 @@
 #include <cons32_gfx2.h>
 #include <string.h>
 
-bool gfx_compact_display(void)
+bool gfx_single_raster(void)
 {
-    return GFX_V2() && gfx_state.compact;
+    return GFX_V2() && gfx_state.single_raster;
 }
 
 static void save_controls(void)
 {
     gfx_state.saved.mode = *CONS32_MODE;
     gfx_state.saved.raster = *CONS32_VIDEO_RASTER;
-    if (gfx_compact_display()) {
+    if (gfx_single_raster()) {
         return;
     }
     gfx_state.saved.control = *CONS32_PRESENT_CONTROL;
@@ -30,7 +30,7 @@ static void save_controls(void)
 
 static void restore_controls(void)
 {
-    if (gfx_compact_display()) {
+    if (gfx_single_raster()) {
         *CONS32_VIDEO_RASTER = gfx_state.saved.raster;
         *CONS32_MODE = gfx_state.saved.mode;
         return;
@@ -94,6 +94,9 @@ static Cons32DeviceStatus open_scene(uint32_t requested)
  * claim and the saved controls are the same under both. A pane session binds no driver. */
 Cons32DeviceStatus gfx_open_begin(uint32_t mode, uint32_t flags)
 {
+    if (!gfx2_target_allowed()) {
+        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    }
     uint32_t requested = mode;
     if (mode == CONS32_GFX_DEFAULT) {
         mode = CONS32_GFX_BUFFERED_1024;
@@ -112,8 +115,8 @@ Cons32DeviceStatus gfx_open_begin(uint32_t mode, uint32_t flags)
         return gfx_pane_open(requested);
     }
     uint32_t driver = gfx_driver_detect();
-    bool compact = driver == CONS32_GFX_DRIVER_V2 && (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP);
-    if (compact && flags == CONS32_GFX_TEXT_OVERLAY) {
+    bool single_raster = driver == CONS32_GFX_DRIVER_V2 && (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP);
+    if (single_raster && flags == CONS32_GFX_TEXT_OVERLAY) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
     Cons32DeviceStatus claim = GraphicsAcquire();
@@ -123,7 +126,7 @@ Cons32DeviceStatus gfx_open_begin(uint32_t mode, uint32_t flags)
 
     gfx_state.owner = TaskId();
     gfx_state.driver = driver;
-    gfx_state.compact = compact;
+    gfx_state.single_raster = single_raster;
     gfx_state.text_step = gfx_text_step;
     set_raster(mode, flags);
     gfx_frame_fences_reset();

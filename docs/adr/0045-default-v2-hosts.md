@@ -26,7 +26,7 @@ the caller selects a graphics device explicitly.
 ## Consequences
 
 This amends the host selection in [ABI v22](../../spec/abi/c-odin-v22.md).
-V1 remains available through `--graphics v1` and `make run-gui-v1`. Tests that read
+The first emulator remains available through `--graphics emulator_1` and `make run-gui-v1`. Tests that read
 legacy registers or assume the V1 snapshot layout explicitly select that device.
 The low-level zero-state ABI, FPGA configuration and the removal criteria in
 [ADR 0038](0038-graphics-v2-contract.md) stay unchanged.

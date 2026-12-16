@@ -10,6 +10,8 @@
 #include <cons32_device.h>
 #include <cons32_gfx_values.h>
 
+/* LIBGFX.O targets V2. The historical emulator profiles require the
+ * compatibility build. Unsupported display planes return FAULT_UNAVAILABLE. */
 #define CONS32_GFX_DEFAULT 0u
 #define CONS32_GFX_BUFFERED_1024 1u
 #define CONS32_GFX_BUFFERED_640 2u

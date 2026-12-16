@@ -25,7 +25,7 @@ open_image :: proc(
 	system: ^machine.Machine,
 	path: string,
 	with_disk := false,
-	config := machine.V1_CONFIG,
+	config := machine.EMULATOR_1_CONFIG,
 ) -> bool {
 	if !testing.expect(t, machine.init(system, config = config)) {
 		return false

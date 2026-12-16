@@ -39,7 +39,7 @@ video_peek :: proc(machine: ^Machine, offset: u32) -> (value: u32, ok: bool) {
 }
 
 frame_size :: proc(machine: ^Machine) -> (width, height: int) {
-	if machine.config == COMPACT_CONFIG && read_register(machine, MODE_INDEX) != 0 {
+	if machine.config == V2_CONFIG && read_register(machine, MODE_INDEX) != 0 {
 		return SCREEN_WIDTH, SCREEN_HEIGHT
 	}
 	raster, _ := video_peek(machine, RASTER_OFFSET)

@@ -21,6 +21,14 @@ G2_DRIVER_OBJECTS = $(filter-out $(addprefix build/libg2-objs/,atlas_upload.o su
 build/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_SHARED) build/cons32-ld make/graphics-core.mk
 	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
+build/compat/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPAT) build/cons32-ld make/graphics-core.mk
+	mkdir -p $(@D)
+	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
+
+.PHONY: v2-graphics compat-graphics
+v2-graphics: build/libgfx.o build/libg2.o build/libg2-debug.o build/libg2-driver.o
+compat-graphics: build/compat/libgfx.o build/compat/libg2.o build/compat/libg2-driver.o
+
 libpp_exports = pp_begin pp_emit pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
                 pp_tile_lin pp_tile_aff pp_spr_lin pp_spr_aff pp_alu_r pp_alu_i pp_key pp_out
 libdraw_exports = draw_fill draw_line draw_copy draw_key draw_expand
@@ -68,8 +76,18 @@ GRAPHICS_GUEST = $(filter-out tests/graphics/pp_test.c tests/graphics/draw_devic
 build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/cons32cc
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
 
-build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/libg2-driver.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/libg2-driver.o
+build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/compat/libg2-driver.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/compat/libg2-driver.o
+
+build/v2-copy: tests/integration/kernel/v2_copy.c build/libgfx.o build/libg2.o build/libc.o \
+               $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
+	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
+
+.PHONY: test-v2-copy
+test: test-v2-copy
+test-v2-copy: build/v2-copy build/shell.img build/kernel.c32n build/cons32-mcp build/cons32-disk
+	python3 -B tests/integration/v2_copy.py
 
 .PHONY: test-libpp test-gfxcore test-libdraw
 test-libdraw: build/draw-device build/libdraw.o

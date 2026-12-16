@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 ## Decision
 
-The [compact build 51 RTL](../../spec/devices/mister-compact-v2.md) defines
+The [build 51 RTL](../../spec/devices/mister-compact-v2.md) defines
 guest-visible V2 behavior. The monitor, desktop and standalone MCP server
 select it on a fresh launch by default and with `--graphics v2`. This
 amends [0045](0045-default-v2-hosts.md) and the emulator scope of
@@ -23,13 +23,14 @@ remain observable by software.
 
 ## Compatibility
 
-`--graphics v2-full` selects the previous configurable V2 reference
-machine, including size overrides and historical profiling experiments.
-`--graphics v1` selects the legacy machine. Low-level callers keep
+`--graphics emulator_1` and `--graphics emulator_2` name the historical
+software profiles. Neither is an FPGA target. The second retains size
+overrides and profiling experiments. Existing scripts may use `v1` and
+`v2-full` as input aliases. Low-level callers keep
 their original explicit selectors and zero-state behavior. Format v19
 snapshots keep their existing interpretation on implicit restore.
-Compact machines reject v19 save and restore because that format lacks
-the compact execution cursor, list state and sound rows.
+V2 rejects v19 save and restore because that format lacks
+the V2 execution cursor, list state and sound rows.
 
 ## Evidence and limits
 
@@ -39,7 +40,7 @@ image, MCP state and full-profile snapshot round trip. See the
 [alignment notes](../research/mister-emulator-alignment.md) for the
 measured hardware, verification cases and remaining timing work.
 
-The compact emulator applies effects per issued command. It estimates
+The V2 emulator applies effects per issued command. It estimates
 service time, including packed writes and band export overlap. RAM
 refresh, DDR contention, scaler switching and sub-sample sound events
 are not cycle-accurate. Use RTL and board runs for throughput claims.

@@ -9,7 +9,6 @@
 #include "scoreboard.h"
 
 #include <cons32_gfx.h>
-#include <cons32_compact.h>
 
 enum { SPR_BALL = RUNNERS, SPR_CURSOR, SPR_TRAIL };
 static int camera_x, camera_y;
@@ -18,18 +17,17 @@ static uint32_t wait_event;
 bool arena_open(void)
 {
     const Cons32GfxComposition view = {3, 0, VIEW_Y, {0, VIEW_Y, VIEW_W * 2, VIEW_H * 2}, SCENE_KEY};
+    if (arena_raster) {
+        return scoreboard_open() && arena_load_tiles();
+    }
     Cons32GfxCaps caps;
     if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
         return false;
     }
     wait_event = caps.driver == CONS32_GFX_DRIVER_V2 ? CONS32_GFX_FRAME_PUBLISHED : 0;
 
-    arena_raster = caps.driver == CONS32_GFX_DRIVER_V2 && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
     if (!scoreboard_open() || !arena_load_tiles()) {
         return false;
-    }
-    if (arena_raster) {
-        return raster_open();
     }
     return gfx_scene_size(VIEW_W, VIEW_H, 0) == CONS32_DEVICE_OK &&
            gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK &&
@@ -186,12 +184,15 @@ bool arena_draw(const Match *match, bool muted)
 {
     uint32_t fence;
     bool flip;
+    if (arena_raster && !raster_begin()) {
+        return false;
+    }
     if (!scoreboard_draw(match, muted, &flip) || !draw_rink(match) || !draw_runners(match) ||
         !draw_ball(&match->ball, match->tick)) {
         return false;
     }
     if (arena_raster) {
-        return raster_show(match->tick);
+        return raster_show();
     }
     if (wait_event != 0) {
         /* Publish the first scoreboard before reveal. During play, prepare

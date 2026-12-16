@@ -20,7 +20,7 @@ clocks 30000000
 screen
 call frame_read '{"x":48,"y":38,"w":4,"h":1,"layer":"raster"}'
 finish
-rows V2 >"$scratch/times"
+rows emulator_2 >"$scratch/times"
 key=$(jq -r 'select(.id == 2001).result.structuredContent.cpu.clocks' "$out")
 pixels=$(jq -r 'select(.id == 2002).result.structuredContent.rows[0]' "$out")
 awk -v key="$key" '
@@ -30,12 +30,12 @@ awk -v key="$key" '
     $2 == "redraw" { lost=$3; restored=$4; done=$5; cost=$6 }
     END {
         if (!start || !resume || !borrow || !lost || !key || first > key) exit 1
-        print "V2 lend to event", lent-start, "borrower open", opened-borrow, "lend to picture", first-start
-        print "V2 hold", held-key, "bind cost", bind, "lender restore", resume-held
-        print "V2 resume", resumed-resume, "borrower restore", restored-lost, "redraw", done-restored
-        print "V2 resume to picture", done-resume, "hold to picture", done-key, "redraw cost", cost
+        print "emulator_2 lend to event", lent-start, "borrower open", opened-borrow, "lend to picture", first-start
+        print "emulator_2 hold", held-key, "bind cost", bind, "lender restore", resume-held
+        print "emulator_2 resume", resumed-resume, "borrower restore", restored-lost, "redraw", done-restored
+        print "emulator_2 resume to picture", done-resume, "hold to picture", done-key, "redraw cost", cost
     }' "$scratch/times" || fail "incomplete lend timing at $key: $(cat "$scratch/times")"
-echo "V2 resumed icon pixels $pixels"
+echo "emulator_2 resumed icon pixels $pixels"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

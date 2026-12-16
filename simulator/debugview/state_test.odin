@@ -88,7 +88,7 @@ cpu_and_stacks_on_a_bare_image :: proc(t: ^testing.T) {
 @(test)
 brief_zero_set :: proc(t: ^testing.T) {
 	system: machine.Machine
-	if !testing.expect(t, machine.init(&system, config = machine.V2_MIN_CONFIG)) {
+	if !testing.expect(t, machine.init(&system, config = machine.EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer machine.destroy(&system)
@@ -122,7 +122,7 @@ brief_v1_refused :: proc(t: ^testing.T) {
 @(test)
 brief_running_fill :: proc(t: ^testing.T) {
 	system: machine.Machine
-	if !testing.expect(t, machine.init(&system, config = machine.V2_MIN_CONFIG)) {
+	if !testing.expect(t, machine.init(&system, config = machine.EMULATOR_2_MIN_CONFIG)) {
 		return
 	}
 	defer machine.destroy(&system)

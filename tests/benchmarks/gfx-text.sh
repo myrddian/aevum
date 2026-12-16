@@ -7,13 +7,13 @@
 # Usage: gfx-text.sh [LIBGFX-OBJECT]
 # Raster text on the 1024 × 768 page: gfx_text against Blitter v2 expand, synchronous and queued.
 # A measurement for docs/research/perf-log.md, never a test. Run from the repository root after
-# `make build/cons32-mcp build/kernel.c32n build/shell.img build/libgfx.o build/libc.o`.
+# `make build/cons32-mcp build/kernel.c32n build/shell.img build/compat/libgfx.o build/libc.o`.
 set -eu
 
 mcp=build/cons32-mcp
 kernel=build/kernel.c32n
 system_img=build/shell.img
-libgfx=${1:-build/libgfx.o}
+libgfx=${1:-build/compat/libgfx.o}
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM

@@ -15,6 +15,51 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 
 ## Compact V2
 
+### System block diagram
+
+[Open the full-size diagram](../../docs/research/machine-review/compact-v2.svg) for
+build 51 (`33b5caff`). It follows the [compact source selection](compact.py),
+[MiSTer wrapper](compact/emu.sv) and [machine interconnect](compact/cons32_machine.sv).
+The outer box encloses the core. The MiSTer scaler and audio interface belong to the
+surrounding FPGA framework. SDRAM and DDR3 are separate external memories.
+
+![Compact V2 CPU, DMA, guest bus, I/O, audio, graphics and memory paths](../../docs/research/machine-review/compact-v2.svg)
+
+**Boot and control.** The host loads microcode into the CPU and writes native and ROM
+images through the SDRAM controller. After machine reset, the CPU and both DMA lists
+wait for the first synchronized graphics-ready signal. During normal execution a busy
+graphics port can hold a bus transfer while the audio sample clock continues.
+
+**Guest accesses.** The [arbiter](../processor/compact/cons32_dual_cpu_port.sv)
+gives the CPU priority. Two DMA lists share the remaining grants, one word at a time.
+Both use the same 32-bit byte addresses as the CPU. The decoder distinguishes RAM,
+ROM and memory-mapped I/O before forming any local index. A successful DMA store to
+main RAM [also reaches the CPU](../processor/compact/cons32_dual_soc.sv) for coherence.
+The [audio mixer](../sound/compact/cons32_audio_endpoint.sv) accesses sample storage
+through a separate port on the [SDRAM controller](../memory/compact/cons32_sdram.sv).
+
+**One graphics frame.** [Follow the graphics block diagram](../../docs/research/machine-review/compact-graphics.md)
+from list submission to the scaler. The [compact profile](../../spec/devices/mister-compact-v2.md)
+has one indexed raster. The CPU has no direct mapping of VRAM.
+
+1. Software uploads assets through a FIFO, fills a free descriptor and command slot,
+   then writes `COMMIT`. The two graphics slots are independent of the two DMA lists.
+2. The [command processor](../graphic/compact/vr_cp.sv) checks commands as it executes
+   them and issues work to the pixel processor or blitter. The four pixel lanes use
+   [local storage](../graphic/compact/vr_scratch.sv) with 64 KiB of input, 16 KiB of
+   map data and [two 32 KiB output bands](../graphic/compact/risk_bands.sv).
+3. At `ENDB` the [blitter](../graphic/compact/vr_blitter.sv) packs the current band's
+   visible rows into VRAM writes. Uploads, refills, blits and scanout share the
+   [graphics memory fabric](../graphic/compact/vr_fabric.sv).
+4. Guest publication and the physical display switch are separate events.
+   [Scanout](../graphic/compact/vr_scanout.sv) reads the selected raster, applies the
+   palette and Copper changes, then writes an XRGB8888 framebuffer through the
+   [DDR bridge](../graphic/compact/vr_ddr_bridge.sv). The scaler switches at its own
+   blank. The [boot console](../io/compact/cons32_boot_video.sv) supplies an alternate
+   RGB input from mirrored text writes.
+
+### Board configuration
+
 The [compact PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the
 16 MHz CPU, 128 MHz memory, 64 MHz graphics and synthesis, and 25.6 MHz video clocks.
 The CPU clock is an input to both the machine and the memory controller.

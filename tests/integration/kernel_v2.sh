@@ -32,7 +32,7 @@ want_skipped=$(grep -c '^    { ".*, V1_ONLY },' "$main_test")
 
 sh "$here/kernel/fat.sh" prepare "$disk_tool" "$system_img" "$scratch/disk.img"
 status=0
-"$monitor" --native "$test_kernel" --graphics v2-full --max-clocks 1200000000 --text "$scratch/screen.txt" \
+"$monitor" --native "$test_kernel" --graphics emulator_2 --max-clocks 1200000000 --text "$scratch/screen.txt" \
     --disk "$scratch/disk.img" --disk-out "$scratch/disk-out.img" \
     >"$scratch/run.out" 2>"$scratch/run.err" || status=$?
 [ "$status" -eq 0 ] || fail "test kernel run failed: $(cat "$scratch/run.err") $(cat "$scratch/screen.txt")"

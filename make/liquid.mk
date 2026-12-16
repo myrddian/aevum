@@ -4,7 +4,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 LIQUID = examples/graphics/liquid
-LIQUID_LIBS = build/libpp.o build/libgfxcore.o build/libg2-driver.o
+LIQUID_LIBS = build/libpp.o build/libgfxcore.o build/compat/libg2-driver.o
 
 build/liquid-bin: $(LIQUID)/main.c $(LIQUID_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
                   build/cons32cc build/cons32-ld build/libc.o

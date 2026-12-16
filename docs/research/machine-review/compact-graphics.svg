@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="1320" viewBox="0 0 1760 1320"
+     role="img" aria-labelledby="title desc">
+  <title id="title">CONS-32 Graphics V2 on MiSTer · Build 51</title>
+  <desc id="desc">One shared issue register dispatches to a four-lane pixel processor or the
+    blitter. Both engines access local TRAM. For a managed input miss the refill unit reads
+    VRAM. ENDB makes the blitter export a band from TRAM to VRAM. Upload, refill, blitter and
+    display share one DDR3 bridge. The scaler reads the completed framebuffer separately.</desc>
+  <defs>
+    <style>
+      text { font: 18px Helvetica, Arial, sans-serif; fill: #132f45 }
+      .title { font-size: 37px; font-weight: bold; letter-spacing: -0.8px }
+      .name { font-weight: bold; font-size: 23px }
+      .bold { font-weight: bold; font-size: 19px }
+      .small { font-size: 17px; fill: #365168 }
+      .tag { font-size: 15px; font-weight: bold; letter-spacing: 1.45px }
+      .mono { font: bold 16px Menlo, monospace }
+      .mid { text-anchor: middle }
+      .end { text-anchor: end }
+      .white { fill: #fff }
+      .blue { fill: #12599c }
+      .green { fill: #006b61 }
+      .amber { fill: #9c4515 }
+      .slate { fill: #3f5872 }
+      rect { stroke-width: 1.6 }
+      .engine { stroke: #447dbc; fill: #eff6ff }
+      .ram { stroke: #278f81; fill: #ebf8f4 }
+      .aux { stroke: #8197aa; fill: #f4f7fb }
+      .ddr { stroke: #b26738; fill: #fff6eb }
+      .paper { fill: #fff }
+      .ctl, .ack, .local, .ext, .fb { fill: none; stroke-linejoin: round; stroke-width: 2.7 }
+      .ctl { stroke: #1961a8; marker-end: url(#c) }
+      .ack { stroke: #1961a8; stroke-dasharray: 6 5; marker-end: url(#c) }
+      .local { stroke: #007a6a; marker-end: url(#l) }
+      .ext { stroke: #ad511b; marker-end: url(#e) }
+      .fb { stroke: #52697d; marker-end: url(#f) }
+      .duplex { marker-start: url(#er) }
+      .rw { marker-start: url(#lr) }
+    </style>
+    <marker id="c" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#1961a8"/></marker>
+    <marker id="l" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#007a6a"/></marker>
+    <marker id="lr" markerWidth="5" markerHeight="5" refX=".5" refY="2.5" orient="auto">
+      <path d="M5 0L0 2.5 5 5Z" fill="#007a6a"/></marker>
+    <marker id="e" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#ad511b"/></marker>
+    <marker id="er" markerWidth="5" markerHeight="5" refX=".5" refY="2.5" orient="auto">
+      <path d="M5 0L0 2.5 5 5Z" fill="#ad511b"/></marker>
+    <marker id="f" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#52697d"/></marker>
+  </defs>
+  <rect class="paper" width="1760" height="1320"/>
+  <text x="48" y="55" class="title">CONS-32  /  Graphics V2</text>
+  <text x="50" y="86" class="small">MiSTer Compact V2   ·   Cyclone V   ·   64 MHz graphics clock   ·   Build 51   ·   33b5caff</text>
+  <path d="M902 48h46" class="ctl"/><text x="962" y="54">Control</text>
+  <path d="M1070 48h46" class="ack"/><text x="1130" y="54">Feedback</text>
+  <path d="M1265 48h46" class="local rw"/><text x="1325" y="54">Local data</text>
+  <path d="M1476 48h46" class="ext duplex"/><text x="1536" y="54">DDR3 traffic</text>
+  <text x="1710" y="86" class="small end">Arrows show principal flows. Widths beside data paths describe the payload.</text>
+
+  <g id="control">
+    <rect x="50" y="113" width="1660" height="75" rx="7" fill="#153d60"/>
+    <text x="74" y="145" class="name white">Guest bus · 16 MHz</text>
+    <text x="74" y="171" class="small white">32-bit address and data</text>
+    <path d="M316 150H387" stroke="#fff" stroke-width="2"/>
+    <path d="M378 143l10 7-10 7" stroke="#fff" stroke-width="2" fill="none"/>
+    <text x="410" y="145" class="name white">Registered video port + controller</text>
+    <text x="410" y="171" class="small white">MMIO decode, slot ownership, upload locks, display protection and publication</text>
+    <text x="1685" y="145" class="mono white end">cons32_video_port · vr_control</text>
+    <text x="1685" y="171" class="small white end">IRQ 6 blank  /  9 start  /  10 publish</text>
+    <path d="M180 188V268" class="ctl"/>
+    <text x="197" y="233" class="mono blue">PUSH</text>
+    <path d="M520 188V268" class="ctl"/>
+    <text x="536" y="219" class="mono blue">EDIT / COMMIT</text>
+    <text x="536" y="244" class="small">Descriptors + commands</text>
+    <path d="M1190 270V191" class="ack"/>
+    <text x="1173" y="219" class="mono blue end">RUNNING / COMPLETE / FAILED</text>
+    <text x="1173" y="244" class="small end">34-bit event return</text>
+    <path d="M1520 188V268" class="ctl"/>
+    <text x="1537" y="233" class="mono blue">VIEW / BLANK</text>
+  </g>
+
+  <g id="cp">
+    <rect x="367" y="271" width="974" height="133" rx="9" class="engine"/>
+    <text x="389" y="304" class="name">CP · Command processor</text>
+    <text x="1319" y="303" class="mono blue end">vr_cp / cons32_cp</text>
+    <rect x="389" y="320" width="245" height="65" rx="4" class="paper"/>
+    <text x="407" y="346" class="bold">List slots A and B</text>
+    <text x="407" y="370" class="small">16 + 4 KiB per slot</text>
+    <path d="M635 352H680" class="ctl"/>
+    <rect x="683" y="320" width="300" height="65" rx="4" class="paper"/>
+    <text x="701" y="346" class="bold">Walker + scoreboard</text>
+    <text x="701" y="370" class="small">Inline checks · up to 8 groups</text>
+    <path d="M984 352H1029" class="ctl"/>
+    <rect x="1032" y="320" width="287" height="65" rx="4" class="paper"/>
+    <text x="1050" y="346" class="bold">Shared issue register</text>
+    <text x="1050" y="370" class="small">45 bits · valid + op + payload</text>
+    <path d="M1176 385V429H403V498" class="ctl"/>
+    <path d="M939 429V498" class="ctl"/>
+    <circle cx="939" cy="429" r="4.5" fill="#1961a8"/>
+    <path d="M788 500V439M788 419V405" stroke="#1961a8" stroke-dasharray="6 5" fill="none" stroke-width="2.7"/>
+    <path d="M788 419V406" class="ack"/>
+    <path d="M1307 500V405" class="ack"/>
+    <text x="421" y="456" class="mono blue">0 CONFIG · 1 GROUP · 2 ROW</text>
+    <text x="421" y="481" class="small">Return status + 32-bit row data</text>
+    <text x="958" y="456" class="mono blue">3 BLIT · 6 × 32-bit words</text>
+    <text x="958" y="481" class="small">Return ready, done and fault</text>
+  </g>
+
+  <g id="pp">
+    <rect x="367" y="501" width="454" height="157" rx="8" class="engine"/>
+    <text x="389" y="535" class="name">PP · Pixel processor</text>
+    <text x="800" y="534" class="mono blue end">vr_pp</text>
+    <text x="389" y="565">One program · FETCH + ALU · 4 SIMD lanes</text>
+    <g fill="#d2e5fc">
+      <rect x="389" y="581" width="97" height="32" rx="3"/>
+      <rect x="493" y="581" width="97" height="32" rx="3"/>
+      <rect x="597" y="581" width="97" height="32" rx="3"/>
+      <rect x="701" y="581" width="97" height="32" rx="3"/>
+    </g>
+    <g class="mid">
+      <text x="437" y="603" class="mono blue">x</text>
+      <text x="541" y="603" class="mono blue">x + 1</text>
+      <text x="645" y="603" class="mono blue">x + 2</text>
+      <text x="749" y="603" class="mono blue">x + 3</text>
+    </g>
+    <text x="389" y="641" class="small">OUT packs 4 indices into one masked 32-bit word</text>
+    <path d="M388 661V739" class="local rw"/>
+    <text x="405" y="691" class="mono green">DEMAND</text>
+    <text x="405" y="717" class="small">4 × 24-bit addresses</text>
+    <path d="M588 661V739" class="local rw"/>
+    <text x="605" y="691" class="mono green">LOCAL</text>
+    <text x="605" y="717" class="small">Fetch · DST · OUT</text>
+  </g>
+  <g id="blitter">
+    <rect x="880" y="501" width="461" height="157" rx="8" class="engine"/>
+    <text x="902" y="535" class="name">Blitter</text>
+    <text x="1319" y="534" class="mono blue end">vr_blitter</text>
+    <text x="902" y="565">LOAD · MOVE · VRAM blits and fills</text>
+    <path d="M902 581H1319" stroke="#a7c2df"/>
+    <text x="902" y="608" class="bold">ENDB band writer</text>
+    <text x="902" y="638" class="small">4 × 32-bit FIFO → align + mask → 64-bit writes</text>
+    <path d="M914 661V739" class="local rw"/>
+    <text x="932" y="691" class="mono green">LOCAL_COPY</text>
+    <text x="932" y="717" class="small">32-bit read / write</text>
+    <path d="M1273 661V995" class="ext duplex"/>
+    <text x="1296" y="835" transform="rotate(-90 1296 835)" class="mono amber mid">64-bit data · 8 enables</text>
+    <text x="1254" y="835" transform="rotate(-90 1254 835)" class="small mid">VRAM reads and writes</text>
+  </g>
+
+  <g id="tram">
+    <rect x="367" y="742" width="826" height="173" rx="8" class="ram"/>
+    <text x="389" y="774" class="name">On-chip TRAM</text>
+    <text x="1171" y="773" class="mono green end">vr_scratch · shared port arbitration</text>
+    <rect x="388" y="790" width="298" height="105" rx="5" class="paper"/>
+    <text x="405" y="819" class="bold">Input · 64 KiB</text>
+    <text x="405" y="848" class="small">Explicit scratch + managed</text>
+    <text x="405" y="874" class="small">cache · 64 sets × 2 ways</text>
+    <rect x="700" y="790" width="198" height="105" rx="5" class="paper"/>
+    <text x="717" y="819" class="bold">Map · 16 KiB</text>
+    <text x="717" y="848" class="small">4 banks</text>
+    <text x="717" y="874" class="small">16-bit entries</text>
+    <rect x="912" y="790" width="260" height="105" rx="5" class="paper"/>
+    <text x="929" y="819" class="bold">Output · 2 × 32 KiB</text>
+    <rect x="929" y="836" width="108" height="42" rx="3" fill="#c5ece2"/>
+    <rect x="1046" y="836" width="108" height="42" rx="3" fill="#c5ece2"/>
+    <text x="983" y="863" class="mono green mid">Band A</text>
+    <text x="1100" y="863" class="mono green mid">Band B</text>
+    <path d="M397 915V995" class="ctl"/>
+    <path d="M428 995V898" class="ext"/>
+    <text x="446" y="948" class="mono amber">REFILL</text>
+    <text x="446" y="973" class="small">128 B on a miss</text>
+    <path d="M652 995V898" class="ack"/>
+    <text x="670" y="948" class="mono blue">INVALIDATE</text>
+    <text x="670" y="973" class="small">On blitter or upload write</text>
+  </g>
+
+  <g id="upload">
+    <rect x="50" y="271" width="263" height="194" rx="8" class="aux"/>
+    <text x="71" y="305" class="name">Asset upload</text>
+    <text x="71" y="338" class="mono slate">0xF0270000</text>
+    <text x="71" y="368">64 KiB write window</text>
+    <path d="M71 385H291" stroke="#b5c6d0"/>
+    <text x="71" y="413" class="small">Guest-visible level</text>
+    <text x="71" y="440" class="bold">Up to 16 words</text>
+    <path d="M180 465V532" class="ctl"/>
+    <text x="198" y="504" class="mono blue">32 bits</text>
+    <rect x="50" y="535" width="263" height="174" rx="8" class="aux"/>
+    <text x="71" y="569" class="name">Upload drain</text>
+    <text x="71" y="600" class="mono slate">vr_drain</text>
+    <text x="71" y="637">256 × 32-bit FIFO</text>
+    <text x="71" y="666" class="small">Waits for the last write</text>
+    <text x="71" y="689" class="small">before reporting empty</text>
+    <path d="M180 709V995" class="ext"/>
+    <text x="163" y="853" class="mono amber mid" transform="rotate(-90 163 853)">One 32-bit word</text>
+    <text x="205" y="853" class="small mid" transform="rotate(-90 205 853)">Low or high half of a beat</text>
+  </g>
+
+  <g id="display">
+    <rect x="1392" y="271" width="318" height="387" rx="8" class="aux"/>
+    <text x="1413" y="305" class="name">Display pipeline</text>
+    <text x="1413" y="337" class="mono slate">vr_scanout</text>
+    <text x="1413" y="372" class="bold">Read indexed raster</text>
+    <text x="1413" y="398" class="small">128-byte line · 8-bit indices</text>
+    <path d="M1421 410V447" class="fb"/>
+    <text x="1440" y="435" class="small">linear_display</text>
+    <text x="1413" y="479" class="bold">Copper + palette</text>
+    <text x="1413" y="505" class="small">Row changes · 256 colours</text>
+    <path d="M1421 519V556" class="fb"/>
+    <text x="1440" y="544" class="small">24-bit RGB</text>
+    <text x="1413" y="588" class="bold">Write XRGB8888</text>
+    <text x="1413" y="615" class="small">32 pixels per packet</text>
+    <text x="1413" y="638" class="small">16 × 64-bit writes</text>
+    <path d="M1418 661V995" class="ext duplex"/>
+    <text x="1399" y="829" class="mono amber mid" transform="rotate(-90 1399 829)">Raster in · framebuffer out</text>
+    <path d="M1515 658V766" class="ctl"/>
+    <text x="1532" y="702" class="mono blue">FB_BASE</text>
+    <path d="M1667 769V661" class="ack"/>
+    <text x="1650" y="741" class="mono blue end">FB_VBL</text>
+    <rect x="1472" y="769" width="238" height="146" rx="8" class="aux"/>
+    <text x="1493" y="805" class="name">MiSTer scaler</text>
+    <text x="1493" y="840" class="small">Switches buffers</text>
+    <text x="1493" y="866" class="small">at scaler blank</text>
+    <text x="1493" y="892" class="small">640×480 or 1024×768</text>
+    <path d="M1678 1212V918" class="ext"/>
+    <text x="1703" y="1064" class="small mid" transform="rotate(-90 1703 1064)">Scaler reads pixels</text>
+  </g>
+  <g id="fabric">
+    <rect x="50" y="998" width="1545" height="98" rx="8" fill="#153d60"/>
+    <text x="180" y="1027" class="mono white mid">DRAIN</text>
+    <text x="428" y="1027" class="mono white mid">FILL</text>
+    <text x="1273" y="1027" class="mono white mid">BLIT</text>
+    <text x="1418" y="1027" class="mono white mid">VIDEO</text>
+    <path d="M70 1040H1575" stroke="#7396ae"/>
+    <text x="72" y="1076" class="name white">VRAM fabric</text>
+    <text x="264" y="1075" class="white">Round-robin grants  ·  one outstanding transaction  ·  display write protection  ·  shared 64-bit read data</text>
+    <text x="1573" y="1075" class="mono white end">vr_fabric</text>
+    <path d="M372 1099V1150" class="ext duplex"/>
+    <text x="391" y="1130" class="mono amber">BACKEND</text>
+  </g>
+  <g id="ddr">
+    <rect x="50" y="1153" width="640" height="132" rx="8" class="ddr"/>
+    <text x="72" y="1188" class="name">DDR bridge</text>
+    <text x="669" y="1187" class="mono amber end">vr_ddr_bridge</text>
+    <text x="72" y="1220">Reads · 16 beats × 64 bits per aligned 128-byte burst</text>
+    <text x="72" y="1255">Writes · one 64-bit beat per accepted port write</text>
+    <path d="M693 1212H924" class="ext duplex"/>
+    <text x="809" y="1195" class="mono amber mid">MiSTer DDRAM</text>
+    <text x="809" y="1242" class="small mid">29-bit word address</text>
+    <text x="809" y="1266" class="small mid">64-bit data</text>
+    <rect x="927" y="1153" width="668" height="132" rx="8" class="ddr"/>
+    <text x="949" y="1188" class="name">HPS DDR3</text>
+    <text x="1573" y="1187" class="tag amber end">PHYSICAL BYTE ADDRESSES</text>
+    <text x="949" y="1220">16 MiB VRAM · surfaces and rasters</text>
+    <text x="1573" y="1220" class="mono end">0x30000000</text>
+    <text x="949" y="1255">2 × 4 MiB framebuffer windows</text>
+    <text x="1573" y="1255" class="mono end">0x31000000 / 0x31400000</text>
+    <path d="M1595 1212H1678" stroke="#ad511b" stroke-width="2.7"/>
+  </g>
+</svg>
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->

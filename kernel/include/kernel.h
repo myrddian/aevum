@@ -376,6 +376,9 @@ typedef struct ConHistory {
 
 const ConHistory *ConScrollback(int32_t id);
 
+/* Compact raster only. Yield the next claim and rebuild on return (kernel v14). */
+int32_t GraphicsYieldOnAcquire(int32_t on);
+
 /* The session program that /SYS/BOOT.CFG names (spec/abi/kernel-v1.md#session). */
 const char *SessionPath(void);
 

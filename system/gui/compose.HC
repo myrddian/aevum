@@ -135,7 +135,8 @@ static U0 DeskGlyphs(class GuiState *g, Bool repaint)
 }
 
 // A desktop window keeps its full image. Neither moving it nor exposing
-// a previously covered part needs an upload. All uploads precede the draft.
+// a previously covered part needs an upload. Upload each image before
+// recording any command that uses it, including a packed patch copy.
 static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
 {
     I32 dirty[4];
@@ -207,6 +208,25 @@ static U0 DeskImages(class GuiState *g)
     }
 }
 
+// Raster-only client damage can share the text pass and its per-page
+// repair. Round out to complete cells so a fallback row is replayed too.
+static U0 LimitRaster(class GuiState *g)
+{
+    class Damage *d = &pages[draw_page];
+    if (!CompactDisplay() || !d->count || g->raster_pages || glyph_damage.count ||
+        (g->dirty & ~GUI_DIRTY_WHO) || held_window >= 0) {
+        return;
+    }
+    for (I32 i = 0; i < d->count; i++) {
+        CoreRect r = d->area[i];
+        r.w = (r.w + (r.x & 7) + 7) & ~7;
+        r.h = (r.h + (r.y & 15) + 15) & ~15;
+        r.x &= ~7;
+        r.y &= ~15;
+        IncludeArea(&raster_patch, r);
+    }
+}
+
 static Bool DeskDraw(class GuiState *g)
 {
     if (glyph_damage.count > DAMAGE_MAX) {
@@ -231,6 +251,7 @@ static Bool DeskDraw(class GuiState *g)
         }
     }
     Bool drew = g->dirty || g->raster_pages || glyph_damage.count;
+    LimitRaster(g);
     if (g->dirty || g->raster_pages) {
         ChromeDraw(&g->theme, g);
     }

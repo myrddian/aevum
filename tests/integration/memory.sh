@@ -19,14 +19,14 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
-partial=$("$1" --graphics v2-full --clocks 5 --save "$scratch/pending.c32s" "$2")
+partial=$("$1" --graphics emulator_2 --clocks 5 --save "$scratch/pending.c32s" "$2")
 printf '%s\n' "$partial" | grep -F 'Bus_Wait at uPC=002 after 5 clocks' >/dev/null
 resumed=$("$1" --restore "$scratch/pending.c32s")
 expected=$(printf '%s\n' "$trace" | sed -n '/^clock 06/,$p')
 actual=$(printf '%s\n' "$resumed" | sed '1d')
 test "$expected" = "$actual"
 
-"$1" --graphics v2-full --save "$scratch/full.c32s" "$2" >/dev/null
+"$1" --graphics emulator_2 --save "$scratch/full.c32s" "$2" >/dev/null
 "$1" --restore "$scratch/pending.c32s" --save "$scratch/replayed.c32s" >/dev/null
 cmp "$scratch/full.c32s" "$scratch/replayed.c32s"
 

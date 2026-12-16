@@ -68,11 +68,12 @@ def check(m):
     # Exercise backward seeks too. The sound channel must start a new segment
     # and the visuals must be moving again once the opening shutter clears.
     previous = publications(m)
+    compact = m.tool("video_inspect")["v2"]["inline_cp"]
     for key, bar in zip("123456789r", (0, 8, 18, 28, 38, 48, 60, 72, 82, 0)):
         m.key(key)
         m.step(14_000_000)
         track = channel(m)
-        if not track["control"] & 1 or track["start"] != 22050 * bar:
+        if not track["control"] & 1 or track["start"] != (0 if compact else 22050 * bar):
             raise RuntimeError((key, track))
         if not 8000 <= track["position"] <= 10000 or track["rate"] != 16384:
             raise RuntimeError((key, track))
@@ -87,7 +88,17 @@ def check(m):
             raise RuntimeError(f"no publications at {key}")
         previous = current
         print(f"{key}: bar {bar}, sound and motion verified")
-    m.key("q")
+    if compact:
+        # The last cue lasts 16 seconds and crosses the ring twice.
+        # Verify absolute time and natural completion after these wraps.
+        m.key("9")
+        for _ in range(13):
+            m.step(16_000_000)
+        if not channel(m)["control"] & 1:
+            raise RuntimeError("early end at a ring boundary")
+        m.await_state("final cue", lambda rows: any(s.startswith("AFTERGLOW section 9 frames") for s in rows), 8)
+    else:
+        m.key("q")
     m.await_line("exit 0", 3)
     if channel(m)["control"] & 1:
         raise RuntimeError("music did not stop")

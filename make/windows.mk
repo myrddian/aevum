@@ -86,7 +86,7 @@ ifeq ($(WIN_PROFILE),1)
 	    -define:CONS32_PGO_TRAIN=true -out:build/pgo/train.exe \
 	    -extra-linker-flags:"/include:__llvm_profile_runtime clang_rt.profile-x86_64.lib"
 	rm -f build/pgo/cpu.profraw
-	CONS32_EMULATOR_MIN_MHZ=0 CONS32_EMULATOR_DEBUG= CONS32_BUS_IDLE_RUNS= CONS32_EMULATOR_GRAPHICS=v2 \
+	CONS32_EMULATOR_MIN_MHZ=0 CONS32_EMULATOR_DEBUG= CONS32_BUS_IDLE_RUNS= CONS32_EMULATOR_GRAPHICS=emulator_2 \
 	    LLVM_PROFILE_FILE=build/pgo/cpu.profraw build/pgo/train.exe build/kernel.c32n $(WIN_TRAIN)
 	llvm-profdata merge -o build/pgo/cpu.profdata build/pgo/cpu.profraw
 	$(WIN_CPU) /clang:-fprofile-instr-use=build/pgo/cpu.profdata \

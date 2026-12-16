@@ -36,7 +36,7 @@ Cons32DeviceStatus g2_present(const Cons32G2Present *p)
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.compact) {
+    if (status == CONS32_DEVICE_OK && g2_state.single_raster) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
 
@@ -79,7 +79,7 @@ Cons32DeviceStatus g2_region_set(uint32_t index, const Cons32G2Region *r)
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.compact) {
+    if (status == CONS32_DEVICE_OK && g2_state.single_raster) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
 

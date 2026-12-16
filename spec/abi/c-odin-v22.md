@@ -22,7 +22,7 @@ The C model still holds no host transport or protocol: no file, socket, window, 
 MCP message. Hosts choose the configuration from their own options, reach graphics state through
 the inspection calls below, and keep that logic in Odin.
 
-## Compact profile amendment
+## V2 hardware profile
 
 [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md) adds the
 host selector `CONS32_GRAPHICS_COMPACT` (51) to the existing five-word
@@ -31,6 +31,13 @@ The public signatures and allocation size at those dimensions stay
 unchanged. The guest still sees version 2 and CPU bus contract 9.
 This selector is invalid in snapshot v19. The original selectors 1
 and 2 retain their meaning in the following reference specification.
+
+The host names these historical profiles `emulator_1` and `emulator_2`.
+The name `v2` selects 51. The hardware defines V2. Numeric selectors,
+device version fields, C ABI identifiers and snapshot payloads keep their
+existing encodings. References to V1 and V2 below describe versions of
+the device interface. MCP `video_inspect` includes the canonical string
+`profile` alongside the numeric `device`.
 
 ## Creating a machine
 
@@ -77,10 +84,11 @@ zero selection word means V1 (*ruling A2*).
 `cons32_machine_state_valid` returns 0 when they differ, and the machine entry points must not be
 called on such a pair.
 
-**Host default.** The desktop, monitor and standalone MCP server create a minimum-size V2
-machine unless given `--graphics v1`. Custom sizes require explicit `--graphics v2`.
+**Host default.** The desktop, monitor and standalone MCP server select V2 by default.
+The two historical machines require `--graphics emulator_1` or `--graphics emulator_2`.
+Only `emulator_2` accepts graphics size overrides.
 A monitor restore without a selection follows the saved configuration. Low-level reset and
-zero initialization retain the V1 contract. See [ADR 0045](../../docs/adr/0045-default-v2-hosts.md).
+zero initialization retain the V1 contract. See [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md).
 
 ## Managed TRAM extension
 

@@ -49,36 +49,36 @@ test "$line" = 0
 if "$monitor" --graphics v2 --native "$fixture" --save "$scratch/compact.c32s" > /dev/null 2> "$scratch/err"; then
     exit 1
 fi
-grep -q 'v2-full' "$scratch/err"
+grep -q 'emulator_2' "$scratch/err"
 test ! -e "$scratch/compact.c32s"
 
 # monitor_v1_refuses_fixture
-if "$monitor" --graphics v1 --native "$fixture" --vblanks 4 > "$scratch/v1" 2>&1; then
+if "$monitor" --graphics emulator_1 --native "$fixture" --vblanks 4 > "$scratch/v1" 2>&1; then
     exit 1
 fi
 grep -q '^Faulted at ' "$scratch/v1"
 grep -q 'TOS=F005C304' "$scratch/v1"
 
 # monitor_v2_snapshot
-"$monitor" --graphics v2-full --native "$fixture" --vblanks 4 --save "$scratch/s.c32s" > /dev/null
+"$monitor" --graphics emulator_2 --native "$fixture" --vblanks 4 --save "$scratch/s.c32s" > /dev/null
 test "$(wc -c < "$scratch/s.c32s" | tr -d '[:space:]')" = 70051808
 test "$(od -An -tu4 -j 12 -N 20 "$scratch/s.c32s" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')" = \
     "2 65536 16384 32768 16777216"
 "$monitor" --restore "$scratch/s.c32s" --vblanks 1 --frame "$scratch/g.ppm" > /dev/null
 cmp "$scratch/f.ppm" "$scratch/g.ppm"
-if "$monitor" --graphics v1 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null 2> "$scratch/err"; then
+if "$monitor" --graphics emulator_1 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null 2> "$scratch/err"; then
     exit 1
 fi
-grep -qi 'v1' "$scratch/err"
-grep -qi 'v2' "$scratch/err"
-if "$monitor" --graphics v2-full --vram-mib 32 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null \
+grep -qi 'emulator_1' "$scratch/err"
+grep -qi 'emulator_2' "$scratch/err"
+if "$monitor" --graphics emulator_2 --vram-mib 32 --restore "$scratch/s.c32s" --vblanks 1 > /dev/null \
     2> "$scratch/err"; then
     exit 1
 fi
 grep -qi 'vram' "$scratch/err"
 
 # monitor_usage
-for bad in "--graphics v3" "--vram-mib 16" "--graphics v1 --tram-map-kib 16" "--graphics v2 --vram-mib 17"; do
+for bad in "--graphics v3" "--vram-mib 16" "--graphics emulator_1 --tram-map-kib 16" "--graphics v2 --vram-mib 17"; do
     status=0
     # shellcheck disable=SC2086
     "$monitor" $bad --native "$fixture" > /dev/null 2> "$scratch/err" || status=$?
@@ -113,7 +113,7 @@ mcp_session() {
 mcp_session "$fixture" > "$scratch/mcp"
 jq -e -s '
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
-    ($r["3"].structuredContent | .device == 2 and .v2.frame_published == 1 and
+    ($r["3"].structuredContent | .profile == "v2" and .device == 2 and .v2.frame_published == 1 and
         .v2.inline_cp and (.v2.list_error | not) and .v2.frame_cost == 0 and .v2.scene_width == 0 and
         .v2.raster_page == 786432 and .v2.vram == 16777216 and .width == 1024) and
     ($r["4"].structuredContent.bus.contract == 9) and
@@ -130,10 +130,10 @@ jq -e -s '
 ' "$scratch/mcp" > /dev/null
 
 # mcp_v1_unchanged
-mcp_session "$fixture" --graphics v1 > "$scratch/mcp1"
+mcp_session "$fixture" --graphics emulator_1 > "$scratch/mcp1"
 jq -e -s '
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
-    ($r["3"].structuredContent | .device == 1 and (has("v2") | not)) and
+    ($r["3"].structuredContent | .profile == "emulator_1" and .device == 1 and (has("v2") | not)) and
     ($r["4"].structuredContent.bus.contract == 8)
 ' "$scratch/mcp1" > /dev/null
 
@@ -147,8 +147,8 @@ mcp_refused() {
     grep -q -- "$2" "$scratch/err"
 }
 mcp_refused "--attach $scratch/sock --graphics v2" '--attach'
-mcp_refused "--graphics v3" '--graphics takes v1, v2 or v2-full'
-mcp_refused "--vram-mib 16" '--vram-mib needs --graphics v2'
+mcp_refused "--graphics v3" '--graphics takes v2, emulator_1 or emulator_2'
+mcp_refused "--vram-mib 16" '--vram-mib needs --graphics emulator_2'
 mcp_refused "--graphics v2 --vram-mib 17" '--vram-mib takes'
 mcp_refused "--graphics v2 --vram-mib" '--vram-mib needs a value'
 
@@ -191,9 +191,10 @@ cmp "$scratch/inspected" "$scratch/plain"
         printf '{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":%s}}\n' "$n" "$call"
         n=$((n + 1))
     done
-} | "$mcp" "$fixture" --graphics v2-full > "$scratch/tl"
+} | "$mcp" "$fixture" --graphics emulator_2 > "$scratch/tl"
 jq -e -s '
     (map({key: (.id | tostring), value: .result}) | from_entries) as $r |
+    ($r["3"].structuredContent.profile == "emulator_2") and
     ($r["4"].structuredContent | .summary.cost == 4262 and .summary.events == 5 and
         .events[1].opcode == "FILL" and .events[1].duration == 97 and .events[1].bytes == 32 and
         .events[4].kind == "MEM_TRANSFER" and .events[4].duration == 4) and
@@ -207,15 +208,15 @@ jq -e -s '
 ' "$scratch/tl" > /dev/null
 
 # monitor_v2_timeline: the CSV exports, and the run itself is unchanged by asking for them.
-"$monitor" --graphics v2-full --native "$fixture" --vblanks 4 --save "$scratch/p.c32s" --frame "$scratch/p.ppm" > /dev/null
-"$monitor" --graphics v2-full --native "$fixture" --vblanks 4 --save "$scratch/q.c32s" --frame "$scratch/q.ppm" \
+"$monitor" --graphics emulator_2 --native "$fixture" --vblanks 4 --save "$scratch/p.c32s" --frame "$scratch/p.ppm" > /dev/null
+"$monitor" --graphics emulator_2 --native "$fixture" --vblanks 4 --save "$scratch/q.c32s" --frame "$scratch/q.ppm" \
     --gfx-timeline "$scratch/t.csv" --gfx-timeline-event 1 --gfx-timeline-detail "$scratch/d.csv" > /dev/null
 cmp "$scratch/p.c32s" "$scratch/q.c32s"
 cmp "$scratch/p.ppm" "$scratch/q.ppm"
 test "$(wc -l < "$scratch/t.csv" | tr -d '[:space:]')" = 6
 test "$(awk -F, 'NR > 1 { sum += $3 } END { print sum }' "$scratch/t.csv")" = 4262
 test "$(wc -l < "$scratch/d.csv" | tr -d '[:space:]')" = 5
-if "$monitor" --graphics v1 --native "$fixture" --vblanks 4 --gfx-timeline "$scratch/x.csv" > /dev/null 2> "$scratch/err"; then
+if "$monitor" --graphics emulator_1 --native "$fixture" --vblanks 4 --gfx-timeline "$scratch/x.csv" > /dev/null 2> "$scratch/err"; then
     exit 1
 fi
 grep -q -- '--gfx-timeline' "$scratch/err"

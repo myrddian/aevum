@@ -7,6 +7,14 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Intro to V2 and Architecture
 
+For the implemented MiSTer compact profile, see the [graphics block diagram](../../docs/research/machine-review/compact-graphics.svg),
+[CP, PP, blitter and memory interfaces](../../docs/research/machine-review/compact-graphics.md),
+[CP decode and dispatch](../../docs/research/machine-review/compact-cp.md)
+and [four-lane PP pipeline](../../docs/research/machine-review/compact-pp.md).
+The general V2 design below includes features outside that profile.
+The [four-lane compute proposal](../../docs/adr/0064-four-lane-pp-compute.md)
+describes a possible extension to compact V2.
+
 Graphics V2 renders a command list into private video memory. The CPU submits work,
 the command processor (CP) orders it, and one programmable pixel processor (PP) array
 shades four pixels at a time. The display refreshes independently of rendering.

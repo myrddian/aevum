@@ -212,7 +212,7 @@ typedef struct {
     /* Only the V2 hardware owner retains uploads. LIBG2 shares the upload transport. */
     bool (*epoch_current)(void);
     void (*retain)(uint32_t address, const uint32_t *words, uint32_t bytes);
-    bool compact; /* the V2 hardware session has a single raster and inline CP */
+    bool single_raster; /* the V2 hardware session has a single raster and inline CP */
 } GfxState;
 
 extern GfxState gfx_state;
@@ -334,7 +334,7 @@ void gfx_damage_advance(void);
 void gfx_atlas_reset(void);
 
 Cons32DeviceStatus gfx_session_step(void);
-bool gfx_compact_display(void);
+bool gfx_single_raster(void);
 void gfx_controls_restore(void);
 /* session.c and present.c: a pending result that waits for wait, and the frame and present
  * steps. */

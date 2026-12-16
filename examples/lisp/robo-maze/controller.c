@@ -11,6 +11,7 @@
 #include "manual.h"
 #include "music.h"
 #include "slots.h"
+#include "raster.h"
 #include "view.h"
 
 #include <cons32.h>
@@ -38,6 +39,16 @@ static bool pilot_editor(LispWorld *world, const char *source, LispValue champio
             return false;
         }
         rm_notice("Compiling pilot with system Lisp...");
+        if (!rm_flush()) {
+            rm_editor_hide();
+            rm_report(notice, "Editor display unavailable", NULL);
+            return false;
+        }
+        if (!rm_load_compiler()) {
+            rm_report(error, "Compiler unavailable: ", world->error);
+            world->error = NULL;
+            continue;
+        }
         error[0] = 0;
         if (rm_install_source(world, rm_editor_text(), error, &fault)) {
             if (champion != LISP_UNBOUND) {
@@ -123,7 +134,9 @@ static void restart_floor(LispWorld *world, char *notice)
 static void save_game(LispWorld *world, char *notice)
 {
     rm_notice("Saving pilot, memory and factory...");
-    bool saved = lisp_band_save(world, "STATUS");
+    /* The band format requires a native compiler entry even if the
+     * player has never edited the starter pilot. */
+    bool saved = rm_flush() && rm_load_compiler() && lisp_band_save(world, "STATUS");
     if (saved) {
         LispValue state = rm_binding(world, "*FACTORY*");
         const LispValue *v = lisp_object(world, state, LISP_VECTOR);

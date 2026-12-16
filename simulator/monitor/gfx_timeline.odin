@@ -58,7 +58,7 @@ timeline_options_error :: proc(options: Options) -> string {
 	}
 	known := options.restore == "" || options.config_explicit
 	if known && options.config.graphics == cpu.GRAPHICS_V1 {
-		return fmt.tprintf("%s needs --graphics v2", timeline_option_name(options))
+		return fmt.tprintf("%s needs --graphics v2 or --graphics emulator_2", timeline_option_name(options))
 	}
 	return ""
 }

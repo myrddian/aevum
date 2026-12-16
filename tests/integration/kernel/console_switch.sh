@@ -23,9 +23,9 @@ kernel=$2
 system_img=$3
 if [ "${4:-v1}" = v2 ]; then
     # GFXCON verifies the glyph plane and region registers.
-    GRAPHICS_ARGS='--graphics v2-full'
+    GRAPHICS_ARGS='--graphics emulator_2'
 else
-    GRAPHICS_ARGS='--graphics v1'
+    GRAPHICS_ARGS='--graphics emulator_1'
 fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

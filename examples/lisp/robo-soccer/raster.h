@@ -9,7 +9,7 @@
 
 #include "pitch.h"
 
-/* Compact V2 shares one palette. The art uses 0..15, the HUD starts at INK (32).
+/* V2 shares one palette. The art uses 0..15, the HUD starts at INK (32).
  * Unpack the original tiles once. Keep the five objects' source rectangles below
  * the field so each animation frame needs only one copy and five keyed blits. */
 #define ATLAS_HEIGHT (SCENE_HEIGHT + 32u)

@@ -3,9 +3,9 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# Compact MiSTer V2 profile
+# CONS-32 V2 on MiSTer
 
-This profile defines the default V2 emulator and compact FPGA target under [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../docs/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
+The MiSTer hardware defines V2. The default emulator implements this contract under [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../docs/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
 
 ## Persistent surfaces
 
@@ -36,7 +36,7 @@ the parts covered by other windows.
 ## Identification and memory
 
 The [board PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the CPU,
-graphics, video and memory clocks. The compact board uses a
+graphics, video and memory clocks. The board uses a
 [64 MHz physical SDRAM interface](../../docs/adr/0052-sdram-capture.md)
 and a 128 MHz internal controller. Each aligned word uses
 [two explicit BL1 column commands](../../docs/adr/0057-sdram-columns.md),
@@ -60,7 +60,7 @@ adding two waits for graphics MMIO. Unmapped F0 bank accesses take one
 probe wait before faulting. PCM keeps running throughout startup and
 graphics stalls. PCM read data is meaningful on completion only.
 
-On the [buffered compact board](../../docs/adr/0051-compact-sdram.md), RAM and
+On the [buffered board](../../docs/adr/0051-compact-sdram.md), RAM and
 ROM wait counts are minimums. The master waits for READY during refresh,
 PCM arbitration and registered read completion. A write commits once at
 READY. All later accesses observe it in order. Invalid requests still
@@ -72,13 +72,13 @@ The size register at `F005C368` reports one bank (32,768 bytes).
 See the [build 51 emulator alignment plan](../../docs/research/mister-emulator-alignment.md)
 for the measured register replies and software compatibility cases.
 
-The [compact managed cache](../../docs/research/compact-v2-input-cache.md)
+The [managed cache](../../docs/research/compact-v2-input-cache.md)
 shares the 64 KiB input store with explicit scratch. Its 128 lines form 64
 two-way sets. The 512-byte line size and 128-byte demand transfers are
 implementation details. Explicit writes reserve their physical lines until
 reset. Managed reads still return VRAM data if both ways are reserved.
 
-Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 8. Bit 3 selects V2. The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 8 and STATUS bit 10 identifies the compact PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
+Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 8. Bit 3 selects V2. The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 8 and STATUS bit 10 identifies the V2 PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
 
 ## Graphics submission and errors
 
@@ -93,7 +93,7 @@ The producer fills the physical descriptor and list window at `F0260000` and `F0
 
 Software checks lists and descriptor ranges before submission. An accepted commit may start and subsequently fail. A failed frame is not published. Its earlier VRAM writes may persist. Read FRAME_COMMIT at `F005C31C` with STATUS. A matching failure completes an outstanding publication wait with INVALID. Check published stamps first because an older frame may still be awaiting presentation. Do not use a fixed difference between STARTED and PUBLISHED as a count of queued work. A new launch or release clears the error indication. Rebuild any affected surfaces before reuse.
 
-The [compact command set](../../docs/adr/0058-compact-band-output.md) keeps
+The [V2 command set](../../docs/adr/0058-compact-band-output.md) keeps
 `BANDS` (0x22) and `ENDB` (0x23). Each `ENDB` stores the current output bank
 to the resolved target automatically. Software supplies no transfer descriptor
 for this step. `LOAD` (0x30), `MOVE` (0x32) and VRAM blits (0x33–0x37) remain
@@ -122,7 +122,7 @@ after that acceptance and all outstanding operations have finished.
 An engine fault is terminal until machine reset. The CP holds FAILED
 on its existing three-bit dispatch reply and returns one error completion
 through the usual 34-bit event and retirement handshake. COMMIT_RESULT
-reports compact code 10 (ENGINE) and the walker's word index at detection.
+reports code 10 (ENGINE) and the walker's word index at detection.
 An overlapping PP or blitter request may belong to an earlier command.
 The controller records the list error once and blocks replay, including
 after GRAPHICS_RELEASE. COMMIT and working-bank writes return Busy
@@ -152,7 +152,7 @@ captures the displayed base. From the next edge through scanout,
 protection checks both enabled 32-bit halves against the registered display range. Reads and the
 publication edge are unchanged.
 
-The kernel refuses enabling graphics lending and granting a scene lease on this profile. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
+The kernel refuses GraphicsLend(1) and scene leases on this profile. A restoring owner can offer a [one-shot raster handoff](../abi/kernel-v14.md) without HOLD or a saved working bank. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
 
 ## Display
 

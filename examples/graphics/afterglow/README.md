@@ -36,8 +36,11 @@ graphics options and type `run /DEMO/AFTERGLOW`.
 [The score](score.py) synthesises drums, bass, pads, an arpeggio and a lead
 from a 90-bar arrangement at 120 BPM. The build renders a mono 11,025 Hz
 signed 8-bit sample. The 180 seconds of music plus one second of silence
-occupy 1,995,525 bytes of the 2 MiB sound RAM. LIBSND sends it through the
-44.1 kHz mixer. [The guest](show.c) computes each cue and its local time
+occupy 1,995,525 bytes. Full V2 loads the score into 2 MiB of sample RAM.
+On V2 the guest keeps the score in main RAM and [streams](stream.c)
+it through a 64 KiB loop in the 256 KiB sample store. Channel zero plays
+at a quarter of the mixer rate. The guest refills consumed 1 KiB blocks
+and primes the loop again on a jump. [The guest](show.c) computes each cue and its local time
 from the playing channel's position. A jump starts a fresh segment at the
 requested bar. A missed video refresh cannot accumulate musical drift.
 
@@ -73,8 +76,9 @@ PATH="/usr/bin:$PATH" make bench-afterglow
 
 The [interactive check](../../../tests/benchmarks/afterglow/controls.py) verifies
 sample offsets, sound output and changing pixels after each jump. It compares
-the tunnel against a direct wrapped lookup and checks restart, quit and sound
-cleanup. The [full run](../../../tests/benchmarks/afterglow/main.odin)
+the tunnel against a direct wrapped lookup and checks restart and sound
+cleanup. The final compact cue runs through two buffer wraps to natural
+completion. The V2 GUI test also quits using Q. The [full run](../../../tests/benchmarks/afterglow/main.odin)
 boots the demo, follows the sample cursor every refresh, checks for refusals
 and fails if any refresh lacks exactly one new publication. Each section
 reports the highest FRAME_COST sampled at a blank. A new list can replace the

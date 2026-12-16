@@ -128,11 +128,6 @@ uint16_t arena_map_entry(int x, int y)
     return map[y][x];
 }
 
-const uint8_t *arena_tile(uint32_t index)
-{
-    return index < SKATER ? tiles[index] : skater_tiles + (index - SKATER) * 32;
-}
-
 bool arena_scroll(int x, int y)
 {
     if (arena_raster) {
@@ -146,7 +141,7 @@ bool arena_scroll(int x, int y)
 static Cons32DeviceStatus palette(uint32_t index, uint32_t color)
 {
     if (arena_raster) {
-        return gfx_palette_set(index < 16 ? index : index + 64, color);
+        return raster_color(index < 16 ? index : index + 64, color);
     }
     return gfx_scene_palette_set(index, color);
 }
@@ -174,7 +169,7 @@ bool arena_load_tiles(void)
         }
     }
     if (arena_raster) {
-        return true;
+        return raster_tiles(&tiles[0][0], skater_tiles, sizeof(skater_tiles), &map[0][0]);
     }
     return gfx_tile_upload(0, &tiles[0][0], sizeof(tiles)) == CONS32_DEVICE_OK &&
            gfx_tile_upload(SKATER, skater_tiles, sizeof(skater_tiles)) == CONS32_DEVICE_OK &&

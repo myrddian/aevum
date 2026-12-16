@@ -6,6 +6,18 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 # CONS-32 on MiSTer · machine architecture review
 
+For compact V2 build 51, see the [system block diagram](compact-v2.svg),
+[board walkthrough](../../../fpga/mister/README.md#system-block-diagram),
+[graphics data paths](compact-graphics.md), [command processor](compact-cp.md)
+and [pixel processor pipeline](compact-pp.md).
+That checkpoint integrates Graphics V2, two DMA lists and twelve PCM voices.
+The [proposed interleaved PP](proposed-pp.md) explores one FETCH/ALU pair per
+clock with a separate [schedule model](proposed-pp-schedule.js).
+[ADR 0064](../../adr/0064-four-lane-pp-compute.md) connects that pipeline
+to [function tables, numerical surfaces and CPU readback](pp-compute.svg).
+
+The sheets below document an earlier baseline and its proposed extensions.
+
 13 December 2026 · [compact board baseline 8ff82c5a93](https://github.com/myrddian/fantasy-os/tree/8ff82c5a932857b3d7214a58256f9bf3fe5e4886/fpga).
 Open [index.html](index.html) directly in Safari or Chrome. No server or dependencies are needed.
 Use the arrow keys for sheets, select a route to trace it and select a block for its obligations.

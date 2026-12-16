@@ -27,7 +27,7 @@ def write(image, path, data):
 
 
 def boot(image, *options):
-    return Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2-full", *options)
+    return Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2", *options)
 
 
 class Desktop:

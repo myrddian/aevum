@@ -6,9 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Emulating the compact MiSTer machine
 
 The target is CONS-32 build 51, local source revision `792bd08b`, 15 December 2026.
-[ADR 0059](../adr/0059-hardware-canonical-v2.md) makes the compact
-machine the default for the C17 emulator's Odin hosts. Select `--graphics
-v2-full` for the prior V2 reference model. The [compact device specification](../../spec/devices/mister-compact-v2.md)
+[ADR 0059](../adr/0059-hardware-canonical-v2.md) makes V2 the default for the C17 emulator's Odin hosts. Select `--graphics
+emulator_2` for the second historical emulator. The [V2 specification](../../spec/devices/mister-compact-v2.md)
 and the RTL at that revision define the target. The [port inventory](../../fpga/mister/compact-ports.md)
 records the device boundaries.
 
@@ -358,7 +357,7 @@ Physical memory contention and compact snapshots remain open.
 
 1. **Select a machine explicitly.** The shared [host parser](../../simulator/machine/config_options.odin)
    selects the fixed profile by default or via `--graphics v2`. Keep
-   `v2-full` and `v1` separate. See the [ABI amendment](../../spec/abi/c-odin-v22.md#compact-profile-amendment).
+   `emulator_2` and `emulator_1` separate. See the [ABI amendment](../../spec/abi/c-odin-v22.md#v2-hardware-profile).
 2. **Establish the decoder before booting the guest.** The CPU path in
    [machine_list.c](../../hardware/memory/machine_list.c) currently
    intercepts all CPU accesses to `F005Exxx`. Narrow compact interception
@@ -452,14 +451,13 @@ binaries and the default V2 profile.
   checks the highlighted F2 and F1 menus, then exits with Ctrl+Q. In a
   separate capture, the complete initial 480 × 448 panel matched all
   215,040 pixels of both V1 and extended V2.
-* [RAILBALL](../../examples/railball/raster.c) builds a doubled rink in
-  VRAM, copies the camera rectangle and draws keyed sprites in priority
-  order. A sheet contains the small objects and 24 puck angles. Six
-  cached skater images hold the current poses. The eight bitmaps take
-  566,784 bytes in the 1 MiB LIBGFX heap. The guest test checks the HUD,
-  skater movement, frame publication, Enter to play and Escape to exit.
-  These are functional checks. Measure frame cadence separately on
-  hardware.
+* [RAILBALL](../../examples/railball/raster.c) keeps the original 4-bit
+  tiles, skater poses and 64 × 32 map in VRAM. The PP samples the rink at
+  double size and draws keyed sprites in priority order. The game advances
+  once per video refresh, including refreshes missed by the renderer.
+  The [guest test](../../tests/integration/compact_games.py) checks the HUD,
+  frame cadence, spoken faceoff, dash, shot, mute and return to the shell.
+  Measure frame cadence separately on hardware.
 * The [Robo Soccer checks](../../tests/integration/robo_soccer_compact.py)
   cover DUEL and ROBOLISP. The [maze checks](../../tests/integration/robo_maze_compact.py)
   exercise ROBOMAZE.
@@ -476,12 +474,22 @@ without scanout, 193,576 with scanout and zero added read delay, and
 213,696 with scanout and 16 extra read clocks. The delay is a model
 input. It was never measured as a fixed physical DDR latency.
 
-A second control is LOGO's ordinary 480 × 448 COPY from `400000` to
+For a second control replay LOGO's original 480 × 448 COPY from `400000` to
 `2E2850`, pitches 480 and 640. Expect 215,040 sector reads and 215,040
 byte-masked writes in 51, or 26.25 MiB of source traffic for 210 KiB
 of content. The no-scan RTL replay took 4,731,060 clocks at zero added
 delay and 8,171,700 at 16 clocks. Exclude CPU rendering and upload from
-this comparison. For AFTERGLOW, COPBLIT and COPBLIT2 retain the same
+this comparison. Pin the original list for this measurement because
+[the V2 libraries](../../spec/abi/libgfx-v3-frames.md#v2-bitmap-copies)
+now substitute a PP draw for eligible transfers.
+
+In `make test-v2-copy` the same 640 × 384 bitmap through LIBGFX and LIBG2
+measured 31,703,040 bytes of VRAM traffic and 1,351,685 frame cost edges
+with the libraries from `6c489197`. The PP path measured 491,520 bytes and
+77,627 edges in either library. These are emulator profile counters for the
+copy frame. They exclude upload, guest setup and presentation waits.
+
+For AFTERGLOW, COPBLIT and COPBLIT2 retain the same
 binary, cues, palette program and run interval. Compare published frames
 and output hashes alongside render time. A 60 Hz presentation limit can
 hide a substantial difference in work per frame.

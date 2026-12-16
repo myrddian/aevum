@@ -295,7 +295,8 @@ module cons32_pp #(
 			DIV_STEP: if (remaining == 1) front <= DIV_END;
 			DIV_END: front <= axis_y ? ADDRESS : DIV_INIT;
 			ADDRESS: front <= fop == TEX ? TEX_ADDR : (fop == SPR ? SPR_ADDR : MAP_ADDR);
-			MAP_ADDR: front <= WAIT_TILE;
+			// Hold the map address while the previous group owns execution.
+			MAP_ADDR: if (handoff) front <= WAIT_TILE;
 			default: ;
 		endcase
 	end
@@ -315,7 +316,8 @@ module cons32_pp #(
 			TILE_ADDR: phase <= REQUEST;
 			REQUEST: begin
 				if (req_mask == 0)
-					phase <= req_kind == REMAP_BYTE ? RETIRE : SAMPLE;
+					// Empty maps still release WAIT_TILE via TILE_ADDR, without a bus request.
+					phase <= req_kind == MAP_WORD ? TILE_ADDR : req_kind == REMAP_BYTE ? RETIRE : SAMPLE;
 				else if (req_ready)
 					phase <= RESPONSE;
 			end

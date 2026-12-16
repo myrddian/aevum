@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "ipc.img")
     shutil.copyfile("build/shell.img", image)
     subprocess.run(["build/cons32-disk", image, "put", "build/ipc-bench", "/WORK/IPC"], check=True)
-    for graphics in ("v1", "v2"):
+    for graphics in ("emulator_1", "v2"):
         options = ("--disk-volatile", "--graphics", graphics)
         with Machine("build/cons32-mcp", "build/kernel.c32n", image, *options) as machine:
             machine.await_prompt("/>")

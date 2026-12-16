@@ -23,6 +23,10 @@ back into the machine. They have no MMIO address, interrupt, snapshot field or r
   then call `{"action":"read","back":0,"first":0,"count":16}`. The three integers are optional.
   `back` counts from the newest frame (0–511). `first` indexes both the command and band arrays
   from zero (0–4096). `count` is 1–16. The reply includes `first`, `band_count` and `profile`.
+  On V2 an optional `warning` identifies the COPY with the most VRAM traffic
+  when it moves at least 528,384 bytes. It gives the list word and estimated traffic
+  even when that command is outside the requested page. Packed copies share 128-byte
+  source reads across pixels. Logical operations also read the destination.
   Page until both arrays end, using `profile.commands` for the event count. Pause a live desktop
   to keep `back` stable while paging. Reading leaves the capture and machine clock alone.
   Start again to clear history. `{"action":"stop"}` releases it. Reset and restore clear history.

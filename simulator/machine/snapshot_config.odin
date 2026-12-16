@@ -26,7 +26,7 @@ snapshot_config :: proc(data: []byte) -> (Machine_Config, bool) {
 		return {}, false
 	}
 	if data[4] < SNAPSHOT_VERSION {
-		return V1_CONFIG, true
+		return EMULATOR_1_CONFIG, true
 	}
 	if len(data) < SNAPSHOT_CONFIG_START + 4 * CONFIG_WORDS {
 		return {}, false

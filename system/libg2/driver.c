@@ -178,7 +178,7 @@ Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t
 {
     bool sleeps = __builtin_rdctx(7) != 0;
     bool was_free = false;
-    if (g2_state.compact && (g2_raw_has_scene() || (flags & CONS32_G2_RAW_FLIP_SCENE))) {
+    if (g2_state.single_raster && (g2_raw_has_scene() || (flags & CONS32_G2_RAW_FLIP_SCENE))) {
         *written = 0;
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }

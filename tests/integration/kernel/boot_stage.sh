@@ -40,7 +40,7 @@ fail() {
 
 # finish RAM-MIB: sends the session to cons32-mcp on a RAM of RAM-MIB MiB.
 finish() {
-    "$mcp" "$kernel" --disk "$system_img" --graphics v2-full --ram-mib "$1" <"$requests" >"$out" || fail "cons32-mcp failed"
+    "$mcp" "$kernel" --disk "$system_img" --graphics emulator_2 --ram-mib "$1" <"$requests" >"$out" || fail "cons32-mcp failed"
     jq -e -s 'all(.[]; .error == null and (.result.isError // false) == false)' "$out" >/dev/null ||
         fail "a request failed: $(jq -s -c 'map(select(.error != null or .result.isError == true))' "$out")"
 }

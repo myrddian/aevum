@@ -46,6 +46,47 @@ static U0 ScreenImage(class Pane *p, I32 w, I32 h)
     }
 }
 
+// Pack one tall, narrow floating-window patch per frame. The single upload
+// and VRAM copy replace one guarded port transaction per scanline. Other
+// clients still have the row path while this view is pinned by the draft.
+static U32 packed_patch[8192];
+static CoreResource patch_buffer;
+static CoreView patch_view;
+static class Pane *packed_client;
+
+static Bool PackPatch(class Pane *p, U8 *src, I32 x, I32 y, I32 w, I32 h)
+{
+    if (packed_client || h < 8 || w * h > sizeof(packed_patch)) {
+        return false;
+    }
+    CoreSurface s = {0, w, h, w, 8, CORE_VRAM, 0, 0};
+    CoreSurface old;
+    if (!patch_buffer && core_alloc(display, CORE_VRAM, sizeof(packed_patch), 0, &patch_buffer)) {
+        return false;
+    }
+    if (patch_view && !core_view_info(display, patch_view, &old) &&
+        (old.width != w || old.height != h)) {
+        failure = core_drop_view(display, patch_view);
+        patch_view = 0;
+    }
+    if (!failure && (!patch_view || core_view_info(display, patch_view, &old))) {
+        failure = core_view(display, patch_buffer, &s, &patch_view);
+    }
+    for (I32 row = 0; row < h; row++) {
+        __builtin_movew(packed_patch + row * (w / 4), (U32 *)src, w / 4);
+        src += p->surface_w;
+    }
+    if (!failure) {
+        failure = core_upload(display, patch_buffer, 0, (U8 *)packed_patch, w * h, NULL);
+    }
+    if (ScreenDraft()) {
+        CoreRect r = {0, 0, w, h};
+        failure = draw_copy(&draft, p->image, x, y, patch_view, r, 0);
+    }
+    packed_client = p;
+    return true;
+}
+
 // Only new damage crosses the upload port. Expand to enclosing words in
 // the same row. Packed rows use one upload for the entire vertical span.
 static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
@@ -71,6 +112,9 @@ static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
     U32 offset = p->image_offset + y * stride + x;
     if (w == p->surface_w) {
         failure = core_upload(display, target, offset, src, w * h, NULL);
+        return;
+    }
+    if (p->texture && CompactDisplay() && PackPatch(p, src, x, y, w, h)) {
         return;
     }
     for (I32 row = 0; row < h && !failure; row++) {

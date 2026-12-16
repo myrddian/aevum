@@ -48,17 +48,17 @@ probe() {
         fail "the probe did not pass on driver $driver: $(grep -v '^ *$' "$scratch/screen-$driver.txt")"
 }
 
-probe 2 --graphics v2-full --tram-input-kib 512 --tram-map-kib 64
+probe 2 --graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64
 echo "libgfx v2: the sprite budget, scene admission, residency, shared frames and odd map entries passed"
-probe 1 --graphics v1
+probe 1 --graphics emulator_1
 echo "libgfx v1: the sprite budget and scene admission passed"
 
-# residency: on the minimum sizes, which --graphics v2-full alone selects. A streamed frame takes
+# residency: on the minimum sizes, which --graphics emulator_2 alone selects. A streamed frame takes
 # several vertical blanks, so the probe has more of them.
 cp "$system_img" "$scratch/residency.img"
 "$disk_tool" "$scratch/residency.img" put "$residency" /BIN/TST/GFXSCENE
 "$disk_tool" "$scratch/residency.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
-"$monitor" --native "$kernel" --disk "$scratch/residency.img" --disk-volatile --graphics v2-full \
+"$monitor" --native "$kernel" --disk "$scratch/residency.img" --disk-volatile --graphics emulator_2 \
     --vblanks 1500 --text "$scratch/residency.txt" >"$scratch/monitor.log" ||
     fail "cons32-monitor failed: $(cat "$scratch/monitor.log")"
 grep -F -q 'LIBGFX residency checks passed' "$scratch/residency.txt" ||
@@ -76,13 +76,13 @@ tile_write() {
         --vblanks 120 --text "$scratch/write.txt" >"$scratch/monitor.log" ||
         fail "cons32-monitor failed: $(cat "$scratch/monitor.log")"
 }
-tile_write --graphics v2-full --tram-input-kib 512 --tram-map-kib 64
+tile_write --graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64
 grep -q 'TRAP task [0-9]* GFXSCENE: reason 12' "$scratch/write.txt" ||
     fail "the MOVER to tile RAM did not trap on the V2 machine: $(grep -v '^ *$' "$scratch/write.txt")"
 if grep -F -q 'tile RAM written' "$scratch/write.txt"; then
     fail "the MOVER to tile RAM finished on the V2 machine"
 fi
-tile_write --graphics v1
+tile_write --graphics emulator_1
 grep -F -q 'tile RAM written' "$scratch/write.txt" ||
     fail "the MOVER to tile RAM on the V1 machine: $(grep -v '^ *$' "$scratch/write.txt")"
 echo "libgfx v2: a MOVER to tile RAM is a bus error on the V2 machine"

@@ -10,7 +10,7 @@ import sys
 
 from gui.logo import Logo, key
 from lisp_demos import Machine
-from railball import ENTER, ESCAPE, HELMET, color_x, tap
+from railball import FRAME, HELMET, PUCK, SPACE, check_mute_and_exit, color_x, take_puck, tap, video
 
 
 def pixels(machine, x, y, width, height):
@@ -61,20 +61,24 @@ def railball(machine, font):
             break
     assert first is not None, machine.console()
     assert pixels(machine, 28, 12, 8, 16) == glyph(font, "R", 35, 33)
-    before = machine.tool("video_inspect")["v2"]
-    machine.step(10_000_000)
+    before = video(machine)["v2"]["frame_published"]
+    machine.step(7 * FRAME)
     second = color_x(machine, HELMET, 128, 410, 216, 32)
     assert second is not None and second > first, (first, second)
-    after = machine.tool("video_inspect")["v2"]
-    assert after["frame_published"] > before["frame_published"]
-    assert not after["list_error"] and not after["commit_refusals"], after
+    machine.step(53 * FRAME)
+    demo = video(machine)["v2"]["frame_published"]
+    assert demo - before >= 59, f"demo published {demo - before} frames in one second"
     attract = pixels(machine, 16, 452, 64, 16)
-    tap(machine, ENTER)
-    machine.step(12_000_000)
+    take_puck(machine, compact=True)
     assert pixels(machine, 16, 452, 64, 16) != attract
-    tap(machine, ESCAPE)
-    machine.await_prompt("/>")
-    assert "exit 0" in machine.console()[-3:]
+    tap(machine, SPACE)
+    machine.step(18 * FRAME)
+    assert color_x(machine, PUCK, 410, 625, 228, 40) is not None, "shot did not reach goal area"
+    after = video(machine)["v2"]
+    # Three seconds of count-in, then 18 frames each for the dash and shot.
+    assert after["frame_published"] - demo >= 213, after
+    assert not after["list_error"] and not after["commit_refusals"], after
+    check_mute_and_exit(machine)
 
 
 def main():
@@ -84,7 +88,7 @@ def main():
         logo(machine, font)
     with Machine(mcp, kernel, image, "--disk-volatile") as machine:
         railball(machine, font)
-    print("Compact V2 LOGO text, LABEL, input and RAILBALL raster play passed")
+    print("V2 LOGO text, LABEL, input and RAILBALL raster play passed")
 
 
 if __name__ == "__main__":

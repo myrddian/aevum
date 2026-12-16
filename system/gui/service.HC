@@ -107,6 +107,11 @@ static I32 ClientPatch(class Pane *p, GuiPatch *patch)
     U8 *src = p->shared_base + patch->page.offset;
     if (w == stride) {
         __builtin_moveb(p->surface + at, src + at, w * h);
+    } else if (!((x | w) & 3)) {
+        for (I32 row = 0; row < h; row++) {
+            __builtin_movew((U32 *)(p->surface + at), (U32 *)(src + at), w / 4);
+            at += stride;
+        }
     } else {
         for (I32 row = 0; row < h; row++) {
             __builtin_moveb(p->surface + at, src + at, w);

@@ -33,6 +33,8 @@ static U0 Mixer(I32 key)
     notice = "MIX";
 }
 
+static Bool transport_only;
+
 static Bool Command(I32 key)
 {
     if (key >= 'a' && key <= 'z') {
@@ -49,6 +51,7 @@ static Bool Command(I32 key)
     }
     confirm = false;
     if (key == ' ' || key == 27) {
+        transport_only = true;
         if (playing || key == 27) {
             Stop();
         } else {
@@ -133,6 +136,7 @@ static U0 Click(I32 button)
 
 static Bool Input(U32 e, Bool *dirty)
 {
+    transport_only = false;
     static U32 ctrl;
     U32 type = e >> 24;
     I32 scan = e & 65535;

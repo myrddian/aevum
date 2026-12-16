@@ -59,9 +59,9 @@ For persistent work, copy `build/default.img` to a personal disk.
 | `make run-gui` or `make run-gui-v2` | V2 object desktop |
 | `make run-shell` | V2 console on `build/shell.img`. Type `gui` to open the desktop. |
 | `make run-gui-v2-tiled` | V2 tiled MAIN workspace |
-| `make run-gui-v1` | Legacy V1 GUI |
+| `make run-gui-v1` | Legacy `emulator_1` GUI |
 
-For a V1 shell use `build/system-v1.img` and `--graphics v1`. Existing personal images
+For an `emulator_1` shell use `build/system-v1.img` and `--graphics emulator_1`. Existing personal images
 keep their installed programs and boot configuration. Back up any work kept on generated
 images before rebuilding.
 
@@ -188,10 +188,25 @@ compatibility driver at the [oracle sizes](spec/abi/libgfx-v3.md#residency-and-c
 It counts scene flips separately from total V2 publications and checks the panel's raster flip.
 `make bench-libgfx-scenes` reports device costs for both programs, measures streamed scene
 submission on two TRAM sizes and times bitmap uploads through LIBGFX.
-Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=v1` to measure the legacy device. The selector accepts only
-`v1` and `v2` (the default). The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
+Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=emulator_1` to measure the legacy device. This scene benchmark uses
+`emulator_1` or `emulator_2` (the default). The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
 cover both machines and include the guest benchmarks.
 [Proposed reference host and desktop criteria](docs/adr/0025-emulator-realtime.md)
+
+### V2 graphics SDK
+
+[MiSTer hardware](spec/devices/mister-compact-v2.md) defines V2. The emulator
+defaults to that machine. `make v2-graphics` builds LIBGFX, LIBG2, its debug
+build and the CORE driver for V2. The standard image installs them under
+`/SYS/LIB`. Opening them on `emulator_1` or `emulator_2` returns
+`CONS32_DEVICE_FAULT_UNAVAILABLE`. For porting and regression comparisons,
+`make compat-graphics` places the old dispatch build in `build/compat/`.
+Several prebuilt programs shared with legacy images still link that build.
+
+Large independent 8-bit bitmap copies in LIBGFX and LIBG2 can use the PP.
+See the [copy rules](spec/abi/libgfx-v3-frames.md#v2-bitmap-copies) for
+clipping, transparency and fallbacks. Use `make test-v2-copy` to check
+traffic and pixels. The MCP `gfx_profile` reader flags expensive scalar copies.
 
 [LIBSCENE](spec/abi/libscene-v1.md) builds native V2 tile and sprite lists for the full
 640 × 480 or 1024 × 768 raster. Link `LIBSCENE.O` with `LIBG2.O` from the V2 image.
@@ -216,7 +231,7 @@ Use `make bench-scene2-pp` for the [1024 × 768 pixel processor trace](docs/rese
 **Bundled demos.** Type `help demos` at the shell prompt on the standard V2
 disk or in the floating shell. Try `run afterglow`, `run liquid`, `run flux2`,
 `run tunnel` or `run duel`. Press Q to return. Use `more /DEMO/README.TXT`
-for the full catalogue. The V1-only FLUX renderer has its own `make demo-flux-v1` target.
+for the full catalogue. The FLUX renderer for `emulator_1` has its own `make demo-flux-v1` target.
 Run `make test-gui-demo-rates` to check [visible frame rates on V2 with 64 KiB input TRAM](docs/research/gui-demo-rates-2026-12-13.md).
 
 AFTERGLOW and LIQUID run on the minimum V2 configuration with 64 KiB of
@@ -386,8 +401,9 @@ and **M** toggles sound. Press **Esc** to return to the shell. Play to seven goa
 the end of the 90-second clock. Press **Enter** for a rematch.
 
 The camera follows play across a 480 × 256 rink in a 320 × 192 viewport, with the
-scoreboard fixed above it. The CONS-32 tile background and hardware sprites scroll
-together on vblank. Each skater uses a hand-drawn 24 × 32 sprite with team colors,
+scoreboard fixed above it. On V2 the pixel processor draws the rink and
+sprites directly from the original tiles at double size. The game clock follows
+the 60 Hz video refresh. Each skater uses a hand-drawn 24 × 32 sprite with team colors,
 helmet and armor details, and articulated limbs. The 12-frame stride bends the knees,
 leans into the push, and swings the arms. A shot winds up overhead, a pass pushes off
 low with both hands, and a dash starts with a crouch and lunge. Shots and passes release
@@ -396,7 +412,8 @@ grunt on dashes and checks, and the crowd reacts to knockdowns and goals. An 8-b
 calls “three, two, one” with the rink display, then “go” on the faceoff whistle. A longer
 “goal” cuts through the crowd when either team scores. The PA also counts down the final
 three seconds before the buzzer. **M** mutes the full mix.
-`make test-railball` exercises the game through the emulated devices.
+`make test-railball` checks the original game on `emulator_1`.
+`make test-compact-games` checks V2 gameplay and frame cadence.
 
 ### Play Robo Maze
 
@@ -433,6 +450,8 @@ current floor from the dock with your pilot and its Lisp memory. A 640 × 480 ha
 1024 × 768 control display. The title and three floor themes pair eight-channel tracker samples with two live SID-style
 voices. Raster Bloom runs at 132 BPM. Clockwork Courier, Glass Relay and Arc Furnace follow
 on the factory floors. Press **M** on the board to mute or unmute the mix.
+New games start with a precompiled, editable pilot. The first Apply or Save
+loads the Lisp compiler if the game has not loaded it yet.
 [Sound hardware and playback measurements](docs/research/robo-maze-sound.md)
 
 Press **T** to evolve a sensor policy and review it in the editor. **G** starts a
@@ -533,7 +552,7 @@ The Phase 3 demo halts after 85 clocks. The monitor shows native instruction dis
 
 ## Phase 4 desktop and devices
 
-`make play-phase4` opens the 640 × 480 indexed display and runs a native program that paints a band. Press a key in the window to change its colour and play a tone. Release the key to restore the colour and mute the tone. You can build the desktop separately with `make desktop` and launch `build/cons32-desktop [--once] [--debug] [--ram-mib N] [--graphics v1|v2 ...] [--disk FILE [--disk-out FILE]] [--symbols KERNEL.o] PROGRAM.c32n`. Mounted images save in place by default. Use `--disk-out FILE` for a separate destination or
+`make play-phase4` opens the 640 × 480 indexed display and runs a native program that paints a band. Press a key in the window to change its colour and play a tone. Release the key to restore the colour and mute the tone. You can build the desktop separately with `make desktop` and launch `build/cons32-desktop [--once] [--debug] [--ram-mib N] [--graphics emulator_1|v2 ...] [--disk FILE [--disk-out FILE]] [--symbols KERNEL.o] PROGRAM.c32n`. Mounted images save in place by default. Use `--disk-out FILE` for a separate destination or
 `--disk-volatile` for a disposable session. `make test-desktop` exercises the SDL presentation and audio paths using dummy host drivers.
 
 The desktop title and debugger status line show **HOST_MAX_CPU** in MHz. Every 60 complete running
@@ -607,7 +626,7 @@ From the CONS-32 shell, enter `run copblit`. Press Q or Ctrl-C to return to the 
 
 The display Copper draws the sky gradient and splits the screen at the stage. On V2
 the pixel processor takes the projected face boundaries and logo offsets from row
-tables. On V1 the scene Copper scrolls the logo and the Blitter fills the faces.
+tables. On `emulator_1` the scene Copper scrolls the logo and the Blitter fills the faces.
 Both paths use the same mesh and edge rounding. For the V2 wireframe version, run
 `run copblit2`.
 
@@ -869,10 +888,10 @@ clicks to the GUI. See the [Lisp desktop API](spec/lang/lisp-v1.md#desktop-liste
 for inspection, invocation and making shadows.
 
 The V2 image installs [the CORE compositor](spec/abi/libgui-v1.md#compositor)
-at `/BIN/GUI`. The compact desktop draws text, icons, controls and window
+at `/BIN/GUI`. The V2 desktop draws text, icons, controls and window
 contents into indexed VRAM. The pointer and moving snapshot appear only
 on the output page. The pixel processor draws text from tiles and moves
-retained windows in bands. Compact windows cast two-tone shadows over
+retained windows in bands. Windows cast two-tone shadows over
 the wallpaper and other windows. Add `SHADOWS=OFF` to `/SYS/BOOT.CFG`
 to disable them. Run `make test-compact-gui` for raster, input
 and scrollback checks. Use `make bench-compact-gui` for [visible update
@@ -883,16 +902,18 @@ Consoles keep [128 lines of scrollback](spec/abi/kernel-v12.md). Use the
 scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home
 jumps to the oldest line. Shift+End or typing resumes live output.
 
-Run full-screen demos from `build/shell.img` on compact hardware,
-where the GUI cannot lend its display. Use `--graphics v2-full` for the
-historical glyph plane, wide title font and full-screen loans. Star Seeker
-still needs the scene compositor on V1 or full V2. `make test-compact-games`
+Run `run afterglow` in the V2 GUI shell and press **Q** to return
+to the same desktop. A [raster handoff](spec/abi/kernel-v14.md) gives
+full-screen programs exclusive graphics access until they return or exit.
+Use `--graphics emulator_2` for the historical glyph plane, wide title font
+and hold/resume support. Star Seeker
+still needs the scene compositor on `emulator_1` or `emulator_2`. `make test-compact-games`
 exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
 Run `make test-gui-v2` for both profiles. The reference benchmarks use
 `make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
 `make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
 placement in Workstation. See the [desktop measurements](docs/research/gui-drag.md).
-The V1 desktop remains available with `make run-gui-v1`.
+The `emulator_1` desktop remains available with `make run-gui-v1`.
 
 **Application windows.** [LIBGUI](spec/abi/libgui-v1.md) lets a running
 task open a window in the current GUI workspace. It draws into a shared back
@@ -904,10 +925,10 @@ Press **T** to launch a virtual console alongside the pixel window with
 [`gui_console_open`](spec/abi/libgui-v1.md#virtual-console-panes). Click
 Swatches and press **Q** to quit. The new shell stays open.
 [Swatches source](examples/gui/swatches.c) shows the complete client.
-`make test-libgui` exercises the session on V1 and V2.
+`make test-libgui` exercises the session on `emulator_1` and `emulator_2`.
 
 **[Logo turtle graphics](spec/tools/logo-v1.md).** Type `LOGO` on either
-the V1 or V2 system disk. It opens full screen at the shell and in a window
+the legacy or V2 system disk. It opens full screen at the shell and in a window
 when the desktop is running. The desktop also has a **LOGO** button.
 
 Press **Step** (F6) on an empty page to try the growing spiral. Watch the
@@ -916,7 +937,7 @@ whole drawing, F5 to continue and Escape to stop. F1 opens the illustrated
 book and F2 edits your program. **Learn** offers six drawing challenges.
 
 For a [personal disk](spec/tools/logo-v1.md#keeping-your-work) use
-`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for V1. Both modes
+`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for `emulator_1`. Both modes
 share **My work** (Ctrl+G) on the same graphics version. Wait for the green
 save light before closing the simulator. The general-purpose `run-gui`
 targets discard changes on exit. `make test-logo` checks both graphics devices.
@@ -946,7 +967,7 @@ is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
 The run target
 uses a volatile disk. To keep files between launches, copy `build/default.img`
 once to a personal disk image and run `build/cons32-desktop --disk my.img build/kernel.c32n`
-with that copy. `make test-pixel` checks editing and clipboard transfers on V1 and V2.
+with that copy. `make test-pixel` checks editing and clipboard transfers on `emulator_1` and `emulator_2`.
 
 **[MUSIC piano roll](spec/tools/music-v1.md).** Enter `music` in the MAIN
 shell for a starter tune, or `music /WORK/LEVEL1.MUS` for a new score.
@@ -1050,7 +1071,7 @@ The monitor accepts the same flags. For a repeatable measurement window, boot
 the kernel once, save a snapshot, then profile a fixed number of guest vblanks.
 
 ```sh
-build/cons32-monitor --graphics v2-full --native build/kernel.c32n --disk build/shell.img --disk-volatile --vblanks 180 --save build/shell.c32s
+build/cons32-monitor --graphics emulator_2 --native build/kernel.c32n --disk build/shell.img --disk-volatile --vblanks 180 --save build/shell.c32s
 build/cons32-monitor --restore build/shell.c32s --vblanks 600 --symbols build/kernel.o --hotspots build/shell-hotspots.txt
 ```
 
@@ -1114,33 +1135,40 @@ remain separate from `attributed_clocks`. For the mean clocks per completed inte
 An explicit clock budget lets the monitor stop and save between any two edges. This example stops in `Bus_Wait` with a pending write after 5 clocks and resumes it in a new process.
 
 ```sh
-build/cons32-monitor --graphics v2-full --clocks 5 --save build/pending.c32s build/memory-demo.c32u
+build/cons32-monitor --graphics emulator_2 --clocks 5 --save build/pending.c32s build/memory-demo.c32u
 build/cons32-monitor --restore build/pending.c32s
 ```
 
-Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On V1 and full V2 the monitor, the desktop and MCP take `--ram-mib N` for a RAM of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The [memory map](spec/bus/memory-v5.md) defines addresses and wait states. The [snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
+Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On `emulator_1` and `emulator_2` the monitor, the desktop and MCP take `--ram-mib N` for a RAM of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The [memory map](spec/bus/memory-v5.md) defines addresses and wait states. The [snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
 
-Fresh monitor, desktop and MCP sessions use [MiSTer build 51](spec/devices/mister-compact-v2.md)
-by default. `--graphics v2` selects the same hardware profile. Use 16 MiB
-RAM, 16 MiB VRAM, 64 KiB input TRAM, 16 KiB map RAM and two 32 KiB
-output banks. The display presents one raster with palette Copper.
-The [alignment notes](docs/research/mister-emulator-alignment.md)
-describe compatibility gaps and timing estimates.
+### Graphics profiles
 
-Use `--graphics v2-full` for the extended reference device, historical
-timeline experiments, configurable sizes and V2 snapshot v19 saves.
-Only this profile accepts `--tram-input-kib`, `--tram-map-kib`,
-`--tram-output-kib` and `--vram-mib`. Use `--graphics v1` for legacy
-programs. Restore without a graphics option selects the saved profile.
-An attached MCP session inherits the desktop machine.
+[MiSTer hardware](spec/devices/mister-compact-v2.md) defines V2. The monitor,
+desktop and standalone MCP server share the same selection.
 
-The monitor's `Video:` line on V2 reads `Video: frames=N started=N published=N frame_cost=N commit_refusals=N upload_refusals=N`. On a V2 machine `--gfx-timeline FILE` writes the modelled frame timeline of the active command set as CSV (one row per event, in edges from the frame's start, after the run), and `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes the spans inside event N in quarter edges. They change nothing in the run, a V1 machine or an event outside the list is an error that names the option, and the times are the cost model's, modelled and not physical.
+| Launch option | Machine | Guest graphics version |
+| --- | --- | --- |
+| `--graphics v2` or omit the option | V2, one indexed raster with palette Copper | 2 |
+| `--graphics emulator_1` | First historical emulator, including its sprite engine | 1 |
+| `--graphics emulator_2` | Second historical emulator, including scene and glyph planes | 2 |
+
+V2 has 16 MiB each of RAM and VRAM, 64 KiB input TRAM, 16 KiB map RAM and
+two 32 KiB output banks. The [alignment notes](docs/research/mister-emulator-alignment.md)
+describe timing estimates. Both historical profiles are software experiments.
+Only `emulator_2` accepts `--tram-input-kib`, `--tram-map-kib`,
+`--tram-output-kib` and `--vram-mib`.
+
+Old launch scripts can still pass `v1` and `v2-full` as input aliases.
+Restoring without an explicit selection follows the snapshot. Attached MCP
+inherits the desktop profile. Read `video_inspect.profile` to identify it.
+
+The monitor's `Video:` line on V2 reads `Video: frames=N started=N published=N frame_cost=N commit_refusals=N upload_refusals=N`. On a V2 machine `--gfx-timeline FILE` writes the modelled frame timeline of the active command set as CSV (one row per event, in edges from the frame's start, after the run), and `--gfx-timeline-event N` with `--gfx-timeline-detail FILE` writes the spans inside event N in quarter edges. They change nothing in the run, `emulator_1` or an event outside the list is an error that names the option, and the times are the cost model's, modelled and not physical.
 
 V2 uses [two list slots](spec/devices/mmio-v14.md#frame-model). The renderer can start a
 queued list as soon as its predecessor completes. At each VBlank the display presents
 one completed result or repeats the current picture. The three monitor counts track
-refreshes, starts and publications separately. Older V2 snapshots lack the saved
-presentation state and cannot be restored. V1 snapshots are unchanged.
+refreshes, starts and publications separately. Snapshot v19 stores the two historical emulator profiles. V2 hardware state
+requires additional information and cannot be saved or restored in this format.
 
 The debug path shows what [ABI v22](spec/abi/c-odin-v22.md) defines and no more: the sixteen frame-state words, the readable registers, and the bus signals `contract`, `refresh_age`, `refresh_edges` and `refresh_stall_edges`. The emulator has no stall counter, stalled time, VRAM latency or scanout underflow, and no host prints a placeholder for one. These are properties of the FPGA's memory system, which the software implementation does not model (ruling A5 of ABI v22, ADR 0038 section 6 item 7), so only the FPGA reports them.
 
@@ -1253,13 +1281,13 @@ See [the attach decision record](docs/adr/0019-desktop-attach.md).
 
 ### Start a headless machine
 
-Configure the client to launch the absolute path to `build/cons32-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics v2-full` for the configurable reference machine. The default compact V2 machine uses 16 MiB of RAM. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
+Configure the client to launch the absolute path to `build/cons32-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics emulator_2` for the configurable reference machine. The default V2 machine uses 16 MiB of RAM. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
 and `--disk-volatile` makes the session disposable. It implements the MCP `2025-11-25` handshake, `ping`, `tools/list` and `tools/call`. Clocks and retirement counts refer to the microarchitecture. With a native image, `state.native` reports the next PC, data SP, return SP and the on-chip TOS (see `buffered`; 0 when nothing is on chip, whereas the monitor summary falls back to RAM), and A3 holds the heap cursor.
 
 | Tool | Arguments and effect |
 | --- | --- |
 | `machine_reset` | No arguments. Restore the built-in boot microprogram and reset the volatile devices. RAM, ROM, the disk medium and sample RAM are preserved. |
-| `cpu_inspect` | No arguments. Inspect CPU state, including the first 16 words of both scratchpads, the native registers and stack state, the last dispatch index, return depth and the pending bus request. `native` also reports `fault_address` and `ir_address`, the address of the opcode the last native dispatch consumed. `native.ie` is the interrupt enable bit, as a boolean. `bus` also reports `contract` (8 on a V1 machine, 9 on V2) and the memory refresh state: `refresh_age`, `refresh_edges` and `refresh_stall_edges`. `trap_frame` and `trap_handler` are the trap registers A18 and A19. `trap` decodes the 13-word trap frame while a trap is delivered (A18 not zero and STATUS 1). |
+| `cpu_inspect` | No arguments. Inspect CPU state, including the first 16 words of both scratchpads, the native registers and stack state, the last dispatch index, return depth and the pending bus request. `native` also reports `fault_address` and `ir_address`, the address of the opcode the last native dispatch consumed. `native.ie` is the interrupt enable bit, as a boolean. `bus` also reports `contract` (8 on `emulator_1`, 9 on `emulator_2` and V2) and the memory refresh state: `refresh_age`, `refresh_edges` and `refresh_stall_edges`. `trap_frame` and `trap_handler` are the trap registers A18 and A19. `trap` decodes the 13-word trap frame while a trap is delivered (A18 not zero and STATUS 1). |
 | `run_clocks` | `{"clocks": 1}` for one edge. Accepts 1–4,096 clocks and stops early on halt or fault. |
 | `step_microinstruction` | No arguments. Complete the current microinstruction through retirement, halt or fault. A microinstruction whose access waits on a Blitter operand lock runs on until the edge after the blit retires, which can take up to 1,579,040 clocks (2,365,472 for a copy in a [v11 logic mode](spec/devices/mmio-v11.md#logic-modes)). |
 | `input_push` | `{"word": 16842756}` queues a key-down event for scancode 4. |
@@ -1275,7 +1303,7 @@ and `--disk-volatile` makes the session disposable. It implements the MCP `2025-
 | `run_until` | `{"clocks": 1000000}` runs 1–50,000,000 clocks, or until a breakpoint, halt or fault. `stop` is `Breakpoint`, `Halted`, `Faulted` or `Budget`. |
 | `stack_read` | `{"kind": "data", "max": 16}` reads the data stack from the top, on-chip entries first and then RAM up to DS_BASE, at most 256. `{"kind": "frames"}` walks the frame chain from FP (`fp` and `return_address`), at most 64, and so misses the caller of a function without a frame ([ADR 0034](docs/adr/0034-stack-resident-locals.md)). `{"kind": "calls"}` scans the return stack instead and lists every return address that follows a `CALL`, with `fp` 0 where there is no frame. |
 | `sound_inspect` | Reads sound globals and the eight channel and voice register sets without advancing clocks. |
-| `video_inspect` | No arguments. Reads raster dimensions, scene counters, `device` (1 or 2) and, on a V2 machine, a `v2` object with the frame, commit, upload and refusal state, Copper list selections and faults, buffer pages and flip counts, and Blitter status and timing without advancing clocks. |
+| `video_inspect` | No arguments. Reads `profile`, raster dimensions, scene counters, `device` (1 or 2) and, for device 2, a `v2` object with the frame, commit, upload and refusal state, Copper list selections and faults, buffer pages and flip counts, and Blitter status and timing without advancing clocks. |
 | `sequencer_state` | No arguments. Reads the four channels at one machine boundary and returns their command, wait, progress and physical-latch state. Available over headless MCP and live desktop attach. |
 | `glyph_read` | `{"x": 2, "y": 3, "w": 5, "h": 1}` reads a rectangle inside the 128 × 96 glyph map of [peripherals v10](spec/devices/mmio-v10.md) without advancing clocks. `lines` holds one UTF-8 string per row: glyph numbers 0–255 map through code page 437 as in `console_read`, higher numbers show as U+FFFD, and trailing glyphs 0 and 32 are trimmed. `cells` holds the raw 32-bit cell words, one array per row. `control`, `font` and `origin` are the working glyph registers, and `display` the copies latched at the last vertical blank. A rectangle whose reply exceeds the 64 KiB cap is a tool error. The whole map fits only while it is mostly empty: real cell words take up to 10 digits each, so a full map of them is over the cap. |
 | `sound_measure` | `{"clocks": 441000}` advances 1–100,000,000 clocks, stopping early on halt or fault. Returns generated frame count, peak and integer RMS per side, and non-silent frame count. Discards audio queued before the call. |

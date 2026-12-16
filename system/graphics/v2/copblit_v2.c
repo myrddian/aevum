@@ -23,6 +23,7 @@
 
 static Cons32G2List list;
 static uint32_t logo_asset;
+static bool region_scroll;
 
 static const uint32_t palette[24] = {
     0x17122d, 0x301b47, 0xfdc799, 0xbbaddd, 0x100d22, 0x93f3f5, 0x93f3f5, 0x251b42,
@@ -52,6 +53,11 @@ static Cons32DeviceStatus content(void)
     }
     if (status == CONS32_DEVICE_OK) {
         status = demo2_wobble(0);
+        // Compact still draws the keyed logo and its Copper gradient.
+        region_scroll = status != CONS32_DEVICE_FAULT_UNAVAILABLE;
+        if (!region_scroll) {
+            status = CONS32_DEVICE_OK;
+        }
     }
     if (status == CONS32_DEVICE_OK) {
         status = demo2_copper();
@@ -74,7 +80,9 @@ static Cons32DeviceStatus frame(uint32_t n, uint32_t flags)
     uint32_t start = TimeEdges();
     Cons32DeviceStatus status = g2_submit(&list, CONS32_G2_FLIP | flags, &fence);
     uint32_t middle = TimeEdges();
-    status = status == CONS32_DEVICE_OK ? demo2_wobble(n) : status;
+    if (status == CONS32_DEVICE_OK && region_scroll) {
+        status = demo2_wobble(n);
+    }
     submit_edges += middle - start;
     copper_edges += TimeEdges() - middle;
     return status;

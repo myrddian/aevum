@@ -28,7 +28,7 @@ Cons32DeviceStatus g2_palette_set(uint32_t which, uint32_t first, const uint32_t
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.compact && which == CONS32_G2_PALETTE_SCENE) {
+    if (status == CONS32_DEVICE_OK && g2_state.single_raster && which == CONS32_G2_PALETTE_SCENE) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
 
@@ -50,7 +50,7 @@ Cons32DeviceStatus g2_palette_get(uint32_t which, uint32_t first, uint32_t *rgb,
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && g2_state.compact && which == CONS32_G2_PALETTE_SCENE) {
+    if (status == CONS32_DEVICE_OK && g2_state.single_raster && which == CONS32_G2_PALETTE_SCENE) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
 

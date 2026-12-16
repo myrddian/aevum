@@ -20,7 +20,7 @@ when ODIN_TEST {
 // A minimum V2 machine after the fixture ran for 4 vertical blanks.
 @(private = "file")
 fixture_machine :: proc(t: ^testing.T, system: ^Machine) -> bool {
-	if !testing.expect(t, init(system, config = V2_MIN_CONFIG)) {
+	if !testing.expect(t, init(system, config = EMULATOR_2_MIN_CONFIG)) {
 		return false
 	}
 	if !testing.expect(t, load_native(system, V2_FILL_IMAGE)) {

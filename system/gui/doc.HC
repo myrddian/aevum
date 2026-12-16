@@ -56,6 +56,12 @@ static I32 DocItem(class GuiState *g)
 // the item under the pointer, and asks for the line to be redrawn when it is another.
 static U0 DocCheck(class GuiState *g)
 {
+#ifdef GUI_V2
+    // The floating task strip depends on windows, never pointer hover.
+    if (ON_DESK(g)) {
+        return;
+    }
+#endif
     I32 item = DocItem(g);
 
     if (item != g->doc_item) {

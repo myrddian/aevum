@@ -5,14 +5,14 @@ more lines choose the user, the theme and the bench:
   USER=NAME      the home directory /HOME/NAME/, with BIN/; USER by default
   THEME=NAME     /SYS/THEMES/NAME.THM (WORK when omitted)
   DESKTOP=ON     start with floating windows on V2
-  SHADOWS=OFF    disable window shadows on the compact V2 desktop
+  SHADOWS=OFF    disable window shadows on the V2 desktop
   DRAG=LIVE      move the whole window while dragging its title
   RESIZE=LIVE    resize the window continuously when dragging [#]
   BENCH=FULL     or BENCH=WxH: log make bench-gui's measurements
 The standard V2 disk boots the FRIENDLY desktop. On shell.img type GUI.
-On compact V2 the window image follows the pointer. Other displays use
+On V2 the window image follows the pointer. Other displays use
 an outline by default. Release to apply or press Escape to cancel.
-On the compact desktop a small symbol beside the pointer shows what a
+On the V2 desktop a small symbol beside the pointer shows what a
 title control does. FRIENDLY marks the active task in mint and minimised
 tasks in amber.
 Live resizing can discard text when the console shrinks.
@@ -31,7 +31,7 @@ settles at zero. Status-only updates do not count.
 
 Text consoles retain up to 128 lines above the live screen. Click the
 arrows for one line, click the track for a page, or drag the thumb.
-Compact floating windows use the right gutter. Other panes use a slider
+V2 floating windows use the right gutter. Other panes use a slider
 in the title when there is room and lines have scrolled off the top.
 Use the mouse wheel over a console, or Shift+PageUp and Shift+PageDown
 in the focused console. Shift+Home shows the oldest line. Shift+End or
@@ -70,8 +70,9 @@ In Swatches, move the pointer over a colour,
 press Space to rotate the colours or T to open a separate shell pane.
 Click Swatches and press Q to quit. The shell stays open. Closing a
 LIBGUI pixel pane signals the application so it can clean up and exit.
-A program that takes the whole screen, such as /DEMO/GFXPANEL, gets it;
-Ctrl+Alt+F12 then holds it and asks on the command line: e ends it, k
-keeps it held for resume. Its end gives the screen back too.
+Full-screen programs take the display until they exit. Try run afterglow
+in a V2 shell and press Q to return. V2 cannot hold a program.
+On emulator_1 and emulator_2, Ctrl+Alt+F12 holds it. Press e to end
+the program or k to keep it held for resume.
 Ctrl+Alt+F1 shows the GUI's log, Ctrl+Alt+F2 a rescue SHELL, and
 Ctrl+Alt+F12 the GUI again.

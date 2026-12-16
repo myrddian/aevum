@@ -182,9 +182,9 @@ bench-video: build/cons32-videobench
 	build/cons32-videobench
 
 # Raster text against expand and queue calls made by the program: guest edges, never asserted.
-bench-gfx-text: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img build/libgfx.o \
+bench-gfx-text: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img build/compat/libgfx.o \
                 build/libc.o build/cons32cc build/cons32-ld
-	sh tests/benchmarks/gfx-text.sh build/libgfx.o
+	sh tests/benchmarks/gfx-text.sh build/compat/libgfx.o
 
 # The console benchmark: each console operation's clocks and longest interrupts-off span.
 build/cons32-consolebench: $(MACHINE_SOURCES) $(wildcard tools/consolebench/*.odin) build/libcons32.a
@@ -262,14 +262,14 @@ demo-phase3: build/cons32-monitor build/pairs-demo.c32n
 	build/cons32-monitor --native build/pairs-demo.c32n
 
 demo-phase4: build/cons32-monitor build/devices-demo.c32n
-	build/cons32-monitor --graphics v1 --native build/devices-demo.c32n --frame build/devices.ppm \
+	build/cons32-monitor --graphics emulator_1 --native build/devices-demo.c32n --frame build/devices.ppm \
 		--wav build/devices.wav --disk-out build/devices.img
 
 demo-phase5a: build/cons32-desktop build/console-echo.c32n
 	build/cons32-desktop build/console-echo.c32n
 
 play-phase4: build/cons32-desktop build/display-demo.c32n
-	build/cons32-desktop --graphics v1 build/display-demo.c32n
+	build/cons32-desktop --graphics emulator_1 build/display-demo.c32n
 
 NATIVE_MICROCODE_SOURCES = $(wildcard microcode/native/*.uasm)
 
@@ -490,7 +490,7 @@ force-graphics-export:
 
 build/graphics-export.ppm: build/cons32-monitor build/kernel.c32n build/graphics-demo.img \
                            Makefile force-graphics-export
-	build/cons32-monitor --graphics v1 --native build/kernel.c32n --disk build/graphics-demo.img \
+	build/cons32-monitor --graphics emulator_1 --native build/kernel.c32n --disk build/graphics-demo.img \
 	    --vblanks $(GRAPHICS_GUEST_VBLANKS) --frame $@
 
 test-graphics: build/cons32-monitor-v1 build/graphics-fixture.c32n build/graphics-demo.c32n build/cons32-videobench
@@ -513,7 +513,7 @@ build/graphics-check.img: build/shell.img $(GRAPHICS_GUEST_SOURCES) \
 	printf '#define GFX_DEMO_FRAME %su\n#include "desktop.c"\n' $$(( $(GRAPHICS_VBLANKS) - 1 )) > $@.c
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I examples/graphics/guest \
 	    -I tests/integration/kernel/libgfx -o $@.o $@.c $(filter-out %/desktop.c,$(GRAPHICS_GUEST_SOURCES))
-	build/cons32-ld --libc build/libc.o -o $@.bin $@.o build/libgfx.o
+	build/cons32-ld --libc build/libc.o -o $@.bin $@.o build/compat/libgfx.o
 	cp $< $@.tmp
 	build/cons32-disk $@.tmp put $@.bin /DEMO/GFXCHECK
 	printf 'SESSION=/DEMO/GFXCHECK\n' > $@.cfg
@@ -611,6 +611,16 @@ build/libgfx-objs/queue_seq.o build/libgfx-objs/prepared.o: kernel/seq_abi.h
 build/libgfx.o: $(LIBGFX_OBJECTS) build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBGFX_NAMES)) -o $@ $(LIBGFX_OBJECTS)
 
+# Only programs shared with legacy images and emulation probes use the
+# compatibility policy. Keep the SDK and the V2 disk hardware-only.
+compat_objects = $(subst build/libgfx-objs/target.o,build/libgfx-objs/compat/target.o,$(1))
+LIBGFX_COMPAT = $(call compat_objects,$(LIBGFX_OBJECTS))
+LIBG2_COMPAT = $(call compat_objects,$(LIBG2_SHARED))
+
+build/compat/libgfx.o: $(LIBGFX_COMPAT) build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --library $(addprefix --export ,$(LIBGFX_NAMES)) -o $@ $(LIBGFX_COMPAT)
+
 # The same objects with the V2 driver's core exported too, for its probe only
 # (tests/integration/kernel/libgfx-v2/core.c), and with the probe's stand-in for a V2 session:
 # the loader exports no data, so the probe cannot set gfx_state itself. /SYS/LIB/LIBGFX.O never
@@ -626,9 +636,9 @@ build/libgfx-objs/stub_session.o: tests/integration/kernel/libgfx-v2/stub_sessio
 	mkdir -p $(@D)
 	build/cons32cc --isa=6 -I kernel/include -I system/include -I system/libgfx -o $@ $<
 
-build/libgfx-core.o: $(LIBGFX_OBJECTS) build/libgfx-objs/stub_session.o build/cons32-ld
+build/libgfx-core.o: $(LIBGFX_COMPAT) build/libgfx-objs/stub_session.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBGFX_NAMES) $(LIBGFX_CORE_NAMES)) -o $@ \
-	    $(LIBGFX_OBJECTS) build/libgfx-objs/stub_session.o
+	    $(LIBGFX_COMPAT) build/libgfx-objs/stub_session.o
 
 # The V2 library tasks leave build/libgfx.o byte-identical (plan ruling N13). libgfx-baseline
 # keeps the object a task starts from. libgfx-unchanged builds LIBGFX twice more from scratch,
@@ -662,7 +672,7 @@ libgfx-unchanged: build/libgfx.o build/cons32cc build/cons32-ld
 LIBG2_SOURCES = $(sort $(wildcard system/libg2/*.c))
 LIBG2_OBJECTS = $(patsubst system/libg2/%.c,build/libg2-objs/%.o,$(LIBG2_SOURCES))
 LIBG2_SHARED = $(addprefix build/libgfx-objs/,v2_set.o v2_commit.o v2_fence.o v2_upload.o v2_cost.o \
-               v2_flight.o)
+               v2_flight.o v2_copy.o target.o)
 LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_frame_status \
               g2_palette_set g2_palette_get \
               g2_present g2_region_set g2_glyphs g2_glyph_cells g2_glyph_rows g2_glyph_move \
@@ -698,15 +708,19 @@ build/libg2-debug.o: $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_SHARED) build/cons3
 	build/cons32-ld --library $(addprefix --export ,$(LIBG2_NAMES)) -o $@ $(LIBG2_OBJECTS) \
 	    $(LIBG2_DEBUG) $(LIBG2_SHARED)
 
-build/libg2-core.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED) \
+build/compat/libg2.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPAT) build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --library $(addprefix --export ,$(LIBG2_NAMES)) -o $@ $(filter %.o,$^)
+
+build/libg2-core.o: $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT) \
                     build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBG2_NAMES) $(LIBG2_CORE_NAMES)) -o $@ \
-	    $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED)
+	    $(LIBG2_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT)
 
-build/libg2-core-debug.o: $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED) \
+build/libg2-core-debug.o: $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT) \
                           build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBG2_NAMES) $(LIBG2_CORE_NAMES)) -o $@ \
-	    $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_SHARED)
+	    $(LIBG2_OBJECTS) $(LIBG2_DEBUG) $(LIBG2_PROBE_OBJECTS) $(LIBG2_COMPAT)
 
 LIBG2_SESSION_SOURCES = tests/integration/kernel/libg2/session.c tests/integration/kernel/libg2/v1.c
 
@@ -793,10 +807,10 @@ build/compact-probe: fpga/test/compact/probe.c build/libgfx.o build/libg2.o buil
 	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o build/libsnd.o
 
-build/libg2-both: tests/integration/kernel/libg2/both.c build/libgfx.o build/libg2.o build/libc.o \
+build/libg2-both: tests/integration/kernel/libg2/both.c build/compat/libgfx.o build/compat/libg2.o build/libc.o Makefile \
                   $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
 	build/cons32cc --isa=6 -I kernel/include -o $@.o $<
-	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/compat/libgfx.o build/compat/libg2.o
 
 LIBSCENE_NAMES = scene_open scene_close scene_scroll scene_sprite scene_move scene_move_many scene_submit
 LIBSCENE_OBJECTS = build/libscene/load.o build/libscene/compile.o build/libscene/scene.o
@@ -814,8 +828,8 @@ build/scene-bench.o: $(wildcard $(SCENE_BENCH)/*.c) $(SCENE_BENCH)/bench.h $(KER
                      $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(sort $(wildcard $(SCENE_BENCH)/*.c))
 
-build/scene-bench: build/scene-bench.o build/libscene.o build/libg2.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/libg2.o
+build/scene-bench: build/scene-bench.o build/libscene.o build/compat/libg2.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/scene-bench.o build/libscene.o build/compat/libg2.o
 
 .PHONY: test-libscene bench-libscene
 test-libscene bench-libscene: build/scene-bench build/system-v2.img build/kernel.c32n \
@@ -839,7 +853,7 @@ $(DESKTOP_IMAGES) build/shell.img build/liquid.img build/afterglow.img:
 DESKTOP_LISP = system/lisp/desktop/DESKTOP.LSP
 build/system-v2.img: build/system-v1.img $(DESKTOP_LISP) examples/gui/HERO.PX \
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
-                     system/create/start.c system/create/start.lsp build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
+                     system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
                      build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
                      build/liquid-bin build/LIQUID.DAT build/glow-bin build/GLOW.DAT build/GLOW.PCM \
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
@@ -857,6 +871,7 @@ build/system-v2.img: build/system-v1.img $(DESKTOP_LISP) examples/gui/HERO.PX \
 	build/cons32-disk $@.tmp put build/cart-main.o /SYS/LIB/CARTMAIN.O
 	build/cons32-disk $@.tmp put build/cart-runtime.o /SYS/LIB/CART.O
 	build/cons32-disk $@.tmp put build/lispcart /SYS/LIB/LISPCART
+	build/cons32-disk $@.tmp write build/libgfx.o /SYS/LIB/LIBGFX.O
 	build/cons32-disk $@.tmp put build/libg2.o /SYS/LIB/LIBG2.O
 	build/cons32-disk $@.tmp put build/libg2-debug.o /SYS/LIB/LIBG2D.O
 	build/cons32-disk $@.tmp put build/libscene.o /SYS/LIB/LIBSCENE.O
@@ -915,8 +930,8 @@ build/copblit1.o: $(COPBLIT1_SOURCES) $(wildcard system/graphics/*.h) $(KERNEL_H
                   build/cons32cc $(COMPILER_RUNTIME)
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(COPBLIT1_SOURCES)
 
-build/copblit1: build/copblit1.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
+build/copblit1: build/copblit1.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
 
 # COPBLIT2 on a V2 machine: 120 frames at 60 Hz, a golden last frame, and the measurements.
 test-copblit-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img \
@@ -949,8 +964,8 @@ build/libgfx-probe.o: $(LIBGFX_PROBE_SOURCES) tests/integration/kernel/libgfx/pr
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(LIBGFX_PROBE_SOURCES)
 
-build/libgfx-probe: build/libgfx-probe.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-probe.o build/libgfx.o
+build/libgfx-probe: build/libgfx-probe.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-probe.o build/compat/libgfx.o
 
 GLYPHS_TEST_SOURCES = tests/integration/graphics/glyphs.c tests/integration/graphics/blit_wait.c \
                       tests/integration/graphics/queue.c tests/integration/graphics/rubber_band.c
@@ -959,21 +974,21 @@ build/gfx-glyphs.o: $(GLYPHS_TEST_SOURCES) tests/integration/graphics/glyphs.h \
                    $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(GLYPHS_TEST_SOURCES)
 
-build/gfx-glyphs: build/gfx-glyphs.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/gfx-glyphs.o build/libgfx.o
+build/gfx-glyphs: build/gfx-glyphs.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/gfx-glyphs.o build/compat/libgfx.o
 
 build/gfx-prepared.o: examples/graphics/guest/prepared.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --isa=6 -I kernel/include -o $@ $<
 
-build/gfx-prepared: build/gfx-prepared.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/gfx-prepared.o build/libgfx.o
+build/gfx-prepared: build/gfx-prepared.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/gfx-prepared.o build/compat/libgfx.o
 
 build/gfx-prepared-lease.o: tests/integration/graphics/prepared_lease.c kernel/seq_abi.h \
                             $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --isa=6 -I kernel/include -o $@ $<
 
-build/gfx-prepared-lease: build/gfx-prepared-lease.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/gfx-prepared-lease.o build/libgfx.o
+build/gfx-prepared-lease: build/gfx-prepared-lease.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/gfx-prepared-lease.o build/compat/libgfx.o
 
 PANE_TEST_SOURCES = tests/integration/graphics/pane.c tests/integration/graphics/pane_clipped.c
 
@@ -981,8 +996,8 @@ build/gfx-pane.o: $(PANE_TEST_SOURCES) tests/integration/graphics/pane.h $(KERNE
                  $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -o $@ $(PANE_TEST_SOURCES)
 
-build/gfx-pane: build/gfx-pane.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/gfx-pane.o build/libgfx.o
+build/gfx-pane: build/gfx-pane.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/gfx-pane.o build/compat/libgfx.o
 
 test-libgfx: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/shell.img build/libgfx-probe \
              build/gfx-glyphs build/gfx-pane build/gfx-prepared build/gfx-prepared-lease
@@ -993,7 +1008,7 @@ test-libgfx: build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk build/shell
 	sh tests/integration/kernel/libgfx_pane.sh build/cons32-mcp-v1 build/kernel.c32n build/cons32-disk \
 	    build/shell.img build/gfx-pane
 	sh tests/integration/kernel/gfx_seq.sh build/cons32-mcp-v1 build/kernel.c32n build/cons32cc \
-	    build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/libgfx.o
+	    build/cons32-ld build/cons32-disk build/shell.img build/libc.o build/compat/libgfx.o
 	sh tests/integration/kernel/libgfx-prepared.sh build/cons32-mcp-v1 build/kernel.c32n \
 	    build/cons32-disk build/shell.img build/libgfx.o build/gfx-prepared build/gfx-prepared-lease
 
@@ -1038,8 +1053,8 @@ build/libgfx-v2-scene.o: $(LIBGFX_V2_SCENE_SOURCES) $(LIBGFX_V2_HEADERS) build/c
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/include \
 	    -o $@ $(LIBGFX_V2_SCENE_SOURCES)
 
-build/libgfx-v2-scene: build/libgfx-v2-scene.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-v2-scene.o build/libgfx.o
+build/libgfx-v2-scene: build/libgfx-v2-scene.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-v2-scene.o build/compat/libgfx.o
 
 # The residency probe is the scene probe's kind, for a V2 machine with the minimum sizes.
 LIBGFX_V2_RESIDENCY_SOURCES = $(sort $(wildcard tests/integration/kernel/libgfx-v2/residency*.c))
@@ -1048,8 +1063,8 @@ build/libgfx-v2-residency.o: $(LIBGFX_V2_RESIDENCY_SOURCES) $(LIBGFX_V2_HEADERS)
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I system/include \
 	    -o $@ $(LIBGFX_V2_RESIDENCY_SOURCES)
 
-build/libgfx-v2-residency: build/libgfx-v2-residency.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-v2-residency.o build/libgfx.o
+build/libgfx-v2-residency: build/libgfx-v2-residency.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-v2-residency.o build/compat/libgfx.o
 
 build/libgfx-v2-tile-write: tests/integration/kernel/libgfx-v2/tile_write.c $(KERNEL_HEADERS) \
                             $(wildcard system/include/*.h) $(COMPILER_RUNTIME) build/cons32cc \
@@ -1107,8 +1122,8 @@ $(GFXID_VARIANTS:%=build/gfxid/%.o): build/gfxid/%.o: build/gfxid/%.c \
 
 GFXID_PROGRAMS = $(GFXID_SESSIONS:%=build/gfxid/%) $(GFXID_VARIANTS:%=build/gfxid/%)
 
-$(GFXID_PROGRAMS): build/gfxid/%: build/gfxid/%.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
+$(GFXID_PROGRAMS): build/gfxid/%: build/gfxid/%.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
 
 # The twins of plan ruling N4: launch runs display_g1, built on LIBGFX, on a V1 machine and
 # display_g2, built on LIBG2, on a V2 machine.
@@ -1124,12 +1139,12 @@ $(G2ID_PROGRAMS:%=%.o): build/gfxid/%.o: $(G2ID_DIR)/%.c $(G2ID_HEADERS) build/c
 	build/cons32cc --isa=6 -I kernel/include -o $@ $<
 
 build/gfxid/display_g1 build/gfxid/drawing_g1 build/gfxid/text_g1: build/gfxid/%: build/gfxid/%.o \
-                                                build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
+                                                build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
 
 build/gfxid/display_g2 build/gfxid/drawing_g2 build/gfxid/text_g2: build/gfxid/%: build/gfxid/%.o \
-                                                build/libg2.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libg2.o
+                                                build/compat/libg2.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
 
 build/gfxid/launch: build/gfxid/launch.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $<
@@ -1143,10 +1158,10 @@ build/libgfx-view.o: tests/integration/kernel/libgfx-view.HC $(KERNEL_HEADERS) \
                     $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --isa=6 -I kernel/include -o $@ $<
 
-build/libgfx-view: build/libgfx-view.o build/libgfx.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-view.o build/libgfx.o
+build/libgfx-view: build/libgfx-view.o build/compat/libgfx.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ build/libgfx-view.o build/compat/libgfx.o
 
-test-libgfx-video: graphics = --graphics v1
+test-libgfx-video: graphics = --graphics emulator_1
 test-libgfx-video-v2: graphics = $(GFX_ORACLE)
 test-libgfx-video test-libgfx-video-v2: build/cons32-monitor build/cons32-desktop build/kernel.c32n \
                   build/cons32-disk build/shell.img build/libgfx-view
@@ -1425,7 +1440,7 @@ include make/dsp.mk
 # Old register, bus and snapshot fixtures take an executable path and no extra options.
 # Keep their reference machine explicit even when they spawn another copy of the host.
 build/cons32-monitor-v1 build/cons32-mcp-v1 build/cons32-desktop-v1: build/%-v1: build/% Makefile
-	printf '%s\n' '#!/bin/sh' 'exec "$$(dirname "$$0")/$*" --graphics v1 "$$@"' > $@.tmp
+	printf '%s\n' '#!/bin/sh' 'exec "$$(dirname "$$0")/$*" --graphics emulator_1 "$$@"' > $@.tmp
 	chmod +x $@.tmp
 	mv $@.tmp $@
 
@@ -1473,8 +1488,8 @@ ROBO_MAZE = $(LISP_EXAMPLES)/robo-maze
 RM_FLOOR_SCORES = $(addprefix $(LISP_DEMO_BUILD)/,RMCLOCK.MOD RMGLASS.MOD RMARC.MOD)
 RM_SCORES = $(RM_FLOOR_SCORES) $(LISP_DEMO_BUILD)/RMTITLE.MOD
 LISP_DEMO_OBJECTS = build/programs/ROBOMAZE build/programs/MAZE build/programs/ROBOLISP
-LISP_DEMO_MODULES = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.C32M VIEWS.C32M ROBO.C32M AV.C32M FACTORY.C32M EVOLVE.C32M)
-LISP_DEMO_SOURCE = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.LSP VIEWS.LSP ROBO.LSP AV.LSP FACTORY.LSP EVOLVE.LSP)
+LISP_DEMO_MODULES = $(LISP_DEMO_SOURCE:.LSP=.C32M)
+LISP_DEMO_SOURCE = $(addprefix $(LISP_DEMO_BUILD)/,MAZE.LSP VIEWS.LSP ROBO.LSP AV.LSP FACTORY.LSP PILOT.LSP EVOLVE.LSP)
 CART_LIBS = build/libscene2.o build/libdraw.o build/libtext.o build/libgfxcore.o build/libg2-driver.o build/libsnd.o
 CART_LISP = $(LISP_CORE) $(wildcard system/lisp/program*.c)
 build/lispcart.o: system/create/lisp.c system/create/lisp_device_config.h system/create/runtime.h \
@@ -1487,7 +1502,13 @@ build/lispcart: build/lispcart.o build/cart-runtime.o $(CART_LIBS) build/libc.o 
 LISP_DEMO_COMMON = $(LISP_SOURCES) $(LISP_HEADERS) $(LISP_DEVICE_SOURCES) $(LISP_DEVICE_HEADERS) \
                    $(LISP_EXAMPLES)/build-demo-runtime.sh $(LISP_EXAMPLES)/demo-start.c \
                    $(LISP_EXAMPLES)/demo-start.h $(KERNEL_HEADERS) build/cons32cc build/cons32-ld \
-                   build/libc.o build/libgfx.o build/libsnd.o
+                   build/libc.o build/compat/libgfx.o build/libsnd.o
+
+# CREATE regression fixtures exercise the extended emulator's desktop.
+COMPAT_CART_LIBS = $(subst build/libg2-driver.o,build/compat/libg2-driver.o,$(CART_LIBS))
+build/compat/lispcart: build/lispcart.o build/cart-runtime.o $(COMPAT_CART_LIBS) build/libc.o build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --libc build/libc.o -o $@ $(filter-out build/libc.o build/cons32-ld,$^)
 
 # Every program on the disk is compiled by cons32cc into build/system-objs or build/tst-objs, then
 # linked by cons32-ld with the C library into build/programs or build/tst. Each test program
@@ -1504,9 +1525,9 @@ TST_LD_FLAGS_xlib = --libc build/libc.o --export XGrow --export XDrop
 TST_LD_FLAGS_pairlib = --libc build/libc.o --export PairForeign
 TST_LD_FLAGS_trapguard = --libc build/libc.o --export GuardFault --export GuardForeign
 TST_LD_FLAGS_nolibc = --nostdlib
-TST_LD_FLAGS_scenepane = --libc build/libc.o build/libgfx.o
-TST_LD_FLAGS_painter = --libc build/libc.o build/libgfx.o
-TST_LD_FLAGS_gfxlend = --libc build/libc.o build/libgfx.o
+TST_LD_FLAGS_scenepane = --libc build/libc.o build/compat/libgfx.o
+TST_LD_FLAGS_painter = --libc build/libc.o build/compat/libgfx.o
+TST_LD_FLAGS_gfxlend = --libc build/libc.o build/compat/libgfx.o
 # The tools (ADR 0015) are one HolyC32 program each, system/tools/NAME.HC including tool.HC, built
 # as build/programs/NAME in uppercase and put on the disk as /BIN/NAME in the order listed. VI,
 # the editor, is several files in system/tools/vi that vi.HC includes, and is installed last.
@@ -1519,7 +1540,7 @@ SYSTEM_PROGRAMS = build/programs/SHELL build/programs/MODPLAY build/programs/COP
 
 BASIC_SOURCES = $(wildcard system/basic/*.c)
 BASIC_EXAMPLES = $(wildcard examples/basic/*.BAS examples/basic/*.PX)
-BASIC_LIBS = build/libscene2.o build/libdraw.o build/libgfxcore.o build/libg2-driver.o build/libsnd.o
+BASIC_LIBS = build/libscene2.o build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o build/libsnd.o
 build/system-objs/BASIC.o: $(BASIC_SOURCES) $(wildcard system/basic/*.h) $(KERNEL_HEADERS) \
                            build/cons32cc $(COMPILER_RUNTIME)
 	mkdir -p $(@D)
@@ -1566,9 +1587,9 @@ build/tst/%: build/tst-objs/%.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32-ld $(or $(TST_LD_FLAGS_$*),--libc build/libc.o) -o $@ $<
 
-build/tst/scenepane: build/libgfx.o
-build/tst/gfxlend: build/libgfx.o
-build/tst/painter: build/libgfx.o
+build/tst/scenepane: build/compat/libgfx.o
+build/tst/gfxlend: build/compat/libgfx.o
+build/tst/painter: build/compat/libgfx.o
 
 build/tst/library: build/tst-objs/library.o
 	mkdir -p $(@D)
@@ -1659,9 +1680,9 @@ build/system-objs/LISP.o: $(LISP_SOURCES) $(LISP_HEADERS) $(LISP_DEVICE_SOURCES)
 	build/cons32cc --compile-all -c -I kernel/include -I system/lisp/desktop -I system/lisp/device -I system/lisp \
 	    -o $@ $(LISP_SOURCES) $(LISP_DEVICE_SOURCES) $(LISP_DESKTOP)
 
-build/programs/LISP: build/system-objs/LISP.o build/libgfx.o build/libsnd.o build/libc.o build/cons32-ld
+build/programs/LISP: build/system-objs/LISP.o build/compat/libgfx.o build/libsnd.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/libsnd.o
 
 # Give the Lisp device tests a second command name to exercise multiple native images.
 build/lisp-device.img: build/shell.img build/programs/LISP
@@ -1680,9 +1701,9 @@ SOUND_PROGRAMS = $(addprefix build/programs/,MODPLAY COPPER SYNTH)
 $(SOUND_PROGRAMS): SOUND_LIBRARY = build/libsnd.o
 $(SOUND_PROGRAMS): build/libsnd.o
 
-build/programs/COPBLIT: build/system-objs/COPBLIT.o build/libgfx.o build/libg2.o build/libpp.o build/libc.o build/cons32-ld
+build/programs/COPBLIT: build/system-objs/COPBLIT.o build/compat/libgfx.o build/compat/libg2.o build/libpp.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libg2.o build/libpp.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/compat/libg2.o build/libpp.o
 
 # COPBLIT2, the copper-blitter demo on LIBG2 (V2 library plan Task 16), with the logo, mesh and
 # display Copper list it shares with the V1 demo. It goes into system-v2.img only.
@@ -1694,9 +1715,9 @@ build/system-objs/COPBLIT2.o: $(COPBLIT2_SOURCES) $(wildcard system/graphics/*.h
 	mkdir -p $(@D)
 	build/cons32cc --compile-all -c -I kernel/include -o $@ $(COPBLIT2_SOURCES)
 
-build/programs/COPBLIT2: build/system-objs/COPBLIT2.o build/libg2.o build/libc.o build/cons32-ld
+build/programs/COPBLIT2: build/system-objs/COPBLIT2.o build/compat/libg2.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libg2.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
 
 build/system-objs/GFXDESK.o: $(GRAPHICS_GUEST_SOURCES) examples/graphics/demo.h $(KERNEL_HEADERS) \
                              $(COMPILER_RUNTIME) build/cons32cc
@@ -1708,10 +1729,10 @@ build/system-objs/GFXPANEL.o: examples/graphics/guest/panel.HC $(KERNEL_HEADERS)
 	mkdir -p $(@D)
 	build/cons32cc --isa=6 -I kernel/include -o $@ $<
 
-$(GRAPHICS_GUEST_PROGRAMS): build/programs/%: build/system-objs/%.o build/libgfx.o \
+$(GRAPHICS_GUEST_PROGRAMS): build/programs/%: build/system-objs/%.o build/compat/libgfx.o \
                                              build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
 
 build/cons32-modgen: tools/modgen/main.odin | build
 	$(ODIN) build tools/modgen $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
@@ -1767,6 +1788,14 @@ $(LISP_DEMO_BUILD)/RMTITLE.MOD: $(ROBO_MAZE)/title-score.py $(ROBO_MAZE)/kit.py 
 $(LISP_DEMO_BUILD)/EVOLVE.LSP: $(ROBO_MAZE)/evolve.lsp | $(LISP_DEMO_BUILD)
 	cp $< $@
 
+# Package the editable text alongside the compiled BOT, from the same definition.
+$(LISP_DEMO_BUILD)/PILOT.LSP: $(ROBO_MAZE)/starter.lsp | $(LISP_DEMO_BUILD)
+	cat $< > $@.tmp
+	printf '%s' '(defparameter *rm-source* "' >> $@.tmp
+	sed -n '/^(defun bot/,/^$$/{ /^$$/d; p; }' $< >> $@.tmp
+	printf '%s\n' '")' >> $@.tmp
+	mv $@.tmp $@
+
 $(LISP_DEMO_BUILD)/FACTORY.LSP: $(ROBO_MAZE)/game.lsp | $(LISP_DEMO_BUILD)
 	cp $< $@
 
@@ -1778,7 +1807,7 @@ build/programs/ROBOMAZE: build/font8x16.h system/include/software_font.h \
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh factory $@.tmp && mv $@.tmp $@
 
 build/programs/MAZE: $(LISP_DEMO_COMMON) build/libdraw.o build/libtext.o build/libpp.o \
-                     build/libgfxcore.o build/libg2-driver.o \
+                     build/libgfxcore.o build/compat/libg2-driver.o \
                      $(wildcard $(LISP_EXAMPLES)/maze-*.c $(LISP_EXAMPLES)/maze-*.h)
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh maze $@.tmp && mv $@.tmp $@
@@ -1787,7 +1816,7 @@ build/programs/ROBOLISP: $(LISP_DEMO_COMMON) $(wildcard $(LISP_ROBO)/*.c $(LISP_
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh robo $@.tmp && mv $@.tmp $@
 
-build/programs/ROBO2: $(LISP_DEMO_COMMON) build/libg2.o $(wildcard $(LISP_ROBO)/*.c $(LISP_ROBO)/*.h \
+build/programs/ROBO2: $(LISP_DEMO_COMMON) build/compat/libg2.o $(wildcard $(LISP_ROBO)/*.c $(LISP_ROBO)/*.h \
                       $(LISP_ROBO)/*.py $(LISP_ROBO)/v2/*.c)
 	mkdir -p $(@D)
 	sh $(LISP_EXAMPLES)/build-demo-runtime.sh robo2 $@.tmp && mv $@.tmp $@
@@ -1813,9 +1842,11 @@ build/system-objs/RAILBALL.o: $(RAILBALL_SOURCES) $(wildcard $(RAILBALL_DIR)/*.h
 	mkdir -p $(@D)
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I build/railball -o $@ $(RAILBALL_SOURCES)
 
-build/programs/RAILBALL: build/system-objs/RAILBALL.o build/libgfx.o build/libsnd.o build/libc.o build/cons32-ld
+RAILBALL_LIBS = build/compat/libgfx.o build/libsnd.o build/libdraw.o build/libtext.o build/libpp.o \
+                build/libgfxcore.o build/libg2-driver.o
+build/programs/RAILBALL: build/system-objs/RAILBALL.o $(RAILBALL_LIBS) build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
+	build/cons32-ld --libc build/libc.o -o $@ $< $(RAILBALL_LIBS)
 
 play-railball: build/cons32-desktop build/kernel.c32n build/shell.img
 	@printf 'At the guest prompt, enter: run railball\n'
@@ -1833,7 +1864,7 @@ test-railball: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
 
 build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
                   $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
-                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/cons32-disk build/libc.o build/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
+                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/cons32-disk build/libc.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
                   $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(LISP_SEED) $(LISP_COMPILER) \
                   build/lisp-av-demo.lsp $(LISP_MEDIA) $(LISP_CACHE) $(LISP_DEMO_OBJECTS) \
                   $(LISP_DEMO_MODULES) $(LISP_DEMO_SOURCE) $(LISP_EXAMPLES)/demo-index.txt $(ROBO_MAZE)/guide.txt \
@@ -1890,7 +1921,7 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	build/cons32-disk $@.tmp mkdir /SYS/LIB
 	build/cons32-disk $@.tmp put build/libc.o /SYS/LIB/LIBC.O
 	build/cons32-disk $@.tmp put build/libgui.o /SYS/LIB/LIBGUI.O
-	build/cons32-disk $@.tmp put build/libgfx.o /SYS/LIB/LIBGFX.O
+	build/cons32-disk $@.tmp put build/compat/libgfx.o /SYS/LIB/LIBGFX.O
 	build/cons32-disk $@.tmp put build/libsnd.o /SYS/LIB/LIBSND.O
 	build/cons32-disk $@.tmp put build/programs/MODPLAY /BIN/MODPLAY
 	build/cons32-disk $@.tmp put build/programs/DSP /BIN/DSP
@@ -1940,16 +1971,16 @@ build/lisp-av-demo.lsp: examples/lisp/avdemo.lsp | build
 	mv $@.tmp $@
 
 demo-lisp-av: build/cons32-desktop build/kernel.c32n build/kernel.o build/shell.img
-	build/cons32-desktop --graphics v1 --disk build/shell.img --disk-out build/lisp-av-session.img \
+	build/cons32-desktop --graphics emulator_1 --disk build/shell.img --disk-out build/lisp-av-session.img \
 	    --symbols build/kernel.o build/kernel.c32n
 
 build/device-profile.o: tests/integration/kernel/device-profile.c $(KERNEL_HEADERS) \
                         $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --isa=6 -I kernel/include -o $@ $<
 
-build/device-profile: build/device-profile.o build/libc.o build/libgfx.o \
+build/device-profile: build/device-profile.o build/libc.o build/compat/libgfx.o \
                       build/libsnd.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o build/libsnd.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/libsnd.o
 
 test-device-profile: build/cons32-mcp-v1 build/kernel.c32n build/shell.img build/device-profile
 	sh tests/integration/kernel/device_profile.sh build/cons32-mcp-v1 build/kernel.c32n \
@@ -2140,7 +2171,7 @@ test-libgfx-hold: build/cons32-mcp build/kernel.c32n build/cons32-disk build/she
 	    build/shell.img build/gfxid/hold
 
 test-scene-lease-v2: build/cons32-mcp build/kernel.c32n build/shell.img
-	GRAPHICS_ARGS='--graphics v2-full' sh tests/integration/kernel/scene_lease.sh \
+	GRAPHICS_ARGS='--graphics emulator_2' sh tests/integration/kernel/scene_lease.sh \
 	    build/cons32-mcp build/kernel.c32n build/shell.img
 
 bench-lend: build/cons32-mcp-v1 build/kernel.c32n build/shell.img
@@ -2227,7 +2258,7 @@ build/snd-clock-fixture: tests/integration/kernel/snd-music/clock_fixture.c syst
 		-o $@ $(filter %.c,$(filter-out $(COMPILER_RUNTIME),$^))
 
 # These clients inspect legacy channel layouts and the timed sound sequencer.
-test-libsnd: export GRAPHICS_ARGS = --graphics v2-full
+test-libsnd: export GRAPHICS_ARGS = --graphics emulator_2
 test-libsnd: $(KERNEL_DEPS) build/libc.o build/libsnd.o build/snd-clock-fixture
 	build/snd-clock-fixture
 	sh tests/integration/kernel/snd_core.sh build/cons32-mcp build/kernel.c32n build/cons32cc \
@@ -2290,7 +2321,7 @@ test-desktop: build/cons32-desktop-v1 build/cons32-desktop build/cons32-monitor 
               build/kernel.o build/demo-copper-blitter.c32n
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
 	    $(ODIN) test simulator/desktop $(ODIN_FLAGS) $(ODIN_STYLE) -vet $(SDL2_LINK) -out:build/desktop-test
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/cons32-desktop --graphics v1 --once build/devices-demo.c32n
+	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/cons32-desktop --graphics emulator_1 --once build/devices-demo.c32n
 	sh tests/integration/graphics-v2-hosts.sh build/cons32-monitor build/graphics-v2-fill.c32n build/cons32-mcp \
 	    build/cons32-desktop
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy sh tests/integration/hotspots.sh build
@@ -2360,22 +2391,22 @@ $(DUEL_PLAY): loop_source = $(ROBO_SOCCER_DIR)/replay.c
 $(DUEL_CHECK): loop_source = tests/benchmarks/duel-clock.c
 $(DUEL_CHECK): tests/benchmarks/duel-clock.c tests/integration/kernel/libgfx/checkpoint.h
 $(DUEL)/DUEL $(DUEL)/check1: renderer = $(ROBO_SOCCER_GFX)
-$(DUEL)/DUEL $(DUEL)/check1: $(ROBO_SOCCER_GFX) build/libgfx.o
+$(DUEL)/DUEL $(DUEL)/check1: $(ROBO_SOCCER_GFX) build/compat/libgfx.o
 $(DUEL)/COST: renderer = $(ROBO_SOCCER_DIR)/display.c tests/benchmarks/duel-cost.c
-$(DUEL)/COST: tests/benchmarks/duel-cost.c $(ROBO_SOCCER_GFX) build/libgfx.o
+$(DUEL)/COST: tests/benchmarks/duel-cost.c $(ROBO_SOCCER_GFX) build/compat/libgfx.o
 $(DUEL)/LEGACY: renderer = $(ROBO_SOCCER_DIR)/display.c $(DUEL)/legacy.c
-$(DUEL)/LEGACY: $(DUEL)/legacy.c $(ROBO_SOCCER_GFX) build/libgfx.o
+$(DUEL)/LEGACY: $(DUEL)/legacy.c $(ROBO_SOCCER_GFX) build/compat/libgfx.o
 $(DUEL)/DUEL2 $(DUEL)/check2: renderer = $(ROBO_SOCCER_G2)
 $(DUEL)/SERIAL: renderer = $(DUEL)/published.c
 $(DUEL)/SERIAL: $(DUEL)/published.c
-$(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/check2: $(ROBO_SOCCER_G2) build/libg2.o
+$(DUEL)/DUEL2 $(DUEL)/SERIAL $(DUEL)/check2: $(ROBO_SOCCER_G2) build/compat/libg2.o
 $(DUEL_PLAY) $(DUEL_CHECK): tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY) \
         $(ROBO_SOCCER_DIR)/replay.c $(wildcard $(ROBO_SOCCER_DIR)/*.h) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) \
         $(DUEL)/pitch-art.h $(DUEL)/music-score.h build/cons32cc build/cons32-ld build/libc.o build/libsnd.o
 	build/cons32cc --compile-all -c -I kernel/include -I $(ROBO_SOCCER_DIR) -I $(DUEL) \
 	    -o $@.o tests/benchmarks/soccer_replay.c $(ROBO_SOCCER_CORE) $(ROBO_SOCCER_REPLAY) \
 	    $(loop_source) $(renderer)
-	build/cons32-ld --libc build/libc.o -o $@ $@.o $(filter build/libgfx.o build/libg2.o,$^) build/libsnd.o
+	build/cons32-ld --libc build/libc.o -o $@ $@.o $(filter build/compat/libgfx.o build/compat/libg2.o,$^) build/libsnd.o
 
 build/bench-soccer.img: $(DUEL)/DUEL
 build/bench-soccer-v2.img: $(DUEL)/DUEL2
@@ -2401,7 +2432,7 @@ demo-duel-v2: build/bench-soccer-v2.img build/cons32-desktop build/kernel.c32n
 bench-duel-waits-v2 bench-duel-v2: $(DUEL_DISKS) build/cons32-emulatorbench build/kernel.c32n build/bench-panel.img
 	@for disk in $(DUEL_DISKS); do \
 	    echo "$$disk"; \
-	    CONS32_DUEL_WAITS=$(if $(filter bench-duel-waits-v2,$@),1,0) CONS32_EMULATOR_GRAPHICS=v2 \
+	    CONS32_DUEL_WAITS=$(if $(filter bench-duel-waits-v2,$@),1,0) CONS32_EMULATOR_GRAPHICS=emulator_2 \
 	        build/cons32-emulatorbench build/kernel.c32n \
 	        "$$disk" build/bench-panel.img || exit 1; \
 	done
@@ -2443,7 +2474,7 @@ test-emulatorbench-env: build/cons32-emulatorbench build/kernel.c32n build/bench
 bench-bus-idle-v2: CONS32_BUS_IDLE_RUNS = 1
 bench-emulator-v2 bench-bus-idle-v2: build/cons32-emulatorbench build/kernel.c32n \
                                     build/bench-soccer.img build/bench-panel.img
-	CONS32_BUS_IDLE_RUNS="$(CONS32_BUS_IDLE_RUNS)" CONS32_EMULATOR_GRAPHICS=v2 \
+	CONS32_BUS_IDLE_RUNS="$(CONS32_BUS_IDLE_RUNS)" CONS32_EMULATOR_GRAPHICS=emulator_2 \
 	    build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
 # Two independently waiting lists on one shared sequencer and bus. Offline timing study only.
@@ -2476,7 +2507,7 @@ bench-bus-idle: build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.
 	CONS32_BUS_IDLE_RUNS=1 build/cons32-emulatorbench build/kernel.c32n build/bench-soccer.img build/bench-panel.img
 
 # The native compositor with the same guest edge counters as bench-gui.
-GFX_ORACLE = --graphics v2-full --tram-input-kib 512 --tram-map-kib 64
+GFX_ORACLE = --graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64
 .PHONY: bench-gui-v2
 bench-gui-v2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
@@ -2498,7 +2529,7 @@ bench-upload-v2: workload = upload
 bench-gfx-text-v2: workload = text
 bench-lend-v2: workload = lend
 $(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img \
-                   build/libgfx.o build/libg2.o build/libc.o build/cons32cc build/cons32-ld
+                   build/compat/libgfx.o build/compat/libg2.o build/libc.o build/cons32cc build/cons32-ld
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/graphics.sh $(workload)
 
 # bench-pp-v2 captures PP, TRAM and band work plus independent-DRAW scheduling estimates.
@@ -2518,7 +2549,7 @@ $(GRAPHICS_BENCH): build/cons32-mcp build/kernel.c32n build/cons32-disk build/sh
 bench-pp-v2 bench-tram-v2 capture-banks-v2 capture-refills-v2: build/cons32-monitor build/cons32-gfxdiff \
              build/kernel.c32n build/cons32-disk \
              build/system.img build/system-v2.img build/gfxid/scene build/gfxid/scene_small \
-             build/libg2.o build/libc.o build/cons32cc build/cons32-ld build/flux-v2.img \
+             build/compat/libg2.o build/libc.o build/cons32cc build/cons32-ld build/flux-v2.img \
              build/flux-tunnel.img build/bench-soccer-v2.img
 bench-pp-v2:
 	GRAPHICS_ARGS="$(GFX_ORACLE)" sh tests/benchmarks/pp-v2.sh
@@ -2558,12 +2589,12 @@ FLUX_DEMOS = demo-flux-v1 demo-flux-v2 demo-flux-tunnel
 build/FLUX.DAT: $(FLUX)/art.py | build
 	python3 -B $< $@.tmp && mv $@.tmp $@
 
-build/FLUX1 build/flux-check1: flux_lib = build/libgfx.o
-build/FLUX2 build/flux-check2: flux_lib = build/libg2.o
+build/FLUX1 build/flux-check1: flux_lib = build/compat/libgfx.o
+build/FLUX2 build/flux-check2: flux_lib = build/compat/libg2.o
 build/FLUX1 build/FLUX2: $(FLUX)/main.c
 build/flux-check1 build/flux-check2: tests/benchmarks/flux-check.c tests/integration/kernel/libgfx/checkpoint.h
-build/FLUX1 build/flux-check1: $(FLUX)/v1.c build/libgfx.o
-build/FLUX2 build/flux-check2: $(FLUX)/v2.c build/libg2.o
+build/FLUX1 build/flux-check1: $(FLUX)/v1.c build/compat/libgfx.o
+build/FLUX2 build/flux-check2: $(FLUX)/v2.c build/compat/libg2.o
 build/FLUX1 build/FLUX2 build/flux-check1 build/flux-check2: $(FLUX)/motion.c $(FLUX)/flux.h \
         build/cons32cc build/cons32-ld build/libc.o $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 	build/cons32cc --compile-all -c -I kernel/include -I $(FLUX) -o $@.o \
@@ -2585,7 +2616,7 @@ build/flux-v1.img build/flux-v2.img build/flux-tunnel.img: build/flux.img
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	mv $@.tmp $@
 
-demo-flux-v1: graphics = --graphics v1
+demo-flux-v1: graphics = --graphics emulator_1
 demo-flux-v2 demo-flux-tunnel: graphics = $(GFX_ORACLE)
 $(FLUX_DEMOS): demo-flux-%: build/flux-%.img build/cons32-desktop build/kernel.c32n
 	build/cons32-desktop $(graphics) --disk $< --disk-volatile build/kernel.c32n

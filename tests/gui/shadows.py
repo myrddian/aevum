@@ -130,7 +130,7 @@ if __name__ == "__main__":
             check(machine)
     with tempfile.TemporaryDirectory() as tmp:
         disabled(Path("build"), Path(tmp))
-    print("Compact desktop passed pointer badges, task lights, shadows, clipping and six shells")
+    print("V2 desktop passed pointer badges, task lights, shadows, clipping and six shells")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

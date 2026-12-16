@@ -9,13 +9,12 @@ package machine
 import "core:fmt"
 import cpu "cons32:simulator/bindings"
 
-// The command-line spelling of a machine configuration, shared by every host (Graphics V2
-// Stage 6 rulings N1 and N2): --graphics v1|v2|v2-full and, with v2-full, four optional sizes that default to
-// the guaranteed minimums. A tool forwards these five names here and keeps no private parser.
+// All hosts use this parser. V2 has the fixed hardware geometry.
+// Only emulator_2 accepts the four optional memory sizes.
 
 CONFIG_OPTIONS :: [5]string{"--graphics", "--tram-input-kib", "--tram-map-kib", "--tram-output-kib", "--vram-mib"}
 
-CONFIG_USAGE :: "[--graphics v1|v2|v2-full " +
+CONFIG_USAGE :: "[--graphics v2|emulator_1|emulator_2 " +
 	"[--tram-input-kib N] [--tram-map-kib N] [--tram-output-kib N] [--vram-mib N]]"
 
 // The sizes of the differential run against the oracle (LIBGFX v3, Residency and capacity).
@@ -82,14 +81,14 @@ config_option :: proc(parse: ^Config_Parse, name, value: string) -> string {
 @(private = "file")
 graphics_option :: proc(parse: ^Config_Parse, value: string) -> string {
 	switch value {
-	case "v1":
+	case "emulator_1", "v1":
 		parse.config.graphics = cpu.GRAPHICS_V1
 	case "v2":
 		parse.config.graphics = cpu.GRAPHICS_COMPACT
-	case "v2-full":
+	case "emulator_2", "v2-full":
 		parse.config.graphics = cpu.GRAPHICS_V2
 	case:
-		return fmt.tprintf("--graphics takes v1, v2 or v2-full, not \"%s\"", value)
+		return fmt.tprintf("--graphics takes v2, emulator_1 or emulator_2, not \"%s\"", value)
 	}
 	parse.seen[GRAPHICS_OPTION] = true
 	return ""
@@ -139,23 +138,23 @@ size_option :: proc(parse: ^Config_Parse, index: int, value: string) -> string {
 	return ""
 }
 
-// The configuration the options describe, with the minimums for any V2 size not named, or a
+// The configuration with defaults for any emulator_2 size not named, or a
 // usage message. Nothing is allocated, so a refusal precedes any machine.
 config_finish :: proc(parse: Config_Parse) -> (Machine_Config, string) {
-	v2 := parse.seen[GRAPHICS_OPTION] && parse.config.graphics == cpu.GRAPHICS_V2
+	sized := parse.seen[GRAPHICS_OPTION] && parse.config.graphics == cpu.GRAPHICS_V2
 	names := CONFIG_OPTIONS
 	for index in 1 ..< len(names) {
-		if parse.seen[index] && !v2 {
-			return V1_CONFIG, fmt.tprintf("%s needs --graphics v2-full", names[index])
+		if parse.seen[index] && !sized {
+			return EMULATOR_1_CONFIG, fmt.tprintf("%s needs --graphics emulator_2", names[index])
 		}
 	}
 	if !parse.seen[GRAPHICS_OPTION] || parse.config.graphics == cpu.GRAPHICS_COMPACT {
-		return COMPACT_CONFIG, ""
+		return V2_CONFIG, ""
 	}
-	if !v2 {
-		return V1_CONFIG, ""
+	if !sized {
+		return EMULATOR_1_CONFIG, ""
 	}
-	config := V2_MIN_CONFIG
+	config := EMULATOR_2_MIN_CONFIG
 	if parse.seen[1] {
 		config.tram_input = parse.config.tram_input
 	}
@@ -169,7 +168,7 @@ config_finish :: proc(parse: Config_Parse) -> (Machine_Config, string) {
 		config.vram = parse.config.vram
 	}
 	if config_device_bytes(config) == 0 {
-		return V1_CONFIG, "the Graphics V2 sizes are not a valid configuration"
+		return EMULATOR_1_CONFIG, "the emulator_2 sizes are not a valid configuration"
 	}
 	return config, ""
 }
@@ -180,16 +179,16 @@ config_explicit :: proc(parse: Config_Parse) -> bool {
 	return parse.seen[GRAPHICS_OPTION]
 }
 
-// "v1", or "v2-full tram 64/16/32 KiB vram 16 MiB".
+// "emulator_1", "v2 MiSTer 51", or "emulator_2 tram 64/16/32 KiB vram 16 MiB".
 config_text :: proc(config: Machine_Config, allocator := context.temp_allocator) -> string {
-	if config == COMPACT_CONFIG {
+	if config == V2_CONFIG {
 		return "v2 MiSTer 51"
 	}
 	if config.graphics == cpu.GRAPHICS_V1 {
-		return "v1"
+		return profile_name(config)
 	}
 	return fmt.aprintf(
-		"v2-full tram %d/%d/%d KiB vram %d MiB",
+		"emulator_2 tram %d/%d/%d KiB vram %d MiB",
 		config.tram_input / 1024,
 		config.tram_map / 1024,
 		config.tram_output / 1024,

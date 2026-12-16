@@ -49,10 +49,10 @@ build/programs/PIXEL: system/pixel/pixel.HC system/gui/paint.HC $(wildcard syste
 
 build/programs/CREATE build/programs/PIXEL build/programs/MUSIC: $(SOFTWARE_FONT)
 
-build/programs/SPRPLAY: examples/gui/sprplay.c build/libgfx.o build/libc.o build/cons32cc build/cons32-ld
+build/programs/SPRPLAY: examples/gui/sprplay.c build/compat/libgfx.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32cc --isa=6 -I kernel/include -o build/sprplay.o $<
-	build/cons32-ld --libc build/libc.o -o $@ build/sprplay.o build/libgfx.o
+	build/cons32-ld --libc build/libc.o -o $@ build/sprplay.o build/compat/libgfx.o
 
 build/programs/SWATCHES: examples/gui/swatches.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
@@ -72,10 +72,16 @@ CREATE_TESTS = test-create-c test-create-hc test-create-lisp
 test-create: $(CREATE_TESTS) test-create-desktop
 
 .PHONY: test-create-desktop
-test-create-desktop: build/cons32-mcp build/kernel.c32n build/default.img
+build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.o build/cons32-disk
+	cp $< $@.tmp
+	build/cons32-disk $@.tmp write build/compat/libg2-driver.o /SYS/LIB/LIBG2DRV.O
+	build/cons32-disk $@.tmp write build/compat/lispcart /SYS/LIB/LISPCART
+	mv $@.tmp $@
+
+test-create-desktop: build/cons32-mcp build/kernel.c32n build/compat/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py desktop
 
-$(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+$(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
 
 .PHONY: test-music
@@ -98,9 +104,9 @@ build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) bu
 	mkdir -p $(@D)
 	build/cons32cc --isa=6 -I kernel/include -o $@ system/gui/gui.HC
 
-build/programs/GUI: build/system-objs/GUI.o build/libgfx.o build/libc.o build/cons32-ld
+build/programs/GUI: build/system-objs/GUI.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/libgfx.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
 
 build/desk_art.h: system/gui/workstation.py
 	mkdir -p $(@D)
@@ -111,7 +117,7 @@ build/system-objs/GUI2.o: $(GUI_SOURCES) build/desk_art.h $(KERNEL_HEADERS) $(CO
 	mkdir -p $(@D)
 	build/cons32cc --isa=6 -I kernel/include -o $@ system/gui/gui_v2.HC
 
-GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/libg2-driver.o
+GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o
 build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)
@@ -138,7 +144,7 @@ run-gui: build/cons32-desktop build/kernel.c32n build/default.img
 	build/cons32-desktop --disk build/default.img --disk-volatile build/kernel.c32n
 
 run-gui-v1: build/cons32-desktop build/kernel.c32n build/gui-v1.img
-	build/cons32-desktop --graphics v1 --disk build/gui-v1.img --disk-volatile build/kernel.c32n
+	build/cons32-desktop --graphics emulator_1 --disk build/gui-v1.img --disk-volatile build/kernel.c32n
 
 run-gui-v2: build/cons32-desktop build/kernel.c32n build/desktop-v2.img
 	build/cons32-desktop --graphics v2 --disk build/desktop-v2.img --disk-volatile build/kernel.c32n
@@ -193,6 +199,7 @@ test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/shadows.py
+	PYTHONPATH=tests/integration python3 -B tests/gui/compact_handoff.py
 
 bench-compact-gui: $(COMPACT_GUI_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_bench.py
@@ -203,12 +210,12 @@ test-gui-v2-desktop: test-compact-gui build/cons32-mcp build/kernel.c32n $(DESKT
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
-	GRAPHICS_ARGS="--graphics v2-full" sh tests/integration/gui/$*.sh \
+	GRAPHICS_ARGS="--graphics emulator_2" sh tests/integration/gui/$*.sh \
 	    build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 
 .PHONY: test-gui-v1
 test-gui: test-gui-v2 test-gui-v1
-test-gui-v1: export GRAPHICS_ARGS = --graphics v1
+test-gui-v1: export GRAPHICS_ARGS = --graphics emulator_1
 test-gui-v1: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
 	sh tests/integration/gui/session.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
 	sh tests/integration/gui/text_pane.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
@@ -223,7 +230,7 @@ test-gui-v1: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.i
 # make test.
 .PHONY: bench-gui-v1
 bench-gui-v1: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
-	GRAPHICS_ARGS="--graphics v1" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
+	GRAPHICS_ARGS="--graphics emulator_1" sh tests/gui/bench.sh build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img
 
 bench-gui: export GRAPHICS_ARGS = --graphics v2
 bench-gui: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img

@@ -56,7 +56,7 @@ v19_v1_file :: proc(t: ^testing.T) {
 
 	config, ok := snapshot_config(snapshot)
 	testing.expect(t, ok)
-	testing.expect_value(t, config, V1_CONFIG)
+	testing.expect_value(t, config, EMULATOR_1_CONFIG)
 	testing.expect_value(t, config_device_bytes(config), cpu.DEVICE_BYTES)
 }
 
@@ -97,7 +97,7 @@ legacy_files_restore :: proc(t: ^testing.T) {
 		defer delete(original)
 		copy(original, legacy)
 		config, config_ok := snapshot_config(legacy)
-		testing.expect(t, config_ok && config == V1_CONFIG)
+		testing.expect(t, config_ok && config == EMULATOR_1_CONFIG)
 
 		testing.expectf(t, restore_snapshot(&fork, legacy), "v%d refused", file.version)
 		testing.expectf(t, string(legacy) == string(original), "v%d file rewritten", file.version)

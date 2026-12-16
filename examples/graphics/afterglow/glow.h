@@ -57,6 +57,8 @@ extern CoreContext ctx;
 extern CoreView view[FIELDS];
 extern CoreFrame frame;
 
+Cons32DeviceStatus stream_start(const uint32_t *data, uint32_t bytes, uint32_t offset);
+Cons32DeviceStatus stream_position(uint32_t *position);
 int32_t wave(uint32_t angle);
 Cons32DeviceStatus effects(void);
 Cons32DeviceStatus scene(uint32_t section, uint32_t t, uint32_t remaining);

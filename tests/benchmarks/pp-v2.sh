@@ -63,13 +63,13 @@ boot build/system-v2.img /DEMO/COPBLIT2
 capture copblit "$scratch/session.img" 240
 boot build/system.img /BIN/GBTEXT
 build/cons32cc --isa=6 -I kernel/include -o "$scratch/text.o" tests/benchmarks/g2-text.c
-build/cons32-ld --libc build/libc.o -o "$scratch/GBTEXT" "$scratch/text.o" build/libg2.o
+build/cons32-ld --libc build/libc.o -o "$scratch/GBTEXT" "$scratch/text.o" build/compat/libg2.o
 build/cons32-disk "$scratch/session.img" put "$scratch/GBTEXT" /BIN/GBTEXT
 capture text "$scratch/session.img" 200
 capture affine build/flux-v2.img 180
 capture tunnel build/flux-tunnel.img 180
 capture soccer build/bench-soccer-v2.img 480
-profile_run tunnel-min build/cons32-monitor --native build/kernel.c32n --graphics v2 \
+profile_run tunnel-min build/cons32-monitor --native build/kernel.c32n --graphics emulator_2 \
     --disk build/flux-tunnel.img --disk-volatile --vblanks 180 >"$out/tunnel-min.log"
 if [ "$out" = build/pp-v2 ]; then
     python3 -B tests/benchmarks/pp-v2.py "$out"

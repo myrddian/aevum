@@ -57,7 +57,7 @@ start refused
 cmd 'run /BIN/TST/V2CLAIM lend'
 finish
 expect_lines 1 '/> run /BIN/TST/V2CLAIM lend' 'V2CLAIM lend -4' 'V2CLAIM claim 0 control 2'
-GRAPHICS_ARGS='--graphics v2-full'
+GRAPHICS_ARGS='--graphics emulator_2'
 
 # Lending: a borrower that returns the screen, then one the hold key ends with the no-space flag,
 # since it never called GraphicsRestores(1) (kernel v9 §The hold, owner decision D3); GraphicsResume

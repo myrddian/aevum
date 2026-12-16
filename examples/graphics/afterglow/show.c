@@ -7,6 +7,7 @@
 #include "glow.h"
 
 #include <cons32.h>
+#include <cons32_compact.h>
 #include <cons32_snd.h>
 #include <kernel.h>
 #include <stdbool.h>
@@ -21,7 +22,9 @@ CoreContext ctx;
 CoreView view[FIELDS];
 CoreFrame frame;
 static CoreView screen;
-static uint8_t score[181u * RATE];
+#define SCORE_BYTES (181u * RATE)
+static uint32_t score[(SCORE_BYTES + 3u) / 4u];
+static bool compact;
 static uint32_t moves[1440];
 
 int32_t wave(uint32_t angle)
@@ -67,7 +70,10 @@ static Cons32DeviceStatus render(uint32_t section, uint32_t t, uint32_t remainin
 
 static Cons32DeviceStatus start(uint32_t sample, uint32_t offset, uint32_t *channel)
 {
-    SndSamplePlay play = {sample, offset, sizeof(score) - offset, 0, 0, 0, 255, 128, 0};
+    if (compact) {
+        return stream_start(score, SCORE_BYTES, offset);
+    }
+    SndSamplePlay play = {sample, offset, SCORE_BYTES - offset, 0, 0, 0, 255, 128, 0};
     TRY(snd_sample_rate_hz(RATE, &play.rate));
     return snd_sample_play(&play, 1, channel);
 }
@@ -77,7 +83,7 @@ static Cons32DeviceStatus start(uint32_t sample, uint32_t offset, uint32_t *chan
 static Cons32DeviceStatus play(uint32_t sample, bool report)
 {
     static const uint32_t cuts[] = {0, 8, 18, 28, 38, 48, 60, 72, 82, 90};
-    uint32_t channel, section = 0, offset = 0, count = 0;
+    uint32_t channel = 0, section = 0, offset = 0, count = 0;
     CoreFence fence = 0;
     TRY(start(sample, 0, &channel));
     for (;;) {
@@ -89,13 +95,19 @@ static Cons32DeviceStatus play(uint32_t sample, bool report)
             if (key == 'r' || key == 'R' || (key >= '1' && key <= '9')) {
                 section = key >= '1' && key <= '9' ? key - '1' : 0;
                 offset = cuts[section] * BAR;
-                TRY(snd_sample_stop(channel));
+                if (!compact) {
+                    TRY(snd_sample_stop(channel));
+                }
                 TRY(start(sample, offset, &channel));
             }
         }
         uint32_t position;
-        TRY(snd_sample_position(channel, &position));
-        position += offset;
+        if (compact) {
+            TRY(stream_position(&position));
+        } else {
+            TRY(snd_sample_position(channel, &position));
+            position += offset;
+        }
         if (position >= FINISH) {
             break;
         }
@@ -119,9 +131,12 @@ static Cons32DeviceStatus play(uint32_t sample, bool report)
 
 static Cons32DeviceStatus run(bool report)
 {
-    uint32_t sample;
+    uint32_t sample = 0;
     TRY(snd_set_master(255, 255));
-    TRY(snd_sample_upload(score, sizeof(score), SND_SAMPLE_S8, &sample));
+    compact = (*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    if (!compact) {
+        TRY(snd_sample_upload((const uint8_t *)score, SCORE_BYTES, SND_SAMPLE_S8, &sample));
+    }
     TRY(prepare());
     return play(sample, report);
 }
@@ -129,7 +144,7 @@ static Cons32DeviceStatus run(bool report)
 int main(int argc, char **argv)
 {
     if (FileRead("/DEMO/GLOW.DAT", (uint8_t *)&atlas, sizeof(atlas)) != sizeof(atlas) ||
-        FileRead("/DEMO/GLOW.PCM", score, sizeof(score)) != sizeof(score)) {
+        FileRead("/DEMO/GLOW.PCM", (uint8_t *)score, SCORE_BYTES) != SCORE_BYTES) {
         Print("AFTERGLOW needs GLOW.DAT and GLOW.PCM\n");
         return 1;
     }

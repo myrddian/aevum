@@ -23,7 +23,7 @@ INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
 STEP_CLOCKS=10000000
 RUN_CLOCKS=150000000 # the open, the borrow, the return's bind frame and a present
-GRAPHICS_ARGS='--graphics v2-full'
+GRAPHICS_ARGS='--graphics emulator_2'
 ROW='{"x":0,"y":0,"w":16,"h":1,"layer":"raster"}'
 LAST_ROW='{"x":624,"y":479,"w":16,"h":1,"layer":"raster"}'
 
