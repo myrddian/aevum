@@ -38,7 +38,6 @@ int main(void)
 {
     Cons32DeviceStatus status = core_open(CORE_640, 0, &ctx);
     if (!status) {
-        ConPointer(1, 1);
         status = snd_init();
         if (!status) {
             status = play();
@@ -47,7 +46,6 @@ int main(void)
                 status = stop;
             }
         }
-        ConPointer(1, 0);
         Cons32DeviceStatus close = core_close(ctx);
         if (!status) {
             status = close;
