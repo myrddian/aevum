@@ -54,7 +54,7 @@ v2_file_layout :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, snapshot_size(&system), V2_FILE_BYTES)
 	testing.expect_value(t, len(snapshot), V2_FILE_BYTES)
-	testing.expect_value(t, string(snapshot[:8]), "C32S\x13\x00\x00\x00")
+	testing.expect_value(t, string(snapshot[:8]), "C32S\x14\x00\x00\x00")
 	expected := [5]u32{2, 65_536, 16_384, 32_768, 16_777_216}
 	for value, index in expected {
 		testing.expect_value(t, get_word(snapshot, 12 + 4 * index), value)

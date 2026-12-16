@@ -7,7 +7,7 @@ OVER_SRC = $(OVER)/main.c $(OVER)/music.c $(OVER)/panel.c
 
 build/overtone: $(OVER_SRC) $(OVER)/overtone.h $(OVER_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
                 build/cons32cc build/cons32-ld build/libc.o make/overtone.mk
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I $(OVER) -o $@.o $(OVER_SRC)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I $(OVER) -o $@.o $(OVER_SRC)
 	build/cons32-ld --libc build/libc.o -o $@ $@.o $(OVER_LIBS)
 
 build/OVER.DSP: $(OVER)/patch.py $(OVER)/voice.asm build/cons32-dsp

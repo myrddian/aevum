@@ -68,7 +68,8 @@ static const char *check_function(const LoopStackIndex *index, const LoopStackRe
         const Insn *in = &index->image->code[i];
 
         if (in->fixed || in->op == OP_WRCTX || in->op == OP_RDCTX ||
-            in->op == OP_SPILL || in->op == OP_STACKROOM) {
+            in->op == OP_SAVE || in->op == OP_RESTORE || in->op == OP_EI_RET ||
+            in->op == OP_STACKROOM) {
             return "native-context";
         }
         if (in->op == OP_JMPI || in->op == OP_IRET) {

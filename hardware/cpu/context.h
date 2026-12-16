@@ -18,7 +18,8 @@ enum context_selector {
     CTX_CLOCK_HI,
     CTX_CLOCK_HIGH_LATCH,
     CTX_FAULT_REPLY,
-    CTX_FAULT_CAUSE
+    CTX_FAULT_CAUSE,
+    CTX_LIVE_OPERANDS
 };
 
 uint32_t context_read(const ExecutionState *exec, uint32_t selector);

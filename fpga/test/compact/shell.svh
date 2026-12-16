@@ -12,20 +12,20 @@
 	bit video_clk;
 	always #19.53125 video_clk=!video_clk;
 	int visible, reads, cycles, rejects;
-	int ram_reads, ram_hits, ram_fast;
-	always @(posedge cpu_clk) if (machine.advance && machine.ready && !machine.error &&
-	                            machine.command == 1 && machine.address[31:24] == 0) begin
+	int ram_reads, ram_hits;
+	always @(posedge cpu_clk) if (machine.cpu_done && !machine.cpu_fault &&
+	                            machine.csc.cmd == 1 && machine.csc.addr[31:24] == 0)
 		ram_reads++;
-		if (machine.ram.from_cache) begin
-			ram_hits++;
-			assert(machine.age == 1);
-		end
-		if (machine.age == 1) ram_fast++;
+	// Count both cache paths. A MEM stream hit is a separate controller event.
+	always @(posedge cpu_clk) begin
+		if (machine.csc.fast_ram && machine.csc.fast_hit) ram_hits++;
+		else if (machine.csc.state==machine.csc.ROUTE && !machine.csc.from_list &&
+			machine.csc.cmd==1 && !machine.csc.bad && machine.csc.reject==0 &&
+			machine.csc.target==4 && machine.csc.hit_ram) ram_hits++;
 	end
 
 	task automatic report_reads;
-		$display("RAM at guest cycle %d: reads=%d cache hits=%d one-wait reads=%d",
-		         cycles,ram_reads,ram_hits,ram_fast);
+		$display("RAM at guest cycle %d: CPU reads=%d cache hits=%d", cycles,ram_reads,ram_hits);
 	endtask
 	string banner="CONS-32 shell. Type help for the commands.";
 	string answer="CONS-32 shell ";
@@ -55,10 +55,10 @@
 			type_char(10);
 		end
 	end
-	always @(posedge cpu_clk) if (machine.text_write) begin
-		for(int i=0;i<4;i+=2) if(machine.lanes[i]) begin
+	always @(posedge cpu_clk) if ((machine.devices.put && machine.devices.text)) begin
+		for(int i=0;i<4;i+=2) if(machine.csc.be[i]) begin
 			logic [7:0] ch;
-			ch=machine.wdata[i*8+:8];
+			ch=machine.csc.payload[i*8+:8];
 			if(!prompted) begin
 				matched=ch==banner[matched] ? matched+1 : int'(ch==banner[0]);
 				if(matched==banner.len()) prompted=1;
@@ -77,8 +77,8 @@
 			line="";
 			for(int j=0;j<40;j++) begin
 				logic [7:0] a,b;
-				a=machine.boot_video.even_char[r*40+j];
-				b=machine.boot_video.odd_char[r*40+j];
+				a=machine.devices.boot_video.even_char[r*40+j];
+				b=machine.devices.boot_video.odd_char[r*40+j];
 				line={line,a>=32 && a<127 ? a : 8'h20,b>=32 && b<127 ? b : 8'h20};
 			end
 			if(line!={80{8'h20}}) $display("%s",line);
@@ -86,14 +86,14 @@
 	endtask
 	always @(posedge video_clk) if (de && !scaler_fwd.FB_EN && !scaler_fwd.FB_FORCE_BLANK && rgb!=0 &&
 		characters>=expected.len()) visible++;
-	always @(posedge cpu_clk) if (!machine.reset && machine.guest_started) begin
+	always @(posedge cpu_clk) if (!machine.reset && !machine.parked) begin
 		cycles++;
 		if (cycles%1000033==0) begin
 			$display("guest %d pc=%x phase=%d sectors=%d writes=%d pixels=%d",cycles,machine.soc.cpu.npc,phase,reads,
 				calls,visible);
 			screen();
-			$display("uPC=%x cmd=%d address=%x age=%d stall=%b",machine.soc.cpu.pc,machine.command,machine.address,
-				machine.bus_waited,machine.gfx_sel && !machine.ready);
+			$display("uPC=%x cmd=%d address=%x age=%d stall=%b",machine.soc.cpu.pc,machine.csc.cmd,machine.csc.addr,
+				machine.soc.waited,machine.gfx.request && !machine.cpu_done);
 			$fflush();
 		end
 	end
@@ -132,17 +132,19 @@
 	always @(posedge cpu_clk) if(!machine.reset) begin
 		if(phase==4 || phase==3) screen();
 		if(phase==4 || phase==3) $fatal(1,"stopped phase=%d pc=%h",phase,machine.soc.cpu.pc);
-		if(machine.ready && machine.command!=0 && machine.address[31]) begin
-			if(machine.reason!=0) rejects++;
-			if(calls<4 || machine.error || (machine.reason!=0 && rejects<20))
+		if(machine.cpu_done && machine.csc.cmd!=0 && machine.csc.addr[31]) begin
+			if(machine.cpu_reason!=0) rejects++;
+			if(calls<4 || machine.cpu_fault || (machine.cpu_reason!=0 && rejects<20))
 				$display("MMIO cmd=%d addr=%h write=%h read=%h lanes=%x error=%d refusal=%d",
-					machine.command,machine.address,machine.wdata,machine.rdata,machine.lanes,machine.error,machine.reason);
+					machine.csc.cmd,machine.csc.addr,machine.csc.payload,machine.cpu_rdata,machine.csc.be,
+					machine.cpu_fault,machine.cpu_reason);
 			calls++;
-			if(machine.error) $fatal(1,"peripheral rejected access");
-			if(characters<expected.len() && machine.command==2 && machine.address>=32'hf0057000 && machine.address<32'hf00570a0)
+			if(machine.cpu_fault) $fatal(1,"peripheral rejected access");
+			if(characters<expected.len() && machine.csc.cmd==2 &&
+			   machine.csc.addr>=32'hf0057000 && machine.csc.addr<32'hf00570a0)
 				for(int b=0;b<4;b+=2)
-					if(machine.lanes[b] && machine.address+b==32'hf0057000+2*characters &&
-					   machine.wdata[b*8+:8]==expected[characters]) begin
+					if(machine.csc.be[b] && machine.csc.addr+b==32'hf0057000+2*characters &&
+					   machine.csc.payload[b*8+:8]==expected[characters]) begin
 						characters++;
 						if(characters==expected.len()) begin
 							$display("PASS real CPU wrote first line to boot console: %s",expected);
@@ -154,6 +156,7 @@
 	// payload stable through backpressure. Observe the CPU reset interlock.
 	task automatic load_native(input int length);
 		native_dl=1;
+		@(negedge cpu_clk);
 		for (int i=0;i<length;i+=2) begin
 			file_address=i[26:0];
 			file_data={kernel[i+1],kernel[i]};

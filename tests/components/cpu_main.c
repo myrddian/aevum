@@ -41,6 +41,7 @@ int main(void)
     test_cpu_list_console();
     test_bus();
     test_stack();
+    test_private_operands();
     test_coherence();
     test_packed_native();
     test_packed_boundaries();

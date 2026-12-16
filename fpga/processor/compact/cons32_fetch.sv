@@ -41,8 +41,8 @@ module cons32_fetch (
 		if (wide) decoded_operand = npc[1] ? second : {second[15:0],first[31:16]};
 	end
 
-	wire deep_op = opcode == 8'h2d || opcode == 8'h49 || opcode == 8'h4a;
-	assign dispatch_index = {deep_op && decoded_operand > 62,1'b0,opcode};
+	// All indexed instructions use the register-file check, including wide operands.
+	assign dispatch_index = {2'b0,opcode};
 	wire [31:0] aligned_npc = {npc[31:2],2'b0};
 	wire [2:0] watched = {1'b0,queued} + {2'b0,fetching};
 	// A four-byte write can overlap the watched aligned word only

@@ -7,7 +7,7 @@
 ; codegen study: p and end in the frame. N short instructions of zero text at 00100000, and the
 ; int16 form table at 00200000 with forms[0] = 0x100. The bench patches N and times the code
 ; between the two NOPs.
-.version 6
+.version 7
     LIT.long 10
     LIT 0x100
     LIT.long 0x200000

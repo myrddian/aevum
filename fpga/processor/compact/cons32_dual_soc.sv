@@ -33,9 +33,10 @@ module cons32_dual_soc #(parameter integer RAM_BITS = 24) (
 	cons32_cpu #(.ARBITRATED_BUS(1)) cpu (.clk, .reset, .host_hold(download || boot_hold), .irq,
 		.control_we, .dispatch_we, .program_addr, .program_data, .program_accepted(accepted),
 		.bus_ready(cpu_ready), .bus_error(cpu_error), .bus_refused(|reason), .refusal_reason({5'd0,reason}),
-		.bus_rdata(cpu_q), .deny_own(hold_cpu), .deny_prefetch(prefetch_hold), .next_edge(), .next_busy, .stopping,
-		.external_write(dma_store), .external_store(1'b1), .external_addr(address),
-		.external_length(32'd4), .external_data(wdata), .phase, .event_code(),
+		.bus_rdata(cpu_q), .deny_own(hold_cpu), .deny_prefetch(prefetch_hold),
+		.next_edge(), .next_busy, .stopping, .continue_fetch(),
+		.external_write(dma_store), .external_addr(address),
+		.external_length(32'd4), .phase, .event_code(),
 		.bus_command(cpu_cmd), .bus_addr(cpu_addr), .bus_wdata(cpu_data), .bus_waited(cpu_waited), .bus_lanes(cpu_lanes));
 
 		cons32_dual_cpu_port port (.clk, .reset, .advance, .event_irq, .prefetch_hold,

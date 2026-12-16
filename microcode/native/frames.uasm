@@ -4,36 +4,16 @@
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
 ; Native ISA v2 stack shuffles, indirect calls and frames: opcodes 2B-34
-; (spec/isa/native-v2.md#stack-shuffles and #calls-and-frames). FP is A12. The data-stack
-; depth is (DS_BASE - DSP) / 4 with DS_BASE copied in A15, and RS_LIMIT and RS_BASE are
-; copied in A16 and A17, since the hardware exposes none of them as an M source.
+; A12 holds FP, A16 and A17 mirror the RAM return bounds.
 
 op_over:
     PASS_L NOS ZERO -> TOS PUSH NATIVE  ; vector 1 below two entries, then vector 2 when full
 
-; ROT a b c -> b c a checks the depth first, so a short stack keeps its entries. Coupling: in the
-; v3 image trap_1 (trap.uasm) undoes this TRAP 1 word's POP, relying on the depth in A5 and c in M5.
+; ROT a b c -> b c a. Prove depth before exchanging any live word.
 op_rot:
-    SUB A15 DSP -> A5
-    SHR A5 M2 -> A5                     ; depth
-    SUB A5 M15 FLAGS                    ; M15 = 3: C set when the depth is at least 3
-    PASS_L TOS ZERO -> M5 POP IF NC TRAP 1 ; M5 = c, leaving a b
-    PASS_L NOS ZERO -> M6               ; M6 = a
-    PASS_L TOS ZERO -> NOS              ; b b
-    PASS_M A0 M5 -> TOS                 ; b c
-    PASS_M A0 M6 -> TOS PUSH NATIVE     ; b c a
-
-; PICK n for n <= 62 reads the buffer (stack-exchange.uasm). A deeper PICK dispatches here, the
-; far entry 0x22D: it compares n with the depth before forming DSP + 4n, then loads that home.
-; The load writes back any on-chip entries at or below it first (stack coherence).
-op_pick_far:
-    PASS_M A0 NEXT_WORD -> A6           ; n
-    SUB A15 DSP -> A5
-    SHR A5 M2 -> M6                     ; depth
-    SUB A6 M6 FLAGS                     ; C set when n >= depth
-    SHL A6 M2 -> M5 IF C TRAP 1
-    PASS_M A0 DSP -> A5
-    ADD A5 M5 -> TOS PUSH LOAD NATIVE   ; a full stack enters vector 2 before the load
+    PASS_L DEEP.2 ZERO
+    PASS_L DEEP.1 ZERO -> XCHG.1
+    PASS_L DEEP.2 ZERO -> XCHG.2 NATIVE
 
 ; CALLI pushes NPC, the address after its opcode. Reading TOS first makes an empty data stack
 ; enter vector 1 before a full return stack enters vector 4.
@@ -73,17 +53,16 @@ op_leave:
 op_ldl:
     PASS_M A0 NEXT_WORD -> M5
     ADD A12 M5 -> TOS PUSH LOAD NATIVE
+; Use the packed displacement directly when the address calculation has no
+; bus operation. LDL must keep NEXT_WORD separate from LOAD.
 op_stl:
-    PASS_M A0 NEXT_WORD -> M5
-    ADD A12 M5 -> A6
+    ADD A12 NEXT_WORD -> A6
     PASS_L A6 TOS POP STORE NATIVE      ; address A6, data TOS
 op_leal:
-    PASS_M A0 NEXT_WORD -> M5
-    ADD A12 M5 -> TOS PUSH NATIVE
+    ADD A12 NEXT_WORD -> TOS PUSH NATIVE
 
 .dispatch 0x2b op_over
 .dispatch 0x2c op_rot
-.dispatch 0x22d op_pick_far
 .dispatch 0x2e op_calli
 .dispatch 0x2f op_jmpi
 .dispatch 0x30 op_enter

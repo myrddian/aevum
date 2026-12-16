@@ -108,6 +108,8 @@ routing, timing and resource sharing.
 
 ### 1. MMU
 
+The [software migration plan](../../docs/research/compact-mmu-software.md) covers the two privilege levels, kernel entry, mapping, DMA ownership and release checks.
+
 The [kernel allocator](../../docs/adr/0016-memory-layout.md) already
 uses 4 KiB pages. The CPU issues 32-bit byte addresses. A practical
 first translation experiment keeps the existing low 16 MiB window and

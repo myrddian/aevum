@@ -82,16 +82,15 @@ v5_1_strict_fill_keeps_chunk_operands :: proc(t: ^testing.T) {
 	emit_block(&b, TIMER0_PERIOD, 56, 3, 0x40)
 	op(&b, .HALT)
 	halting_handler(&b)
-	state := run_native(t, &system, finish(&b))
+	state := block_trap(t, &system, &b, {3, 56, TIMER0_PERIOD})
 	expected := initial_frame(14, trap_pc)
-	expected.dsp -= 12
+
 	expected.fault_address = TIMER0_VALUE
 	expect_delivered(t, &system, state, expected)
 	expect_ram(t, &system, FRAME + TRAP_CAUSE_OFFSET, {0x101})
 	frame, found := read_trap_frame(&system)
 	cause, present := frame.refusal_cause.?
 	testing.expect(t, found && present && cause == 0x101)
-	expect_ram(t, &system, expected.dsp, {3, 56, TIMER0_PERIOD})
 	testing.expect_value(t, state.native.fault_count, u32(1))
 	testing.expect_value(t, state.native.fault_first, TIMER0_VALUE)
 	testing.expect_value(t, state.native.fault_kind, u32(0x101))
@@ -226,7 +225,7 @@ v6_flagged_refusal_counts_at_chunk_end_and_in_byte_loops :: proc(t: ^testing.T) 
 		state := run_native(t, &system, finish(&b))
 		testing.expectf(t, state.phase == .Halted && state.native.tos == entry.result,
 		                "case %d: phase %v result %d", index, state.phase, state.native.tos)
-		testing.expectf(t, state.native.dsp == 0x00f00000 - 4, "case %d: dsp %08X", index,
+		testing.expectf(t, state.native.dsp == 0x00f00000, "case %d: dsp %08X", index,
 		                state.native.dsp)
 		testing.expectf(t, state.native.fault_count == 1, "case %d: %d refusals", index,
 		                state.native.fault_count)

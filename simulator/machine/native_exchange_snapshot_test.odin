@@ -10,10 +10,10 @@ import "core:testing"
 import "cons32:native"
 import cpu "cons32:simulator/bindings"
 
-// A snapshot at every edge of a near XCH 7 that fills depths 4 to 7 restores to a machine
-// that completes identically, with the same stack.
+// Saturate the register file, drop to ten live words, then fork at every edge of XCH 7.
+// Each fork must complete with the same ten values in the same order.
 @(test)
-exchange_snapshot_mid_fill :: proc(t: ^testing.T) {
+exchange_snapshot_mid_instruction :: proc(t: ^testing.T) {
 	system, fork: Machine
 	if !testing.expect(t, init(&system)) || !testing.expect(t, init(&fork)) {
 		return
@@ -22,10 +22,10 @@ exchange_snapshot_mid_fill :: proc(t: ^testing.T) {
 	defer destroy(&fork)
 
 	b: Builder
-	for index in 0 ..< u32(70) {
+	for index in 0 ..< u32(64) {
 		lit(&b, 1000 + index)
 	}
-	for _ in 0 ..< 60 {
+	for _ in 0 ..< 54 {
 		op(&b, .DROP)
 	}
 	raw_slots(&b, u16(native.Opcode.XCH) | 7 << 8)
@@ -59,7 +59,7 @@ exchange_snapshot_mid_fill :: proc(t: ^testing.T) {
 		testing.expect(t, restore_snapshot(&system, snapshot))
 		snapshots += 1
 	}
-	testing.expectf(t, snapshots >= 8, "%d snapshots", snapshots) // four fills of 2 or 3 edges each
+	testing.expectf(t, snapshots >= 2, "%d snapshots", snapshots)
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

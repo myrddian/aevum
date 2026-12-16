@@ -3,7 +3,7 @@
 ; Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
-; Packed native ISA v6 (spec/isa/native-v6.md).
+; Private-register variant of packed native ISA v6 (spec/isa/native-v6.md).
 ; A20 preserves the RAM size when WRCTX changes A17.
 .traps trap_
 .include "vectors.uasm"
@@ -20,6 +20,7 @@ init:
 .include "frames.uasm"
 .include "stack-exchange.uasm"
 .include "context.uasm"
+.include "operands.uasm"
 .include "trap.uasm"
 .include "pair-context.uasm"
 .include "fault-context.uasm"

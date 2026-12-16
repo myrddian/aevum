@@ -38,7 +38,7 @@ def run(*command, stdout=None):
 def build_fixtures(scratch):
     runner = scratch / 'trace'
     obj = scratch / 'guest.o'
-    run(BUILD / 'cons32cc', '--isa=6', '-I', 'kernel/include', '-o', obj, HERE / 'sample-clip-guest.c')
+    run(BUILD / 'cons32cc', '--isa=7', '-I', 'kernel/include', '-o', obj, HERE / 'sample-clip-guest.c')
     run(os.environ.get('ODIN', 'odin'), 'build', 'tools/trackerbench', '-collection:cons32=.',
         '-o:speed', '-warnings-as-errors', '-strict-style', '-vet-tabs', '-disallow-do', '-vet',
         f'-out:{runner}')

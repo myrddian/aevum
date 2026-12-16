@@ -212,7 +212,7 @@ static bool assemble_stores(Cpu *cpu, const uint64_t *words)
 {
     for (uint32_t i = 0; i < CONS32_CONTROL_WORDS; i++) {
         uint64_t word = words[SW_CONTROL + i];
-        if (!cons32_decode(word, &cpu->decoded_control[i])) {
+        if (!decode_control(word, &cpu->decoded_control[i], cpu->stack.private_operands)) {
             return false;
         }
         cpu->control[i] = word;
@@ -234,9 +234,10 @@ static void assemble(Cpu *cpu, const uint64_t *words)
             *(uint32_t *)((char *)cpu + scalar_offsets[i]) = (uint32_t)words[i];
         }
     }
+    cpu->stack.private_operands = words[SW_OPERAND_ABI] == 4;
     cpu->exec.mir = words[SW_MIR];
     cpu->exec.mir_valid = words[SW_MIR_VALID] &&
-                         cons32_decode(cpu->exec.mir, &cpu->exec.decoded);
+                         decode_control(cpu->exec.mir, &cpu->exec.decoded, cpu->stack.private_operands);
     cpu->exec.clocks = words[SW_CLOCKS];
     cpu->fetch.native_count = words[SW_NATIVE_COUNT];
     load_stack(&cpu->stack, words + SW_STACK);

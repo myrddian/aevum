@@ -38,10 +38,8 @@ main :: proc() {
 	check(opt.clocks < base.clocks && opt.ldl < base.ldl && opt.stl == base.stl,
 		"cache reduces clocks and loads while retaining the stores")
 	exercise_irq(cached, cache_points)
-	exercise_limit(baseline, 2, true)
-	exercise_limit(baseline, 3, false)
-	exercise_limit(cached, 3, true)
-	exercise_limit(cached, 4, false)
+	exercise_limits(baseline)
+	exercise_limits(cached)
 	fmt.printfln("Loop cache default %d edges and %d LDL, cached %d edges and %d LDL, both %d STL",
 		base.clocks, base.ldl, opt.clocks, opt.ldl, base.stl)
 	fmt.println("Loop cache frame, ordered exits, exact snapshot, timer context switch and stack ceilings passed")
@@ -72,7 +70,7 @@ finish :: proc(system: ^machine.Machine, value: u32) -> machine.Run_Result {
 	result, stop := machine.run_until(system, RUN_CLOCKS)
 	state := result.state.native
 	check(stop == .Halted && state.tos == value, "fixture reached expected halt value")
-	check(state.rsp == state.rs_base && state.dsp + 4 == state.ds_base, "balanced native stacks")
+	check(state.rsp == state.rs_base && state.dsp == result.state.a[15] && state.buffered == 1, "balanced native stacks")
 	return result
 }
 
@@ -154,8 +152,15 @@ exercise_irq :: proc(image: []byte, points: Loop_Points) {
 		after.a[12] == before.a[12], "timer/context-switch round trip restores both stacks and FP")
 	observe_frame(&system, after, LOOP_STEP, true)
 	// The guest exit also demands a worker witness from the independent stack. It reads the
-	// spilled cache word via the interrupted context's saved DSP, before switching back.
+	// IRQ frame and its cache word via the interrupted context's saved DSP, before switching back.
 	finish(&system, 0x600d)
+}
+
+exercise_limits :: proc(image: []byte) {
+	// An empty caller skips SAVE. One live operand needs two RAM words including the count.
+	exercise_limit(image, 0, false)
+	exercise_limit(image, 1, true)
+	exercise_limit(image, 2, false)
 }
 
 exercise_limit :: proc(image: []byte, words: u32, faults: bool) {
@@ -163,7 +168,8 @@ exercise_limit :: proc(image: []byte, words: u32, faults: bool) {
 	load_system(&system, image, LIMIT_RUN + words)
 	defer machine.destroy(&system)
 	if !faults {
-		finish(&system, 56)
+		expected: u32 = 56 if words == 0 else (LIMIT_RUN + words) - 56
+		finish(&system, expected)
 		return
 	}
 	result, stop := machine.run_until(&system, RUN_CLOCKS)
@@ -171,12 +177,13 @@ exercise_limit :: proc(image: []byte, words: u32, faults: bool) {
 	code, _ := native.unpack(image)
 	instruction, valid := native.decode_v6(code, int(state.native.ir_address))
 	check(stop == .Faulted && state.fault == .Micro_Trap && (state.instruction >> 45) & 255 == 2,
-		"first push beyond the available words raises reason 2")
-	check(state.native.ir == u32(native.Opcode.LIT) && valid == .Valid &&
-		instruction.op == .LIT && instruction.operand == 85 && state.native.dsp == state.native.ds_limit,
-		"overflow is the expected packed LIT at the exact limit")
+		"SAVE with only one RAM word raises reason 2")
+	check(state.native.ir == u32(native.Opcode.SAVE) && valid == .Valid && instruction.op == .SAVE &&
+		state.native.dsp == state.a[15] && state.a[14] + 4 == state.a[15] &&
+		state.native.buffered == 1 && state.native.tos == LIMIT_RUN + words,
+		"failed SAVE leaves DSP and the private file unchanged")
 	value, readable := machine.peek_ram_word(&system, state.a[12] + LOOP_SLOT)
-	check(readable && value == 0, "earlier frame initializer remains materialized after overflow")
+	check(readable && value == LIMIT_RUN + words, "the caller's mode remains in its frame after overflow")
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

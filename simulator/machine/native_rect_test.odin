@@ -101,6 +101,10 @@ expect_rect_result :: proc(t: ^testing.T, opcode: u32, rect: Rect, loc := #calle
 	}
 	rect_patterns(system.ram)
 	put_rect(system.ram, RECT_DESC, rect)
+	start, end := NEAR_STACK - 64, NEAR_STACK + 64
+	for i in start..<end {
+		system.ram[i] = u8(i)
+	}
 	expected := slice.clone(system.ram)
 	defer delete(expected)
 	reference_rect(expected, opcode, rect)
@@ -109,6 +113,7 @@ expect_rect_result :: proc(t: ^testing.T, opcode: u32, rect: Rect, loc := #calle
 	testing.expect_value(t, reason, Stop_Reason.Halted, loc)
 	testing.expect_value(t, result.state.native.tos, u32(0), loc)
 	put_word(expected, RESULTS, 0)
+	testing.expect(t, bytes.equal(system.ram[start:end], expected[start:end]), loc = loc)
 	// Only the progress words may change in the descriptor.
 	descriptor := system.ram[RECT_DESC:RECT_DESC + 32]
 	copy(expected[RECT_DESC:RECT_DESC + 32], descriptor)
@@ -196,10 +201,6 @@ VALIDATION_CASES :: [?]Validation_Case{
 	{FILLR, RECT_DESC, {RECT_TARGET, 1, 3, 0, 4, 2, 0, 0}},
 	{MOVEK, RECT_DESC, {RECT_TARGET, RECT_SOURCE, 8, 7, 8, 1, 0, 0}},
 	{MOVER, RECT_DESC, {RECT_TARGET, RECT_SOURCE, 64, 64, 64, 2, 64, 0}},
-	{FILLR, RECT_DESC, {NEAR_STACK, 1, 16, 0, 16, 1, 0, 0}},
-	{MOVER, RECT_DESC, {NEAR_STACK - 64, RECT_SOURCE, 32, 32, 16, 4, 0, 0}},
-	{MOVER, RECT_DESC, {RECT_TARGET, NEAR_STACK + 8, 32, 32, 8, 1, 0, 0}},
-	{MOVEK, RECT_DESC, {RECT_TARGET, NEAR_STACK, 32, 32, 16, 1, 0, 0}},
 	{MOVER, RECT_DESC, {RECT_SOURCE + 0x100, RECT_SOURCE, 128, 128, 64, 8, 0, 0}},
 	{MOVEK, RECT_DESC, {RECT_SOURCE, RECT_SOURCE + 0x3bf, 128, 128, 64, 8, 0, 0}},
 	{MOVER, RECT_DESC, {0x00fffff0, RECT_SOURCE, 32, 32, 32, 1, 0, 0}},
@@ -211,6 +212,14 @@ VALIDATION_CASES :: [?]Validation_Case{
 	{MOVER, RECT_DESC + 2, {RECT_TARGET, RECT_SOURCE, 64, 64, 64, 2, 0, 0}},
 	{FILLR, 0x00ffffe4, {RECT_TARGET, 1, 64, 0, 64, 2, 0, 0}},
 	{MOVEK, 0xf0100000, {RECT_TARGET, RECT_SOURCE, 64, 64, 64, 2, 0, 0}},
+}
+
+@(test)
+rectangles_through_former_operand_addresses :: proc(t: ^testing.T) {
+	expect_rect_result(t, FILLR, {NEAR_STACK, 1, 16, 0, 16, 1, 0, 0})
+	expect_rect_result(t, MOVER, {NEAR_STACK - 64, RECT_SOURCE, 32, 32, 16, 4, 0, 0})
+	expect_rect_result(t, MOVER, {RECT_TARGET, NEAR_STACK + 8, 32, 32, 8, 1, 0, 0})
+	expect_rect_result(t, MOVEK, {RECT_TARGET, NEAR_STACK, 32, 32, 16, 1, 0, 0})
 }
 
 @(test)
@@ -249,11 +258,11 @@ expect_rect_trap :: proc(t: ^testing.T, opcode, desc: u32, rect: Rect, loc := #c
 	before := [2][]u8{slice.clone(system.ram[0x5000:0x80000]), slice.clone(system.ram[RECT_SOURCE:0x300000])}
 	defer delete(before[0])
 	defer delete(before[1])
+	trap_operands(t, &system, {desc}, loc)
 	state, _ := run_until(&system, 100_000)
 	expected := initial_frame(15, trap_pc)
-	expected.dsp -= 4
+
 	expect_delivered(t, &system, state.state, expected, loc)
-	expect_ram(t, &system, expected.dsp, {desc}, loc)
 	unchanged := true
 	for area, index in areas {
 		unchanged &&= bytes.equal(before[index], system.ram[area[0]:area[1]])
@@ -292,7 +301,7 @@ rect_destination_over_the_opcode_traps :: proc(t: ^testing.T) {
 				continue
 			}
 			expected := initial_frame(15, trap_pc)
-			expected.dsp -= 4
+
 			expect_delivered(t, &system, state.state, expected)
 		}
 	}

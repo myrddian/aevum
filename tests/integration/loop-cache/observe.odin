@@ -21,7 +21,7 @@ Loop_Points :: struct {
 // keeps the frame store, but emits a DUP after the update to preserve the result on stack.
 loop_points :: proc(image: []byte, cached: bool) -> Loop_Points {
 	code, version := native.unpack(image)
-	check(version == native.VERSION_V6, "fixture is a packed v6 native image")
+	check(version == native.VERSION_V7, "fixture is a packed v7 native image")
 	previous: [4]native.Instruction
 	points: Loop_Points
 	for offset := 0; offset < len(code); {
@@ -64,14 +64,14 @@ observe_frame :: proc(system: ^machine.Machine, state: machine.State, value: u32
 	check(ok && stored == value, "completed frame store is visible to the debugger")
 	words := machine.read_data_stack(system, 2)
 	defer delete(words)
+	check(state.native.dsp == state.a[15], "loop operands use no RAM stack space")
 	if cached {
-		// A resumed context may still hold the spilled top word in RAM instead of on chip.
 		top, present := machine.native_tos(system)
 		check(len(words) == 1 && words[0] == value && present && top == value,
 			fmt.tprintf("cache matches frame at %08x, expected %d, saw %v", state.native.ir_address, value, words))
-		check(state.native.dsp + 4 == state.native.ds_base, "only one extra cache word is live")
+		check(state.native.buffered == 1, "only one extra cache word is live")
 	} else {
-		check(len(words) == 0 && state.native.dsp == state.native.ds_base, "default loop has no live cache")
+		check(len(words) == 0 && state.native.buffered == 0, "default loop has no live cache")
 	}
 }
 

@@ -72,7 +72,7 @@ finish :: proc(builder: ^Builder) -> []byte {
 		builder.slots[fixup.index + 1] = u16(target >> 16)
 	}
 	image := make([]byte, native.HEADER_BYTES + int(builder_pc(builder)))
-	copy(image, native.HEADER_V6)
+	copy(image, native.HEADER_V7)
 	for slot, index in builder.slots {
 		offset := native.HEADER_BYTES + 2 * index
 		image[offset] = byte(slot)

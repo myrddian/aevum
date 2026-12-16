@@ -30,74 +30,221 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	output wire [1:0] SDRAM_BA,
 	inout wire [15:0] SDRAM_DQ
 );
-	wire ready, error;
-	wire [31:0] bus_waited;
-	wire ram_ready, ram_error, irq, advance;
-	wire aux_valid, aux_write, aux_accept, aux_reply;
-	wire [2:0] reason, io_reason;
-	wire io_sel, io_error;
-	wire [3:0] io_events;
-	wire seq_irq;
-	wire [31:0] io_q;
-	wire [15:0] aux_word;
-	wire [31:0] aux_data, aux_q, ram_q;
-	wire [1:0] command;
-	wire [3:0] lanes;
-	wire [31:0] address, wdata, rdata;
+
+	wire clk_c=cpu_clk, clk_g=gfx_clk, clk_m=clk_mem;
+	wire [1:0] cpu_cmd;
+	wire [31:0] cpu_addr;
+	wire [3:0] cpu_lanes;
+	wire [31:0] cpu_wdata;
+	wire cpu_snoop_ready;
+	wire cpu_run;
+	wire cpu_grant;
+	wire cpu_done;
+	wire [31:0] cpu_rdata;
+	wire cpu_fault;
+	wire [2:0] cpu_reason;
+	wire cpu_irq;
+	wire cpu_snoop_valid;
+	wire [31:0] cpu_snoop_addr;
+	wire mem_req;
+	wire mem_write;
+	wire [31:0] mem_addr;
+	wire [3:0] mem_lanes;
+	wire [31:0] mem_wdata;
+	wire mem_rom_upload;
+	wire mem_done;
+	wire mem_fault;
+	wire [31:0] mem_rdata;
+	wire mem_initialized;
+	wire [15:0] mmio_addr;
+	wire [31:0] mmio_wdata;
+	wire [3:0] mmio_lanes;
+	wire mmio_write;
+	wire slot0_sel;
+	wire [31:0] slot0_rdata;
+	wire [1:0] slot0_status;
+	wire slot1_sel;
+	wire [31:0] slot1_rdata;
+	wire [1:0] slot1_status;
+	wire slot2_sel;
+	wire [31:0] slot2_rdata;
+	wire [1:0] slot2_status;
+	wire slot3_sel;
+	wire [31:0] slot3_rdata;
+	wire [1:0] slot3_status;
+	wire gfx_aux_irq6;
+	wire gfx_aux_irq9;
+	wire gfx_aux_irq10;
+	wire gfx_aux_initialized;
+	wire snd_aux_irq5;
+	wire disk_aux_advance;
+	wire disk_aux_irq3;
+	wire sys_aux_advance;
+	wire [5:0] sys_aux_events;
+	wire sys_aux_irq;
+	wire pcm_valid;
+	wire pcm_write;
+	wire [15:0] pcm_word;
+	wire [31:0] pcm_wdata;
+	wire pcm_accept;
+	wire pcm_reply;
+	wire [31:0] pcm_rdata;
+	wire boot_req;
+	wire boot_rom_upload;
+	wire [31:0] boot_addr;
+	wire [3:0] boot_lanes;
+	wire [31:0] boot_wdata;
+	wire boot_done;
+	wire boot_fault;
+	wire sup_quiesce;
+	wire sup_quiesced;
+	wire sup_start_ready;
 	wire native_stall, native_hold, native_req, rom_stall, rom_hold, rom_req;
 	wire [31:0] native_addr, native_data, rom_addr, rom_data;
 	wire [3:0] native_lanes, rom_lanes;
-	wire programming = native_hold || rom_hold;
-	wire host_req = native_req || rom_req;
-	assign file_wait = native_stall || rom_stall;
-	wire reset = !initialized || !loaded || warm || download || programming;
-	// Keep loader reset release local to the guest clock.
-	logic [1:0] loader_reset = '1;
-	always_ff @(posedge cpu_clk or posedge cold)
-		if (cold) loader_reset <= '1;
-		else loader_reset <= {loader_reset[0],1'b0};
-	wire video_sel, video_ack, video_fault, gfx_up, irq6, irq9, irq10;
-	wire [2:0] video_reason;
-	wire [31:0] video_q;
-	// Wait once per boot. Graphics owns neither reset nor its release.
-	logic gfx_seen, guest_started;
-	always_ff @(posedge cpu_clk) begin
-		if (reset) begin
-			gfx_seen <= 0;
-			guest_started <= 0;
+	wire programming=native_hold || rom_hold;
+	wire upload=native_dl || rom_dl || download;
+	logic [1:0] loader_reset='1;
+	always_ff @(posedge clk_c or posedge cold)
+		if (cold) loader_reset<='1;
+		else loader_reset<={loader_reset[0],1'b0};
+	logic parked, warm_pending, boot_error;
+	wire request_stop=warm || warm_pending || upload || programming || !loaded || !initialized || boot_error;
+	assign sup_quiesce=parked || request_stop;
+	wire guest_reset=cold || (sup_quiesced && request_stop);
+	wire reset=guest_reset;
+	wire boot_hold=sup_quiesce;
+	logic allow_file;
+	always_ff @(posedge clk_c) allow_file<=!cold && sup_quiesced && initialized;
+	assign file_wait=(upload && !allow_file) || native_stall || rom_stall;
+	always_ff @(posedge clk_c) begin
+		if (cold) begin
+			parked<=1;
+			warm_pending<=0;
+			boot_error<=0;
 		end else begin
-			gfx_seen <= gfx_up;
-			if (gfx_seen) guest_started <= 1;
+			if (warm) warm_pending<=1;
+			else if (sup_quiesced) warm_pending<=0;
+			if (boot_fault) boot_error<=1;
+			else if (upload && !programming) boot_error<=0;
+			if (request_stop) parked<=1;
+			else if (sup_start_ready) parked<=0;
 		end
 	end
-	wire [1:0] age;
-	wire sound_sel = address[31:12] == 20'hf005b;
-	wire irq_sel = address[31:4] == 28'hf005a00 && address[3:0] < 12;
-	wire peripheral = sound_sel || irq_sel;
-	// Probe the graphics decoder with a stable CPU-side transaction. Leave
-	// direct system I/O alone. Unclaimed addresses still fault at the RAM bus.
-	wire probe = command != 0 && age == 0 && address[31:24] == 8'hf0 && !io_sel && !peripheral;
-	v2_review_pkg::guest_fwd_t request;
-	always_ff @(posedge cpu_clk) begin
-		if (reset) request.command <= 0;
-		else if (probe) request <= {command,address,lanes,wdata};
-		else if (!video_sel || video_ack || command == 0 || age == 0) request.command <= 0;
+	wire control_we,dispatch_we,program_accepted;
+	wire [63:0] program_data;
+	wire [11:0] program_addr;
+	cons32_download #(.IMAGE_VERSION(4)) loader (.clk(clk_c),.reset(loader_reset[1]),.download(download && allow_file),
+		.wr(wr && allow_file),.address(file_address),.data(file_data),.accepted(program_accepted),.loaded,
+		.control_we,.dispatch_we,.program_addr,.program_data);
+	cons32_native_loader #(.RAM_BITS(RAM_BITS),.IMAGE_VERSION(7)) native_file (
+		.clk(clk_c),.cold(loader_reset[1]),.initialized,.download(native_dl && allow_file),.wr(wr && allow_file),
+		.ready(boot_done && !rom_req),.file_address,.file_data,.stall(native_stall),
+		.hold_cpu(native_hold),.request(native_req),.address(native_addr),.data(native_data),.lanes(native_lanes));
+	cons32_native_loader #(.RAM_BITS(ROM_BITS),.ROM(1)) rom_file (
+		.clk(clk_c),.cold(loader_reset[1]),.initialized,.download(rom_dl && allow_file),.wr(wr && allow_file),
+		.ready(boot_done),.file_address,.file_data,.stall(rom_stall),
+		.hold_cpu(rom_hold),.request(rom_req),.address(rom_addr),.data(rom_data),.lanes(rom_lanes));
+	assign boot_addr=rom_req ? 32'hfffe0000 | rom_addr : native_addr;
+	assign boot_lanes=rom_req ? rom_lanes : native_lanes;
+	assign boot_wdata=rom_req ? rom_data : native_data;
+	assign boot_req=rom_req || native_req;
+	assign boot_rom_upload=rom_req;
+
+	cons32_csc_cpu soc (.clk_c,.guest_reset,.boot_hold,.phase,
+		.control_we,.dispatch_we,.program_addr,.program_data,.program_accepted,
+		.cpu_cmd,
+		.cpu_addr,
+		.cpu_lanes,
+		.cpu_wdata,
+		.cpu_snoop_ready,
+		.cpu_run,
+		.cpu_grant,
+		.cpu_done,
+		.cpu_rdata,
+		.cpu_fault,
+		.cpu_reason,
+		.cpu_irq,
+		.cpu_snoop_valid,
+		.cpu_snoop_addr);
+	cons32_csc #(.RAM_BITS(RAM_BITS),.ROM_BITS(ROM_BITS)) csc (.clk_c,.cold,.guest_reset,
+		.cpu_cmd,
+		.cpu_addr,
+		.cpu_lanes,
+		.cpu_wdata,
+		.cpu_snoop_ready,
+		.cpu_run,
+		.cpu_grant,
+		.cpu_done,
+		.cpu_rdata,
+		.cpu_fault,
+		.cpu_reason,
+		.cpu_irq,
+		.cpu_snoop_valid,
+		.cpu_snoop_addr,
+		.mem_req,
+		.mem_write,
+		.mem_addr,
+		.mem_lanes,
+		.mem_wdata,
+		.mem_rom_upload,
+		.mem_done,
+		.mem_fault,
+		.mem_rdata,
+		.mem_initialized,
+		.mmio_addr,
+		.mmio_wdata,
+		.mmio_lanes,
+		.mmio_write,
+		.slot0_sel,
+		.slot0_rdata,
+		.slot0_status,
+		.slot1_sel,
+		.slot1_rdata,
+		.slot1_status,
+		.slot2_sel,
+		.slot2_rdata,
+		.slot2_status,
+		.slot3_sel,
+		.slot3_rdata,
+		.slot3_status,
+		.gfx_aux_irq6,
+		.gfx_aux_irq9,
+		.gfx_aux_irq10,
+		.gfx_aux_initialized,
+		.snd_aux_irq5,
+		.disk_aux_advance,
+		.disk_aux_irq3,
+		.sys_aux_advance,
+		.sys_aux_events,
+		.sys_aux_irq,
+		.boot_req,
+		.boot_rom_upload,
+		.boot_addr,
+		.boot_lanes,
+		.boot_wdata,
+		.boot_done,
+		.boot_fault,
+		.sup_quiesce,
+		.sup_quiesced,
+		.sup_start_ready);
+
+	// The CSC owns the only RAM cache. Count local waits here, never in the CPU.
+	logic [1:0] age;
+	always_ff @(posedge clk_c) begin
+		if (cold || !mem_req || mem_done) age<=0;
+		else if (age!=2) age<=age+1'b1;
 	end
-	// Retire a video beat once, on the CPU side of the clock boundary.
-	// An age-zero replacement after a prefetch redirect starts a new beat.
-	logic video_pending, gfx_fault;
-	logic [2:0] gfx_reason;
-	logic [31:0] gfx_q;
-	wire gfx_ack = video_pending && age != 0 && command != 0;
-	wire gfx_sel = probe || (age != 0 && video_sel) || gfx_ack;
-	always_ff @(posedge cpu_clk) begin
-		video_pending <= !reset && age != 0 && video_sel && video_ack;
-		if (video_ack) begin
-			gfx_q <= video_q;
-			gfx_fault <= video_fault;
-			gfx_reason <= video_reason;
-		end
-	end
+	assign initialized=mem_initialized;
+	cons32_sdram #(.RAM_BITS(RAM_BITS),.SOUND_BITS(SOUND_BITS),.ROM_BITS(ROM_BITS),
+		.BUS_AGE(1),.CACHE(0),.REGISTERED_STORE(1),.PREFETCH_WORDS(4)) ram (
+		.clk_mem,.cpu_clk,.power_reset(cold),.cpu_reset(guest_reset && !boot_req),.host_hold(1'b0),
+		.rom_upload(mem_rom_upload),.external_age(1'b1),.age,.initialized(mem_initialized),
+		.command(!mem_req ? 2'd0 : mem_write ? 2'd2 : 2'd1),.address(mem_addr),.wdata(mem_wdata),
+		.lanes(mem_lanes),.ready(mem_done),.error(mem_fault),.rdata(mem_rdata),
+		.aux_valid(pcm_valid),.aux_write(pcm_write),.aux_word(pcm_word),.aux_data(pcm_wdata),
+		.aux_accept(pcm_accept),.aux_reply(pcm_reply),.aux_q(pcm_rdata),
+		.SDRAM_CLK,.SDRAM_nRAS,.SDRAM_nCAS,.SDRAM_nWE,.SDRAM_nCS,.SDRAM_A,.SDRAM_BA,.SDRAM_DQ);
 	wire text_selected;
 	v2_review_pkg::scaler_fwd_t raw_scaler;
 	// Select the existing MiSTer video input during a scaler blank.
@@ -117,72 +264,57 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		scaler_fwd.FB_EN = raw_scaler.FB_EN && !text_active;
 		scaler_fwd.FB_FORCE_BLANK = 1'b0;
 	end
-	cons32_video_port video(.clk(gfx_clk), .cpu_clk, .power_reset(cold), .machine_reset(reset),
-		.command(request.command),.address(request.address),.lanes(request.lanes),
-		.wdata(request.wdata),
-		.selected(video_sel),.ready(video_ack),.fault(video_fault),.reason(video_reason),.rdata(video_q),
-		.initialized(gfx_up),.irq6,.irq9,.irq10,
-		.ddram_fwd,.ddram_rev,.scaler_fwd(raw_scaler),.scaler_rev);
-	cons32_native_loader #(.RAM_BITS(RAM_BITS)) native_file (.clk(cpu_clk), .cold(loader_reset[1]), .initialized,
-		.download(native_dl), .wr, .ready(ram_ready && !rom_req), .file_address, .file_data, .stall(native_stall),
-		.hold_cpu(native_hold), .request(native_req), .address(native_addr), .data(native_data), .lanes(native_lanes));
-	cons32_native_loader #(.RAM_BITS(ROM_BITS), .ROM(1)) rom_file (.clk(cpu_clk), .cold(loader_reset[1]), .initialized,
-		.download(rom_dl), .wr, .ready(ram_ready), .file_address, .file_data, .stall(rom_stall),
-		.hold_cpu(rom_hold), .request(rom_req), .address(rom_addr), .data(rom_data), .lanes(rom_lanes));
-	cons32_dual_soc #(.RAM_BITS(RAM_BITS)) soc (
-		.clk(cpu_clk), .reset, .cold(loader_reset[1]), .irq, .boot_hold(!guest_started), .event_irq(seq_irq), .advance,
-		.download, .wr, .file_address, .file_data, .loaded, .phase, .address, .wdata,
-		.command, .waited(age), .lanes, .rdata, .ready, .bus_fault(error), .bus_refusal(reason));
-	assign bus_waited = {30'd0,age};
-	// Disk and text RAM addresses are stable by mid-cycle.
-	cons32_system_io #(.RAM_BITS(RAM_BITS)) devices (.clk(cpu_clk), .clk_mem(!cpu_clk), .reset, .advance, .cmd(command),
-		.address, .data(wdata), .lanes, .push(input_push), .event_word, .mount, .readonly_image,
-		.image_bytes, .ack, .buffer_wr, .buffer_addr, .buffer_data, .buffer_q, .sd_lba, .sd_rd, .sd_wr,
-		.selected(io_sel), .error(io_error), .refusal(io_reason), .text_selected,.readback(io_q), .irq_events(io_events));
-	wire text_write = !reset && advance && command == 2 && !io_error &&
-		address >= 32'hf0057000 && address < 32'hf00582c0;
-	cons32_boot_video boot_video(.cpu_clk,.video_clk,.write_text(text_write),
-		.word_index(address[12:2]-11'h400),.lanes,.data(wdata),.hs,.vs,.de,.rgb);
-	wire malformed = address[1:0] != 0 || lanes == 0 || command == 3;
-	wire access = advance && command != 0 && !malformed && lanes == 15;
-	wire writing = command == 2;
-	wire sample_event, sound_done, sound_error, irq_refused;
-	wire [31:0] sound_q;
-	wire [2:0] sound_reason;
-	wire [10:0] irq_q;
-	cons32_irq interrupts (.clk(cpu_clk),.reset,.request(access && irq_sel),.write(writing),
-		.regno(address[3:2]),.data(wdata[10:0]),
-		.events({irq10,irq9,seq_irq,1'b0,irq6,sample_event,1'b0,io_events}),
-		.readback(irq_q),.refused(irq_refused),.irq);
 
-	wire sound_request = access && sound_sel;
-	cons32_audio_endpoint audio (.clk(cpu_clk), .dsp_clk(gfx_clk), .clk_mem, .reset,
-		.request(sound_request), .write(writing), .offset(address[11:0]), .data(wdata),
-		.ready(sound_done), .error(sound_error), .irq(sample_event),
-		.refusal(sound_reason), .rdata(sound_q), .left(audio_left), .right(audio_right),
-		.aux_valid, .aux_write, .aux_word, .aux_data, .aux_accept, .aux_reply, .aux_q);
-
-	wire [2:0] local_reason = command == 0 || malformed ? 3'd0 : lanes != 15 ? 3'd2 :
-		irq_sel ? {2'd0,irq_refused} : sound_reason;
-	wire [31:0] refusal_mask = {{8{lanes[3]}},{8{lanes[2]}},{8{lanes[1]}},{8{lanes[0]}}};
-	wire [31:0] local_q = command != 1 || malformed ? 0 :
-		local_reason != 0 ? refusal_mask : irq_sel ? {21'd0,irq_q} : sound_q;
-	wire local_ready = !reset && command != 0 && (malformed || lanes != 15 || irq_sel || sound_done);
-	assign reason = gfx_sel ? (gfx_ack ? gfx_reason : 3'd0) : io_sel ? io_reason : peripheral ? local_reason : 3'd0;
-	assign ready = gfx_sel ? gfx_ack : io_sel ? !reset && command != 0 : peripheral ? local_ready : ram_ready;
-	assign rdata = gfx_sel ? gfx_q : io_sel ? io_q : peripheral ? local_q : ram_q;
-	assign error = gfx_sel ? gfx_ack && gfx_fault : io_sel ? io_error :
-		peripheral ? malformed || (sound_sel && sound_error) : ram_error;
-	cons32_sdram #(.RAM_BITS(RAM_BITS), .SOUND_BITS(SOUND_BITS), .ROM_BITS(ROM_BITS), .BUS_AGE(1)) ram (
-		.external_age(!programming), .age(bus_waited >= 2 ? 2'd2 : bus_waited[1:0]),
-		.clk_mem, .power_reset(cold), .cpu_reset(reset && !programming), .rom_upload(rom_req),
-		.host_hold(download),
-		.command(programming ? (host_req ? 2'd2 : 2'd0) : gfx_sel || peripheral || io_sel ? 2'd0 : command),
-		.address(programming ? (rom_req ? 32'hfffe0000 | rom_addr : native_addr) : address),
-		.wdata(programming ? (rom_req ? rom_data : native_data) : wdata),
-		.lanes(programming ? (rom_req ? rom_lanes : native_lanes) : lanes),
-		.cpu_clk, .initialized, .ready(ram_ready), .error(ram_error), .rdata(ram_q),
-		.aux_valid, .aux_write, .aux_word, .aux_data, .aux_accept, .aux_reply, .aux_q,
-		.SDRAM_CLK, .SDRAM_nRAS, .SDRAM_nCAS, .SDRAM_nWE, .SDRAM_nCS,
-		.SDRAM_A, .SDRAM_BA, .SDRAM_DQ);
+	cons32_csc_graphics gfx (.clk_c,.clk_g,.cold,.guest_reset,
+		.ddram_fwd,.ddram_rev,.scaler_fwd(raw_scaler),.scaler_rev,
+		.mmio_addr,
+		.mmio_wdata,
+		.mmio_lanes,
+		.mmio_write,
+		.slot0_sel,
+		.slot0_rdata,
+		.slot0_status,
+		.gfx_aux_irq6,
+		.gfx_aux_irq9,
+		.gfx_aux_irq10,
+		.gfx_aux_initialized);
+	cons32_csc_sound sound (.clk_c,.clk_g,.clk_m,.guest_reset,.left(audio_left),.right(audio_right),
+		.mmio_addr,
+		.mmio_wdata,
+		.mmio_lanes,
+		.mmio_write,
+		.slot1_sel,
+		.slot1_rdata,
+		.slot1_status,
+		.snd_aux_irq5,
+		.pcm_valid,
+		.pcm_write,
+		.pcm_word,
+		.pcm_wdata,
+		.pcm_accept,
+		.pcm_reply,
+		.pcm_rdata);
+	cons32_csc_disk storage (.clk_c,.guest_reset,.mount,.readonly_image,.ack,.buffer_wr,.image_bytes,
+		.buffer_addr,.buffer_data,.buffer_q,.sd_lba,.sd_rd,.sd_wr,
+		.mmio_addr,
+		.mmio_wdata,
+		.mmio_lanes,
+		.mmio_write,
+		.slot2_sel,
+		.slot2_rdata,
+		.slot2_status,
+		.disk_aux_advance,
+		.disk_aux_irq3);
+	cons32_csc_system devices (.clk_c,.guest_reset,.video_clk,.push(input_push),.event_word,
+		.text_selected,.hs,.vs,.de,.rgb,
+		.mmio_addr,
+		.mmio_wdata,
+		.mmio_lanes,
+		.mmio_write,
+		.slot3_sel,
+		.slot3_rdata,
+		.slot3_status,
+		.sys_aux_advance,
+		.sys_aux_events,
+		.sys_aux_irq);
 endmodule

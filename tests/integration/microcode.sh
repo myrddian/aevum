@@ -13,6 +13,8 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
+printf 'C32U\004\000\000\000' > "$scratch/header"
+head -c 8 "$example" | cmp - "$scratch/header"
 trace=$("$monitor" "$example")
 printf '%s\n' "$trace" | grep -qx 'clock 03  uPC 001  DISPATCH M0 0 1 0x20  -> uPC 003'
 printf '%s\n' "$trace" | grep -qx 'clock 04  uPC 003  CALL 0x007  -> uPC 007'
@@ -27,6 +29,17 @@ cmp "$scratch/blank-lines.c32u" "$scratch/bom-label.c32u"
 trace=$("$monitor" "$scratch/blank-lines.c32u")
 printf '%s\n' "$trace" | grep -qx 'clock 02  uPC 000  HALT'
 
+# CTX20 reads the full live count. DEEP.63 names the oldest private word.
+{
+    echo 'PASS_M A0 ONE -> TOS PUSH'
+    awk 'BEGIN { for (i=1; i<64; ++i) print "PASS_M A0 ZERO -> TOS PUSH" }'
+    echo 'PASS_M A20 CTX -> M1'
+    echo 'PASS_L DEEP.63 ZERO -> M0'
+    echo HALT
+} > "$scratch/full.uasm"
+"$assembler" "$scratch/full.uasm" > "$scratch/full.c32u"
+"$monitor" "$scratch/full.c32u" | grep -F 'A0=0 A1=0 A2=0 M0=1 M1=64' >/dev/null
+
 reject_source() {
     printf '%s\n' "$1" > "$scratch/bad.uasm"
     if "$assembler" "$scratch/bad.uasm" > "$scratch/bad.c32u" 2> "$scratch/error"; then
@@ -37,6 +50,7 @@ reject_source() {
     grep -q "$2" "$scratch/error"
 }
 
+reject_source 'PASS_L DEEP.64 ZERO -> M1' 'Invalid depth'
 reject_source 'JMP dangling' 'undefined label'
 reject_source 'ADD A256 ONE' 'Invalid A register'
 reject_source 'DEPOSIT A0 M0 31 2 -> A0' 'Invalid bit field'
@@ -58,6 +72,9 @@ reject_image() {
 }
 
 printf 'C32U' > "$scratch/bad.c32u"
+reject_image 'invalid CONS-32 image'
+cp "$example" "$scratch/bad.c32u"
+printf '\003' | dd of="$scratch/bad.c32u" bs=1 seek=4 conv=notrunc 2>/dev/null
 reject_image 'invalid CONS-32 image'
 cp "$example" "$scratch/bad.c32u"
 printf '\377' | dd of="$scratch/bad.c32u" bs=1 seek=15 conv=notrunc 2>/dev/null

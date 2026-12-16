@@ -42,6 +42,7 @@ clock_context_selectors :: proc(t: ^testing.T) {
 		"PASS_M A16 CTX -> TOS PUSH NATIVE",
 		"PASS_M A17 CTX -> TOS PUSH NATIVE",
 		"PASS_M A17 TOS -> CTX POP NATIVE",
+		"PASS_M A20 CTX -> A5",
 	}) {
 		_, valid := assemble(text)
 		testing.expect_value(t, valid.message, "")
@@ -49,7 +50,8 @@ clock_context_selectors :: proc(t: ^testing.T) {
 	for text in ([?]string{
 		"PASS_M A15 TOS -> CTX POP NATIVE",
 		"PASS_M A16 TOS -> CTX POP NATIVE",
-		"PASS_M A20 CTX -> TOS PUSH NATIVE",
+		"PASS_M A21 CTX -> TOS PUSH NATIVE",
+		"PASS_M A20 TOS -> CTX POP NATIVE",
 	}) {
 		_, invalid := assemble(text)
 		testing.expectf(t, invalid.message != "", "accepted %s", text)

@@ -15,6 +15,14 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 
 ## Compact V2
 
+[Build 71b](compact-71b.md) uses the [32 MHz CPU and CSC](../../docs/adr/0066-compact-csc.md),
+the [v7 register ABI](../../spec/abi/c-calling-v7.md) and a four-word SDRAM
+read-ahead buffer. Rebuild the disk, kernel and microcode together. The historical
+filename `native-stack-v6.c32u` now carries C32U4. Use C32N7 for the compact loader.
+The original CPU lockstep test needs a matching v6 checkout via `REF_ROOT`.
+For the current compact CPU use [private.sh](../test/compact/private.sh)
+and [bus.sh](../test/compact/bus.sh).
+
 ### System block diagram
 
 [Open the full-size diagram](../../docs/research/machine-review/compact-v2.svg) for
@@ -92,8 +100,9 @@ run ppcheck compute
 
 ### Board configuration
 
-The [compact PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the
-16 MHz CPU, 128 MHz memory, 64 MHz graphics and synthesis, and 25.6 MHz video clocks.
+The [compact PLL](../../docs/adr/0066-compact-csc.md) supplies the
+32 MHz CPU and CSC, 128 MHz memory controller, 64 MHz graphics and synthesis,
+and 25.6 MHz video clocks. SDRAM pins run at 64 MHz.
 The CPU clock is an input to both the machine and the memory controller.
 The [programmable audio endpoint](../sound/synth/README.md#compact-board)
 shares the 64 MHz PLL output. Its reset, local registers and sample deadlines
@@ -289,7 +298,7 @@ and checks both stereo outputs. Assemble that payload for the file menu with
 
 ## Boot and guest I/O
 
-For a native program, mount its 32 MiB raw disk image if needed, upload the
+For the original CPU profile, mount its 32 MiB raw disk image if needed, upload the
 optional raw 128 KiB ROM with **Load ROM**, then upload the C32N v6 program with
 **Load native image**. Use a copy with the three-character extension `.c3n`.
 Load the native-stack microcode last as a `.uco` file. Loading a native

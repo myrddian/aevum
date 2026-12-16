@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MiSTer XS-DS 128 MiB, 128 MHz controller, 64 MHz pins. Byte addresses interleave chips every 2 KiB.
 module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS = 0,
-                       parameter bit BUS_AGE = 0, CACHE = 1) (
+                       parameter bit BUS_AGE = 0, CACHE = 1, REGISTERED_STORE = 0,
+                       parameter integer PREFETCH_WORDS = 0) (
 	input logic clk_mem, power_reset, cpu_reset, host_hold, rom_upload,
 	input logic external_age,
 	input logic [1:0] age, command,
@@ -57,7 +58,8 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	wire [31:0] masked, read_data;
 	wire busy = sent != ack;
 	wire match_read = read_pending && command == 1 && address == slot_address;
-	cons32_ram_bus #(.RAM_BITS(RAM_BITS), .ROM_BITS(ROM_BITS), .BUS_AGE(BUS_AGE)) endpoint (
+	cons32_ram_bus #(.RAM_BITS(RAM_BITS), .ROM_BITS(ROM_BITS),
+		.BUS_AGE(BUS_AGE), .REGISTERED_STORE(REGISTERED_STORE)) endpoint (
 		.cpu_clk, .rom_upload, .external_age, .age, .reset(cpu_reset), .hold(host_hold), .initialized,
 		.command, .address, .lanes, .memory_data(read_data), .ready(eligible), .error, .rdata(masked),
 		.start_read(valid_read), .finish_write(valid_write)
@@ -135,6 +137,7 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	logic [3:0] step;
 	logic auxiliary, writing;
 	logic [26:0] location;
+	(* preserve *) logic [15:0] dq_in, low_half;
 	logic [31:0] payload;
 	logic [3:0] enables;
 	wire idle = launch && step == 0;
@@ -143,11 +146,24 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 	wire guest = sent != accepted;
 	wire pending = running && idle && !refresh;
 	assign aux_accept = pending && aux_valid && !guest;
-	wire issue = idle && !refresh && (state == CLEAR || (running && (guest || aux_valid)));
+	// One ordered stream, separate from the CSC cache. The controller
+	// can consume the head and launch a refill on the same M edge.
+	localparam integer DEPTH = PREFETCH_WORDS > 0 ? PREFETCH_WORDS : 1;
+	localparam integer COUNT_BITS = $clog2(DEPTH+1);
+	logic [31:0] stream_head, stream_tail;
+	logic [31:0] fifo[0:DEPTH-1];
+	logic [COUNT_BITS-1:0] level;
+	logic streaming, ahead_read;
+	wire forward = pending && guest && !slot_store && level != 0 && slot_address == stream_head;
+	wire ahead_issue = pending && streaming && !aux_valid && (!guest || forward) &&
+		(level < COUNT_BITS'(DEPTH) || forward);
+	wire issue = idle && !refresh && (state == CLEAR ||
+		(running && ((guest && !forward) || aux_accept || ahead_issue)));
 	wire [26:0] guest_byte = slot_address[31:17] == 15'h7fff ?
 	                         27'(ROM_START) + {10'd0,slot_address[16:0]} : slot_address[26:0];
 	wire [26:0] target = state == CLEAR ? 27'(clear_word) << 2 :
-	                     aux_accept ? (27'd1 << RAM_BITS) + {9'd0,aux_word,2'b0} : guest_byte;
+	                     aux_accept ? (27'd1 << RAM_BITS) + {9'd0,aux_word,2'b0} :
+	                     ahead_issue ? stream_tail[26:0] : guest_byte;
 	wire power_done = guest_edge && power_slots == 3199;
 	wire init_select = state >= CLOSE_ALL && state <= MODE_SET && phase == 1;
 	wire init_command = state >= CLOSE_ALL && state <= MODE_SET && phase == 3;
@@ -168,6 +184,44 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 			clear_word <= clear_word + 1'b1;
 			if (clear_word == $bits(clear_word)'(LAST_CLEAR)) state <= DRAIN;
 		end else if (state == DRAIN && idle && phase == 1) state <= RUN;
+	end
+
+	// Fill only a contiguous run within one 2 KiB stripe. A different
+	// read or any write to that stripe invalidates the complete run.
+	wire [31:0] next_word = slot_address + 32'd4;
+	always_ff @(posedge clk_mem) begin
+		if (power_reset || !running || PREFETCH_WORDS == 0) begin
+			level <= 0;
+			ahead_read <= 0;
+			streaming <= 0;
+			stream_head <= '1;
+			stream_tail <= 0;
+		end else begin
+			if (issue) ahead_read <= ahead_issue;
+			if (pending && guest && slot_store) begin
+				if (slot_address[31:11] == stream_head[31:11]) begin
+					level <= 0;
+					streaming <= 0;
+					stream_head <= '1;
+				end
+			end else if (forward) begin
+				stream_head <= next_word;
+				level <= level - 1'b1;
+				for (int i=1; i<DEPTH; i++) fifo[i-1] <= fifo[i];
+			end else if (pending && guest) begin
+				level <= 0;
+				streaming <= slot_address == stream_head && slot_address[31:RAM_BITS] == 0 &&
+					!(&slot_address[10:2]);
+				stream_head <= slot_address[31:RAM_BITS] == 0 ? next_word : '1;
+				stream_tail <= next_word;
+			end else if (launch && step == 9 && ahead_read) begin
+				for (int i=0; i<DEPTH; i++)
+					if (level == COUNT_BITS'(i)) fifo[i] <= {dq_in,low_half};
+				level <= level + 1'b1;
+				stream_tail <= stream_tail + 32'd4;
+				if (&stream_tail[10:2]) streaming <= 0;
+			end
+		end
 	end
 
 	// The per-chip refresh interval includes at most two outstanding bursts.
@@ -207,23 +261,23 @@ module cons32_sdram #(parameter integer RAM_BITS = 24, SOUND_BITS = 0, ROM_BITS 
 			if (issue) begin
 				location <= target;
 				auxiliary <= aux_accept;
-				writing <= state == CLEAR || (aux_accept ? aux_write : slot_store);
+				writing <= state == CLEAR || (!ahead_issue && (aux_accept ? aux_write : slot_store));
 				payload <= state == CLEAR ? 0 : aux_accept ? aux_data : slot_data;
 				enables <= state == CLEAR || aux_accept ? 4'hf : slot_lanes;
-				if (running && !aux_accept && slot_store) accepted <= sent;
+				if (running && !aux_accept && !ahead_issue && slot_store) accepted <= sent;
 			end
-			if (launch && step == 9 && !auxiliary) accepted <= sent;
+			if (forward || (launch && step == 9 && !auxiliary && !ahead_read)) accepted <= sent;
 		end
 	end
 
 	// Two BL1 reads. Each READ is sampled by the chip one half-cycle
 	// after issue. CL2 data reaches the pad register at steps 7 and 9.
-	(* preserve *) logic [15:0] dq_in, low_half;
 	logic reply_valid;
 	always_ff @(posedge clk_mem) begin
 		if (!launch) dq_in <= SDRAM_DQ;
 		if (launch && step == 7 && !writing) low_half <= dq_in;
-		if (launch && step == 9) reply <= {dq_in,low_half};
+		if (forward) reply <= fifo[0];
+		else if (launch && step == 9 && !ahead_read) reply <= {dq_in,low_half};
 		reply_valid <= !power_reset && launch && step == 9 && auxiliary;
 	end
 	assign aux_reply = reply_valid;

@@ -75,15 +75,15 @@ process_file :: proc(mode, path: string) -> bool {
 
 disassemble_file :: proc(path: string, image: []byte) -> bool {
 	code, version := native.unpack(image)
-	if version != native.VERSION_V6 {
-		fmt.eprintfln("%s: Invalid C32N v6 header", path)
+	if version != native.VERSION_V7 {
+		fmt.eprintfln("%s: Invalid C32N v7 header", path)
 		return false
 	}
 	if native.validate_v6(code) != .Valid {
-		fmt.eprintfln("%s: Invalid C32N v6 image size", path)
+		fmt.eprintfln("%s: Invalid C32N v7 image size", path)
 		return false
 	}
-	directive: string = ".version 6\n"
+	directive: string = ".version 7\n"
 	if !write_output(transmute([]byte)directive) {
 		return false
 	}

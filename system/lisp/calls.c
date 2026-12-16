@@ -167,6 +167,13 @@ static void apply_primitive(LispWorld *world, LispProcess *process, LispFrame *f
         return;
     }
     LispValue name = slots[0];
+#ifdef LISP_DEVICE_BRIDGE
+    /* Route media calls before testing unrelated control and process names. */
+    if (lisp_named(world, name, "DEVICE-CALL")) {
+        lisp_device_enter(world, process, frame);
+        return;
+    }
+#endif
     if (lisp_named(world, name, "FUNCALL")) {
         if (!indirect_call(world, frame)) {
             return;
@@ -200,10 +207,6 @@ static void apply_primitive(LispWorld *world, LispProcess *process, LispFrame *f
         }
     } else if (lisp_named(world, name, "READ")) {
         lisp_read_primitive(world, process, frame, slots[1]);
-#ifdef LISP_DEVICE_BRIDGE
-    } else if (lisp_named(world, name, "DEVICE-CALL")) {
-        lisp_device_enter(world, process, frame);
-#endif
     } else if (!lisp_condition_primitive(world, process, frame, name, slots[1])) {
         frame->values = LISP_UNBOUND;
         lisp_error(world, "undefined-function");

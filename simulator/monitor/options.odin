@@ -152,7 +152,7 @@ finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (
 		return {}, "--tram-ways requires a fresh --graphics emulator_2 machine"
 	}
 	if config == machine.V2_CONFIG && options.restore == "" && options.save != "" {
-		return {}, "Snapshot v19 requires --graphics emulator_1 or --graphics emulator_2"
+		return {}, "Snapshot v20 requires --graphics emulator_1 or --graphics emulator_2"
 	}
 	options.config = config
 	options.config_explicit = machine.config_explicit(config_parse)

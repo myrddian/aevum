@@ -6,7 +6,7 @@
 ; The Lisp barrier's lisp_bitmap_has (system/lisp/heap_bits.c) and its call as cons32cc emits
 ; them today, from the codegen study. A loop calls it N times on a zero bitmap at 00100000;
 ; bitmap-loop.s32 is the same loop without the call.
-.version 6
+.version 7
     LIT.long 10
     NOP
 loop:

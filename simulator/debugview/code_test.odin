@@ -10,7 +10,7 @@ import "core:testing"
 import "cons32:simulator/machine"
 
 PACKED_CALLS :: [?]byte{
-	'C', '3', '2', 'N', 6, 0, 0, 0,
+	'C', '3', '2', 'N', 7, 0, 0, 0,
 	0x01, 3, // 0: LIT.short 3
 	0xFE, 0x10, 0x0A, 0, 0, 0, // 2: CALL.long 0x0A
 	0x00, 0, // 8: HALT
@@ -95,7 +95,7 @@ code_at_the_edges_of_ram :: proc(t: ^testing.T) {
 @(test)
 step_over_admitted_length_at_both_halves :: proc(t: ^testing.T) {
 	short_calls := [?]byte{
-		'C', '3', '2', 'N', 6, 0, 0, 0, 0x01, 3,
+		'C', '3', '2', 'N', 7, 0, 0, 0, 0x01, 3,
 		0x10, 1, // 2: CALL.short 6
 		0x00, 0, 0x11, 0,
 	}
@@ -121,7 +121,7 @@ step_over_admitted_length_at_both_halves :: proc(t: ^testing.T) {
 @(test)
 step_over_stops_at_an_upper_slot_trap_handler :: proc(t: ^testing.T) {
 	image := [?]byte{
-		'C', '3', '2', 'N', 6, 0, 0, 0,
+		'C', '3', '2', 'N', 7, 0, 0, 0,
 		0xFE, 0x01, 0, 0x40, 0, 0, // 0: LIT.long frame 0x4000
 		0x01, 18, // 6: LIT.short handler
 		0x3C, 0, // 8: SETTVEC

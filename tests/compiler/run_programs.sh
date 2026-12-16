@@ -200,7 +200,7 @@ run_program() {
     elif ! grep -q " TOS=$want\$" "$scratch/run.out"; then
         fail "$name" "expected TOS=$want, got: $(grep ' TOS=' "$scratch/run.out")"
     elif ! directives stacks "$1" | grep -q '^any$' &&
-        ! grep -q " SP=00EFFFFC RP=01000000 " "$scratch/run.out"; then
+        ! grep -q " SP=00F00000 RP=01000000 " "$scratch/run.out"; then
         fail "$name" "stacks not balanced: $(grep ' TOS=' "$scratch/run.out")"
     elif ! check_screen "$1"; then
         fail "$name" "screen lines not found"

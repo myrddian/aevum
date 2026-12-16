@@ -274,9 +274,9 @@ vblank_stops_at_terminal_edge :: proc(t: ^testing.T) {
 	testing.expect(t, fault_ok)
 	testing.expect_value(t, fault.state.phase, cpu.Phase.Faulted)
 	testing.expect_value(t, fault.state.fault, cpu.Fault.Micro_Trap)
-	// The packed boot and reason-1 delivery stub stop on the terminal edge.
-	testing.expect_value(t, fault.clocks, 50)
-	testing.expect_value(t, fault.retired, 43)
+	// Private DROP underflow enters vector 1 directly and faults after the reason dispatch.
+	testing.expect_value(t, fault.clocks, 46)
+	testing.expect_value(t, fault.retired, 39)
 	testing.expect_value(t, fault.clocks, fault.state.clocks)
 	frame, _ := video_peek(&system, VIDEO_FRAME_OFFSET)
 	testing.expect_value(t, frame, 0)

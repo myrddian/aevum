@@ -193,7 +193,7 @@ rect_into_sealed_draw_page :: proc(t: ^testing.T) {
 			column, 0})
 		if strict {
 			expected := initial_frame(14, trap_pc)
-			expected.dsp -= 4
+
 			expected.fault_address = next
 			expected.ie = 1
 			expect_delivered(t, &system, state.state, expected)

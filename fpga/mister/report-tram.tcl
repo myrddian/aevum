@@ -8,12 +8,12 @@ project_open CONS32
 create_timing_netlist
 read_sdc
 update_timing_netlist
-set tram_src(base) [get_registers {*|machine|video|graphics|u_pp|bases*}]
-set tram_src(slot) [get_registers {*|machine|video|graphics|u_pp|engine|req_slot*}]
-set tram_src(pp) [get_registers {*|machine|video|graphics|u_pp|*}]
+set tram_src(base) [get_registers {*|machine|gfx|video|graphics|u_pp|bases*}]
+set tram_src(slot) [get_registers {*|machine|gfx|video|graphics|u_pp|engine|req_slot*}]
+set tram_src(pp) [get_registers {*|machine|gfx|video|graphics|u_pp|*}]
 set dst [get_registers {
-    *|machine|video|graphics|u_scratch|input_store|banks|*porta_datain_reg*
-    *|machine|video|graphics|u_scratch|input_store|banks|*porta_we_reg*
+    *|machine|gfx|video|graphics|u_scratch|input_store|banks|*porta_datain_reg*
+    *|machine|gfx|video|graphics|u_scratch|input_store|banks|*porta_we_reg*
 }]
 set out [open output_files/tram-check.txt w]
 puts $out "TRAM data & WE inputs [get_collection_size $dst]"

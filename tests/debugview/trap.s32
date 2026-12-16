@@ -4,7 +4,7 @@
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
 ; Debug view fixture: the callee traps with no handler installed, which halts the CPU.
-.version 6
+.version 7
     CALL boom       ; 00000000, returns to 00000002
     HALT            ; 00000002
 boom:

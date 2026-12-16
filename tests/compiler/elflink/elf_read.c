@@ -79,7 +79,7 @@ static int check_header(const Object *o)
     if (get_u16(h + 16) != 1u || get_u16(h + 18) != 0xC032u || get_u32(h + 20) != 1u) {
         return bad(o, "not an ET_REL object for e_machine 0xC032");
     }
-    if (get_u32(h + 36) != 6u) {
+    if (get_u32(h + 36) != 7u) {
         return bad(o, "expected packed native ELF v2");
     }
     if (get_u16(h + 46) != 40u || get_u16(h + 48) != SEC_COUNT || get_u16(h + 50) != SEC_SHSTRTAB) {

@@ -93,6 +93,14 @@ static bool needs_spill(const StackState *stack, const Microinstruction *ins)
 uint32_t stack_vector(const Cpu *cpu, const Microinstruction *ins)
 {
     const StackState *stack = &cpu->stack;
+    if (stack->private_operands) {
+        /* An invalid dynamic index wins over overflow, even for UINT32_MAX. */
+        bool invalid = (ins->deep & DEEP_FROM_OPERAND) && cpu->fetch.operand >= stack->count;
+        if (invalid || stack->count < ins->stack_depth) {
+            return 1;
+        }
+        return pushed(ins) && stack->count == CONS32_STACK_BUFFER_WORDS ? 2 : 0;
+    }
     if (depth(stack) < logical_need(cpu, ins)) {
         return 1;
     }
@@ -104,7 +112,8 @@ uint32_t stack_vector(const Cpu *cpu, const Microinstruction *ins)
 
 bool stack_ready(const Cpu *cpu, const Microinstruction *ins)
 {
-    return cpu->stack.count >= buffer_need(cpu, ins) && !needs_spill(&cpu->stack, ins);
+    return cpu->stack.private_operands ||
+           (cpu->stack.count >= buffer_need(cpu, ins) && !needs_spill(&cpu->stack, ins));
 }
 
 static void spill_deepest(Cpu *cpu)
@@ -143,7 +152,7 @@ void stack_continue_write_back(Cpu *cpu)
 bool stack_write_back(Cpu *cpu, uint32_t address)
 {
     StackState *stack = &cpu->stack;
-    if (stack->write_back != WRITE_BACK_PENDING) {
+    if (stack->private_operands || stack->write_back != WRITE_BACK_PENDING) {
         return false;
     }
     uint32_t word = address & ~UINT32_C(3);
@@ -187,9 +196,11 @@ static void discard(StackState *stack)
 static void apply_operation(StackState *stack, const Microinstruction *ins)
 {
     if (pushed(ins)) {
-        stack->dsp -= WORD_BYTES;
-        stack->entries[stack_slot(stack, 0)] = 0;
+        if (!stack->private_operands) {
+            stack->dsp -= WORD_BYTES;
+        }
         stack->count++;
+        stack->entries[stack_slot(stack, 0)] = 0;
     } else if (popped(ins)) {
         uint32_t pop = popped(ins);
         stack->entries[stack_slot(stack, 0)] = 0;
@@ -197,7 +208,9 @@ static void apply_operation(StackState *stack, const Microinstruction *ins)
             stack->entries[stack_slot(stack, 1)] = 0;
         }
         stack->count -= pop;
-        stack->dsp += WORD_BYTES * pop;
+        if (!stack->private_operands) {
+            stack->dsp += WORD_BYTES * pop;
+        }
     }
 }
 
@@ -229,14 +242,22 @@ void stack_apply(Cpu *cpu, const Microinstruction *ins, uint32_t value)
         break;
     }
     case DEST_DSP:
-        discard(stack);
+        if (!stack->private_operands) {
+            discard(stack);
+        }
         stack->dsp = value;
         break;
     case DEST_DS_BASE:
-        discard(stack);
-        stack->ds_base = value;
+        if (!stack->private_operands) {
+            discard(stack);
+            stack->ds_base = value;
+        }
         break;
-    case DEST_DS_LIMIT: stack->ds_limit = value; break;
+    case DEST_DS_LIMIT:
+        if (!stack->private_operands) {
+            stack->ds_limit = value;
+        }
+        break;
     default: break;
     }
 }
@@ -244,6 +265,9 @@ void stack_apply(Cpu *cpu, const Microinstruction *ins, uint32_t value)
 void stack_snoop_write(Cpu *cpu, uint32_t address, uint32_t data, uint32_t lanes)
 {
     StackState *stack = &cpu->stack;
+    if (stack->private_operands) {
+        return;
+    }
     uint32_t offset = address - stack->dsp;
     if (offset % WORD_BYTES != 0 || offset / WORD_BYTES >= stack->count) {
         return;

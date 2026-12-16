@@ -171,7 +171,7 @@ measure_pool() {
         "$1" "$pool_used" "$pool_pages" "$((pool_used * 4096))"
 }
 
-# The kernel is C32N v6 and the microstore is the packed v6 build (lisp_desktop_images.sh).
+# The kernel is C32N v7 and the microstore uses C32U v4 (lisp_desktop_images.sh).
 sh tests/integration/lisp_desktop_images.sh "$kernel" "$microcode" "$scratch" ||
     fail 'the boot images are not the v6 kernel and microstore'
 

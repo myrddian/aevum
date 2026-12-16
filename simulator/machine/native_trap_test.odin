@@ -63,9 +63,9 @@ expect_delivered :: proc(t: ^testing.T, system: ^Machine, state: State, expected
 	expect_ram(t, system, FRAME, {1, e.reason, e.pc, e.npc, e.dsp, e.rsp, e.fp, e.ds_limit, e.ds_base,
 		e.rs_limit, e.rs_base, e.ie, e.fault_address}, loc)
 	n := state.native
-	testing.expect_value(t, n.dsp, TRAP_DS_BASE - 4, loc)
+	testing.expect_value(t, n.dsp, TRAP_DS_BASE, loc)
 	testing.expect_value(t, n.tos, HANDLER_MARK, loc)
-	testing.expect(t, n.ds_limit == TRAP_DS_LIMIT && n.ds_base == TRAP_DS_BASE, loc = loc)
+	testing.expect(t, state.a[14] == TRAP_DS_LIMIT && state.a[15] == TRAP_DS_BASE, loc = loc)
 	testing.expect(t, n.rs_limit == TRAP_RS_LIMIT && n.rs_base == TRAP_RS_BASE, loc = loc)
 	testing.expect(t, n.rsp == TRAP_RS_BASE && state.a[12] == TRAP_RS_BASE, loc = loc)
 	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .IE), 0, loc)
@@ -83,18 +83,18 @@ Trap_Case :: struct {
 
 TRAP_CASES :: [?]Trap_Case {
 	{1, body_drop, 2, 0x00F00000, 0, 0},
-	{2, body_overflow, 6, 0x00EFFFF8, 0x00EFFFF8, 0},
+	{2, body_overflow, 6, 0x00F00000, 0x00EFFFF8, 0},
 	{3, body_leave, 2, 0x00F00000, 0, 0},
 	{4, body_enter, 6, 0x00F00000, 0, 0},
-	{5, body_cons, 2, 0x00EFFFF8, 0, 0},
-	{6, body_cdr, 2, 0x00EFFFFC, 0, 0},
-	{7, body_unfix, 2, 0x00EFFFFC, 0, 0},
+	{5, body_cons, 2, 0x00F00000, 0, 0},
+	{6, body_cdr, 2, 0x00F00000, 0, 0},
+	{7, body_unfix, 2, 0x00F00000, 0, 0},
 	{8, body_high_bits, 0, 0x00F00000, 0, 0},
-	{9, body_divide, 2, 0x00EFFFF8, 0, 0},
+	{9, body_divide, 2, 0x00F00000, 0, 0},
 	{10, body_interrupt, 0, 0x00F00000, 0, 0},
 	{11, body_context, 6, 0x00F00000, 0, 1},
-	{12, body_bus_error, 2, 0x00EFFFFC, 0, 0},
-	{1, body_short_rot, 2, 0x00EFFFF8, 0, 0},
+	{12, body_bus_error, 2, 0x00F00000, 0, 0},
+	{1, body_short_rot, 2, 0x00F00000, 0, 0},
 	{1, body_empty_rot, 2, 0x00F00000, 0, 0},
 }
 
@@ -103,14 +103,15 @@ body_drop :: proc(b: ^Builder) {
 	op(b, .DROP)
 }
 
-// Two entries fill a data stack whose limit is two words below the base.
+// A two-word RAM window does not limit private operands. Only push 65 traps.
 body_overflow :: proc(b: ^Builder) {
 	lit(b, 0x00EFFFF8)
 	with(b, .WRCTX, 2)
-	lit(b, 1)
-	lit(b, 2)
+	for i in 1..=64 {
+		lit(b, u32(i))
+	}
 	mark(b, "trap")
-	lit(b, 3)
+	lit(b, 65)
 }
 
 body_leave :: proc(b: ^Builder) {
@@ -266,7 +267,7 @@ trap_halts_without_handler :: proc(t: ^testing.T) {
 packed_control_image_header :: proc(t: ^testing.T) {
 	data := NATIVE_MICROCODE
 	testing.expect_value(t, len(data), 34824)
-	testing.expect_value(t, string(data[:8]), "C32U\x03\x00\x00\x00")
+	testing.expect_value(t, string(data[:8]), "C32U\x04\x00\x00\x00")
 	_, valid := microcode.read_image(NATIVE_MICROCODE)
 	testing.expect(t, valid)
 }

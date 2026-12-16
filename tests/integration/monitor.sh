@@ -28,7 +28,7 @@ test "$message" = 'Image path must be non-empty'
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 cat > "$scratch/loop.s32" <<'PROGRAM'
-.version 6
+.version 7
     LIT 10000
 spin:
     LIT 1
@@ -74,7 +74,7 @@ status=0
 test "$status" -eq 2
 
 cat > "$scratch/vblank.s32" <<'PROGRAM'
-.version 6
+.version 7
 spin:
     JMP spin
 PROGRAM

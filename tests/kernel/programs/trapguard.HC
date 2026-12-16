@@ -26,10 +26,12 @@ static bool leave_record;
 static bool repeat_unarmed;
 static uint32_t data_object = 1;
 static KTrapResult empty_record;
-static uint32_t fault_dsp; /* DSP at main's call of fault: its locals may be on the stack */
+static uint32_t fault_dsp;
 
 static void fault(void)
 {
+    /* Two live private operands do not move the RAM frame pointer. */
+    fault_dsp = __builtin_rdctx(0);
     asm { LIT DIVIDEND; LIT 0; DIV; DROP }
 }
 
@@ -43,7 +45,7 @@ static uint32_t divide_pc(void)
         (uint8_t)(DIVIDEND >> 16), (uint8_t)(DIVIDEND >> 24), NATIVE_LIT, 0, NATIVE_DIV, 0,
     };
 
-    for (uint32_t i = 0; i < 16u; i += code[i] == NATIVE_LONG ? 6u : 2u) {
+    for (uint32_t i = 0; i < 32u; i += code[i] == NATIVE_LONG ? 6u : 2u) {
         if (code[i] == NATIVE_LEAVE || code[i] == NATIVE_RET) {
             break;
         }
@@ -89,7 +91,7 @@ static void recovered(void)
         fail(12);
     }
     if (result.reason != REASON_DIVIDE || result.pc != fault_pc || result.npc != fault_pc + 2u ||
-        result.fault_address != 0 || result.dsp != fault_dsp - 8u ||
+        result.fault_address != 0 || result.dsp != fault_dsp ||
         result.rsp < memory.return_limit || result.rsp >= memory.return_base ||
         result.fp != result.rsp) {
         fail(13);
@@ -212,7 +214,6 @@ int main(void)
     if (strcmp(mode, "ie") == 0) {
         __builtin_di();
     }
-    fault_dsp = __builtin_rdctx(0);
     fault();
     return 4;
 }

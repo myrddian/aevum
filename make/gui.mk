@@ -17,10 +17,10 @@ LIBGUI_NAMES = gui_open gui_pixels gui_present gui_present_rect gui_poll gui_clo
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
 
 build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
@@ -28,43 +28,43 @@ build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/cons32-ld
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
 build/cart-%.o: system/create/%.c system/create/runtime.h system/create/cart.h $(CREATE_FILES) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) \
                        system/gui/paint.HC build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o build/create.o $<
+	build/cons32cc --isa=7 -I kernel/include -o build/create.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libgui.o
 
 build/programs/MUSIC: system/music/music.HC $(wildcard system/music/*.HC) system/music/score.h \
                      system/gui/paint.HC build/libgui.o build/libsnd.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o build/music.o $<
+	build/cons32cc --isa=7 -I kernel/include -o build/music.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/music.o build/libgui.o build/libsnd.o
 
 build/programs/PIXEL: system/pixel/pixel.HC system/gui/paint.HC $(wildcard system/pixel/*.HC) build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o build/pixel.o $<
+	build/cons32cc --isa=7 -I kernel/include -o build/pixel.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/pixel.o build/libgui.o
 
 build/programs/CREATE build/programs/PIXEL build/programs/MUSIC: $(SOFTWARE_FONT)
 
 build/programs/SPRPLAY: examples/gui/sprplay.c build/compat/libgfx.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o build/sprplay.o $<
+	build/cons32cc --isa=7 -I kernel/include -o build/sprplay.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/sprplay.o build/compat/libgfx.o
 
 build/programs/SWATCHES: examples/gui/swatches.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o build/swatches.o $<
+	build/cons32cc --isa=7 -I kernel/include -o build/swatches.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/swatches.o build/libgui.o
 
 build/gui-probe: tests/integration/gui/client.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -I system/libgui -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
 build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
-	build/cons32cc --isa=6 -I kernel/include -I system/libgui -o $@.o $<
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
 CREATE_TESTS = test-create-c test-create-hc test-create-lisp
@@ -102,7 +102,7 @@ GUI_THEMES = $(wildcard system/themes/*.THM)
 
 build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o $@ system/gui/gui.HC
+	build/cons32cc --isa=7 -I kernel/include -o $@ system/gui/gui.HC
 
 build/programs/GUI: build/system-objs/GUI.o build/compat/libgfx.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
@@ -115,7 +115,7 @@ build/desk_art.h: system/gui/workstation.py
 
 build/system-objs/GUI2.o: $(GUI_SOURCES) build/desk_art.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
-	build/cons32cc --isa=6 -I kernel/include -o $@ system/gui/gui_v2.HC
+	build/cons32cc --isa=7 -I kernel/include -o $@ system/gui/gui_v2.HC
 
 GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o
 build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/cons32-ld
@@ -188,7 +188,7 @@ test-gui-drag: $(DRAG_DEPS) build/gui-probe
 test-gui-v2: test-gui-drag
 
 build/gui-console-load.o: tests/gui/console_load.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	build/cons32cc --isa=6 -I kernel/include -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/gui-console-load: build/gui-console-load.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $<

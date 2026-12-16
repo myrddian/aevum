@@ -8,7 +8,7 @@ GRAV_SRC = $(GRAV)/main.c $(GRAV)/gravity.c $(GRAV)/sky.c $(GRAV)/sound.c \
 
 build/gravitas: $(GRAV_SRC) $(GRAV)/gravitas.h $(GRAV_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
                 build/cons32cc build/cons32-ld build/libc.o make/gravitas.mk
-	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I $(GRAV) -o $@.o $(GRAV_SRC)
+	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I $(GRAV) -o $@.o $(GRAV_SRC)
 	build/cons32-ld --libc build/libc.o -o $@ $@.o $(GRAV_LIBS)
 
 build/GRAV.DAT: $(GRAV)/atlas.py build/font8x16.bin

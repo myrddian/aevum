@@ -9,7 +9,7 @@
 #include "context.h"
 #include "stack.h"
 
-static bool indexed_context_valid(const Microinstruction *ins, bool writes)
+static bool indexed_context_valid(const Microinstruction *ins, bool writes, bool private_operands)
 {
     if (ins->alu != ALU_PASS_M || ins->l != L_A || ins->mem != MEM_NONE || ins->m == M_RPOP ||
         (writes && ins->m == M_CTX)) {
@@ -19,10 +19,10 @@ static bool indexed_context_valid(const Microinstruction *ins, bool writes)
         return (ins->a >= CTX_FAULT_COUNT && ins->a <= CTX_FAULT_CONTROL) ||
                ins->a == CTX_CLOCK_HIGH_LATCH;
     }
-    return ins->a >= CTX_FAULT_COUNT && ins->a <= CTX_FAULT_CAUSE;
+    return ins->a >= CTX_FAULT_COUNT && ins->a <= (private_operands ? CTX_LIVE_OPERANDS : CTX_FAULT_CAUSE);
 }
 
-static bool valid_fields(const Microinstruction *ins)
+static bool valid_fields(const Microinstruction *ins, bool private_operands)
 {
     bool bitfield = ins->alu == ALU_EXTRACT || ins->alu == ALU_DEPOSIT || ins->seq == SEQ_DISPATCH;
     bool uses_rpush = ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_RPUSH;
@@ -36,12 +36,12 @@ static bool valid_fields(const Microinstruction *ins)
         (ins->dest_kind == DEST_M_SPACE && ins->dest > DEST_XCHG)) {
         return false;
     }
-    if (!stack_deep_fields_valid(ins)) {
+    if (!stack_deep_fields_valid(ins, private_operands)) {
         return false;
     }
     bool writes_context = ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_CTX;
     if ((ins->m == M_CTX || writes_context) &&
-        (!indexed_context_valid(ins, writes_context) || uses_rpush)) {
+        (!indexed_context_valid(ins, writes_context, private_operands) || uses_rpush)) {
         return false;
     }
     if (bitfield ? ins->position + ins->width > 32 : (ins->position != 0 || ins->width != 1)) {
@@ -80,6 +80,11 @@ static bool valid_sequencing(uint64_t word, const Microinstruction *ins)
 
 bool cons32_decode(uint64_t word, Microinstruction *out)
 {
+    return decode_control(word, out, false);
+}
+
+bool decode_control(uint64_t word, Microinstruction *out, bool private_operands)
+{
     Microinstruction ins = {
         .seq = (word >> 60) & 15u,
         .cond = (word >> 57) & 7u,
@@ -97,7 +102,7 @@ bool cons32_decode(uint64_t word, Microinstruction *out)
         .width = (word & 31u) + 1u,
     };
 
-    if (!valid_sequencing(word, &ins) || !valid_fields(&ins)) {
+    if (!valid_sequencing(word, &ins) || !valid_fields(&ins, private_operands)) {
         return false;
     }
     stack_decode(&ins);

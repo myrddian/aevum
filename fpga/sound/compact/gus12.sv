@@ -42,7 +42,7 @@ module gus12 (
 	logic [10:0] cutoff;
 	logic [3:0] resonance;
 	logic [2:0] mode;
-	logic [17:0] phase;
+	logic [18:0] phase;
 	logic pending;
 	wire [3:0] id = offset[9:6] - 4'd4;
 	wire [3:0] regno = offset[5:2];
@@ -60,7 +60,7 @@ module gus12 (
 	wire start = state == IDLE && (tick || pending);
 	wire [3:0] row_id = host ? id : index;
 	assign row = initialized[row_id] ? fetched : '0;
-	assign tick = !reset && phase >= 18'd159559;
+	assign tick = !reset && phase >= 19'd319559;
 
 	// Eight points minimum for a loop. A lead-in may start below FIRST.
 	wire [18:0] minimum_last = {1'b0,row.first} + 19'd7;
@@ -384,7 +384,7 @@ endfunction
 			resonance <= 0;
 			mode <= 0;
 		end else begin
-			phase <= tick ? phase - 18'd159559 : phase + 18'd441;
+			phase <= tick ? phase - 19'd319559 : phase + 19'd441;
 			if (start) pending <= 0;
 			else if (tick) pending <= 1;
 			if (tick) begin

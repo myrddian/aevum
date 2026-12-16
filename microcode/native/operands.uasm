@@ -1,0 +1,70 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; One explicit frame occupies count + 1 words at decreasing RAM addresses.
+; The published DSP points to [count, oldest, ..., TOS]. No RAM address
+; corresponds to a live register. CTX 20 reads count even when full.
+; A14, A15 and A20 hold DS_LIMIT, DS_BASE and the upper RAM bound.
+; All address and depth checks precede the first pop. A failed bus word
+; leaves its operand uncommitted. The trap path abandons a partial save.
+
+save_operands:
+    PASS_M A20 CTX -> A5
+    PASS_L A5 ZERO -> M6
+    DEPOSIT A0 M6 2 7 -> M4             ; bytes of payload
+    EXTRACT A0 DSP 0 2 FLAGS
+    SUB A20 DSP FLAGS IF NZ TRAP 2
+    SUB A15 DSP FLAGS IF NC TRAP 2
+    PASS_M A0 DSP -> A6 IF NC TRAP 2
+    SUB A6 FOUR -> A6 FLAGS             ; address of first payload or empty count
+    SUB A6 M4 -> A10 FLAGS IF NC TRAP 2
+    PASS_L A14 ZERO -> M5 IF NC TRAP 2
+    SUB A10 M5 FLAGS                     ; lowest word >= DS_LIMIT
+    PASS_L A5 ZERO FLAGS IF NC TRAP 2
+    IF Z JMP save_count
+save_word:
+    PASS_L A6 TOS POP STORE
+    SUB A6 FOUR -> A6
+    SUB A5 ONE -> A5 FLAGS
+    IF NZ JMP save_word
+save_count:
+    PASS_L A6 M6 STORE
+    PASS_L A6 ZERO -> DSP RET
+
+; Preserve at most one result above the restored operands. Refuse a corrupt
+; count, a short frame, or a combined depth over 64 before moving anything.
+restore_operands:
+    PASS_M A20 CTX -> A5
+    SUB A5 M2 FLAGS
+    EXTRACT A0 DSP 0 2 FLAGS IF C TRAP 2
+    PASS_M A0 DSP -> A6 IF NZ TRAP 1
+    PASS_L A14 ZERO -> M4
+    SUB A6 M4 FLAGS
+    SUB A15 DSP -> A8 FLAGS IF NC TRAP 1
+    PASS_L A15 ZERO -> M5 IF NC TRAP 1
+    SUB A20 M5 FLAGS
+    SUB A8 FOUR -> A8 FLAGS IF NC TRAP 1
+    IF NC TRAP 1
+    PASS_L A6 ZERO -> M6 LOAD
+    DEPOSIT A0 ONE 6 1 -> A10            ; 64
+    PASS_L A5 ZERO -> M5
+    SUB A10 M5 -> A10
+    SUB A10 M6 FLAGS                     ; 64 - result words >= count
+    DEPOSIT A0 M6 2 7 -> M4 IF NC TRAP 2
+    SUB A8 M4 FLAGS                     ; payload fits below DS_BASE
+    PASS_L A5 ZERO FLAGS IF NC TRAP 1
+    IF Z JMP restore_count
+    PASS_L TOS ZERO -> M7 POP
+restore_count:
+    PASS_M A0 M6 -> A10 FLAGS
+    IF Z JMP restore_done
+restore_word:
+    ADD A6 FOUR -> A6
+    PASS_L A6 ZERO -> TOS PUSH LOAD
+    SUB A10 ONE -> A10 FLAGS
+    IF NZ JMP restore_word
+restore_done:
+    ADD A6 FOUR -> DSP
+    PASS_L A5 ZERO FLAGS
+    IF Z RET
+    PASS_M A0 M7 -> TOS PUSH RET

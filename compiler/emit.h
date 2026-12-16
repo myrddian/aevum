@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 /*
- * The image under construction: a list of native ISA v6 instructions, data words and labels
+ * The image under construction: a list of native ISA v7 instructions, data words and labels
  * with symbolic operands. Both writers work from this one list, so the C32N image and the -S
  * text cannot disagree. Addresses are assigned by image_layout once code generation is done.
  *
@@ -119,7 +119,7 @@ void peephole(Image *im, int *positions);
  * relocation for the loader. */
 void peephole_lift(Image *im);
 
-/* image.c: the C32N v6 image and asm_out.c: its portable assembly spelling. */
+/* image.c: the C32N v7 image and asm_out.c: its portable assembly spelling. */
 void image_write_c32n(const Image *im, Buffer *b);
 void asm_write(const Image *im, Buffer *b);
 

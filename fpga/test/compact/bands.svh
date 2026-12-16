@@ -22,8 +22,8 @@
 		end
 	end
 	always @(posedge cpu_clk) if (!machine.reset) begin
-		if(phase==4 || (machine.gfx_sel && machine.ready && (machine.error || machine.reason!=0)))
-			$fatal(1,"guest error %x",machine.address);
+		if(phase==4 || (machine.slot0_status>1))
+			$fatal(1,"guest error %x",machine.csc.addr);
 	end
 	initial begin
 		int fd;
@@ -38,7 +38,7 @@
 		@(negedge cpu_clk);
 		upload(34824);
 		assert(loaded);
-		wait(machine.video.graphics.scan_fwd.done);
+		wait(machine.gfx.video.graphics.scan_fwd.done);
 		scaler_rev.FB_VBL=1;
 		repeat(12) @(negedge cpu_clk);
 		assert(lines==2400);

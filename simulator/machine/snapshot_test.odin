@@ -120,7 +120,7 @@ restore_rejects_old_snapshot_versions :: proc(t: ^testing.T) {
 	SCENE_SIZE_OFFSET :: SNAPSHOT_ROM_END + cpu.VIDEO_OFFSET + 4
 	testing.expect_value(t, string(snapshot[SCENE_SIZE_OFFSET:][:4]), "\x80\x02\xe0\x01")
 	expected := inspect(&fork)
-	for version in ([?]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 255}) {
+	for version in ([?]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 255}) {
 		snapshot[4] = version
 		testing.expectf(t, !restore_snapshot(&fork, snapshot), "version %d accepted", version)
 	}
@@ -181,7 +181,7 @@ snapshot_restores_packed_control_image :: proc(t: ^testing.T) {
 	testing.expect(t, restore_snapshot(&fork, snapshot))
 	testing.expect_value(t, inspect(&fork).native.bus_profile, u32(cpu.BUS_PROFILE_V5_1))
 	testing.expect_value(t, inspect(&fork).native.fault_control, 1)
-	testing.expect_value(t, fork.version, 6)
+	testing.expect_value(t, fork.version, 7)
 
 	snapshot[SNAPSHOT_CPU_START + 8 * SNAPSHOT_CPU_PROFILE_WORD] = 0
 	testing.expect(t, !restore_snapshot(&fork, snapshot))

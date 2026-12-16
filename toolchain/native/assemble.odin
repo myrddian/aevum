@@ -105,8 +105,8 @@ assemble_line :: proc(state: ^Source, raw_line: string, line: int) -> string {
 
 @(private = "file")
 directive_version :: proc(state: ^Source, operand: string, has_operand: bool) -> string {
-	if !has_operand || operand != "6" {
-		return "Expected .version 6"
+	if !has_operand || operand != "7" {
+		return "Expected .version 7"
 	}
 	if state.explicit_version || len(state.entries) != 0 || len(state.labels) != 0 {
 		return ".version must occur once before code, data or labels"

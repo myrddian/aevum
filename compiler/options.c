@@ -26,7 +26,7 @@ const char options_usage[] =
     "  --compile-all  compile all the files as one program and write a C32N image\n"
     "  -c        accepted and ignored; with --compile-all, write an ELF object of all the files\n"
     "  --check   parse and check only, writing nothing\n"
-    "  --isa=6  write packed native ISA v6 code (the sole target)\n"
+    "  --isa=7  write packed native ISA v7 code (the sole target)\n"
     "  --frames    keep a physical frame in every function for backtraces\n"
     "  --frameless-leaves  omit eligible private leaf frames in a --compile-all native image\n"
     "                      (no effect on the SSA path, which drops unused frames itself)\n"
@@ -59,11 +59,11 @@ static int add_path(const char **list, int *count, int capacity, const char *pat
 /* The selected native ISA version and profile. */
 static int parse_isa(Options *opt, const char *value)
 {
-    if (strcmp(value, "6") == 0) {
-        opt->isa = CONS32_ISA_V6;
+    if (strcmp(value, "7") == 0) {
+        opt->isa = CONS32_ISA_V7;
         return 1;
     }
-    diag_error(NULL, 0, 0, "--isa must be 6");
+    diag_error(NULL, 0, 0, "--isa must be 7");
     return 0;
 }
 
@@ -186,7 +186,7 @@ int options_parse(Options *opt, int argc, char **argv)
 {
     int i = 1;
 
-    opt->isa = CONS32_ISA_V6;
+    opt->isa = CONS32_ISA_V7;
     opt->ssa = CONS32CC_SSA_DEFAULT;
     while (i < argc) {
         int used;

@@ -19,7 +19,7 @@ oracle=$GRAPHICS_ARGS
 . tests/integration/kernel/session.sh
 
 install_probe() {
-    build/cons32cc --isa=6 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
+    build/cons32cc --isa=7 -I kernel/include -o "$scratch/bench.o" "tests/benchmarks/$1.${3:-c}"
     build/cons32-ld --libc build/libc.o -o "$scratch/GB" "$scratch/bench.o" "build/compat/$2.o"
     system_img=$scratch/$1.img
     cp build/shell.img "$system_img"

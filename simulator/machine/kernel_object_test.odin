@@ -112,7 +112,7 @@ build_object :: proc(symbols: []Test_Symbol, machine_type: u16 = 0xC032,
 	endian.put_u16(file[18:20], .Little, machine_type)
 	endian.put_u32(file[20:24], .Little, 1)
 	endian.put_u32(file[32:36], .Little, u32(table))
-	endian.put_u32(file[36:40], .Little, 6)
+	endian.put_u32(file[36:40], .Little, 7)
 	endian.put_u16(file[46:48], .Little, 40)
 	endian.put_u16(file[48:50], .Little, 9)
 	endian.put_u16(file[50:52], .Little, 6)
@@ -315,7 +315,7 @@ kernel_object_places_data_after_an_odd_halfword_count :: proc(t: ^testing.T) {
 		testing.expect_value(t, end, RECORDS)
 	}
 	old := build_object(TEST_SYMBOLS_TABLE[:])
-	endian.put_u32(old[36:40], .Little, 0)
+	endian.put_u32(old[36:40], .Little, 6)
 	bad, accepted := read_kernel_object(old)
 	defer destroy_kernel_object(&bad)
 	testing.expect(t, !accepted)

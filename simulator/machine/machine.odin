@@ -34,7 +34,7 @@ Machine :: struct {
 	// Optional CLI hotspot sampler, owned by this host and excluded from snapshots.
 	hotspot: ^Hotspot_Profile,
 	gfx_profile: rawptr,
-	// The native decoder version for the debugger. Both native and raw control loads use v6.
+	// The native decoder version for the debugger. Native and raw control loads both use the private operand ABI.
 	version:     int,
 	// The kernel object's symbols loaded with --symbols (kernel_object.odin), empty without one.
 	// Reset and snapshots leave them alone.
@@ -222,14 +222,14 @@ load_rom :: proc(machine: ^Machine, image: []byte) -> bool {
 }
 
 load_program :: proc(machine: ^Machine, program: ^microcode.Program) -> bool {
-	if cpu.cons32_cpu_load_program(machine.cpu_state, &program.control[0], &program.dispatch[0]) == 0 {
+	if cpu.cons32_cpu_load_private_program(machine.cpu_state, &program.control[0], &program.dispatch[0]) == 0 {
 		return false
 	}
 	cpu.cons32_machine_seq_reset(machine.cpu_state, &machine.devices[0])
 	gfx_profile_clear(machine)
 	profile_clear(machine)
 	hotspot_restart(machine)
-	machine.version = native.VERSION_V6
+	machine.version = native.VERSION_V7
 	return true
 }
 

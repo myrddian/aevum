@@ -71,7 +71,7 @@ jq -e -s '
     ($r["2"].result.isError == false) and
     ($r["3"].result.structuredContent.lines as $l |
         $l[0] == "boot: validating kernel image" and
-        ($l[1] | test("^boot: native ISA 6, 16 MiB RAM, kernel ELF [0-9]+ bytes$")) and
+        ($l[1] | test("^boot: native ISA 7, 16 MiB RAM, kernel ELF [0-9]+ bytes$")) and
         ($l[2] | test("^boot: relocating kernel to [0-9a-f]{8}$")) and
         $l[3] == "boot: transferring control to kernel" and
         ($l[4] | test("^CONS-32 kernel [0-9]+[.][0-9]+[.][0-9]+[+][0-9]+$")) and

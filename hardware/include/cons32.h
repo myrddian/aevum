@@ -167,6 +167,8 @@ uint32_t cons32_cpu_restore(void *state, const uint64_t *words);
  * entries.
  */
 uint32_t cons32_cpu_load_program(void *state, const uint64_t *control, const uint16_t *dispatch);
+/* Load the C32U v4 compact control store with 64 private operands. */
+uint32_t cons32_cpu_load_private_program(void *state, const uint64_t *control, const uint16_t *dispatch);
 /* Compatibility entry point for the sole CPU profile CONS32_BUS_PROFILE_V5_1. */
 uint32_t cons32_cpu_load_program_profile(void *state, const uint64_t *control,
                                         const uint16_t *dispatch, uint32_t profile);

@@ -12,7 +12,7 @@
  * scalar writers. A data word is still naturally aligned after preceding text. */
 void image_write_c32n(const Image *im, Buffer *b)
 {
-    static const char header[8] = { 'C', '3', '2', 'N', 6, 0, 0, 0 };
+    static const char header[8] = { 'C', '3', '2', 'N', 7, 0, 0, 0 };
     int i;
 
     buf_put(b, header, sizeof header);

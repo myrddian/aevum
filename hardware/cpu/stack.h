@@ -60,12 +60,12 @@ void stack_reset_write_back(Cpu *cpu);
 enum { DEEP_READS = 1, DEEP_WRITES = 2, DEEP_EXCHANGES = 4, DEEP_FROM_OPERAND = 8 };
 
 /* The decode rules for a microword that names a depth. True when it names none. */
-bool stack_deep_fields_valid(const Microinstruction *ins);
+bool stack_deep_fields_valid(const Microinstruction *ins, bool private_operands);
 
 /* Sets ins->deep and adds a fixed depth to the static requirements. */
 void stack_deep_decode(Microinstruction *ins);
 
-/* Bad_Instruction: an operand depth with no valid operand latch or beyond STACK_NEAR_DEPTH. */
+/* Missing operand latch in either profile, or an unsupported dynamic depth in legacy mode. */
 bool stack_deep_bad(const Cpu *cpu, const Microinstruction *ins);
 
 /* The entries a deep access needs on chip and in the logical stack, or 0. */

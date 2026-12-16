@@ -9,15 +9,9 @@
 // The arguments stay where the caller pushed them and a frameless function keeps no ENTER. A swap
 // of two loop-carried values at the back edge is one XCH. Twelve values live at once fit the
 // register cap (SSA_REG_CAP); with thirteen one goes to the frame, and with seventy the least used
-// do. In deep_expression the argument is read under 70 pending loads of distinct words, past PICK's
-// near reach, so it goes to the frame and is read with LDL. A value live across a call to the
-// deep callee in a loop costs as much spilled as in the frame, ENTER and LEAVE included, and a
-// tie goes to the frame (across_deep; ssa_shapes/calls.c has the other cases). One live only
-// between calls stays (between_calls). The slots of opened are opened by their first stores, not by LIT 0; so are those of top_loop, whose
-// loop-carried values are pushed at the entry's exit copy, and an early return in early drops
-// only the argument, before the other slots are opened. wide has more argument words than
-// positions, so ssa_alloc refuses it and it takes the normal path's code (ENTER 256), not step 2's
-// lowering (ENTER 512).
+// do. Deep right-nested expressions split into explicit saved segments. Calls use the
+// frame path and save any live accumulator. The wide function receives a single pointer
+// to its 64-word argument block and copies its named parameters to the frame.
 // ssa-asm: swap_loop XCH
 // ssa-asm-not: swap_loop ENTER
 // ssa-asm-not: swap_loop LDL
@@ -31,12 +25,16 @@
 // ssa-asm: deep_expression LDL
 // ssa-asm-not: deep_expression PICK.long
 // ssa-asm: across_deep LDL
-// ssa-asm-not: between_calls LDL
-// ssa-asm-not: between_calls STL
+// ssa-refused: between_calls context
+// ssa-seq: between_calls LDL -8 | SAVE | LDL -4 | CALL deep_callee | RESTORE | ADD | STL -8
+// ssa-asm-count: between_calls 1 SAVE
+// ssa-asm-count: between_calls 1 RESTORE
 // ssa-asm-not: opened LIT.short 0
 // ssa-asm-not: top_loop LIT.short 0
 // ssa-asm-not: early LIT.short 0
-// ssa-asm: wide ENTER 256
+// ssa-seq: wide ENTER 260 | DUP | STL -260 | DUP | LOAD
+// ssa-seq: wide LDL -260 | LIT 252 | ADD | LOAD
+// ssa-asm-count: wide 64 LOAD
 // ssa-asm-not: wide ENTER 512
 
 int g;

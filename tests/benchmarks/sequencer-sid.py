@@ -40,7 +40,7 @@ def build(output):
     program = output / 'SIDBENCH'
     image = output / 'sid.img'
     trace = output / 'trace'
-    run(BUILD / 'cons32cc', '--isa=6', '-I', 'kernel/include', '-o', obj,
+    run(BUILD / 'cons32cc', '--isa=7', '-I', 'kernel/include', '-o', obj,
         'tests/benchmarks/sequencer-sid.c')
     run(BUILD / 'cons32-ld', '--libc', BUILD / 'libc.o', '-o', program, obj, BUILD / 'libsnd.o')
     shutil.copyfile(BUILD / 'shell.img', image)

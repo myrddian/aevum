@@ -15,7 +15,7 @@
  *       CALL cons32_console_init
  *       CALL __cc_entry; HALT
  *
- * followed by the routines start.c gives the runtime, in native ISA v6 (spec/abi/c-calling-v1.md):
+ * followed by the routines start.c gives the runtime, in native ISA v7 (spec/abi/c-calling-v7.md):
  *   abort:  LIT DEADBEEF; HALT
  *   exit:   HALT                       the status is TOS
  *   abs:    DUP; LIT 0; LT; JZ done; NEG; done: RET

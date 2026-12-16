@@ -10,7 +10,8 @@
 # the report line `ssa: FUNC refused REASON`. Each `// ssa-asm: FUNC TEXT` line needs TEXT in the
 # --ssa -S code of FUNC, encoding widths aside, and each `// ssa-asm-not: FUNC TEXT` line needs it
 # absent, with or without them. Each `// ssa-asm-count: FUNC N TEXT` line needs exactly N lines
-# with TEXT in that code. Each `// ssa-same: FUNC` line needs the --ssa code of FUNC to be
+# with TEXT in that code. Each `// ssa-seq: FUNC OP | OP` checks consecutive instructions
+# within that function. Each `// ssa-same: FUNC` line needs the --ssa code of FUNC to be
 # its --no-ssa code, label numbers and addresses aside: a function that stays on the old path.
 # No PICK, PUT or XCH of the --ssa code may reach past depth 62.
 # Each `// ssa-count: FUNC N TEXT` line needs exactly N lines with TEXT in the dump of FUNC, and
@@ -91,6 +92,15 @@ run_ssa_asm_counts() {
 
 # Checks the ssa-asm: and ssa-asm-not: lines of file $1 against the --ssa code in ssa.s32.
 run_ssa_asm() {
+    directives ssa-seq "$1" > "$scratch/want"
+    while read -r fn seq; do
+        ssa_asm_section "$fn" "$scratch/ssa.s32" > "$scratch/shape.s32"
+        if has_sequence "$seq"; then
+            passed=$((passed + 1))
+        else
+            fail "$name $fn" "--ssa code lacks sequence '$seq'"
+        fi
+    done < "$scratch/want"
     directives ssa-asm "$1" > "$scratch/want"
     while read -r fn text; do
         if ssa_asm_section "$fn" "$scratch/ssa.s32" | grep -Fq -- "$text"; then
@@ -239,7 +249,7 @@ run_ssa_guard() {
                 -o "$scratch/$mode.s32" 2> "$scratch/$mode.report" ||
             ! "$native" asm "$scratch/$mode.s32" > "$scratch/guard.c32n" ||
             ! "$monitor" --native "$scratch/guard.c32n" --max-clocks 5000000 > "$scratch/guard.out" ||
-            ! grep -q ' SP=00EFFFFC RP=01000000 .* TOS=0000002A$' "$scratch/guard.out"; then
+            ! grep -q ' SP=00F00000 RP=01000000 .* TOS=0000002A$' "$scratch/guard.out"; then
             fail "SSA guard $mode" "copy or retry result, image, or stack pointers differ"
             return
         fi
@@ -248,9 +258,14 @@ run_ssa_guard() {
                 sed -E '/^[[:space:]]+NOP$/d; s/\.(short|long) / /' > "$scratch/$fn-$mode"
         done
     done
-    if grep -Fqx 'ssa: transfer step4 normal' "$scratch/guarded.report" &&
+    # Both calls in transfer start with only their arguments live. Even an unguarded build
+    # must respect the allocation barrier. The final proof can omit both empty saves.
+    if grep -Fqx 'ssa: transfer refused context' "$scratch/guarded.report" &&
+        grep -Fqx 'ssa: transfer refused context' "$scratch/plain.report" &&
         cmp -s "$scratch/transfer-guarded" "$scratch/transfer-normal" &&
-        ! cmp -s "$scratch/transfer-guarded" "$scratch/transfer-plain" &&
+        cmp -s "$scratch/transfer-guarded" "$scratch/transfer-plain" &&
+        [ "$(grep -c 'CALL slice$' "$scratch/transfer-guarded")" -eq 2 ] &&
+        ! grep -Eq ' (SAVE|RESTORE)$' "$scratch/transfer-guarded" &&
         cmp -s "$scratch/answer-guarded" "$scratch/answer-plain" &&
         ! cmp -s "$scratch/answer-guarded" "$scratch/answer-normal"; then
         passed=$((passed + 1))

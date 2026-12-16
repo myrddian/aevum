@@ -19,7 +19,7 @@ open_wait :: proc(t: ^testing.T, system: ^machine.Machine, loc := #caller_locati
 		return {}, false
 	}
 	v := make_view(system)
-	testing.expect_value(t, v.version, 6, loc = loc)
+	testing.expect_value(t, v.version, 7, loc = loc)
 	testing.expect_value(t, step(&v, 2), Stop.None, loc = loc)
 	testing.expect_value(t, pc(&v), 0x06, loc = loc) // CALLI
 	return v, true

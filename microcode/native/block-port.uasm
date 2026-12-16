@@ -8,7 +8,7 @@
 .traps trap_
 
 op_outw:
-    SUB A15 DSP -> A35 FLAGS CALL block_operands
+    CALL block_operands
     PASS_L A23 ZERO -> M3 IF Z JMP block_zero
     PASS_M A0 M6 FLAGS
     OR A24 M3 -> M4 IF NZ TRAP 15
@@ -16,10 +16,9 @@ op_outw:
     EXTRACT A0 TOS 30 1 FLAGS IF NZ JMP block_word_address_error
     DEPOSIT A0 TOS 2 30 -> A29 IF NZ TRAP 15
     SUB A29 ONE -> A29
-    ; A port in a device window cannot wrap or meet the stack homes, but may hold the opcode.
+    ; A port in a device window cannot wrap, but may hold the opcode.
     ADD A29 NOS -> A28 FLAGS                    ; C: the source wraps
-    SUB A28 DSP FLAGS IF C TRAP 15              ; C: the source ends at or above DSP
-    SUB A37 M3 -> M4 IF C CALL block_source_stack     ; M4 = IR − port
+    SUB A37 M3 -> M4 IF C TRAP 15               ; M4 = IR − port
     EXTRACT A0 M4 2 30 FLAGS                    ; Z: the port word covers the opcode
     PASS_L A28 ZERO -> M4 IF Z TRAP 15
     SUB A20 M4 FLAGS                            ; NC or Z: the source leaves RAM

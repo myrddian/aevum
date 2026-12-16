@@ -31,6 +31,7 @@ To do this the code generator needs a model, not pattern matching:
 
 | Optimisation | What it does | Off switch | Measured | Record |
 | --- | --- | --- | --- | --- |
+| Call-free loops in functions with saves | Carries initialized, non-escaping integer locals in private registers between a single entry and exit. Returns modified locals to their frame before the next call. | `--no-stack-locals` | See the register loop regression fixture | [Calling convention](../spec/abi/c-calling-v7.md#calls) |
 | SSA optimisation and placement | Lifts eligible functions, optimises values and loops, places values on the data stack, closes dead slots and folds immediate ADD updates. Can select the frame-based backend per function. | `--no-ssa` or `make CONS32CC_SSA=0` | 1.70% fewer clocks across four fixed workloads, 10,258 fewer full-console spills | [ADR 0037](adr/0037-default-ssa.md) |
 | Peephole bundle | Conditions as jumps, `a != b` as `SUB; JZ`, constant folding, no mask before a narrow store, symbol plus offset as one addend, pure operands reordered instead of swapped, and more | none | loader −15.6 %, boot −10.5 %, REPL −7.1 %, `.text` −9 to −14 % | [perf log 2026-11-30](research/perf-log.md), study fix 3 |
 | Stack exchange use | `PICK n` / `PUT n` / `XCH n` at 1 clock to depth 62; `SWAP` kept as `XCH 1`'s short form | none (ISA) | see the next row | [ADR 0033](adr/0033-stack-exchange.md) |

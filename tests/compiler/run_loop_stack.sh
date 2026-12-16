@@ -24,8 +24,8 @@ check_report() {
 for flag in '' '-S'; do
     # The loop-stack modes turn stack-resident locals and the SSA path off, so the plain build
     # does too.
-    "$cc" --compile-all --isa=6 --no-stack-locals --no-ssa ${flag:+"$flag"} "$fixture" -o "$scratch/plain"
-    "$cc" --compile-all --isa=6 ${flag:+"$flag"} --verify-loop-stacks "$fixture" \
+    "$cc" --compile-all --isa=7 --no-stack-locals --no-ssa ${flag:+"$flag"} "$fixture" -o "$scratch/plain"
+    "$cc" --compile-all --isa=7 ${flag:+"$flag"} --verify-loop-stacks "$fixture" \
         -o "$scratch/proven" 2> "$scratch/report"
     cmp "$scratch/plain" "$scratch/proven"
     check_report declared_array 'verified peak=[0-9]+ candidate=i .+'
@@ -42,7 +42,7 @@ for flag in '' '-S'; do
     check_report unreachable 'declined unreachable-preheader'
 done
 
-"$cc" --compile-all --isa=6 --verify-loop-stacks tests/benchmarks/mix.c \
+"$cc" --compile-all --isa=7 --verify-loop-stacks tests/benchmarks/mix.c \
     -o "$scratch/mix.c32n" 2> "$scratch/report"
 check_report sort 'verified peak=[0-9]+ candidate=j .+'
 check_report sort 'verified peak=[0-9]+ candidate-none nested-loop'

@@ -20,6 +20,10 @@ v19_image :: proc(t: ^testing.T, system: ^Machine) -> []byte {
 	if !testing.expect(t, init(system)) {
 		return nil
 	}
+	// The fixture deliberately loads the legacy CPU profile.
+	program := boot_program()
+	ok := cpu.cons32_cpu_load_program(system.cpu_state, &program.control[0], &program.dispatch[0])
+	testing.expect_value(t, ok, 1)
 	testing.expect_value(t, write_memory(system, 0x2000, {0xC0DE0019}, 4), Debug_Error.None)
 	snapshot := make([]byte, snapshot_size(system))
 	testing.expect(t, save_snapshot(system, snapshot))
@@ -116,7 +120,7 @@ legacy_files_restore :: proc(t: ^testing.T) {
 			testing.expectf(t, string(saved) == string(snapshot), "v%d saves another image", file.version)
 		}
 		// An older file with the v19 header layout is not a file of its version.
-		legacy[4] = SNAPSHOT_VERSION
+		legacy[4] = SNAPSHOT_CONFIG_VERSION
 		testing.expect(t, !restore_snapshot(&fork, legacy))
 	}
 }
@@ -162,7 +166,7 @@ v19_refusals :: proc(t: ^testing.T) {
 
 	snapshot[4] = 0x14
 	expect_refused(t, &fork, snapshot, "header version 20")
-	snapshot[4] = SNAPSHOT_VERSION
+	snapshot[4] = SNAPSHOT_CONFIG_VERSION
 	refuse_word(t, &fork, snapshot, G, 0, "G of 0")
 	refuse_word(t, &fork, snapshot, G, cpu.GRAPHICS_V2, "G of 2")
 	refuse_word(t, &fork, snapshot, G, 3, "G of 3")

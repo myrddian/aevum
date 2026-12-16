@@ -57,9 +57,9 @@ if {$buffered} {
     # Bound delivery below one destination period and retain hold checks.
     set_max_delay 12.0 -from $host_reset -to $ddr_first
     set_max_delay 12.0 -from $led_src -to $led_first
-    # The CPU samples on phase 4. Only odd memory ticks can update these
-    # reply registers. TimeQuest rounds four 7.8125 ns ticks to 31.248 ns
-    # and places the falling CPU edge at 31.250 ns. Bound this transfer
+    # The CPU samples on phases 2 and 6. Only odd memory ticks can update these
+    # reply registers. TimeQuest rounds two 7.8125 ns ticks to 15.624 ns
+    # and places the falling CPU edge at 15.625 ns. Bound this transfer
     # by one 128 MHz period, rounded down. Keep the default hold check.
     set reply_src [get_registers {*|machine|ram|accepted *|machine|ram|accepted~* *|machine|ram|reply[*]*}]
     set reply_dst [get_registers {*|machine|ram|ack *|machine|ram|ack~* *|machine|ram|response[*]*}]

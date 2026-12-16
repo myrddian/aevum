@@ -11,9 +11,9 @@ create_timing_netlist
 read_sdc
 update_timing_netlist
 set cpu [get_registers {*|machine|soc|cpu|*}]
-set blit [get_registers {*|machine|video|graphics|u_blitter|*}]
-set synth [get_registers {*|machine|audio|*}]
-set mult [get_pins {*|machine|soc|cpu|alu|Mult*|*}]
+set blit [get_registers {*|machine|gfx|video|graphics|u_blitter|*}]
+set synth [get_registers {*|machine|sound|audio|*}]
+set mult [get_pins {*|machine|soc|cpu|mult|Mult*|*}]
 if {![get_collection_size $mult]} {error "missing CPU multiply pins"}
 set report [open output_files/units.tsv w]
 puts $report "corner\tcheck\tunit\tslack_ns\tlevels\tfrom\tto"

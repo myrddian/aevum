@@ -24,7 +24,7 @@ STEP_CLOCKS=50000000
 # shellcheck source=tests/integration/kernel/session.sh
 . tests/integration/kernel/session.sh
 
-build/cons32cc --isa=6 -I kernel/include -o "$scratch/gtext.o" tests/benchmarks/gfx-text.c
+build/cons32cc --isa=7 -I kernel/include -o "$scratch/gtext.o" tests/benchmarks/gfx-text.c
 build/cons32-ld --libc build/libc.o -o "$scratch/GTEXT" "$scratch/gtext.o" "$libgfx"
 cp "$system_img" "$scratch/gtext.img"
 build/cons32-disk "$scratch/gtext.img" put "$scratch/GTEXT" /BIN/GTEXT

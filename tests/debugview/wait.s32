@@ -5,7 +5,7 @@
 
 ; Debug view fixture: an indirect call to a routine that waits for console input, so stepping
 ; over it returns only once a key is pushed.
-.version 6
+.version 7
     LIT wait        ; 00000000
     CALLI           ; 00000006, returns to 00000008
     HALT            ; 00000008

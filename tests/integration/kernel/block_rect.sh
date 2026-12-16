@@ -38,10 +38,10 @@ build_command() {
 }
 
 fixture=tests/integration/kernel/block-access/rect_hc.HC
-"$cc" --isa=6 -I system/include -o "$scratch/rect_hc.o" "$fixture"
+"$cc" --isa=7 -I system/include -o "$scratch/rect_hc.o" "$fixture"
 "$ld" --libc "$libc" -o "$scratch/RECTHC" "$scratch/rect_hc.o"
-"$cc" --compile-all --isa=6 -S -I system/include -o "$scratch/rect.s32" "$fixture"
-"$cc" --compile-all --isa=6 -I system/include -o "$scratch/rect.c32n" "$fixture"
+"$cc" --compile-all --isa=7 -S -I system/include -o "$scratch/rect.s32" "$fixture"
+"$cc" --compile-all --isa=7 -I system/include -o "$scratch/rect.c32n" "$fixture"
 "$native" asm "$scratch/rect.s32" | cmp - "$scratch/rect.c32n"
 "$native" disasm "$scratch/rect.c32n" >"$scratch/disassembled.s32"
 for name in MOVER FILLR MOVEK; do
@@ -50,7 +50,7 @@ for name in MOVER FILLR MOVEK; do
 done
 printf '%s\n' '#include <cons32_block.h>' 'int main(void) { return __builtin_mover(0, 0); }' \
     >"$scratch/arity.c"
-if "$cc" --isa=6 --check -I system/include "$scratch/arity.c" 2>"$scratch/arity-diag"; then
+if "$cc" --isa=7 --check -I system/include "$scratch/arity.c" 2>"$scratch/arity-diag"; then
     fail "builtin accepted extra operands"
 fi
 grep -F "'__builtin_mover' takes 1 argument" "$scratch/arity-diag" >/dev/null
@@ -61,7 +61,7 @@ cp "$system_img" "$scratch/rect.img"
 
 start rect
 cmd 'cd /RECT'
-build_command 'run CC --isa=6 -c rect_hc.HC' 5
+build_command 'run CC --isa=7 -c rect_hc.HC' 5
 build_command 'run LD -o RECTHC rect_hc.o' 2
 cmd 'run ./RECTHC' 30000000
 cmd 'run /BIN/TST/BLOCKRECT' 50000000
@@ -70,7 +70,7 @@ clocks 50000000
 screen
 finish "$scratch/rect.img" "$scratch/rect-out.img"
 
-expect_lines 2 '/RECT> run CC --isa=6 -c rect_hc.HC' '/RECT>' 'exit 0'
+expect_lines 2 '/RECT> run CC --isa=7 -c rect_hc.HC' '/RECT>' 'exit 0'
 expect_lines 3 '/RECT> run LD -o RECTHC rect_hc.o' '/RECT>' 'exit 0'
 expect_lines 4 '/RECT> run ./RECTHC' '/RECT>' 'exit 87'
 expect_lines 6 '/RECT> run /BIN/TST/BLOCKRECT' '/RECT>' 'block rect passed' 'exit 86'

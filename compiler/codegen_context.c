@@ -11,13 +11,13 @@
  * block starts with DSP, RSP, FP, DS_LIMIT, DS_BASE, RS_LIMIT, RS_BASE, IE. The v5 builtin
  * appends the three pair words, and v5.1 adds four refusal fields and the clock latch. The call is
  *
- *         <save> <load> CALL Ls; JMP La
+ *         SAVE <save> <load> CALL Ls; JMP La
  *     Ls: the switch body
- *     La:
+ *     La: RESTORE
  *
  * so the RSP that the body saves includes the address of `JMP La`, where a context saved here
  * resumes. Every instruction is pinned against the peephole pass, which must not reorder the
- * register reads and writes or remove code after IRET and RET.
+ * register reads and writes or remove code after EI_RET and RET. IRQ frames use IRET separately.
  */
 
 /* The RDCTX and WRCTX code of each word of the block, in block order. */
@@ -63,14 +63,13 @@ static void word_address(Gen *g, int w)
     }
 }
 
-/* If save is not 0: SPILL, then each register into its word of *save. */
+/* If save is not 0, store the registers. DSP already points at the saved operand count. */
 static void save_registers(Gen *g, int pair, int skip, int words)
 {
     int w;
 
     stashed(g, pair, 0);
     ref(g, OP_JZ, skip, 0);
-    op(g, OP_SPILL);
     for (w = 0; w < words; w++) {
         if (words == 16 && w == 7) {
             stashed(g, pair, 8);
@@ -83,10 +82,8 @@ static void save_registers(Gen *g, int pair, int skip, int words)
     }
 }
 
-/* DI, then every register but DSP from *load. The load pointer stays on the data stack as a
- * floor below the working entries, so nothing is pushed at the DSP of the call while the new
- * DS_LIMIT is in force. The DS_BASE write discards it from the chip, which is harmless because
- * it is never read again. */
+/* Install every register except DSP. The load pointer stays in a private operand register
+ * across the stack limit changes. WRCTX consumes its argument and leaves the pointer intact. */
 static void load_registers(Gen *g, int pair, int words)
 {
     int i;
@@ -114,6 +111,7 @@ static void load_registers(Gen *g, int pair, int words)
         op(g, OP_LOAD);
         imm(g, OP_WRCTX, block_codes[load_order[i]]);
     }
+    op(g, OP_DROP);
 }
 
 /* DSP from *load, then the return that pops the new task's resume address. */
@@ -137,6 +135,7 @@ void gen_switch_context(Gen *g, Node *n)
     if (g->loop_stack != NULL) {
         g->loop_stack->raw_native = 1;
     }
+    op(g, OP_SAVE);
     gen_expr(g, n->lhs);
     gen_expr(g, n->rhs);
     ref(g, OP_CALL, body, 0);
@@ -159,10 +158,11 @@ void gen_switch_context(Gen *g, Node *n)
     word_address(g, 7);
     op(g, OP_LOAD);
     ref(g, OP_JZ, with_ret, 0);
-    load_dsp_and_return(g, pair, OP_IRET);
+    load_dsp_and_return(g, pair, OP_EI_RET);
     gen_label(g, with_ret);
     load_dsp_and_return(g, pair, OP_RET);
     gen_label(g, after);
+    op(g, OP_RESTORE);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

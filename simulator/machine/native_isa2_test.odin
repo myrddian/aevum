@@ -12,13 +12,13 @@ import cpu "cons32:simulator/bindings"
 // Native ISA v2 groups on the v2 microcode image. Expected words are derived by hand from
 // spec/isa/native-v2.md. Programs record results at RESULTS, top of stack first.
 
-// Runs a packed builder to HALT on system and expects an empty data stack.
+// Runs a packed builder to HALT on system and checks the software frame pointer returns to its base.
 @(private)
-run_v2 :: proc(t: ^testing.T, system: ^Machine, b: ^Builder, loc := #caller_location) -> State {
-
+run_v2 :: proc(t: ^testing.T, system: ^Machine, b: ^Builder, loc := #caller_location, operands := 0) -> State {
 	state := run_native(t, system, finish(b))
 	testing.expect_value(t, state.phase, cpu.Phase.Halted, loc)
 	testing.expect_value(t, state.native.dsp, 0x00F00000, loc)
+	testing.expect_value(t, int(state.native.buffered), operands, loc)
 	return state
 }
 
@@ -89,7 +89,8 @@ halfword_and_byte_faults :: proc(t: ^testing.T) {
 
 		state := run_native(t, &system, finish(&store))
 		testing.expect_value(t, state.fault, cpu.Fault.Memory_Error)
-		testing.expect_value(t, state.native.dsp, 0x00EFFFF8)
+		testing.expect_value(t, state.native.dsp, 0x00F00000)
+		testing.expect_value(t, state.native.buffered, 2)
 		tos, _ := native_tos(&system)
 		testing.expect_value(t, tos, 0x2005)
 		expect_ram(t, &system, 0x2004, {0x0000ABCD})
@@ -100,7 +101,8 @@ halfword_and_byte_faults :: proc(t: ^testing.T) {
 		lit(&load, 0x2003)
 		op(&load, opcode)
 		state := expect_native_fault(t, &load, .Memory_Error)
-		testing.expect_value(t, state.native.dsp, 0x00EFFFFC)
+		testing.expect_value(t, state.native.dsp, 0x00F00000)
+		testing.expect_value(t, state.native.buffered, 1)
 		testing.expect_value(t, state.native.tos, 0x2003)
 	}
 
@@ -212,7 +214,8 @@ div_by_zero :: proc(t: ^testing.T) {
 		lit(&zero, 0)
 		op(&zero, opcode)
 		state := expect_native_fault(t, &zero, .Micro_Trap, 9)
-		testing.expect_value(t, state.native.dsp, 0x00EFFFF8)
+		testing.expect_value(t, state.native.dsp, 0x00F00000)
+		testing.expect_value(t, state.native.buffered, 2)
 		testing.expect_value(t, state.native.tos, 0)
 		testing.expect_value(t, state.native.nos, 5)
 

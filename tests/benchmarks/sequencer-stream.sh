@@ -11,7 +11,7 @@ results=${1:-build/seqstreambench}
 mkdir -p "$results"
 odin build tools/seqbench -collection:cons32=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do "-out:$results/streambench"
-build/cons32cc --isa=6 -I kernel/include -o "$results/stream.o" tests/benchmarks/sequencer-stream.c
+build/cons32cc --isa=7 -I kernel/include -o "$results/stream.o" tests/benchmarks/sequencer-stream.c
 build/cons32-ld --libc build/libc.o -o "$results/SEQSTRM" "$results/stream.o"
 python3 - "$results/STREAM.BIN" <<'PY'
 import struct

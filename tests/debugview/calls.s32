@@ -5,7 +5,7 @@
 
 ; Debug view fixture: a recursive call, then word data. The control instructions relax
 ; to short forms; the tests check the resulting byte addresses.
-.version 6
+.version 7
     LIT 3           ; 00000000
     CALL count      ; 00000002, returns to 00000004
     HALT            ; 00000004

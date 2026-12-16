@@ -4,7 +4,7 @@
 ; See LICENSE for the terms governing use, modification, and redistribution.
 
 ; lisp_bitmap_has inlined, the study's 14 instructions, with the one-microword SWAP.
-.version 6
+.version 7
     LIT.long 10
     NOP
 loop:

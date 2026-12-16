@@ -6,7 +6,7 @@
 
 package blockbench
 
-// Hand-packed C32N v6 fixtures: the operands of one block operation, the operation and HALT.
+// Hand-packed C32N v7 fixtures: the operands of one block operation, the operation and HALT.
 // Literals use the long form, so a fixture's layout does not depend on assembler relaxation.
 
 import "cons32:native"
@@ -34,7 +34,7 @@ op :: proc(builder: ^Builder, opcode: native.Opcode) {
 // Returns an image owned by the caller and releases the builder.
 finish :: proc(builder: ^Builder) -> []byte {
 	image := make([]byte, native.HEADER_BYTES + 2 * len(builder.slots))
-	copy(image, native.HEADER_V6)
+	copy(image, native.HEADER_V7)
 	for slot, index in builder.slots {
 		offset := native.HEADER_BYTES + 2 * index
 		image[offset] = byte(slot)

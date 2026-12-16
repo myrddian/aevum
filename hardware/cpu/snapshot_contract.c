@@ -11,7 +11,8 @@
 
 /*
  * The eight words CPU block v8 appends (spec/snapshots/format-v19.md, CPU block v8): the bus
- * contract, REFRESH_AGE and six reserved words.
+ * contract, REFRESH_AGE and six reserved words. CPU block v9 assigns the first
+ * previously reserved word to the C32U v4 operand contract.
  */
 
 /* A forced refresh happens by age REFRESH_DEADLINE + 3 at the latest: no stored age reaches it. */
@@ -24,6 +25,7 @@ void snapshot_contract_save(const Cpu *cpu, uint64_t *words)
     }
     words[SW_BUS_CONTRACT] = cpu->bus_contract_9 ? 9 : 8;
     words[SW_REFRESH_AGE] = cpu->refresh_age;
+    words[SW_OPERAND_ABI] = cpu->stack.private_operands ? 4 : 0;
 }
 
 /*
@@ -52,7 +54,10 @@ bool snapshot_contract_load(Cpu *cpu, const uint64_t *words)
 {
     uint64_t contract = words[SW_BUS_CONTRACT];
     uint64_t age = words[SW_REFRESH_AGE];
-    for (uint32_t i = SW_REFRESH_AGE + 1; i < SW_V8_END; i++) {
+    if (words[SW_OPERAND_ABI] != 0 && words[SW_OPERAND_ABI] != 4) {
+        return false;
+    }
+    for (uint32_t i = SW_OPERAND_ABI + 1; i < SW_V8_END; i++) {
         if (words[i] != 0) {
             return false;
         }

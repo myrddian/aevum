@@ -5,7 +5,7 @@
 
 ; lisp_bitmap_has called with no frame (ADR 0033): the arguments stay where the caller pushed
 ; them, the callee reads them with PICK and XCH and clears them under the result with PUT.
-.version 6
+.version 7
     LIT.long 10
     NOP
 loop:

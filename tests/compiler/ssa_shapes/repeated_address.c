@@ -4,7 +4,9 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// ssa-asm-count: observe_counter 1 ; counter
+// ssa-asm-count: observe_counter 4 ; counter
+// ssa-seq: observe_counter LOAD | CALL change_counter
+// ssa-asm-not: observe_counter SAVE
 // ssa-asm-count: observe_counter 3 LOAD
 // ssa-asm-count: observe_counter 1 STORE
 // ssa-asm-count: observe_counter 1 CALL

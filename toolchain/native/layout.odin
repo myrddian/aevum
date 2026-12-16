@@ -140,7 +140,7 @@ serialize :: proc(state: ^Source, allocator: runtime.Allocator) -> ([]byte, Diag
 	if allocation_error != nil {
 		return nil, {1, "Could not allocate the output image"}
 	}
-	copy(out, native.HEADER_V6)
+	copy(out, native.HEADER_V7)
 	code := out[native.HEADER_BYTES:]
 	end := 0
 	for entry in state.entries {

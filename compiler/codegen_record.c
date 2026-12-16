@@ -12,16 +12,25 @@
 #define MAX_UNROLLED 8
 
 /* dst src -> dst, copying a record of type t in units of its alignment, capped at 4. */
-static void gen_copy(Gen *g, const Type *t)
+void gen_copy(Gen *g, const Type *t)
 {
     uint32_t unit = t->align >= 4 ? 4u : 1u;
     uint32_t count = (uint32_t)t->size / unit;
     uint32_t k;
 
     if (count > MAX_UNROLLED) {
+        int32_t src = gen_frame_alloc(g, 4);
+        int32_t dst = gen_frame_alloc(g, 4);
+
+        gen_imm(g, OP_STL, (uint32_t)src);
+        gen_imm(g, OP_STL, (uint32_t)dst);
+        gen_op(g, OP_SAVE);
+        gen_imm(g, OP_LDL, (uint32_t)dst);
+        gen_imm(g, OP_LDL, (uint32_t)src);
         gen_imm(g, OP_LIT, (uint32_t)t->size);
         gen_jump(g, OP_CALL, gen_helper(g, unit == 4 ? HELPER_COPY4 : HELPER_COPY1));
         gen_set_effect(g, g->im->count - 1, 3, 1); /* dst src n -> dst */
+        gen_op(g, OP_RESTORE);
         return;
     }
     for (k = 0; k < count; k++) {
@@ -69,10 +78,12 @@ void gen_zero_slot(Gen *g, int32_t slot, int size)
     uint32_t k;
 
     if (bytes / 4u > MAX_UNROLLED) {
+        gen_op(g, OP_SAVE);
         gen_imm(g, OP_LEAL, (uint32_t)slot);
         gen_imm(g, OP_LIT, bytes);
         gen_jump(g, OP_CALL, gen_helper(g, HELPER_ZERO4));
         gen_set_effect(g, g->im->count - 1, 2, 0); /* dst n -> */
+        gen_op(g, OP_RESTORE);
         return;
     }
     for (k = 0; k < bytes; k += 4u) {
