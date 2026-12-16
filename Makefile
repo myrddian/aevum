@@ -837,6 +837,7 @@ test-libscene bench-libscene: build/scene-bench build/system-v2.img build/kernel
 	PYTHONPATH=tests/integration python3 -B $(SCENE_BENCH)/run.py $@
 
 include make/graphics-core.mk
+include make/libmath.mk
 include make/managed-bench.mk
 include make/liquid.mk
 include make/afterglow.mk
@@ -851,10 +852,11 @@ $(DESKTOP_IMAGES) build/shell.img build/liquid.img build/afterglow.img:
 
 # The managed stack coexists with the standalone scene builder.
 DESKTOP_LISP = system/lisp/desktop/DESKTOP.LSP
-build/system-v2.img: build/system-v1.img $(DESKTOP_LISP) examples/gui/HERO.PX \
+build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) examples/gui/HERO.PX \
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
                      build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/lutlight build/LUTLIGHT.DAT \
                      build/liquid-bin build/LIQUID.DAT build/glow-bin build/GLOW.DAT build/GLOW.PCM \
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
 	cp $< $@.tmp
@@ -880,10 +882,13 @@ build/system-v2.img: build/system-v1.img $(DESKTOP_LISP) examples/gui/HERO.PX \
 	build/cons32-disk $@.tmp put build/libtext.o /SYS/LIB/LIBTEXT.O
 	build/cons32-disk $@.tmp put build/libdraw.o /SYS/LIB/LIBDRAW.O
 	build/cons32-disk $@.tmp put build/libpp.o /SYS/LIB/LIBPP.O
+	build/cons32-disk $@.tmp put build/libmath.o /SYS/LIB/LIBMATH.O
 	build/cons32-disk $@.tmp put build/libgfxcore.o /SYS/LIB/LIBGFXCORE.O
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	build/cons32-disk $@.tmp put $(DUEL)/DUEL2 /DEMO/DUEL
+	build/cons32-disk $@.tmp put build/lutlight /DEMO/LUTLIGHT
+	build/cons32-disk $@.tmp put build/LUTLIGHT.DAT /DEMO/LUTLIGHT.DAT
 	build/cons32-disk $@.tmp put build/liquid-bin /DEMO/LIQUID
 	build/cons32-disk $@.tmp put build/LIQUID.DAT /DEMO/LIQUID.DAT
 	build/cons32-disk $@.tmp put build/glow-bin /DEMO/AFTERGLOW

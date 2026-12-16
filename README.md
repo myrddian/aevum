@@ -31,6 +31,7 @@ The LGPLv3 incorporates the terms of the GPLv3.
 - [Managed V2 scene builder (LIBSCENE v2)](system/libscene2/LICENSE.md)
 - [Shared V2 graphics API (LIBGFXCORE)](system/libgfxcore/LICENSE.md)
 - [Pixel program builder (LIBPP)](system/libpp/LICENSE.md)
+- [CPU and PP lookup tables (LIBMATH)](system/libmath/LICENSE.md)
 - [Indexed drawing (LIBDRAW)](system/libdraw/LICENSE.md)
 - [Text and glyph masks (LIBTEXT)](system/libtext/LICENSE.md)
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
@@ -219,6 +220,9 @@ For a shared V2 frame, link [LIBGFXCORE.O](spec/abi/libgfxcore-v1.md) and
 for tilemaps and sprites, [LIBDRAW.O](spec/abi/libdraw-v1.md) for transfers,
 [LIBTEXT.O](spec/abi/libtext-v1.md) for glyph masks and [LIBPP.O](spec/abi/libpp-v1.md)
 to assemble [custom pixel programs](spec/abi/libgfxcore-pp-v1.md).
+[LIBMATH.O](spec/abi/libmath-v1.md) shares standard and custom byte tables
+between CPU code and PP REMAP. Try `run lutlight` in the V2 shell for a
+[moving light](examples/graphics/lutlight/main.c) with a two-pair pixel program.
 The [mixed guest](tests/graphics/mixed.c) shows the whole stack in one commit.
 `make test-gfxcore` checks both resolutions and device recovery.
 Use [optional compiled lists](spec/abi/libgfxcore-v1.md#optional-compiled-lists)
