@@ -175,9 +175,11 @@ void kit_split_set(KitObject *split, KitObject *a, KitObject *b, bool vertical, 
         return;
     }
     if (s->a != a) {
+        kit_forget(&s->pointer, s->a);
         kit_destroy(s->a);
     }
     if (s->b != b) {
+        kit_forget(&s->pointer, s->b);
         kit_destroy(s->b);
     }
     s->a = a;

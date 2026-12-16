@@ -155,6 +155,7 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     }
     if (!p->texture) {
         failure = core_alloc(display, CORE_VRAM, w * h, 0, &p->texture);
+        desk_textures += failure == 0;
     }
     if (!failure && (!p->image || core_view_info(display, p->image, &info))) {
         failure = core_view(display, p->texture, &s, &p->image);
@@ -185,6 +186,7 @@ static U0 DeskImages(class GuiState *g)
             failure = core_release(display, retired[i]);
             if (!failure) {
                 retired[i] = 0;
+                desk_textures--;
             }
         }
     }

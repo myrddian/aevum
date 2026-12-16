@@ -110,7 +110,8 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
         return KERR_INVALID;
     }
 #ifdef GUI_V2
-    // The compositor releases one retired texture a window per frame.
+    // A slot retires one texture at a time. Once retired, a window has no live texture until the
+    // next desktop frame has released the old one and allocated anew.
     if (p->texture && retired[slot]) {
         return KERR_BUSY;
     }
@@ -129,10 +130,14 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
     p->pages = GUI_RASTER_PAGES;
     memset(p->patch, 0, sizeof(p->patch));
 #ifdef GUI_V2
-    retired[slot] = p->texture;
-    p->texture = 0;
+    if (p->texture) {
+        retired[slot] = p->texture;
+        p->texture = 0;
+    }
     p->image = 0;
     WindowDamage(g, p);
+    // The window textures still held, for tests that look for a leak.
+    "GUI surface %d %d\n", slot, desk_textures;
 #endif
     return 0;
 }

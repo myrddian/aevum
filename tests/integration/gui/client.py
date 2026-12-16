@@ -134,6 +134,9 @@ def run(machine):
     expect(machine, len(machine.tool("console_list")["consoles"]) == 3)
 
 
+F9 = 0x01010042
+
+
 def kit_window(machine):
     """A resizable window from MAIN: it opens on DESKTOP, at (256, 144) behind the desktop's shell,
     400 x 320 with its title. Each resize event is answered with gui_resize and an image in 12."""
@@ -168,6 +171,17 @@ def kit_window(machine):
     pixel(machine, 1000, 650, "29adff")
     gui([motion(988, 24), 0x03010001, 0x03000001])
     expect(machine, resizes()[2:] == ["RESIZE 1024 688 0", "RESIZE 320 208 0"])
+    # Two replacements in a row on MAIN, where no desktop frame runs between them, then one on
+    # DESKTOP: the window must still hold a single texture, the old ones released.
+    gui([F9])
+    machine.tool("console_send", id=3, text="d")
+    machine.step(20_000_000)
+    gui([F9])
+    machine.tool("console_send", id=3, text="d")
+    machine.step(20_000_000)
+    surfaces = [line for line in lines(machine, 1) if line.startswith("GUI surface")]
+    expect(machine, lines(machine, 3).count("TWICE 0 0") == 2 and surfaces[-2:] == [surfaces[-1]] * 2)
+    expect(machine, surfaces[-1].endswith(" 1"))
     gui([0x01010043] + [0x07000000 | ord(c) for c in "close\n"])
     machine.step(15_000_000)
     expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])

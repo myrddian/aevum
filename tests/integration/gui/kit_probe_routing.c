@@ -63,6 +63,55 @@ static bool tally_event(KitObject *self, const KitEvent *e)
 
 static const KitClassTable tally_class = {KIT_OBJECT_V1, "Tally", sizeof(Tally), 0, 0, 0, 0, 0, tally_event, 0, 0};
 
+/* A probe class that notes its destruction and counts the events that reach an object outside any
+ * container (id OUTSIDE): flags holds its id, gone the id destroyed last. */
+#define OUTSIDE 3u
+static uint32_t gone;
+static int stray;
+
+static void spy_destroy(KitObject *self)
+{
+    gone = self->flags;
+}
+
+static bool spy_event(KitObject *self, const KitEvent *e)
+{
+    (void)e;
+    stray += self->flags == OUTSIDE;
+    return false;
+}
+
+static const KitClassTable spy_class = {KIT_OBJECT_V1, "Spy", sizeof(KitObject), 0, spy_destroy, 0, 0, 0,
+                                        spy_event,     0,     0};
+
+static KitObject *spy(uint32_t id)
+{
+    KitObject *o = kit_create("Spy", 0, 0, 0);
+    if (o) {
+        o->flags = id;
+    }
+    return o;
+}
+
+/* Replacing the hovered side of a Split destroys it, and the next object made of its size takes its
+ * memory. A Split that still remembered the old side would send the next motion there. */
+static void check_split_replace_hover(void)
+{
+    KitObject *split = kit_create("Split", 0, 0, 0);
+    KitObject *b = kit_create("Tally", 0, 0, 0);
+
+    kit_split_set(split, spy(1), b, false, 500);
+    kit_place(split, (KitRect){0, 0, 200, 40});
+    send(split, KIT_EV_MOTION, 20, 10, false);
+    kit_split_set(split, spy(2), b, false, 500);
+    KitObject *outside = spy(OUTSIDE);
+    send(split, KIT_EV_MOTION, 150, 10, false);
+    bool ok = gone == 1 && stray == 0;
+    kit_destroy(split);
+    kit_destroy(outside);
+    report("split_replace_hover", ok, "an event reached the destroyed child's memory");
+}
+
 /* Hovering a bar button shows its tooltip after two ticks; moving onto the sibling must hide it,
  * though the bar itself gets no motion inside its area. */
 static void check_pointer_leave(void)
@@ -126,13 +175,14 @@ static void check_decode_wheel(void)
 
 void check_routing(void)
 {
-    if (!kit_register(&tally_class)) {
+    if (!kit_register(&tally_class) || !kit_register(&spy_class)) {
         report("pointer_leave", false, "tally class");
         return;
     }
     check_pointer_leave();
     check_press_after_relayout();
     check_decode_wheel();
+    check_split_replace_hover();
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

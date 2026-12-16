@@ -150,6 +150,16 @@ static bool surface_checks(void)
            gui_resize(&window, 400, GUI_KIT_H_MAX + 1) == KERR_INVALID;
 }
 
+/* The character d on the probe's console replaces the images twice in a row, with no desktop
+ * frame between when DESKTOP is not showing. */
+static void twice(void)
+{
+    int32_t first = gui_resize(&window, window.width, window.height);
+    int32_t second = gui_resize(&window, window.width, window.height);
+    Print("TWICE %d %d\n", first, second);
+    paint(12);
+}
+
 /* A resizable window: each resize event gets an image of the new size in colour 12. */
 static int resizable(void)
 {
@@ -166,7 +176,11 @@ static int resizable(void)
     paint(8);
     Print("KIT READY\n");
     while ((got = gui_poll(&window, &event)) >= 0) {
-        if (got == 0) {
+        if (got == 0 && KeyAvail()) {
+            if (GetChar() == 'd') {
+                twice();
+            }
+        } else if (got == 0) {
             TaskSleep(10);
         } else if (event >> 24 == 0x0B) {
             int32_t w = (int32_t)(event & 0x7FF);

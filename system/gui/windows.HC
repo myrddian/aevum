@@ -20,7 +20,11 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
+// Window textures to release at the next desktop frame. A slot holds at most one: the compositor
+// allocates a window's next texture only after releasing all of them, so a pane with a live
+// texture never has one pending as well.
 static CoreResource retired[GUI_PANES_MAX];
+static I32 desk_textures; // window textures allocated and not yet released
 
 static I32 DeskClamp(I32 n, I32 low, I32 high)
 {

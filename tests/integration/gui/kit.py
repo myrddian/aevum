@@ -21,7 +21,8 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "iconbar_click", "iconbar_disabled", "tooltip_delay", "scrollbar_drag", "scrollbar_icons",
             "status_fields", "button_click", "tree_expand", "tree_activate_double",
             "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow",
-            "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel"]
+            "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel",
+            "split_replace_hover"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel"]
 F10 = 0x01010043
