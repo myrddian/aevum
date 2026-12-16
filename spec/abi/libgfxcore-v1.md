@@ -25,6 +25,7 @@ object with the application and the normal C runtime.
 | LIBSCENE2.O | [cons32_scene2.h](libscene-v2.md) | LIBGFXCORE.O |
 | LIBDRAW.O | [cons32_draw.h](libdraw-v1.md) | LIBGFXCORE.O |
 | LIBTEXT.O | [cons32_text.h](libtext-v1.md) | LIBGFXCORE.O |
+| LIBMATH.O | [cons32_math.h](libmath-v1.md) | Runtime only for CPU lookup. PP helpers use LIBPP.O and LIBGFXCORE.O. |
 | LIBPP.O | [cons32_pp.h](libpp-v1.md) | None beyond the runtime |
 
 The `gc_` symbols are private between matching builds of the libraries.

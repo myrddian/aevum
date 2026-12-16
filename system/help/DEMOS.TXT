@@ -2,6 +2,7 @@ CONS-32 V2 demos
 Type a command at the shell prompt. Press Q to return from a show.
 
 run afterglow  Nine scenes with a soundtrack. 1-9 jump, R restarts.
+run lutlight   Moving light on a trefoil using LIBMATH. Space pauses.
 run liquid     Skyline. G lens, C gradient, Space pause.
 run flux2      Rotating texture with animated zoom.
 run tunnel     Fly through a polar texture tunnel.
