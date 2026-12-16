@@ -23,6 +23,10 @@ uint32_t gfx2_next_event(const uint8_t *state)
     }
     uint32_t event = smaller(0, gfx2_word(state, GFX2_UPLOAD_NEXT_DRAIN));
     if (graphics_is_compact(state)) {
+        if (gfx2_word(state, GFX2_JOB) == GFX2_JOB_RUNNING ||
+            (gfx2_word(state, GFX2_DOWNLOAD_LEFT) && gfx2_word(state, GFX2_DOWNLOAD_LEVEL) < 16)) {
+            return 1;
+        }
         uint32_t copy = gfx2_word(state, GFX2_COPY_BACKGROUND);
         event = smaller(event, copy);
         if (gfx2_word(state, GFX2_COMMIT_STATE) == GFX2_COMMIT_VALIDATING) {

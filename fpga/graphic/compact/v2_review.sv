@@ -44,7 +44,9 @@ module v2_review (
 	v2_review_pkg::local_copy_fwd_t local_copy_fwd;
 	v2_review_pkg::local_copy_rev_t local_copy_rev;
 	v2_review_pkg::scrub_fwd_t scrub_fwd;
-	v2_review_pkg::demand_fwd_t demand_fwd;
+	v2_review_pkg::demand_fwd_t demand_fwd, pp_demand, download_fwd;
+	v2_review_pkg::demand_rev_t pp_reply, download_rev;
+	wire download_busy;
 	v2_review_pkg::demand_rev_t demand_rev;
 	v2_review_pkg::upload_fwd_t upload_fwd;
 	v2_review_pkg::upload_rev_t upload_rev;
@@ -109,6 +111,7 @@ module v2_review (
 		.colour_rev(colour_rev)
 	);
 	vr_control u_control (
+		.download_fwd,.download_rev,.download_busy,
 		.clk(clk), .reset(reset),
 		.guest_fwd(guest_fwd),
 		.guest_rev(guest_rev),
@@ -210,7 +213,26 @@ module v2_review (
 		.backend_fwd(backend_fwd),
 		.backend_rev(backend_rev)
 	);
+	wire load_palette = issue_fwd.valid && issue_fwd.op == 0 && issue_fwd.payload[40:32] == 128;
+	v2_review_pkg::shade_fwd_t pp_shade;
+	v2_review_pkg::issue_fwd_t pp_issue;
+	always_comb begin
+		pp_issue = issue_fwd;
+		shade_fwd = pp_shade;
+		if (load_palette) begin
+			pp_issue.valid = 0;
+			shade_fwd.ready = !palette_bus_fwd.hold_load;
+		end
+	end
+	logic palette_write;
+	logic [31:0] palette_word;
+	always_ff @(posedge clk) begin
+		palette_write <= !reset && load_palette && !palette_bus_fwd.hold_load;
+		palette_word <= issue_fwd.payload[31:0];
+	end
 	vr_palette u_palette (
+		.load_valid(palette_write),
+		.load_data(palette_word),
 		.clk(clk), .reset(reset),
 		.host_fwd(host_fwd),
 		.write_data_fwd(write_data_fwd),
@@ -228,13 +250,16 @@ module v2_review (
 	);
 	vr_pp u_pp (
 		.clk(clk), .reset(reset),
-		.issue_fwd(issue_fwd),
-		.shade_fwd(shade_fwd),
+		.issue_fwd(pp_issue),
+		.shade_fwd(pp_shade),
 		.local_fwd(local_fwd),
 		.local_rev(local_rev),
-		.demand_fwd(demand_fwd),
-		.demand_rev(demand_rev)
+		.demand_fwd(pp_demand),
+		.demand_rev(pp_reply)
 	);
+	assign demand_fwd = download_busy ? download_fwd : pp_demand;
+	assign pp_reply = download_busy ? '0 : demand_rev;
+	assign download_rev = download_busy ? demand_rev : '0;
 	vr_scanout u_scanout (
 		.clk(clk), .reset(reset),
 		.view_fwd(view_fwd),

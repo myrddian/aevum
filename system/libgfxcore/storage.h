@@ -69,7 +69,8 @@ typedef struct {
     bool lost, compact;
     GcMark draft;
     GcSpan spans[GC_DESCRIPTORS];
-    uint8_t constant_slots[GC_DESCRIPTORS], lengths[GC_DESCRIPTORS];
+    uint8_t constant_slots[GC_DESCRIPTORS];
+    uint16_t lengths[GC_DESCRIPTORS];
     GcBank bank;
     CoreView surface[GC_SURFACES + 1u];
     GcNotice notice[GC_HOOKS];
@@ -103,6 +104,7 @@ void gc_accept_list(bool accepted);
 uint32_t gc_scroll_slot(uint32_t index);
 Cons32DeviceStatus gc_recharge(GcSpriteBatch *batch, uint32_t width, uint32_t height,
                                uint32_t rows);
+Cons32DeviceStatus gc_download(uint32_t first, uint32_t bytes, uint8_t *out);
 Cons32DeviceStatus gc_flush(uint32_t *stamp);
 
 #endif

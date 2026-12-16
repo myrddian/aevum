@@ -64,6 +64,22 @@ leaves earlier spans applied. The caller must recover partial writes.
 Surface slots require whole writes because a partial patch would leave
 the recorded asset references stale.
 
+## Numerical jobs
+
+`g2_driver_pp_check(caps)` requires a single-raster session and all requested
+[PP capabilities](../graphics/pp-compute.md). Use bit 0 for extended programs,
+bit 1 for the job port and bit 2 for VRAM tables and palettes. A missing
+capability returns FAULT_UNAVAILABLE.
+
+`g2_driver_compute(first, bytes, out)` runs the numerical working list once
+with no raster flip. The caller must check bits 0 and 1, a nonempty range
+inside the final result and a writable RAM destination. Offsets and lengths
+count visible bytes, excluding row padding. The destination may be unaligned.
+The driver checks the job token and session on each poll and releases the
+job on completion or refusal. Discard partial output after any error.
+Use [`core_readback`](libgfxcore-pp-v1.md#numerical-results-and-vram-tables)
+for checked submission.
+
 ## Glyph transfers
 
 These immediate operations require an owned 1024 session and nonempty

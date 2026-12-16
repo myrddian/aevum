@@ -21,7 +21,28 @@ module vr_pp (
 	logic [13:0] next_band;
 	wire [15:0] used = 16'hffff >> ~in[3:0];
 	wire span = in[21:18] == 0 && in[3:0] == 1;
-	wire needs_dst = |(dst_ops & used);
+	logic extended_program, extended_dst;
+	logic [1:0] format, result_part;
+	wire [1:0] last_part = format == 3 ? 3 : format == 2 ? 1 : 0;
+	wire needs_dst = extended_program ? extended_dst : |(dst_ops & used);
+	always_ff @(posedge clk) begin
+		if (reset) begin
+			extended_program <= 0;
+			extended_dst <= 0;
+			format <= 0;
+		end else if (take && issue_fwd.op == 0) begin
+			if (ca == 28) begin
+				extended_program <= |cd[7:4];
+				extended_dst <= 0;
+			end else if (ca == 29)
+				format <= cd[1:0];
+			else if (ca >= 32 && ca < 64) begin
+				if (ca[0] ? cd[31:26] >= 24 : |cd[10:5])
+					extended_program <= 1;
+				if (!ca[0] && cd[31:28] == 4) extended_dst <= 1;
+			end
+		end
+	end
 	wire cfg, rv, ov, ofault, bind_write;
 	logic [7:0] managed;
 	wire ordered, tex_fault;
@@ -34,7 +55,7 @@ module vr_pp (
 	wire take = ready && issue_fwd.valid && issue_fwd.op != 3;
 	assign cfg = take && issue_fwd.op == 0;
 	assign bind_write = cfg && ca >= 64 && ca < 96;
-	wire direct = ca < 28 || (ca >= 32 && ca < 64);
+	wire direct = ca < 30 || (ca >= 32 && ca < 64);
 	wire cfg_we = (cfg && direct) || (bind_write && ca[0]);
 	logic [31:0] size_word, stride_word;
 	logic [23:0] base_word;
@@ -68,13 +89,15 @@ module vr_pp (
 	wire stream_start = push && !needs_dst && !span;
 	assign vector_push = push && (vector_mode || texture_mode);
 	assign vector_result = ordered && ov && !ofault && vector_space;
-	assign packed_result = {ow,out_data,tags[head]};
+	assign packed_result = {write_part == last_part,ow,out_data,tags[head]+{12'd0,write_part}};
+	wire [33:0] table_index;
+	wire [31:0] table_data;
 	wire [41:0] launch_word = state == LAUNCH ? command : in;
 	cons32_pp #(.STREAM(1)) engine (
 		.clk,.reset,.cfg_we,.cfg_addr,.cfg_data,.vector_mode,.texture_mode,.start(state == LAUNCH || stream_start),
 		.group_x(launch_word[41:34]),.row_y(launch_word[33:22]),.active(launch_word[21:18]),
 		.dst(stream_start ? 32'd0 : dst),.last_pc(vector_mode ? vector_pc : launch_word[3:0]),.idle,
-		.req_valid(rv),.req_kind(kind),.req_slot,.req_mask(mask),.req_offset(offsets),
+		.table_index,.table_data,.req_valid(rv),.req_kind(kind),.req_slot,.req_mask(mask),.req_offset(offsets),
 		.req_ready(state == EXEC || accept_sample),.rsp_valid(state == REPLY || tex_return),
 		.rsp_fault(texture_mode ? demand_rev.fault : failed),
 		.rsp_present(present),.rsp_data(texture_mode ? {32'd0,demand_rev.data} : response),
@@ -93,6 +116,7 @@ module vr_pp (
 	logic external_read;
 	wire [3:0] active;
 	wire [95:0] absolute;
+	logic [95:0] requested;
 	wire [63:0] remapped;
 	logic high_part;
 	wire [63:0] payload;
@@ -114,16 +138,22 @@ module vr_pp (
 			if (!reset && state == SAMPLE && kind != 2 && active[k])
 				assert ({1'b0,origin} + {1'b0,off} <= limit - count);
 `endif
+		// SAMPLE registers the absolute address for both local and managed reads.
+		wire [15:0] local_address = requested[k*24+:16];
 		assign payload[k*16+:16] = kind == 1 ?
-			{first[15:1],1'b0} + (high_part ? 16'd2 : 16'd0) : first[15:0];
+			{local_address[15:1],1'b0} + (high_part ? 16'd2 : 16'd0) : local_address;
 		assign merged[k*16+:16] = high_part ?
 			{local_rev.data[k*16+:8],low_words[k*16+8+:8]} : local_rev.data[k*16+:16];
 		// Independent byte lookups, one per SIMD lane.
 		(* ramstyle="M10K, no_rw_check" *) logic [31:0] remap [0:255];
 		logic [31:0] word_q;
+		logic [1:0] lookup_byte;
+		wire [7:0] lookup = table_index[k*8+:8];
+		assign table_data[k*8+:8] = word_q[lookup_byte*8+:8];
 		always_ff @(posedge clk) begin
 			if (cfg && ca[8]) remap[ca[7:0]] <= cd;
-			word_q <= remap[{req_slot[1:0],off[7:2]}];
+			word_q <= remap[texture_mode ? {table_index[33:32],lookup[7:2]} : {req_slot[1:0],off[7:2]}];
+			lookup_byte <= lookup[1:0];
 		end
 		assign remapped[k*16+:16] = {8'b0,word_q[off[1:0]*8+:8]};
 	end endgenerate
@@ -143,7 +173,6 @@ module vr_pp (
 		row_req ? {48'd0,row_addr[15:0]} : payload;
 
 	logic is_row;
-	logic [95:0] requested;
 	assign demand_fwd = {!reset && (state == MAN_REQ || (state == TEXTURED && sample_valid)),present,requested};
 
 	// Remember exactly which program slots read the original band word.
@@ -165,7 +194,7 @@ module vr_pp (
 			streaming <= queued && !failed;
 			queued <= 0;
 		end else if (push && !vector_mode && !texture_mode) begin
-			streaming <= !needs_dst && !span;
+			streaming <= !needs_dst && !span && !extended_program;
 			if (state != FREE) begin
 				next_band <= in[17:4];
 				queued <= 1;
@@ -178,6 +207,7 @@ module vr_pp (
 		begin
 			failed <= 0;
 			command <= in;
+			result_part <= 0;
 			result <= 0;
 			case (issue_fwd.op)
 				0: if (bind_write) case (ca[1:0])
@@ -211,6 +241,28 @@ module vr_pp (
 		end
 	endtask
 
+	task automatic execute_group;
+		begin
+			if (ov) begin
+				failed <= ofault;
+				write_mask <= ow;
+				out_word <= out_data;
+				if (!ofault && ow == 0 && result_part != last_part)
+					result_part <= result_part + 1'b1;
+				else
+					state <= ofault || ow == 0 ? RESULT : PUT_REQ;
+			end else if (rv) begin
+				origin <= bases[req_slot];
+				length <= extents[req_slot];
+				external_read <= managed[req_slot];
+				is_row <= 0;
+				high_part <= 0;
+				response <= 0;
+				state <= SAMPLE;
+			end
+		end
+	endtask
+
 	always_ff @(posedge clk) begin
 		if (reset) begin
 			state <= FREE;
@@ -238,20 +290,7 @@ module vr_pp (
 				state <= local_rev.fault ? RESULT : LAUNCH;
 			end
 			LAUNCH: state <= EXEC;
-			EXEC: if (ov) begin
-				failed <= ofault;
-				write_mask <= ow;
-				out_word <= out_data;
-				state <= ofault || ow == 0 ? RESULT : PUT_REQ;
-			end else if (rv) begin
-				origin <= bases[req_slot];
-				length <= extents[req_slot];
-				external_read <= managed[req_slot];
-				is_row <= 0;
-				high_part <= 0;
-				response <= 0;
-				state <= SAMPLE;
-			end
+			EXEC: execute_group();
 			SAMPLE: begin
 				requested <= absolute;
 				present <= kind == 2 ? mask : active;
@@ -292,7 +331,12 @@ module vr_pp (
 			PUT_REQ,CLEAR_REQ: if (local_rev.ready) state <= PUT_WAIT;
 			PUT_WAIT: if (local_rev.done) begin
 				failed <= local_rev.fault;
-				state <= RESULT;
+				if (!local_rev.fault && result_part != last_part) begin
+					result_part <= result_part + 1'b1;
+					command[16:4] <= command[16:4] + 1'b1;
+					state <= EXEC;
+				end else
+					state <= RESULT;
 			end
 			ROW_REQ: if (local_rev.ready) state <= ROW_WAIT;
 			ROW_WAIT: if (local_rev.done) begin

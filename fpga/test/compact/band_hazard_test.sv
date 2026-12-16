@@ -15,7 +15,7 @@ module band_hazard_test;
 	int groups, rows, beats, delay;
 	bit early_group, early_row;
 	cp_walk walk (
-		.clk,.reset,.launch,.metadata(1'b0),.front(1'b0),.address,.q,
+		.clk,.reset,.launch,.job(1'b0),.metadata(1'b0),.front(1'b0),.address,.q,
 		.events(),.done,.failed(),.reason,.index(),
 		.cfg_valid(),.cfg_addr(),.cfg_data(),.cfg_ready(1'b1),
 		.group_valid,.group_word,.group_mask,.group_x(),.group_y(),.last_pc(),

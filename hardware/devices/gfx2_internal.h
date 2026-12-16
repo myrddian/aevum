@@ -66,6 +66,22 @@ enum gfx2_word {
     GFX2_COPY_BACKGROUND,
     GFX2_EXPORT_SERVICE,
     GFX2_CP_CONTEXT = 80,
+    GFX2_JOB = 168,
+    GFX2_JOB_GENERATION,
+    GFX2_JOB_ERROR,
+    GFX2_JOB_DELAY,
+    GFX2_JOB_RESULT,
+    GFX2_DOWNLOAD_START,
+    GFX2_DOWNLOAD_LENGTH,
+    GFX2_DOWNLOAD_LEFT,
+    GFX2_DOWNLOAD_POS,
+    GFX2_DOWNLOAD_READ,
+    GFX2_DOWNLOAD_LEVEL,
+    GFX2_DOWNLOAD_HEAD,
+    GFX2_DOWNLOAD_FIFO = 192,
+    GFX2_PALETTE_PENDING = 208,
+
+
 };
 
 enum gfx2_upload_state { GFX2_UPLOAD_IDLE, GFX2_UPLOAD_OPEN, GFX2_UPLOAD_DRAINING };
@@ -178,11 +194,22 @@ static inline const uint8_t *gfx2_set_const(const uint8_t *state, enum gfx2_role
            CONS32_V2_SET_BYTES * (role == GFX2_PENDING ? GFX2_WORKING : role);
 }
 
+/* Compact reuses the two retired scene palettes for local table snapshots. */
+#define GFX2_REMAP_OFFSET CONS32_V2_SCENE_PALETTE_OFFSET
+#define GFX2_STAGED_OFFSET (GFX2_REMAP_OFFSET + 1024u)
+
+enum { GFX2_JOB_RUNNING = 1, GFX2_JOB_COMPLETE, GFX2_JOB_FAILED };
+uint32_t gfx2_job_read(const uint8_t *state, uint32_t offset);
+void gfx2_job_tick(uint8_t *state);
+void gfx2_job_abort(uint8_t *state);
+uint64_t gfx2_compute_io(uint8_t *state, uint32_t offset, bool write, uint32_t value);
+
 static inline bool gfx2_slot_frozen(const uint8_t *state)
 {
     uint32_t commit = gfx2_word(state, GFX2_COMMIT_STATE);
     return commit == GFX2_COMMIT_VALIDATING || commit == GFX2_COMMIT_PENDING ||
-           (graphics_is_compact(state) && gfx2_word(state, GFX2_ENGINE_FAILED));
+           (graphics_is_compact(state) && (gfx2_word(state, GFX2_ENGINE_FAILED) ||
+                                          gfx2_word(state, GFX2_JOB)));
 }
 
 /* The compact CP checks metadata once. Instructions run only after STARTED. */

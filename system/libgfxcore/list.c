@@ -21,7 +21,8 @@ typedef struct {
     CoreView surface[GC_SURFACES + 4u];
     GcView *views[GC_SURFACES + 4u];
     GcAllocation *resources[GC_SURFACES + 1u];
-    uint8_t slots[GC_DESCRIPTORS], lengths[GC_DESCRIPTORS];
+    uint8_t slots[GC_DESCRIPTORS];
+    uint16_t lengths[GC_DESCRIPTORS];
     GcSceneSource source;
     GcNotice notice;
     GcSpan span;
@@ -161,7 +162,7 @@ Cons32DeviceStatus core_compile(CoreFrame *frame, CoreList *out)
         list->resources[i] = view->resource ? gc_allocation(view->resource) : NULL;
     }
     memcpy(list->slots, gc_state.constant_slots, d->constants);
-    memcpy(list->lengths, gc_state.lengths, d->constants);
+    memcpy(list->lengths, gc_state.lengths, d->constants * sizeof(list->lengths[0]));
     list->checks = d->surfaces;
     if (scenes) {
         for (uint32_t i = 0; i < 3; i++) {
@@ -203,7 +204,7 @@ static void restore(const Prepared *list)
     copy_bank(&gc_state.bank, &list->bank, d);
     memcpy(gc_state.surface + 1, list->surface + 1, 4 * d->surfaces);
     memcpy(gc_state.constant_slots, list->slots, d->constants);
-    memcpy(gc_state.lengths, list->lengths, d->constants);
+    memcpy(gc_state.lengths, list->lengths, d->constants * sizeof(list->lengths[0]));
     if (d->batches) {
         gc_state.spans[0] = list->span;
     }

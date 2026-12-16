@@ -20,7 +20,7 @@ module pp_issue_test;
 	wire [3:0] req_mask, out_mask;
 	wire [95:0] req_offset;
 	wire [31:0] out_data;
-	cons32_pp pp (.vector_mode(1'b0),.texture_mode(1'b0),.*);
+	cons32_pp pp (.table_index(),.table_data(32'd0),.vector_mode(1'b0),.texture_mode(1'b0),.*);
 
 	function automatic logic [31:0] imm(input logic [5:0] op, input logic [2:0] rd, ra,
 		input logic [15:0] value);
@@ -168,6 +168,37 @@ module pp_issue_test;
 		result(1,32'h11223344,15);
 	endtask
 
+	// Compare the same x + 6 sum with and without two loop levels.
+	task automatic loops;
+		config_word(28,7);
+		pair(0,regop(21,7,0,0),32'h80);
+		for (int i=1;i<=6;i++) pair(i,imm(1,7,7,1),32'hc0);
+		pair(7,regop(23,0,7,0),32'h40);
+		launch(7);
+		result(24,32'h09080706,15);
+		config_word(28,6);
+		pair(0,regop(21,7,0,0),32'h80);
+		pair(1,32'h60000001);
+		pair(2,32'h60000002);
+		pair(3,imm(1,7,7,1),32'hc0);
+		pair(4,32'h64000000);
+		pair(5,32'h64000000);
+		pair(6,regop(23,0,7,0),32'h40);
+		launch(6);
+		result(35,32'h09080706,15);
+		// A back edge at PC 255 wins over fall-through on iterations 1 to 255.
+		config_word(28,255);
+		pair(0,imm(19,7,0,7),32'h80);
+		for (int i=1;i<252;i++) pair(i%16,0);
+		pair(12,32'h600000ff);
+		pair(13,imm(1,7,7,1),32'hc0);
+		pair(14,regop(23,0,7,0),32'h40);
+		pair(15,32'h64000000);
+		launch(15);
+		result(2549,32'h07070707,15);
+		$display("PASS nested and unrolled sums, R15, 256 iterations and ENDREP at PC 255");
+	endtask
+
 	task automatic check_wrap;
 		group_x=0;
 		config_word(64,(179<<16)|319);
@@ -211,7 +242,8 @@ module pp_issue_test;
 		remap(0);
 		$display("PASS paired DST, dependent REMAP, stalled buses, fault retirement and reset");
 		check_wrap();
+		loops();
 		$finish;
 	end
-	initial #30000 $fatal(1,"PP issue timeout");
+	initial #60000 $fatal(1,"PP issue timeout");
 endmodule

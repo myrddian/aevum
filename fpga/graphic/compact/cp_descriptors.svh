@@ -26,9 +26,23 @@ wire [2:0] role = d3[14:12];
 wire back_page = !fronts;
 wire [3:0] row_length = {1'b0,arg0[10:8]} + 4'd1;
 
+wire [5:0] alu_op = q[31:26];
+wire pop_repeat = alu_op == 25;
+wire numeric_out = alu_op == 26;
+wire [7:0] pair_pc = n[8:1];
+wire invalid_pair = !pair_ok(pending_fetch,q) ||
+	(alu_op == 24 && repeat_depth == 2) ||
+	(pop_repeat && (!repeat_depth || pair_pc == repeat_pc[!repeat_depth[0]] + 8'd1)) ||
+	(n == final_n && (alu_op == 24 || repeat_depth != {1'b0,pop_repeat})) ||
+	(numeric_out && (indexed_op || n != final_n));
+wire [35:0] surface_rows = (d1[28:16]-13'd1) * d2[23:0];
+wire [24:0] surface_end = {1'b0,d0[23:0]} + surface_rows[24:0] + byte_count(d1[12:0],fmt);
+wire [1:0] element_shift = imm[6:5] < 2 ? 0 : imm[6:5]-1'b1;
+wire [12:0] elements = d1[12:0] >> element_shift;
+
 task automatic program_word;
 	begin
-		if ((!n[0] && !fetch_ok(q)) || (n[0] && !alu_ok(q)))
+		if (n[0] && invalid_pair)
 			refuse(DESC);
 		else begin
 			// Match only NOP/LDI Rx,imm then NOP/OUT Rx.
@@ -44,9 +58,18 @@ task automatic program_word;
 				default: constant_program <= 0;
 			endcase
 			if (n[0]) begin
+				if (alu_op == 24) begin
+					repeat_pc[repeat_depth[0]] <= pair_pc;
+					repeat_depth <= repeat_depth + 1'b1;
+				end else if (pop_repeat)
+					repeat_depth <= repeat_depth - 1'b1;
+				if (alu_op == 23) indexed_op <= 1;
+				if (numeric_out) numerical <= 1;
 				if (q[31:26] == 18)
 					need_table[q[1:0]] <= 1;
 			end else begin
+				pending_fetch <= q;
+				if (q[31:28] == 4) indexed_op <= 1;
 				if (q[31:28] == 1)
 					need_tex[q[22:20]] <= 1;
 				if (q[31:28] == 2 || q[31:28] == 3)
@@ -54,7 +77,7 @@ task automatic program_word;
 				if (q[31:28] == 2)
 					need_map[q[19:17]] <= 1;
 			end
-			config_word(9'd32+{3'd0,n},q,NEXT_D);
+			config_word(9'd32+{4'd0,n[4:0]},q,NEXT_D);
 		end
 	end
 endtask
@@ -79,8 +102,8 @@ task automatic descriptor_word;
 			endcase
 			BIND: config_word(9'd64+{4'd0,bind_id,n[1:0]},q,NEXT_D);
 			PROGRAM: program_word();
-			UNIF: config_word({4'd0,arg0[4:0]}+{3'd0,n},q,NEXT_D);
-			RTABLE: config_word({1'b1,imm[9:8],n},q,NEXT_D);
+			UNIF: config_word({4'd0,arg0[4:0]}+n,q,NEXT_D);
+			RTABLE: config_word({1'b1,imm[9:8],n[5:0]},q,NEXT_D);
 			SKIP_BIT: skip_clear <= !q[imm[12:8]];
 			SPRITE: sprite_words[n[3:0]] <= q;
 			default: ;
@@ -101,6 +124,8 @@ task automatic bind_surface;
 			maps[bind_id] <= space_id == 2;
 			inputs[bind_id] <= space_id == 1;
 			managed[bind_id] <= d3[9];
+			bound_start[bind_id] <= {1'b0,d0[23:0]};
+			bound_end[bind_id] <= surface_end;
 			high_input[bind_id] <= d0[23];
 		end
 	end
@@ -108,14 +133,21 @@ endtask
 
 task automatic set_target;
 	begin
-		if (imm == 0 || !d3[31] || fmt != 3)
+		if (imm[4:0] == 0 || !d3[31] || fmt != 3)
 			refuse(DESC);
 		else if (space_id != 0 || role >= 3)
 			refuse(TRANSFER);
-		else if (d1[15:0] > 1024)
+		else if (imm[6:5] != 0 && (role != 0 || |d0[1:0] || |d2[1:0] ||
+			(elements << element_shift) != d1[12:0]))
+			refuse(TRANSFER);
+		else if (elements > 1024)
 			refuse(BOUNDS);
 		else begin
-			target_width <= d1[10:0];
+			target_width <= elements[10:0];
+			target_bytes <= d1[12:0];
+			result_format <= imm[6:5];
+			populated <= 0;
+			target_end <= surface_end;
 			target_height <= d1[28:16];
 			band_base <= d0[23:0] + (role != 0 ? pages[back_page*24+:24] : 24'd0);
 			band_stride <= d2[23:0];
@@ -124,7 +156,28 @@ task automatic set_target;
 			bank <= 0;
 			band_top <= 0;
 			band_open <= 1;
-			state <= BAND_PREP;
+			config_word(29,{30'd0,imm[6:5]},BAND_PREP);
+		end
+	end
+endtask
+
+wire [12:0] lut_bytes = op == VTAB ? 13'd256 : imm[12] ? 13'd64 : 13'd1024;
+wire [32:0] lut_end = {1'b0,d0} + {20'd0,lut_bytes};
+task automatic lookup_source;
+	begin
+		if (imm[4:0] == 0 || !d3[31] || fmt != 3)
+			refuse(DESC);
+		else if (space_id != 0 || role != 0 || |d0[1:0])
+			refuse(TRANSFER);
+		else if (d1[12:0] < lut_bytes)
+			refuse(BOUNDS);
+		else if (pair_valid && ((d0 < end_a && pa < lut_end) || (d0 < end_b && pb < lut_end)))
+			refuse(TRANSFER);
+		else begin
+			if (op == VTAB) tables[imm[9:8]] <= 1;
+			lut_index <= imm[12] ? {imm[11:8],4'd0} : 0;
+			lut_last <= op == VTAB ? 8'd63 : imm[12] ? {imm[11:8],4'hf} : 8'hff;
+			state <= LUT_REQ;
 		end
 	end
 endtask
@@ -149,8 +202,10 @@ task automatic next_descriptor;
 					row_limit <= d1[28:16];
 					row_pitch <= d2[23:0];
 					row_base <= d0[23:0];
-					row_managed <= d3[9];
+					row_end <= surface_end;
+					uniform_managed <= d3[9];
 				end
+				LOOKUP: lookup_source();
 				BAND_TARGET: set_target();
 				SPRITE: if (d3[0]) begin
 					u <= 0;

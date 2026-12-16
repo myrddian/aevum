@@ -55,7 +55,8 @@ uint32_t compact_graphics_edges(uint32_t address)
     }
     uint32_t offset = address - CONS32_VIDEO_BASE;
     if (compact_retired(address) || (address >= 0xf0270000 && address < 0xf0280000) ||
-        register_mapped(offset) || offset == 8 || offset == 0x10 ||
+        (offset >= 0x370 && offset < 0x390 && !(offset & 3u)) || register_mapped(offset) ||
+        offset == 8 || offset == 0x10 ||
         offset == VIDEO_DISPLAY_COPPER_REG || offset == VIDEO_DISPLAY_COPPER_STATUS_REG ||
         offset == VIDEO_GRAPHICS_RELEASE_REG) {
         return 2;
@@ -101,6 +102,10 @@ static uint64_t register_read(const uint8_t *state, uint32_t offset)
 /* A side-effect-free read for host inspection: false for COMMIT and unmapped offsets. */
 bool gfx2_register_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
 {
+    if (graphics_is_compact(state) && offset >= 0x370 && offset < 0x38c && !(offset & 3u)) {
+        *value = gfx2_job_read(state, offset);
+        return true;
+    }
     if (!register_mapped(offset) || offset == COMMIT_REG || offset == UPLOAD_CONTROL_REG) {
         return false;
     }
@@ -111,6 +116,9 @@ bool gfx2_register_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
 uint64_t gfx2_register_access(uint8_t *state, uint32_t offset, bool write, uint32_t data,
                               uint32_t lanes)
 {
+    if (graphics_is_compact(state) && offset >= 0x370 && offset < 0x390 && !(offset & 3u)) {
+        return lanes == 15 ? gfx2_compute_io(state, offset, write, data) : BUS_REFUSAL(WIDTH);
+    }
     if (!register_mapped(offset)) {
         return BUS_FAILURE;
     }
@@ -160,6 +168,8 @@ uint64_t gfx2_graphics_release(uint8_t *state, uint32_t value)
     video_extension_write(state, VIDEO_DISPLAY_COPPER_SELECT, 0);
     gfx2_word_write(state, GFX2_CONTROL, GFX2_CONTROL_STOP);
     if (graphics_is_compact(state)) {
+        gfx2_job_abort(state);
+        gfx2_word_write(state, GFX2_PALETTE_PENDING, 0);
         gfx2_word_write(state, GFX2_LIST_ERROR, 0);
     }
     gfx2_commit_release(state);

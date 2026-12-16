@@ -11,6 +11,10 @@ CONS-32 is a fictional 32-bit microprogrammable personal computer. Its long-term
 
 This checkout implements the CPU v1 microprocessor with interrupts, a virtual machine with 16 MiB of RAM by default, and the Phase 5a personal computer platform with later sound and graphics extensions. It provides an indexed display with text mode and a tile and sprite scene engine, stereo sound, an interrupt controller and console access for hosts and agents. The [native stack ISA v6](spec/isa/native-v6.md) packs two instruction slots into each fetch word. The C17 CPU dispatches instructions to microcode and caches the top of the data stack on chip. Simple cached operations such as alternating `DUP` and `DROP` sustain one instruction per clock. Odin owns machine scheduling, the tools, the desktop and MCP. See the [coding standard](docs/coding-standard.md) for formatting and implementation rules.
 
+The [MiSTer compact V2 reference](fpga/mister/README.md#pp64-reference)
+is PP64. It uses one four-lane pixel processor with eight groups, 64 KiB
+of shared input TRAM and numerical readback. See the [board results](docs/research/machine-review/pp-compute-results.md#board-qualification).
+
 ## License
 
 Copyright © 2026 Enzo Reyes.

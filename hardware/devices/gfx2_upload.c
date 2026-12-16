@@ -120,7 +120,7 @@ static uint32_t open_test(const uint8_t *state)
 {
     uint32_t dest = gfx2_word(state, GFX2_UPLOAD_DEST);
     uint32_t length = gfx2_word(state, GFX2_UPLOAD_LENGTH);
-    if (gfx2_upload_unfinished(state)) {
+    if (gfx2_upload_unfinished(state) || gfx2_word(state, GFX2_JOB)) {
         return OPEN_BUSY;
     }
     if (gfx2_word(state, GFX2_COMMIT_STATE) == GFX2_COMMIT_VALIDATING) {

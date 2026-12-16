@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 module cp_walk (
-	input logic clk, reset, launch, metadata,
+	input logic clk, reset, launch, metadata, job,
 	output wire [33:0] events,
 	input logic front,
 	output logic [12:0] address,
@@ -35,9 +35,9 @@ module cp_walk (
 		SURF_START,SURF_WAIT, FETCH, HEAD, ARG1, ARG2, EXECUTE, SKIP_READ, SKIP_TEST,
 		ADVANCE, CONFIGURE, FINISH, FAULT, BARRIER, BAND_CHECK, BAND_PREP,
 		DRAW_BOX, CLIP, CLIPPED, POS, ROW, ROW_REQ, ROW_WAIT, RESTORE, RESTORE_Q,
-		GROUP, SPR_U, X_START, X_WAIT, SEND, ABORTED} state_t;
+		GROUP, SPR_U, CHECK_INPUT, X_START, X_WAIT, SEND, ABORTED, LUT_REQ, LUT_WAIT} state_t;
 	typedef enum logic [3:0] {FRAME,SURFACE,BIND,PROGRAM,UNIF,RTABLE,RTEX,
-		BAND_TARGET,SPRITE,TRANSFER_DESC,SRC,DST,SKIP_BIT} action_t;
+		BAND_TARGET,SPRITE,TRANSFER_DESC,SRC,DST,SKIP_BIT,LOOKUP} action_t;
 	state_t state, resume;
 	action_t action;
 	logic fronts;
@@ -55,7 +55,7 @@ module cp_walk (
 	wire top_loop = !loops[0];
 	wire [1:0] loop_base = calls == 0 ? 0 : depths[top_call];
 	logic [11:0] desc_base;
-	logic [5:0] n, final_n;
+	logic [8:0] n, final_n;
 	logic [31:0] d0,d1,d2,d3;
 	logic tail;
 	logic [7:0] bindings [0:7];
@@ -72,6 +72,8 @@ module cp_walk (
 	logic [4:0] row_first;
 	logic [3:0] row_count, ri;
 	logic [12:0] row_limit;
+	logic uniform_managed;
+	logic [7:0] lut_index, lut_last;
 	logic [23:0] row_base,row_pitch,row_product;
 	wire row_enabled = row_count != 0 && {1'b0,cursor_y} < row_limit;
 	wire bound = program_set && !(|(need_tex & ~(tex4|tex8))) &&
@@ -80,12 +82,21 @@ module cp_walk (
 	logic [9:0] body_pc;
 	logic [12:0] band_top, target_height;
 	logic [10:0] band_height, target_width;
+	logic [12:0] target_bytes;
+	logic [1:0] result_format;
+	logic populated, numerical, indexed_op;
+	logic [1:0] repeat_depth;
+	logic [7:0] repeat_pc [0:1];
+	logic [31:0] pending_fetch;
+	logic [24:0] bound_start [0:7], bound_end [0:7];
+	logic [24:0] target_end, row_end;
+	logic [3:0] check_slot;
 	logic [23:0] band_base,band_stride,band_product;
 	wire [13:0] next_top = {1'b0,band_top}+{3'd0,band_height};
 	wire [12:0] bottom = next_top >= {1'b0,target_height} ? target_height : next_top[12:0];
 	wire [12:0] visible_rows = bottom - band_top;
-	wire [10:0] pitch = (target_width + 11'd3) & 11'h7fc;
-	logic [21:0] band_size;
+	wire [12:0] pitch = (target_bytes + 13'd3) & 13'h1ffc;
+	logic [23:0] band_size;
 	logic [31:0] sprite_words [0:9];
 	logic signed [17:0] x0,y0,x1,y1;
 	logic [12:0] w,h,left,right,upper,lower;
@@ -117,7 +128,7 @@ module cp_walk (
 	always_comb begin
 		address = {3'b0,index};
 		case (state)
-			REQ,TAKE: address = 13'd1024 + {1'b0,desc_base} + {7'd0,n};
+			REQ,TAKE: address = 13'd1024 + {1'b0,desc_base} + {4'd0,n};
 			HEAD,SKIP_READ: address = {3'b0,index} + 13'd1;
 			ARG1: address = {3'b0,index} + 13'd2;
 			default: ;
@@ -125,7 +136,8 @@ module cp_walk (
 	end
 	assign cfg_valid = !CHECK && state == CONFIGURE && pp_free && !broken;
 	assign group_valid = !CHECK && state == GROUP && group_ok;
-	assign row_valid = !CHECK && state == ROW_REQ && row_ok;
+	assign row_valid = !CHECK && row_ok && (state == ROW_REQ || (state == LUT_REQ && drained));
+	assign row_managed = state == LUT_REQ || uniform_managed;
 	assign blit_valid = !CHECK && state == SEND && blit_ok;
 	assign blit_data = store_band ? band_word : x_word;
 	// A nonempty clipped group always has coverage. Reserve zero
@@ -134,7 +146,8 @@ module cp_walk (
 	wire [7:0] final_word = last_pixel[9:2] - left[9:2];
 	assign group_x = constant_program ? fill_color : cursor_x;
 	assign group_y = constant_program ? {left[1:0],last_pixel[1:0],final_word} : cursor_y;
-	assign group_word = {bank,row_word+{5'd0,cursor_x}};
+	wire [1:0] scale = result_format < 2 ? 0 : result_format-1'b1;
+	assign group_word = {bank,row_word+({5'd0,cursor_x} << scale)};
 	genvar k;
 	generate
 	for (k=0;k<4;k++) begin : coverage
@@ -160,6 +173,10 @@ module cp_walk (
 			d3[31] && d3[14:12] == 0 && (d3[6:4] == 0 || d3[9]);
 		// Raw frame words are speculative until verdict. All ranges are inclusive.
 		assign events = reset ? 34'd0 :
+			job && !metadata && state == BAND_PREP ? {2'd1,8'd0,band_base} :
+			job && !metadata && state == BAND_CHECK ? {2'd2,8'd0,band_stride} :
+			job && !metadata && state == CHECK_INPUT && check_slot == 0 ?
+				{2'd2,1'b1,5'd0,target_height,target_bytes} :
 			done ? {2'd3,6'b0,(reason == 0 ? 10'd0 : index),12'd0,reason} :
 			take && action == FRAME && (n < 2 || n == 5) ? {2'd1,q} :
 			report ? {2'd2,16'd0,last_byte[23:16],d0[23:16]} : 34'd0;
@@ -195,7 +212,7 @@ module cp_walk (
 			state <= FINISH;
 		end
 	endtask
-	task automatic read_desc(input action_t kind,input logic [11:0] first,input logic [5:0] last);
+	task automatic read_desc(input action_t kind,input logic [11:0] first,input logic [8:0] last);
 		begin
 			action <= kind;
 			desc_base <= first;
@@ -217,6 +234,18 @@ module cp_walk (
 	`include "cp_dispatch.svh"
 	`include "cp_draw.svh"
 
+	task automatic load_entry;
+	begin
+		if (op == VTAB)
+			config_word({1'b1,imm[9:8],lut_index[5:0]},row_data,
+				lut_index == lut_last ? ADVANCE : LUT_REQ);
+		else
+			config_word(128,{lut_index,row_data[23:0]},lut_index == lut_last ? ADVANCE : LUT_REQ);
+		lut_index <= lut_index + 1'b1;
+		d0 <= d0 + 4;
+	end
+	endtask
+
 	always_ff @(posedge clk) begin
 		done <= 0;
 		if (reset) begin
@@ -234,6 +263,8 @@ module cp_walk (
 				band_open <= 0;
 				reason <= 0;
 				program_set <= 0;
+				numerical <= 0;
+				result_format <= 0;
 				tex4 <= 0;
 				tex8 <= 0;
 				inputs <= 0;
@@ -282,6 +313,8 @@ module cp_walk (
 				state <= FETCH;
 			end
 			CONFIGURE: if (cfg_ready && cfg_valid) state <= resume;
+			LUT_REQ: if (row_take) state <= LUT_WAIT;
+			LUT_WAIT: if (row_done) load_entry();
 			BARRIER: if (drained) state <= ADVANCE;
 			FINISH: if (CHECK || drained) begin
 				done <= 1;

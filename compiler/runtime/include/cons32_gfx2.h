@@ -12,6 +12,15 @@
 /* The Graphics V2 device of peripherals v14 (spec/devices/mmio-v14.md): the register page at
  * F005C300, the working banks and the upload window. A V1 machine has none of them. FRAME
  * (F005C008, CONS32_VIDEO_FRAME) and GRAPHICS_RELEASE (F005C0B0) keep their v13 addresses. */
+#define CONS32_GFX2_PP_CAPS ((const __device uint32_t *)0xF005C370)
+#define CONS32_GFX2_JOB ((__device uint32_t *)0xF005C374)
+#define CONS32_GFX2_JOB_TOKEN ((const __device uint32_t *)0xF005C378)
+#define CONS32_GFX2_JOB_FIRST ((__device uint32_t *)0xF005C37C)
+#define CONS32_GFX2_JOB_LENGTH ((__device uint32_t *)0xF005C380)
+#define CONS32_GFX2_JOB_DOWNLOAD ((__device uint32_t *)0xF005C384)
+#define CONS32_GFX2_JOB_AVAILABLE ((const __device uint32_t *)0xF005C388)
+#define CONS32_GFX2_JOB_DATA ((const __device uint32_t *)0xF005C38C)
+
 #define CONS32_GFX2_VERSION ((const __device uint32_t *)0xF005C300)
 #define CONS32_GFX2_CONTROL ((__device uint32_t *)0xF005C304)
 #define CONS32_GFX2_STATUS ((const __device uint32_t *)0xF005C308)

@@ -9,6 +9,7 @@ MANAGED_LIBS = libpp libgfxcore libdraw libscene2 libtext
 MANAGED_OBJECTS = $(addprefix build/,$(addsuffix .o,$(MANAGED_LIBS)))
 MANAGED_HEADERS = $(foreach lib,$(MANAGED_LIBS),$(wildcard system/$(lib)/*.h))
 G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move g2_glyph_load \
+                  g2_driver_pp_check g2_driver_compute \
                   g2_driver_words g2_driver_slot g2_driver_patch g2_driver_patch_commit g2_driver_commit \
                   g2_copper_commit g2_copper_disable \
                   g2_open g2_close g2_restore g2_caps g2_palette_set g2_font_read \
@@ -29,7 +30,8 @@ build/compat/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPA
 v2-graphics: build/libgfx.o build/libg2.o build/libg2-debug.o build/libg2-driver.o
 compat-graphics: build/compat/libgfx.o build/compat/libg2.o build/compat/libg2-driver.o
 
-libpp_exports = pp_begin pp_emit pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
+libpp_exports = pp_repeat pp_endrep pp_emit_out pp_result pp_emit_i pp_emit_r \
+                pp_begin pp_emit pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
                 pp_tile_lin pp_tile_aff pp_spr_lin pp_spr_aff pp_alu_r pp_alu_i pp_key pp_out
 libdraw_exports = draw_fill draw_line draw_copy draw_key draw_expand
 libscene2_exports = scene_attach scene_rebind scene_set_scroll scene_set_sprite scene_set_position \
@@ -44,7 +46,8 @@ libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_fill core_glyph_move
                      core_upload core_begin core_compile core_begin_list core_submit_list core_drop_list \
                      core_measure core_discard core_submit core_wait core_load core_store \
                      core_program core_drop_program core_bind core_drop_binding core_bind_surface \
-                     core_bind_uniform core_bind_rows core_bind_remap core_begin_bands core_draw \
+                     core_bind_table core_palette_load \
+                     core_bind_uniform core_bind_rows core_bind_remap core_begin_bands core_draw core_compute core_readback \
                      core_end_bands gc_context gc_context_id gc_frame gc_frame_id gc_epoch gc_gen \
                      gc_buffer gc_bytes gc_view gc_resource gc_borrow gc_font_read gc_mark \
                      gc_rollback gc_hook gc_defer_upload gc_in_bands gc_pp_finish gc_rectangle \
@@ -66,6 +69,16 @@ build/pp-test: tests/graphics/pp_test.c system/libpp/builder.c system/libpp/enco
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
 	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
 
+build/pp-replay: fpga/test/compact/pp_replay.c examples/graphics/afterglow/glow.h \
+                 examples/graphics/afterglow/optics.h system/libpp/builder.c system/libpp/encoding.h \
+                 compiler/runtime/include/cons32_pp.h $(wildcard tests/components/gfx2_*.h) build/libcons32.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
+	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
+
+.PHONY: test-pp-replay
+test-pp-replay: build/pp-replay build/font8x16.bin build/GLOW.DAT
+	sh fpga/test/compact/pp-replay.sh
+
 build/draw-device: tests/graphics/draw_device.c system/libdraw/draw.c system/libgfxcore/transfer.c \
                    system/libgfxcore/load.c \
                    $(MANAGED_HEADERS) $(COMPILER_RUNTIME) $(wildcard tests/components/gfx2_*.h) build/libcons32.a
@@ -78,6 +91,14 @@ build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) b
 
 build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/compat/libg2-driver.o build/libc.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/compat/libg2-driver.o
+
+build/ppcheck: build/managed-tests.o $(MANAGED_OBJECTS) build/libg2-driver.o build/libc.o build/cons32-ld
+	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/libg2-driver.o
+
+build/ppcheck.img: build/system-v2.img build/ppcheck build/cons32-disk
+	cp $< $@.tmp
+	build/cons32-disk $@.tmp put build/ppcheck /BIN/PPCHECK
+	mv $@.tmp $@
 
 build/v2-copy: tests/integration/kernel/v2_copy.c build/libgfx.o build/libg2.o build/libc.o \
                $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
@@ -96,7 +117,7 @@ test-libdraw: build/draw-device build/libdraw.o
 test-libpp: build/pp-test build/libpp.o
 	build/pp-test
 
-test-gfxcore: build/managed-tests build/system-v2.img build/kernel.c32n build/cons32-mcp build/cons32-disk
+test-gfxcore: build/managed-tests build/ppcheck.img build/kernel.c32n build/cons32-mcp build/cons32-disk
 	PYTHONPATH=tests/integration python3 -B tests/graphics/run.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

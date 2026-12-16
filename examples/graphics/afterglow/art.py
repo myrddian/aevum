@@ -192,7 +192,9 @@ def build():
     add(64, 128, circuit)
     for field in chrome():
         add(288, 56, field)
-    add(256, 256, plasma)
+    waves = bytes(plasma(x, y) for y in range(256) for x in range(256))
+    assert min(waves) > 0  # The solid title skips the zero-threshold dissolve.
+    add(256, 256, waves)
     add(320, 90, lambda x, y: int((x-160)*52/(y+6)) % 256)
     add(320, 90, lambda x, y: int(5400/(y+6)) % 256)
     add(64, 64, facet)

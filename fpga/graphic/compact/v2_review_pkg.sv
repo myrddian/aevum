@@ -61,8 +61,10 @@ package v2_review_pkg;
 	typedef struct packed {
 		logic request;
 		logic commit_io;
+		logic hold_load, publish, discard;
 	} palette_bus_fwd_t;
 	typedef struct packed {
+		logic busy;
 		logic initialized;
 		logic [31:0] data;
 	} palette_bus_rev_t;
@@ -91,6 +93,7 @@ package v2_review_pkg;
 		logic front;
 		logic retire_ready;
 		logic issue_hold;
+		logic job;
 	} dispatch_fwd_t;
 	typedef struct packed {
 		logic running;

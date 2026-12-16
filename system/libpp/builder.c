@@ -20,7 +20,7 @@ void pp_emit(PPProgram *p, uint32_t fetch, uint32_t alu)
     if (p->status != CONS32_DEVICE_OK) {
         return;
     }
-    if (p->pairs >= 16) {
+    if (p->pairs >= 256) {
         p->status = CONS32_DEVICE_NO_SPACE;
         return;
     }
@@ -35,7 +35,7 @@ void pp_emit(PPProgram *p, uint32_t fetch, uint32_t alu)
 
 Cons32DeviceStatus pp_end(PPProgram *p)
 {
-    if (p->status == CONS32_DEVICE_OK && p->pairs == 0) {
+    if (p->status == CONS32_DEVICE_OK && !pp_length(p->words, p->pairs)) {
         p->status = CONS32_DEVICE_INVALID;
     }
     return p->status;
@@ -48,18 +48,18 @@ uint32_t pp_nop(void)
 
 uint32_t pp_dst(uint32_t rd)
 {
-    if (rd > 7) {
+    if (rd > 15) {
         return PP_INVALID_WORD;
     }
-    return 0x40000000u | rd << 25;
+    return 0x40000000u | (rd & 7u) << 25 | (rd & 8u) << 7;
 }
 
 static uint32_t sample(uint32_t opcode, uint32_t rd, uint32_t s, uint32_t map)
 {
-    if (rd > 7 || s > 7 || map > 7) {
+    if (rd > 15 || s > 7 || map > 7) {
         return PP_INVALID_WORD;
     }
-    return opcode | rd << 25 | s << 20 | map << 17;
+    return opcode | (rd & 7u) << 25 | (rd & 8u) << 7 | s << 20 | map << 17;
 }
 
 uint32_t pp_tex_lin(uint32_t rd, uint32_t s)
@@ -74,10 +74,11 @@ uint32_t pp_tex_aff(uint32_t rd, uint32_t s)
 
 uint32_t pp_tex_reg(uint32_t rd, uint32_t s, uint32_t ru, uint32_t rv)
 {
-    if (ru > 7 || rv > 7) {
+    if (ru > 15 || rv > 15) {
         return PP_INVALID_WORD;
     }
-    return sample(0x11000000u, rd, s, 0) | ru << 14 | rv << 11;
+    return sample(0x11000000u, rd, s, 0) | (ru & 7u) << 14 | (rv & 7u) << 11 |
+           (ru & 8u) << 6 | (rv & 8u) << 5;
 }
 
 uint32_t pp_tile_lin(uint32_t rd, uint32_t s, uint32_t map)
@@ -127,6 +128,40 @@ uint32_t pp_out(uint32_t ra)
         return PP_INVALID_WORD;
     }
     return 0x5c000000u | ra << 20;
+}
+
+uint32_t pp_repeat(uint32_t count)
+{
+    return count && count <= 256 ? 0x60000000u | (count - 1) : PP_INVALID_WORD;
+}
+
+uint32_t pp_endrep(void)
+{
+    return 0x64000000u;
+}
+
+void pp_emit_out(PPProgram *p, uint32_t fetch, uint32_t ra)
+{
+    pp_emit(p, fetch | (ra & 8u) << 3, ra < 16 ? pp_out(ra & 7u) : PP_INVALID_WORD);
+}
+
+void pp_result(PPProgram *p, uint32_t ra)
+{
+    pp_emit(p, (ra & 8u) << 3, ra < 16 ? 0x68000000u | (ra & 7u) << 20 : PP_INVALID_WORD);
+}
+
+void pp_emit_r(PPProgram *p, uint32_t fetch, uint32_t op, uint32_t rd, uint32_t ra, uint32_t rb)
+{
+    uint32_t hi = (rd & 8u) << 4 | (ra & 8u) << 3 | (rb & 8u) << 2;
+    uint32_t alu = (rd | ra | rb) < 16 ? pp_alu_r(op, rd & 7u, ra & 7u, rb & 7u) : PP_INVALID_WORD;
+    pp_emit(p, fetch | hi, alu);
+}
+
+void pp_emit_i(PPProgram *p, uint32_t fetch, uint32_t op, uint32_t rd, uint32_t ra, uint32_t imm)
+{
+    uint32_t hi = (rd & 8u) << 4 | (ra & 8u) << 3;
+    uint32_t alu = (rd | ra) < 16 ? pp_alu_i(op, rd & 7u, ra & 7u, imm) : PP_INVALID_WORD;
+    pp_emit(p, fetch | hi, alu);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

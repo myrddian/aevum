@@ -56,6 +56,8 @@ typedef struct {
     uint32_t index, count; /* The current band b, and ceil(target height / h). */
     uint32_t body;         /* The list index of the first body command. */
     bool open;
+    uint32_t format;
+    bool populated;
 } Gfx2Band;
 
 /* The CP state of §Execution state, reset at the start of every frame (ruling C3). */
@@ -68,6 +70,8 @@ typedef struct {
     uint32_t surface[GFX2_SURFACE_BINDINGS]; /* S0-S7: a surface slot, or 0 when unbound. */
     uint32_t uniform[GFX2_UNIFORMS];
     Gfx2Program program;
+    uint32_t expanded;
+    bool numerical;
     Gfx2RowTable rowtab;
     uint32_t remap[4]; /* The first slot of remap table n, or 0 while it is unbound. */
     Gfx2Band band;
@@ -114,6 +118,8 @@ enum gfx2_opcode {
     GFX2_OP_UNIL,
     GFX2_OP_ROWTAB,
     GFX2_OP_RTAB,
+    GFX2_OP_VTAB,
+    GFX2_OP_VPAL,
     GFX2_OP_DRAW = 0x20,
     GFX2_OP_DRAWD,
     GFX2_OP_BANDS,
@@ -134,9 +140,10 @@ enum gfx2_opcode {
  * memory attached. gfx2_walk executes the list from index 0 and returns the code; *index is the
  * last command it reached, the offending one on a refusal. gfx2_cp_charge adds a command's cost
  * and its bytes; gfx2_cp_frame_cost is C = FRAME_BASE + cost + L_FRAME + ceil(bytes / R_MIN). */
+void gfx2_context(Gfx2Cp *cp, bool saving);
 void gfx2_cp_reset(Gfx2Cp *cp, const uint8_t *set);
 uint32_t gfx2_walk(Gfx2Cp *cp, const uint8_t *state, uint32_t *index);
-void gfx2_cp_charge(Gfx2Cp *cp, uint32_t c, uint64_t bytes);
+void gfx2_cp_charge(Gfx2Cp *cp, uint64_t c, uint64_t bytes);
 uint64_t gfx2_cp_frame_cost(const Gfx2Cp *cp);
 
 /* One step of gfx2_walk: the command at cp->index, with its checks, its charge and, while memory
@@ -215,6 +222,7 @@ uint8_t *gfx2_band_buffer(const Gfx2Cp *cp);
 /* ROWTAB and RTAB (gfx2_cp_tables.c), called by gfx2_cp_state. Each checks, charges once and
  * latches the binding, and returns a validation code. Neither reads device memory. */
 uint32_t gfx2_cp_rowtab(Gfx2Cp *cp, uint32_t header, uint32_t argument);
+uint32_t gfx2_cp_lookup(Gfx2Cp *cp, uint32_t header);
 uint32_t gfx2_cp_rtab(Gfx2Cp *cp, uint32_t header);
 
 #endif

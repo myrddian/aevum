@@ -30,7 +30,7 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_compact_seq` | output | 102 | `address[32]`, `command[2]`, `event_irq[1]`, `readback[32]`, `refusal[3]`, `write_data[32]` |
 | `cons32_context` | input | 250 | `address[32]`, `clk[1]`, `clocks[64]`, `ctx_write[1]`, `explicit_reply[1]`, `fetch_fault_address[32]`, `fetch_fault_pc[32]`, `fetch_memory_fault[1]`, `ir_address[32]`, `read_clock_lo[1]`, `reason[8]`, `refused[1]`, `reset[1]`, `retire[1]`, `selector[8]`, `store[1]`, `value[32]`, `vector_memory[1]` |
 | `cons32_context` | output | 289 | `clock_high_latch[32]`, `ctx_value[32]`, `fault_address[32]`, `fault_cause[32]`, `fault_control[1]`, `fault_count[32]`, `fault_first[32]`, `fault_kind[32]`, `fault_pc[32]`, `fault_reply[32]` |
-| `cons32_cp` | input | 102 | `blit_done[1]`, `blit_error[1]`, `blit_ready[1]`, `cancel[1]`, `cfg_ready[1]`, `clk[1]`, `commit[1]`, `front[1]`, `group_done[1]`, `group_error[1]`, `group_ready[1]`, `host_be[4]`, `host_commit[1]`, `host_data[32]`, `host_index[13]`, `host_req[1]`, `issue_hold[1]`, `permit[1]`, `replay[1]`, `reset[1]`, `retire_ready[1]`, `row_data[32]`, `row_done[1]`, `row_error[1]`, `row_ready[1]` |
+| `cons32_cp` | input | 103 | `blit_done[1]`, `blit_error[1]`, `blit_ready[1]`, `cancel[1]`, `cfg_ready[1]`, `clk[1]`, `commit[1]`, `front[1]`, `group_done[1]`, `group_error[1]`, `group_ready[1]`, `host_be[4]`, `host_commit[1]`, `host_data[32]`, `host_index[13]`, `host_req[1]`, `issue_hold[1]`, `job[1]`, `permit[1]`, `replay[1]`, `reset[1]`, `retire_ready[1]`, `row_data[32]`, `row_done[1]`, `row_error[1]`, `row_ready[1]` |
 | `cons32_cp` | output | 215 | `blit_data[32]`, `blit_valid[1]`, `cfg_addr[9]`, `cfg_data[32]`, `cfg_valid[1]`, `complete[1]`, `events[34]`, `failed[1]`, `group_mask[4]`, `group_valid[1]`, `group_word[14]`, `group_x[8]`, `group_y[12]`, `host_q[32]`, `host_ready[1]`, `initialized[1]`, `last_pc[4]`, `row_addr[24]`, `row_managed[1]`, `row_valid[1]`, `running[1]` |
 | `cons32_cpu` | input | 225 | `bus_error[1]`, `bus_rdata[32]`, `bus_ready[1]`, `bus_refused[1]`, `clk[1]`, `control_we[1]`, `deny_own[1]`, `deny_prefetch[1]`, `dispatch_we[1]`, `external_addr[32]`, `external_data[32]`, `external_length[32]`, `external_store[1]`, `external_write[1]`, `host_hold[1]`, `irq[1]`, `program_addr[12]`, `program_data[64]`, `refusal_reason[8]`, `reset[1]` |
 | `cons32_cpu` | output | 142 | `bus_addr[32]`, `bus_command[2]`, `bus_lanes[4]`, `bus_waited[32]`, `bus_wdata[32]`, `event_code[2]`, `next_busy[1]`, `next_edge[32]`, `phase[3]`, `program_accepted[1]`, `stopping[1]` |
@@ -59,8 +59,8 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_machine` | inout | 16 | `SDRAM_DQ[16]` |
 | `cons32_native_loader` | input | 49 | `clk[1]`, `cold[1]`, `download[1]`, `file_address[27]`, `file_data[16]`, `initialized[1]`, `ready[1]`, `wr[1]` |
 | `cons32_native_loader` | output | 71 | `address[32]`, `data[32]`, `hold_cpu[1]`, `lanes[4]`, `request[1]`, `stall[1]` |
-| `cons32_pp` | input | 177 | `active[4]`, `cfg_addr[7]`, `cfg_data[32]`, `cfg_we[1]`, `clk[1]`, `dst[32]`, `group_x[8]`, `last_pc[4]`, `out_ready[1]`, `req_ready[1]`, `reset[1]`, `row_y[12]`, `rsp_data[64]`, `rsp_fault[1]`, `rsp_present[4]`, `rsp_valid[1]`, `start[1]`, `texture_mode[1]`, `vector_mode[1]` |
-| `cons32_pp` | output | 145 | `idle[1]`, `out_data[32]`, `out_fault[1]`, `out_mask[4]`, `out_valid[1]`, `req_kind[2]`, `req_mask[4]`, `req_offset[96]`, `req_slot[3]`, `req_valid[1]` |
+| `cons32_pp` | input | 209 | `active[4]`, `cfg_addr[7]`, `cfg_data[32]`, `cfg_we[1]`, `clk[1]`, `dst[32]`, `group_x[8]`, `last_pc[4]`, `out_ready[1]`, `req_ready[1]`, `reset[1]`, `row_y[12]`, `rsp_data[64]`, `rsp_fault[1]`, `rsp_present[4]`, `rsp_valid[1]`, `start[1]`, `table_data[32]`, `texture_mode[1]`, `vector_mode[1]` |
+| `cons32_pp` | output | 179 | `idle[1]`, `out_data[32]`, `out_fault[1]`, `out_mask[4]`, `out_valid[1]`, `req_kind[2]`, `req_mask[4]`, `req_offset[96]`, `req_slot[3]`, `req_valid[1]`, `table_index[34]` |
 | `cons32_ram_bus` | input | 78 | `address[32]`, `age[2]`, `command[2]`, `cpu_clk[1]`, `external_age[1]`, `hold[1]`, `initialized[1]`, `lanes[4]`, `memory_data[32]`, `reset[1]`, `rom_upload[1]` |
 | `cons32_ram_bus` | output | 36 | `error[1]`, `finish_write[1]`, `rdata[32]`, `ready[1]`, `start_read[1]` |
 | `cons32_sdram` | input | 129 | `address[32]`, `age[2]`, `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `clk_mem[1]`, `command[2]`, `cpu_clk[1]`, `cpu_reset[1]`, `external_age[1]`, `host_hold[1]`, `lanes[4]`, `power_reset[1]`, `rom_upload[1]`, `wdata[32]` |
@@ -92,7 +92,7 @@ compares these names, directions and widths with the elaborated design.
 | `cp_store` | output | 99 | `copying[1]`, `eq[32]`, `host_q[32]`, `host_ready[1]`, `initialized[1]`, `vq[32]` |
 | `cp_transfer` | input | 97 | `beat[3]`, `clk[1]`, `front[1]`, `load[1]`, `load_d[1]`, `load_s[1]`, `number[4]`, `op[3]`, `pages[48]`, `q[32]`, `reset[1]`, `start[1]` |
 | `cp_transfer` | output | 55 | `done[1]`, `dst[3]`, `error[4]`, `omit[1]`, `slot_d[5]`, `slot_s[5]`, `source_used[1]`, `src[3]`, `word_out[32]` |
-| `cp_walk` | input | 79 | `blit_done[1]`, `blit_error[1]`, `blit_ready[1]`, `cfg_ready[1]`, `clk[1]`, `front[1]`, `group_done[1]`, `group_error[1]`, `group_ready[1]`, `launch[1]`, `metadata[1]`, `q[32]`, `reset[1]`, `row_data[32]`, `row_done[1]`, `row_error[1]`, `row_ready[1]` |
+| `cp_walk` | input | 80 | `blit_done[1]`, `blit_error[1]`, `blit_ready[1]`, `cfg_ready[1]`, `clk[1]`, `front[1]`, `group_done[1]`, `group_error[1]`, `group_ready[1]`, `job[1]`, `launch[1]`, `metadata[1]`, `q[32]`, `reset[1]`, `row_data[32]`, `row_done[1]`, `row_error[1]`, `row_ready[1]` |
 | `cp_walk` | output | 207 | `address[13]`, `blit_data[32]`, `blit_valid[1]`, `cfg_addr[9]`, `cfg_data[32]`, `cfg_valid[1]`, `done[1]`, `events[34]`, `failed[1]`, `group_mask[4]`, `group_valid[1]`, `group_word[14]`, `group_x[8]`, `group_y[12]`, `index[10]`, `last_pc[4]`, `reason[4]`, `row_addr[24]`, `row_managed[1]`, `row_valid[1]` |
 | `gus12` | input | 147 | `clk[1]`, `data[32]`, `done[1]`, `offset[12]`, `q[32]`, `request[1]`, `reset[1]`, `synth_l[22]`, `synth_r[22]`, `synth_send[22]`, `write[1]` |
 | `gus12` | output | 118 | `error[1]`, `irq[1]`, `left[16]`, `rdata[32]`, `ready[1]`, `right[16]`, `store[1]`, `tick[1]`, `valid[1]`, `wdata[32]`, `word_addr[16]` |
@@ -104,6 +104,8 @@ compares these names, directions and widths with the elaborated design.
 | `gus_port` | output | 83 | `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `done[1]`, `q[32]` |
 | `linear_display` | input | 130 | `apply_fwd[1]`, `blank_fwd[1]`, `clk[1]`, `colour_rev[1]`, `compose_bus_fwd[2]`, `enabled_fwd[1]`, `host_fwd[19]`, `indexed_rev[10]`, `moves_rev[33]`, `reset[1]`, `scan_fwd[3]`, `view_fwd[25]`, `write_data_fwd[32]` |
 | `linear_display` | output | 114 | `colour_fwd[10]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `indexed_fwd[21]`, `moves_fwd[2]`, `picture_fwd[2]`, `scan_begin_fwd[3]`, `state_word_fwd[43]` |
+| `pp_banks` | input | 59 | `address[8]`, `clk[1]`, `data[32]`, `read_a[8]`, `read_b[8]`, `read_en[1]`, `write[1]` |
+| `pp_banks` | output | 64 | `qa[32]`, `qb[32]` |
 | `risk_bands` | input | 67 | `clk[1]`, `data[32]`, `enable[4]`, `raddr[14]`, `read[1]`, `reset[1]`, `waddr[14]` |
 | `risk_bands` | output | 34 | `initialized[1]`, `valid[1]`, `value[32]` |
 | `risk_mapram` | input | 138 | `clk[1]`, `rd_addr[52]`, `rd_mask[4]`, `rd_valid[1]`, `reset[1]`, `wr_data[64]`, `wr_mask[4]`, `wr_row[11]` |
@@ -116,9 +118,9 @@ compares these names, directions and widths with the elaborated design.
 | `v2_review` | output | 231 | `ddram_fwd[112]`, `guest_rev[38]`, `scaler_fwd[77]`, `timebase_rev[4]` |
 | `vr_blitter` | input | 150 | `clk[1]`, `issue_fwd[45]`, `local_copy_rev[35]`, `read_data_fwd[64]`, `reset[1]`, `transfer_rev[4]` |
 | `vr_blitter` | output | 150 | `copy_fwd[3]`, `local_copy_fwd[53]`, `transfer_fwd[94]` |
-| `vr_control` | input | 276 | `clk[1]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `copper_bus_rev_data[32]`, `copper_bus_rev_initialized[1]`, `copper_bus_rev_locked[1]`, `dispatch_rev[3]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `guest_fwd[70]`, `palette_bus_rev[33]`, `picture_fwd[2]`, `protection_fwd[24]`, `reset[1]`, `scrub_fwd[1]`, `startup_fwd[1]`, `timebase_fwd[2]`, `upload_rev[3]`, `validation_fwd[34]` |
-| `vr_control` | output | 138 | `apply_fwd[1]`, `blank_fwd[1]`, `compose_bus_fwd[2]`, `copper_bus_fwd_commit_io[1]`, `copper_bus_fwd_request[1]`, `dispatch_fwd[7]`, `editing_fwd[2]`, `guest_rev[38]`, `host_fwd[19]`, `palette_bus_fwd[2]`, `protection_rev[1]`, `timebase_rev[4]`, `upload_fwd[2]`, `view_fwd[25]`, `write_data_fwd[32]` |
-| `vr_cp` | input | 100 | `clk[1]`, `copy_fwd[3]`, `dispatch_fwd[7]`, `editing_fwd[2]`, `host_fwd[19]`, `reset[1]`, `shade_fwd[35]`, `write_data_fwd[32]` |
+| `vr_control` | input | 312 | `clk[1]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `copper_bus_rev_data[32]`, `copper_bus_rev_initialized[1]`, `copper_bus_rev_locked[1]`, `dispatch_rev[3]`, `download_rev[35]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `guest_fwd[70]`, `palette_bus_rev[34]`, `picture_fwd[2]`, `protection_fwd[24]`, `reset[1]`, `scrub_fwd[1]`, `startup_fwd[1]`, `timebase_fwd[2]`, `upload_rev[3]`, `validation_fwd[34]` |
+| `vr_control` | output | 244 | `apply_fwd[1]`, `blank_fwd[1]`, `compose_bus_fwd[2]`, `copper_bus_fwd_commit_io[1]`, `copper_bus_fwd_request[1]`, `dispatch_fwd[8]`, `download_busy[1]`, `download_fwd[101]`, `editing_fwd[2]`, `guest_rev[38]`, `host_fwd[19]`, `palette_bus_fwd[5]`, `protection_rev[1]`, `timebase_rev[4]`, `upload_fwd[2]`, `view_fwd[25]`, `write_data_fwd[32]` |
+| `vr_cp` | input | 101 | `clk[1]`, `copy_fwd[3]`, `dispatch_fwd[8]`, `editing_fwd[2]`, `host_fwd[19]`, `reset[1]`, `shade_fwd[35]`, `write_data_fwd[32]` |
 | `vr_cp` | output | 116 | `dispatch_rev[3]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `issue_fwd[45]`, `validation_fwd[34]` |
 | `vr_ddr_bridge` | input | 165 | `backend_fwd[97]`, `clk[1]`, `ddram_rev[66]`, `reset[1]` |
 | `vr_ddr_bridge` | output | 181 | `backend_rev[68]`, `ddram_fwd[112]`, `startup_fwd[1]` |
@@ -126,8 +128,8 @@ compares these names, directions and widths with the elaborated design.
 | `vr_drain` | output | 58 | `draining_fwd[55]`, `upload_rev[3]` |
 | `vr_fabric` | input | 322 | `backend_rev[68]`, `clk[1]`, `draining_fwd[55]`, `fill_fwd[18]`, `protection_rev[1]`, `reset[1]`, `transfer_fwd[94]`, `video_fwd[84]` |
 | `vr_fabric` | output | 218 | `backend_fwd[97]`, `cache_fwd[18]`, `draining_rev_fault[1]`, `draining_rev_take[1]`, `draining_rev_visible[1]`, `fill_rev[4]`, `protection_fwd[24]`, `read_data_fwd[64]`, `transfer_rev[4]`, `video_rev[4]` |
-| `vr_palette` | input | 115 | `apply_fwd[1]`, `blank_fwd[1]`, `clk[1]`, `colour_fwd[10]`, `enabled_fwd[1]`, `host_fwd[19]`, `palette_bus_fwd[2]`, `reset[1]`, `rgb_rev[1]`, `scan_begin_fwd[3]`, `state_word_fwd[43]`, `write_data_fwd[32]` |
-| `vr_palette` | output | 59 | `colour_rev[1]`, `palette_bus_rev[33]`, `rgb_fwd[25]` |
+| `vr_palette` | input | 151 | `apply_fwd[1]`, `blank_fwd[1]`, `clk[1]`, `colour_fwd[10]`, `enabled_fwd[1]`, `host_fwd[19]`, `load_data[32]`, `load_valid[1]`, `palette_bus_fwd[5]`, `reset[1]`, `rgb_rev[1]`, `scan_begin_fwd[3]`, `state_word_fwd[43]`, `write_data_fwd[32]` |
+| `vr_palette` | output | 60 | `colour_rev[1]`, `palette_bus_rev[34]`, `rgb_fwd[25]` |
 | `vr_pp` | input | 149 | `clk[1]`, `demand_rev[35]`, `issue_fwd[45]`, `local_rev[67]`, `reset[1]` |
 | `vr_pp` | output | 207 | `demand_fwd[101]`, `local_fwd[71]`, `shade_fwd[35]` |
 | `vr_refill` | input | 343 | `cache_fwd[18]`, `clk[1]`, `demand_fwd[101]`, `fill_rev[4]`, `rd_addr[64]`, `rd_mask[4]`, `rd_valid[1]`, `read_data_fwd[64]`, `reset[1]`, `wr_data[64]`, `wr_mask[8]`, `wr_row[13]` |

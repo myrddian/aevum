@@ -17,15 +17,16 @@
 
 typedef struct {
     CoreProgram id;
-    uint32_t words[32], pairs, charge;
+    uint32_t *words;
+    uint32_t pairs, charge, expanded;
     uint32_t samples[8], uniforms, tables, refs;
-    bool dst;
+    bool dst, numerical;
 } GcProgram;
 
 typedef struct {
     CoreBinding id;
     GcProgram *program;
-    CoreView surfaces[8], rows;
+    CoreView surfaces[8], rows, lookup[4];
     uint32_t uniform[28], remap[4][64];
     uint32_t first, count, tables, assigned, refs;
 } GcBinding;
@@ -33,8 +34,10 @@ typedef struct {
 GcBinding *gc_binding(CoreBinding id);
 uint32_t gc_constant(const uint32_t *words, uint32_t count);
 bool gc_ready(const GcBinding *b, const GcSceneInputs *inputs);
+bool gc_disjoint(const GcBinding *b, CoreView target);
+bool gc_clear_aliases(const GcBinding *b, CoreView target);
 bool gc_emit_state(const GcBinding *b, GcSceneInputs *inputs, bool sprite);
-bool gc_replay(const uint32_t *words, uint32_t count, uint32_t cost);
+bool gc_replay(const uint32_t *words, uint32_t count, uint32_t cost, uint32_t bytes);
 
 #endif
 

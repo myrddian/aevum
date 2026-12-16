@@ -15,7 +15,9 @@ wire v_write = vector_mode && v_step && v_store;
 wire v_new = v_decode && pc == 0;
 wire v_cmp = aop >= 13 && aop <= 16;
 wire v_produce = v_eval && !v_last && aop != 0 && !v_cmp;
-wire [3:0] condition = vector_mode && v_first ? 4'hf : predicate;
+// Execution uses registered stage ownership. New issues may change the
+// combinational launch mode before the current writeback has retired.
+wire [3:0] condition = x_valid ? x_predicate : v_eval && v_first ? 4'hf : predicate;
 
 always_ff @(posedge clk) begin
 	if (reset || !vector_mode) begin
@@ -37,17 +39,19 @@ end
 // Resolve the source before reading RAM. The preceding instruction is
 // in evaluation and the instruction before it writes on this read edge.
 localparam logic [2:0] ZERO=0, RAM=1, PREV=2, WB=3, IMM=4;
-function automatic logic [2:0] source(input logic [2:0] index);
+function automatic logic [2:0] source(input logic [3:0] index);
 	begin
 		if (vector_mode && v_new) source = ZERO;
-		else if (vector_mode && v_produce && alu[25:23] == index) source = PREV;
-		else if (vector_mode && v_store && v_rd == index) source = WB;
+		else if (vector_mode && v_produce && {1'b0,alu[25:23]} == index) source = PREV;
+		else if (vector_mode && v_store && {1'b0,v_rd} == index) source = WB;
 		else source = written[index] ? RAM : ZERO;
 	end
 endfunction
 logic [2:0] sel_a, sel_b;
+logic group_operands;
 always_ff @(posedge clk) begin
 	if (read_regs) begin
+		group_operands <= texture_mode;
 		sel_a <= source(ra);
 		sel_b <= immediate ? IMM : source(rb);
 	end

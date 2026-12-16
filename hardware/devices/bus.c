@@ -229,6 +229,10 @@ static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address
 
     bool write = command == CONS32_BUS_WRITE;
     if (graphics_is_compact(state)) {
+        if (write && address >= PALETTE_BASE && address < PALETTE_BASE + 1024 &&
+            gfx2_word(state, GFX2_PALETTE_PENDING)) {
+            return BUS_REFUSAL(BUSY);
+        }
         uint64_t reply = compact_access(address, write, lanes);
         if (reply != 0) {
             return reply;

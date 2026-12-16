@@ -4,13 +4,13 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "glow.h"
+#include "optics.h"
 
 #include <stdbool.h>
 
 #define CIRCUIT_PERIOD 64
 
-static CoreBinding velvet, sky, type, metal, tunnel, road, plasma, prism, lens;
+static CoreBinding velvet, sky, type, metal, fading, tunnel, road, plasma, prism, lens;
 static CoreView circuit[CIRCUIT_PERIOD];
 static CoreRect window = {0, 60, 640, 360};
 static int32_t shutter;
@@ -26,14 +26,13 @@ static Cons32DeviceStatus finish(PPProgram *p, CoreBinding *b, uint32_t field)
 
 /* A wrapping subview supplies the vertical phase of the circuit. Pair the
  * horizontal offset with the two affine reads and OUT with the dependent read. */
-static Cons32DeviceStatus circuit_program(CoreBinding *b, uint32_t base)
+static Cons32DeviceStatus circuit_program(PPProgram *p, CoreBinding *b, uint32_t base)
 {
-    PPProgram p;
-    pp_begin(&p);
-    pp_emit(&p, pp_tex_aff(0, 0), pp_alu_i(PP_LDU, 2, 0, 0));
-    pp_emit(&p, pp_tex_aff(1, 1), pp_alu_r(PP_ADD, 0, 0, 2));
-    pp_emit(&p, pp_tex_reg(3, 2, 0, 1), pp_out(3));
-    TRY(finish(&p, b, base));
+    pp_begin(p);
+    pp_emit(p, pp_tex_aff(0, 0), pp_alu_i(PP_LDU, 2, 0, 0));
+    pp_emit(p, pp_tex_aff(1, 1), pp_alu_r(PP_ADD, 0, 0, 2));
+    pp_emit(p, pp_tex_reg(3, 2, 0, 1), pp_out(3));
+    TRY(finish(p, b, base));
     return core_bind_surface(ctx, *b, 1, view[base + 1]);
 }
 
@@ -43,32 +42,15 @@ static Cons32DeviceStatus scroll_circuit(CoreBinding b, uint32_t u, uint32_t v)
     return core_bind_surface(ctx, b, 2, circuit[v % CIRCUIT_PERIOD]);
 }
 
-/* Two optical maps address a third texture. U0 and U1 move the material
- * independently of the transform used to read the coordinate fields. */
-static Cons32DeviceStatus mapped(CoreBinding *b, uint32_t base, uint32_t texture)
+static Cons32DeviceStatus mapped(PPProgram *p, CoreBinding *b, uint32_t base,
+                                 uint32_t texture, bool dissolve)
 {
-    PPProgram p;
-    pp_begin(&p);
-    pp_emit(&p, pp_tex_aff(0, 0), pp_alu_i(PP_LDU, 2, 0, 0));
-    pp_emit(&p, pp_tex_aff(1, 1), pp_alu_i(PP_LDU, 3, 0, 1));
-    pp_emit(&p, pp_tex_aff(4, 3), pp_alu_r(PP_ADD, 0, 0, 2));
-    pp_emit(&p, pp_nop(), pp_alu_r(PP_ADD, 1, 1, 3));
-    if (base == GLASS_U) {
-        pp_emit(&p, pp_tex_reg(5, 2, 0, 1), pp_alu_i(PP_CMPGE, 0, 4, 2));
-        pp_emit(&p, pp_nop(), pp_alu_r(PP_SEL, 5, 4, 5));
-        pp_emit(&p, pp_nop(), pp_key(4, 0));
-    } else {
-        pp_emit(&p, pp_tex_reg(5, 2, 0, 1), pp_key(4, 0));
-        pp_emit(&p, pp_tex_lin(6, 4), pp_alu_r(PP_SEL, 6, 6, 7));
-        pp_emit(&p, pp_nop(), pp_alu_i(PP_LDU, 7, 0, 2));
-        pp_emit(&p, pp_nop(), pp_alu_r(PP_CMPLT, 0, 7, 6));
-    }
-    pp_emit(&p, pp_nop(), pp_out(5));
-    TRY(finish(&p, b, base));
+    optical_program(p, base, dissolve);
+    TRY(finish(p, b, base));
     TRY(core_bind_surface(ctx, *b, 1, view[base + 1]));
     TRY(core_bind_surface(ctx, *b, 2, view[texture]));
     TRY(core_bind_surface(ctx, *b, 3, view[base + 2]));
-    if (base == LOGO_U) {
+    if (dissolve) {
         TRY(core_bind_surface(ctx, *b, 4, view[WAVES]));
     }
     return CONS32_DEVICE_OK;
@@ -76,6 +58,7 @@ static Cons32DeviceStatus mapped(CoreBinding *b, uint32_t base, uint32_t texture
 
 Cons32DeviceStatus effects(void)
 {
+    /* finish copies the live pairs. Reuse one builder for every effect. */
     PPProgram p;
     pp_begin(&p);
     pp_emit(&p, pp_tex_aff(0, 0), pp_out(0));
@@ -111,14 +94,15 @@ Cons32DeviceStatus effects(void)
         ink[i] = 96 + (i & 63);
     }
     TRY(core_bind_remap(ctx, plasma, 0, ink));
-    TRY(mapped(&metal, LOGO_U, CHROME));
+    TRY(mapped(&p, &metal, LOGO_U, CHROME, false));
+    TRY(mapped(&p, &fading, LOGO_U, CHROME, true));
     for (int32_t y = 0; y < CIRCUIT_PERIOD; y++) {
         CoreRect tile = {0, y, CIRCUIT_PERIOD, CIRCUIT_PERIOD};
         TRY(core_subview(ctx, view[CIRCUIT], tile, &circuit[y]));
     }
-    TRY(circuit_program(&tunnel, ANGLE));
-    TRY(circuit_program(&road, ROAD_U));
-    return mapped(&lens, GLASS_U, CITY);
+    TRY(circuit_program(&p, &tunnel, ANGLE));
+    TRY(circuit_program(&p, &road, ROAD_U));
+    return mapped(&p, &lens, GLASS_U, CITY, false);
 }
 
 Cons32DeviceStatus uniform(CoreBinding b, uint32_t i, uint32_t value)
@@ -154,11 +138,14 @@ static Cons32DeviceStatus matrix(CoreBinding b, int32_t a, int32_t c, int32_t x,
 static Cons32DeviceStatus title(uint32_t t, int32_t y, uint32_t dissolve)
 {
     CoreRect banner = {32, y, 576, 112};
-    TRY(matrix(metal, 32768, 0, 32, y, 0, 0));
-    TRY(uniform(metal, 0, t));
-    TRY(uniform(metal, 1, t / 3 + 2 * (30 - t % 30) / 5));
-    TRY(uniform(metal, 2, dissolve));
-    return paint(metal, banner);
+    CoreBinding b = dissolve ? fading : metal;
+    TRY(matrix(b, 32768, 0, 32, y, 0, 0));
+    TRY(uniform(b, 0, t));
+    TRY(uniform(b, 1, t / 3 + 2 * (30 - t % 30) / 5));
+    if (dissolve) {
+        TRY(uniform(b, 2, dissolve));
+    }
+    return paint(b, banner);
 }
 
 static Cons32DeviceStatus caption(uint32_t i, int32_t y)

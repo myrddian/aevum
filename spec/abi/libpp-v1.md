@@ -23,7 +23,7 @@ of `pp_emit` are the FETCH and ALU halves of one instruction.
 
 ```c
 typedef struct {
-    uint32_t words[32];
+    uint32_t words[512];
     uint32_t pairs;
     Cons32DeviceStatus status;
 } PPProgram;
@@ -33,6 +33,12 @@ void pp_emit(PPProgram *p, uint32_t fetch, uint32_t alu);
 Cons32DeviceStatus pp_end(PPProgram *p);
 
 uint32_t pp_nop(void);
+uint32_t pp_repeat(uint32_t count);
+uint32_t pp_endrep(void);
+void pp_emit_r(PPProgram *p, uint32_t fetch, uint32_t op, uint32_t rd, uint32_t ra, uint32_t rb);
+void pp_emit_i(PPProgram *p, uint32_t fetch, uint32_t op, uint32_t rd, uint32_t ra, uint32_t imm);
+void pp_emit_out(PPProgram *p, uint32_t fetch, uint32_t ra);
+void pp_result(PPProgram *p, uint32_t ra);
 uint32_t pp_dst(uint32_t rd);
 uint32_t pp_tex_lin(uint32_t rd, uint32_t s);
 uint32_t pp_tex_aff(uint32_t rd, uint32_t s);
@@ -72,12 +78,13 @@ uint32_t pp_out(uint32_t ra);
 
 ### Construction
 
-Supply a valid writable, word-aligned builder. It occupies 136 bytes.
+Supply a valid writable, word-aligned builder. It occupies 2,056 bytes. Rebuild callers that allocate it.
 Begin resets the count to zero and status to OK. Emit validates the encoded
 pair and appends FETCH then ALU. The first error sticks until begin.
-An invalid pair gives INVALID. A seventeenth pair gives NO_SPACE without
+An invalid pair gives INVALID. Pair 257 gives NO_SPACE without
 touching adjacent storage. Further emits after failure have no effect.
-End rejects an empty program as INVALID and returns the accumulated status.
+End rejects empty programs, unmatched or empty loops, a third level of
+nesting and a misplaced RESULT. It returns the accumulated status.
 End does not append an instruction. Consume only a successful result and
 only the first `2 * pairs` words. Begin a new sequence before reusing the
 builder. The unused tail has no defined contents.
@@ -89,9 +96,33 @@ mask an operand. Emit also accepts hand-encoded words and applies the same
 CORE repeats those checks at program creation for any source of code.
 Neither check executes per frame.
 
+### Compact PP
+
+Use `pp_emit_r` or `pp_emit_i` to encode ALU operands across both halves
+of a pair. Both preserve the FETCH destination and coordinates, including
+the high bits of R8 through R15. Use `pp_emit_out` for a predicated index
+or `pp_result` for an unconditional numerical result. Single-word ALU
+constructors accept R0 through R7 because their return value has no FETCH
+half. The [compact PP contract](../graphics/pp-compute.md) defines the bits.
+
+Emit `pp_repeat(n)` and `pp_endrep()` as the ALU half with a NOP fetch.
+Each count is 1 through 256. Keep one final RESULT outside the loops.
+For example, this program writes 256 plus the element coordinate.
+
+```c
+PPProgram p;
+pp_begin(&p);
+pp_emit_r(&p, 0, PP_LDX, 15, 0, 0);
+pp_emit(&p, 0, pp_repeat(256));
+pp_emit_i(&p, 0, PP_ADD, 15, 15, 1);
+pp_emit(&p, 0, pp_endrep());
+pp_result(&p, 15);
+Cons32DeviceStatus status = pp_end(&p);
+```
+
 ### Operands
 
-- Registers R0–R7 and surfaces S0–S7 take indices 0–7. The map argument
+- Registers R0–R15 take indices 0–15. Surfaces S0–S7 take indices 0–7. The map argument
   names the S binding for map RAM. Only TEX can use register coordinates.
   NOP is zero in either half. DST takes just a destination register.
 - For [ALU operations](../graphics/pixel-processor-v1.md#alu-slot) ADD
@@ -192,9 +223,10 @@ capacity before choosing this effect.
   literal vector. Check both with the hardware model's
   [program validator](../../hardware/devices/gfx2_program.c) and compare
   pixels with raw submissions on the same inputs.
-- Round-trip each legal FETCH and ALU form. Reject register 8, U28, T4,
-  immediate 65536, nonzero reserved fields and REG on TILE or SPR.
-- Exercise 0, 1, 8, 9, 16 and 17 pairs with guard words around the builder.
+- Round-trip each legal FETCH and ALU form. Exercise R7, R8 and R15.
+  Reject R16, U28, T4, immediate 65536, nonzero reserved fields and REG
+  on TILE or SPR. Reject R8 in the single-word ALU constructors.
+- Exercise 0, 1, 8, 9, 16, 17, 256 and 257 pairs with guard words around the builder.
   Verify first-error retention, fresh begin after failure and independence
   of two interleaved builders. Verify no MMIO or allocations during assembly.
 - Compare [LIBSCENE](libscene-v2.md#custom-pixel-programs) built-ins against

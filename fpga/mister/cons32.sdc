@@ -83,3 +83,19 @@ if {$buffered} {
     set_input_delay -clock xsds_ck -min 0.00 $dq
 }
 derive_clock_uncertainty
+
+if {$buffered} {
+    # Reserve 0.612 ns of the 7.812 ns memory tick for routing variation
+    # on the fabric side of the SDRAM I/O registers. Keep the existing
+    # pin timing, clock relationships and hold checks.
+    set cold_src [get_registers {emu|cold_pipe[2]}]
+    set addr_dst [get_registers {*|machine|ram|SDRAM_A[*]}]
+    set dq_src [get_registers {*|machine|ram|dq_in[*]}]
+    set data_dst [get_registers {*|machine|ram|low_half[*] *|machine|ram|reply[*]}]
+    if {[get_collection_size $cold_src] != 1 || [get_collection_size $addr_dst] < 13 ||
+        [get_collection_size $dq_src] != 16 || [get_collection_size $data_dst] < 48} {
+        error "Missing SDRAM margin targets"
+    }
+    set_max_delay 7.2 -from $cold_src -to $addr_dst
+    set_max_delay 7.2 -from $dq_src -to $data_dst
+}

@@ -6,19 +6,94 @@
  */
 
 #include "pixel.h"
+#include "storage.h"
+#include <cons32_g2_driver.h>
+
+Cons32DeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t bank)
+{
+    CoreSurface s;
+    uint32_t bytes = bank == CORE_PALETTE_ALL ? 1024 : 64;
+    if (!gc_frame(frame) || gc_in_bands() || bank > CORE_PALETTE_ALL || !gc_view(source, &s) ||
+        s.space != CORE_VRAM || s.bpp != 8 || s.role || (s.offset & 3) || s.width < bytes) {
+        return CONS32_DEVICE_INVALID;
+    }
+    Cons32DeviceStatus status = g2_driver_pp_check(4);
+    if (status != CONS32_DEVICE_OK) {
+        return gc_result(status);
+    }
+    GcMark mark;
+    gc_mark(&mark);
+    uint32_t slot = gc_surface(source, 0);
+    uint32_t select = bank == CORE_PALETTE_ALL ? 0 : 4096 | (bank << 8);
+    uint32_t word = 0x17000000u | select | slot;
+    if (!slot || !gc_words(&word, 1) || !gc_charge(1, 1 + bytes / 4, bytes)) {
+        gc_rollback(&mark);
+        return CONS32_DEVICE_NO_SPACE;
+    }
+    return CONS32_DEVICE_OK;
+}
 
 static bool surface(CoreView view, uint32_t s)
 {
     uint32_t slot = gc_surface(view, 0);
     uint32_t word = 0x10000000u | (slot << 8) | s;
-    return slot && gc_replay(&word, 1, 4);
+    if (!slot || !gc_replay(&word, 1, 4, 0)) {
+        return false;
+    }
+    gc_state.draft.bound[s] = (uint8_t)slot;
+    return true;
+}
+
+/* Views are range-checked on creation. Include the padding between rows
+ * in the interval, just as the CP does when validating a numerical draw. */
+static uint32_t end_byte(const CoreSurface *s)
+{
+    return s->offset + (s->height - 1) * s->stride + (s->width * s->bpp + 7) / 8;
+}
+
+static bool overlaps(CoreView target, CoreView source)
+{
+    if (!source || gc_resource(target) != gc_resource(source)) {
+        return false;
+    }
+    CoreSurface dst, src;
+    return gc_view(target, &dst) && gc_view(source, &src) && (src.flags & CORE_MANAGED) &&
+           dst.offset < end_byte(&src) && src.offset < end_byte(&dst);
+}
+
+bool gc_disjoint(const GcBinding *b, CoreView target)
+{
+    if (overlaps(target, b->rows)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < 8; i++) {
+        if (b->program->samples[i] && overlaps(target, b->surfaces[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* The CP checks every bound input, even slots unused by this program.
+ * Withdraw an earlier managed alias by binding the ordinary VRAM view.
+ * ROWTAB replaces S0 itself and the new program binds every used slot. */
+bool gc_clear_aliases(const GcBinding *b, CoreView target)
+{
+    for (uint32_t i = b->rows ? 1 : 0; i < 8; i++) {
+        uint32_t slot = gc_state.draft.bound[i];
+        if (slot && !b->program->samples[i] && overlaps(target, gc_state.surface[slot]) &&
+            !surface(target, i)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /* ROWTAB latches the slot. S0 is available again for the program immediately. */
 static bool rows(const GcBinding *b)
 {
     uint32_t words[2] = {0x14010100u, b->first | ((b->count - 1) << 8)};
-    return surface(b->rows, 0) && gc_replay(words, 2, 2);
+    return surface(b->rows, 0) && gc_replay(words, 2, 2, 0);
 }
 
 static bool uniforms(const GcBinding *b, GcSceneInputs *inputs, bool sprite)
@@ -47,7 +122,7 @@ static bool uniforms(const GcBinding *b, GcSceneInputs *inputs, bool sprite)
             inputs->slot = slot;
         }
         uint32_t words[2] = {0x13010000u | slot, i | ((n - 1) << 8)};
-        if (!slot || !gc_replay(words, 2, 1 + n)) {
+        if (!slot || !gc_replay(words, 2, 1 + n, 0)) {
             return false;
         }
         i += n - 1;
@@ -72,16 +147,17 @@ bool gc_emit_state(const GcBinding *b, GcSceneInputs *inputs, bool sprite)
     }
     for (uint32_t i = 0; i < 4; i++) {
         if (p->tables & (1u << i)) {
-            uint32_t table = gc_constant(b->remap[i], 64);
-            uint32_t bind = 0x15000000u | (i << 8) | table;
-            if (!table || !gc_replay(&bind, 1, 2)) {
+            CoreView src = b->lookup[i];
+            uint32_t table = src ? gc_surface(src, 0) : gc_constant(b->remap[i], 64);
+            uint32_t bind = (src ? 0x16000000u : 0x15000000u) | (i << 8) | table;
+            if (!table || !gc_replay(&bind, 1, src ? 65 : 2, src ? 256 : 0)) {
                 return false;
             }
         }
     }
     uint32_t slot = gc_constant(p->words, 2 * p->pairs);
     uint32_t program = 0x11000000u | ((p->pairs - 1) << 8) | slot;
-    return slot && gc_replay(&program, 1, 1) && uniforms(b, inputs, sprite);
+    return slot && gc_replay(&program, 1, 1, 0) && uniforms(b, inputs, sprite);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

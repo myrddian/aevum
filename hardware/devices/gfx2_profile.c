@@ -313,7 +313,7 @@ void gfx2_profile_draw(const Gfx2Cp *cp, const Gfx2Rect *rect, const Gfx2PpWord 
     r->slot = cp->program.first;
     r->groups = g;
     r->pixels = rows * (uint32_t)(rect->x1 - rect->x0);
-    r->issued = g * cp->program.count;
+    r->issued = g * (cp->expanded ? cp->expanded : cp->program.count);
     r->cycles = r->issued * cp->program.charge;
     p->words = cp->program.count;
     for (uint32_t j = 0; j < p->words; j++) {

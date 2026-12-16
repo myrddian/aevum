@@ -45,17 +45,17 @@ static uint32_t state_surf(Gfx2Cp *cp, uint32_t header)
     return GFX2_VALID;
 }
 
-/* IMM holds the first slot in 7:0 and the word count - 1 in 11:8. The program is checked each
+/* IMM holds the first slot in 7:0 and the word count - 1 in 15:8 on compact. The program is checked each
  * time PROG runs (ruling D4); its charge r is fixed here for the draws that follow. */
-static uint32_t state_prog(Gfx2Cp *cp, uint32_t header)
+static uint32_t state_prog(Gfx2Cp *cp, uint32_t header, bool compact)
 {
     uint32_t imm = GFX2_IMM(header);
-    if (imm & PROG_IMM_RESERVED) {
+    if (!compact && (imm & PROG_IMM_RESERVED)) {
         return GFX2_ENCODING;
     }
     uint32_t first = imm & 0xffu;
-    uint32_t count = ((imm >> 8) & 0xfu) + 1;
-    uint32_t code = gfx2_program_check(cp->set, first, count);
+    uint32_t count = (imm >> 8) + 1;
+    uint32_t code = gfx2_program_decode(cp, first, count, compact);
     if (code != GFX2_VALID) {
         return code;
     }
@@ -77,7 +77,7 @@ static uint32_t state_uni(Gfx2Cp *cp, uint32_t header, const uint32_t *args)
     return GFX2_VALID;
 }
 
-/* The argument holds the first uniform in 4:0, count - 1 in 11:8 and the first slot word in
+/* The argument holds the first uniform in 4:0, count - 1 in 15:8 on compact and the first slot word in
  * 19:16. The run must stay within U0-U27 and within one slot. */
 static uint32_t state_unil(Gfx2Cp *cp, uint32_t header, const uint32_t *args)
 {
@@ -105,18 +105,20 @@ static uint32_t state_unil(Gfx2Cp *cp, uint32_t header, const uint32_t *args)
 /* The table routes only the state opcodes here. */
 uint32_t gfx2_cp_state(Gfx2Cp *cp, const uint8_t *state, uint32_t header, const uint32_t *args)
 {
-    (void)state;
     switch (GFX2_OPCODE(header)) {
     case GFX2_OP_SURF:
         return state_surf(cp, header);
     case GFX2_OP_PROG:
-        return state_prog(cp, header);
+        return state_prog(cp, header, graphics_is_compact(state));
     case GFX2_OP_UNI:
         return state_uni(cp, header, args);
     case GFX2_OP_UNIL:
         return state_unil(cp, header, args);
     case GFX2_OP_ROWTAB:
         return gfx2_cp_rowtab(cp, header, args[0]);
+    case GFX2_OP_VTAB:
+    case GFX2_OP_VPAL:
+        return graphics_is_compact(state) ? gfx2_cp_lookup(cp, header) : GFX2_ENCODING;
     case GFX2_OP_RTAB:
         return gfx2_cp_rtab(cp, header);
     default:

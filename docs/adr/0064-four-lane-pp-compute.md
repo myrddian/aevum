@@ -7,11 +7,16 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # 0064. Keep four PP lanes and make numerical results reusable
 
-**Proposed · 16 December 2026 · MiSTer compact V2**
+**Accepted · 16 December 2026 · MiSTer compact V2 · PP64**
+
+The [implementation contract](../../spec/graphics/pp-compute.md) defines
+the command encodings, capabilities and result stream. See the
+[measurements and qualification status](../research/machine-review/pp-compute-results.md)
+for the compact implementation.
 
 ## Context
 
-The [current PP](../research/machine-review/compact-pp.md) already has eight
+The [earlier PP](../research/machine-review/compact-pp.md) has eight
 32-bit registers and a predicate per lane. Its indexed output saves only the
 low byte. A dependent texture fetch can leave the execution unit waiting,
 and a local table lookup takes the general path. A second draw can already
@@ -19,7 +24,7 @@ and a local table lookup takes the general path. A second draw can already
 The CPU can [upload](../../spec/devices/mmio-v14-upload.md) data but has no
 corresponding stream for reading those results.
 
-## Proposed decision
+## Decision
 
 Keep one four-lane SIMD array. Give it **256 instruction pairs, two levels
 of bounded loops and 16 registers per lane**. Interleave independent groups,
@@ -30,16 +35,16 @@ for ordering and the blitter responsible for band export.
 
 [Open the full-size block diagram](../research/machine-review/pp-compute.svg) ·
 [Pipeline timing](../research/machine-review/proposed-pp.md) ·
-[Current graphics system](../research/machine-review/compact-graphics.md)
+[Earlier graphics system](../research/machine-review/compact-graphics.md)
 
-![Proposed four-lane PP with tagged texture inputs, function tables, ordered numerical output, palette scanout and CPU readback](../research/machine-review/pp-compute.svg)
+![Four-lane PP with tagged texture inputs, function tables, ordered numerical output, palette scanout and CPU readback](../research/machine-review/pp-compute.svg)
 
-This record allocates no opcodes, descriptors or MMIO addresses. Names below
-describe proposed operations. Existing programs keep their [instruction
-semantics](../../spec/graphics/pixel-processor-v1.md), architectural charges
-and error rules under the [V2 contract](0059-hardware-canonical-v2.md).
-New operations require an advertised capability and corresponding specification,
-C model, RTL and [SDK](0063-v2-graphics-sdk.md) changes before use.
+The PP64 reference uses eight groups and 64 KiB of shared input TRAM.
+The [compute contract](../../spec/graphics/pp-compute.md) defines the
+instruction fields, descriptors, capabilities and MMIO addresses.
+Existing instructions retain their [semantics](../../spec/graphics/pixel-processor-v1.md)
+under the [V2 contract](0059-hardware-canonical-v2.md). Rebuild guest
+programs that allocate the expanded [PPProgram](../../spec/abi/libpp-v1.md).
 
 ## Keep repeated work in one group
 
@@ -50,7 +55,7 @@ copy of the tap code and can write a single result per lane. This saves
 program storage and intermediate surface traffic. Every iteration still
 consumes execution time.
 
-| Resource | Proposed limit | Scope |
+| Resource | Limit | Scope |
 | --- | --- | --- |
 | Program | 1–256 pairs of 32-bit FETCH and 32-bit ALU | One shared 2 KiB store with independent reads for T and I |
 | Control | 8-bit PC and two loop frames | Private to each group, shared by its four lanes |
@@ -223,7 +228,7 @@ check the 16 × 16 case against the C model. Exercise lengths 16, 17 and
 and loop-carried TEX.REG dependencies under stalls. Verify the expanded
 charge, final output and rejection of malformed programs before any writes.
 
-Before acceptance, compare eight and twelve contexts on the complete 64 MHz
+Compare eight and twelve contexts on the complete 64 MHz
 Cyclone V design. Measure stalls by cause, DDR traffic, download throughput,
 frame time, resource use and timing slack. Replay AFTERGLOW and compare
 ordered outputs with the C model. Test all I4 products, aliases, partial rows,

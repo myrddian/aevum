@@ -78,6 +78,29 @@ CoreFence gc_issue(uint32_t stamp, uint32_t cost)
     return latest;
 }
 
+Cons32DeviceStatus core_readback(CoreFrame *frame, uint32_t first, uint32_t bytes, void *out)
+{
+    uint32_t size = gc_state.draft.result_bytes;
+    /* Only numerical passes may enter the job port. A frame can still
+     * submit a mixed list, but a job would stop after earlier writes. */
+    if (!gc_frame(frame) || gc_in_bands() || gc_state.draft.flips || !bytes ||
+        gc_state.draft.compute_words != gc_state.draft.words ||
+        first >= size || bytes > size - first || !gc_bytes(out, bytes)) {
+        return CONS32_DEVICE_INVALID;
+    }
+    Cons32DeviceStatus status = gc_uploads();
+    if (status == CONS32_DEVICE_OK) {
+        status = gc_download(first, bytes, out);
+    }
+    if (status != CONS32_DEVICE_OK) {
+        return gc_result(status);
+    }
+    gc_state.status.cost = draft_cost();
+    gc_retire(0);
+    frame->token = 0;
+    return CONS32_DEVICE_OK;
+}
+
 Cons32DeviceStatus core_submit(CoreFrame *frame, CoreFence *fence)
 {
     if (!gc_frame(frame) || !gc_buffer(fence, sizeof(*fence)) || gc_in_bands()) {

@@ -36,17 +36,19 @@ end
 
 wire [3:0] end_pc = in[3:0];
 wire [15:0] before_end = used >> 1;
-wire arithmetic = issue_fwd.op == 1 && !span && exports[end_pc] &&
+wire arithmetic = issue_fwd.op == 1 && !span && !extended_program && exports[end_pc] &&
 	!(|((fetches | remaps) & used)) && !(|(exports & before_end));
 wire [3:0] vector_pc = end_pc - {3'd0,forward_out[end_pc]};
 wire vector_mode = state == VECTOR || (state == FREE && issue_fwd.valid && arithmetic);
 
-// Three possible in-flight engine results. The two output registers
+// Queue band addresses in admission order. The two output registers
 // break the path from scratch ready to operand and issue control.
-logic [13:0] tags [0:3];
-logic [1:0] head, tail_ptr;
-logic [2:0] outstanding;
-logic [49:0] output_q, spare_q;
+logic [13:0] tags [0:15];
+logic [3:0] head, tail_ptr;
+logic [3:0] outstanding;
+logic [1:0] write_part;
+logic sent_last, skipped_last;
+logic [50:0] output_q, spare_q;
 logic held, spare, sent, skipped, completed, error_q;
 wire [3:0] enables = output_q[49:46];
 wire vector_space = !spare;
@@ -55,15 +57,18 @@ wire vector_space = !spare;
 wire vector_send = ordered && held;
 wire vector_write = vector_send && |enables;
 wire consume = vector_send && (enables == 0 ? !sent || local_rev.done : local_rev.ready);
-wire vector_done = tex_fault || skipped || (sent && local_rev.done);
+wire vector_reply = skipped || (sent && local_rev.done);
+wire vector_done = tex_fault || (skipped && skipped_last) ||
+	(sent && local_rev.done && (sent_last || local_rev.fault));
 wire vector_fault = tex_fault || sent && local_rev.done && local_rev.fault;
 wire vector_push, vector_result;
-wire [49:0] packed_result;
+wire [50:0] packed_result;
 
 always_ff @(posedge clk) begin
 	if (reset || vector_fault) begin
 		head <= 0;
 		tail_ptr <= 0;
+		write_part <= 0;
 		outstanding <= 0;
 		held <= 0;
 		spare <= 0;
@@ -74,8 +79,10 @@ always_ff @(posedge clk) begin
 			tags[tail_ptr] <= in[17:4];
 			tail_ptr <= tail_ptr + 1'b1;
 		end
-		if (vector_result)
-			head <= head + 1'b1;
+		if (vector_result) begin
+			write_part <= write_part == last_part ? 0 : write_part + 1'b1;
+			if (write_part == last_part) head <= head + 1'b1;
+		end
 		if (vector_push != vector_done)
 			outstanding <= vector_push ? outstanding + 1'b1 : outstanding - 1'b1;
 		if (consume || !held) begin
@@ -86,7 +93,9 @@ always_ff @(posedge clk) begin
 			spare_q <= packed_result;
 			spare <= 1;
 		end
-		if (consume || vector_done) begin
+		if (consume || vector_reply) begin
+			sent_last <= output_q[50];
+			skipped_last <= output_q[50];
 			sent <= consume && |enables;
 			skipped <= consume && enables == 0;
 		end

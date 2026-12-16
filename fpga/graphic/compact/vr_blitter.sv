@@ -83,11 +83,15 @@ module vr_blitter (
 	wire read_error = read_reply && local_copy_rev.fault;
 	wire row_fault = read_error || (write_reply && transfer_rev.fault);
 	wire full = occupancy[2] || (reading && occupancy == 3);
-	wire enough = |occupancy[2:1] || (read_end && !reading);
+	// Register eligibility alongside the FIFO count to keep queue arithmetic
+	// off the DDR arbitration path. A last partial beat may use only carry.
+	logic ready_beat;
+	wire [2:0] next_count = send && last_lane < 8 ? 3'd0 :
+		occupancy + {2'd0,read_reply} - (send ? 3'd2 : 3'd0);
 	// Scratch grants the next word only on or after its prior reply.
 	// Keep valid independent of the reverse bus, even under a late reply.
 	wire prefetch = state == ROW_STREAM && band && !read_end && !full;
-	wire offer = state == ROW_STREAM && !writing && (!band || enough);
+	wire offer = state == ROW_STREAM && !writing && ready_beat;
 	wire source_valid = prefetch || read_held;
 	wire beat_valid = offer || write_held;
 	wire pull = source_valid && local_copy_rev.ready;
@@ -132,6 +136,7 @@ module vr_blitter (
 			pair_index <= 0;
 			tail <= {1'b0,row_base[2]};
 			occupancy <= {2'd0,row_base[2]};
+			ready_beat <= !band;
 			carry <= 0;
 		end else if (state == ROW_STREAM && band) begin
 			if (pull) begin
@@ -146,10 +151,8 @@ module vr_blitter (
 				carry <= front[63:40];
 				pair_index <= !pair_index;
 			end
-			// A masked last beat may have only a carry to send.
-			if (send && last_lane < 8) occupancy <= 0;
-			else if (send) occupancy <= occupancy - (read_reply ? 3'd1 : 3'd2);
-			else if (read_reply) occupancy <= occupancy + 1'b1;
+			occupancy <= next_count;
+			ready_beat <= |next_count[2:1] || (read_end && (!reading || read_reply));
 		end
 	end
 

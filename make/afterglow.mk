@@ -7,7 +7,7 @@ GLOW = examples/graphics/afterglow
 GLOW_LIBS = build/libpp.o build/libgfxcore.o build/compat/libg2-driver.o build/libsnd.o
 GLOW_SOURCES = $(GLOW)/show.c $(GLOW)/effects.c $(GLOW)/crystal.c $(GLOW)/stream.c
 
-build/glow-bin: $(GLOW_SOURCES) $(GLOW)/glow.h $(GLOW_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
+build/glow-bin: $(GLOW_SOURCES) $(GLOW)/glow.h $(GLOW)/optics.h $(GLOW_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
                 build/cons32cc build/cons32-ld build/libc.o
 	build/cons32cc --compile-all --isa=6 -c -I kernel/include -I $(GLOW) -o $@.o $(GLOW_SOURCES)
 	build/cons32-ld --libc build/libc.o -o $@ $@.o $(GLOW_LIBS)

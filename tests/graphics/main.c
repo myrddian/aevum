@@ -12,6 +12,7 @@
 #include <string.h>
 
 int test_core(CoreContext ctx);
+int test_compute(CoreContext ctx);
 int test_draw(CoreContext ctx);
 int test_scene(CoreContext ctx);
 int test_text(CoreContext ctx);
@@ -128,6 +129,11 @@ int main(int argc, char **argv)
     uint32_t mode = argc == 2 && !strcmp(argv[1], "1024") ? CORE_1024 : CORE_640;
     if (check("open", core_open(mode, 0, &ctx))) {
         return 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "compute")) {
+        int result = check("compute", test_compute(ctx));
+        core_close(ctx);
+        return result;
     }
     if (check("plane", plane(ctx, mode)) || check("core", test_core(ctx)) ||
         check("draw", test_draw(ctx)) || check("scene", test_scene(ctx)) ||

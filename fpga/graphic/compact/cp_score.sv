@@ -11,7 +11,7 @@ module cp_score (
 	input logic source_used,
 	output logic group_ok, row_ok, blit_ok, quiet, pp_free, broken
 );
-	// Issue, three engine slots, two results, RAM and registered reply. The walker drains
+	// Include the issue register and replies in the group limit. The walker drains
 	// before changing draw, so all live groups have identical hazards.
 	logic [3:0] groups;
 	wire shading = |groups;
@@ -27,7 +27,12 @@ module cp_score (
 	assign broken = latched || failure;
 	assign pp_free = !shading && !fetching;
 	assign quiet = pp_free && !storing;
-	assign group_ok = groups != 8 && !fetching && !broken && (!storing ||
+	`ifdef PP_EIGHT
+	localparam int LIMIT = 8;
+	`else
+	localparam int LIMIT = 12;
+	`endif
+	assign group_ok = groups != LIMIT && !fetching && !broken && (!storing ||
 		!(|(samples & live_dst) || |(output_space & (live_src | live_dst))));
 	assign row_ok = pp_free && !broken && (!storing || !(|(row_space & live_dst)));
 	assign blit_ok = !storing && !broken && (pp_free ||

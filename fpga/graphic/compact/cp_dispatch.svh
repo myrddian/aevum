@@ -109,9 +109,7 @@ task automatic change_state;
 				refuse(ENC);
 			else
 				read_desc(BIND,{3'd0,imm[12:8],4'd0},3);
-			PROG: if (|imm[15:12])
-				refuse(ENC);
-			else if (imm[7:0] < 32 || (imm[7:0] == 255 && imm[11]))
+			PROG: if (imm[7:0] < 32 || {1'b0,imm[7:0]} + {4'd0,imm[15:11]} > 255)
 				refuse(DESC);
 			else begin
 				program_set <= 1;
@@ -120,7 +118,11 @@ task automatic change_state;
 				need_map <= 0;
 				need_table <= 0;
 				last_pc <= imm[11:8];
-				read_desc(PROGRAM,{imm[7:0],4'd0},{1'b0,imm[11:8],1'b1});
+				repeat_depth <= 0;
+				indexed_op <= 0;
+				numerical <= 0;
+				read_desc(PROGRAM,{imm[7:0],4'd0},{imm[15:8],1'b1});
+				config_word(28,{24'd0,imm[15:8]},REQ);
 			end
 			UNI: if (imm >= 28)
 				refuse(ENC);
@@ -142,6 +144,10 @@ task automatic change_state;
 				refuse(STATE);
 			else
 				read_desc(RTEX,{bindings[bind_id],4'b0},3);
+			VTAB,VPAL: if (|(imm & (op == VTAB ? 16'hfce0 : imm[12] ? 16'he0e0 : 16'hffe0)))
+				refuse(ENC);
+			else
+				read_desc(LOOKUP,{3'd0,imm[4:0],4'b0},3);
 			RTAB: if (|imm[15:10])
 				refuse(ENC);
 			else if (imm[7:0] < 32 || imm[7:0] > 252)
@@ -158,6 +164,7 @@ endtask
 
 task automatic close_band;
 	begin
+		populated <= 0;
 		if (bottom < target_height) begin
 			band_top <= bottom;
 			next_pc <= {1'b0,body_pc};
@@ -170,10 +177,12 @@ endtask
 task automatic execute_op;
 	begin
 		state <= ADVANCE;
-		case (op)
+		if (job && (op == VPAL || op == DRAWD || (op >= 48 && op != FENCE) || (op == BANDS && !imm[6:5])))
+			refuse(STATE);
+		else case (op)
 			STOP,JUMP,CALL,RET,LOOP,ENDL,SKIPZ: flow();
-			SURF,PROG,UNI,UNIL,ROWTAB,RTAB: change_state();
-			BANDS: if (imm > 31 || arg0 == 0 || arg0 > 1024)
+			SURF,PROG,UNI,UNIL,ROWTAB,RTAB,VTAB,VPAL: change_state();
+			BANDS: if (imm > 127 || arg0 == 0 || arg0 > 1024)
 				refuse(ENC);
 			else if (band_open || loops != 0 || calls != 0)
 				refuse(NEST);
@@ -183,6 +192,8 @@ task automatic execute_op;
 				refuse(ENC);
 			else if (!band_open || loops != 0 || calls != 0)
 				refuse(NEST);
+			else if (result_format != 0 && !populated)
+				refuse(STATE);
 			else if (CHECK)
 				close_band();
 			else begin
@@ -195,8 +206,15 @@ task automatic execute_op;
 				refuse(ENC);
 			else if (op == DRAWD && imm < 32)
 				refuse(DESC);
-			else if (!band_open || !bound)
+			else if (!band_open || !bound || numerical != (result_format != 0) ||
+				(numerical && (op == DRAWD || populated)))
 				refuse(STATE);
+			else if (numerical && (arg0 != 0 || arg1 != {3'd0,target_height,5'd0,target_width}))
+				refuse(BOUNDS);
+			else if (numerical) begin
+				check_slot <= 0;
+				state <= CHECK_INPUT;
+			end
 			else if (!CHECK) begin
 				if (op == DRAWD)
 					read_desc(SPRITE,{imm[7:0],4'd0},9);

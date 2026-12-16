@@ -65,15 +65,30 @@ void gfx2_pp_row_uniforms(const Gfx2Cp *cp, uint32_t y, Gfx2PpRow *row)
 static void lane_run(const Gfx2PpRow *row, const Gfx2PpWord *words, uint32_t count,
                      Gfx2Lane *lane)
 {
+    uint32_t depth = 0, start[2], remaining[2];
     for (uint32_t j = 0; j < count; j++) {
         uint32_t fetch = words[j].fetch;
+        uint32_t op = GFX2_ALU_AOP(words[j].alu);
+        if (op == GFX2_REPEAT) {
+            start[depth] = j;
+            remaining[depth++] = 1 + (words[j].alu & 255u);
+            continue;
+        }
+        if (op == GFX2_ENDREP) {
+            if (--remaining[depth - 1]) {
+                j = start[depth - 1];
+            } else {
+                depth--;
+            }
+            continue;
+        }
         if (GFX2_FETCH_FOP(fetch) != GFX2_FOP_NOP) {
             if (row->cp->profile != NULL) {
                 gfx2_profile_word(row->cp->profile, j);
             }
             lane->r[GFX2_FETCH_RD(fetch)] = gfx2_pp_fetch(row, fetch, lane);
         }
-        gfx2_pp_alu(row, words[j].alu, lane);
+        gfx2_pp_pair_alu(row, fetch, words[j].alu, lane);
     }
 }
 
@@ -89,7 +104,11 @@ static void row_run(const Gfx2PpRow *row, const Gfx2PpWord *words, const Gfx2Rec
             gfx2_profile_pixel(row->cp->profile, lane.wrote, (x & 3) == 3 || x + 1 == rect->x1);
         }
         if (lane.wrote) {
-            line[x] = (uint8_t)lane.out;
+            uint32_t format = row->cp->band.format;
+            uint32_t bytes = format ? 1u << (format - 1) : 1;
+            for (uint32_t i = 0; i < bytes; i++) {
+                line[(uint32_t)x * bytes + i] = (uint8_t)(lane.out >> (8 * i));
+            }
         }
     }
 }
@@ -106,7 +125,8 @@ void gfx2_pp_draw(const Gfx2Cp *cp, const Gfx2Rect *rect)
     int64_t top = gfx2_band_top(cp);
     uint64_t pitch = gfx2_band_pitch(cp);
     uint64_t space = reg_read(cp->memory, TRAM_OUTPUT_BYTES);
-    if (rect->x0 < 0 || rect->x0 >= rect->x1 || (uint64_t)rect->x1 > pitch || rect->y0 < top) {
+    uint32_t bytes = cp->band.format ? 1u << (cp->band.format - 1) : 1;
+    if (rect->x0 < 0 || rect->x0 >= rect->x1 || (uint64_t)rect->x1 * bytes > pitch || rect->y0 < top) {
         return;
     }
     bool read_dst = false;
@@ -129,7 +149,7 @@ void gfx2_pp_draw(const Gfx2Cp *cp, const Gfx2Rect *rect)
     uint8_t *buffer = gfx2_band_buffer(cp);
     for (int32_t y = rect->y0; y < rect->y1; y++) {
         uint64_t line = (uint64_t)(y - top) * pitch;
-        if (line + (uint64_t)rect->x1 > space) {
+        if (line + (uint64_t)rect->x1 * bytes > space) {
             return;
         }
         Gfx2PpRow row;

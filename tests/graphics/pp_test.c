@@ -17,7 +17,8 @@ static void validate(PPProgram *p)
     draw_set_reset(&set);
     assert(pp_end(p) == CONS32_DEVICE_OK);
     draw_set_program(&set, 36, p->words, p->pairs);
-    assert(gfx2_program_check(draw_set_bytes(&set), 36, p->pairs) == GFX2_VALID);
+    Gfx2Cp cp = {.set = draw_set_bytes(&set)};
+    assert(gfx2_program_decode(&cp, 36, p->pairs, true) == GFX2_VALID);
 }
 
 static void test_constructors(void)
@@ -52,13 +53,13 @@ static void test_constructors(void)
 
 static void test_bad_operands(void)
 {
-    const uint32_t invalid[] = {pp_tex_lin(8, 0),
+    const uint32_t invalid[] = {pp_tex_lin(16, 0),
                                 pp_tex_aff(0, 8),
-                                pp_dst(8),
+                                pp_dst(16),
                                 pp_out(8),
                                 pp_tile_lin(0, 1, 8),
-                                pp_tex_reg(0, 1, 8, 2),
-                                pp_tex_reg(0, 1, 2, 8),
+                                pp_tex_reg(0, 1, 16, 2),
+                                pp_tex_reg(0, 1, 2, 16),
                                 pp_spr_lin(0xffffffff, 0),
                                 pp_alu_i(PP_LDU, 0, 0, 28),
                                 pp_alu_i(PP_REMAP, 0, 1, 4),
@@ -85,12 +86,13 @@ static void check_pair(uint32_t fetch, uint32_t alu)
     uint8_t *code = set + CONS32_V2_LIST_BYTES + 32 * 64;
     gfx2_le_put(code, fetch);
     gfx2_le_put(code + 4, alu);
-    bool valid = gfx2_program_check(set, 32, 1) == GFX2_VALID;
+    Gfx2Cp cp = {.set = set};
+    bool valid = gfx2_program_decode(&cp, 32, 1, true) == GFX2_VALID;
     PPProgram p;
     pp_begin(&p);
     pp_emit(&p, fetch, alu);
     assert(pp_end(&p) == (valid ? CONS32_DEVICE_OK : CONS32_DEVICE_INVALID));
-    assert(p.pairs == (uint32_t)valid);
+    assert(!valid || p.pairs == 1);
     if (valid) {
         assert(p.words[0] == fetch && p.words[1] == alu);
     }
@@ -128,25 +130,25 @@ static void test_limits(void)
     } guard = {0xfeed, {{0}, 0, 0}, 0xbeef};
     PPProgram *p = &guard.p;
     PPProgram other;
-    assert(sizeof(PPProgram) == 136);
+    assert(sizeof(PPProgram) == 2056);
     pp_begin(p);
     assert(pp_end(p) == CONS32_DEVICE_INVALID);
     pp_begin(p);
     pp_begin(&other);
     pp_emit(&other, 0, pp_out(5));
-    for (uint32_t i = 0; i < 16; i++) {
+    for (uint32_t i = 0; i < 256; i++) {
         pp_emit(p, pp_dst(i % 8), pp_out(i % 8));
         assert(p->pairs == i + 1);
-        if (i == 0 || i == 7 || i == 8 || i == 15) {
+        if (i == 0 || i == 7 || i == 8 || i == 15 || i == 16 || i == 255) {
             PPProgram snapshot = *p;
             validate(&snapshot);
         }
     }
-    uint32_t saved[32];
+    uint32_t saved[512];
     memcpy(saved, p->words, sizeof(saved));
     pp_emit(p, 0, 0);
     pp_emit(p, 0xffffffff, 0);
-    assert(pp_end(p) == CONS32_DEVICE_NO_SPACE && p->pairs == 16);
+    assert(pp_end(p) == CONS32_DEVICE_NO_SPACE && p->pairs == 256);
     assert(memcmp(saved, p->words, sizeof(saved)) == 0);
     assert(guard.before == 0xfeed && guard.after == 0xbeef);
     pp_begin(p);
@@ -247,12 +249,36 @@ static void test_programs(void)
     test_program(&p, flux, 7, true);
 }
 
+static void test_extended(void)
+{
+    PPProgram p;
+    pp_begin(&p);
+    pp_emit(&p, 0, pp_repeat(256));
+    pp_emit_r(&p, pp_tex_reg(15, 0, 8, 7), PP_ADD, 15, 15, 8);
+    pp_emit(&p, 0, pp_endrep());
+    pp_result(&p, 15);
+    validate(&p);
+    assert(p.words[2] == 0x1f003ee0 && p.words[3] == 0x07f00000);
+    pp_emit(&p, 0, 0);
+    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+    pp_begin(&p);
+    pp_emit_out(&p, pp_tex_lin(15, 0), 15);
+    validate(&p);
+    assert(p.words[0] == 0x1e000440 && p.words[1] == 0x5c700000);
+    pp_begin(&p);
+    pp_emit(&p, 0, pp_repeat(2));
+    pp_emit(&p, 0, pp_endrep());
+    assert(pp_end(&p) == CONS32_DEVICE_INVALID);
+    assert(pp_repeat(0) == UINT32_MAX && pp_repeat(257) == UINT32_MAX);
+}
+
 int main(void)
 {
     test_constructors();
     test_bad_operands();
     test_raw();
     test_limits();
+    test_extended();
     test_programs();
     puts("LIBPP tests passed");
     return 0;

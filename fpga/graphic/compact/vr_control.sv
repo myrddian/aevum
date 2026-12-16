@@ -33,9 +33,15 @@ module vr_control (
 	logic [2:0] result;
 	logic [4:0] level;
 	logic phase,deferred,saved,have_active,delay_issue;
-	wire run=dispatch_rev.running;
+	logic [1:0] job_status;
+	logic job_executing, job_cancel, has_result;
+	logic [31:0] job_token, job_error, dl_remaining, dl_left, dl_first, dl_length;
+	logic [4:0] dl_level;
+	wire [31:0] dl_word;
+	wire job_live=job_status!=0 || download_busy;
+	wire run=dispatch_rev.running && !job_live;
 	logic list_error;
-	wire bad_run=SINGLE && dispatch_rev.complete && validation_fwd.event_kind==0 &&
+	wire bad_run=SINGLE && !job_live && dispatch_rev.complete && validation_fwd.event_kind==0 &&
 				 validation_fwd.data[31];
 	wire [1:0] fs=run ? 2'd1 : saved ? 2'd2 : 2'd0;
 	// Both the bus claim and local select use the same address map.
@@ -54,7 +60,8 @@ module vr_control (
 					'hc008,'hc0b0,'hc300,'hc304,'hc308,'hc30c,
 					'hc310,'hc314,'hc318,'hc31c,'hc320,'hc324,'hc328,'hc32c,
 					'hc330,'hc334,'hc33c,'hc340,'hc344,'hc348,'hc34c,'hc350,
-					'hc354,'hc360,'hc364,'hc368,'hc36c: decode=CTRL;
+					'hc354,'hc360,'hc364,'hc368,'hc36c,'hc370,
+					'hc374,'hc378,'hc37c,'hc380,'hc384,'hc388,'hc38c: decode=CTRL;
 					default: begin
 						if((low>='hc080 && low<'hc090) || (low>='hc0f0 && low<'hc0f8) ||
 							(low>='hc200 && low<'hc2fc)) decode=RETIRED;
@@ -117,6 +124,14 @@ module vr_control (
 					'h364: rd=16384;
 					'h368: rd=32768;
 					'h36c: rd=16777216;
+					'h370: rd=7;
+					'h374: begin rd=job_status; readonly=0; badvalue=d>1; end
+					'h378: rd=job_token;
+					'h37c: begin rd=job_error; readonly=0; end
+					'h380: begin rd=dl_remaining; readonly=0; end
+					'h384: begin rd=dl_left; readonly=0; end
+					'h388: rd=dl_level;
+					'h38c: rd=dl_word;
 					default: ;
 				endcase
 			end
@@ -127,14 +142,17 @@ module vr_control (
 	logic issued;
 	wire sel=target!=NONE && beat.command!=0;
 	wire terminal=sel && issued && wait_edges==0;
-	wire frozen=cs==1 || cs==2 || dispatch_rev.failed;
+	wire frozen=job_live || cs==1 || cs==2 || dispatch_rev.failed;
 	wire legal_lane=lanes==15 || lanes==3 || lanes==12 || lanes==1 || lanes==2 || lanes==4 || lanes==8;
 	// Keep retired windows decoded so a request cannot spill into system RAM.
+	wire [2:0] job_refusal;
 	wire [2:0] preliminary=(a>=32'hf005e800 && a<32'hf005ed20) ? 3'd6 :
 		target==RETIRED ? 3'd1 :
 		a[1:0]!=0 || !legal_lane || (!mem && lanes!=15) ? 3'd2 :
 		beat.command==3 || (wr ? readonly : writeonly) ? 3'd1 :
+		wr && target==PAL && palette_bus_rev.busy ? 3'd4 :
 		wr && badvalue ? 3'd3 :
+		target==CTRL && |job_refusal ? job_refusal :
 		wr && (target==EDIT || (target==CTRL && off=='h30c)) && frozen ? 3'd4 :
 		target==FIFO && us!=1 ? 3'd7 : 3'd0;
 	wire [2:0] reason=preliminary!=0 ? preliminary :
@@ -160,6 +178,8 @@ module vr_control (
 	wire drained=level==0 || (level==1 && phase);
 	wire closing=(us==2 || aborting) && drained && upload_rev.empty && !upload_rev.fault;
 	wire drop=rel || (tick && bad_run);
+	wire job_start=action && off=='h374 && d==1;
+	wire job_stop=rel || (action && off=='h374 && d==0);
 	wire submit=action && off=='h30c;
 	wire preview=init && sel && preliminary==0 && (issued || timebase_fwd.guest_due);
 	wire cop_req=preview && target==COP && (mem ? issued : terminal);
@@ -217,7 +237,7 @@ module vr_control (
 	wire success=judged && outcome[3:0]==0;
 	wire queued=cs==2 || success;
 	always_ff @(posedge clk) begin
-		if(reset || submit || drop || dispatch_fwd.cancel) begin
+		if(reset || submit || job_start || drop || dispatch_fwd.cancel) begin
 			field_no<=0; refs<=0; cr<=0; candidate<='0; verdict_wait<=0;
 		end else begin
 			if(validation_fwd.event_kind==1) begin
@@ -236,13 +256,19 @@ module vr_control (
 			if(tick && judged) verdict_wait<=0;
 		end
 	end
-	wire [32:0] limit={1'b0,dest}+{1'b0,length};
-	wire [23:0] uplast=limit[23:0]-24'd1;
+	// Update the inclusive end with either parameter write. OPEN can
+	// check page ownership without a 33-bit carry chain before the mask.
+	logic [32:0] uplast;
+	wire [32:0] next_last={1'b0,d}+{1'b0,off[2] ? dest : length}-33'd1;
+	always_ff @(posedge clk) begin
+		if(reset) uplast<=0;
+		else if(action && (off=='h340 || off=='h344)) uplast<=next_last;
+	end
 	wire [255:0] proposed=pages(dest[23:16],uplast[23:16]);
 	wire [255:0] locks=(active_refs & {256{have_active && (!ctl[0] || run || saved)}}) |
 		(all_refs & {256{cs==2}}) | (saved_refs & {256{saved}});
-	wire [2:0] refusal=us!=0 ? 1 : cs==1 ? 2 :
-		(|dest[1:0] || |length[1:0] || length==0 || limit>33'd16777216) ? 3 :
+	wire [2:0] refusal=job_live || us!=0 ? 1 : cs==1 ? 2 :
+		(|dest[1:0] || |length[1:0] || length==0 || |uplast[32:24]) ? 3 :
 		|(proposed & locks) ? 4 : 0;
 	wire opened=opening && refusal==0;
 	assign upload_fwd.open=opened;
@@ -267,14 +293,15 @@ module vr_control (
 	end
 
 	// Retire into the one-entry presentation latch or bypass on the same blank.
-	wire finish=tick && dispatch_rev.complete && !bad_run && (!saved || blank);
+	wire finish=tick && !job_live && dispatch_rev.complete && !bad_run && (!saved || blank);
 	wire publish=blank && (saved || finish);
 	wire keep_result=(saved && !publish) || (finish && (!publish || saved));
 	wire free_engine=!run || finish;
 	wire [1:0] control_now=rel ? 2'd1 : action && off=='h304 ? d[1:0] : ctl;
 	wire replay=blank && !queued && have_active && !keep_result && !submit && !judged &&
 				!(SINGLE && cs==1);
-	wire eligible=tick && !dispatch_rev.failed && !control_now[0] && free_engine && (queued || replay);
+	wire eligible=tick && !job_live && !job_start && !dispatch_rev.failed && !control_now[0] &&
+		free_engine && (queued || replay);
 	wire [255:0] next_refs=queued ? all_refs : active_refs;
 	// On an OPEN write, acceptance already excludes every pending page.
 	// A replay eligible on this edge also has its active pages locked.
@@ -295,22 +322,27 @@ module vr_control (
 	wire stall_issue=keep_result && (page_hazard || (SINGLE && prior_flip && next_raster));
 	wire toggles=saved ? waiting.flip & waiting.valid : active.flip & active.valid;
 	wire after_front=publish ? front^toggles : front;
+	`include "control_job.svh"
 	// CP consumes a coherent command one graphics clock after acceptance.
 	// The hold level also travels with a simultaneous permit and front swap.
 	always_ff @(posedge clk) begin
 		if(reset) dispatch_fwd<='0;
 		else begin
-			dispatch_fwd.commit<=submit;
-			dispatch_fwd.cancel<=drop;
-			dispatch_fwd.permit<=launch;
+			dispatch_fwd.commit<=submit || job_start;
+			dispatch_fwd.job<=job_live || job_start;
+			dispatch_fwd.cancel<=drop || job_reject || (job_stop && job_live && !job_executing);
+			dispatch_fwd.permit<=launch || job_launch;
 			dispatch_fwd.replay<=launch && replay;
 			dispatch_fwd.front<=after_front;
-			dispatch_fwd.retire_ready<=finish || (tick && bad_run);
+			dispatch_fwd.retire_ready<=finish || (tick && bad_run) || job_done;
 			dispatch_fwd.issue_hold<=launch ? stall_issue : delay_issue && !publish;
 		end
 	end
 	assign timebase_rev.irq9=launch;
 	assign timebase_rev.irq10=publish;
+	assign palette_bus_fwd.hold_load=saved;
+	assign palette_bus_fwd.publish=publish;
+	assign palette_bus_fwd.discard=rel || (tick && bad_run && !saved);
 	assign apply_fwd.apply=blank && (publish || !run);
 	always_ff @(posedge clk) begin
 		if(reset) begin

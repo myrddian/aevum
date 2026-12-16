@@ -39,7 +39,7 @@ module vr_cp (
 		.host_index(host_fwd.word_index[12:0]),.host_be(host_fwd.be),
 		.host_data(write_data_fwd.data),.host_ready(editing_rev_ready),
 		.initialized(editing_rev_initialized),.host_q(editing_rev_data),
-		.commit(dispatch_fwd.commit),.cancel(dispatch_fwd.cancel),
+		.job(dispatch_fwd.job),.commit(dispatch_fwd.commit),.cancel(dispatch_fwd.cancel),
 		.permit(dispatch_fwd.permit),.replay(dispatch_fwd.replay),
 		.front(dispatch_fwd.front),.retire_ready(dispatch_fwd.retire_ready),
 		.issue_hold(dispatch_fwd.issue_hold),

@@ -324,7 +324,7 @@ Cons32DeviceStatus gc_repeat(GcSpriteBatch *batch, uint32_t first, uint32_t flip
     return finish(CONS32_DEVICE_OK, flips, stamp);
 }
 
-Cons32DeviceStatus gc_flush(uint32_t *stamp)
+static Cons32DeviceStatus prepare(void)
 {
     pending = 0;
     uint32_t end = 32u + gc_state.draft.slots;
@@ -341,7 +341,35 @@ Cons32DeviceStatus gc_flush(uint32_t *stamp)
             status = flush_descriptors(end);
         }
     }
-    status = finish(status, gc_state.draft.flips, stamp);
+    return status;
+}
+
+Cons32DeviceStatus gc_download(uint32_t first, uint32_t bytes, uint8_t *out)
+{
+    Cons32DeviceStatus status = g2_driver_pp_check(3);
+    if (status != CONS32_DEVICE_OK) {
+        return status;
+    }
+    status = prepare();
+    if (status == CONS32_DEVICE_OK) {
+        status = g2_driver_patch(patches, pending);
+    }
+    if (status == CONS32_DEVICE_OK) {
+        gc_state.status.descriptor_words += pending;
+        status = g2_driver_compute(first, bytes, out);
+    }
+    /* A job changes the working descriptors without publishing a frame. */
+    descriptors = 0;
+    list_words = 0;
+    prior_count = 0;
+    gc_accept_list(false);
+    return status;
+}
+
+Cons32DeviceStatus gc_flush(uint32_t *stamp)
+{
+    uint32_t end = 32u + gc_state.draft.slots;
+    Cons32DeviceStatus status = finish(prepare(), gc_state.draft.flips, stamp);
     if (status == CONS32_DEVICE_OK) {
         gc_accept_list(true);
         descriptors = end;

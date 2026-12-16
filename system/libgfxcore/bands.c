@@ -6,6 +6,7 @@
  */
 
 #include "pixel.h"
+#include "storage.h"
 
 static struct {
     uint32_t width, height, rows, count;
@@ -22,9 +23,9 @@ void gc_pp_finish(void)
     band.active = false;
 }
 
-bool gc_replay(const uint32_t *words, uint32_t count, uint32_t cost)
+bool gc_replay(const uint32_t *words, uint32_t count, uint32_t cost, uint32_t bytes)
 {
-    return gc_charge(band.count, cost * band.count, 0) && gc_words(words, count);
+    return gc_charge(band.count, cost * band.count, bytes * band.count) && gc_words(words, count);
 }
 
 /* The CP charges an empty dispatch in each band outside the draw. Round the
@@ -40,6 +41,9 @@ static uint32_t dispatch_cost(uint32_t cycles, bool table, CoreRect area)
         uint32_t next = (y / band.rows + 1) * band.rows;
         while (y < end) {
             uint32_t rows = (next < end ? next : end) - y;
+            if (cycles > 64000000u / (groups * rows) || cost > 16000000u) {
+                return 16000001u;
+            }
             cost += rows * (table ? 3u : 2u) + (cycles * groups * rows + 3) / 4;
             y += rows;
             next += band.rows;
@@ -66,26 +70,30 @@ static bool clear(uint32_t color)
     uint32_t code[4] = {0, 0x4c080000u | color, 0, 0x5c000000u};
     uint32_t slot = gc_slot(code, 4);
     uint32_t select = 0x11000100u | slot;
-    return slot && gc_replay(&select, 1, 1) && rectangle(full(), 2, false);
+    return slot && gc_replay(&select, 1, 1, 0) && rectangle(full(), 2, false);
 }
 
-static Cons32DeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t color, bool opaque)
+static Cons32DeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t color, bool opaque,
+                                uint32_t format)
 {
     CoreSurface dst;
+    uint32_t bytes = format ? 1u << (format - 1) : 1;
     if (!gc_frame(frame) || band.active || color > 255 || !gc_view(target, &dst) ||
-        dst.space != CORE_VRAM || dst.bpp != 8 || dst.width > 1024 || dst.role > CORE_SCENE_BACK ||
+        dst.space != CORE_VRAM || dst.bpp != 8 || dst.width > 1024 * bytes ||
+        dst.role > CORE_SCENE_BACK || (format && (dst.role || dst.width % bytes ||
+        ((dst.offset | dst.stride) & 3u))) ||
         (dst.flags & CORE_READ_ONLY)) {
         return CONS32_DEVICE_INVALID;
     }
     GcMark mark;
     gc_mark(&mark);
-    band.width = dst.width;
+    band.width = dst.width / bytes;
     band.height = dst.height;
     uint32_t rows = gc_output() / ((dst.width + 3) & ~3u);
     band.rows = rows > 1024 ? 1024 : rows;
     band.count = (dst.height + band.rows - 1) / band.rows;
     uint32_t slot = gc_surface(target, 1);
-    uint32_t words[2] = {0x22010000u | slot, band.rows};
+    uint32_t words[2] = {0x22010000u | (format << 5) | slot, band.rows};
     band.active = true;
     /* Reserve the closing ENDB and all stores before adding a single draw. */
     if (!slot ||
@@ -100,12 +108,12 @@ static Cons32DeviceStatus begin(CoreFrame *frame, CoreView target, uint32_t colo
 
 Cons32DeviceStatus core_begin_bands(CoreFrame *frame, CoreView target, uint32_t backdrop)
 {
-    return begin(frame, target, backdrop, false);
+    return begin(frame, target, backdrop, false, 0);
 }
 
 Cons32DeviceStatus gc_begin_opaque(CoreFrame *frame, CoreView target)
 {
-    return begin(frame, target, 0, true);
+    return begin(frame, target, 0, true, 0);
 }
 
 Cons32DeviceStatus core_end_bands(CoreFrame *frame)
@@ -139,14 +147,15 @@ static int32_t clip(int32_t *start, int32_t size, int32_t limit)
 static bool finish_rows(const GcBinding *b)
 {
     static const uint32_t disable[2] = {0x14010000u, 0};
-    return !b->rows || gc_replay(disable, 2, 2);
+    return !b->rows || gc_replay(disable, 2, 2, 0);
 }
 
 static Cons32DeviceStatus draw(CoreFrame *frame, CoreBinding id, GcSceneInputs *inputs,
                                CoreRect area)
 {
     GcBinding *b = gc_binding(id);
-    if (!gc_frame(frame) || !band.active || area.w < 0 || area.h < 0 || !gc_ready(b, inputs)) {
+    if (!gc_frame(frame) || !band.active || area.w < 0 || area.h < 0 ||
+        !gc_ready(b, inputs) || b->program->numerical) {
         return CONS32_DEVICE_INVALID;
     }
     area.w = clip(&area.x, area.w, band.width);
@@ -156,12 +165,40 @@ static Cons32DeviceStatus draw(CoreFrame *frame, CoreBinding id, GcSceneInputs *
     }
     GcMark mark;
     gc_mark(&mark);
-    uint32_t cycles = b->program->pairs * b->program->charge;
+    uint32_t cycles = b->program->expanded * b->program->charge;
     if (!gc_emit_state(b, inputs, false) || !rectangle(area, cycles, b->rows != 0) ||
         !finish_rows(b)) {
         gc_rollback(&mark);
         return CONS32_DEVICE_NO_SPACE;
     }
+    return CONS32_DEVICE_OK;
+}
+
+Cons32DeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits)
+{
+    GcBinding *b = gc_binding(id);
+    uint32_t format = bits == 8 ? 1 : bits == 16 ? 2 : bits == 32 ? 3 : 0;
+    if (!format || !gc_ready(b, NULL) || !b->program->numerical ||
+        !gc_disjoint(b, target)) {
+        return CONS32_DEVICE_INVALID;
+    }
+    GcMark mark;
+    gc_mark(&mark);
+    Cons32DeviceStatus status = begin(frame, target, 0, true, format);
+    if (status != CONS32_DEVICE_OK) {
+        return status;
+    }
+    uint32_t cycles = b->program->expanded * b->program->charge;
+    uint32_t fence = 0x40000000u;
+    if (!gc_clear_aliases(b, target) || !gc_emit_state(b, NULL, false) ||
+        !rectangle(full(), cycles, b->rows != 0) ||
+        !finish_rows(b) || core_end_bands(frame) || !gc_charge(1, 1, 0) || !gc_words(&fence, 1)) {
+        gc_pp_finish();
+        gc_rollback(&mark);
+        return CONS32_DEVICE_NO_SPACE;
+    }
+    gc_state.draft.compute_words += gc_state.draft.words - mark.words;
+    gc_state.draft.result_bytes = band.width * band.height * (bits / 8);
     return CONS32_DEVICE_OK;
 }
 
@@ -271,12 +308,12 @@ Cons32DeviceStatus gc_sprites(CoreFrame *frame, CoreBinding id, GcSceneInputs *i
                               GcSpriteBatch *batch)
 {
     GcBinding *b = gc_binding(id);
-    if (!gc_frame(frame) || !band.active || !gc_ready(b, inputs)) {
+    if (!gc_frame(frame) || !band.active || !gc_ready(b, inputs) || b->program->numerical) {
         return CONS32_DEVICE_INVALID;
     }
     GcMark mark;
     gc_mark(&mark);
-    uint32_t cycles = b->program->pairs * b->program->charge;
+    uint32_t cycles = b->program->expanded * b->program->charge;
     if (!gc_emit_state(b, inputs, true) || !charge_sprites(batch, cycles, b->rows != 0, false) ||
         gc_reserve_sprites(batch) != CONS32_DEVICE_OK || !finish_rows(b)) {
         gc_rollback(&mark);

@@ -148,7 +148,8 @@ static uint32_t charge_of(const uint32_t *words, uint32_t count)
 {
     uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
     set_program(set, words, count);
-    assert(gfx2_program_check(set, 32, count) == 0);
+    Gfx2Cp cp = {.set = set};
+    assert(gfx2_program_decode(&cp, 32, count, false) == 0);
     uint32_t charge = gfx2_program_charge(set, 32, count);
     free(set);
     return charge;

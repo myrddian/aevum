@@ -28,6 +28,7 @@ module dispatch_test;
 	protection_fwd_t protection_fwd;
 	protection_rev_t protection_rev;
 	vr_control control (
+		.download_fwd(),.download_rev('0),.download_busy(),
 		.*, .editing_rev_initialized(1'b1), .editing_rev_ready(1'b1), .editing_rev_data('0),
 		.copper_bus_rev_initialized(1'b1), .copper_bus_rev_locked(1'b0), .copper_bus_rev_data('0),
 		.compose_bus_rev_initialized(1'b1), .compose_bus_rev_data('0), .palette_bus_rev('1),

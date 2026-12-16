@@ -49,7 +49,7 @@ Cons32DeviceStatus core_end_bands(CoreFrame *frame);
 
 ## Programs and bindings
 
-1. At setup, pass `CORE_PP_V1` and 1–16 pairs. Pair i is FETCH at
+1. At setup, pass `CORE_PP_V1` and 1–256 pairs. Pair i is FETCH at
    `words[2*i]` followed by ALU at `words[2*i+1]`. No slot headers or
    padding. Copy exactly those words. Reject an unsupported ISA and apply
    the [PROG checks](../graphics/pixel-processor-v1.md#validation) before
@@ -105,6 +105,45 @@ space for the entire backdrop and closing stores. Each append reserves its
 extra cost atomically. End closes the group for later work in the same draft.
 It neither submits nor waits. CORE orders stores before overlapping consumers.
 
+### Numerical results and VRAM tables
+
+The [compact PP](../graphics/pp-compute.md) shares the ordinary program,
+binding, resource and draft APIs. The driver checks capabilities before using
+extended commands. Unsupported devices return FAULT_UNAVAILABLE.
+
+```c
+#define CORE_PALETTE_ALL 16u
+Cons32DeviceStatus core_bind_table(CoreContext ctx, CoreBinding binding, uint32_t t, CoreView source);
+Cons32DeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t bank);
+Cons32DeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits);
+Cons32DeviceStatus core_readback(CoreFrame *frame, uint32_t first, uint32_t bytes, void *out);
+```
+
+Use word-aligned, role-zero, 8 bpp VRAM views. The first row of a table
+contains 256 byte values. CORE counts 256 bytes of VRAM traffic for each
+band that loads the table. A palette holds 256 RGB words for `CORE_PALETTE_ALL`
+or 16 words for a bank from 0 to 15. A palette change belongs to a frame.
+Submit it with `core_submit`, with or without a raster flip.
+
+`core_compute` records a full dispatch, ENDB and FENCE. Pass 8, 16 or 32.
+Width and stride are bytes. A width of 10 and stride of 12 holds five
+16-bit values per row with two padding bytes. A managed input or row table
+must be disjoint from the target, including padding between rows. Views
+may share one allocation. Rebind the target as managed input for the next
+pass. CORE replaces stale surface bindings when a later pass writes back
+to an earlier input.
+
+`core_readback` accepts only numerical passes, including those captured
+in prepared lists. Mixing in a frame command such as a palette load returns
+INVALID before upload and leaves the draft available for `core_submit`.
+Readback runs once without a flip or a frame fence. It copies a nonempty
+byte range from the final result to guest RAM
+and releases the device reservation. Offset and length count visible bytes
+only. Neither needs alignment. Success consumes the draft. BUSY leaves it
+available for retry. Discard the output on any error. Use `core_submit`
+instead when all results stay in VRAM. The [guest test](../../tests/graphics/compute.c)
+covers reuse of one allocation, a 256-pair program and a prepared list.
+
 ### Capture and reuse
 
 A draw captures its binding revision. Subsequent uniform edits affect later
@@ -125,9 +164,9 @@ keeps the draft and its captured values for retry or discard.
 
 ### Emission and cost
 
-- Allocate one descriptor slot per eight pairs, rounding up. Two slots
-  for one program must be consecutive. Each remap needs four consecutive
-  slots. Share identical immutable data. Budget after driver reservations.
+- Allocate one consecutive extent of one to 32 slots per program, rounding
+  up to eight pairs per slot. A descriptor remap needs four consecutive
+  slots. A VRAM table uses a surface slot. Share identical immutable data. Budget after driver reservations.
 - Lower the group to [BANDS and ENDB](../graphics/command-list-v1.md#band-replay).
   Establish every required value on every replay, including disabled ROWTAB
   and uniforms overwritten by DRAWD. Omit a write only if the incoming
@@ -136,7 +175,7 @@ keeps the draft and its captured values for retry or discard.
   changed data when layout is stable. Preserve distinct values for two draws
   with different captures. Never reassemble unchanged programs on submit.
 - Charge [each dispatch](../graphics/command-list-v1.md#dispatch) per band.
-  For N pairs the group charge is N PP cycles, doubled if any fetch uses AFF
+  For N expanded pairs the group charge is N PP cycles, doubled if any fetch uses AFF
   or REG. Include state, clipped draws, backdrop, replay and stores in CORE's
   frame estimate. A future driver may schedule independent work differently
   while preserving pixel order, dependencies and the public fence contract.
@@ -144,7 +183,7 @@ keeps the draft and its captured values for retry or discard.
 ## Acceptance tests
 
 - Compare a constant array and a LIBPP program against the same raw G2 list.
-  Test counts 0, 1, 8, 9, 16 and 17, bad fields, an unsupported ISA and
+  Test counts 0, 1, 8, 9, 16, 17 and 256, bad fields, an unsupported ISA and
   fragmentation leaving two free slots that are not consecutive.
 - Check wrong-space and stale inputs, a missing T, rows ending at U27 and
   U28, a short row and a short table. Replay with eight textures. Follow
