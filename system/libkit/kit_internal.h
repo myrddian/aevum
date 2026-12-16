@@ -73,6 +73,27 @@ KitRect kit_clip_enter(KitCanvas *canvas, KitRect area);
 /* Calls the object's owner with command in place of the object's own. */
 void kit_notify_as(KitObject *object, uint32_t what, int32_t command);
 
+/* Folder listing for the file dialog (folderlist.c). Paths are at most KIT_PATH_MAX bytes. */
+#define KIT_PATH_MAX 127
+#define KIT_NAME_MAX 63
+#define KIT_ENTRY_MAX 128
+
+typedef struct {
+    char name[KIT_NAME_MAX + 1];
+    bool is_dir;
+} KitDirEntry;
+
+/* Writes dir and name as one path. Returns false, writing nothing, when it would pass KIT_PATH_MAX. */
+bool kit_path_join(char *out, const char *dir, const char *name);
+/* The folder that holds path: "/" for a top level name. out holds KIT_PATH_MAX + 1 bytes. */
+void kit_path_parent(char *out, const char *path);
+bool kit_is_folder(const char *path);
+bool kit_exists(const char *path);
+/* Lists folder into out, at most max entries: ".." first except at "/", then the folders, then the
+ * files, each group in directory order. Names over KIT_NAME_MAX bytes are left out. Returns the
+ * count, or -1 when the folder cannot be listed. */
+int32_t kit_dir_read(const char *folder, KitDirEntry *out, int32_t max);
+
 /* A dialog's content asks for the dialog to close with OK, which it does when OK is enabled. */
 void kit_dialog_accept(KitObject *dialog);
 

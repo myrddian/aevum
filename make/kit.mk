@@ -27,11 +27,11 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
                 build/libkit-stack.o build/libkit-split.o build/libkit-tabs.o build/libkit-label.o build/libkit-button.o \
                 build/libkit-iconbar.o build/libkit-tooltip.o build/libkit-scrollbar.o build/libkit-status.o \
                 build/libkit-rows.o build/libkit-tree.o build/libkit-list.o build/libkit-textfield.o \
-                build/libkit-dialog.o build/libkit-filedialog.o \
+                build/libkit-dialog.o build/libkit-folderlist.o build/libkit-filedialog.o \
                 build/libkit-window.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
-KIT_PROBE_PARTS = containers controls views routing window dialogs
+KIT_PROBE_PARTS = containers controls views routing window dialogs edges
 KIT_PROBE_OBJS = $(foreach part,$(KIT_PROBE_PARTS),build/kit-probe-$(part).o)
 
 build/kit-probe-%.o: tests/integration/gui/kit_probe_%.c tests/integration/gui/kit_probe.h $(LIBKIT_HEADERS) build/cons32cc

@@ -26,7 +26,9 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel"]
 DIALOGS_EXPECTED = ["dialog_modal", "dialog_buttons", "dialog_centre", "file_list", "file_enter_up",
-                    "file_empty_folder", "file_missing", "dialog_theme"]
+                    "file_empty_folder", "file_missing", "dialog_theme", "file_save_new", "file_save_label",
+                    "file_path_127", "file_join_long", "file_root_dotdot", "file_dirlist_error", "file_many"]
+LIVE_EXPECTED = ["dialog_live"]
 F10 = 0x01010043
 
 
@@ -48,13 +50,28 @@ def wait_for(machine, text, steps=40):
     raise RuntimeError((text, console(machine, 1), console(machine, 3)))
 
 
+def install_fixtures(image, directory):
+    """The file dialog's folders: /WORK/FD with A.SPR, B.MUS and SUB; /WORK/MANY with 130 files; and
+    the 122 byte deep folder of the probe's LONG_DIR, holding Q.TXT."""
+    small = Path(directory) / "small.txt"
+    small.write_text("x\n")
+    deep = "/WORK"
+    commands = [["mkdir", "/WORK/FD"], ["put", "build/kit-probe", "/WORK/FD/A.SPR"],
+                ["put", "build/kit-probe", "/WORK/FD/B.MUS"], ["mkdir", "/WORK/FD/SUB"], ["mkdir", "/WORK/MANY"]]
+    commands += [["put", str(small), f"/WORK/MANY/F{i:03d}"] for i in range(130)]
+    for level in range(1, 14):
+        deep += f"/L{level:07x}"
+        commands.append(["mkdir", deep])
+    commands.append(["put", str(small), deep + "/Q.TXT"])
+    for command in commands:
+        subprocess.run(["build/cons32-disk", image, *command], check=True)
+
+
 def theme_run(directory):
     image = str(Path(directory) / "gui.img")
     shutil.copyfile("build/gui-v2.img", image)
     subprocess.run(["build/cons32-disk", image, "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
-    for command in (["mkdir", "/WORK/FD"], ["put", "build/kit-probe", "/WORK/FD/A.SPR"],
-                    ["put", "build/kit-probe", "/WORK/FD/B.MUS"], ["mkdir", "/WORK/FD/SUB"]):
-        subprocess.run(["build/cons32-disk", image, *command], check=True)
+    install_fixtures(image, directory)
     with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2",
                  "--disk-volatile") as machine:
         for _ in range(3):
@@ -75,6 +92,15 @@ def theme_run(directory):
         machine.tool("console_send", id=1, events=keys)
         wait_for(machine, "theme_event")
         lines = console(machine, 3)
+        machine.tool("console_send", id=3, text="run /WORK/KITPROBE dialogtheme\n")
+        wait_for(machine, "DLGTHEME READY")
+        keys = [F10] + [0x07000000 | ord(ch) for ch in "theme FRIENDLY\n"]
+        machine.tool("console_send", id=1, events=keys)
+        wait_for(machine, "DLGTHEME DONE", steps=120)
+        live = console(machine, 3)
+    failed, missing = verdicts(live, LIVE_EXPECTED)
+    if failed or missing:
+        raise RuntimeError((live, failed, missing))
     failed, missing = verdicts(lines, THEME_EXPECTED)
     if failed or missing:
         raise RuntimeError((lines, failed, missing))
@@ -93,7 +119,7 @@ def main():
         if result["exitCode"] != 0 or failed or missing:
             raise RuntimeError((result, failed, missing))
         theme_run(directory)
-    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED)} probes passed")
+    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED) + len(LIVE_EXPECTED)} probes passed")
 
 
 main()

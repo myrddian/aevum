@@ -9,6 +9,9 @@
 #define KIT_PROBE_H
 
 #include <stdbool.h>
+#include <stdint.h>
+
+#include "kit.h"
 
 /* Prints PASS or FAIL with a name, the way kit.py reads the verdicts. */
 void report(const char *name, bool ok, const char *detail);
@@ -30,6 +33,23 @@ int check_window(void);
 
 /* The dialog probes, a desktop client with the fixture folder /WORK/FD (kit_probe_dialogs.c). */
 int check_dialogs(void);
+
+/* Shared by the dialog probe files: notifications from the dialog under test (set note on it), and
+ * helpers feeding event words to a window of 400 x 300. */
+extern int32_t dlg_activated, dlg_closed, dlg_command;
+void dlg_note(KitObject *object, uint32_t what, int32_t command, void *owner);
+KitWindow *dlg_opened(const char *name);
+KitObject *dlg_file(KitWindow *kw, const char *path, bool save);
+void dlg_click(KitWindow *kw, int32_t x, int32_t y);
+void dlg_click_ok(KitWindow *kw, KitObject *dialog);
+void dlg_tap(KitWindow *kw, uint32_t code);
+void dlg_type(KitWindow *kw, const char *text);
+bool dlg_text_is(KitObject *dialog, const char *want);
+
+/* The edge cases and save mode (kit_probe_edges.c), and the live theme change, a desktop client
+ * (kit_probe_edges.c). */
+void check_dialog_edges(void);
+int check_dialog_live(void);
 
 #endif
 

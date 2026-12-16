@@ -9,24 +9,13 @@
 
 #include "kit_internal.h"
 
-#include <stdlib.h>
 #include <string.h>
 
-#define PATH_MAX_LEN 127
-#define NAME_MAX_LEN 63
-#define ENTRY_MAX 128
 #define FIELD_H 24
 #define FIELD_GAP 4
-#define LIST_FIRST 4096
-#define LIST_MOST 32768
 #define KEY_ENTER 40u
 #define KEY_DOWN 81u
 #define KEY_UP 82u
-
-typedef struct {
-    char name[NAME_MAX_LEN + 1];
-    bool is_dir;
-} Entry;
 
 /* The body of the file dialog: a path field over a List of the folder's entries. List item i is
  * entries[i]. dir is the folder listed, or empty when the path names none. The path field is what
@@ -35,8 +24,8 @@ typedef struct {
     KitObject base;
     KitObject *field;
     KitObject *list;
-    char dir[PATH_MAX_LEN + 1];
-    Entry entries[ENTRY_MAX];
+    char dir[KIT_PATH_MAX + 1];
+    KitDirEntry entries[KIT_ENTRY_MAX];
     int32_t count;
     bool valid;
     bool list_focus; /* Enter goes to the list, after Up or Down or a click on it */
@@ -59,116 +48,6 @@ static void picker_destroy(KitObject *self)
     kit_destroy(((Picker *)self)->list);
 }
 
-/* Writes dir and name as one path. Returns false when it would pass 127 bytes. */
-static bool join(char *out, const char *dir, const char *name)
-{
-    size_t d = strlen(dir);
-    size_t n = strlen(name);
-    bool root = d == 1 && dir[0] == '/';
-
-    if (d + n + (root ? 0 : 1) > PATH_MAX_LEN) {
-        return false;
-    }
-    memcpy(out, dir, d);
-    if (!root) {
-        out[d++] = '/';
-    }
-    memcpy(out + d, name, n + 1);
-    return true;
-}
-
-/* The folder that holds path: "/" for a top level name. */
-static void parent_of(char *out, const char *path)
-{
-    size_t n = strlen(path);
-
-    while (n > 1 && path[n - 1] == '/') {
-        n--;
-    }
-    while (n > 1 && path[n - 1] != '/') {
-        n--;
-    }
-    while (n > 1 && path[n - 1] == '/') {
-        n--;
-    }
-    memcpy(out, path, n);
-    out[n] = '\0';
-    if (n == 0) {
-        strcpy(out, "/");
-    }
-}
-
-static bool is_folder(const char *path)
-{
-    KFileStat st;
-
-    return path[0] && FileStat(path, &st) == 0 && st.is_dir;
-}
-
-static bool exists(const char *path)
-{
-    KFileStat st;
-
-    return path[0] && FileStat(path, &st) == 0;
-}
-
-/* Lists a folder into a heap buffer that the caller frees; a listing that does not fit is tried in
- * a buffer twice the size. Returns null when the folder cannot be listed. */
-static char *read_dir(const char *path)
-{
-    for (uint32_t size = LIST_FIRST; size <= LIST_MOST; size *= 2) {
-        char *buf = malloc(size);
-        int32_t got;
-
-        if (!buf) {
-            return NULL;
-        }
-        got = DirList(path, (uint8_t *)buf, size);
-        if (got >= 0) {
-            return buf;
-        }
-        free(buf);
-        if (got != KERR_NO_SPACE) {
-            return NULL;
-        }
-    }
-    return NULL;
-}
-
-static void add_entry(Picker *p, const char *name, size_t length, bool is_dir)
-{
-    Entry *e = &p->entries[p->count];
-
-    if (p->count >= ENTRY_MAX || length == 0 || length > NAME_MAX_LEN) {
-        return;
-    }
-    memcpy(e->name, name, length);
-    e->name[length] = '\0';
-    e->is_dir = is_dir;
-    kit_list_add(p->list, e->name, is_dir ? KIT_ICON_FOLDER : KIT_ICON_FILE);
-    p->count++;
-}
-
-/* One pass over the listing adds the entries that are folders or the ones that are not. */
-static void add_pass(Picker *p, const char *text, bool folders)
-{
-    while (*text) {
-        const char *end = strchr(text, '\n');
-        size_t length;
-        bool is_dir;
-
-        if (!end) {
-            break;
-        }
-        length = (size_t)(end - text);
-        is_dir = length > 0 && end[-1] == '/';
-        if (is_dir == folders) {
-            add_entry(p, text, is_dir ? length - 1 : length, is_dir);
-        }
-        text = end + 1;
-    }
-}
-
 static void clear(Picker *p)
 {
     p->count = 0;
@@ -176,22 +55,21 @@ static void clear(Picker *p)
     kit_list_clear(p->list);
 }
 
-/* Lists folder, ".." first except at the top. */
+/* Lists folder: the entries from kit_dir_read, which leads with ".." except at the top. */
 static void list_folder(Picker *p, const char *folder)
 {
-    char *text = read_dir(folder);
+    int32_t n = kit_dir_read(folder, p->entries, KIT_ENTRY_MAX);
 
     clear(p);
-    if (!text) {
+    if (n < 0) {
         return;
     }
     strcpy(p->dir, folder);
-    if (strcmp(folder, "/") != 0) {
-        add_entry(p, "..", 2, true);
+    for (p->count = 0; p->count < n; p->count++) {
+        KitDirEntry *e = &p->entries[p->count];
+
+        kit_list_add(p->list, e->name, e->is_dir ? KIT_ICON_FOLDER : KIT_ICON_FILE);
     }
-    add_pass(p, text, true);
-    add_pass(p, text, false);
-    free(text);
 }
 
 static const char *field_text(Picker *p)
@@ -204,11 +82,11 @@ static const char *field_text(Picker *p)
 
 static void select_named(Picker *p, const char *path)
 {
-    char full[PATH_MAX_LEN + 1];
+    char full[KIT_PATH_MAX + 1];
     KitValue v = {KIT_VALUE_INT, -1, 0};
 
     for (int32_t i = 0; i < p->count; i++) {
-        if (strcmp(p->entries[i].name, "..") != 0 && join(full, p->dir, p->entries[i].name) &&
+        if (strcmp(p->entries[i].name, "..") != 0 && kit_path_join(full, p->dir, p->entries[i].name) &&
             strcmp(full, path) == 0) {
             v.number = i;
         }
@@ -221,23 +99,23 @@ static void select_named(Picker *p, const char *path)
  * lists nothing. Then works out whether OK may take the path. */
 static void show(Picker *p)
 {
-    char path[PATH_MAX_LEN + 1];
-    char up[PATH_MAX_LEN + 1];
+    char path[KIT_PATH_MAX + 1];
+    char up[KIT_PATH_MAX + 1];
     bool save = p->base.flags != 0;
 
     strcpy(path, field_text(p));
-    parent_of(up, path);
-    if (is_folder(path)) {
+    kit_path_parent(up, path);
+    if (kit_is_folder(path)) {
         list_folder(p, path);
-    } else if (exists(path)) {
+    } else if (kit_exists(path)) {
         list_folder(p, up);
         select_named(p, path);
-    } else if (save && path[0] && path[strlen(path) - 1] != '/' && is_folder(up)) {
+    } else if (save && path[0] && path[strlen(path) - 1] != '/' && kit_is_folder(up)) {
         list_folder(p, up);
     } else {
         clear(p);
     }
-    p->valid = exists(path) || (save && p->dir[0] && path[strlen(path) - 1] != '/');
+    p->valid = kit_exists(path) || (save && p->dir[0] && path[strlen(path) - 1] != '/');
 }
 
 static void set_field(Picker *p, const char *path)
@@ -251,10 +129,10 @@ static void set_field(Picker *p, const char *path)
 static bool entry_path(Picker *p, int32_t i, char *out)
 {
     if (strcmp(p->entries[i].name, "..") == 0) {
-        parent_of(out, p->dir);
+        kit_path_parent(out, p->dir);
         return true;
     }
-    return join(out, p->dir, p->entries[i].name);
+    return kit_path_join(out, p->dir, p->entries[i].name);
 }
 
 static void field_changed(KitObject *field, uint32_t what, int32_t command, void *owner)
@@ -274,7 +152,7 @@ static void field_changed(KitObject *field, uint32_t what, int32_t command, void
 static void list_changed(KitObject *list, uint32_t what, int32_t command, void *owner)
 {
     Picker *p = owner;
-    char path[PATH_MAX_LEN + 1];
+    char path[KIT_PATH_MAX + 1];
 
     (void)list;
     if (command < 0 || command >= p->count || !entry_path(p, command, path)) {
