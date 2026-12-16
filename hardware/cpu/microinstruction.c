@@ -28,7 +28,7 @@ static bool valid_fields(const Microinstruction *ins)
     bool uses_rpush = ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_RPUSH;
     uint32_t bus_users = (ins->mem != MEM_NONE) + (ins->m == M_RPOP) + uses_rpush;
 
-    if (ins->alu > ALU_DEPOSIT || ins->l > L_DEEP || ins->m > M_FAULT_PC ||
+    if (ins->alu > ALU_MULQ16 || ins->l > L_DEEP || ins->m > M_FAULT_PC ||
         ins->dest_kind > DEST_M_SPACE || ins->mem > MEM_STOREB) {
         return false;
     }

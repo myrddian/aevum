@@ -46,10 +46,9 @@ if ($CompactV2) {
     $retiming = 'set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING'
     if (!$qsf.Contains("$retiming ON")) {throw "Pinned template lacks the register retiming switch"}
     $qsf = $qsf.Replace("$retiming ON", "$retiming OFF")
-    # Reproduce the 50e compact placement at the original 128/64 MHz clocks.
+    # Build 64c closes timing with the template seed, including the packed blitter.
     $seed = 'set_global_assignment -name SEED'
-    if (!$qsf.Contains("$seed 1")) {throw "Pinned template lacks the expected placement seed"}
-    $qsf = $qsf.Replace("$seed 1", "$seed 7")
+    if (($qsf -split "\r?\n") -notcontains "$seed 1") {throw "Pinned template lacks the expected placement seed"}
     [IO.File]::WriteAllText($settings, $qsf.Replace("#$fb", $fb))
     & python -B (Join-Path $PSScriptRoot compact.py) $Build
     if ($LASTEXITCODE) {throw "Compact V2 staging failed. Build build/font8x16.bin first."}

@@ -28,6 +28,35 @@ def words(a, seq):
     for i,x in enumerate(seq):
         put(a+i*4,x)
 
+if "--dsp" in sys.argv:
+    ramp = 0xf005b01c
+    port = 0xf005b600
+    put(ramp, 0x44535000)
+    put(ramp, 0xba5e1000)
+    read(ramp, 2)
+    read(port, 3)
+    put(port + 4, 1)
+    # STOP and COMMIT retire on the following 44.1 kHz tick.
+    lines.extend(['    PASS_L A0 ZERO -> A0'] * 370)
+    put(port + 4, 2)
+    put(port + 16, 0x302)
+    put(port + 44, 42)
+    # Four voices each issue LIT R1,4096 then LEFT R1 and RIGHT R1.
+    for word in (0x04801000, 0x50100000, 0x54100000):
+        put(port + 20, word)
+    lines.extend(['    PASS_L A5 ZERO STORE'] * 1021)
+    read(port + 28, 4)
+    put(port + 4, 3)
+    lines.extend(['    PASS_L A0 ZERO -> A0'] * 370)
+    put(port + 4, 4)
+    lines.append("dsp_poll:")
+    read(port + 8, 6)
+    read(port + 32, 7)
+    read(port + 36, 8)
+    lines.append("    JMP dsp_poll")
+    print("\n".join(lines))
+    sys.exit(0)
+
 if "--hole" in sys.argv:
     read(0xf005c300,2)
     read(0xf005c3fc,3)

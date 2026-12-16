@@ -13,7 +13,7 @@ package microcode
 Seq :: enum u8 {NEXT, JMP, CALL, RET, NATIVE, DISPATCH, HALT, TRAP, WAITIRQ}
 Cond :: enum u8 {ALWAYS, Z, NZ, N, NN, C, NC}
 Alu_Op :: enum u8 {
-	PASS_L, PASS_M, ADD, SUB, AND, OR, XOR, NOT, SHL, SHR, SAR, MUL, EXTRACT, DEPOSIT,
+	PASS_L, PASS_M, ADD, SUB, AND, OR, XOR, NOT, SHL, SHR, SAR, MUL, EXTRACT, DEPOSIT, MULH, MULQ16,
 }
 // DEEP and the DEEP and XCHG destinations take their depth from the A field (ADR 0033):
 // 0 to NEAR_DEPTH, or OPERAND_DEPTH for the decoded operand of the instruction.
@@ -156,7 +156,7 @@ indexed_context_valid :: proc(m: Micro, writes: bool) -> bool {
 
 validate_fields :: proc(m: Micro) -> string {
 	reserved_m := m.m > .FAULT_PC
-	if m.alu > .DEPOSIT || m.l > .DEEP || reserved_m || m.dest_kind > .M_SPACE || m.mem > .STOREB {
+	if m.alu > .MULQ16 || m.l > .DEEP || reserved_m || m.dest_kind > .M_SPACE || m.mem > .STOREB {
 		return "Reserved field value"
 	}
 	if m.stack > .POP2 {

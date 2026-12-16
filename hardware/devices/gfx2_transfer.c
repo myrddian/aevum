@@ -297,20 +297,9 @@ uint32_t gfx2_cp_transfer(Gfx2Cp *cp, const uint8_t *state, uint32_t header, con
     uint32_t ticks = 1 + video_blit_cost(blit);
     uint64_t bytes = vram_bytes(&transfer);
     if (graphics_is_compact(state) && cp->memory != NULL) {
-        if (GFX2_OPCODE(header) == GFX2_OP_COPY) {
-            /* Build 51 issues a whole read sector per pixel, then one byte
-             * write. The no-scan RTL replay took 22 clocks per pixel at zero
-             * added read delay. Logic modes also fetch the destination. */
-            uint32_t pixels = blit->width * blit->height;
-            uint32_t reads = blit->mode == VIDEO_BLIT_LOGIC_REPLACE ? 1 : 2;
-            uint32_t clocks = 22 + (reads - 1) * 16;
-            ticks = 1 + (pixels * clocks + 3) / 4;
-            bytes = (uint64_t)pixels * (reads * GFX2_CACHE_LINE + 1);
-        } else if (GFX2_OPCODE(header) == GFX2_OP_FILL && blit->mode == VIDEO_BLIT_LOGIC_REPLACE) {
-            uint8_t *start = gfx2_surface_memory(cp, &transfer.destination);
-            uint32_t page = (uint32_t)(start - cp->memory) - gfx2_offset_vram(cp->memory);
-            ticks = 1 + gfx2_compact_write_ticks(page + blit->destination.offset,
-                                                 blit->destination.stride, blit->width, blit->height);
+        uint32_t op = GFX2_OPCODE(header);
+        if (op == GFX2_OP_COPY || op == GFX2_OP_KEY || op == GFX2_OP_FILL) {
+            ticks = 1 + gfx2_compact_blit_ticks(cp, &transfer, &bytes);
         }
     }
     gfx2_cp_charge(cp, ticks, bytes);

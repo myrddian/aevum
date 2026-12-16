@@ -38,6 +38,7 @@ Opcode :: enum u32 {
 	// The stack exchanges of ADR 0033, opcodes 49 and 4A.
 	XCH, PUT,
 	STACKROOM, LIVEPAIR,
+	MULH, MULQ16, MULW,
 }
 
 #assert(u32(Opcode.LOADB) == 0x18 && u32(Opcode.SPILL) == 0x3B && u32(Opcode.SETTVEC) == 0x3C)
@@ -45,8 +46,10 @@ Opcode :: enum u32 {
 #assert(u32(Opcode.MOVER) == 0x46 && u32(Opcode.MOVEK) == 0x48)
 #assert(u32(Opcode.XCH) == 0x49 && u32(Opcode.PUT) == 0x4A)
 
+#assert(u32(Opcode.MULH) == 0x4D && u32(Opcode.MULQ16) == 0x4E && u32(Opcode.MULW) == 0x4F)
+
 stock_opcode :: proc(op: Opcode) -> bool {
-	return op <= .NOP || (op >= .WAITIRQ && op <= .LIVEPAIR)
+	return op <= .NOP || (op >= .WAITIRQ && op <= .MULW)
 }
 
 // Literal operands take any 32-bit word, Address operands a branch target and Context

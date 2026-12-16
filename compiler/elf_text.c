@@ -48,7 +48,8 @@ static const int16_t forms[256] = {
     [OP_OUTW] = FORM_PLAIN, [OP_NOP] = FORM_PLAIN, [OP_WAITIRQ] = FORM_PLAIN,
     [OP_MOVER] = FORM_PLAIN, [OP_FILLR] = FORM_PLAIN, [OP_MOVEK] = FORM_PLAIN,
     [OP_XCH] = FORM_OPERAND, [OP_PUT] = FORM_OPERAND, [OP_STACKROOM] = FORM_PLAIN,
-    [OP_LIVEPAIR] = FORM_PLAIN, [0xfe] = FORM_LONG,
+    [OP_LIVEPAIR] = FORM_PLAIN, [OP_MULH] = FORM_PLAIN, [OP_MULQ16] = FORM_PLAIN,
+    [OP_MULW] = FORM_PLAIN, [0xfe] = FORM_LONG,
 };
 
 uint32_t elf_text_map_bytes(uint32_t size)

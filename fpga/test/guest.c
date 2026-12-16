@@ -12,5 +12,8 @@ static int sum(int n)
 
 int _start(void)
 {
+    if (__builtin_mulh(-65536, 65536) != -1) return 1;
+    if (__builtin_mulq16(-1, 1) != -1) return 2;
+    if (__builtin_mulq16(-98304, 163840) != -245760) return 3;
     return sum(6);
 }

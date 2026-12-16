@@ -156,7 +156,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		.readback(irq_q),.refused(irq_refused),.irq);
 
 	wire sound_request = access && sound_sel;
-	cons32_audio_endpoint audio (.clk(cpu_clk), .clk_mem, .reset,
+	cons32_audio_endpoint audio (.clk(cpu_clk), .dsp_clk(gfx_clk), .clk_mem, .reset,
 		.request(sound_request), .write(writing), .offset(address[11:0]), .data(wdata),
 		.ready(sound_done), .error(sound_error), .irq(sample_event),
 		.refusal(sound_reason), .rdata(sound_q), .left(audio_left), .right(audio_right),

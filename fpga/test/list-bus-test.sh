@@ -10,7 +10,8 @@ make -s -C "$root" CC="${CC:-clang}" ODIN="${ODIN:-odin}" build/libcons32.a
 cc=${CC:-clang}
 set -- -std=c17 -O2 -Wall -Wextra -Werror -I"$root/hardware/include" -I"$root/hardware/cpu"
 # Keep production grant, completion, latch and visit logic. Drive its requester boundaries in isolation.
-"$cc" "$@" -Dlist_bus_edge=oracle_edge -Dlist_request=fixture_request -Dlist_pcm_request=fixture_pcm \
+"$cc" "$@" -Dlist_bus_edge=oracle_edge -Dcompact_list_bus_edge=oracle_compact_edge \
+    -Dlist_request=fixture_request -Dlist_pcm_request=fixture_pcm \
     -Dcons32_sequencer_edge=fixture_cpu -Dlist_step=fixture_step -c "$root/hardware/cpu/list_bus.c" -o "$work/bus.o"
 "$cc" "$@" "$tests/list_bus_vectors.c" "$work/bus.o" "$root/build/libcons32.a" -o "$work/oracle"
 "$work/oracle" > "$work/vectors"

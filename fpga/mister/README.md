@@ -61,8 +61,20 @@ has one indexed raster. The CPU has no direct mapping of VRAM.
 ### Board configuration
 
 The [compact PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the
-16 MHz CPU, 128 MHz memory, 64 MHz graphics and 25.6 MHz video clocks.
+16 MHz CPU, 128 MHz memory, 64 MHz graphics and synthesis, and 25.6 MHz video clocks.
 The CPU clock is an input to both the machine and the memory controller.
+The [programmable audio endpoint](../sound/synth/README.md#compact-board)
+shares the 64 MHz PLL output. Its reset, local registers and sample deadlines
+are independent of the graphics engine. See [build 61b](compact-audio.md) for
+the placement, timing and verification record.
+[Build 62](compact-multiply.md) adds the signed wide CPU multiply and
+records the placement and timing change from 61b.
+[Packed VRAM blits](compact-blitter.md) covers the copy engine, transparent
+lanes, logic operations, overlap handling and the 640 × 384 replay.
+[Build 64](compact-64.md) registers SDRAM masks and records the
+timing-closed fit and RAILBALL measurements from a physical board.
+[Build 66](compact-66.md) covers TILE handoff, independent TRAM writes,
+the pre-fit path checks and the deferred CPU timing review.
 
 The [47a PP schedule and board fit](../../docs/research/compact-v2-pp-issue.md)
 overlap instruction reads with launch and retirement. The compact build

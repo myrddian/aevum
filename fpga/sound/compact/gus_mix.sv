@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Fold the eight captured oscillators into the PCM accumulators before filtering.
+// Add the tick-aligned DSP buses once, after the PCM scan and before filtering.
 module gus_mix (
 	input logic clk, reset, start, feed, finish,
-	output logic [2:0] oscillator,
-	input logic [40:0] synth_sample,
+	input logic signed [21:0] synth_l, synth_r, synth_send,
 	input logic signed [15:0] point, neighbour,
 	input logic [15:0] fraction,
 	input logic [7:0] volume, pan,
@@ -17,17 +16,8 @@ module gus_mix (
 	output wire busy,
 	output logic signed [15:0] left, right
 );
-	typedef enum logic [3:0] {IDLE, SYNTH, VOLUME, PAN_L, PAN_R, LOW, HIGH, BAND, OUT_L, OUT_R} stage_t;
+	typedef enum logic [3:0] {IDLE, VOLUME, PAN_L, PAN_R, LOW, HIGH, BAND, OUT_L, OUT_R} stage_t;
 	stage_t stage;
-	logic mixing_synth;
-	wire signed [15:0] wave = synth_sample[40:25];
-	wire [7:0] envelope = synth_sample[24:17];
-	wire [7:0] osc_volume = synth_sample[16:9];
-	wire [7:0] osc_pan = synth_sample[8:1];
-	wire osc_filtered = synth_sample[0];
-	wire voice_done = (stage == VOLUME && wet_path) || stage == PAN_R;
-	stage_t after_voice;
-	assign after_voice = !mixing_synth ? IDLE : oscillator == 7 ? LOW : SYNTH;
 	logic signed [21:0] dry_l, dry_r, wet, low, band;
 	logic signed [23:0] level, high_value, x;
 	logic [7:0] balance, amplitude;
@@ -55,10 +45,6 @@ module gus_mix (
 				x = 24'(neighbour) - 24'(point);
 				gain[15:0] = fraction;
 			end
-			SYNTH: begin
-				x = 24'(wave);
-				gain[7:0] = envelope;
-			end
 			VOLUME: gain[7:0] = amplitude;
 			PAN_L: gain[7:0] = ~balance;
 			PAN_R: gain[7:0] = balance;
@@ -79,14 +65,6 @@ module gus_mix (
 	end
 
 	always_ff @(posedge clk) begin
-		if (reset || start) begin
-			mixing_synth <= 0;
-			oscillator <= 0;
-		end else if (finish) mixing_synth <= 1;
-		else if (mixing_synth && voice_done) oscillator <= oscillator + 1'b1;
-	end
-
-	always_ff @(posedge clk) begin
 		if (reset) begin
 			stage <= IDLE;
 			low <= 0;
@@ -104,18 +82,16 @@ module gus_mix (
 				amplitude <= volume;
 				wet_path <= filtered;
 				stage <= VOLUME;
-			end else if (finish) stage <= SYNTH;
-			SYNTH: begin
-				level <= by256;
-				balance <= osc_pan;
-				amplitude <= osc_volume;
-				wet_path <= osc_filtered;
-				stage <= VOLUME;
+			end else if (finish) begin
+				dry_l <= dry_l + synth_l;
+				dry_r <= dry_r + synth_r;
+				wet <= wet + synth_send;
+				stage <= LOW;
 			end
 			VOLUME: begin
 				if (wet_path) begin
 					wet <= wet + 22'(by256);
-					stage <= after_voice;
+					stage <= IDLE;
 				end else begin
 					level <= by256;
 					stage <= PAN_L;
@@ -127,7 +103,7 @@ module gus_mix (
 			end
 			PAN_R: begin
 				dry_r <= dry_r + 22'(by256);
-				stage <= after_voice;
+				stage <= IDLE;
 			end
 			LOW: begin
 				low <= clamp(24'(low) + by65536);

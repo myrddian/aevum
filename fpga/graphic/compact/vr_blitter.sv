@@ -7,7 +7,8 @@ module vr_blitter (
 	// The CP has already checked surfaces and clipped rectangles. LINE retains signed endpoints.
 	typedef enum logic [4:0] {PACK,INIT,COORD,ADDRESS,READ_SRC,READ_DST,WRITE_REQ,
 		WAIT_MEM,NEXT_PIXEL,FINISH,FAIL,ABORTED,
-		ROW_START,ROW_STREAM,ROW_DRAIN} state_t;
+		ROW_START,ROW_STREAM,ROW_DRAIN,COPY_ROW,COPY_LOOK,COPY_REQUEST,
+		COPY_RECEIVE,COPY_ALIGN,COPY_SEND,COPY_ACK,COPY_DEST,COPY_CHECK,COPY_LOGIC,COPY_BUFFER} state_t;
 	state_t state, access_type;
 	logic [2:0] word_no;
 	logic [31:0] head, first, source_pitch;
@@ -92,15 +93,18 @@ module vr_blitter (
 	wire pull = source_valid && local_copy_rev.ready;
 	wire send = beat_valid && transfer_rev.take;
 
+	`include "blitter_copy.svh"
+
 	assign local_copy_fwd.valid = !reset && (bulk ? source_valid : req && local_ram);
 	assign local_copy_fwd.space = (bulk ? head[4:3] : space[1:0]) - 2'd1;
 	assign local_copy_fwd.word_index = bulk ? source_word : addr[15:2];
 	assign local_copy_fwd.be = bulk ? 4'd0 : be;
 	assign local_copy_fwd.data = {4{result}};
-	assign transfer_fwd.valid = !reset && (bulk ? beat_valid : req && !local_ram);
-	assign transfer_fwd.beat_index = bulk ? row_beat : addr[23:3];
-	assign transfer_fwd.be = bulk ? begin_mask & end_mask : pixel_mask;
-	assign transfer_fwd.data = bulk ? (band ? aligned[63:0] : {8{colour}}) : {8{result}};
+	assign transfer_fwd.valid = !reset && (fetch || emit_word || (bulk ? beat_valid : req && !local_ram));
+	assign transfer_fwd.beat_index = fetch ? fetch_index : (bulk || emit_word) ? row_beat : addr[23:3];
+	assign transfer_fwd.be = emit_word ? copy_mask : bulk ? begin_mask & end_mask : pixel_mask;
+	assign transfer_fwd.data = emit_word ? copy_word :
+		bulk ? (band ? aligned[63:0] : {8{colour}}) : {8{result}};
 
 	// A request stalled at the time of a fault still owns its bus offer.
 	// Keep its payload stable and drain that transaction before failing.
@@ -205,9 +209,14 @@ module vr_blitter (
 				y <= !bulk && reverse_order ? max_y : 0;
 				row_base <= dest;
 				source_word <= 0;
+				loaded <= 0;
+				dest_valid <= 0;
 				state <= bulk ? ROW_START : COORD;
 			end
 			ROW_START,ROW_STREAM,ROW_DRAIN: write_rows();
+			COPY_REQUEST,COPY_RECEIVE,COPY_BUFFER: fetch_sector();
+			COPY_ROW,COPY_LOOK,COPY_ALIGN,COPY_SEND,
+			COPY_ACK,COPY_DEST,COPY_CHECK,COPY_LOGIC: copy_rows();
 			COORD: begin
 				srow<=source_pitch[23:0]*y;
 				drow<=dest_pitch*{12'd0,(line_op ? ly[11:0] : y)};
@@ -217,7 +226,8 @@ module vr_blitter (
 				sa<=first[23:0]+srow+(op==6 ? {14'b0,bit_pos[12:3]} : {12'b0,x});
 				da<=dest+drow+{12'b0,(line_op ? lx[11:0] : x)};
 				result<=colour;
-				if (line_op || op==5)
+				if (packed_copy) state<=COPY_ROW;
+				else if (line_op || op==5)
 					state<=mode==0 ? WRITE_REQ : READ_DST;
 				else
 					state<=READ_SRC;

@@ -3,8 +3,7 @@
 
 // Decoded 32-bit MMIO and sample memory bus. No CPU state crosses into the scanner.
 module gus_device (
-	input logic [40:0] synth_sample,
-	output wire [2:0] oscillator,
+	input logic signed [21:0] synth_l, synth_r, synth_send,
 	input logic clk, clk_mem, reset, request, write,
 	input logic [11:0] offset,
 	input logic [31:0] data,

@@ -39,7 +39,9 @@ its extension. Let `P` be the address of the first slot.
 - `49` is `XCH n` and `4A` is `PUT n`, the [stack exchanges](#stack-exchange), and `PICK n` (`2D`)
   joins them. Each takes a stack-depth operand.
 - `4B` is `STACKROOM` and `4C` is `LIVEPAIR`. Both take zero extension.
-- `44` and `4D–FD` with zero extension are available for custom no-operand instructions through the
+- `4D` is `MULH`, `4E` is `MULQ16` and `4F` is `MULW`, the [wide multiply operations](#wide-multiply).
+  Each takes zero extension.
+- `44` and `50–FD` with zero extension are available for custom no-operand instructions through the
   writable dispatch table. The stock table leaves these slots unset, which gives
   `Dispatch_Missing`. Nonzero extensions for those opcodes are illegal. `FF` is an illegal low
   byte with any extension. A long prefix with any extension other than an operand opcode is
@@ -385,6 +387,30 @@ A short stack traps at vector 1. All inputs survive a fault on the bitmap read. 
 instructions use the ordinary native boundary for interrupts and existing snapshot state.
 Their firmware uses the stock ALU, stack buffer and memory bus. An older custom control-store
 image must provide these dispatch entries to run a guest executable that issues the instructions.
+
+## Wide multiply
+
+Let P be the exact two's-complement product of signed 32-bit x and y.
+Stack diagrams put TOS on the right.
+
+| Opcode | Stack | Result | Resident handler clocks |
+| --- | --- | --- | ---: |
+| `21 MUL` | x y → lo | P bits 31–0 | 1 |
+| `4D MULH` | x y → hi | P bits 63–32 | 1 |
+| `4E MULQ16` | x y → q | P bits 47–16 | 1 |
+| `4F MULW` | x y → lo hi | Complete product, high word on top | 3 |
+
+MULQ16 takes floor(P / 65536) modulo 2^32. It discards fractional bits
+toward negative infinity and wraps on overflow. For checked arithmetic
+or different rounding retain the full product. The stock MULW handler
+writes the high word to M7, recomputes low into NOS and copies M7 to TOS.
+Stack underflow traps at vector 1 before M7 changes. IRQ entry uses the
+final native boundary. Timing excludes fetch, stack fills and spills.
+
+The packed v6 format and existing stock opcode assignments are unchanged.
+The three new dispatch entries occupy formerly custom slots. A new guest
+using these instructions needs wide-multiply firmware and CPU support.
+Existing custom control stores still own their own dispatch slots.
 
 ## Native image version
 

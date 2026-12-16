@@ -29,6 +29,26 @@ module buffered #(parameter bit CACHE = 1);
 	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(19)) chip0 (.*);
 	sdram_chip #(.HALF_RATE(1), .CHIP(1), .RAM_BITS(19)) chip1 (.*);
 
+	// Decode the command at launch independently of the precomputed DQM.
+	// Check every half-cycle so a one-edge skew or stale mask is visible.
+	logic [1:0] expected_high;
+	int cold_launches;
+	always @(posedge clk_mem) begin
+		if (power_reset) begin
+			cold_launches <= 0;
+			expected_high <= 3;
+		end else if (ram.phase[0]) begin
+			if (cold_launches < 12800) begin
+				cold_launches <= cold_launches + 1;
+				expected_high <= 3;
+			end else if (ram.step == 1) expected_high <= ram.location[26:25];
+			else if (ram.writing && !ram.refreshing && ram.step == 3) expected_high <= ~ram.enables[1:0];
+			else if (ram.writing && !ram.refreshing && ram.step == 5) expected_high <= ~ram.enables[3:2];
+			else expected_high <= 0;
+		end
+	end
+	always @(negedge clk_mem) assert(a[12:11] === expected_high);
+
 	// Commands and replies change only on odd launch ticks. Sample
 	// after each memory edge so a simultaneous CPU capture cannot hide a change.
 	logic [38:0] previous_launch;

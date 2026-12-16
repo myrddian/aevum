@@ -21,10 +21,10 @@ gfx_profile_tool :: proc() -> Tool {
 	s.properties["count"] = {type = "integer", minimum = 1, maximum = 16}
 	return {"gfx_profile", "Graphics V2 host capture. Start clears history. Read a captured frame " +
 		"(back 0 = latest) and page events and bands by first/count. One and two are schedule estimates. " +
-		"Large scalar V2 COPYs include a bandwidth warning. Stop frees history.", s}
+		"Large V2 COPYs include a bandwidth warning. Stop frees history.", s}
 }
 
-// V2 issues a 128-byte read per source byte. Flag the worst COPY in the
+// Flag the COPY with the highest estimated VRAM traffic in the
 // entire frame, even when the caller only requests the first page.
 copy_warning :: proc(p: machine.Gfx_Profile) -> string {
 	if p.config != machine.V2_CONFIG {
@@ -36,11 +36,11 @@ copy_warning :: proc(p: machine.Gfx_Profile) -> string {
 			worst = event.work
 		}
 	}
-	if worst.vram < 4096 * 129 {
+	if worst.vram < 528_384 {
 		return ""
 	}
-	return fmt.tprintf("COPY at list word %d moved %d VRAM bytes. V2 uses 1 of 128 bytes per read (0.78%%). " +
-		"For independent bitmap copies, use a managed PP texture or split the update into dirty rectangles.",
+	return fmt.tprintf("COPY at list word %d moved %d VRAM bytes. " +
+		"Consider updating only dirty rectangles if much of the bitmap is unchanged.",
 		worst.index, worst.vram)
 }
 

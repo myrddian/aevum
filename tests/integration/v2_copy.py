@@ -63,7 +63,13 @@ def copies(m, listed):
     tap(m, SPACE)
     m.step(10_000_000)
     page = m.tool("gfx_profile", action="read", count=1)
-    assert "0.78%" in page["warning"] and "1052672" in page["warning"], page["warning"]
+    assert not page.get("warning"), page.get("warning")
+    # Each row fits in a source sector. Only XOR also reads the destination.
+    costs = []
+    for first in range(0, page["profile"]["commands"], 16):
+        events = m.tool("gfx_profile", action="read", first=first, count=16)["profile"]["events"]
+        costs.extend(e["work"]["vram"] for e in events if e["op"] == "COPY")
+    assert costs == [2 * 64 * 128 + 4096, 64 * 128 + 4096], costs
     assert page["profile"]["total"]["pixels"] == 8 * 64 * 64
     for tile in range(10):
         xor = 21 if tile == 0 else 0

@@ -30,6 +30,12 @@ void test_alu_v1(void)
         {ALU_SHL, 1, 33, 2, 0},
         {ALU_MUL, 0x10000u, 0x10000u, 0, CONS32_ZERO},
         {ALU_MUL, 7, 6, 42, 0},
+        {ALU_MULH, 0x80000000u, 0x80000000u, 0x40000000u, 0},
+        {ALU_MULH, 0x80000000u, 2, UINT32_MAX, CONS32_NEGATIVE},
+        {ALU_MULH, UINT32_MAX, UINT32_MAX, 0, CONS32_ZERO},
+        {ALU_MULQ16, UINT32_MAX, 1, UINT32_MAX, CONS32_NEGATIVE},
+        {ALU_MULQ16, 0xfffe8000u, 0x28000u, 0xfffc4000u, CONS32_NEGATIVE},
+        {ALU_MULQ16, 0x80000000u, 0x80000000u, 0, CONS32_ZERO},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         DatapathResult result = cons32_alu(cases[i].op, cases[i].l, cases[i].m, 0, 1);
@@ -103,8 +109,10 @@ static void test_decode_rules(void)
     reject((Microinstruction){.seq = SEQ_DISPATCH, .mem = MEM_LOAD});
     accept((Microinstruction){.seq = SEQ_DISPATCH, .target = 1023, .position = 22, .width = 10});
     /* 5: field ranges and destination kinds. */
-    reject((Microinstruction){.alu = 14});
-    reject((Microinstruction){.alu = 15});
+    accept((Microinstruction){.alu = ALU_MULH});
+    accept((Microinstruction){.alu = ALU_MULQ16});
+    reject((Microinstruction){.alu = ALU_MULH, .position = 1});
+    reject((Microinstruction){.alu = ALU_MULQ16, .width = 2});
     reject((Microinstruction){.l = L_DEEP, .a = 63});
     reject((Microinstruction){.m = 30});
     accept((Microinstruction){.m = M_FAULT_PC});

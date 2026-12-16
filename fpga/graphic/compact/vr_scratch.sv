@@ -32,8 +32,8 @@ module vr_scratch (
 	logic [3:0] leading, trailing;
 	wire [3:0] fill_be = leading & (fill_rem == 0 ? trailing : 4'hf);
 	wire alongside = clearing && br == 2 && space[0] != fill_pos[13] && be == 0;
-	wire port_conflict = pr == br && (pr != 2 ||
-		payload[13] == space[0] || (((|mask) || span_request) == (|be)));
+	wire band_conflict = pr == 2 && br == 2 &&
+		(payload[13] == space[0] || (((|mask) || span_request) == (|be)));
 	// Band writes commit on acceptance. Acknowledging a committed
 	// write holds neither RAM port. A returning read uses only its latch.
 	wire word_write = pr == 2 && |mask;
@@ -48,15 +48,26 @@ module vr_scratch (
 	wire b_candidate = init && (!bl_busy || b_reuse) &&
 		(!(pp_busy && p_held == br) || alongside || p_reuse) &&
 		(br == 0 ? tr : br == 1 ? mr : 1'b1);
-	wire p_ready = p_candidate && !(port_conflict && b_candidate && local_copy_fwd.valid && prefer_copy);
-	wire b_ready = b_candidate && !(port_conflict && p_candidate && local_fwd.valid && !prefer_copy);
+	// TRAM and map grants depend only on the resource and requester.
+	// Only the dual-port band store needs the bank and access direction.
+	wire p_priority = p_candidate && local_fwd.valid && !prefer_copy;
+	wire b_priority = b_candidate && local_copy_fwd.valid && prefer_copy;
+	wire p_mem_ready = p_candidate && pr != 2 && !(pr == br && b_priority);
+	wire b_mem_ready = b_candidate && br != 2 && !(pr == br && p_priority);
+	wire p_band_ready = p_candidate && pr == 2 && !(band_conflict && b_priority);
+	wire b_band_ready = b_candidate && br == 2 && !(band_conflict && p_priority);
+	wire p_ready = p_mem_ready || p_band_ready;
+	wire b_ready = b_mem_ready || b_band_ready;
 	wire pt = p_ready && local_fwd.valid;
 	wire bt = b_ready && local_copy_fwd.valid;
 	wire [3:0] bad_map;
 	wire pf = (op == 1 && |(bad_map & mask)) || (op == 2 && (payload[15:0] > 16'hfffc || mask != 15));
 	wire bf = (space == 1 && |wi[13:12]) || (space[1] && wi[13]);
-	wire p_issue = pt && !pf;
-	wire b_issue = bt && !bf;
+	// Drive each store from its own grant on the acceptance edge.
+	wire p_mem = p_mem_ready && local_fwd.valid && !pf;
+	wire b_mem = b_mem_ready && local_copy_fwd.valid && !bf;
+	wire p_band = p_band_ready && local_fwd.valid;
+	wire b_band = b_band_ready && local_copy_fwd.valid && !bf;
 	wire p_reply = p_bad || p_write || (p_held == 0 ? td : p_held == 1 ? md : bd);
 	wire p_finish = pp_busy && (clearing ? fill_rem == 0 : p_reply);
 	wire b_finish = bl_busy && (b_bad || (b_write && b_held != 1) ||
@@ -91,16 +102,16 @@ module vr_scratch (
 	wire [63:0] ta,expanded;
 	wire [51:0] ma;
 	wire [31:0] map_merge;
-	wire tw = b_issue && space == 0 && |be;
+	wire tw = b_mem && space == 0 && |be;
 	wire mw = bl_busy && !b_bad && b_held == 1 && b_write && md;
 	genvar i;
 	generate for (i=0;i<4;i++) begin : lane
 		wire [15:0] addr = payload[i*16+:16];
 		assign bad_map[i] = |addr[15:14] || addr[0];
-		assign ta[i*16+:16] = b_issue && br == 0 ? {wi,i[1:0]} :
+		assign ta[i*16+:16] = b_mem && br == 0 ? {wi,i[1:0]} :
 			op == 2 ? payload[15:0]+16'(i) : addr;
 		assign expanded[i*16+:16] = {8'd0,tq[i*8+:8]};
-		assign ma[i*13+:13] = b_issue && br == 1 ? {wi[11:0],i[0]} : addr[13:1];
+		assign ma[i*13+:13] = b_mem && br == 1 ? {wi[11:0],i[0]} : addr[13:1];
 		assign map_merge[i*8+:8] = saved_be[i] ? saved_data[i*8+:8] : mq[i*8+:8];
 	end endgenerate
 
@@ -111,10 +122,10 @@ module vr_scratch (
 	logic [63:0] input_addresses;
 	logic [51:0] map_addresses;
 	always_ff @(posedge clk) begin
-		read_input <= (p_issue && pr == 0) || (b_issue && br == 0 && be == 0);
-		read_map <= (p_issue && pr == 1) || (b_issue && br == 1);
-		input_mask <= b_issue && br == 0 ? 4'hf : mask;
-		map_mask <= b_issue && br == 1 ? 4'd3 : mask;
+		read_input <= (p_mem && pr == 0) || (b_mem && br == 0 && be == 0);
+		read_map <= (p_mem && pr == 1) || (b_mem && br == 1);
+		input_mask <= b_mem && br == 0 ? 4'hf : mask;
+		map_mask <= b_mem && br == 1 ? 4'd3 : mask;
 		input_addresses <= ta;
 		map_addresses <= ma;
 	end
@@ -138,7 +149,7 @@ module vr_scratch (
 	always_ff @(posedge clk) begin
 		if (reset)
 			clearing <= 0;
-		else if (p_issue && span_request) begin
+		else if (p_band && span_request) begin
 			clearing <= 1;
 			fill_color <= payload[34:27];
 			leading <= 4'hf << payload[26:25];
@@ -153,8 +164,6 @@ module vr_scratch (
 		end
 	end
 
-	wire p_band = p_issue && pr == 2;
-	wire b_band = b_issue && br == 2;
 	wire [13:0] b_addr = {space[0],wi[12:0]};
 	risk_bands band_store (
 		.clk,.reset,.initialized(bi),

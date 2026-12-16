@@ -2,27 +2,49 @@
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
-# Standalone programmable audio endpoint
+# Programmable audio endpoint
 
 [Revision 2 contract](../../../spec/devices/synth-dsp-v2.md) ·
 [Design decision](../../../docs/adr/0061-audio-dsp-v2.md) ·
 [Test runner](../../test/synth/test.sh)
 
-This is a standalone replacement for the eight oscillator instances.
-The shipping MiSTer still instantiates the build 51 voices. No RBF is generated here.
-The GUS scanner, sample RAM path, final filter and master remain outside this fit.
+The compact board now instantiates one synthesis DSP. The factory instrument
+uses a single stepper for the eight compatible voices. The separate build 51
+oscillators remain available to the standalone equivalence tests.
+
+## Compact board
+
+The [audio endpoint](../compact/cons32_audio_endpoint.sv) uses the existing
+16 MHz CPU bus and the related 64 MHz PLL clock. No processor receives
+a new private interface. Only the GUS uses the sample SDRAM port.
+The GUS produces the 44.1 kHz tick independently of CPU stalls. The endpoint
+captures three signed 22-bit sums on that edge. The mixer adds them once
+after the twelve-channel scan, then runs the existing filter and master.
+Captured sums survive a delayed scan start. The output is published on the
+following tick. This removes the previous eight-slot mixer walk.
+
+The [bus timing](../../../spec/devices/synth-dsp-v2.md#compact-board-adapter)
+includes two wait cycles for factory registers, DSP registers and RAMP_STATUS.
+The adapter refreshes a response if the sample state changes during setup.
+Use [build.ps1](../../mister/build.ps1) with `-CompactV2` for the board.
+[Build 61b](../../mister/compact-audio.md) records the full fit. The standalone
+fit below excludes GUS, the adapter, the filter and the master.
 
 ## Reproduce
 
 From the repository root, run the following with Verilator, Python 3, C17 and C++.
 
 ```sh
+make build/font8x16.bin build/cons32-microasm build/libcons32.a build/TONE.DSP build/ECHO.DSP
 sh fpga/test/synth/test.sh
+sh fpga/test/synth/endpoint.sh
 sh fpga/test/compact/bus.sh
 ```
 
-The compact regression needs the normal build/cons32-microasm executable.
-It exercises the existing parent and its isolation. The standalone regression
+The endpoint test runs both assembled images with twelve active PCM channels,
+including a live parameter edit and a delay wrap, and compares every output
+pair with the compact emulator. The compact bus regression drives discovery
+and an entire program upload through the CPU, including adjacent stores. The standalone regression
 drives the new DSP directly. It checks all top-level port widths, the registered
 setup cycle, programming and rejection paths, both payload lengths, parameter
 batching, arithmetic, table wrap, stereo delay history, missed deadlines,
@@ -40,7 +62,11 @@ Override -Quartus with the path to the Quartus bin64 directory if needed.
 To list timing paths, run quartus_sta -t with the absolute path of
 [paths.tcl](../../test/synth/paths.tcl) from the output directory.
 
-## Standalone result
+## Standalone result before board integration
+
+These measurements use the standalone queue at revision `a577bd12`.
+Build 61a also registers the event RAM output before the envelope calculation.
+Use the board report for the cost of the integrated version.
 
 Cyclone V 5CSEBA6U23I7, Quartus Prime Lite 23.1std.1 build 993, seed 7,
 standard fit with high performance effort, speed optimization and all-path
@@ -83,7 +109,7 @@ The earlier combinational bus version used 2,363 required ALMs and missed
 setup by 6.400 ns and hold by 0.251 ns. Capturing the payload and shape
 check on the preceding edge isolates that check from factory writes.
 
-## Board estimates
+## Pre-integration board estimates
 
 Remove the eight inclusive oscillator rows and add the standalone resource
 counts. Leave existing parent overhead and mixer costs in place. Numbers
@@ -94,9 +120,5 @@ below exclude future adapter logic, repacking and timing effects.
 | 51 | 31,018 | 1,422.6 | 31,992 | 458 | 62 |
 | 54 with two pixel processors | 36,445 | 1,458.2 | 37,384 | 477 | 78 |
 
-Before deployment, connect the registered MMIO setup and completion to
-the real sound mux, prove related-clock timing and latch all three
-contributions at the GUS tick. Replace the old mixer scan. Run a full
-board fit with the actual pin assignments. Check combined PCM and synth
-audio and the proposed kernel loader on hardware. Build 54 already had
-negative setup slack before this change.
+The board comparison uses the single-PP main branch. Build 54 is a separate
+experiment that already had negative setup slack before this change.

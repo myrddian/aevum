@@ -16,7 +16,7 @@ Bits are numbered from least significant zero. A microword is a 64-bit little-en
 | 63:60 | SEQ | 0 NEXT, 1 JUMP, 2 CALL, 3 RET, 4 NATIVE, 5 DISPATCH, 6 HALT, 7 TRAP, 8 WAITIRQ (ABI v16), 9–15 reserved |
 | 59:57 | COND | 0 always, 1 Z, 2 NZ, 3 N, 4 NN, 5 C, 6 NC, 7 reserved. Gates any SEQ except NEXT. A false condition falls through to NEXT. NEXT requires 0 |
 | 56:45 | TARGET | JUMP and CALL address, TRAP reason in bits 7:0, DISPATCH base in bits 9:0 |
-| 44:41 | ALU | 0 PASS_L, 1 PASS_M, 2 ADD, 3 SUB (L − M), 4 AND, 5 OR, 6 XOR, 7 NOT (L), 8 SHL, 9 SHR, 10 SAR (shift L by M bits 4:0), 11 MUL (low 32 bits), 12 EXTRACT (M field), 13 DEPOSIT (M into L field), 14–15 reserved |
+| 44:41 | ALU | 0 PASS_L, 1 PASS_M, 2 ADD, 3 SUB (L − M), 4 AND, 5 OR, 6 XOR, 7 NOT (L), 8 SHL, 9 SHR, 10 SAR (shift L by M bits 4:0), 11 MUL (low 32 bits), 12 EXTRACT (M field), 13 DEPOSIT (M into L field), 14 MULH, 15 MULQ16 |
 | 40:39 | L | 0 A[A_ADDR], 1 TOS, 2 NOS, 3 DEEP, the entry at the depth A_ADDR names ([ADR 0033](#stack-depths-adr-0033)) |
 | 38:31 | A_ADDR | A scratchpad read address, the context selector of CTX, or the depth of DEEP, DEST DEEP and DEST XCHG |
 | 30:26 | M | 0–15 M0–M15, 16 ZERO, 17 ONE, 18 FOUR, 19 TOS, 20 NOS, 21 NEXT_WORD, 22 NPC, 23 IR, 24 DSP, 25 RSP, 26 RPOP, 27 IE (ABI v6), 28 FAULT_ADDRESS, 29 IR_ADDRESS (ABI v7), 30–31 reserved |
@@ -70,6 +70,13 @@ d is counted before step 3, the STACK operation, and DEST DEEP and DEST XCHG wri
 
 Results are modulo 2^32. The shift count is M bits 4:0. SHR is logical and SAR replicates bit 31. EXTRACT returns `(M >> POSITION) & mask` with `mask = 2^WIDTH − 1`. DEPOSIT replaces the field of L at POSITION with the low WIDTH bits of M and preserves the other L bits. MUL returns the low 32 bits of the product.
 
+The wide multiply extension interprets L and M as signed 32-bit values.
+The exact 64-bit product supplies bits 63–32 to MULH, 47–16 to MULQ16,
+and 31–0 to MUL. The selected word uses normal writeback and FLAGS.
+These operations have no hidden result state. They use the ordinary field
+rules for arithmetic and may drive DISPATCH. A CPU predating the extension
+rejects control words with ALU selector 14 or 15. The C32U v3 layout is unchanged.
+
 Flags follow v0. Z is set for a zero result and N comes from bit 31. C is carry out of ADD and no-borrow from SUB, and zero for every other operation. FLAGS commits all three from the ALU result. Without FLAGS the flags are unchanged. CALL, RET, DISPATCH and NATIVE do not touch flags.
 
 ## Memory data
@@ -89,7 +96,7 @@ After the optional label, a microword is a list of clauses in any order. A micro
 
 | Clause | Syntax |
 | --- | --- |
-| Datapath | `OP L M` for `PASS_L`, `PASS_M`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `NOT`, `SHL`, `SHR`, `SAR` and `MUL`. `EXTRACT L M POSITION WIDTH` and `DEPOSIT L M POSITION WIDTH` |
+| Datapath | `OP L M` for `PASS_L`, `PASS_M`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `NOT`, `SHL`, `SHR`, `SAR`, `MUL`, `MULH` and `MULQ16`. `EXTRACT L M POSITION WIDTH` and `DEPOSIT L M POSITION WIDTH` |
 | Destination | `-> DEST` |
 | Flags | `FLAGS` |
 | Stack | `PUSH`, `POP` or `POP2` |

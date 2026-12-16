@@ -41,6 +41,15 @@ DatapathResult cons32_alu(enum alu_operation operation, uint32_t l, uint32_t m, 
         }
         break;
     case ALU_MUL: value = l * m; break;
+    case ALU_MULH:
+    case ALU_MULQ16: {
+        /* Convert the operands without implementation-defined signed narrowing.
+         * The signed product fits in int64_t even for INT32_MIN squared. */
+        int64_t a = (int64_t)(l ^ UINT32_C(0x80000000)) - INT64_C(0x80000000);
+        int64_t b = (int64_t)(m ^ UINT32_C(0x80000000)) - INT64_C(0x80000000);
+        value = (uint32_t)((uint64_t)(a * b) >> (operation == ALU_MULH ? 32 : 16));
+        break;
+    }
     case ALU_EXTRACT: value = (m >> position) & (UINT32_MAX >> (32 - width)); break;
     case ALU_DEPOSIT: {
         uint32_t mask = UINT32_MAX >> (32 - width);

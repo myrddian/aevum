@@ -84,13 +84,8 @@ module managed_pp_test;
 		issue(0,{1'b0,index,value});
 	endtask
 
-	task automatic draw(input logic [31:0] expected, input int misses);
-		int start, requests;
-		start=reads;
-		requests=vectors;
-		issue(1,{20'd0,4'hf,18'd0});
-		assert(reads-start==misses && vectors-requests==3);
-		local_copy_fwd={1'b1,2'd2,14'd0,4'd0,32'd0};
+	task automatic check_word(input logic [13:0] word_index, input logic [31:0] expected);
+		local_copy_fwd={1'b1,2'd2,word_index,4'd0,32'd0};
 		do @(posedge clk); while (!local_copy_rev.ready);
 		@(negedge clk);
 		local_copy_fwd='0;
@@ -98,6 +93,43 @@ module managed_pp_test;
 		assert(!local_copy_rev.fault && local_copy_rev.data==expected)
 			else $fatal(1,"expected %h got %h",expected,local_copy_rev.data);
 		@(negedge clk);
+	endtask
+
+	task automatic draw(input logic [31:0] expected, input int misses);
+		int start, requests;
+		start=reads;
+		requests=vectors;
+		issue(1,{20'd0,4'hf,18'd0});
+		assert(reads-start==misses && vectors-requests==3);
+		check_word(0,expected);
+	endtask
+
+	// Queue the next group while the previous tile read still owns execution.
+	task automatic tile_pair;
+		int requests;
+		requests=vectors;
+		for (int i=0;i<2;i++) begin
+			issue_fwd={1'b1,2'd1,20'd0,4'hf,14'(i+1),4'd0};
+			do begin
+				@(posedge clk);
+				assert(!shade_fwd.done);
+			end while (!shade_fwd.ready);
+			@(negedge clk);
+		end
+		issue_fwd='0;
+		repeat (2) begin
+			do @(negedge clk); while (!shade_fwd.done);
+			assert(!shade_fwd.fault);
+		end
+		assert(vectors-requests==6);
+		check_word(1,'ha8a7a6a5);
+		check_word(2,'ha8a7a6a5);
+
+		// An empty map cannot receive a reply. It must release the next group.
+		requests=vectors;
+		issue(1,{20'd0,4'h0,18'd0});
+		assert(vectors==requests);
+		draw('ha8a7a6a5,0);
 	endtask
 
 	initial begin
@@ -135,7 +167,9 @@ module managed_pp_test;
 		assert(writes==1);
 		issue(2,42'h10001fe);
 		assert(shade_fwd.data=='h00a00100 && reads==4);
-		$display("PASS managed TILE, map straddle, four-lane OUT, write invalidation and cross-line row");
+		@(negedge clk);
+		tile_pair();
+		$display("PASS managed TILE overlap, empty map, straddle, four-lane OUT, write invalidation and cross-line row");
 		$finish;
 	end
 	initial #200000 $fatal(1,"managed PP timeout");

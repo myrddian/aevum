@@ -33,6 +33,8 @@ static const Intrinsic c_builtins[] = {
      {ARG_WORD_PTR, ARG_WORD_PTR}, 5},
     {"__builtin_switch_context_v5_1", ND_SWITCH_CONTEXT, 16, 2, ty_void,
      {ARG_WORD_PTR, ARG_WORD_PTR}, CONS32_ISA_V6},
+    {"__builtin_mulh", ND_NATIVE, OP_MULH, 2, ty_int, {ARG_INT, ARG_INT}, CONS32_ISA_V6},
+    {"__builtin_mulq16", ND_NATIVE, OP_MULQ16, 2, ty_int, {ARG_INT, ARG_INT}, CONS32_ISA_V6},
     {"__builtin_stackroom", ND_NATIVE, OP_STACKROOM, 0, ty_uint, {ARG_INT}, CONS32_ISA_V6},
     {"__builtin_livepair", ND_NATIVE, OP_LIVEPAIR, 3, ty_uint,
      {ARG_WORD_SRC, ARG_UINT, ARG_UINT}, CONS32_ISA_V6},
