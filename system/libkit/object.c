@@ -1,0 +1,124 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#include "kit.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+static const KitClassTable *classes[KIT_MAX_CLASSES];
+static uint32_t class_count;
+
+static const KitClassTable *find(const char *name)
+{
+    for (uint32_t i = 0; i < class_count; i++) {
+        if (strcmp(classes[i]->name, name) == 0) {
+            return classes[i];
+        }
+    }
+    return NULL;
+}
+
+bool kit_register(const KitClassTable *table)
+{
+    if (!table || table->version != KIT_OBJECT_V1 || !table->name || !table->name[0] ||
+        table->size < sizeof(KitObject) || class_count >= KIT_MAX_CLASSES || find(table->name)) {
+        return false;
+    }
+    classes[class_count++] = table;
+    return true;
+}
+
+KitObject *kit_create(const char *class_name, KitNotify notify, void *owner, int32_t command)
+{
+    const KitClassTable *table = class_name ? find(class_name) : NULL;
+    if (!table) {
+        return NULL;
+    }
+    KitObject *object = malloc(table->size);
+    if (!object) {
+        return NULL;
+    }
+    memset(object, 0, table->size);
+    object->table = table;
+    object->notify = notify;
+    object->owner = owner;
+    object->command = command;
+    if (table->init) {
+        table->init(object);
+    }
+    return object;
+}
+
+void kit_destroy(KitObject *object)
+{
+    if (!object) {
+        return;
+    }
+    if (object->table->destroy) {
+        object->table->destroy(object);
+    }
+    free(object);
+}
+
+void kit_measure(KitObject *object, KitSize *wanted)
+{
+    wanted->w = 0;
+    wanted->h = 0;
+    if (object && object->table->measure) {
+        object->table->measure(object, wanted);
+    }
+}
+
+void kit_place(KitObject *object, KitRect area)
+{
+    if (!object) {
+        return;
+    }
+    object->area = area;
+    if (object->table->place) {
+        object->table->place(object, area);
+    }
+}
+
+void kit_draw(KitObject *object, KitCanvas *canvas)
+{
+    if (object && object->table->draw) {
+        object->table->draw(object, canvas);
+    }
+}
+
+bool kit_event(KitObject *object, const KitEvent *event)
+{
+    return object && object->table->event && object->table->event(object, event);
+}
+
+int32_t kit_get(KitObject *object, uint32_t property, KitValue *out)
+{
+    if (!object || !object->table->get) {
+        return KIT_NO_PROPERTY;
+    }
+    return object->table->get(object, property, out);
+}
+
+int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value)
+{
+    if (!object || !object->table->set) {
+        return KIT_NO_PROPERTY;
+    }
+    return object->table->set(object, property, value);
+}
+
+void kit_notify(KitObject *object, uint32_t what)
+{
+    if (object && object->notify) {
+        object->notify(object, what, object->command, object->owner);
+    }
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

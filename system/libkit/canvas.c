@@ -1,0 +1,112 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#include "kit.h"
+#include "../include/software_font.h"
+
+/* The visible part of area: inside the clip, and inside the pixel buffer. Empty gives w or h of 0. */
+static KitRect visible(const KitCanvas *canvas, KitRect area)
+{
+    int32_t x0 = area.x > canvas->clip.x ? area.x : canvas->clip.x;
+    int32_t y0 = area.y > canvas->clip.y ? area.y : canvas->clip.y;
+    int32_t x1 = area.x + area.w < canvas->clip.x + canvas->clip.w ? area.x + area.w : canvas->clip.x + canvas->clip.w;
+    int32_t y1 = area.y + area.h < canvas->clip.y + canvas->clip.h ? area.y + area.h : canvas->clip.y + canvas->clip.h;
+    x0 = x0 < 0 ? 0 : x0;
+    y0 = y0 < 0 ? 0 : y0;
+    x1 = x1 > canvas->stride ? canvas->stride : x1;
+    y1 = y1 > canvas->height ? canvas->height : y1;
+    KitRect r = {x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
+    return r;
+}
+
+static void put(KitCanvas *canvas, int32_t x, int32_t y, uint8_t value)
+{
+    KitRect one = {x, y, 1, 1};
+    if (visible(canvas, one).w) {
+        canvas->pixels[y * canvas->stride + x] = value;
+    }
+}
+
+static uint8_t role_color(const KitCanvas *canvas, uint8_t role)
+{
+    return canvas->theme->role[role % KIT_ROLES];
+}
+
+static void fill_color(KitCanvas *canvas, KitRect area, uint8_t color)
+{
+    KitRect r = visible(canvas, area);
+    for (int32_t y = r.y; y < r.y + r.h; y++) {
+        for (int32_t x = r.x; x < r.x + r.w; x++) {
+            canvas->pixels[y * canvas->stride + x] = color;
+        }
+    }
+}
+
+void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role)
+{
+    fill_color(canvas, area, role_color(canvas, role));
+}
+
+/* A one pixel edge: light on the top and left of a raised box, dark on the bottom and right, and
+ * the other way round for a sunken one. The bottom and right edges own the corners they share. */
+void kit_bevel(KitCanvas *canvas, KitRect area, bool raised)
+{
+    if (area.w < 2 || area.h < 2) {
+        return;
+    }
+    uint8_t top = role_color(canvas, raised ? KIT_ROLE_LIGHT : KIT_ROLE_DARK);
+    uint8_t bottom = role_color(canvas, raised ? KIT_ROLE_DARK : KIT_ROLE_LIGHT);
+    fill_color(canvas, area, role_color(canvas, KIT_ROLE_FACE));
+    fill_color(canvas, (KitRect){area.x, area.y, area.w, 1}, top);
+    fill_color(canvas, (KitRect){area.x, area.y, 1, area.h}, top);
+    fill_color(canvas, (KitRect){area.x, area.y + area.h - 1, area.w, 1}, bottom);
+    fill_color(canvas, (KitRect){area.x + area.w - 1, area.y, 1, area.h}, bottom);
+}
+
+static void glyph(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uint8_t fg, uint8_t bg)
+{
+    const volatile uint8_t *rows = software_font() + (uint32_t)ch * KIT_GLYPH_H;
+    for (int32_t row = 0; row < KIT_GLYPH_H; row++) {
+        uint8_t bits = rows[row];
+        for (int32_t col = 0; col < KIT_GLYPH_W; col++) {
+            put(canvas, x + col, y + row, (bits & (0x80u >> col)) ? fg : bg);
+        }
+    }
+}
+
+void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role)
+{
+    uint8_t fg = role_color(canvas, fg_role);
+    uint8_t bg = role_color(canvas, bg_role);
+    for (; *text; text++, x += KIT_GLYPH_W) {
+        KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
+        if (visible(canvas, cell).w) {
+            glyph(canvas, x, y, (uint8_t)*text, fg, bg);
+        }
+    }
+}
+
+/* A disabled icon keeps every second pixel, in the dark role. */
+void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled)
+{
+    if (!canvas->theme->icons || icon >= canvas->theme->icon_count) {
+        return;
+    }
+    const uint8_t *bitmap = canvas->theme->icons + icon * KIT_ICON_SIZE * KIT_ICON_SIZE;
+    for (int32_t row = 0; row < KIT_ICON_SIZE; row++) {
+        for (int32_t col = 0; col < KIT_ICON_SIZE; col++) {
+            uint8_t index = bitmap[row * KIT_ICON_SIZE + col];
+            if (!index || (disabled && ((row + col) & 1))) {
+                continue;
+            }
+            put(canvas, x + col, y + row, disabled ? role_color(canvas, KIT_ROLE_DARK) : index);
+        }
+    }
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

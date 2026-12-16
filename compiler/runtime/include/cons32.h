@@ -35,6 +35,12 @@
 #define CONS32_EVENT_RESIZE 8
 #define CONS32_EVENT_GRAPHICS 9
 
+/* Events that the desktop sends a window (LIBKIT decodes them): a menu command in bits 23:0, a surface
+ * resize with the width in bits 10:0 and the height in bits 20:11, and a theme change with no payload. */
+#define CONS32_EVENT_MENU 10
+#define CONS32_EVENT_SURFACE 11
+#define CONS32_EVENT_THEME 12
+
 /* Timer n (0 or 1): period, remaining, expiry bit. */
 #define CONS32_TIMER_PERIOD(n) ((__device uint32_t *)(0xF0052000 + 16 * (n)))
 #define CONS32_TIMER_REMAINING(n) ((__device uint32_t *)(0xF0052004 + 16 * (n)))
