@@ -211,6 +211,24 @@ void kit_iconbar_enable(KitObject *bar, int32_t command, bool on);
 void kit_status_text(KitObject *status, const char *left);
 void kit_status_field(KitObject *status, int32_t i, const char *text);
 
+/* Data views, also built in: "Tree", "List" and "TextField". KIT_PROP_SELECTED is the selected
+ * node (Tree, by index from kit_tree_add) or item (List), or -1; setting it does not notify. The
+ * row views are 16 pixel rows. A press on a row notifies KIT_SELECTED, with the node's command
+ * (Tree) or the item's index (List). A second press on the same row with at most one KIT_EV_TIMER
+ * tick (250 ms) since the first, or Enter, notifies KIT_ACTIVATED with the same command. A Tree
+ * opens or shuts a node on its icon, and with Right and Left; kit_tree_add takes parent -1 for a
+ * root, returns the node's index, or -1 when the tree holds 64 nodes or parent is not a node. A
+ * List holds 128 items and shows a ScrollBar that it owns when they overflow. Up, Down, Home and
+ * End (HID codes 82, 81, 74 and 77) move the selection and the wheel scrolls.
+ *
+ * TextField: KIT_PROP_TEXT holds up to 127 bytes. Characters arrive as KIT_EV_CHAR, Left, Right,
+ * Home, End, Backspace and Delete (HID 80, 79, 74, 77, 42, 76) as KIT_EV_KEY. An edit notifies
+ * KIT_CHANGED and Enter (40) KIT_ACTIVATED. */
+int32_t kit_tree_add(KitObject *tree, int32_t parent, const char *label, uint32_t icon, int32_t command);
+void kit_tree_expand(KitObject *tree, int32_t node, bool open);
+void kit_list_clear(KitObject *list);
+int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon);
+
 /* Canvas. Everything clips to canvas->clip. */
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
 void kit_bevel(KitCanvas *canvas, KitRect area, bool raised);

@@ -18,7 +18,8 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "decode_words", "theme_no_desktop", "stack_layout", "split_ratio", "split_min", "tabs_switch",
             "tabs_close", "tabs_remove_cases", "tabs_remove_last", "split_unset", "tabs_route", "theme_redraw",
             "iconbar_click", "iconbar_disabled", "tooltip_delay", "scrollbar_drag", "scrollbar_icons",
-            "status_fields", "button_click"]
+            "status_fields", "button_click", "tree_expand", "tree_activate_double",
+            "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 F10 = 0x01010043
 

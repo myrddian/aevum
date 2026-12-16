@@ -23,6 +23,12 @@ extern const KitClassTable kit_iconbar_class;
 extern const KitClassTable kit_tooltip_class;
 extern const KitClassTable kit_scrollbar_class;
 extern const KitClassTable kit_status_class;
+extern const KitClassTable kit_tree_class;
+extern const KitClassTable kit_list_class;
+extern const KitClassTable kit_textfield_class;
+extern const KitClassTable kit_tree_class;
+extern const KitClassTable kit_list_class;
+extern const KitClassTable kit_textfield_class;
 
 /* What a container knows of the pointer: where it is, the child a press went to (which gets the
  * motion and the release until the button is up), and the child that gets the keys. */
@@ -46,6 +52,25 @@ bool kit_broadcast(KitObject *const *children, int32_t count, const KitEvent *e)
 
 /* Drops a child that is going away from the pointer's memory. */
 void kit_forget(KitPointer *p, const KitObject *child);
+
+/* Shared by the row views (Tree and List). A double click is a second press on the same row with at
+ * most one KIT_EV_TIMER tick (250 ms) since the first. */
+#define KIT_ROW_H 16
+
+typedef struct {
+    int32_t row;
+    int32_t ticks;
+} KitClick;
+
+void kit_click_reset(KitClick *c);
+bool kit_click_press(KitClick *c, int32_t row); /* true when this press is the second of a double click */
+void kit_click_tick(KitClick *c);
+
+/* Narrows the canvas clip to area, returning the clip to restore. */
+KitRect kit_clip_enter(KitCanvas *canvas, KitRect area);
+
+/* Calls the object's owner with command in place of the object's own. */
+void kit_notify_as(KitObject *object, uint32_t what, int32_t command);
 
 #endif
 

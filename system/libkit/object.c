@@ -17,7 +17,7 @@ static uint32_t class_count;
 static const KitClassTable *const builtin[] = {
     &kit_stack_class,   &kit_split_class,     &kit_tabs_class,   &kit_label_class,
     &kit_button_class,  &kit_iconbar_class,   &kit_tooltip_class, &kit_scrollbar_class,
-    &kit_status_class};
+    &kit_status_class,  &kit_tree_class,      &kit_list_class,   &kit_textfield_class};
 
 static const KitClassTable *find(const char *name)
 {

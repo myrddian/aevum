@@ -19,6 +19,9 @@ void check_containers(void);
 /* The control probes (kit_probe_controls.c). */
 void check_controls(void);
 
+/* The data view probes (kit_probe_views.c). */
+void check_views(void);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

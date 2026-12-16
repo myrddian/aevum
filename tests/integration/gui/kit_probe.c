@@ -214,6 +214,7 @@ int main(int argc, char **argv)
     check_theme_no_desktop();
     check_containers();
     check_controls();
+    check_views();
     return 0;
 }
 
