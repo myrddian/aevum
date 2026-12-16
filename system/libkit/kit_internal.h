@@ -17,6 +17,12 @@
 extern const KitClassTable kit_stack_class;
 extern const KitClassTable kit_split_class;
 extern const KitClassTable kit_tabs_class;
+extern const KitClassTable kit_label_class;
+extern const KitClassTable kit_button_class;
+extern const KitClassTable kit_iconbar_class;
+extern const KitClassTable kit_tooltip_class;
+extern const KitClassTable kit_scrollbar_class;
+extern const KitClassTable kit_status_class;
 
 /* What a container knows of the pointer: where it is, the child a press went to (which gets the
  * motion and the release until the button is up), and the child that gets the keys. */

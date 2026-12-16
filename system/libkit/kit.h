@@ -165,7 +165,7 @@ int32_t kit_get(KitObject *object, uint32_t property, KitValue *out);
 int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value);
 void kit_notify(KitObject *object, uint32_t what);
 
-/* Built-in classes, available to kit_create without kit_register: "Stack", "Split" and "Tabs". A
+/* Built-in classes, available to kit_create without kit_register: "Stack", "Split" and "Tabs" (the controls follow). A
  * container owns its children and destroys them with itself. It forwards pointer events to the
  * child under the pointer (a button event reaches a child with x and y set to the pointer) and key,
  * char and menu events to the child last pressed on, or else the first.
@@ -184,6 +184,32 @@ void kit_split_set(KitObject *split, KitObject *a, KitObject *b, bool vertical, 
 int32_t kit_tabs_add(KitObject *tabs, const char *label, KitObject *child, bool closable);
 void kit_tabs_select(KitObject *tabs, int32_t index);
 void kit_tabs_remove(KitObject *tabs, int32_t index);
+
+/* Controls, also built in: "Label", "Button", "IconBar", "Tooltip", "ScrollBar" and "StatusLine".
+ * Label and Button take KIT_PROP_TEXT, Button also KIT_PROP_ENABLED, and a Button notifies
+ * KIT_CLICKED when released over itself. Button, IconBar and ScrollBar test the pointer against
+ * the x and y of the event they get, never against a remembered position.
+ *
+ * IconBar: 24 by 22 buttons holding 16 by 16 icons, and separators. kit_iconbar_add returns the
+ * item's index, or -1 if the bar is full. A click on an enabled button notifies KIT_CLICKED with
+ * the item's command. The pointer reaching a button notifies KIT_CHANGED with its command, and
+ * leaving it KIT_CHANGED with KIT_NO_COMMAND, so that the owner can describe the command in the
+ * status line. The bar shows its Tooltip (tip) after two KIT_EV_TIMER events of 250 ms each
+ * without the pointer moving to another button, and draws it at the pointer limited only by the
+ * canvas, in the bar's own draw pass.
+ *
+ * ScrollBar: KIT_PROP_RANGE is total << 16 | visible, KIT_PROP_VALUE the first visible line,
+ * KIT_PROP_VERTICAL 1 (the default) or 0. The pointer's changes notify KIT_CHANGED; an owner's set
+ * does not. A wheel event moves by its code, a signed count of notches of 3 lines.
+ *
+ * StatusLine: left text, and fields 0 to 2 packed against the right edge (2 outermost). */
+#define KIT_NO_COMMAND (-1)
+
+int32_t kit_iconbar_add(KitObject *bar, uint32_t icon, int32_t command, const char *tip);
+void kit_iconbar_separator(KitObject *bar);
+void kit_iconbar_enable(KitObject *bar, int32_t command, bool on);
+void kit_status_text(KitObject *status, const char *left);
+void kit_status_field(KitObject *status, int32_t i, const char *text);
 
 /* Canvas. Everything clips to canvas->clip. */
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);

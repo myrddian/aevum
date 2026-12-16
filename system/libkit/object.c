@@ -14,7 +14,10 @@ static const KitClassTable *classes[KIT_MAX_CLASSES];
 static uint32_t class_count;
 
 /* The classes that every application has, without registering them. */
-static const KitClassTable *const builtin[] = {&kit_stack_class, &kit_split_class, &kit_tabs_class};
+static const KitClassTable *const builtin[] = {
+    &kit_stack_class,   &kit_split_class,     &kit_tabs_class,   &kit_label_class,
+    &kit_button_class,  &kit_iconbar_class,   &kit_tooltip_class, &kit_scrollbar_class,
+    &kit_status_class};
 
 static const KitClassTable *find(const char *name)
 {

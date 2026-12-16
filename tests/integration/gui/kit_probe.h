@@ -16,6 +16,9 @@ void report(const char *name, bool ok, const char *detail);
 /* The container probes (kit_probe_containers.c). */
 void check_containers(void);
 
+/* The control probes (kit_probe_controls.c). */
+void check_controls(void);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

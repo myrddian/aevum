@@ -213,6 +213,7 @@ int main(int argc, char **argv)
     check_decode_words();
     check_theme_no_desktop();
     check_containers();
+    check_controls();
     return 0;
 }
 
