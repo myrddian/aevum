@@ -6,11 +6,13 @@
  */
 
 #include <cons32.h>
+#include <cons32_gui.h>
 #include <string.h>
 
 #include "kit.h"
 
-/* LIBKIT on an in-memory canvas: no desktop is needed. Each check prints PASS or FAIL with a name. */
+/* LIBKIT on an in-memory canvas: no desktop is needed. Each check prints PASS or FAIL with a name.
+ * With the argument theme the probe is a desktop client instead (see check_theme_event). */
 
 static int inits;
 static int destroys;
@@ -146,8 +148,61 @@ static void check_decode_words(void)
     report("decode_words", ok, "event word");
 }
 
-int main(void)
+static void check_theme_no_desktop(void)
 {
+    struct KitTheme t;
+    report("theme_no_desktop", kit_theme_load(0, &t) < 0, "loaded a theme with no desktop");
+}
+
+/* As a desktop client on Friendly: the roles and the toolbar icons load, then READY is printed and
+ * kit.py gives theme WORK on the command line. The window must receive the theme-changed event,
+ * after which the roles are Workstation's black and white under a new stamp. */
+#define THEME_WAITS 3000
+
+static bool theme_waited(GuiWindow *w)
+{
+    uint32_t event = 0;
+    for (int i = 0; i < THEME_WAITS; i++) {
+        int32_t got = gui_poll(w, &event);
+        if (got < 0) {
+            return false;
+        }
+        if (got > 0 && event == 0x0C000000u) {
+            return true;
+        }
+        if (got == 0) {
+            TaskSleep(10);
+        }
+    }
+    return false;
+}
+
+static int check_theme_event(void)
+{
+    GuiWindow w;
+    struct KitTheme before;
+    struct KitTheme after;
+    memset(&w, 0, sizeof w);
+    if (gui_open(&w, "Kit", 64, 16) != 0) {
+        report("theme_load", false, "gui_open");
+        return 1;
+    }
+    bool ok = kit_theme_load(&w, &before) == 0 && before.role[KIT_ROLE_FACE] == 75 &&
+              before.role[KIT_ROLE_INK] == 64 && before.icons && before.icon_count == 21;
+    report("theme_load", ok, "Friendly roles or toolbar icons");
+    Print("READY\n");
+    ok = theme_waited(&w) && kit_theme_load(&w, &after) == 0 && after.stamp != before.stamp &&
+         after.role[KIT_ROLE_FACE] == 0 && after.role[KIT_ROLE_INK] == 15;
+    report("theme_event", ok, "no theme event or roles unchanged");
+    gui_close(&w);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 1 && strcmp(argv[1], "theme") == 0) {
+        return check_theme_event();
+    }
     check_create_unknown();
     check_register_create();
     check_fill_clips();
@@ -155,6 +210,7 @@ int main(void)
     check_text_clips();
     check_icon();
     check_decode_words();
+    check_theme_no_desktop();
     return 0;
 }
 

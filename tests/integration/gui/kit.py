@@ -3,17 +3,58 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Run the LIBKIT probe (an in-memory canvas, no desktop) on the shell image and read its verdicts."""
+"""Run the LIBKIT probe on the shell image (an in-memory canvas, no desktop) and read its verdicts, then
+run it as a client of the tiled desktop, where theme WORK must reach it as the theme-changed event."""
 
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
+from lisp_demos import Machine
 from workspace import Client
 
 EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "text_clips", "icon_draws",
-            "decode_words"]
+            "decode_words", "theme_no_desktop"]
+THEME_EXPECTED = ["theme_load", "theme_event"]
+F10 = 0x01010043
+
+
+def verdicts(lines, expected):
+    failed = [line for line in lines if line.startswith("FAIL")]
+    missing = [name for name in expected if f"PASS {name}" not in lines]
+    return failed, missing
+
+
+def console(machine, number):
+    return [line for line in machine.tool("console_cells", id=number)["lines"] if line]
+
+
+def wait_for(machine, text, steps=40):
+    for _ in range(steps):
+        machine.step(10_000_000)
+        if any(text in line for line in console(machine, 3)):
+            return
+    raise RuntimeError((text, console(machine, 1), console(machine, 3)))
+
+
+def theme_run(directory):
+    image = str(Path(directory) / "gui.img")
+    shutil.copyfile("build/gui-v2.img", image)
+    subprocess.run(["build/cons32-disk", image, "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
+    with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2",
+                 "--disk-volatile") as machine:
+        for _ in range(3):
+            machine.step(50_000_000)
+        machine.tool("console_send", id=3, text="run /WORK/KITPROBE theme\n")
+        wait_for(machine, "READY")
+        keys = [F10] + [0x07000000 | ord(ch) for ch in "theme WORK\n"]
+        machine.tool("console_send", id=1, events=keys)
+        wait_for(machine, "theme_event")
+        lines = console(machine, 3)
+    failed, missing = verdicts(lines, THEME_EXPECTED)
+    if failed or missing:
+        raise RuntimeError((lines, failed, missing))
 
 
 def main():
@@ -25,12 +66,11 @@ def main():
         with Client("build/cons32-mcp", "build/kernel.c32n", "--disk", str(image)) as client:
             client.wait_for_prompt()
             result = client.tool("guest.run", path="/TST/KITPROBE", timeoutMs=20000)
-    lines = result["output"].splitlines()
-    failed = [line for line in lines if line.startswith("FAIL")]
-    missing = [name for name in EXPECTED if f"PASS {name}" not in lines]
-    if result["exitCode"] != 0 or failed or missing:
-        raise RuntimeError((result, failed, missing))
-    print(f"LIBKIT {len(EXPECTED)} probes passed")
+        failed, missing = verdicts(result["output"].splitlines(), EXPECTED)
+        if result["exitCode"] != 0 or failed or missing:
+            raise RuntimeError((result, failed, missing))
+        theme_run(directory)
+    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED)} probes passed")
 
 
 main()

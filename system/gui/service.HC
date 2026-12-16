@@ -194,6 +194,8 @@ static U0 ServiceDrain(class GuiState *g)
                 result = ClipRequest(g, &msg);
             } else if (msg.type == GUI_CONSOLE_OPEN) {
                 result = ConsoleLaunch(g, &msg, service_port);
+            } else if (msg.type == GUI_THEME_GET) {
+                result = ThemeGet(g, &msg);
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;

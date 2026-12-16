@@ -122,11 +122,20 @@ build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)
 
-build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/cons32-disk
+# LIBKIT's toolbar icons (system/libkit/icons.py, spec/abi/libgui-v1.md). Every desktop image
+# derives from gui-v1.img or gui-v2.img, so each has /SYS/ICONS/TOOLBAR.ICN.
+build/TOOLBAR.ICN: system/libkit/icons.py
+	mkdir -p $(@D)
+	python3 -B $< $@.tmp
+	mv $@.tmp $@
+
+build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLBAR.ICN build/cons32-disk
 	cp $< $@.tmp
 	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
+	build/cons32-disk $@.tmp mkdir /SYS/ICONS
+	build/cons32-disk $@.tmp put build/TOOLBAR.ICN /SYS/ICONS/TOOLBAR.ICN
 	mv $@.tmp $@
 
 build/desktop-v2.img: build/gui-v2.img build/cons32-disk

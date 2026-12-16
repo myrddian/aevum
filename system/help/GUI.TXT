@@ -21,8 +21,10 @@ file holds key=value lines and # comments: name, palette (16 RRGGBB
 words), the colour roles and textmap (palette indices), border=line or
 round, labels=upper or as-is, font=large or normal (large: the frame bar
 in 16 x 16 glyphs with icons; normal when missing) and icon.NAME (8 rows
-of 8 characters, # for a set pixel). A file that cannot be read, or a bad
-line, gives the built-in WORK colours and logs the line number.
+of 8 characters, # for a set pixel), and role.NAME=INDEX for the
+toolkit roles that windows draw with (0 to 15 or workstation colours
+64 to 95). A file that cannot be read, or a bad line, gives the
+built-in WORK colours and logs the line number.
 The frame bar is the top line. The command line, the mouse line (what the
 left, middle and right buttons do over what is under the pointer) and the
 who line (user, theme, the focused pane's task, frame rate and free disk)

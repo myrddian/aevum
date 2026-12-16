@@ -10,6 +10,8 @@
 // cannot be read, or any line that is not a known key with a valid value, gives the built-in
 // Workstation theme whole, so the screen is never unreadable (Review Focus 4), and logs
 // `GUI theme error NAME.THM:LINE` on console 1, LINE 0 for a file that cannot be read.
+// role.NAME=INDEX keys give the toolkit roles that clients read with GUI_THEME_GET; a missing one
+// follows the frame roles instead (ThemeKitDerive).
 
 #define THEME_FILE_MAX 8192
 #define THEME_ROLES 11
@@ -52,6 +54,42 @@ static U8 *ThemeRole(class Theme *t, I32 i)
     return &t->cursor;
 }
 
+// role.NAME keys, in LIBKIT's KIT_ROLE_* order.
+static U8 *theme_kit_roles[THEME_KIT_ROLES] = {
+    "ink", "face", "light", "dark", "bar", "chip", "pane", "pane_ink", "select", "select_ink",
+    "status", "status_ink", "error", "go", "stop", "accent",
+};
+
+// The toolkit roles the file did not give, from the frame roles, as today's chrome draws: faces,
+// bars and the status strip in the bar colour with its text as ink and bevel edges, panes in the
+// body colour with text attribute 07's ink, and the coloured commands in the accent.
+static U0 ThemeKitDerive(class Theme *t)
+{
+    U8 derived[THEME_KIT_ROLES];
+    I32 i;
+
+    derived[0] = t->bar_text;
+    derived[1] = t->bar;
+    derived[2] = t->bar_text;
+    derived[3] = t->bar_text;
+    derived[4] = t->bar;
+    derived[5] = t->bar;
+    derived[6] = t->body;
+    derived[7] = t->textmap[7];
+    derived[8] = t->bar;
+    derived[9] = t->bar_text;
+    derived[10] = t->bar;
+    derived[11] = t->bar_text;
+    for (i = 12; i < THEME_KIT_ROLES; i++) {
+        derived[i] = t->accent;
+    }
+    for (i = 0; i < THEME_KIT_ROLES; i++) {
+        if (!(t->kit_set & 1 << i)) {
+            t->kit[i] = derived[i];
+        }
+    }
+}
+
 // The built-in Workstation theme: palette entries 0 to 7 black and 8 to 15 white.
 static U0 ThemeDefault(class Theme *t)
 {
@@ -66,6 +104,7 @@ static U0 ThemeDefault(class Theme *t)
     for (i = 0; i < THEME_ROLES; i++) {
         *ThemeRole(t, i) = work_roles[i];
     }
+    ThemeKitDerive(t);
 }
 
 static I32 HexDigit(U8 c)
@@ -151,6 +190,37 @@ static Bool ParseIndices(U8 *value, U8 *out, I32 count)
     return NextWord(&value, &length) == NULL;
 }
 
+// role.NAME=INDEX: a known toolkit role and one decimal index, 0 to 15 or 64 to 95.
+static Bool ParseKitRole(class Theme *t, U8 *name, U8 *value)
+{
+    I32 i;
+    I32 digits;
+    I32 rest;
+    I32 index = 0;
+    U8 *word = NextWord(&value, &digits);
+
+    if (word == NULL || digits > 2 || NextWord(&value, &rest) != NULL) {
+        return false;
+    }
+    for (i = 0; i < digits; i++) {
+        if (word[i] < '0' || word[i] > '9') {
+            return false;
+        }
+        index = index * 10 + word[i] - '0';
+    }
+    if (index >= THEME_COLOURS && (index < 64 || index > 95)) {
+        return false;
+    }
+    for (i = 0; i < THEME_KIT_ROLES; i++) {
+        if (strcmp(name, theme_kit_roles[i]) == 0) {
+            t->kit[i] = index;
+            t->kit_set |= 1 << i;
+            return true;
+        }
+    }
+    return false;
+}
+
 // icon.NAME=8 words of 8 characters, # for a set pixel and . for a clear one.
 static Bool ParseIcon(class Theme *t, U8 *name, U8 *value)
 {
@@ -217,6 +287,9 @@ static Bool ThemeKey(class Theme *t, U8 *key, U8 *value)
     if (strcmp(key, "font") == 0) {
         t->large = strcmp(value, "large") == 0;
         return t->large || strcmp(value, "normal") == 0;
+    }
+    if (strncmp(key, "role.", 5) == 0) {
+        return ParseKitRole(t, key + 5, value);
     }
     return strncmp(key, "icon.", 5) == 0 && ParseIcon(t, key + 5, value);
 }
@@ -294,6 +367,7 @@ static I32 ThemeLoad(U8 *name, class Theme *t)
         ThemeDefault(t);
         return -1;
     }
+    ThemeKitDerive(t);
     return 0;
 }
 

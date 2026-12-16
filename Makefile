@@ -1578,6 +1578,8 @@ build/tst-objs/%.o: tests/kernel/programs/%.HC $(KERNEL_HEADERS) $(SYSTEM_HEADER
 	build/cons32cc -I kernel/include -I system/include -o $@ $<
 
 build/tst-objs/argvq.o: tests/kernel/programs/argv.c
+# THEMEGET asks the desktop's gui.v1 service for its theme roles (tests/integration/gui/themes.sh).
+build/tst-objs/themeget.o: system/libgui/protocol.h
 
 build/tst-objs/lispseed.o build/tst-objs/lispproc.o build/tst-objs/lispgc.o build/tst-objs/lispgcedge.o \
         build/tst-objs/lispmod.o build/tst-objs/lispfix.o build/tst-objs/lispblock.o: build/tst-objs/%.o: \

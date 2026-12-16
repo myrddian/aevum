@@ -437,7 +437,7 @@ The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get and clipboard list also return data. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list and theme get also return data. One-way requests have no effect. Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -453,6 +453,7 @@ other direction as a one-way post with the event word in `type`.
 | 9, clipboard list | Empty |
 | 10, clipboard clear | Empty |
 | 11, present rectangle | Same `KSharedRange` as type 2 followed by signed x, y, width and height |
+| 12, theme get | Empty |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -482,6 +483,42 @@ still transfers visible pixels from main RAM to the display using its
 existing raster path, updating both buffered display pages. There is no
 per-window pixel console, device lease or graphics call in the client.
 
+### Theme roles and toolbar icons
+
+Theme get (type 12) needs no window. Its reply is 20 bytes: 16 role bytes, then
+the theme's 32-bit stamp. Each role byte is the palette index that a LIBKIT
+role draws with, in `KIT_ROLE_*` order: ink, face, light, dark, bar, chip,
+pane, pane_ink, select, select_ink, status, status_ink, error, go, stop and
+accent. An index is 0 to 15, a theme colour, or 64 to 95, a workstation colour
+(`system/gui/workstation.py`). The stamp starts at 1 and grows by one at each
+theme switch. A request with a payload gets `KERR_INVALID`.
+
+After each successful `theme NAME`, the GUI posts the theme-changed event word
+`0x0C000000` (`CONS32_EVENT_THEME`, type 12 with no payload) once to the event
+port of every pixel window, once the new theme is current. A window whose
+port is full misses it. A client that redraws on this event reloads the roles
+with theme get, and can compare stamps to notice a switch it missed. LIBKIT's
+`kit_theme_load` sends the request and decodes the reply into `struct KitTheme`.
+
+A theme file gives the roles as `role.NAME=INDEX` lines, NAME being a role in
+lower case as listed above. A role the file omits follows the frame roles:
+ink, light, dark, select_ink and status_ink take `bar_text`; face, bar, chip,
+select and status take `bar`; pane takes `body`; pane_ink takes text attribute
+7's `textmap` entry; error, go, stop and accent take `accent`. An unknown role
+or an index outside the two ranges makes the line invalid, so the whole file
+falls back to the built-in Workstation theme as for any bad line. Workstation
+uses only 0 and 15. Friendly maps the faces, bevels and bars onto the
+workstation colours and keeps panes and the error marker in its own.
+
+Every desktop image holds the toolbar icon atlas `/SYS/ICONS/TOOLBAR.ICN`,
+built by `system/libkit/icons.py`. It is a 32-bit little-endian icon count,
+then 256 bytes per icon: 16 rows of 16 palette indices, top row first. Index
+0 is transparent. The icons use the workstation colours. They are numbered by
+`KIT_ICON_*`: new 0, open 1, save 2, cut 3, copy 4, paste 5, undo 6, find 7,
+build 8, run 9, split 10, folder 11, file 12, arrows up 13, down 14, left 15
+and right 16, gear 17, close 18, tree open 19 and tree shut 20.
+`kit_theme_load` reads the atlas on its first successful call and keeps it.
+
 ## Verification
 
 Run `make test-gui-drag` for the [motion benchmarks](../../tests/gui/drag.py)
@@ -492,6 +529,11 @@ overlapping windows, hidden producers and unaligned partial updates.
 Run `make test-pixel` to exercise [custom formats](../../tests/integration/gui/clipboard.c),
 invalid offers, replacement and release, then [drive PIXEL](../../tests/integration/gui/pixel.py)
 on both devices. The test checks the actual raster and shell contents across task exits.
+
+Run `make test-libkit` for the [LIBKIT probe](../../tests/integration/gui/kit_probe.c), which loads
+Friendly's roles and the toolbar icons as a desktop client and must receive the theme-changed
+event when `theme WORK` is given. The [theme test](../../tests/integration/gui/themes.sh) in
+`make test-gui` checks theme get's roles under both themes on both graphics devices.
 
 Run `make test-libgui` for both graphics devices. The [guest probe](../../tests/integration/gui/client.c)
 checks page rotation, request validation, ownership, close and reopen.

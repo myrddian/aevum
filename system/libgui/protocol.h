@@ -23,6 +23,13 @@
 #define GUI_CLIP_LIST 9u
 #define GUI_CLIP_CLEAR 10u
 #define GUI_PRESENT_RECT 11u
+/* No payload. The reply carries GUI_THEME_ROLES role bytes, each a palette index, then the theme's
+ * 32-bit stamp, which changes at each theme switch. */
+#define GUI_THEME_GET 12u
+#define GUI_THEME_ROLES 16u
+#define GUI_THEME_REPLY_BYTES (GUI_THEME_ROLES + 4u)
+/* The one-way event word posted to every pixel window's events port after a theme switch. */
+#define GUI_EVENT_THEME 0x0C000000u
 
 typedef struct GuiPatch {
     KSharedRange page;

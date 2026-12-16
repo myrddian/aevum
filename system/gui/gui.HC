@@ -29,6 +29,7 @@ static class GuiState gui;
 
 #include "config.HC"
 #include "theme.HC"
+#include "theme_service.HC"
 #include "pane_ink.HC"
 #ifdef GUI_V2
 #include "workstation.HC"

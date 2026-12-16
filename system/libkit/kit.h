@@ -12,6 +12,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <cons32_gui.h>
+
 /* LIBKIT: GUI objects in the COM manner. An object's first field points to its class table, and
  * every call goes through that table, so a host does not know what class it holds. */
 
@@ -158,6 +160,39 @@ void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
 void kit_bevel(KitCanvas *canvas, KitRect area, bool raised);
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role);
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled);
+
+/* Theme. kit_theme_load asks the desktop for its roles and stamp over gui.v1 (GUI_THEME_GET),
+ * through w's service or, with a null w, the one it finds. The first load also reads the toolbar
+ * icon atlas, /SYS/ICONS/TOOLBAR.ICN, which then stays loaded; without it icons is null and
+ * icon_count 0. Returns 0 or a negative KERR, leaving out unchanged. Reload on KIT_EV_THEME. */
+#define KIT_ICON_ATLAS "/SYS/ICONS/TOOLBAR.ICN"
+
+enum {
+    KIT_ICON_NEW = 0,
+    KIT_ICON_OPEN = 1,
+    KIT_ICON_SAVE = 2,
+    KIT_ICON_CUT = 3,
+    KIT_ICON_COPY = 4,
+    KIT_ICON_PASTE = 5,
+    KIT_ICON_UNDO = 6,
+    KIT_ICON_FIND = 7,
+    KIT_ICON_BUILD = 8,
+    KIT_ICON_RUN = 9,
+    KIT_ICON_SPLIT = 10,
+    KIT_ICON_FOLDER = 11,
+    KIT_ICON_FILE = 12,
+    KIT_ICON_ARROW_UP = 13,
+    KIT_ICON_ARROW_DOWN = 14,
+    KIT_ICON_ARROW_LEFT = 15,
+    KIT_ICON_ARROW_RIGHT = 16,
+    KIT_ICON_GEAR = 17,
+    KIT_ICON_CLOSE = 18,
+    KIT_ICON_TREE_OPEN = 19,
+    KIT_ICON_TREE_SHUT = 20,
+    KIT_ICONS = 21
+};
+
+int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out);
 
 /* Decode a console event word. Returns false for a kind that the toolkit has no decoding for. */
 bool kit_decode(uint32_t word, KitEvent *out);

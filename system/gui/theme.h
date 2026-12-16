@@ -14,6 +14,9 @@
 #define THEME_ICONS_MAX 32
 #define THEME_ICON_NAME_MAX 15
 #define THEME_ICON_ROWS 8
+// Toolkit roles (role.NAME=INDEX keys, LIBKIT's KIT_ROLE_* order), each a palette index 0 to 15
+// or a workstation colour 64 to 95, served to clients by GUI_THEME_GET (theme_service.HC).
+#define THEME_KIT_ROLES 16
 
 class ThemeIcon {
     U8 name[THEME_ICON_NAME_MAX + 1];
@@ -39,6 +42,8 @@ class Theme {
     Bool round;                // border=round, else line
     Bool upper;                // labels=upper, else as-is
     Bool large;                // font=large: the frame bar in 16 x 16 glyphs (look.HC), else normal
+    U8 kit[THEME_KIT_ROLES];   // toolkit roles; one the file omits follows the roles above
+    U32 kit_set;               // bit n: the file gave kit[n]
     I32 icon_count;
     class ThemeIcon icons[THEME_ICONS_MAX];
 };
