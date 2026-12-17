@@ -90,6 +90,22 @@ test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	$(CC) $(C17_FLAGS) -o build/diag-test $<
 	build/diag-test
 
+# The drawlist library: a command format for drawing and its software executor. The test runs on the host.
+DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_text dl_copy dl_pixels dl_run
+DRAWLIST_FILES = system/drawlist/drawlist.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+
+build/drawlist-%.o: system/drawlist/%.c $(DRAWLIST_FILES) build/cons32cc
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
+
+build/drawlist.o: build/drawlist-encode.o build/drawlist-run.o build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(DRAWLIST_NAMES)) -o $@ $(filter %.o,$^)
+
+.PHONY: test-drawlist
+test: test-drawlist
+test-drawlist: tests/integration/gui/drawlist_test.c system/drawlist/drawlist.h system/drawlist/encode.c system/drawlist/run.c
+	$(CC) $(C17_FLAGS) -o build/drawlist-test $< system/drawlist/encode.c system/drawlist/run.c
+	build/drawlist-test
+
 # What an input event costs CREATE (tests/gui/create_bench.py): a measurement, not a test.
 .PHONY: bench-create
 bench-create: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
