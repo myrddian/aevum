@@ -119,6 +119,10 @@ static Bool StudioEvent(KitObject *self, const KitEvent *e)
         Command(e->code);
         return true;
     }
+    if (e->kind == KIT_EV_CLOSE) {
+        AskQuit(PENDING_QUIT);
+        return true;
+    }
     if (e->kind == KIT_EV_KEY && StudioKey(e)) {
         return true;
     }

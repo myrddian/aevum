@@ -178,11 +178,15 @@ static void check_window_wheel(void)
 }
 
 /* Paints its area in the role in its flags. A character sets the role to the character's code and,
- * as an editor marks the cell it typed in, damages a 10 by 10 square at 20, 20 and says so. */
+ * as an editor marks the cell it typed in, damages a 10 by 10 square at 20, 20 and says so. It
+ * takes a close request and keeps its window. */
 static KitWindow *scoped_host;
 
 static bool scoped_event(KitObject *self, const KitEvent *e)
 {
+    if (e->kind == KIT_EV_CLOSE) {
+        return true;
+    }
     if (e->kind != KIT_EV_CHAR) {
         return false;
     }
@@ -225,7 +229,18 @@ static void check_window_scoped(void)
     ok = ok && count_in(kw, pane, (KitRect){0, 0, 4, 4}) == 16 && count_in(kw, pane, (KitRect){W - 4, H - 4, 4, 4}) == 16;
     ok = ok && count_in(kw, pane, (KitRect){100, 100, 100, 100}) == 0;
     report("window_scoped", ok, "scoped or separate damage redrew more or less than it marked");
+    kit_window_input(kw, 0x0D000000u);
+    bool kept = kit_window_step(kw) == 0;
     kit_window_close(kw);
+    kw = opened("window_close");
+    if (!kw) {
+        return;
+    }
+    kit_window_root(kw, counter(KIT_ROLE_GO));
+    kit_window_input(kw, 0x0D000000u);
+    bool closes = kit_window_step(kw) == KERR_NOT_FOUND && kit_window_step(kw) == KERR_NOT_FOUND;
+    kit_window_close(kw);
+    report("window_close", kept && closes, "a close request a root takes or leaves to the host");
 }
 
 int check_window(void)

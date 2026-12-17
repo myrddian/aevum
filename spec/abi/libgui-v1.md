@@ -328,6 +328,19 @@ that is a multiple of 16, so that its image and the body agree from the start an
 the body colour. LIBKIT's `kit_window_open` rounds its size up this way and reports the result in
 `w.width` and `w.height`.
 
+The close box `[X]` of a resizable window asks before it closes: the GUI
+posts the close-request word `0x0D000000` (`CONS32_EVENT_CLOSE`, type 13,
+no payload) and leaves the window open, raised and focused. The client
+closes its window with `gui_close` when it is ready, or keeps it, for
+instance to ask whether to save first. LIBKIT decodes the word as
+`KIT_EV_CLOSE` for the root object and closes the window itself when the
+root does not take it. The GUI closes the window at once, as it does a
+fixed window, when the client's mailbox is gone, when the request finds the
+window's input backlog full, or when the close box is pressed again before
+the client has presented an image since the last request, as a client that
+has stopped would not. A task that ends without closing its window loses
+it within a second, as before.
+
 `gui_resize` creates and maps a zeroed range for two images of the new
 size, which need not be the posted one, and asks the GUI to use it. On
 success it releases the old range and updates `w.width` and `w.height`.

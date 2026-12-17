@@ -163,6 +163,7 @@ static void check_decode_words(void)
     ok = ok && decoded(0x0A000123u, KIT_EV_MENU, 0, 0, 0x123, false);
     ok = ok && decoded(0x0B000000u | 600u << 11 | 400u, KIT_EV_RESIZE, 400, 600, 0, false);
     ok = ok && decoded(0x0C000000u, KIT_EV_THEME, 0, 0, 0, false);
+    ok = ok && decoded(0x0D000000u, KIT_EV_CLOSE, 0, 0, 0, false);
     ok = ok && !kit_decode(0x09000000u, &e) && !kit_decode(0, &e);
     report("decode_words", ok, "event word");
 }

@@ -35,6 +35,7 @@ struct KitWindow {
     int32_t want_h;
     KitResizer resizer; /* gui_resize unless a test put another */
     KitMenu *menu;      /* the menu tree last sent, or null */
+    bool closing;       /* the root left a close request to the host */
 };
 
 static KitRect whole(const KitWindow *kw)
@@ -231,6 +232,9 @@ static int32_t handle(KitWindow *kw, uint32_t word, bool later)
     case KIT_EV_THEME:
         theme_changed(kw, &e);
         return 0;
+    case KIT_EV_CLOSE:
+        kw->closing = kw->closing || !deliver(kw, &e);
+        return 0;
     case KIT_EV_MOTION:
         kw->px = e.x;
         kw->py = e.y;
@@ -329,7 +333,7 @@ int32_t kit_window_step(KitWindow *kw)
     kit_window_inputs(kw, words, count);
     tick(kw);
     draw(kw);
-    return 0;
+    return kw->closing ? KERR_NOT_FOUND : 0;
 }
 
 KitMenu *kit_window_menu(KitWindow *kw)

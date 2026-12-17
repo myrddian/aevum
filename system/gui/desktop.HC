@@ -236,7 +236,7 @@ static U0 DeskPress(class GuiState *g, I32 slot)
     class Pane *p = &g->panes[slot];
     I32 action = TitleAction(p, x);
     if (action == POINTER_CLOSE) {
-        PaneClose(g, slot);
+        DeskCloseBox(g, slot);
         return;
     }
     FocusSet(g, slot);

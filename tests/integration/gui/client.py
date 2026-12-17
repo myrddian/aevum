@@ -139,7 +139,8 @@ F9 = 0x01010042
 
 def kit_window(machine):
     """A resizable window from MAIN: it opens on DESKTOP, at (256, 144) behind the desktop's shell,
-    400 x 320 with its title. Each resize event is answered with gui_resize and an image in 12."""
+    400 x 320 with its title. Each resize event is answered with gui_resize and an image in 12. A
+    client that ignores the close box's request has its window closed by a second press."""
     def gui(events):
         machine.tool("console_send", id=1, events=events)
         machine.step(20_000_000)
@@ -182,7 +183,13 @@ def kit_window(machine):
     surfaces = [line for line in lines(machine, 1) if line.startswith("GUI surface")]
     expect(machine, lines(machine, 3).count("TWICE 0 0") == 2 and surfaces[-2:] == [surfaces[-1]] * 2)
     expect(machine, surfaces[-1].endswith(" 1"))
-    gui([0x01010043] + [0x07000000 | ord(c) for c in "close\n"])
+    # The close box asks the client, which ignores the request and presents nothing: the window
+    # stays, and a second press closes it.
+    closes = len([line for line in lines(machine, 1) if line.startswith("GUI close")])
+    gui([motion(564, 312), 0x03010001, 0x03000001])
+    expect(machine, len([line for line in lines(machine, 1) if line.startswith("GUI close")]) == closes)
+    expect(machine, "exit 0" not in lines(machine, 3)[-2:])
+    gui([motion(564, 312), 0x03010001, 0x03000001])
     machine.step(15_000_000)
     expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])
 

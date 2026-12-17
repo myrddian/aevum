@@ -168,6 +168,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             PaneClose(g, i);
             return 0;
         }
+        p->close_asked = false;
         bytes = p->surface_w * p->surface_h;
         if (range.size != bytes || (range.offset != GUI_HEADER_BYTES &&
             range.offset != GUI_HEADER_BYTES + bytes) ||

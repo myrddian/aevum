@@ -7,12 +7,13 @@
 at launch, Ctrl after a change of focus, the title bar's close box, Ctrl+Q and the checks that New
 and Open Project make before they offer to discard the edits."""
 
+import base64
 from pathlib import Path
 import shutil
 import tempfile
 
 from lisp_demos import Machine
-from create_screen import BODY, CLOCK, Desk, glyphs, key
+from create_screen import BODY, CLOCK, CTRL, KEY_S, Desk, glyphs, key
 from create_code import cell, park
 
 import create
@@ -20,6 +21,8 @@ import create
 # Twelve letters, each a key press, its character and the release, at six a second.
 LETTERS, RATE = "abcdefghijkl", 6
 LINE = "static int x = 1, y = 1;"
+# The close box, the title's last three cells, over the window's top right corner.
+CLOSE_BOX = (BODY[0] + BODY[2] - 12, BODY[1] - 8)
 
 
 def code_line(desk, line, count=40):
@@ -45,6 +48,41 @@ def typing_rate(desk):
     assert code_line(desk, 10).startswith(want), code_line(desk, 10)
 
 
+def saved_source(desk):
+    """GAME.C as the disk holds it, read in the chunks fs.read gives."""
+    text, offset = b"", 0
+    while True:
+        reply = desk.m.tool("fs.read", path="/WORK/TEST/GAME.C", offset=offset)
+        text += base64.b64decode(reply["contentBase64"])
+        offset = reply["nextOffset"]
+        if reply["eof"]:
+            return text.decode()
+
+
+def prompt_button(desk, label):
+    below = label != "Discard"
+    desk.wait(lambda: create.prompt_text(desk, BODY, label, below=below), "the save prompt", ticks=10)
+    return create.prompt_text(desk, BODY, label, below=below)
+
+
+def close_box(desk):
+    """With edits pending the title's close box asks Save, Discard or Cancel: Cancel keeps CREATE
+    and Discard ends it without writing GAME.C. With none pending it ends CREATE at once."""
+    desk.click(*CLOSE_BOX, ticks=2)
+    cancel = prompt_button(desk, "Cancel")
+    assert "CREATE" in desk.tasks(), "the close box ended CREATE with edits pending"
+    desk.click(cancel[0] + 8, cancel[1] + 8, ticks=2)
+    assert "CREATE" in desk.tasks() and not create.prompt_text(desk, BODY, "Discard")
+    desk.click(*CLOSE_BOX, ticks=2)
+    discard = prompt_button(desk, "Discard")
+    desk.click(discard[0] + 8, discard[1] + 8, ticks=2)
+    desk.wait(lambda: "CREATE" not in desk.tasks(), "Discard to end CREATE")
+    assert LETTERS not in saved_source(desk), "Discard wrote GAME.C"
+    create.launch(desk, "create test")
+    desk.click(*CLOSE_BOX, ticks=2)
+    desk.wait(lambda: "CREATE" not in desk.tasks(), "the close box to end CREATE")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -55,9 +93,12 @@ def main():
             desk = Desk(m)
             desk.step(8)
             create.launch(desk, "create test")
+            desk.act(key(CTRL), key(KEY_S), key(KEY_S, False), key(CTRL, False), ticks=2)
             typing_rate(desk)
             print("PASS typing_rate")
-    print("CREATE input: typing rate passed")
+            close_box(desk)
+            print("PASS close_box")
+    print("CREATE input: typing rate and the close box passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

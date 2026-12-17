@@ -43,6 +43,9 @@
 #define GUI_MENU_SET 15u
 /* Posted to a window when the user chooses one of its menu items: the item's 24-bit command. */
 #define GUI_EVENT_MENU 0x0A000000u
+/* Posted to a resizable window when the user presses its close box: the window stays open until
+ * its client closes it, unless the client is gone or does not answer (spec/abi/libgui-v1.md). */
+#define GUI_EVENT_CLOSE 0x0D000000u
 #define GUI_MENU_MAX 128
 #define GUI_MENU_LABEL 24
 #define GUI_MENU_KEY 12

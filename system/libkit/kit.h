@@ -82,13 +82,15 @@ typedef enum {
     KIT_EV_RESIZE,
     KIT_EV_THEME,
     KIT_EV_FOCUS,
-    KIT_EV_TIMER
+    KIT_EV_TIMER,
+    KIT_EV_CLOSE
 } KitEventKind;
 
 /* Motion carries x and y. Button and key carry code and pressed, and a button also the pointer's x
  * and y. Wheel carries the pointer's x and y and in code a signed count of notches, +1 for each
  * notch up (towards the top) and -1 for each down. Char carries code. Menu carries the command in
- * code. Resize carries the new width in x and height in y. */
+ * code. Resize carries the new width in x and height in y. Close, which has no payload, is the
+ * desktop's close box asking the window to close. */
 typedef struct {
     KitEventKind kind;
     int32_t x, y;

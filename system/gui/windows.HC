@@ -163,6 +163,24 @@ static U0 DeskClose(class GuiState *g, I32 slot)
     }
 }
 
+// The close box. A resizable window's client is asked first, with the close request, and closes
+// its window itself or keeps it. The window closes at once when it is not resizable, when its
+// client's mailbox is gone, when the request finds the backlog full, or when the box is pressed
+// again before the client has presented since the last request, as a client that has stopped
+// would not.
+static U0 DeskCloseBox(class GuiState *g, I32 slot)
+{
+    class Pane *p = &g->panes[slot];
+
+    if (p->resizable && !p->close_asked && ClientPort(p->task) == p->events &&
+        PostOrdered(p, GUI_EVENT_CLOSE)) {
+        p->close_asked = true;
+        FocusSet(g, slot);
+        return;
+    }
+    PaneClose(g, slot);
+}
+
 static U0 DeskZoom(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];

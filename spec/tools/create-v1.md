@@ -149,8 +149,9 @@ Undo and Find; Build and Run; and Split, with a tooltip on each.
 - **Build** saves, then compiles and links a C or HolyC32 game into PLAY.
   A Lisp game is compiled when it runs. **Run** builds and lends the
   display to the game. Q or Escape returns to the studio.
-- **Quit CREATE**, New Project and Open Project ask first when edits are
-  pending: Save, Discard or Cancel. Escape does not close CREATE.
+- **Quit CREATE**, the window's close box, New Project and Open Project
+  ask first when edits are pending: Save, Discard or Cancel. Escape does
+  not close CREATE.
 
 The source limit is 8,192 ASCII bytes including tabs and LF.
 Original art files stay independent of the project.
