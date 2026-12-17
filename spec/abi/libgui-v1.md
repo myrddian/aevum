@@ -343,7 +343,9 @@ outstanding, that is until the client presents an image, a further press of
 the close box closes the window only when 3,000 ms (`TimeMs`) or more have
 passed since the request, as a client that has stopped would not present.
 An earlier press, such as the second click of a double click, keeps the
-window and does not post the word again, so the client sees one request. A
+window and does not post the word again while the request is outstanding. A
+present ends the request, so a press after one posts the word again; a client
+must therefore treat a repeated request as the same request. A
 request that finds the window's input backlog full is not posted and the
 window stays; each later press within the 3,000 ms tries to post it again,
 and a press after them closes the window if the client has still presented

@@ -172,7 +172,7 @@ static U0 DeskClose(class GuiState *g, I32 slot)
 // it is not resizable or its client's mailbox is gone. A press while a request is outstanding
 // closes the window only once CLOSE_WAIT_MS have passed since the request with no image presented,
 // as a client that has stopped would not present; an earlier press only posts the request again
-// if a full backlog refused it before, so a double click asks once.
+// if a full backlog refused it before. A present ends the request, so a later press asks again.
 static U0 DeskCloseBox(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];

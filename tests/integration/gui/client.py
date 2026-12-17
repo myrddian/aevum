@@ -226,7 +226,6 @@ def backlog(machine):
     machine.step(20_000_000)
 
 
-
 def full_backlog(machine):
     """A resizable window whose client sleeps through ninety characters, more than its port and
     backlog hold, and then a press of its close box, whose request finds the backlog full: the
@@ -253,6 +252,7 @@ def full_backlog(machine):
     machine.tool("console_send", id=1, events=press)
     machine.step(20_000_000)
     expect(machine, lines(machine, 3)[-3:] == ["STALL CLOSE", "exit 0", "/>"])
+
 
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
