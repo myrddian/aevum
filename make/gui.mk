@@ -69,11 +69,11 @@ build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o 
 
 # CREATE runs on the V2 desktop (tests/integration/gui/create.py): its frame, resizing and quit prompt
 # (studio), the desktop icon and the game's loan (desktop), typing, focus, the close box and the
-# project checks (input), a game in each language, and the same screens drawn with lists as with
-# pixels (replay, tests/gui/create_replay.py).
+# project checks (input), and a game in each language. test-create-replay (tests/gui/create_replay.py),
+# the same screens drawn with lists as with pixels, takes about a minute and is in test-slow.
 CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio test-create-desktop test-create-input \
-               test-create-diag test-create-replay
-.PHONY: test-create $(CREATE_TESTS)
+               test-create-diag
+.PHONY: test-create $(CREATE_TESTS) test-create-replay
 test-create: $(CREATE_TESTS)
 
 build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.o build/cons32-disk
@@ -82,7 +82,7 @@ build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.
 	build/cons32-disk $@.tmp write build/compat/lispcart /SYS/LIB/LISPCART
 	mv $@.tmp $@
 
-$(filter-out test-create-diag test-create-replay,$(CREATE_TESTS)): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+$(filter-out test-create-diag,$(CREATE_TESTS)): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
                                 build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
 

@@ -85,6 +85,9 @@ bool kit_record_full(KitCanvas *canvas);
 void kit_record_fill(KitCanvas *canvas, KitRect seen, uint8_t color);
 void kit_record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg);
 void kit_record_pixels(KitCanvas *canvas, KitRect seen, int32_t key);
+/* Forgets the list being recorded, so that the next command emits its clip and styles afresh: for a
+ * list that starts over, which its count alone may not show. */
+void kit_record_forget(void);
 
 /* Folder listing for the file dialog (folderlist.c). Paths are at most KIT_PATH_MAX bytes. */
 #define KIT_PATH_MAX 127

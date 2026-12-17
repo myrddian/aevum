@@ -70,6 +70,11 @@ static KitRect clip_of(const KitCanvas *canvas)
     return (KitRect){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
 }
 
+void kit_record_forget(void)
+{
+    rec.list = NULL;
+}
+
 bool kit_record_full(KitCanvas *canvas)
 {
     if (!canvas->overflow) {

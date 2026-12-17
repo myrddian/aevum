@@ -10,7 +10,8 @@
 // It must be no window, launch record or clipboard item. The client can still write it, so the GUI
 // copies the list into draw_words and reads only the copy. This is the software path: the list runs
 // into the GUI's copy of the window, and its bounds join the patch the next frame uploads. The
-// lists of a step that continues hold their bounds in draw_held until the last one.
+// lists of a step that continues hold their bounds in draw_held until the last one. A window's first
+// list that runs is logged as "GUI lists <slot>".
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
 
@@ -82,6 +83,7 @@ static I32 DrawRequest(class GuiState *g, KMessage *msg)
     class Pane *p;
     I32 slot;
     I32 result;
+    Bool bound;
 
     if (msg->size != sizeof(req)) {
         return KERR_INVALID;
@@ -95,8 +97,13 @@ static I32 DrawRequest(class GuiState *g, KMessage *msg)
     if (p->task != msg->sender || ClientPort(p->task) != p->events) {
         return KERR_INVALID;
     }
+    bound = p->draw_handle != 0;
     result = DrawCopy(g, p, &req.list);
-    return result != 0 ? result : DrawRun(p, &req);
+    result = result != 0 ? result : DrawRun(p, &req);
+    if (!bound && result == 0) {
+        "GUI lists %d\n", slot;
+    }
+    return result;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

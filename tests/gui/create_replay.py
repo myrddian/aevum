@@ -10,9 +10,11 @@ window (palette indices) must be equal at every checkpoint:
 - on create test c: hover, a tooltip, code clicks and the wheel, the tree, the map and tabs;
 - on a seeded 120-line project LONG, whose whole view takes more than one 16 KiB list: the wheel,
   keys, Page Down and the scroll bar, then a tooltip over the code view while it scrolls, Select All
-  and a resize between two wheel notches.
+  and a resize between two wheel notches, with scrolling keys sent alongside the resize.
 
-The four runs are independent machines and run side by side."""
+The four runs are independent machines and run side by side. The desktop logs a window's first list
+("GUI lists <slot>"), which the runs with lists must show and those in pixels must not, so the
+comparison is never between two runs in pixels."""
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -143,13 +145,18 @@ def review(d):
         d.act(*tap(DOWN_KEY), ticks=1)
     d.act(motion(*SPLIT), ticks=8)
     d.checkpoint("tooltip", parked=False)
+    # The view takes the wheel only under the pointer, which is on the toolbar: the notch does nothing
+    # there, and the Down keys at the view's foot scroll it under the tooltip.
     d.act(WHEEL_DOWN, WHEEL_DOWN & ~0x10000, *tap(DOWN_KEY), *tap(DOWN_KEY))
     d.checkpoint("tooltip-scroll", parked=False)
     d.act(key(CTRL), *tap(KEY_A), key(CTRL, False), ticks=2)
     d.checkpoint("select-all")
+    # A notch, the sizer's drag with Down keys in the same push as the motion that resizes, and
+    # another notch. Whether a key's scroll and the resize land in one step of CREATE's is up to the
+    # timing; the kit probe lists_resize checks that case directly.
     d.push(motion(X + 500, VIEW_Y + 100), WHEEL_DOWN, WHEEL_DOWN & ~0x10000, motion(*SIZER), 0x03010001)
     d.step(1)
-    d.act(motion(SIZER[0] - 200, 1))
+    d.act(motion(SIZER[0] - 200, 1), *tap(DOWN_KEY), *tap(DOWN_KEY))
     d.act(0x03000001)
     d.push(motion(X + 500, VIEW_Y + 100), WHEEL_DOWN, WHEEL_DOWN & ~0x10000)
     d.checkpoint("resize-wheel")
@@ -186,6 +193,8 @@ def run(tmp, replay, command):
         create.launch(d, command)
         park(d)
         replay(d)
+        lists = any(line.startswith("GUI lists ") for line in d.lines(1))
+        assert lists == ("-pixels" not in command), (command, d.lines(1)[-6:])
         return d.screens
 
 

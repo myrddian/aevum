@@ -116,6 +116,13 @@ void kit_window_draw_mode(KitWindow *kw, int32_t mode)
     }
 }
 
+void kit_window_drawer(KitWindow *kw, KitDrawer drawer)
+{
+    if (kw) {
+        kw->drawer = drawer;
+    }
+}
+
 /* One damaged rectangle: the face, then the root, the modal object and the overlay over it, clipped
  * to the rectangle. */
 static void draw_rect(KitWindow *kw, KitCanvas *canvas)
@@ -165,9 +172,10 @@ typedef struct {
 static bool send(Step *s, bool continues)
 {
     KitWindow *kw = s->kw;
-    int32_t status = gui_draw(&kw->gui, s->list.words, s->list.count, continues);
+    int32_t status = (kw->drawer ? kw->drawer : gui_draw)(&kw->gui, s->list.words, s->list.count, continues);
 
     s->list.count = 0;
+    kit_record_forget();
     if (status == KERR_INVALID && kw->mode == KIT_DRAW_UNKNOWN) {
         kw->mode = KIT_DRAW_PIXELS;
     } else if (status == 0) {
@@ -178,7 +186,8 @@ static bool send(Step *s, bool continues)
 }
 
 /* A rectangle that will not fit in an empty list, which is one row by now: drawn into the page and
- * recorded as its pixels. */
+ * recorded as its pixels. The PIXELS reads the page when the list runs, so an icon recorded later in
+ * the same list over that row, which prefills its bounds with the key, would leave key bytes in it. */
 static bool put_pixels(Step *s, KitRect d)
 {
     KitWindow *kw = s->kw;
@@ -233,6 +242,7 @@ static void paint_lists(KitWindow *kw, uint8_t *pixels)
     KitDamage todo = kw->damage;
     bool ok = true;
 
+    kit_record_forget();
     for (int32_t i = 0; i < kw->scrolls; i++) {
         copy_scroll(&s.list, kw->scroll[i]);
     }

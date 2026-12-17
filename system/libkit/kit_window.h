@@ -89,6 +89,10 @@
  * a seam for tests that need a resize to fail on demand, such as with KERR_BUSY. */
 typedef int32_t (*KitResizer)(GuiWindow *w, int32_t width, int32_t height);
 void kit_window_resizer(KitWindow *kw, KitResizer resizer);
+/* Sends the window's draw lists through drawer in place of gui_draw, which a null drawer restores: a
+ * seam for tests that need a list refused or failed on demand, or run where they can read it. */
+typedef int32_t (*KitDrawer)(GuiWindow *w, const uint32_t *words, int32_t count, bool continues);
+void kit_window_drawer(KitWindow *kw, KitDrawer drawer);
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
 void kit_window_root(KitWindow *kw, KitObject *root);
 int32_t kit_window_step(KitWindow *kw);

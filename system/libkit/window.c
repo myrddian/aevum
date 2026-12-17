@@ -192,7 +192,7 @@ static void theme_changed(KitWindow *kw, KitEvent *e)
         kw->theme = fresh;
     }
     deliver(kw, e);
-    kit_window_damage(kw, whole(kw));
+    kit_window_redraw(kw);
 }
 
 /* Handles one event word. A resize is only noted when later is set, for the caller to make once. An

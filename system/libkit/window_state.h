@@ -41,6 +41,7 @@ struct KitWindow {
     int32_t want_w;   /* a resize still to make, or 0 */
     int32_t want_h;
     KitResizer resizer; /* gui_resize unless a test put another */
+    KitDrawer drawer;   /* gui_draw unless a test put another */
     KitMenu *menu;      /* the menu tree last sent, or null */
     bool closing;       /* the root left a close request to the host */
 };

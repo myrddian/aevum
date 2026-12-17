@@ -310,6 +310,7 @@ int check_window(void)
     check_damage();
     check_scroll();
     check_record();
+    check_lists();
     Print("WINDOW DONE\n");
     return 0;
 }
