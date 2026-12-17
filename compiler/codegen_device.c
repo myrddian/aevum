@@ -40,9 +40,9 @@ static void access_reply(Gen *g, Op op)
 {
     int at = emit_op(g->im, op);
 
-    g->im->code[at].fixed = 1;
+    g->im->code[at].fixed = FIXED_REPLY;
     at = emit_imm(g->im, OP_RDCTX, 18); /* emit may move the code array: index after it */
-    g->im->code[at].fixed = 1;
+    g->im->code[at].fixed = FIXED_REPLY;
 }
 
 /* addr out saved_ie -> out saved_ie data kind -> saved_ie kind. */

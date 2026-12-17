@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One outstanding word. Each completed write advances the shared word index.
-module cons32_compact_seq (
+// One outstanding bus request. Progress counts committed words.
+module cons32_compact_seq #(parameter integer BURST_BITS=0) (
 	input logic clk, reset, advance, complete, bus_fault,
 	input logic reg_read, reg_write,
 	input logic [4:0] regno,
 	input logic [31:0] reg_data, data_in,
-	output wire event_irq,
+	output wire event_irq, burst,
 	output wire [1:0] command,
 	output wire [31:0] address,
 	output wire [31:0] write_data,
@@ -60,7 +60,10 @@ module cons32_compact_seq (
 	wire read_payload, write_payload, last_write;
 	wire [31:2] dma_base;
 	wire [18:0] dma_offset;
-	cons32_single_dma dma (.clk, .clear_progress, .dispatch, .step(accept && !bus_fault && dma_active),
+	wire dma_burst;
+	wire [31:0] burst_dst;
+	assign burst=dma_active && dma_burst;
+	cons32_single_dma #(.BURST_BITS(BURST_BITS)) dma (.burst(dma_burst),.burst_dst,.clk, .clear_progress, .dispatch, .step(accept && !bus_fault && dma_active),
 		.rdata(data_in), .desc_base, .descriptor, .base_word(dma_base), .offset(dma_offset),
 		.progress, .read_payload, .write_payload, .last_write);
 
@@ -69,7 +72,8 @@ module cons32_compact_seq (
 	wire [18:0] offset = dma_active ? dma_offset : {5'd0,pc,phase == OPERAND};
 	wire [31:0] indexed_address = {base_word + {11'd0,offset},2'b00};
 	assign address = move_write ? {4'hf,argument} : indexed_address;
-	assign write_data = held_word;
+	// On a paired read the unused write-data wires carry the destination.
+	assign write_data = burst ? burst_dst : held_word;
 
 	always_comb begin
 		case (regno)
@@ -105,8 +109,8 @@ module cons32_compact_seq (
 	// A MOVE supplies its payload directly. COPY supplies it on a completed source read.
 	always_ff @(posedge clk) begin
 		if (accept) begin
-			if (bus_fault) held_word <= address;
-			else if ((dma_active && read_payload) || (operand && opcode == OP_MOVE)) held_word <= data_in;
+			if (bus_fault) held_word <= burst ? data_in : address;
+			else if ((dma_active && read_payload && !burst) || (operand && opcode == OP_MOVE)) held_word <= data_in;
 			else if (phase == HEADER) begin
 				opcode <= data_in[31:28];
 				argument <= data_in[27:0];

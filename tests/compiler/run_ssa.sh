@@ -258,11 +258,11 @@ run_ssa_guard() {
                 sed -E '/^[[:space:]]+NOP$/d; s/\.(short|long) / /' > "$scratch/$fn-$mode"
         done
     done
-    # Both calls in transfer start with only their arguments live. Even an unguarded build
-    # must respect the allocation barrier. The final proof can omit both empty saves.
-    if grep -Fqx 'ssa: transfer refused context' "$scratch/guarded.report" &&
-        grep -Fqx 'ssa: transfer refused context' "$scratch/plain.report" &&
-        cmp -s "$scratch/transfer-guarded" "$scratch/transfer-normal" &&
+    # Transfer can now keep loop values in registers and save exactly its live set
+    # in FP slots at both calls. The guarded choice must match the SSA candidate.
+    if grep -q '^ssa: transfer lifted arena ' "$scratch/guarded.report" &&
+        grep -q '^ssa: transfer lifted arena ' "$scratch/plain.report" &&
+        ! cmp -s "$scratch/transfer-guarded" "$scratch/transfer-normal" &&
         cmp -s "$scratch/transfer-guarded" "$scratch/transfer-plain" &&
         [ "$(grep -c 'CALL slice$' "$scratch/transfer-guarded")" -eq 2 ] &&
         ! grep -Eq ' (SAVE|RESTORE)$' "$scratch/transfer-guarded" &&

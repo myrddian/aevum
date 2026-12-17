@@ -9,7 +9,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	input v2_review_pkg::ddram_rev_t ddram_rev,
 	output v2_review_pkg::scaler_fwd_t scaler_fwd,
 	input v2_review_pkg::scaler_rev_t scaler_rev,
-	input logic clk_mem, cold, warm, download, native_dl, rom_dl, wr,
+	input logic clk_mem, clk_pin, cold, warm, download, native_dl, rom_dl, wr,
 	output wire file_wait,
 	input logic [26:0] file_address,
 	input logic [15:0] file_data,
@@ -37,16 +37,23 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	wire [3:0] cpu_lanes;
 	wire [31:0] cpu_wdata;
 	wire cpu_snoop_ready;
+	wire cpu_probe,cpu_probe_clean,cpu_snoop_line,cpu_probe_dirty,cpu_dirty;
+	wire [3:0] cpu_probe_mask;
+	wire [127:0] cpu_probe_data;
+	wire [RAM_BITS-12:0] cpu_probe_tag;
 	wire cpu_run;
 	wire cpu_grant;
 	wire cpu_done;
 	wire [31:0] cpu_rdata;
+	wire [95:0] cpu_extra_rdata;
+	wire [3:0] cpu_line_mask;
 	wire cpu_fault;
 	wire [2:0] cpu_reason;
 	wire cpu_irq;
 	wire cpu_snoop_valid;
 	wire [31:0] cpu_snoop_addr;
-	wire mem_req;
+	wire mem_req, mem_burst;
+	wire [95:0] mem_extra_wdata, mem_extra_rdata;
 	wire mem_write;
 	wire [31:0] mem_addr;
 	wire [3:0] mem_lanes;
@@ -110,12 +117,18 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		else loader_reset<={loader_reset[0],1'b0};
 	logic parked, warm_pending, boot_error;
 	wire request_stop=warm || warm_pending || upload || programming || !loaded || !initialized || boot_error;
-	assign sup_quiesce=parked || request_stop;
-	wire guest_reset=cold || (sup_quiesced && request_stop);
+	// One registered admission decision for the CPU and the fabric.
+	// Finish the last accepted transaction before applying a guest reset.
+	assign sup_quiesce=parked;
+	wire boot_hold=parked;
+	logic reset_hold;
+	wire guest_reset=cold || reset_hold;
 	wire reset=guest_reset;
-	wire boot_hold=sup_quiesce;
 	logic allow_file;
-	always_ff @(posedge clk_c) allow_file<=!cold && sup_quiesced && initialized;
+	always_ff @(posedge clk_c) begin
+		reset_hold<=cold || (sup_quiesced && request_stop);
+		allow_file<=!cold && sup_quiesced && initialized && request_stop;
+	end
 	assign file_wait=(upload && !allow_file) || native_stall || rom_stall;
 	always_ff @(posedge clk_c) begin
 		if (cold) begin
@@ -151,38 +164,42 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	assign boot_req=rom_req || native_req;
 	assign boot_rom_upload=rom_req;
 
-	cons32_csc_cpu soc (.clk_c,.guest_reset,.boot_hold,.phase,
+	cons32_csc_cpu #(.RAM_BITS(RAM_BITS)) soc (.clk_c,.guest_reset,.boot_hold,.phase,
 		.control_we,.dispatch_we,.program_addr,.program_data,.program_accepted,
 		.cpu_cmd,
 		.cpu_addr,
 		.cpu_lanes,
 		.cpu_wdata,
+		.cpu_probe,.cpu_probe_clean,.cpu_snoop_line,.cpu_probe_mask,
+		.cpu_probe_data,.cpu_probe_tag,.cpu_probe_dirty,.cpu_dirty,
 		.cpu_snoop_ready,
 		.cpu_run,
 		.cpu_grant,
 		.cpu_done,
-		.cpu_rdata,
+		.cpu_rdata,.cpu_extra_rdata,.cpu_line_mask,
 		.cpu_fault,
 		.cpu_reason,
 		.cpu_irq,
 		.cpu_snoop_valid,
 		.cpu_snoop_addr);
-	cons32_csc #(.RAM_BITS(RAM_BITS),.ROM_BITS(ROM_BITS)) csc (.clk_c,.cold,.guest_reset,
+	cons32_csc #(.BURSTS(1),.RAM_BITS(RAM_BITS),.ROM_BITS(ROM_BITS)) csc (.clk_c,.cold,.guest_reset,
 		.cpu_cmd,
 		.cpu_addr,
 		.cpu_lanes,
 		.cpu_wdata,
+		.cpu_probe,.cpu_probe_clean,.cpu_snoop_line,.cpu_probe_mask,
+		.cpu_probe_data,.cpu_probe_tag,.cpu_probe_dirty,.cpu_dirty,
 		.cpu_snoop_ready,
 		.cpu_run,
 		.cpu_grant,
 		.cpu_done,
-		.cpu_rdata,
+		.cpu_rdata,.cpu_extra_rdata,.cpu_line_mask,
 		.cpu_fault,
 		.cpu_reason,
 		.cpu_irq,
 		.cpu_snoop_valid,
 		.cpu_snoop_addr,
-		.mem_req,
+		.mem_req,.mem_burst,.mem_extra_wdata,.mem_extra_rdata,
 		.mem_write,
 		.mem_addr,
 		.mem_lanes,
@@ -236,10 +253,10 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		else if (age!=2) age<=age+1'b1;
 	end
 	assign initialized=mem_initialized;
-	cons32_sdram #(.RAM_BITS(RAM_BITS),.SOUND_BITS(SOUND_BITS),.ROM_BITS(ROM_BITS),
-		.BUS_AGE(1),.CACHE(0),.REGISTERED_STORE(1),.PREFETCH_WORDS(4)) ram (
-		.clk_mem,.cpu_clk,.power_reset(cold),.cpu_reset(guest_reset && !boot_req),.host_hold(1'b0),
-		.rom_upload(mem_rom_upload),.external_age(1'b1),.age,.initialized(mem_initialized),
+	cons32_psx_port #(.RAM_BITS(RAM_BITS),.SOUND_BITS(SOUND_BITS),.ROM_BITS(ROM_BITS)) ram (
+		.clk_mem,.clk_pin,.cpu_clk,.power_reset(cold),.cpu_reset(guest_reset && !boot_req),
+		.burst(mem_burst),.extra_wdata(mem_extra_wdata),.extra_rdata(mem_extra_rdata),
+		.rom_upload(mem_rom_upload),.age,.initialized(mem_initialized),
 		.command(!mem_req ? 2'd0 : mem_write ? 2'd2 : 2'd1),.address(mem_addr),.wdata(mem_wdata),
 		.lanes(mem_lanes),.ready(mem_done),.error(mem_fault),.rdata(mem_rdata),
 		.aux_valid(pcm_valid),.aux_write(pcm_write),.aux_word(pcm_word),.aux_data(pcm_wdata),

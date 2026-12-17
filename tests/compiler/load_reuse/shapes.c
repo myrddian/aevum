@@ -13,8 +13,8 @@
 // loads: in_block 1 3
 // seq: in_block LOAD | DUP | PUT 2 | OVER | MUL
 // loads: across_branch 1 4
-// loads: once_past_branch 2 2
-// loads: lost_opening 3 3
+// loads: once_past_branch 1 2
+// loads: lost_opening 2 3
 // loads: across_store 2 2
 // loads: across_call 2 2
 // loads: through_pointer 2 2
@@ -71,7 +71,7 @@ int across_branch(int k)
     return 0;
 }
 
-/* One use past a branch saves less than holding g costs, so g is loaded again. */
+/* One use past a branch now saves enough to hold g. */
 int once_past_branch(int k)
 {
     if (g != k) {
@@ -80,8 +80,7 @@ int once_past_branch(int k)
     return 0;
 }
 
-/* Holding g from the first statement would stop the stack-locals pass opening a and b with their
- * own stores, which costs more than the one use saves. */
+/* Avoiding the load pays for opening a and b explicitly. */
 int lost_opening(void)
 {
     int a = g;

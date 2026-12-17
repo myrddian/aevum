@@ -43,7 +43,7 @@ module cons32_dual_cpu_port (
 	assign event_irq = |events;
 	genvar i;
 	generate for (i=0;i<2;i++) begin : lists
-		cons32_compact_seq sequencer (.clk,.reset,.advance,
+		cons32_compact_seq sequencer (.burst(),.clk,.reset,.advance,
 			.complete(list_owner && owner == i && ready),.bus_fault,.event_irq(events[i]),
 			.reg_read(access_ok && bank == i && cpu_command == 1),
 			.reg_write(access_ok && bank == i && cpu_command == 2),.regno,

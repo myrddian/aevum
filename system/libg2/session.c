@@ -178,6 +178,7 @@ static bool exports_found(void)
 {
     g2_state.graphics_epoch = (G2EpochFn)SymLookup("GraphicsEpoch");
     g2_state.graphics_owned = (G2OwnedFn)SymLookup("GraphicsOwned");
+    g2_state.sleep_edges = (G2SleepFn)SymLookup("SleepEdges");
     g2_state.graphics_wait = (G2WaitFn)SymLookup("GraphicsWait");
     g2_state.graphics_restores = (G2RestoresFn)SymLookup("GraphicsRestores");
     return g2_state.graphics_epoch != NULL && g2_state.graphics_owned != NULL &&

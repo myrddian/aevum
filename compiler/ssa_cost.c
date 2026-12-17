@@ -10,7 +10,7 @@
 
 /*
  * Clocks of the machine's instructions, for the SSA back end's cost model (docs/superpowers/specs/
- * 2026-11-30-compiler-ssa-design.md, step 4). Measured on the simulator, not assumed; each figure
+ * 2026-11-30-compiler-ssa-design.md, step 4). Except for the RAM penalty, each figure
  * says how, so a later ISA version can be measured again the same way.
  */
 
@@ -25,11 +25,10 @@
 const int ssa_cost_lit_long = 3;
 const int ssa_cost_lit_short = 1;
 
-/* A PICK, PUT or XCH within depth 62, an LDL and an STL (spec/isa/native-v6.md and the phase 1
- * codegen study; the plan's Global Constraints). A DROP is 1 clock. */
+/* A register access costs one. Frame traffic uses the same policy as indirect RAM. */
 static const int cost_pick = 1;
-static const int cost_ldl = 4;
-static const int cost_stl = 5;
+static const int cost_ldl = GUIDE_LOAD;
+static const int cost_stl = GUIDE_STORE;
 static const int cost_drop = 1;
 
 /* ENTER and LEAVE, which a function pays once a call when it keeps a frame: 13 and 9 clocks, the
@@ -129,16 +128,9 @@ SsaHome ssa_cost_spill_home(const SsaFunc *f, int value)
  * LDL per use and an STL where it is made. Holding is never refused for being cheap to remake:
  * the slot is what a held value costs, and step 3's measurement found that holding even cheap
  * hoisted values gains (docs/research/perf-log.md). What can outweigh the slot's saving is the
- * stack. A PICK or PUT n is near, 1 clock, for n up to STACK_LOCALS_NEAR (spec/isa/native-v6.md,
- * "Near and far"), so a value at a greater depth goes to the frame. Where the callers'
- * VALUE_SSA_ENTRY_DEPTH words and the function's own pass the 64-entry buffer, the one more word
- * this value holds is spilled and refilled: its share of guide_depth_charge (SPILL_CLOCKS), at the
- * weight of the block where the stack is deepest. And under each call the value is live across,
- * the callee's words may push it out of the buffer too: calls is that charge, from
- * ssa_alloc_call_charges. Against those the slot also saves the frame's fixed cost, ENTER and
- * LEAVE, while the function has no frame otherwise: fixed, from ssa_cost_frame_fixed. The frame
- * is the last resort, and an address is made again rather than framed (spill_home). A tie goes to
- * the frame, whose memory traffic the code states, rather than to the buffer's implicit spills. */
+ * stack. Reach and register count are hard limits on v7. Each call crossed
+ * by the value incurs an explicit save and restore. A slot may also avoid
+ * the fixed cost of a frame. Ties go to the frame. */
 SsaHome ssa_cost_choose(const SsaFunc *f, int value, int reach, int depth, int deep_block,
                         int32_t calls, int32_t fixed)
 {
@@ -146,7 +138,7 @@ SsaHome ssa_cost_choose(const SsaFunc *f, int value, int reach, int depth, int d
     const SsaOp *op = &f->ops[value];
     uint32_t made = op->block >= 0 ? ssa_block_weight(f, op->block) : 1;
     int32_t saving;
-    int32_t charge;
+    (void)deep_block;
 
     if (ssa_lower_is_constant(op)) {
         return SSA_HOME_REMAKE;
@@ -154,7 +146,7 @@ SsaHome ssa_cost_choose(const SsaFunc *f, int value, int reach, int depth, int d
     if (lv->uses[value] == 0 || lv->temp[value]) {
         return SSA_HOME_TEMP;
     }
-    if (reach > STACK_LOCALS_NEAR) {
+    if (reach > STACK_LOCALS_NEAR || depth >= VALUE_STACK_ENTRIES) {
         return spill_home(op);
     }
     if (op->code == OP_LIT) {
@@ -167,11 +159,7 @@ SsaHome ssa_cost_choose(const SsaFunc *f, int value, int reach, int depth, int d
                  (ssa_cost_lit_short + cost_drop);
         saving = saving > COST_CAP - fixed ? COST_CAP : saving + fixed;
     }
-    charge = guide_depth_charge(VALUE_SSA_ENTRY_DEPTH, depth, 1) -
-             guide_depth_charge(VALUE_SSA_ENTRY_DEPTH, depth, 0);
-    charge = times(charge, ssa_block_weight(f, deep_block));
-    charge = charge > COST_CAP - calls ? COST_CAP : charge + calls;
-    return charge >= saving ? spill_home(op) : SSA_HOME_SLOT;
+    return calls >= saving ? spill_home(op) : SSA_HOME_SLOT;
 }
 
 

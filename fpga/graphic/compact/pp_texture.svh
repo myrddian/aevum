@@ -19,7 +19,7 @@ always_ff @(posedge clk) begin
 	end
 end
 
-wire simple_texture = issue_fwd.op == 1 && !span && !extended_program && exports[end_pc] &&
+wire simple_texture = issue_fwd.op == 1 && !offer_span && !extended_program && exports[end_pc] &&
 	|(fetches & used) && !(|(used & (remaps | (fetches & ~(tex_ops & cached))))) &&
 	!(|(exports & before_end));
 // A PROG header starts a sequential load. Rebinding a used surface
@@ -38,10 +38,10 @@ always_ff @(posedge clk) begin
 		end else if (operation == 23 || operation == 26) has_export <= 1;
 	end
 end
-wire scheduled = issue_fwd.op == 1 && !span && (extended_program || |(used & remaps)) &&
+wire scheduled = issue_fwd.op == 1 && !offer_span && (extended_program || |(used & remaps)) &&
 	has_export && !general_only && !(|(tex_used & ~managed));
-wire textured = simple_texture || scheduled;
-wire texture_mode = state == TEXTURED || (state == FREE && issue_fwd.valid && textured);
+wire offer_tex = simple_texture || scheduled;
+wire texture_mode = state == TEXTURED || (state == FREE && packet.valid && textured);
 assign ordered = state == VECTOR || state == TEXTURED;
 `ifdef PP_EIGHT
 wire tex_limit = outstanding >= 8;

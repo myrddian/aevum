@@ -365,6 +365,7 @@ typedef enum SsaStep4 {
     SSA_STEP4_FAR,
     SSA_STEP4_CHECK,
     SSA_STEP4_NORMAL, /* the normal candidate won the cost comparison */
+    SSA_STEP4_BOUNDARY, /* requires the original v7 isolation or expression split */
     SSA_STEP4_COUNT
 } SsaStep4;
 
@@ -390,11 +391,11 @@ const char *ssa_refusal_name(SsaRefusal r);
 void ssa_report_function(SsaReport *r, const char *name, SsaRefusal why, const SsaFunc *f,
                          Buffer *out);
 /* Counts step 4's outcome for function NAME and, unless it was lowered, prints
- * "ssa: NAME step4 alloc|no-enter|leave|far|check" to out. */
+ * "ssa: NAME step4 alloc|no-enter|leave|far|check|normal|boundary" to out. */
 void ssa_report_step4(SsaReport *r, const char *name, SsaStep4 outcome, Buffer *out);
 /* "ssa: lifted N refused M (REASON K ...) folded F branches B removed R reused L forwarded S
  * hoisted H", with each reason that refused a function, then, when step 4 ran,
- * "ssa: step4 lowered N alloc N no-enter N leave N far N check N". */
+ * "ssa: step4 lowered N alloc N no-enter N leave N far N check N normal N boundary N". */
 void ssa_report_total(const SsaReport *r, Buffer *out);
 
 #endif

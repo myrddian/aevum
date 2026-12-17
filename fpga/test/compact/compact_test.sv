@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 `timescale 1ns/1fs
-module compact_test;
+module compact_test #(parameter integer RAM_BITS=24);
 	import v2_review_pkg::*;
 	bit gfx_clk;
 	initial begin
@@ -14,7 +14,18 @@ module compact_test;
 	scaler_fwd_t scaler_fwd;
 	scaler_rev_t scaler_rev;
 	bit clk_mem, cold = 1, warm, download, wr;
-	always #3.90625 clk_mem = !clk_mem;
+	bit clk_pin;
+	always @(clk_mem) clk_pin<=#1.302 clk_mem;
+	// Three memory clocks per CPU cycle, exactly, including fs rounding.
+	initial begin
+		#3.90625;
+
+		forever begin
+			clk_mem=1; #5.208333; clk_mem=0; #5.208334;
+			clk_mem=1; #5.208333; clk_mem=0; #5.208333;
+			clk_mem=1; #5.208334; clk_mem=0; #5.208333;
+		end
+	end
 	bit cpu_clk;
 	initial begin
 		#3.90625 cpu_clk = 1;
@@ -39,11 +50,11 @@ module compact_test;
 	wire [1:0] ba;
 	tri [15:0] dq;
 	reg [7:0] bytes [0:34823];
-	cons32_machine #(.RAM_BITS(24), .SOUND_BITS(18), .ROM_BITS(17)) machine (
+	cons32_machine #(.RAM_BITS(RAM_BITS), .SOUND_BITS(18), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
-	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(25)) chip0 (.*);
-	sdram_chip #(.HALF_RATE(1), .CHIP(1), .RAM_BITS(25)) chip1 (.*);
+	sdram_chip #(.PSX96(1), .CHIP(0), .RAM_BITS(RAM_BITS+1)) chip0 (.*);
+	sdram_chip #(.PSX96(1), .CHIP(1), .RAM_BITS(RAM_BITS+1)) chip1 (.*);
 
 	task automatic upload(input int length);
 		download = 1;
@@ -77,9 +88,48 @@ module compact_test;
 			left<=ddram_fwd.DDRAM_BURSTCNT;
 		end else if(left!=0) begin cursor<=cursor+1'b1; left<=left-1'b1; end
 	end
-`ifdef TEST_BANDS
+`ifdef TEST_COPY
+	`include "copy.svh"
+`elsif TEST_BANDS
 	`include "bands.svh"
 `else
 	`include "shell.svh"
+`endif
+`ifdef CONS32_SPLIT_NATIVE
+	// A retiring store and its victim use the same physical row even
+	// during a dirty replacement. A DMA probe owns the port exclusively.
+	`define LOCAL_CACHE machine.soc.cpu.datapath.local_data.cache
+	logic [6:0] sampled_row;
+	always @(negedge cpu_clk) sampled_row<=`LOCAL_CACHE.lookup_addr[10:4];
+	always @(posedge cpu_clk) if (!machine.reset) begin
+		if (`LOCAL_CACHE.fill || `LOCAL_CACHE.write_local) begin
+			assert(sampled_row==`LOCAL_CACHE.write_addr[10:4]);
+			assert(sampled_row==`LOCAL_CACHE.lookup_addr[10:4]);
+		end
+		if (`LOCAL_CACHE.clean || `LOCAL_CACHE.invalidate)
+			assert(sampled_row==`LOCAL_CACHE.lookup_addr[10:4]);
+	end
+	`undef LOCAL_CACHE
+`endif
+`ifdef TEST_PROTECTION
+	bit observed_user, observed_trap, observed_walk;
+	always @(posedge cpu_clk) if (!machine.reset) begin
+		if (machine.soc.cpu.user_mode) begin
+			observed_user<=1;
+			if (machine.soc.cpu.walk_done) observed_walk<=1;
+			if (machine.soc.cpu.leave) observed_trap<=1;
+			if (machine.cpu_cmd!=0) assert((machine.cpu_addr>>RAM_BITS)==0);
+			if (machine.soc.cpu.data_status>1 && machine.soc.cpu.data_access) begin
+				assert(!machine.soc.cpu.data_hit && !machine.soc.cpu.store_hit);
+				assert(!machine.soc.cpu.start_own && !machine.soc.cpu.retire);
+			end
+		end
+		if ($test$plusargs("disabled_entry")) begin
+			assert(!machine.soc.cpu.user_mode && !machine.soc.cpu.walk_request);
+		end else if (phase==3) assert(observed_user && observed_trap && observed_walk && !machine.soc.cpu.user_mode);
+	end
+`endif
+`ifdef CPU_PROFILE
+	`include "cpu_profile.svh"
 `endif
 endmodule

@@ -32,6 +32,8 @@ def stage(build):
             shutil.copyfile(fpga / group / ("cons32_" + name + ".sv"), target / ("cons32_" + name + ".sv"))
         for unit in (fpga / group / "compact").glob("*.sv"):
             shutil.copyfile(unit, target / unit.name)
+    for unit in (fpga / "processor/split").glob("*.sv"):
+        shutil.copyfile(unit, build / "core/processor" / unit.name)
     for unit in (fpga / "sound/synth").glob("*.sv*"):
         shutil.copyfile(unit, build / "core/sound" / unit.name)
     shutil.copytree(fpga / "graphic/compact", build / "gfx")

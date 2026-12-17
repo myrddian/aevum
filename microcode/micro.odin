@@ -148,6 +148,11 @@ indexed_context_valid :: proc(m: Micro, writes: bool) -> bool {
 	   (m.dest_kind == .M_SPACE && Dest_M(m.dest) == .RPUSH) {
 		return false
 	}
+	when #config(CONS32_MMU, false) {
+		if m.a == 24 || m.a == 25 || m.a == 29 || (!writes && 26 <= m.a && m.a <= 28) {
+			return true
+		}
+	}
 	if writes {
 		return (11 <= m.a && m.a <= 14) || m.a == 17
 	}

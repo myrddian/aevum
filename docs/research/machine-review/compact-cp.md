@@ -65,7 +65,7 @@ waits at POS for the PP to become free. One pair of masks therefore covers all o
 | --- | --- |
 | CONFIG | No outstanding GROUP or ROW. |
 | ROW | PP free and the active blitter destination does not overlap the row source. |
-| GROUP | Fewer than eight groups outstanding and no ROW. The blitter cannot write a PP input or read or write the selected output band. The PP read mask includes input, map, the selected band and, when required, VRAM. |
+| GROUP | Fewer than eight groups after any successful same-edge retirement and no ROW. The blitter cannot write a PP input or read or write the selected output band. The PP read mask includes input, map, the selected band and, when required, VRAM. |
 | BLIT | No other blit outstanding. Its source must avoid PP writes. Its destination must avoid PP reads and writes. |
 
 **Example — when can band B start?** The [band hazard fixture](../../../fpga/test/compact/band_hazard_test.sv)
@@ -99,6 +99,46 @@ A stalled word blocks both routes even if the other engine is ready.
 
 The PP returns READY, DONE, FAULT and 32 data bits. The adapter remembers
 `was_row` to route DONE. The blitter returns READY, DONE and FAULT independently.
+
+### Registered PP receive port
+
+The compact CP still drives 45 issue bits and receives 35 reply bits.
+At 64 MHz the PP owns a head register and one spare. Both store the issue
+word and eight private bits (span, DST, arithmetic, texture and folded PC).
+These bits are computed on entry from PP configuration and the offered word.
+Only the registered head can launch execution. READY is selected from
+registered port state by the operation. There is no combinational path from
+engine backpressure to the CP. Consumption can replace a head on the same
+rising edge. A full receiver advertises credit on the edge after a pop.
+
+GROUP and ROW transfer on VALID and READY. The scoreboard counts queued
+work from CP enqueue through DONE. At the limit, a successful registered
+DONE can release one credit on the same edge as a new group. A fault
+blocks replacement. The eight-group limit includes both receive slots. CONFIG has no DONE. The CP holds it
+until the PP has applied it and returned a registered acknowledgement.
+An empty, free receiver captures the held write once, applies it on the
+next eligible edge and acknowledges it in the following cycle. FENCE and
+END cannot pass the held word. Palette CONFIG and BLIT retain their own
+routes. A terminal fault discards queued younger words and blocks admission
+until synchronous reset. Reset drops both words and any acknowledgement.
+
+The internal receive port has 58 input bits (clock, reset, stop, config
+window, consume, issue[45], decode[8]) and 54 output bits (credit,
+head[45], decode[8]). No external PP width, board pin or bus operation changes.
+
+The [bus suite](../../../fpga/test/compact/bus.sh) checks both directions
+on flattened RTL and exercises [stalls and faults](../../../fpga/test/compact/pp_port_test.sv).
+The [post-fit isolation audit](../../../fpga/mister/report-isolation.tcl)
+also checks the CP and PP engine in both directions. On build 80, the
+forward path reached indexed_data and the return path ran from the PP
+front-end idle register to CP walker state.
+
+In the eight-group [stream test](../../../fpga/test/compact/band_output_test.sv),
+LDX and OUT draw 640 × 480 through the CP, PP, alternating bands and
+stalled DDR model. The receiver sustained one group per clock inside
+each of ten bands. The complete test including initialization took
+128,212 clocks versus 128,188 with build 80 RTL. This is a simulation
+result. Post-route margins still require a fit.
 
 ## Trace a 12-pixel draw
 

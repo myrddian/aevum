@@ -15,6 +15,33 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 
 ## Compact V2
 
+For the integrated [CPU MMU](../processor/split/mmu.md), pass
+`-CompactV2 -SplitNative` to [build.ps1](build.ps1). This enables the split
+execution unit, CPU caches and page walker together. The board defaults to
+16 MiB RAM, 32 MHz CPU and CSC, 96 MHz SDRAM and eight PP groups.
+Build the matching image with `make build/native-stack-v6-mmu.c32u`.
+Load it as Native.uco only on this CPU profile. The bitstream contains the
+hardware. The host supplies the trusted microcode separately. The existing
+kernel remains privileged until it sets up page tables and enters user mode.
+See [control and regression tests](../processor/split/mmu.md#verification).
+[Build 76b](compact-76b.md) exceeded LAB capacity before routing.
+[Build 77](compact-77.md) fits with RAM-based CPU caches. Timing and
+device isolation still fail. Keep this build off the board.
+[Build 78c](compact-78.md) removes the supervisor paths and passes hold
+timing. Setup and four isolation pairs still fail. Keep 78c off the board.
+[Build 79](compact-79.md) registers microcode memory responses and routes
+RET around the ALU. CPU and SDRAM setup checks and four isolation pairs
+still fail. Keep 79 off the board.
+[Build 80](compact-80.md) closes 32 MHz CPU and CSC timing and SDRAM
+setup. Three SDRAM holds, four graphics setup endpoints, two audio holds
+and four isolation pairs still fail. Keep 80 off the board.
+[Build 81](compact-81.md) registers the PP receive port. Both directions
+pass isolation and the 64 MHz domain meets timing. CPU setup, SDRAM hold
+and four other isolation pairs still fail. Keep 81 off the board.
+[Build 82](compact-82.md) closes CPU setup and SDRAM hold. The dispatch
+target RAM is isolated from bus and instruction-cache updates. Graphics
+MMIO setup and four isolation pairs still fail. Keep 82 off the board.
+
 [Build 71b](compact-71b.md) uses the [32 MHz CPU and CSC](../../docs/adr/0066-compact-csc.md),
 the [v7 register ABI](../../spec/abi/c-calling-v7.md) and a four-word SDRAM
 read-ahead buffer. Rebuild the disk, kernel and microcode together. The historical

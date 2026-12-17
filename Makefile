@@ -274,6 +274,12 @@ play-phase4: build/cons32-desktop build/display-demo.c32n
 NATIVE_MICROCODE_SOURCES = $(wildcard microcode/native/*.uasm)
 
 # The packed native image assembles from the shared sources in microcode/native.
+build/cons32-microasm-mmu: $(MICROCODE_SOURCES) $(wildcard toolchain/microassembler/*.odin) | build
+	$(ODIN) build toolchain/microassembler $(ODIN_FLAGS) $(ODIN_STYLE) -define:CONS32_MMU=true -vet -out:$@
+
+build/native-stack-v6-mmu.c32u: microcode/native/stack-v6-mmu.uasm $(NATIVE_MICROCODE_SOURCES) build/cons32-microasm-mmu
+	build/cons32-microasm-mmu $< > $@.tmp && mv $@.tmp $@
+
 build/native-stack-v6.c32u: microcode/native/stack-v6.uasm $(NATIVE_MICROCODE_SOURCES) build/cons32-microasm
 	build/cons32-microasm $< > $@.tmp && mv $@.tmp $@
 
@@ -404,12 +410,12 @@ SSA_TEST_SOURCES = tests/compiler/ssa/cfg_test.c tests/compiler/ssa/guides_test.
                    compiler/ssa_cfg_edit.c compiler/ssa_gvn.c compiler/ssa_gvn_table.c \
                    compiler/ssa_licm.c compiler/ssa_live.c compiler/ssa_cost.c \
                    compiler/ssa_alloc.c compiler/ssa_alloc_calls.c compiler/ssa_alloc_order.c compiler/ssa_interfere.c \
-                   compiler/ssa_lower.c compiler/ssa_emit.c compiler/ssa_edges.c compiler/ssa_open.c \
+                   compiler/ssa_lower.c compiler/ssa_emit.c compiler/ssa_emit_call.c compiler/ssa_edges.c compiler/ssa_open.c \
                    compiler/ssa_close.c compiler/ssa_sched.c \
                    compiler/ssa_shuffle.c tests/compiler/ssa/shuffle_test.c \
                    compiler/ssa_settle.c compiler/ssa_sink.c compiler/ssa_coalesce.c compiler/ssa_color.c \
                    compiler/stack_locals_choose.c \
-                   compiler/value_guides.c compiler/value_plan.c
+                   compiler/value_guides.c compiler/value_plan.c compiler/stack_locals_open.c
 
 build/compiler-ssa-test: $(SSA_TEST_SOURCES) $(COMPILER_HEADERS) | build
 	$(CC) $(CFLAGS) $(C99_FLAGS) -Icompiler $(SSA_TEST_SOURCES) -o $@
@@ -550,27 +556,18 @@ LD_HEADERS = $(wildcard tools/ld/*.h) compiler/buffer.h compiler/elf_file.h comp
 build/cons32-ld: $(LD_SOURCES) $(LD_HEADERS) compiler/sys_host.c | build
 	$(CC) $(CFLAGS) $(C99_FLAGS) -Icompiler $(LD_SOURCES) compiler/sys_host.c -o $@
 
-# The C library (spec/abi/elf-v1.md#the-c-library): each source compiled on its own, merged by ld
-# into one library object whose globals are the library's names.
+# Analyse each library as one program, then localize non-exports as before.
 LIBC_SOURCES = compiler/runtime/buddy.c compiler/runtime/buddy_blocks.c \
-               compiler/runtime/buddy_resize.c compiler/runtime/libc_start.c
-LIBC_OBJECTS = $(patsubst compiler/runtime/%.c,build/libc-objs/%.o,$(LIBC_SOURCES)) \
-               build/libc-objs/string.o build/libc-objs/memory.o
+               compiler/runtime/buddy_resize.c compiler/runtime/libc_start.c \
+               compiler/runtime/profile/string.c compiler/runtime/profile/memory.c
 LIBC_NAMES = memcpy memmove memset memcmp memchr strlen strcmp strncmp strchr strrchr strcpy strncpy strcat \
              malloc free realloc calloc abs exit abort __cc_libc_init
 
-build/libc-objs/%.o: compiler/runtime/%.c $(COMPILER_RUNTIME) kernel/include/kernel.h build/cons32cc
-	mkdir -p $(@D)
-	build/cons32cc -I kernel/include -o $@ $<
+build/libc-all.o: $(LIBC_SOURCES) $(COMPILER_RUNTIME) kernel/include/kernel.h build/cons32cc
+	build/cons32cc --compile-all -c -I kernel/include -o $@ $(LIBC_SOURCES)
 
-build/libc.o: $(LIBC_OBJECTS) build/cons32-ld
-	build/cons32-ld --library $(addprefix --export ,$(LIBC_NAMES)) -o $@ $(LIBC_OBJECTS)
-
-# Use the packed machine's block transfers for ordinary libc memory work.
-build/libc-objs/string.o build/libc-objs/memory.o: build/libc-objs/%.o: compiler/runtime/profile/%.c \
-                                                                  $(COMPILER_RUNTIME) build/cons32cc
-	mkdir -p $(@D)
-	build/cons32cc -o $@ $<
+build/libc.o: build/libc-all.o build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(LIBC_NAMES)) -o $@ $<
 
 bench-libc-profile: build/cons32cc build/cons32-monitor
 	sh tests/integration/libc-profile-timing.sh build/cons32cc build/cons32-monitor compiler/runtime
@@ -1178,7 +1175,6 @@ test-libgfx-video test-libgfx-video-v2: build/cons32-monitor build/cons32-deskto
 # The guest sound library uses the ordinary explicit library-object convention.
 LIBSND_SOURCES = $(wildcard system/libsnd/*.c)
 LIBSND_HEADERS = $(wildcard system/libsnd/*.h) kernel/seq_abi.h
-LIBSND_OBJECTS = $(patsubst system/libsnd/%.c,build/libsnd-objs/%.o,$(LIBSND_SOURCES))
 LIBSND_EXPORTS = snd_init snd_shutdown snd_set_master snd_set_filter \
                  snd_sample_begin snd_sample_write snd_sample_commit snd_sample_free snd_sample_upload \
                  snd_sample_play snd_sample_stop snd_sample_position snd_sample_rate_hz snd_sample_rate_note \
@@ -1193,12 +1189,11 @@ LIBSND_EXPORTS = snd_init snd_shutdown snd_set_master snd_set_filter \
                  snd_clip_arpeggio snd_clip_vibrato snd_clip_portamento snd_clip_pulse_sweep \
                  snd_clip_tremolo snd_clip_tone_noise
 
-build/libsnd-objs/%.o: system/libsnd/%.c $(LIBSND_HEADERS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/cons32cc
-	mkdir -p $(@D)
-	build/cons32cc -I kernel/include -o $@ $<
+build/libsnd-all.o: $(LIBSND_SOURCES) $(LIBSND_HEADERS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/cons32cc
+	build/cons32cc --compile-all -c -I kernel/include -o $@ $(LIBSND_SOURCES)
 
-build/libsnd.o: $(LIBSND_OBJECTS) build/cons32-ld
-	build/cons32-ld --library $(addprefix --export ,$(LIBSND_EXPORTS)) -o $@ $(LIBSND_OBJECTS)
+build/libsnd.o: build/libsnd-all.o build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(LIBSND_EXPORTS)) -o $@ $<
 
 # Isolated opt-in ordinary API playback trial. Its library ABI is the packaged one.
 LIBSND_TRIAL_DIR = build/libsnd-seq-bench

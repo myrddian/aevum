@@ -6,10 +6,12 @@ param(
     [string] $Quartus = "quartus_sh",
     [switch] $FastFit,
     [switch] $CompactV2,
+    [switch] $SplitNative,
     [ValidateSet(8,12)] [int] $PpGroups = 8,
     [switch] $ClockWait
 )
 $ErrorActionPreference = "Stop"
+if ($SplitNative -and !$CompactV2) {throw "SplitNative requires CompactV2"}
 if ($CompactV2 -and $ClockWait) {throw "Compact V2 has no clock wait instruction"}
 $revision = "d6324f239f43d3b357ddcd82326e10533e32af6e"
 $fpga = Split-Path -Parent $PSScriptRoot
@@ -50,6 +52,9 @@ if ($CompactV2) {
     # A synthesis comparison only. Both sizes expose the same guest contract.
     if ($PpGroups -eq 8) {
         $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "PP_EIGHT=1"'
+    }
+    if ($SplitNative) {
+        $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "CONS32_SPLIT_NATIVE=1"'
     }
     # Build 64c closes timing with the template seed, including the packed blitter.
     $seed = 'set_global_assignment -name SEED'

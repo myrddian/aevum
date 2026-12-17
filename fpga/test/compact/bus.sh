@@ -13,21 +13,40 @@ trap 'rm -rf -- "$work"' EXIT
 python3 -B "$root/fpga/mister/compact.py" "$work"
 cd "$work"
 mv gfx/v2_review_pkg.sv .
-verilator --xml-only --xml-output machine.xml --top-module cons32_machine -Wno-fatal -Wno-WIDTH \
-    -Icore/sound -Igfx v2_review_pkg.sv gfx/*.sv core/processor/*.sv core/io/*.sv core/sound/*.sv core/memory/*.sv \
-    core/mister/cons32_machine.sv core/mister/cons32_download.sv
+for bits in 24 25; do
+    verilator --xml-only -DCONS32_SPLIT_NATIVE --xml-output "machine$bits.xml" --top-module cons32_machine \
+        -GRAM_BITS="$bits" -Wno-fatal -Wno-WIDTH -Icore/sound -Igfx v2_review_pkg.sv gfx/*.sv core/processor/*.sv \
+        core/io/*.sv core/sound/*.sv core/memory/*.sv core/mister/cons32_machine.sv core/mister/cons32_download.sv
+    python3 -B "$tests/isolation.py" "machine$bits.xml" "$bits"
+done
 verilator --xml-only --xml-output sync.xml --top-module cons32_board_sync core/mister/cons32_board_sync.sv
-python3 -B "$tests/ports.py" machine.xml sync.xml >ports.md
-python3 -B "$tests/isolation.py" machine.xml
+python3 -B "$tests/ports.py" machine24.xml sync.xml machine25.xml >ports.md
 diff -u "$root/fpga/mister/compact-ports.md" ports.md
+verilator --binary --timing --assert --top-module psx_test -j 3 -Wno-WIDTH -Wno-TIMESCALEMOD \
+    -Werror-UNOPTFLAT --Mdir "$work/psx" core/memory/cons32_ram_bus.sv core/memory/cons32_psx*.sv \
+    "$tests/../sdram_chip.sv" "$tests/psx_test.sv"
+"$work/psx/Vpsx_test"
 verilator --binary --timing --assert --top-module prefetch_test -j 2 -Wno-WIDTH -Wno-TIMESCALEMOD \
     -Werror-UNOPTFLAT --Mdir "$work/prefetch" core/memory/cons32_ram_bus.sv core/memory/cons32_sdram.sv \
     "$tests/../sdram_chip.sv" "$tests/prefetch_test.sv"
 "$work/prefetch/Vprefetch_test"
-verilator --binary --timing --assert --top-module csc_test -j 2 -Wno-WIDTH \
-    --Mdir "$work/csc" core/processor/cons32_csc.sv core/processor/cons32_csc_decode.sv \
-    core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv "$tests/csc_test.sv"
-"$work/csc/Vcsc_test"
+for bits in 24 25; do
+    verilator --binary --timing --assert --top-module dcache_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
+        -GRAM_BITS="$bits" --Mdir "$work/dcache$bits" core/processor/cons32_cache_bank.sv \
+        core/processor/cons32_dcache.sv "$tests/dcache_test.sv"
+    "$work/dcache$bits/Vdcache_test"
+    for block in 0 1; do
+        path="$work/csc-$bits-$block"
+        verilator --binary --timing --assert --top-module csc_test -I"$tests" -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
+            -GBLOCK="$block" -GRAM_BITS="$bits" --Mdir "$path" core/processor/cons32_csc.sv \
+            core/processor/cons32_csc_decode.sv core/processor/cons32_cache_bank.sv core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv \
+            "$tests/csc_test.sv"
+        "$path/Vcsc_test"
+    done
+done
+verilator --binary --timing --assert --top-module icache_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
+    --Mdir "$work/icache" core/processor/cons32_icache.sv core/processor/cons32_cache_bank.sv "$tests/icache_test.sv"
+"$work/icache/Vicache_test"
 verilator --binary --timing --assert --top-module stream_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
     --Mdir "$work/stream" core/processor/*.sv "$tests/stream_test.sv"
 "$work/stream/Vstream_test"
@@ -51,6 +70,12 @@ verilator --binary --timing --assert --top-module pipeline_test -j 3 -Wno-fatal 
 verilator --binary --timing --assert --top-module input_cache_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/input_cache" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/input_cache_test.sv"
 "$work/input_cache/Vinput_cache_test"
+verilator --xml-only --flatten --xml-output pp.xml --top-module v2_review -DPP_EIGHT \
+    -Wno-fatal -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv
+python3 -B "$tests/screen.py" pp.xml --check-pp-port
+verilator --binary --timing --assert --top-module pp_port_test -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
+    --Mdir "$work/port" v2_review_pkg.sv gfx/pp_issue_port.sv "$tests/pp_port_test.sv"
+"$work/port/Vpp_port_test"
 verilator --binary --timing --assert --top-module pp_issue_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/pp_issue" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_issue_test.sv"
 "$work/pp_issue/Vpp_issue_test"
@@ -92,13 +117,14 @@ python3 -B "$tests/audio_program.py" --alias >alias.uasm
 "$images/cons32-microasm" alias.uasm >alias.uco
 python3 -B "$tests/audio_program.py" --hole >hole.uasm
 "$images/cons32-microasm" hole.uasm >hole.uco
-sed -i 's/localparam LAST_CLEAR = .*/localparam LAST_CLEAR = 1023;/' core/memory/cons32_sdram.sv
+sed -i 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' core/memory/cons32_psx_port.sv
 "$images/cons32-microasm" "$tests/single.uasm" >single.uco
 sed -i "s/vr_ddr_bridge u_ddr_bridge/vr_ddr_bridge #(.CLEAR_LAST(21'd31)) u_ddr_bridge/" gfx/v2_review.sv
-verilator --binary --timing --assert --top-module band_output_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+verilator --binary --timing --assert --top-module band_output_test -DPP_EIGHT -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/band" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/band_output_test.sv"
 "$work/band/Vband_output_test"
 "$work/band/Vband_output_test" +clear
+"$work/band/Vband_output_test" +stream
 verilator --binary --timing --assert --top-module pp_compute_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/compute" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pp_compute_test.sv"
 "$work/compute/Vpp_compute_test"

@@ -134,7 +134,7 @@ The inputs are program and library objects, which ld checks as `elflink` does: t
 
 ## The C library
 
-The C library is one library object, `build/libc.o` on the host and `/SYS/LIB/LIBC.O` on the system disk, with the same bytes, which ld links into each program ([ADR 0016](../../docs/adr/0016-memory-layout.md#amendment-the-c-library-is-linked-into-each-program-2026-11-27)). The build compiles `compiler/runtime/string.c`, `buddy.c`, `buddy_blocks.c`, `buddy_resize.c` and `libc_start.c` each on its own with `cons32cc -I kernel/include` and merges them in that order with `ld --library`, exporting the library's names, so every other symbol of it is local.
+The C library is one library object, `build/libc.o` on the host and `/SYS/LIB/LIBC.O` on the system disk, with the same bytes, which ld links into each program ([ADR 0016](../../docs/adr/0016-memory-layout.md#amendment-the-c-library-is-linked-into-each-program-2026-11-27)). The build compiles the allocator, startup and packed string and memory routines together with `cons32cc --compile-all -c -I kernel/include` so the register analysis sees calls between their source files. `ld --library` exports the same library names and makes all other definitions local.
 
 - **Its names.** The string functions `memcpy`, `memmove`, `memset`, `memcmp`, `memchr`, `strlen`, `strcmp`, `strncmp`, `strchr`, `strrchr`, `strcpy`, `strncpy` and `strcat`, every function that `string.h` declares, the heap's `malloc`, `free`, `realloc` and `calloc`, and `abs`, `exit`, `abort` and `__cc_libc_init`.
 - **Not in it.** The console functions, `Print`, `cons32_print`, `cons32_vprint`, `cons32_putc`, `cons32_puts` and `cons32_set_attr`, stay kernel exports, because the console and its lock belong to the kernel.

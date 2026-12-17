@@ -14,16 +14,19 @@ set missing 0
 array set worst {}
 set required {xsds_ck}
 set internal {}
+set phased 0
+set verified_edges 0
 if {[file exists gfx/v2_review.sv]} {
     # The pin checks end at the I/O registers. Also time both internal
     # routes between these registers and the rest of the controller.
     set internal {reset_address captured_data}
     set sdram_src(reset_address) [get_registers {emu|cold_pipe[2]}]
-    set sdram_dst(reset_address) [get_registers {*|machine|ram|SDRAM_A[*]}]
-    set sdram_src(captured_data) [get_registers {*|machine|ram|dq_in[*]}]
-    set sdram_dst(captured_data) [get_registers {*|machine|ram|low_half[*] *|machine|ram|reply[*]}]
+    set sdram_dst(reset_address) [get_registers {*|machine|ram|phy|SDRAM_A[*]}]
+    set sdram_src(captured_data) [get_registers {*|machine|ram|phy|dq_reg[*]}]
+    set sdram_dst(captured_data) [get_registers {*|machine|ram|phy|result[*]}]
     set guest {}
     foreach_in_collection clk [get_clocks {*|mem_pll|*|divclk}] {
+        if {[regexp {general\[4\]} [get_clock_info -name $clk]]} {set phased 1}
         if {abs([get_clock_info -period $clk] - 31.25) < 0.01} {
             lappend guest [get_clock_info -name $clk]
         }
@@ -75,6 +78,16 @@ foreach_in_collection op [get_available_operating_conditions] {
                 }
                 foreach_in_collection path $paths {
                     set slack [get_path_info -slack $path]
+                    # One BL2 beat per M cycle. Check both edges so an
+                    # accidental extra cycle cannot hide an input hold miss.
+                    if {$phased && $direction eq "read"} {
+                        set delta [expr {[get_path_info -latch_time $path] - [get_path_info -launch_time $path]}]
+                        set expected [expr {$check eq "setup" ? 14.323 : 3.906}]
+                        if {abs($delta - $expected) > 0.010} {
+                            post_message -type critical_warning "$corner $name $check edge $delta ns, expected $expected ns"
+                            incr missing
+                        } else {incr verified_edges}
+                    }
                     set group $direction
                     if {$direction eq "drive" && ![string match {SDRAM_DQ*} $name]} {set group command}
                     set key "$group/$check"
@@ -88,6 +101,10 @@ foreach_in_collection op [get_available_operating_conditions] {
     }
 }
 close $file
+if {$phased} {
+    post_message -type info "Verified $verified_edges SDRAM setup and hold edge relationships"
+    if {$verified_edges != 128} {error "expected 16 DQ pins x 2 checks x 4 corners"}
+}
 set failed 0
 foreach key [lsort [array names worst]] {
     set level info

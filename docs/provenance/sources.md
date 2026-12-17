@@ -41,6 +41,26 @@ The FPGA sound port consulted the [C64 SID and Minimig Paula revisions recorded 
 
 Before any source import, record its exact revision and file paths, identify the applicable terms and notices, and check any separately licensed or generated material. See the [project license](../../README.md#license) for the terms covering original CONS-32 material.
 
+## CPU cache reference
+
+The split CPU caches use the architecture of UltraEmbedded's
+[RISC-V top_cache_axi](https://github.com/ultraembedded/riscv/tree/master/top_cache_axi/src_v)
+as prior art. Source files carry the BSD three-clause notice of
+Ultra-Embedded.com. Reviewed Git blob IDs are listed below.
+
+| File | Blob |
+|---|---|
+| icache.v | 7ede95dd45cb832e4d6d372f5e27171b7182115f |
+| icache_tag_ram.v | 037a02081a6967307c85b2e71e7f1df4e12b7595 |
+| dcache_core.v | 8f66da905cbbb63a6c7a6767064868caec9a2101 |
+| dcache_core_tag_ram.v | ca2bbe6acbe919ab977ca1894224439d12f52167 |
+
+The [CONS-32 implementation](../../fpga/processor/split/cache-ram.md)
+uses original RTL. It follows parallel synchronous way lookups and
+RAM-resident validity and dirty metadata. Its physical probes, partial
+line fills, reset, replacement and bus protocol are specific to CONS-32.
+No external source files or generated IP were imported.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

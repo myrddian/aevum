@@ -1,0 +1,5 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+.include "stack-v6-body.uasm"
+.include "mmu-context.uasm"

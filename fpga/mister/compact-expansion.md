@@ -111,23 +111,26 @@ routing, timing and resource sharing.
 The [software migration plan](../../docs/research/compact-mmu-software.md) covers the two privilege levels, kernel entry, mapping, DMA ownership and release checks.
 
 The [kernel allocator](../../docs/adr/0016-memory-layout.md) already
-uses 4 KiB pages. The CPU issues 32-bit byte addresses. A practical
-first translation experiment keeps the existing low 16 MiB window and
-uses 4,096 entries of 16 bits each. Twelve physical page bits plus
-four flag bits fit in 8 M10Ks arranged as 4,096 by 2 per block.
-That covers one active mapping. A flat map of the entire 32-bit space
-at this granularity would need 1,048,576 entries, or 16 Mib even with
-16-bit entries. A full address-space design needs a sparse table in
-RAM and a small translation cache or equivalent.
+uses 4 KiB pages. The existing CPU address bus carries A[31:0].
+Use 4 GiB of virtual addresses per process. The 16 MiB limit applies to
+the current main RAM configuration. Store a sparse 1,024-entry directory
+and 1,024-entry leaves in protected RAM. Each populated leaf maps up to
+4 MiB. The 32-bit entries retain all 20 physical frame bits. See the
+[translation contract](../processor/split/protection.md) for the split CPU.
 
+- The [split CPU RAM experiment](../processor/split/integration.md#physical-ram-profiles)
+  covers 16 and 32 MiB physical memory. Changing the shipped profile still
+  requires a suitable SDRAM module, software validation and a board fit.
+  PCM expansion separately requires wider sample addresses and memory ports.
 - Put the registered translation step inside the CPU bus master before
   the [shared arbiter](../processor/compact/cons32_dual_cpu_port.sv).
   Preserve all 32 bits through full address decode and fault reporting.
   Reset to identity bypass. Keep the physical RAM cache after translation.
   Budget one lookup edge initially and measure its cost on instruction
-  fetch, stack spills, interrupt entry and ordinary loads.
-- Use the normal CPU control space for map operations. Do not translate
-  MMIO or ROM as low RAM. Device access still needs permission checks.
+  fetch, explicit stack operations, interrupt entry and ordinary loads.
+- Use the normal CPU control space for map operations. Keep physical
+  MMIO and ROM privileged. A user VA with the same number requires its
+  own RAM mapping.
   Distinguishing execute from read needs the fetch type inside the CPU.
   Preserve deferred errors on speculative fetch and the original virtual
   fault address. Drain older writes and flush stale instruction state
@@ -139,9 +142,8 @@ RAM and a small translation cache or equivalent.
   changes during stalls, canceled prefetch, reset, and fault restart.
 - Kernel privilege, protected map updates, task switches, shared memory,
   DMA authority and restart semantics are required for process isolation.
-  A guard on page zero alone is a smaller protection experiment. The
-  8 M10K number covers page data only. Control logic and a possible
-  translation cache still require a fit.
+  Fit the translation caches and control logic before budgeting on-chip
+  resources. No dense on-chip page map is assumed.
 
 ### 2. CPU fixed-point arithmetic
 

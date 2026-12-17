@@ -38,13 +38,20 @@ the parts covered by other windows.
 
 ## Identification and memory
 
-The [board PLL](../../docs/adr/0055-compact-board-clocks.md) supplies the CPU,
-graphics, video and memory clocks. The board uses a
-[64 MHz physical SDRAM interface](../../docs/adr/0052-sdram-capture.md)
-and a 128 MHz internal controller. Each aligned word uses
-[two explicit BL1 column commands](../../docs/adr/0057-sdram-columns.md),
-low half first. The second command requests auto-precharge. Both read
-samples must be present before a single reply can be returned.
+The [build 73 experiment](../../fpga/mister/compact-73.md) retains the 32 MHz CPU
+and CSC and 64 MHz graphics clocks. A related 96 MHz PLL output now drives
+the controller and PCM service. SDRAM samples commands on the inverted
+96 MHz clock. A line read uses four successive BL2 commands. A line write
+uses eight single column commands. Each word is low half first. The final
+command requests auto-precharge. This is a simulation candidate. The
+[earlier BL1 schedule](../../docs/adr/0057-sdram-columns.md) remains the
+reference for the 71b board design.
+
+The [build 74 simulation](../../fpga/mister/compact-74.md) pairs an aligned
+four-word RAM COPY read and write inside CSC. A completed line advances
+progress by four after the CPU snoop. STOP serializes behind an accepted
+line. Descriptor layout, direction, MMIO transfers and scalar edges retain
+the [existing bus contract](../../fpga/mister/csc-io.md).
 
 Machine reset comes from memory and loader startup, programming or a host
 reset. The host reset input is pulse-stretched in the board wrapper.
@@ -68,10 +75,14 @@ Refresh, PCM arbitration and a transfer already in progress can extend service.
 A successful store commits once. Later reads observe it in order.
 
 The CSC shares an 8 KiB write-through RAM cache across the CPU and both lists.
-The SDRAM controller can prefetch four adjacent words within a 2 KiB stripe.
-It discards the stream on a store to that stripe and never trains on ROM, MMIO
-or PCM. See [build 71b](../../fpga/mister/compact-71b.md) for measured timing.
-The 16 MHz reference emulator keeps its own bus timing.
+A RAM miss can fill four independently tagged words at once. The memory
+controller can fetch one additional 16-byte line inside a 2 KiB stripe.
+Writes invalidate a matching prediction. Each RAM COPY grant transfers
+one word or four aligned words. A grouped store accounts for four words
+of progress together after success. CPU instructions overlapping the
+destination line are invalidated before the sequencer proceeds. The port
+does not combine MMIO, boot writes or PCM into lines. The 16 MHz reference
+emulator keeps its own bus timing.
 
 The [compact board](../../docs/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
 The size register at `F005C368` reports one bank (32,768 bytes).

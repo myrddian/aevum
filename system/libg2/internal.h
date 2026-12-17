@@ -28,6 +28,7 @@
  * kernel without them: so a program built with the library still loads on an older kernel. */
 typedef uint32_t (*G2EpochFn)(void);
 typedef int32_t (*G2OwnedFn)(void);
+typedef int32_t (*G2SleepFn)(uint32_t edges);
 typedef uint32_t (*G2WaitFn)(uint32_t published);
 typedef int32_t (*G2RestoresFn)(int32_t on);
 /* A probe build's hook on each guarded span's test (system/libg2/probe/hook.c); NULL in LIBG2. */
@@ -59,6 +60,7 @@ typedef struct {
     G2EpochFn graphics_epoch;
     G2OwnedFn graphics_owned;
     G2WaitFn graphics_wait;
+    G2SleepFn sleep_edges; /* Optional timer alarm for the inline command processor. */
     G2RestoresFn graphics_restores;
     G2ProbeFn probe;
     G2ProbeWaitFn probe_wait;

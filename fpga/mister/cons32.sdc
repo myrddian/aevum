@@ -1,14 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later
 derive_pll_clocks
+set buffered [file exists gfx/v2_review.sv]
+set mem_period [expr {$buffered ? 10.416667 : 7.8125}]
 set pll_out {}
 foreach_in_collection clk [get_clocks {*|mem_pll|*|divclk}] {
-    if {abs([get_clock_info -period $clk] - 7.8125) < 0.01} {
+    if {abs([get_clock_info -period $clk] - $mem_period) < 0.01} {
+        # Only output 4 drives the forwarded clock in the compact PHY.
+        if {$buffered && ![regexp {general\[4\]} [get_clock_info -name $clk]]} {continue}
         set pll_out [get_clock_info -targets $clk]
     }
 }
-if {[get_collection_size $pll_out] != 1} {error "could not identify the fitted 128 MHz PLL output"}
-set buffered [file exists gfx/v2_review.sv]
+if {[get_collection_size $pll_out] != 1} {error "could not identify the fitted memory PLL output"}
 set core_clocks {*|mem_pll|*|divclk xsds_ck}
 if {!$buffered} {
     set guest_q [get_pins -compatibility_mode {*|ram|cpu_clk*|q}]
@@ -16,12 +19,8 @@ if {!$buffered} {
     lappend core_clocks cons32_cpu
 }
 if {$buffered} {
-    # Trace both the divider's clock-to-Q and its route to the external pin.
-    set pin_q [get_pins -compatibility_mode {*|ram|pin_clock*|q}]
-    if {[get_collection_size $pin_q] != 1} {error "missing unique SDRAM clock output register"}
-    create_generated_clock -name xsds_div -source $pll_out -divide_by 2 $pin_q
-    create_generated_clock -name xsds_ck -source $pin_q -divide_by 1 [get_ports SDRAM_CLK]
-    lappend core_clocks xsds_div
+    # ALTDDIO_OUT inverts the phase-shifted 96 MHz PLL output.
+    create_generated_clock -name xsds_ck -source $pll_out -edges {2 3 4} [get_ports SDRAM_CLK]
 } else {
     create_generated_clock -name xsds_ck -source $pll_out -divide_by 1 [get_ports SDRAM_CLK]
 }
@@ -57,45 +56,21 @@ if {$buffered} {
     # Bound delivery below one destination period and retain hold checks.
     set_max_delay 12.0 -from $host_reset -to $ddr_first
     set_max_delay 12.0 -from $led_src -to $led_first
-    # The CPU samples on phases 2 and 6. Only odd memory ticks can update these
-    # reply registers. TimeQuest rounds two 7.8125 ns ticks to 15.624 ns
-    # and places the falling CPU edge at 15.625 ns. Bound this transfer
-    # by one 128 MHz period, rounded down. Keep the default hold check.
-    set reply_src [get_registers {*|machine|ram|accepted *|machine|ram|accepted~* *|machine|ram|reply[*]*}]
-    set reply_dst [get_registers {*|machine|ram|ack *|machine|ram|ack~* *|machine|ram|response[*]*}]
-    if {[get_collection_size $reply_src] < 33 || [get_collection_size $reply_dst] < 33} {
-        error "missing compact RAM acknowledgement or response register"
-    }
-    set_max_delay 7.812 -from $reply_src -to $reply_dst
-    # CL2 tAC <= 6 ns plus round trip. The pin FF is enabled only on
-    # even ticks, capturing each beat one full SDRAM period after launch.
+    # READ data launched at pin tick n reaches the input FF at the
+    # second controller rise (+14.323 ns). The first rise (+3.906 ns)
+    # samples the PREVIOUS beat. Check its hold against this launch.
+    # No compensating hold exception: every successive beat is timed.
     set_input_delay -clock xsds_ck -max 7.50 $dq
     set_input_delay -clock xsds_ck -min 2.50 $dq
-    set_multicycle_path -setup -end 2 -from $dq
-    set_multicycle_path -hold -end 1 -from $dq
-    # Output FFs change only on the odd tick following the sampling edge.
-    # nCS is selected one full SDRAM cycle before the other outputs.
-    set_multicycle_path -hold -start 1 -to $outputs
-    set_multicycle_path -setup -start 3 -to [get_ports SDRAM_nCS]
-    set_multicycle_path -hold -start 3 -to [get_ports SDRAM_nCS]
+    set pads [get_registers {*|machine|ram|phy|dq_reg[*]}]
+    if {[get_collection_size $pads] != 16} {error "expected 16 SDRAM capture registers"}
+    set_multicycle_path -setup -end 2 -from $dq -to $pads
+    # Selection changes only on a NOP before ACT or REFRESH. The inverted
+    # chip-select branch may take an extra 5 ns. Keep ordinary hold timing.
+    set_multicycle_path -setup -start 2 -to [get_ports SDRAM_nCS]
+    set_multicycle_path -hold -start 1 -to [get_ports SDRAM_nCS]
 } else {
     set_input_delay -clock xsds_ck -max 6.90 $dq
     set_input_delay -clock xsds_ck -min 0.00 $dq
 }
 derive_clock_uncertainty
-
-if {$buffered} {
-    # Reserve 0.612 ns of the 7.812 ns memory tick for routing variation
-    # on the fabric side of the SDRAM I/O registers. Keep the existing
-    # pin timing, clock relationships and hold checks.
-    set cold_src [get_registers {emu|cold_pipe[2]}]
-    set addr_dst [get_registers {*|machine|ram|SDRAM_A[*]}]
-    set dq_src [get_registers {*|machine|ram|dq_in[*]}]
-    set data_dst [get_registers {*|machine|ram|low_half[*] *|machine|ram|reply[*]}]
-    if {[get_collection_size $cold_src] != 1 || [get_collection_size $addr_dst] < 13 ||
-        [get_collection_size $dq_src] != 16 || [get_collection_size $data_dst] < 48} {
-        error "Missing SDRAM margin targets"
-    }
-    set_max_delay 7.2 -from $cold_src -to $addr_dst
-    set_max_delay 7.2 -from $dq_src -to $data_dst
-}

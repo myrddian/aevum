@@ -90,12 +90,14 @@ def straight(names):
 def execution_ports(cpu):
     # Cross-check the actual nets as well as the module signature in compact-ports.md.
     allowed = {
-        "alu": dict(**straight("op l m"), position="pos", width_minus_one="width_m1",
+        "alu": dict(**straight("op l"), m="m direct_return", position="pos", width_minus_one="width_m1",
                     value="ordinary", flags="ordinary_flags"),
         "mult": dict(**straight("clk l m product"), clear="reset load_mir retire", start="mul_start",
                      valid="product_valid"),
-        "operands": dict(**straight("clk reset retire read_need indexed depth destination tos nos deep_value live"),
-                         operation="mir", value="writeback", fault="reg_fault")
+        "operands": dict(**straight("clk reset depth tos nos deep_value live"),
+                         retire="file_commit", read_need="file_need", indexed="file_indexed",
+                         destination="file_destination", operation="file_operation",
+                         value="file_value", fault="reg_fault")
     }
     for name, ports in allowed.items():
         instance, = (i for i in cpu.iter("instance") if i.get("name") == name)
@@ -107,6 +109,28 @@ def execution_ports(cpu):
     for pin in bus.findall("port"):
         if any(token in pin.get("name") for token in ("stack", "fill", "spill")):
             raise ValueError("private operand file must not have a bus master")
+
+
+def cache_response(cpu, datapath):
+    # The half-cycle RAM ports may feed victim writes and DMA, never execution.
+    for name in ("response_data", "response_valid"):
+        writers = [a.tag for a in datapath.iter() if a.tag in ("assign", "assigndly", "contassign")
+                   and name in refs(a[1])]
+        check(name + " register", set(writers), {"assigndly"})
+    gates = ElementTree.Element("module")
+    for item in cpu.findall("contassign"):
+        gates.append(item)
+    logic = Wiring(gates)
+    raw = {"data_hit", "store_hit", "cached_data", "bus_rdata"}
+    for signal in ("m", "writeback", "retire"):
+        sources = logic.sources([signal])
+        check(signal + " cache bypass", sources & raw, set())
+        required = "response_valid" if signal == "retire" else "response_data"
+        if required not in sources:
+            raise ValueError(f"{signal} lacks {required}")
+    fetch, = (i for i in cpu.iter("instance") if i.get("name") == "fetch_unit")
+    target, = (p for p in fetch.findall("port") if p.get("name") == "new_npc")
+    check("RET target", refs(target), {"direct_return", "read_data", "writeback", "fast_jz", "operand"})
 
 
 def csc_arbitration(csc):
@@ -121,14 +145,17 @@ def csc_arbitration(csc):
         registered.update(refs(assignment[1]))
     if "offer_next" not in registered:
         raise ValueError("CSC continuation credit must be registered")
+    if "boot_grant" not in registered:
+        raise ValueError("CSC supervisor ownership must be registered")
+    check("CSC parked acknowledgement", logic.sources(["sup_quiesced"]), {"sup_quiesce", "boot_grant"})
     check("CSC grant", logic.sources(["cpu_grant"]),
           {"state", "offer_next", "cold", "guest_reset", "sup_quiesce", "sweep"})
-    for name in ("mem_req", "mem_write", "mem_addr", "mem_lanes", "mem_wdata", "boot_done", "boot_fault"):
+    for name in ("mem_req", "mem_burst", "mem_extra_wdata", "mem_write", "mem_addr", "mem_lanes", "mem_wdata", "boot_done", "boot_fault"):
         sources = logic.sources([name])
-        check("CSC " + name + " list bypass", sources & {"list_cmd", "list_addr", "list_data"}, set())
+        check("CSC " + name + " list bypass", sources & {"list_cmd", "list_addr", "list_data", "list_burst"}, set())
 
 
-def machine(modules, types):
+def machine(modules, types, ram_bits):
     import csv
     from ports import width
 
@@ -145,6 +172,8 @@ def machine(modules, types):
     with contract.open() as f:
         for row in csv.DictReader(f):
             signal, bits = row["signal"], int(row["width"])
+            if signal == "cpu_probe_tag":
+                bits += ram_bits - 24  # CSV covers the default physical RAM size.
             for end, direction in (("source", "output"), ("sink", "input")):
                 for key in slots if row[end] == "ALL_SLOTS" else (row[end],):
                     if key.startswith("SEQ"):
@@ -175,18 +204,21 @@ def machine(modules, types):
         check(key, ports, expected[key] | set(extra[key].split()))
     stop = ("warm @warm_pending native_dl rom_dl download native_file.hold_cpu rom_file.hold_cpu "
             "loader.loaded ram.initialized @boot_error")
-    reset = "cold csc.sup_quiesced " + stop
+    reset = "cold @reset_hold"
+    board.register("reset_hold", "cold csc.sup_quiesced " + stop)
+    check("CPU park", board.sources(board.inputs["soc.boot_hold"][0]), {"@parked"})
+    check("CSC park", board.sources(board.inputs["csc.sup_quiesce"][0]), {"@parked"})
     for key, instance in names.items():
         check(instance + " reset", board.sources(board.inputs[instance + ".guest_reset"][0]), set(reset.split()))
-    board.port("ram", dict(cpu_clk="cpu_clk", clk_mem="clk_mem", power_reset="cold",
-               cpu_reset=reset + " native_file.request rom_file.request", host_hold="", rom_upload="csc.mem_rom_upload",
-               external_age="", age="@age", command="csc.mem_req csc.mem_write", address="csc.mem_addr",
+    board.port("ram", dict(cpu_clk="cpu_clk", clk_mem="clk_mem", clk_pin="clk_pin", power_reset="cold",
+               cpu_reset=reset + " native_file.request rom_file.request", rom_upload="csc.mem_rom_upload",
+               burst="csc.mem_burst", extra_wdata="csc.mem_extra_wdata", age="@age", command="csc.mem_req csc.mem_write", address="csc.mem_addr",
                wdata="csc.mem_wdata", lanes="csc.mem_lanes", aux_valid="sound.pcm_valid",
                aux_write="sound.pcm_write", aux_word="sound.pcm_word", aux_data="sound.pcm_wdata"))
     board.register("mode_sync", reset + " @mode_sync devices.text_selected")
     board.register("blank_sync", reset + " @blank_sync scaler_rev")
     board.register("text_active", reset + " @blank_sync @mode_sync")
-    board.register("allow_file", "cold csc.sup_quiesced ram.initialized")
+    board.register("allow_file", "cold csc.sup_quiesced " + stop)
     board.register("loader_reset", "cold @loader_reset")
     for reg in ("cpu_rdata", "cpu_fault", "cpu_reason", "mmio_addr", "mmio_write", "mmio_lanes", "mmio_wdata", "select"):
         writes = [n.tag for n in modules["cons32_csc"].iter() if n.tag in ("assign", "assigndly", "contassign") and reg in refs(n[1])]
@@ -210,13 +242,37 @@ def scratch_writes(module):
         check(pin + " PP payload bypass", logic.sources(wires) & {"local_fwd"}, set())
 
 
+def pp_bus(modules):
+    # Backpressure may update the next credit, never the current one.
+    port = Wiring(modules["pp_issue_port"])
+    check("PP credit", port.sources(["credit"]), {"issue", "reset", "stop", "@ack", "@halted", "@spare"})
+    # The live issue bus can drive only receive data and the entry decoder.
+    # Ignore clocked processes, which terminate the combinational search.
+    gates = ElementTree.Element("module")
+    for item in modules["vr_pp"]:
+        if item.tag in ("contassign", "instance"):
+            gates.append(item)
+    pp = Wiring(gates)
+    for name, connections in pp.inputs.items():
+        if name in ("rx.issue", "rx.decode"):
+            continue
+        for wires in connections:
+            check(name + " live issue bypass", pp.sources(wires) & {"issue_fwd"}, set())
+    for name in ("shade_fwd", "local_fwd", "demand_fwd"):
+        check(name + " live issue bypass", pp.sources([name]) & {"issue_fwd"}, set())
+    check("PP receive port", pp.outputs.get("packet"), "rx.head")
+    check("PP registered schedule", pp.outputs.get("schedule"), "rx.decoded")
+
+
 def graphics(modules):
+    pp_bus(modules)
     scratch_writes(modules["vr_scratch"])
     # Check the production registers, including vector fields lowered into
     # separate XML assignments. Port widths alone cannot detect a bypass.
     boundaries = {
         "vr_control": {"beat", "dispatch_fwd"},
         "vr_cp": {"issue_fwd"},
+        "pp_issue_port": {"head", "decoded", "spare", "spare_decode", "ack"},
         "vr_scratch": {"read_input", "read_map", "input_addresses", "map_addresses"},
     }
     for name, signals in boundaries.items():
@@ -244,9 +300,10 @@ if __name__ == "__main__":
     modules = {m.get("origName"): m for m in net.findall("module")}
     types = {i.get("id"): i for i in net.find("typetable")}
     types.update({i.get("name"): i for i in net.findall("module")})
-    machine(modules, types)
+    machine(modules, types, int(sys.argv[2]) if len(sys.argv) > 2 else 24)
     csc_arbitration(modules["cons32_csc"])
     print("PASS registered CSC priority and isolated memory service")
+    cache_response(modules["cons32_cpu"], modules["cons32_data_path"])
     execution_ports(modules["cons32_cpu"])
     print("PASS CPU ALU, MULT and register-file port wiring")
     graphics(modules)

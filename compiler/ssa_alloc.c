@@ -187,11 +187,11 @@ static void choose(SsaFunc *f, SsaAlloc *a, const SsaGraph *g)
 
     a->budget = ssa_alloc_budget(f, a, g);
     ssa_coalesce(f, g, &gr);
+    ssa_alloc_call_charges(f, g, charge);
     while (moved) {
         int32_t fixed = frame_fixed(f, a, g, demoted);
 
         moved = 0;
-        ssa_alloc_call_charges(f, a, g, nslots, charge);
         for (i = 0; i < g->n; i++) {
             int v = g->value[i];
 
@@ -200,7 +200,6 @@ static void choose(SsaFunc *f, SsaAlloc *a, const SsaGraph *g)
                                            : home_of(f, a, g, i, nslots, charge, fixed));
         }
         nslots = ssa_color_slots(f, a, g, &gr);
-        ssa_alloc_call_charges(f, a, g, nslots, charge);
         fixed = frame_fixed(f, a, g, NULL);
         for (i = 0; i < g->n; i++) {
             if (a->home[g->value[i]] == SSA_HOME_SLOT &&
@@ -239,7 +238,9 @@ int ssa_alloc(SsaFunc *f)
     choose(f, a, &g);
     ssa_alloc_order(f, a, &g);
     ssa_sched_resolve(f, a);
-    a->need = ssa_alloc_need(f, a, &g);
+    if (!ssa_plan_calls(f, a, &g)) {
+        return -1;
+    }
     f->alloc = a;
     return a->nslots;
 }

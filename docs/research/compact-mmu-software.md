@@ -10,31 +10,65 @@ space. No new opcode, page permission, system call number or file version is ass
 here. The first protected guest should print a line and exit while another process
 continues to run. It must fail to write the kernel, its neighbour or a device.
 
-## First hardware contract to model
+## Hardware status
 
-Use two privilege levels, kernel and user. Keep the [4 KiB allocator and 16 MiB
-layout](../adr/0016-memory-layout.md). Start with the [single active map
-proposal](../../fpga/mister/compact-expansion.md#1-mmu). This gives independent virtual
-addresses and permissions without requiring demand paging or a hardware page walker.
+The [split CPU MMU](../../fpga/processor/split/mmu.md) has RTL and a
+standalone and integrated simulation suite for both physical RAM sizes.
+It uses hardware refill and separate 16-entry instruction and data TLBs.
+The [privileged context controls](../../fpga/processor/split/mmu.md#cpu-control-abi)
+are implemented in the CPU and the opt-in stack-v6-mmu microcode.
+The kernel still boots in physical identity mode.
+The software migration below still requires a protected kernel ABI.
+
+## Hardware contract
+
+Use two privilege levels, kernel and user. Each process addresses **4 GiB**
+through the CPU's existing 32-bit byte addresses. Keep the [4 KiB allocator
+and 16 MiB physical RAM layout](../adr/0016-memory-layout.md). A virtual
+address spans 0x00000000 through 0xFFFFFFFF. Access still requires a valid
+mapping and permissions. The kernel boots in physical identity mode.
 
 | Concern | Proposed first implementation |
 |---|---|
 | Reset and kernel | Boot in physical, privileged mode. Keep the kernel, exception vector, map controls and entry stacks resident. |
-| User mapping | Check all 32 address bits before indexing. Map only the low 16 MiB. Reject high addresses, ROM and MMIO in user mode. Never truncate a high address to select a low page. |
-| Entry | One 16-bit entry per virtual page. Twelve frame bits and four flags for valid, user, writable and executable. A valid user page is readable. Reject writable executable mappings. Check the installed frame range. |
-| Storage | 4,096 entries occupy 8 KiB per saved map. The estimated eight M10Ks cover one active map only. Keep inactive maps in protected RAM. Measure switch cost before choosing a TLB, ASIDs or another map bank. |
+| User mapping | Use all 20 VPN bits. Keep virtual page zero invalid. High virtual addresses can map RAM. Unmapped pages fault, including addresses numerically equal to MMIO or ROM. |
+| Entry | A 32-bit leaf entry holds a 20-bit physical frame number in bits 31–12. Bits 3–0 are executable, writable, user and valid respectively. Bits 11–4 are reserved. Valid user pages are readable. Reject W+X. Only trusted software can assign frames. |
+| Storage | Use sparse two-level tables in protected RAM. Keep a root per process and cache translations inside the CPU. |
 | Bus | Translate inside the CPU before the [physical CSC request](../../fpga/mister/csc-io.md). Preserve the registered reply and 32-bit physical bus. The CSC cache and controller FIFO stay physical. DMA never consumes a user pointer. |
 | Trap | Capture virtual byte address, instruction PC, next PC, previous privilege, access type and failure reason. Distinguish missing page, permission, privileged operation and physical bus fault. |
 
-Compare an extra lookup clock with an overlapped lookup using the existing registered
-CPU issue stage. Keep the memory port independent of the permission lookup. A rejected
-request must produce no transaction, including no FIFO pop or partial write. Do not
-promise a zero-cost translation before timing and copy tests.
+### Sparse translation proposal
+
+| Address bits | Purpose | Cost |
+|---|---|---|
+| 31–22 | Select one of 1,024 directory entries. Each valid entry identifies a resident leaf frame. | One 4 KiB root of 32-bit entries |
+| 21–12 | Select one of 1,024 leaf entries covering a 4 MiB region. | One 4 KiB frame per populated region |
+| 11–0 | Preserve the byte offset within a 4 KiB page. | No translation |
+
+A flat table would consume 4 MiB per process. A sparse map with one
+populated region requires two physical frames including the root. Allocate
+another leaf only when a new region is used. Keep tables privileged,
+resident and outside user and DMA reach. Validate physical frames before
+installing entries. The CPU must also reject physical frames outside main
+RAM before accepting a hit or issuing an access. For contiguous RAM at
+zero the exclusive limit is 4,096 frames for 16 MiB or 8,192 for 32 MiB.
+Never truncate a physical frame to fit. Device-owned SDRAM partitions
+such as PCM storage are outside this count. Address space size does not
+guarantee backing storage.
+
+Test separate instruction and data translation lookaside buffers (TLBs)
+in parallel with local cache indexing. A hit still requires permissions
+and the correct physical tag. A TLB miss requires a refill, and a missing
+page is a separate fault. Measure refill, trap and switch costs before
+committing to hardware or software refill. A rejected access must have
+no target side effect, including a cache write or device FIFO pop.
+Validate the complete byte range for wraparound at the top of the address
+space before a multi-byte operation.
 
 ## Migration order
 
-1. **Freeze the privilege and restart ABI.** Write the ISA supplement and shared C
-   test vectors before RTL. Audit the [context handlers](../../microcode/native/context.uasm)
+1. **Freeze the privilege and restart ABI.** Use the CPU control ABI and extend
+   the RTL fault cases with shared C test vectors. Audit the [context handlers](../../microcode/native/context.uasm)
    and every privileged state change, including interrupt control, trap vectors,
    return from exception, map writes and pair arena configuration. Define a single
    controlled user entry and a privileged return. No instruction sequence or writable
@@ -86,12 +120,11 @@ promise a zero-cost translation before timing and copy tests.
 
 ## Switching and fault rules
 
-Drain committed traffic, discard pending speculative replies, flush queued instruction
-words and stop user issue before replacing a map. Clear entries absent from the new
-map. Change the active identity only after all writes are visible. Remain privileged
-on load failure. Avoid rewriting the map for a thread switch inside one process.
-Benchmark full replacement, then changed entries only. A 4,096-entry reload at one
-entry per 32 MHz clock already costs 128 microseconds before software or RAM traffic.
+Drain committed traffic, discard pending speculative replies, flush queued
+instructions and stop user issue before switching roots. Invalidate both TLBs
+on a root switch and invalidate affected translations on permission or map
+changes. Prevent old refills from reinstalling entries. Remain privileged
+on failure. Threads in one process may keep the same root and translations.
 
 Preserve the virtual address and access kind until a physical reply retires. A
 speculative execute fault becomes visible only if that instruction is consumed.
@@ -115,9 +148,11 @@ swap and copy-on-write can follow that work.
   frames. Switch repeatedly, redirect prefetched instructions and recycle pages
   while a DMA buffer remains pinned. Check both private and shared mappings.
 - Reject user access to the kernel, both other stacks, a non-executable heap,
-  write-protected text, page zero, page-table controls, high aliases and raw device
+  write-protected text, page zero, page-table controls, unmapped high aliases and raw device
   registers. Check that denied addresses never reach the CSC. Include the three
-  physical alias cases in the FPGA address check.
+  physical alias cases in the FPGA address check. Independently map the
+  virtual pages holding 0x0005A004, 0x0105A004 and 0xF005A004. Exercise
+  the last byte at 0xFFFFFFFF and reject spans wrapping to zero.
 - Compare emulator and RTL at trap entry, faulting PC, memory side effects and
   return. Repeat with refresh, DMA, pending interrupts and the maximum live register
   set. Run the isolation audit, all timing corners and the board pin checks.

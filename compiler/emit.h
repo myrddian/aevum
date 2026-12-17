@@ -38,12 +38,16 @@ typedef enum InsnAccess {
     ACCESS_DEVICE    /* __device: read at each use, never merged or reordered */
 } InsnAccess;
 
+/* A compiler-owned access/reply pair has known operand effects but must
+ * remain adjacent. All other fixed instructions remain opaque. */
+#define FIXED_REPLY 2
+
 typedef struct Insn {
     Op op;
     OperandKind kind;
     uint32_t imm;
     int ref;
-    int fixed; /* written in a HolyC32 asm block: no peephole rule may touch it */
+    int fixed; /* nonzero pins the instruction in place, including native assembly */
     uint8_t form; /* NativeForm requested by source */
     uint8_t size; /* encoded instruction length, assigned by image_layout */
     uint8_t effect; /* a CALL, CALLI or native op whose stack effect pop and push record */
@@ -64,8 +68,6 @@ typedef struct Symbol {
     int unknown_extent; /* undefined here, a layout name or an incomplete array: its size is not known */
     int is_local;      /* internal linkage or a compiler helper: STB_LOCAL in an object */
     int align;         /* a hot loop's head: image_layout starts it at a word address */
-    int stack_need;    /* a function step 4 lowered: the most data-stack words a call to it adds,
-                        * its arguments included; 0 when not known (ssa_alloc_calls.c) */
 } Symbol;
 
 typedef struct Image {

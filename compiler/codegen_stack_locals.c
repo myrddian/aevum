@@ -221,6 +221,82 @@ int gen_stack_locals(Gen *g, int enter, int marker)
     return chosen > 0;
 }
 
+/* Annotate only the private pricing copy. Charge both transfers at SAVE since
+ * the pair surrounds a single expression. A redundant pair has no runtime cost. */
+static void price_saves(StackFunction *f)
+{
+    int base = 0;
+    int level = 0;
+    int i;
+
+    for (i = f->begin + 1; i < f->end; i++) {
+        Insn *in = &f->image->code[i];
+        int depth = f->depth[i - f->begin];
+
+        if (in->op == OP_SAVE) {
+            in->imm = 0;
+            if (depth >= 0) {
+                in->imm = (uint32_t)(depth - base + 1);
+                f->loop[level++] = (uint32_t)base;
+                base = depth;
+            }
+        } else if (in->op == OP_RESTORE && depth >= 0) {
+            base = (int)f->loop[--level];
+        }
+    }
+}
+
+/* Prove the original boundaries before lifting and the emitted ones after
+ * allocation. On failure the caller retains the original frame code. */
+int gen_check_operands(Gen *g, int enter, int price)
+{
+    StackFunction f;
+    int ok;
+
+    memset(&f, 0, sizeof f);
+    f.image = g->im;
+    f.begin = g->im->code[enter].op == OP_ENTER ? enter : enter - 1;
+    f.end = g->im->count;
+    f.arg_words = gen_arg_words(g->fn);
+    f.result_words = g->fn->type->base->kind != TY_VOID;
+    mark_labels(g, &f, 1);
+    f.labels = g->stack_labels;
+    ok = stack_operand_flow(&f) == NULL && f.peak <= ABI_WORDS;
+    if (ok && price) {
+        price_saves(&f);
+    }
+    mark_labels(g, &f, 0);
+    free(f.depth);
+    free(f.loop);
+    return ok;
+}
+
+/* Try step 4 on the logical expression. Keep the original paired code for
+ * the alternative allocator, context operations and the naive lowering. */
+void gen_lift_operands(Gen *g, int enter)
+{
+    Image *im = g->im;
+    int i;
+    int out = enter;
+    int saves = 0;
+
+    for (i = enter; i < im->count; i++) {
+        if (im->code[i].fixed || ssa_is_context(im->code[i].op)) {
+            return;
+        }
+        saves += im->code[i].op == OP_SAVE;
+    }
+    if (!saves || !gen_check_operands(g, enter, 0)) {
+        return;
+    }
+    for (i = enter; i < im->count; i++) {
+        if (im->code[i].op != OP_SAVE && im->code[i].op != OP_RESTORE) {
+            im->code[out++] = im->code[i];
+        }
+    }
+    im->count = out;
+}
+
 /* Run once, after all decisions which may leave locals in registers. Unknown instructions,
  * context switches and handwritten assembly retain their original save boundaries. */
 void gen_finish_operands(Gen *g, int enter)
@@ -230,7 +306,7 @@ void gen_finish_operands(Gen *g, int enter)
     int out = enter;
     int saves = 0;
 
-    if (enter >= g->im->count || enter <= 0) {
+    if (enter >= g->im->count || (enter == 0 && g->im->code[enter].op != OP_ENTER)) {
         return;
     }
     for (i = enter; i < g->im->count; i++) {

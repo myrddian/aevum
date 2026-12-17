@@ -15,7 +15,7 @@ static const char *const refusal_names[SSA_REFUSE_COUNT] = {
 };
 
 static const char *const step4_names[SSA_STEP4_COUNT] = {
-    "lowered", "alloc", "no-enter", "leave", "far", "check", "normal"
+    "lowered", "alloc", "no-enter", "leave", "far", "check", "normal", "boundary"
 };
 
 int ssa_table_count(uint32_t rows, uint32_t columns, size_t element_bytes)

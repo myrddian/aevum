@@ -32,7 +32,9 @@ module cp_score (
 	`else
 	localparam int LIMIT = 12;
 	`endif
-	assign group_ok = groups != LIMIT && !fetching && !broken && (!storing ||
+	// A registered successful DONE frees its credit on this edge.
+	// The failure term in broken blocks a simultaneous fault and issue.
+	assign group_ok = (groups != LIMIT || group_done) && !fetching && !broken && (!storing ||
 		!(|(samples & live_dst) || |(output_space & (live_src | live_dst))));
 	assign row_ok = pp_free && !broken && (!storing || !(|(row_space & live_dst)));
 	assign blit_ok = !storing && !broken && (pp_free ||

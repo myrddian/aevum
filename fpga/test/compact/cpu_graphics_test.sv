@@ -18,7 +18,19 @@ module cpu_graphics_test;
 	scaler_fwd_t scaler_fwd;
 	scaler_rev_t scaler_rev;
 	bit clk_mem, cold = 1, warm, download, wr;
-	always #3.90625 clk_mem = !clk_mem;
+	bit clk_pin;
+	always @(clk_mem) clk_pin<=#1.302 clk_mem;
+	// Three memory clocks per CPU cycle, exactly, including fs rounding.
+	initial begin
+		#3.90625;
+
+		forever begin
+			clk_mem=1; #5.208333; clk_mem=0; #5.208334;
+			clk_mem=1; #5.208333; clk_mem=0; #5.208333;
+			clk_mem=1; #5.208334; clk_mem=0; #5.208333;
+		end
+	end
+
 	bit cpu_clk;
 	initial begin
 		#3.90625 cpu_clk = 1;
@@ -47,8 +59,8 @@ module cpu_graphics_test;
 	cons32_machine #(.RAM_BITS(24), .SOUND_BITS(18), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
-	sdram_chip #(.HALF_RATE(1), .CHIP(0), .RAM_BITS(25)) chip0 (.*);
-	sdram_chip #(.HALF_RATE(1), .CHIP(1), .RAM_BITS(25)) chip1 (.*);
+	sdram_chip #(.PSX96(1), .CHIP(0), .RAM_BITS(25)) chip0 (.*);
+	sdram_chip #(.PSX96(1), .CHIP(1), .RAM_BITS(25)) chip1 (.*);
 
 	task automatic upload(input int length);
 		download = 1;
@@ -94,15 +106,18 @@ module cpu_graphics_test;
 			assert(machine.slot0_status==1);
 		end
 	end
-	// Both PLL edges coincide at memory phase zero. Consume the guest
-	// request on the first graphics edge following the falling CPU edge.
-	always @(posedge cpu_clk) if (!cold) assert(machine.ram.phase[1:0] == 0);
-	always @(negedge cpu_clk) if (!cold) assert(machine.ram.phase[1:0] == 2);
+	// Exactly three memory periods per CPU edge. Graphics still runs at 2x CPU.
+	int memory_ticks, last_memory;
+	always @(negedge clk_mem) memory_ticks++;
+	always @(posedge cpu_clk) begin
+		if (!cold) assert(memory_ticks-last_memory==3);
+		last_memory<=memory_ticks;
+	end
 	always @(posedge gfx_clk) if (!cold && !machine.gfx.video.reset)
-		assert(machine.gfx.video.due == (machine.ram.phase[1:0] == 0));
+		assert(machine.gfx.video.due == cpu_clk);
 
 	bit saw_both, saw_pcm, saw_synth, saw_stall;
-	int moves, done0, done1, cpu_cycles, last_tick;
+	int moves, done0, done1, cpu_cycles, last_tick, line_reads, line_writes;
 	always @(posedge cpu_clk) if (machine.reset) begin
 		last_tick=0;
 	end else begin
@@ -112,8 +127,14 @@ module cpu_graphics_test;
 			last_tick=cpu_cycles;
 		end
 		if (machine.csc.lists[0].sequencer.busy && machine.csc.lists[1].sequencer.busy) saw_both=1;
+		if (machine.csc.copy_mem && machine.csc.mem_done) begin
+			assert(machine.csc.owner==1 && !machine.csc.mem_fault);
+			if (machine.csc.mem_write) line_writes++;
+			else line_reads++;
+		end
 		if (machine.csc.from_list && machine.csc.seq_done) begin
 			if ((machine.csc.owner==2)) done1++; else done0++;
+			assert(!machine.csc.copy_failed);
 			if (machine.csc.addr == 'hf005b11c && machine.csc.cmd == 2) moves++;
 		end
 		if ((machine.csc.from_list && machine.csc.drain) && machine.sound.request && !machine.cpu_done) saw_stall=1;
@@ -201,7 +222,10 @@ module cpu_graphics_test;
 		assert((machine.soc.cpu.a_regs[9]&'h120)=='h120 && machine.cpu_irq);
 		assert(machine.csc.lists[0].sequencer.events=='h10002);
 		assert(machine.csc.lists[1].sequencer.events=='h10008);
-		assert(done0==138 && done1==19 && moves==2 && saw_both && saw_stall);
+		// Three instruction pairs and four descriptor fetches, then 16 line pairs.
+		assert(line_reads==16 && line_writes==16);
+		assert(machine.csc.lists[0].sequencer.progress==64);
+		assert(done0==26 && done1==19 && moves==2 && saw_both && saw_stall);
 		assert(list_waited && video_writes==1 && machine.soc.cpu.a_regs[10]=='h12345678);
 		assert(saw_pcm && saw_synth && last_tick>0 && pcm_progress && sample_writes==4);
 		$display("PASS PCM read and four writes during an 800-clock graphics stall");

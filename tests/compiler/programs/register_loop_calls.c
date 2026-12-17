@@ -83,8 +83,9 @@ int main(void)
     unsigned dsp = __builtin_rdctx(0);
     unsigned value = fold(4);
 
-    /* The first call has no live caller operands. The last has only x, plus its count. */
-    if (value != 125 || before != dsp || after != dsp - 8 || __builtin_rdctx(0) != dsp) {
+    /* The expression backend saves x and a count on DSP. SSA uses a
+     * fixed caller frame slot instead. Neither may save the loop file. */
+    if (value != 125 || before != dsp || (after != dsp && after != dsp - 8) || __builtin_rdctx(0) != dsp) {
         return 3;
     }
     if (fold(0) != 1 || branches(0) != 0 || branches(7) != 13) {

@@ -87,6 +87,27 @@ def rank(edges, registers, match):
             yield depth, chain + (dest,)
 
 
+def check_issue_port(edges, registers):
+    # Check the flattened graphics top, so hidden paths through submodules
+    # also count. Never allow a missing launch or capture to pass silently.
+    origin = re.compile(r"^v2_review[.]issue_fwd$")
+    if not any(origin.search(name) for name in registers):
+        raise SystemExit("Missing CP issue register")
+    if "v2_review.u_pp.engine.indexed_data" not in registers:
+        raise SystemExit("Missing PP indexed output")
+    targets = {path[-1] for _, path in rank(edges, registers, origin) if path[-1].startswith("v2_review.u_pp.")}
+    allowed = {"v2_review.u_pp." + name for name in ("packet", "schedule", "rx.spare", "rx.spare_decode")}
+    if targets != allowed:
+        raise SystemExit(f"PP port failed, extra {len(targets - allowed)}, missing {sorted(allowed - targets)}")
+    engine = re.compile(r"^v2_review[.]u_pp[.]engine[.]")
+    if not any(name.startswith("v2_review.u_cp.") for name in registers):
+        raise SystemExit("Missing CP registers")
+    for _, path in rank(edges, registers, engine):
+        if origin.search(path[-1]) or path[-1].startswith("v2_review.u_cp."):
+            raise SystemExit("PP to CP bypass: " + " -> ".join(path))
+    print("PASS registered PP issue and return boundaries")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("xml")
@@ -95,6 +116,7 @@ def main():
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--graphics", action="store_true",
                         help="Check routes observed in builds 63 to 65")
+    parser.add_argument("--check-pp-port", action="store_true", help="Require the PP receive boundary")
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("--limit must be positive")
@@ -102,6 +124,8 @@ def main():
     if scope is None or len(scope.findall("varscope")) < 2:
         parser.error("expected flattened Verilator XML")
     edges, registers = graph(scope)
+    if args.check_pp_port:
+        return check_issue_port(edges, registers)
     queries = [(args.source, args.target)]
     if args.graphics:
         queries = [

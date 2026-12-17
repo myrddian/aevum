@@ -179,7 +179,7 @@ static void seventy(void)
     image_free(&im);
 }
 
-/* From n, with callee needing need words:
+/* From n, with no information about the callee:
  *   ENTER 16; STL -8; x = LIT g; LOAD; STL -4;
  *   head: LDL -8; JZ done; CALL callee; LDL -4; LIT h; STORE;
  *         y = LIT k; LOAD; STL -12; LDL -12; LDL -12; ADD; LIT m; STORE;
@@ -190,11 +190,11 @@ static void seventy(void)
  * too, but is made and read every iteration. ACROSS_FRAMED first reads the frame word -16
  * (LDL -16; LIT g; STORE), which keeps the frame whatever the homes; ACROSS_ADDRESS makes x the
  * address of that word (LEAL -16), which keeps the frame too; ACROSS_SELF makes the call one of
- * the function to itself, with no recorded need, and keeps the frame as ACROSS_FRAMED. Returns the homes of x and y in *x
+ * the function to itself and keeps the frame as ACROSS_FRAMED. Returns the homes of x and y in *x
  * and *y, and the lowered code's LDLs and STLs in *frame_ops. */
 enum { ACROSS_PLAIN, ACROSS_FRAMED, ACROSS_ADDRESS, ACROSS_SELF };
 
-static void across(int need, int how, char *x, char *y, int *frame_ops)
+static void across(int how, char *x, char *y, int *frame_ops)
 {
     Image im;
     SsaFunc f;
@@ -209,7 +209,6 @@ static void across(int need, int how, char *x, char *y, int *frame_ops)
     callee = image_new_id(&im);
     head = image_new_id(&im);
     done = image_new_id(&im);
-    im.syms[callee].stack_need = how == ACROSS_SELF ? 0 : need;
     lift_self = how == ACROSS_SELF ? callee : -1;
     emit_imm(&im, OP_ENTER, 16);
     emit_imm(&im, OP_STL, (uint32_t)-8);
@@ -260,30 +259,22 @@ static void across(int need, int how, char *x, char *y, int *frame_ops)
     image_free(&im);
 }
 
-/* Under a callee whose own words fill the buffer, every word the caller holds is spilled at each
- * call, at the loop's weight, which costs x more than its frame word in a function that has a
- * frame anyway; y, held only between calls, stays. So it is under a known callee whose words pass
- * the buffer above the callers' VALUE_SSA_ENTRY_DEPTH words, and under a call of the function to
- * itself, whose depth has no bound. Under a shallow callee x stays. An address that would go to
- * the frame is made again at each use instead, with no LDL or STL. */
+/* A live word costs one save and restore irrespective of callee depth.
+ * A value that dies before the call stays in a register. */
 static void calls(void)
 {
     char x;
     char y;
     int frame_ops;
 
-    across(VALUE_STACK_ENTRIES, ACROSS_FRAMED, &x, &y, &frame_ops);
-    CHECK(x == SSA_HOME_FRAME && y == SSA_HOME_SLOT && frame_ops == 3);
-    across(VALUE_STACK_ENTRIES - VALUE_SSA_ENTRY_DEPTH, ACROSS_FRAMED, &x, &y, &frame_ops);
-    CHECK(x == SSA_HOME_FRAME && y == SSA_HOME_SLOT && frame_ops == 3);
-    across(1, ACROSS_SELF, &x, &y, &frame_ops);
-    CHECK(x == SSA_HOME_FRAME && y == SSA_HOME_SLOT && frame_ops == 3);
-    across(1, ACROSS_FRAMED, &x, &y, &frame_ops);
-    CHECK(x == SSA_HOME_SLOT && y == SSA_HOME_SLOT && frame_ops == 1);
-    across(1, ACROSS_PLAIN, &x, &y, &frame_ops);
-    CHECK(x == SSA_HOME_SLOT && y == SSA_HOME_SLOT && frame_ops == 0);
-    across(VALUE_STACK_ENTRIES, ACROSS_ADDRESS, &x, &y, &frame_ops);
-    CHECK(x == SSA_HOME_REMAKE && y == SSA_HOME_SLOT && frame_ops == 0);
+    across(ACROSS_FRAMED, &x, &y, &frame_ops);
+    CHECK(x == SSA_HOME_FRAME && y == SSA_HOME_SLOT && frame_ops == 5);
+    across(ACROSS_SELF, &x, &y, &frame_ops);
+    CHECK(x == SSA_HOME_FRAME && y == SSA_HOME_SLOT && frame_ops == 5);
+    across(ACROSS_PLAIN, &x, &y, &frame_ops);
+    CHECK(x == SSA_HOME_FRAME && y == SSA_HOME_SLOT && frame_ops == 4);
+    across(ACROSS_ADDRESS, &x, &y, &frame_ops);
+    CHECK(x == SSA_HOME_REMAKE && y == SSA_HOME_SLOT && frame_ops == 2);
 }
 
 /* Simulate the parameter count without constructing the enormous edge-copy table. The

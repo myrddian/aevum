@@ -189,7 +189,9 @@ static void three_words(void)
         CHECK(call->nuses == 3 && ssa_sched_stacked(call) == 3 && ssa_sched_under(f.alloc, call) == 0);
     }
     CHECK(ssa_lower(&f, &im) >= 0);
-    CHECK(count_op(&im, OP_PUT) == 0 && count_op(&im, OP_SWAP) == 0);
+    /* Three arguments slide over the dead inputs entirely in registers. */
+    CHECK(count_op(&im, OP_PUT) == 3 && count_op(&im, OP_SWAP) == 0);
+    CHECK(count_op(&im, OP_STL) == 0 && count_op(&im, OP_SAVE) == 0);
     ssa_func_free(&f);
     image_free(&im);
 }

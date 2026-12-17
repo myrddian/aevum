@@ -19,11 +19,20 @@ G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_
 
 # The legacy list submitter and atlas uploader aren't called
 # by the immediate driver. Export controls visibility but retains entire objects.
-G2_DRIVER_OBJECTS = $(filter-out $(addprefix build/libg2-objs/,atlas_upload.o submit.o),$(LIBG2_OBJECTS))
-build/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_SHARED) build/cons32-ld make/graphics-core.mk
+G2_DRIVER_SOURCES = $(filter-out system/libg2/atlas_upload.c system/libg2/submit.c,$(LIBG2_SOURCES)) \
+                    system/libg2/flavour/release.c \
+                    $(patsubst build/libgfx-objs/%.o,system/libgfx/%.c,$(filter-out %/target.o,$(LIBG2_SHARED)))
+G2_DRIVER_HEADERS = $(wildcard system/libg2/*.h system/libgfx/*.h kernel/*.h kernel/include/*.h system/include/*.h)
+
+# Keep the two target policies separate while sharing the same analysed driver.
+build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_RUNTIME) build/cons32cc make/graphics-core.mk
+	$(LIBGFX_CC) --compile-all -c -o $@ $(G2_DRIVER_SOURCES)
+
+build/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/target.o build/cons32-ld make/graphics-core.mk
 	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
-build/compat/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPAT) build/cons32-ld make/graphics-core.mk
+build/compat/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/cons32-ld \
+                            make/graphics-core.mk
 	mkdir -p $(@D)
 	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
@@ -56,13 +65,14 @@ libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_fill core_glyph_move
                      gc_line gc_expand gc_override gc_retain gc_unretain gc_capture gc_uncapture \
                      gc_note_scene gc_begin_opaque gc_layer gc_sprites gc_on_close gc_pin_status
 
-build/managed/%.o: system/%.c $(MANAGED_HEADERS) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	mkdir -p $(@D)
-	$(LIBGFX_CC) -o $@ $<
-
 define managed_library
-build/$(1).o: $(patsubst system/%.c,build/managed/%.o,$(wildcard system/$(1)/*.c)) build/cons32-ld make/graphics-core.mk
-	build/cons32-ld --library $(addprefix --export ,$($(1)_exports)) -o $$@ $$(filter %.o,$$^)
+build/managed/$(1).o: $(sort $(wildcard system/$(1)/*.c)) $(MANAGED_HEADERS) $(wildcard kernel/include/*.h) \
+                      $(COMPILER_RUNTIME) build/cons32cc make/graphics-core.mk
+	mkdir -p $$(@D)
+	$(LIBGFX_CC) --compile-all -c -o $$@ $(sort $(wildcard system/$(1)/*.c))
+
+build/$(1).o: build/managed/$(1).o build/cons32-ld make/graphics-core.mk
+	build/cons32-ld --library $(addprefix --export ,$($(1)_exports)) -o $$@ $$<
 endef
 $(foreach lib,$(MANAGED_LIBS),$(eval $(call managed_library,$(lib))))
 

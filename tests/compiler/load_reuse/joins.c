@@ -14,7 +14,7 @@
 // loads: store_in_one_arm_before 1 3
 // loads: join_of_three 3 4
 // loads: loop_header_forgets 2 2
-// loads: early_return 2 2
+// loads: early_return 1 2
 
 int g;
 int h;
@@ -110,8 +110,7 @@ int loop_header_forgets(int n)
     return a;
 }
 
-/* An early return: the later reads run only when it is not taken, so they count half and do not
- * pay for holding g. */
+/* Even at half weight the saved RAM load pays for holding g. */
 int early_return(int k)
 {
     int a = g;

@@ -125,8 +125,7 @@ static void drop_marker(Gen *g, int enter, int marker)
 }
 
 /* Step 4: returns what it did (SsaStep4); every outcome but SSA_STEP4_LOWERED leaves f on the old
- * path. A lowered function's symbol records its stack need, for the call charges of the functions
- * after it (ssa_alloc_calls.c). */
+ * path. Each call must consume the entire active file. */
 static SsaStep4 lower(Gen *g, SsaFunc *f, int enter, int marker)
 {
     int lowered;
@@ -140,25 +139,12 @@ static SsaStep4 lower(Gen *g, SsaFunc *f, int enter, int marker)
     if (lowered < 0) {
         return (SsaStep4)-lowered;
     }
-    g->im->syms[gen_obj_ref(g, g->fn)].stack_need = f->alloc->need;
     drop_marker(g, enter, marker);
-    return SSA_STEP4_LOWERED;
-}
-
-/* The guard compares repeated frame traffic. Acyclic functions need no second emission
- * or private symbol table. Keep irreducible regions eligible for the post-lowering check. */
-static int guard_has_loop(const SsaFunc *f)
-{
-    int k;
-
-    for (k = 0; k < f->nrpo; k++) {
-        const SsaBlock *block = &f->blocks[f->rpo[k]];
-
-        if (block->loop_depth || block->irreducible) {
-            return 1;
-        }
+    /* The final code must also fit at an isolated entry. */
+    if (!gen_check_operands(g, enter, 0)) {
+        return SSA_STEP4_BOUNDARY;
     }
-    return 0;
+    return SSA_STEP4_LOWERED;
 }
 
 /* Step 4, or step 2's lowering with --ssa-naive or --no-stack-locals: returns 1 when f was lowered
@@ -175,7 +161,7 @@ static int lower_reported(Gen *g, SsaFunc *f, const char *name, int enter, int m
         return 0;
     }
     image_init(&normal);
-    if (!(g->ssa & CODEGEN_SSA_NO_GUARD) && guard_has_loop(f)) {
+    if (!(g->ssa & CODEGEN_SSA_NO_GUARD)) {
         gen_guard_normal(g, &normal, raw, count, marker);
     }
     outcome = lower(g, f, enter, marker);
@@ -211,6 +197,9 @@ static Insn *peephole_first(Gen *g, int enter, int *n)
         abort();
     }
     memcpy(kept, g->im->code + enter, sizeof *kept * (size_t)*n);
+    if (!(g->ssa & CODEGEN_SSA_NAIVE)) {
+        gen_lift_operands(g, enter);
+    }
     gen_peephole_function(g, enter, 1);
     return kept;
 }
@@ -275,6 +264,7 @@ int gen_ssa_function(Gen *g, int enter, int marker)
         gen_omit_leaf_frame(g, enter);
     }
     g->ssa_slots = 0;
+    gen_finish_operands(g, enter);
     return 1;
 }
 

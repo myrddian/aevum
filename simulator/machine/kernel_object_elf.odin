@@ -41,7 +41,7 @@ Section :: struct {
 read_sections :: proc(file: []byte) -> (sections: [SECTION_COUNT]Section, ok: bool) {
 	ident := [?]byte{0x7F, 'E', 'L', 'F', 1, 1, 1}
 	if len(file) < ELF_HEADER_BYTES || string(file[:7]) != string(ident[:]) || half(file, 16) != 1 ||
-	   half(file, 18) != 0xC032 || word(file, 20) != 1 || word(file, 36) != native.VERSION_V7 ||
+	   half(file, 18) != 0xC032 || word(file, 20) != 1 || word(file, 36) != 7 ||
 	   half(file, 46) != SECTION_BYTES ||
 	   half(file, 48) != SECTION_COUNT || half(file, 50) != SHSTRTAB {
 		return {}, false

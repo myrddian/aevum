@@ -34,12 +34,11 @@ always_ff @(posedge clk) begin
 	end
 end
 
-wire [3:0] end_pc = in[3:0];
 wire [15:0] before_end = used >> 1;
-wire arithmetic = issue_fwd.op == 1 && !span && !extended_program && exports[end_pc] &&
+wire offer_alu = issue_fwd.op == 1 && !offer_span && !extended_program && exports[end_pc] &&
 	!(|((fetches | remaps) & used)) && !(|(exports & before_end));
-wire [3:0] vector_pc = end_pc - {3'd0,forward_out[end_pc]};
-wire vector_mode = state == VECTOR || (state == FREE && issue_fwd.valid && arithmetic);
+wire [3:0] offer_pc = end_pc - {3'd0,forward_out[end_pc]};
+wire vector_mode = state == VECTOR || (state == FREE && packet.valid && arithmetic);
 
 // Queue band addresses in admission order. The two output registers
 // break the path from scratch ready to operand and issue control.
