@@ -29,6 +29,7 @@ static class MenuTree menu_scratch; // a request's copy, checked before it repla
 static class MenuTree menu_system;  // the system corner's, built as it opens
 static class MenuTree menu_built;   // the Desktop menu as the frames now are
 static U32 menu_serial;
+static I32 menu_frames = -1;        // the frame count menu_desktop was built for
 
 static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
 {
@@ -42,11 +43,18 @@ static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
 
 // Builds the Desktop menu for the frames there are, and replaces the shown one, with a new
 // generation, only when it differs, so that an open Desktop menu closes when a frame comes or goes.
+// MenuCheck calls this every frame. Frames are only ever added, never renamed or removed, so an
+// unchanged count means an unchanged menu: rebuilding it every frame cost enough to halve the
+// desktop's console refresh rate (docs/research/perf-log.md, "Desktop menu rebuild").
 static U0 MenuDesktopUpdate(class GuiState *g)
 {
     class MenuTree *t = &menu_built;
     U8 label[GUI_MENU_LABEL];
 
+    if (g->frame_count == menu_frames) {
+        return;
+    }
+    menu_frames = g->frame_count;
     t->count = 0;
     MenuRecord(t, 0, "&Desktop", 0);
     MenuRecord(t, 1, "New Shell", MENU_NEW_SHELL);
