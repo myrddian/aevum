@@ -19,8 +19,9 @@
  * Label, a StatusLine, a Tooltip, and a file dialog) is drawn twice on an in-memory canvas: once
  * into pixels, and once recorded into a list over a stale page, which dl_run then runs over a stale
  * target. The two images must be equal, under the whole canvas and under an odd clip that cuts
- * glyphs and icons. A list too small for the tree sets overflow, keeps what fitted well formed, and
- * records nothing more. */
+ * glyphs and icons, and for text in more (fg, bg) pairs than there are style slots. A list too small
+ * for the tree sets overflow, keeps what fitted well formed, and records nothing more, also from a
+ * second canvas on the same list. */
 
 #define W 400
 #define H 304
@@ -36,6 +37,7 @@ typedef struct {
     uint8_t *page;   /* the recording canvas's page */
     uint8_t *target; /* the list run over a stale target */
     uint32_t *words;
+    bool styles; /* draw many_styles in place of the tree */
 } Record;
 
 static struct KitTheme theme;
@@ -117,8 +119,24 @@ static KitObject *layout(void)
     return column;
 }
 
+/* Text in 20 (fg, bg) role pairs, cycled three times: more pairs than style slots, so slots are
+ * reassigned and evicted pairs come back. */
+static void many_styles(KitCanvas *c)
+{
+    for (int32_t i = 0; i < 60; i++) {
+        int32_t p = i % 20;
+        uint8_t fg = (uint8_t)(p % KIT_ROLES);
+        uint8_t bg = (uint8_t)(p < KIT_ROLES ? (p + 1) % KIT_ROLES : (p + 5) % KIT_ROLES);
+        kit_text(c, i % 8 * 48, 40 + i / 8 * 18, "Ab", fg, bg);
+    }
+}
+
 static void draw_all(Record *r, KitCanvas *c)
 {
+    if (r->styles) {
+        many_styles(c);
+        return;
+    }
     kit_draw(r->root, c);
     if (r->dialog) {
         kit_draw(r->dialog, c);
@@ -151,6 +169,15 @@ static bool same_under(Record *r, KitRect clip, int32_t capacity, bool *overflow
     return ran && memcmp(r->drawn, r->target, (size_t)W * H) == 0;
 }
 
+/* Every canvas call, each small enough to fit had the list not overflowed. */
+static void calls_after(KitCanvas *c)
+{
+    kit_fill(c, (KitRect){0, 0, 4, 4}, KIT_ROLE_INK);
+    kit_text(c, 0, 0, "x", KIT_ROLE_INK, KIT_ROLE_FACE);
+    kit_icon(c, 0, 0, KIT_ICON_NEW, false);
+    kit_canvas_pixels(c, (KitRect){0, 0, 4, 4}, false);
+}
+
 /* Overflow is set once a command does not fit, what fitted is a valid list, and a later call adds
  * nothing. */
 static bool split_rule(Record *r)
@@ -162,11 +189,11 @@ static bool split_rule(Record *r)
 
     draw_all(r, &c);
     int32_t count = list.count;
-    kit_fill(&c, (KitRect){0, 0, 4, 4}, KIT_ROLE_INK);
-    kit_text(&c, 0, 0, "x", KIT_ROLE_INK, KIT_ROLE_FACE);
-    kit_canvas_pixels(&c, (KitRect){0, 0, 4, 4}, false);
+    calls_after(&c);
+    KitCanvas second = {r->page, W, H, {0, 0, W, H}, &theme, 0, &list, false};
+    calls_after(&second);
     bool still = list.count == count;
-    return c.overflow && still && count > 0 && count <= SMALL_WORDS &&
+    return c.overflow && second.overflow && still && count > 0 && count <= SMALL_WORDS &&
            dl_run(&t, list.words, count, bounds) == 0;
 }
 
@@ -186,7 +213,7 @@ static void finish(Record *r, KitWindow *kw)
 void check_record(void)
 {
     Record r = {0, 0, 0, malloc((size_t)W * H), malloc((size_t)W * H), malloc((size_t)W * H),
-                malloc(LIST_WORDS * sizeof(uint32_t))};
+                malloc(LIST_WORDS * sizeof(uint32_t)), false};
     KitWindow *kw = kit_window_open("Kit record", W, H, 320, 200);
     bool overflow = true;
 
@@ -198,7 +225,10 @@ void check_record(void)
     bool whole = r.drawn && r.page && r.target && r.words && r.dialog;
     whole = whole && same_under(&r, (KitRect){0, 0, W, H}, LIST_WORDS, &overflow) && !overflow;
     bool odd = whole && same_under(&r, (KitRect){37, 5, 203, 241}, LIST_WORDS, &overflow) && !overflow;
-    report("record_identity", whole && odd, "a recorded list ran to other than the pixel image");
+    r.styles = true;
+    bool styled = odd && same_under(&r, (KitRect){0, 0, W, H}, LIST_WORDS, &overflow) && !overflow;
+    r.styles = false;
+    report("record_identity", styled, "a recorded list ran to other than the pixel image");
     report("record_split", whole && split_rule(&r), "a full list did not set overflow, or recorded after it");
     finish(&r, kw);
 }

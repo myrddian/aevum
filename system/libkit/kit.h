@@ -70,8 +70,13 @@ struct DlList;
  * record draw commands into it instead, and pixels is the page the list's PIXELS and KEYED read:
  * kit_fill, kit_bevel and kit_text only record, and kit_icon fills its part of the page with
  * KIT_CANVAS_KEY, draws its pixels there and records KEYED. Run over a target that held what pixels
- * would have held, the list draws what pixel mode would have. When a command does not fit, overflow
- * is set and nothing more is recorded while it stays set. */
+ * would have held, the list draws what pixel mode would have, with one exception: the page is read
+ * when the list runs, not when it is recorded, so where two PIXELS or KEYED regions overlap with
+ * nothing recorded between them to cover the overlap, the earlier one shows the later one's page,
+ * and pixel mode's image is not reproduced there. When a command does not fit, the list overflows:
+ * overflow is set on every canvas recording into it, and nothing more is recorded into it until it
+ * is reset (its count changed by its owner). LIBKIT follows one list at a time: recording into
+ * another list in between forgets that the first was full. */
 typedef struct {
     uint8_t *pixels;
     int32_t stride, height;

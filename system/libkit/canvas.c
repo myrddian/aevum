@@ -146,7 +146,7 @@ static KitRect icon_page(KitCanvas *canvas, int32_t x, int32_t y)
 /* A disabled icon keeps every second pixel, in the dark role. */
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled)
 {
-    if (!canvas->theme->icons || icon >= canvas->theme->icon_count || (canvas->list && canvas->overflow)) {
+    if (!canvas->theme->icons || icon >= canvas->theme->icon_count || (canvas->list && kit_record_full(canvas))) {
         return;
     }
     KitRect seen = canvas->list ? icon_page(canvas, x, y) : (KitRect){0, 0, 0, 0};

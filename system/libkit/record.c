@@ -11,10 +11,12 @@
 
 #include "../drawlist/drawlist.h"
 
-/* What the list being recorded holds: the last clip emitted and the (fg, bg) pair in each style slot.
- * It belongs to one list at a time. When the list is another, or its count is not what the last
- * command left, something else wrote or reset it, and nothing is assumed: the clip and the styles
- * are emitted afresh. */
+/* What the list being recorded holds: the last clip emitted, the (fg, bg) pair in each style slot, and
+ * whether a command has failed to fit. It belongs to the list, whichever canvas records into it, and
+ * to one list at a time. When the list is another, or its count is not what the last command left,
+ * something else wrote or reset it, and nothing is assumed: the clip and the styles are emitted
+ * afresh and the list has room again. So a list that overflowed stays full for every canvas until it
+ * is reset or another list is recorded. */
 #define TEXT_CHUNK 128
 
 static struct {
@@ -25,6 +27,7 @@ static struct {
     KitRect clip;
     uint32_t pair[DL_STYLES]; /* fg | bg << 8 | 1 << 16, or 0 for a slot not yet emitted */
     int32_t next;             /* the slot to reassign when all are in use */
+    bool overflow;
 } rec;
 
 static void sync(const DlList *list)
@@ -34,6 +37,8 @@ static void sync(const DlList *list)
     }
     rec.list = list;
     rec.words = list->words;
+    rec.mark = list->count;
+    rec.overflow = false;
     rec.clipped = false;
     for (int32_t i = 0; i < DL_STYLES; i++) {
         rec.pair[i] = 0;
@@ -41,10 +46,12 @@ static void sync(const DlList *list)
     rec.next = 0;
 }
 
-/* After a dl_ call: on failure the canvas overflows, and on success the list's new count is noted. */
+/* After a dl_ call: on failure the list and the canvas overflow, and on success the list's new count
+ * is noted. */
 static bool wrote(KitCanvas *canvas, bool ok)
 {
     if (!ok) {
+        rec.overflow = true;
         canvas->overflow = true;
         return false;
     }
@@ -63,13 +70,21 @@ static KitRect clip_of(const KitCanvas *canvas)
     return (KitRect){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
 }
 
-/* Readies the list for a command: false when the canvas has overflowed or does now. */
+bool kit_record_full(KitCanvas *canvas)
+{
+    if (!canvas->overflow) {
+        sync(canvas->list);
+        canvas->overflow = rec.overflow;
+    }
+    return canvas->overflow;
+}
+
+/* Readies the list for a command: false when the list has overflowed or does now. */
 static bool begin(KitCanvas *canvas)
 {
-    if (canvas->overflow) {
+    if (kit_record_full(canvas)) {
         return false;
     }
-    sync(canvas->list);
     KitRect c = clip_of(canvas);
     if (rec.clipped && c.x == rec.clip.x && c.y == rec.clip.y && c.w == rec.clip.w && c.h == rec.clip.h) {
         return true;

@@ -80,6 +80,8 @@ void kit_notify_as(KitObject *object, uint32_t what, int32_t command);
 /* Recording a canvas's calls into its list (record.c). seen is a non-empty part of the canvas inside
  * its clip; text is count glyphs from x. Each emits the canvas's clip first when it differs from the
  * last emitted to that list, and sets overflow, recording nothing, when a command does not fit. */
+/* True, and canvas->overflow set, once the canvas's list has overflowed, through any canvas. */
+bool kit_record_full(KitCanvas *canvas);
 void kit_record_fill(KitCanvas *canvas, KitRect seen, uint8_t color);
 void kit_record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg);
 void kit_record_pixels(KitCanvas *canvas, KitRect seen, int32_t key);
