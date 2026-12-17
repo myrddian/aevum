@@ -10,11 +10,13 @@ and Open Project make before they offer to discard the edits."""
 import base64
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 
 from lisp_demos import Machine
-from create_screen import BODY, CLOCK, CTRL, KEY_S, Desk, glyphs, key
+from create_screen import BODY, CLOCK, CTRL, ENTER, KEY_S, Desk, chars, glyphs, key, tap
 from create_code import cell, park, theme
+from create_views import type_path
 
 import create
 
@@ -68,6 +70,35 @@ def ctrl_focus(desk):
     desk.act(*letter("a"), ticks=2)
     park(desk)
     assert code_line(desk, 10).startswith(LINE[:15] + LETTERS + "a"), code_line(desk, 10)
+
+
+def status_left(desk, text):
+    x, y, w, h = BODY
+    return desk.find(text, x, y + h - 16, 64, 1)
+
+
+def refused(desk, message):
+    """The status line says message, no save prompt is up and the edits are still in the code."""
+    desk.step(4)
+    park(desk)
+    assert status_left(desk, message), message
+    assert not create.prompt_text(desk, BODY, "Discard"), "a save prompt offered to discard the edits"
+    assert "CREATE" in desk.tasks()
+    assert code_line(desk, 10).startswith(LINE[:15] + LETTERS), code_line(desk, 10)
+
+
+def project_checks(desk):
+    """New Project refuses a language it does not know and a name with a dot, and Open Project a
+    file in /WORK, before any save prompt: each says why and leaves the edits as they were."""
+    for text in ("foo cpp", "a.b"):
+        desk.menu(create.FILE, 1)
+        type_path(desk, text)
+        desk.act(*tap(ENTER), ticks=2)
+        refused(desk, "NOT A PROJECT NAME")
+    desk.menu(create.FILE, 2)
+    type_path(desk, "/PIXEL.SPR")
+    desk.act(*tap(ENTER), ticks=2)
+    refused(desk, "NOT A PROJECT FOLDER")
 
 
 def saved_source(desk):
@@ -126,12 +157,50 @@ def work_quit(desk):
     theme(desk, "FRIENDLY")
 
 
+def half_project(folder, disk):
+    """/WORK/HALF: a source that compiles and a WORLD.DAT too short to load."""
+    (folder / "HALF.C").write_text("int x;\n")
+    (folder / "HALF.DAT").write_bytes(b"WLD1")
+    subprocess.run(["build/cons32-disk", disk, "mkdir", "/WORK/HALF"], check=True)
+    for name, path in (("GAME.C", "HALF.C"), ("WORLD.DAT", "HALF.DAT")):
+        subprocess.run(["build/cons32-disk", disk, "put", folder / path, "/WORK/HALF/" + name], check=True)
+
+
+def neither_opens(desk):
+    """A New Project that passes the checks but cannot load, when the project it leaves cannot be
+    reopened either, ends CREATE with a message on the shell rather than silently."""
+    create.launch(desk, "create test")
+    version = desk.m.tool("fs.read", path="/WORK/TEST/GAME.C")["version"]
+    desk.m.tool("fs.write", path="/WORK/TEST/GAME.C", contentBase64=base64.b64encode(b"\x01\n").decode(),
+                ifVersion=version)
+    x, y = cell(10, 16)
+    desk.click(x + 2, y + 6, ticks=2)
+    desk.act(*letter("z"), ticks=2)
+    desk.menu(create.FILE, 1)
+    type_path(desk, "half")
+    desk.act(*tap(ENTER), ticks=2)
+    discard = prompt_button(desk, "Discard")
+    desk.click(discard[0] + 8, discard[1] + 8, ticks=2)
+    desk.wait(lambda: "CREATE" not in desk.tasks(), "CREATE to end")
+    assert "CREATE cannot open half, nor reopen test." in desk.lines(create.SHELL), desk.lines(create.SHELL)
+
+
+def no_empty_folder(desk):
+    """create with a language it does not know refuses before it makes the project's folder."""
+    desk.m.tool("console_send", id=create.SHELL, text="create empty cpp\n")
+    desk.wait(lambda: any(line.startswith("Cannot open project") for line in desk.lines(create.SHELL)),
+              "create to refuse cpp")
+    names = [entry["name"].upper() for entry in desk.m.tool("fs.list", path="/WORK")["entries"]]
+    assert "EMPTY" not in names, names
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         image = folder / "input.img"
         shutil.copyfile(create.IMAGE, image)
         create.fixtures(folder, image)
+        half_project(folder, image)
         with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-volatile") as m:
             desk = Desk(m)
             desk.step(8)
@@ -141,11 +210,17 @@ def main():
             print("PASS typing_rate")
             ctrl_focus(desk)
             print("PASS ctrl_focus")
+            project_checks(desk)
+            print("PASS project_checks")
             close_box(desk)
             print("PASS close_box")
             work_quit(desk)
             print("PASS work_quit")
-    print("CREATE input: typing rate, Ctrl and focus, the close box and Ctrl+Q under WORK passed")
+            neither_opens(desk)
+            print("PASS neither_opens")
+            no_empty_folder(desk)
+            print("PASS no_empty_folder")
+    print("CREATE input: typing rate, Ctrl and focus, project checks, the close box and Ctrl+Q under WORK passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

@@ -139,9 +139,18 @@ Quit CREATE, as it does in every theme.
 
 - **New Project** takes a name and optionally `c`, `hc` or `lisp`, as the
   `create` command does, and opens that project in a new window. An
-  existing name opens that project.
+  existing name opens that project. A name must be 1 to 24 letters,
+  digits, `-` and `_`.
 - **Open Project** opens a file dialog on `/WORK`. Choose the project's
-  folder, or any file in it.
+  folder, or any file in it. The folder must hold a source and
+  `WORLD.DAT`.
+- Both check the choice before they ask about pending edits: a name or
+  language that `create` would refuse, or a folder that is not a project,
+  leaves the studio and its edits as they were and says why in the status
+  line. If a project that passed the checks still cannot be loaded and the
+  one being left cannot be reopened either, CREATE ends with a message on
+  the console it was started from. `create` with an unknown language makes
+  no folder.
 - **Edit** commands act on the active document, the tab last chosen or
   the document last clicked in: Undo, Cut, Copy, Paste and Select All on
   the code, Undo on the map. Code has 12 undo steps, the map has 16. Cut

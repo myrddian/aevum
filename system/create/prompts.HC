@@ -111,8 +111,10 @@ U0 AskQuit(I32 then)
     }
 }
 
-// The text of a project name, and a language after a blank, as the command line takes them.
-static Bool Target(const U8 *text)
+// The text of a project name, and a language after a blank, as the command line takes them. It
+// must name a project that Project would open (ProjectCheck), with existing one that has a source,
+// so that a choice that cannot open is refused before the edits are offered for discarding.
+static Bool Target(const U8 *text, Bool existing)
 {
     const U8 *blank = strchr(text, ' ');
     I32 n = blank ? (I32)(blank - text) : (I32)strlen(text);
@@ -126,17 +128,25 @@ static Bool Target(const U8 *text)
     if (blank) {
         strcpy(next_mode, blank + 1);
     }
-    return true;
+    return ProjectCheck(next_name, next_mode[0] ? next_mode : NULL, existing);
+}
+
+static U0 Refuse(const U8 *why)
+{
+    notice = why;
+    StatusShow(notice);
 }
 
 static U0 OnProjectName(KitObject *dialog, U32 what, I32 command, U0 *owner)
 {
     KitValue v;
-    Bool named = what == KIT_ACTIVATED && !kit_get(name_field, KIT_PROP_TEXT, &v) && Target(v.text);
+    Bool named = what == KIT_ACTIVATED && !kit_get(name_field, KIT_PROP_TEXT, &v) && Target(v.text, false);
 
     PromptEnd();
     if (named) {
         AskQuit(PENDING_SWITCH);
+    } else if (what == KIT_ACTIVATED) {
+        Refuse("NOT A PROJECT NAME   USE NAME, THEN C, HC OR LISP");
     }
 }
 
@@ -179,7 +189,7 @@ static Bool FolderTarget(const U8 *path)
     }
     memcpy(folder, path + 6, n);
     folder[n] = 0;
-    return Target(folder);
+    return Target(folder, true);
 }
 
 static U0 OnProjectFolder(KitObject *dialog, U32 what, I32 command, U0 *owner)
@@ -191,8 +201,7 @@ static U0 OnProjectFolder(KitObject *dialog, U32 what, I32 command, U0 *owner)
     if (chosen) {
         AskQuit(PENDING_SWITCH);
     } else if (what == KIT_ACTIVATED) {
-        notice = "CHOOSE A PROJECT FOLDER IN /WORK";
-        StatusShow(notice);
+        Refuse("NOT A PROJECT FOLDER   CHOOSE ONE IN /WORK");
     }
 }
 

@@ -66,8 +66,9 @@ static Bool ProjectLoad(const U8 *project, const U8 *mode)
     return Project(*mode ? mode : NULL);
 }
 
-// Opens next_name, or reopens the project it leaves if that fails. Returns false when neither
-// opens.
+// Opens next_name, or reopens the project it leaves if that fails. When neither opens, which the
+// checks before the switch make rare (a damaged WORLD.DAT, say), it says so on the console CREATE
+// was started from and returns false.
 static Bool ProjectSwitch()
 {
     U8 previous[25];
@@ -82,6 +83,7 @@ static Bool ProjectSwitch()
     } else if (ProjectLoad(previous, "")) {
         notice = "CANNOT OPEN THAT PROJECT";
     } else {
+        Print("CREATE cannot open %s, nor reopen %s.\n", next_name, previous);
         return false;
     }
     return StudioOpen();
