@@ -1,0 +1,325 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+// Input for the global menu bar (route.HC asks first). A left press on a title opens
+// its menu and one on the open title closes it; a release over an enabled item chooses it, and a
+// press anywhere else closes the menu. Alt with a title's Alt letter opens that menu, and the GUI
+// takes that key's press and release and the letter's character; every other Alt combination goes
+// to the application. While a menu is open the GUI takes every key and character: Up and Down move,
+// Left and Right change menus, Enter chooses and Escape closes, and F9 to F12 close it first. The
+// modifier keys always pass. Choosing posts the command to the window only while the window and its
+// tree are the ones the menu opened with (Review Focus 2); the Desktop menu acts in the GUI.
+
+#define MENU_ALT_LEFT 226u
+#define MENU_ALT_RIGHT 230u
+#define MENU_CTRL_LEFT 224u
+#define MENU_GUI_RIGHT 231u
+#define MENU_A 4u
+#define MENU_Z 29u
+#define MENU_ENTER 40u
+#define MENU_ESCAPE 41u
+#define MENU_RIGHT 79u
+#define MENU_LEFT 80u
+#define MENU_DOWN 81u
+#define MENU_UP 82u
+#define MENU_F9 66u
+
+static U32 menu_alt;            // bit 0 the left Alt key is down, bit 1 the right
+static U32 menu_held[GUI_KEY_WORDS]; // keys whose press the menu took, so it takes their release
+static U32 menu_char;           // the character of a taken key still to take, or 0
+static Bool menu_release;       // the menu took a left press, so it takes the release
+static I32 bar_slot = -2;       // the window whose tree the bar shows, and its generation
+static U32 bar_gen;
+
+static Bool MenuBarOn(class GuiState *g)
+{
+    return ON_DESK(g) && Workstation(&g->theme) && inspected < 0 && held_window < 0;
+}
+
+// Once a frame: closes a menu whose window lost the focus, closed or sent a new tree, and redraws
+// the bar when the tree it shows changed.
+static U0 MenuCheck(class GuiState *g)
+{
+    I32 slot;
+    class MenuTree *t = MenuShown(g, &slot);
+
+    if (drop.open && (!MenuBarOn(g) || slot != drop.pane || t->gen != drop.gen ||
+                      (slot >= 0 && g->panes[slot].events != drop.events))) {
+        MenuDropClose(g);
+    }
+    if (Workstation(&g->theme) && (slot != bar_slot || t->gen != bar_gen)) {
+        bar_slot = slot;
+        bar_gen = t->gen;
+        g->dirty |= GUI_DIRTY_BAR;
+    }
+}
+
+static U0 MenuOpenTitle(class GuiState *g, I32 n)
+{
+    I32 slot;
+    I32 start;
+    I32 width;
+
+    if (MenuBarButton(g, MenuShown(g, &slot), n, &start, &width)) {
+        MenuDropOpen(g, n, start);
+    }
+}
+
+static U0 MenuArrange(class GuiState *g)
+{
+    for (I32 z = 0; z < stack_size; z++) {
+        I32 slot = stack_order[z];
+        class Pane *p = &g->panes[slot];
+        if (!p->hidden && !p->zoomed) {
+            I32 x = DeskClamp(112 + 32 * z, 0, GUI_WIDTH - p->w);
+            I32 y = DeskClamp(32 + 32 * z, GUI_CELL_H, DESK_BOTTOM - p->h);
+            DeskMove(p, slot, x, y, p->w, p->h);
+        }
+    }
+}
+
+// Chooses item i of the open menu, which closes it.
+static U0 MenuChoose(class GuiState *g, I32 i)
+{
+    I32 command = MenuDropItem(i)->command;
+    I32 pane = drop.pane;
+    class Pane *p = pane >= 0 ? &g->panes[pane] : NULL;
+    Bool current = p && p->used && p->events == drop.events && menu_trees[pane].events == drop.events &&
+                   menu_trees[pane].gen == drop.gen;
+
+    MenuDropClose(g);
+    if (current) {
+        PostInput(p, GUI_EVENT_MENU | (command & 0xFFFFFF));
+    } else if (pane < 0 && command == MENU_NEW_SHELL) {
+        CommandSplit(g, "");
+    } else if (pane < 0 && command == MENU_ARRANGE) {
+        MenuArrange(g);
+    } else if (pane < 0 && command == MENU_SHOW_MAIN) {
+        FrameSwitch(g, "MAIN");
+    }
+}
+
+// The next choosable item after the highlighted one in direction step, round the menu.
+static U0 MenuStep(I32 step)
+{
+    I32 i = drop.item;
+
+    for (I32 n = 0; n < drop.count; n++) {
+        i = i < 0 && step < 0 ? drop.count - 1 : (i + step + drop.count) % drop.count;
+        if (MenuDropLive(i)) {
+            drop.item = i;
+            drop.paint = true;
+            return;
+        }
+    }
+}
+
+static U0 MenuHold(U32 key, Bool on)
+{
+    U32 bit = 1u << (key & 31);
+    U32 *word = &menu_held[(key >> 5) & (GUI_KEY_WORDS - 1)];
+
+    *word = on ? *word | bit : *word & ~bit;
+}
+
+static Bool MenuHeld(U32 key)
+{
+    return (menu_held[(key >> 5) & (GUI_KEY_WORDS - 1)] >> (key & 31)) & 1;
+}
+
+// A key pressed while a menu is open.
+static U0 MenuNavigate(class GuiState *g, U32 key)
+{
+    I32 slot;
+    I32 start;
+    I32 width;
+    I32 titles = 0;
+
+    while (MenuBarButton(g, MenuShown(g, &slot), titles, &start, &width)) {
+        titles++;
+    }
+    if (key == MENU_DOWN || key == MENU_UP) {
+        MenuStep(key == MENU_DOWN ? 1 : -1);
+    } else if ((key == MENU_LEFT || key == MENU_RIGHT) && titles > 1) {
+        MenuOpenTitle(g, (drop.title + (key == MENU_RIGHT ? 1 : titles - 1)) % titles);
+    } else if (key == MENU_ENTER && drop.item >= 0 && MenuDropLive(drop.item)) {
+        menu_char = '\r';
+        MenuChoose(g, drop.item);
+    } else if (key == MENU_ENTER || key == MENU_ESCAPE) {
+        menu_char = key == MENU_ENTER ? '\r' : 27;
+        MenuDropClose(g);
+    }
+}
+
+// Alt with a letter key: opens the shown title whose Alt letter it is, taking the key and its
+// character. Returns whether it opened one.
+static Bool MenuAltLetter(class GuiState *g, U32 key)
+{
+    I32 slot;
+    I32 start;
+    I32 width;
+    class MenuTree *t = MenuShown(g, &slot);
+    I32 title = menu_alt && key >= MENU_A && key <= MENU_Z ? MenuMnemonic(t, 'a' + key - MENU_A) : -1;
+
+    if (title < 0 || !MenuBarButton(g, t, title, &start, &width)) {
+        return false;
+    }
+    MenuHold(key, true);
+    menu_char = 'a' + key - MENU_A;
+    MenuDropOpen(g, title, start);
+    return true;
+}
+
+static Bool MenuKey(class GuiState *g, U32 event)
+{
+    U32 key = event & 0xFFFFu;
+    Bool pressed = (event & ROUTE_PRESSED) != 0;
+    U32 alt = key == MENU_ALT_LEFT ? 1 : (key == MENU_ALT_RIGHT ? 2 : 0);
+
+    if (alt) {
+        menu_alt = pressed ? menu_alt | alt : menu_alt & ~alt;
+    }
+    if (key >= MENU_CTRL_LEFT && key <= MENU_GUI_RIGHT) {
+        return false;
+    }
+    if (!pressed) {
+        Bool held = MenuHeld(key);
+        MenuHold(key, false);
+        return held;
+    }
+    menu_char = 0;
+    if (!MenuBarOn(g)) {
+        return false;
+    }
+    if (drop.open && key >= MENU_F9 && key <= ROUTE_F12) {
+        MenuDropClose(g);
+        return false;
+    }
+    if (drop.open) {
+        MenuHold(key, true);
+        MenuNavigate(g, key);
+        return true;
+    }
+    return MenuAltLetter(g, key);
+}
+
+// Takes the character of a key the menu took, and every character while a menu is open.
+static Bool MenuChar(class GuiState *g, U32 event)
+{
+    U32 c = event & 0x1FFFFFu;
+    U32 want = menu_char;
+
+    menu_char = 0;
+    if (want && (c == want || (c | 0x20) == want || (want == '\r' && c == '\n'))) {
+        return true;
+    }
+    return drop.open;
+}
+
+// The item of the open menu under the pointer, or -1.
+static I32 MenuItemAt(class GuiState *g)
+{
+    CoreRect r;
+
+    MenuDropRect(&r);
+    if (g->pointer_x < r.x || g->pointer_x >= r.x + r.w || g->pointer_y < r.y || g->pointer_y >= r.y + r.h) {
+        return -1;
+    }
+    return (g->pointer_y - r.y) / GUI_CELL_H;
+}
+
+// Motion while a menu is open: the highlight follows the pointer, and over another title that menu
+// opens.
+static U0 MenuHover(class GuiState *g)
+{
+    I32 i = MenuItemAt(g);
+    I32 title = g->pointer_y < GUI_CELL_H ? MenuBarHit(g, g->pointer_x) : -1;
+
+    if (title >= 0 && title != drop.title) {
+        MenuOpenTitle(g, title);
+        return;
+    }
+    if (i >= 0 && !MenuDropLive(i)) {
+        i = -1;
+    }
+    if (i >= 0 && i != drop.item) {
+        drop.item = i;
+        drop.paint = true;
+    }
+}
+
+// A left press: on a title it opens that menu, or closes it when it is the open one; on an item it
+// waits for the release; anywhere else it closes the open menu. Returns whether the GUI takes it.
+static Bool MenuPress(class GuiState *g)
+{
+    I32 title = g->pointer_y < GUI_CELL_H ? MenuBarHit(g, g->pointer_x) : -1;
+
+    if (drop.open && title == drop.title) {
+        MenuDropClose(g);
+    } else if (title >= 0) {
+        MenuOpenTitle(g, title);
+    } else if (drop.open && MenuItemAt(g) < 0) {
+        MenuDropClose(g);
+    } else if (!drop.open && (g->pointer_y >= GUI_CELL_H || LogoHit(g, g->pointer_x))) {
+        return false;
+    }
+    menu_release = true;
+    return true;
+}
+
+static Bool MenuPointer(class GuiState *g, U32 event)
+{
+    Bool left = (event & 0xFFu) == ROUTE_LEFT;
+
+    if (event >> 24 == ROUTE_MOTION) {
+        if (!drop.open) {
+            return false;
+        }
+        g->pointer_x = event & 0x3FFu;
+        g->pointer_y = (event >> 10) & 0x3FFu;
+        g->dirty |= GUI_DIRTY_POINTER;
+        MenuHover(g);
+        return true;
+    }
+    if (left && !(event & ROUTE_PRESSED) && menu_release) {
+        I32 i = drop.open ? MenuItemAt(g) : -1;
+        menu_release = false;
+        if (i >= 0 && MenuDropLive(i)) {
+            MenuChoose(g, i);
+        }
+        return true;
+    }
+    if (left && (event & ROUTE_PRESSED) && MenuBarOn(g)) {
+        return MenuPress(g);
+    }
+    return drop.open;
+}
+
+// One event of console 1, before the other handlers, in every frame so that the Alt keys stay
+// known. Off DESKTOP no menu is open and it takes only the release of a key whose press it took.
+// Returns whether the menu took the event.
+static Bool MenuEvent(class GuiState *g, U32 event)
+{
+    U32 type = event >> 24;
+
+    if (!ON_DESK(g)) {
+        drop.open = false;
+        menu_release = false;
+    }
+    if (type == ROUTE_KEY) {
+        return MenuKey(g, event);
+    }
+    if (type == ROUTE_CHAR) {
+        return MenuChar(g, event);
+    }
+    if (type == ROUTE_MOTION || type == ROUTE_BUTTON) {
+        return MenuPointer(g, event);
+    }
+    return false;
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

@@ -259,6 +259,8 @@ static I32 FolderCreate(class GuiState *g, U8 *name);
 static I32 ObjectInspect(class GuiState *g, U8 *id);
 static U0 InspectDamage();
 static Bool InspectEvent(class GuiState *g, U32 event);
+static Bool MenuEvent(class GuiState *g, U32 event);
+static U0 MenuBarDraw(class GuiState *g);
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args);
 static U0 DeskClose(class GuiState *g, I32 slot);
 static U0 DeskFocus(class GuiState *g, I32 slot);
@@ -277,9 +279,10 @@ static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);
 #endif
 
-// surface.HC
+// surface.HC and menu_service.HC
 static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
+static I32 MenuSet(class GuiState *g, KMessage *msg);
 
 // chrome.HC and doc.HC
 static U0 ChromeDraw(class Theme *t, class GuiState *g);

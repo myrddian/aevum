@@ -33,6 +33,7 @@ struct KitWindow {
     int32_t want_w; /* a resize still to make, or 0 */
     int32_t want_h;
     KitResizer resizer; /* gui_resize unless a test put another */
+    KitMenu *menu;      /* the menu tree last sent, or null */
 };
 
 static KitRect whole(const KitWindow *kw)
@@ -313,6 +314,19 @@ int32_t kit_window_step(KitWindow *kw)
     return 0;
 }
 
+KitMenu *kit_window_menu(KitWindow *kw)
+{
+    return kw ? kw->menu : NULL;
+}
+
+void kit_window_keep_menu(KitWindow *kw, KitMenu *m)
+{
+    if (kw && kw->menu != m) {
+        kit_menu_free(kw->menu);
+        kw->menu = m;
+    }
+}
+
 const struct KitTheme *kit_window_theme(KitWindow *kw)
 {
     return kw ? &kw->theme : NULL;
@@ -330,6 +344,7 @@ void kit_window_close(KitWindow *kw)
     }
     kit_destroy(kw->modal);
     kit_destroy(kw->root);
+    kit_menu_free(kw->menu);
     gui_close(&kw->gui);
     free(kw);
 }

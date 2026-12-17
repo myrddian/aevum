@@ -209,6 +209,9 @@ static U0 ServiceDrain(class GuiState *g)
             } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_SURFACE) {
                 result = SurfaceRequest(g, &msg);
                 msg.size = 0;
+            } else if (msg.type == GUI_MENU_SET) {
+                result = MenuSet(g, &msg);
+                msg.size = 0;
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;

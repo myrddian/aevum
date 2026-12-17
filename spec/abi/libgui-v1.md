@@ -335,6 +335,74 @@ texture, the old images stay in use. A window opened with `gui_open`
 cannot be resized, and on `emulator_1`, which has no DESKTOP,
 `gui_open_kit` opens an ordinary fixed window that `gui_resize` refuses.
 
+### Global menu bar
+
+On DESKTOP with the workstation look (FRIENDLY on the compact V2 display),
+row 0 is the menu bar of the focused window. Other frames, and DESKTOP in
+other looks, keep the frame bar; the `MAIN` button stays at the left end of
+the taskbar on row 46, and F12 and the `frame` command still reach every
+frame. The Logo button keeps the right end of the bar.
+
+A window describes its menus with menu set (type 15, `GuiMenuSet`): its
+current image handle and a `KSharedRange` holding a 32-bit count, then that
+many 44-byte `GuiMenuItem` records in bar order. Each record is a depth
+byte, a flags byte, a 16-bit `key_label` that is 0 in v1, a 32-bit command,
+a 24-byte label and a 12-byte key label, each label zero-terminated within
+its field. Depth 0 is a menu title and depth 1 an item of the title before
+it. Flags are disabled 1, checked 2, separator 4 and application 8. Only
+the first record may be the application record, at depth 0 with flags
+exactly 8 and a label naming the application. A title has no flags and a
+nonempty label, in which `&` before a letter marks the Alt letter. Items
+may come only after a title. At most 128 records fit, so the range is at
+most 5,636 bytes and must be exactly `4 + 44 × count` bytes. A count of 0
+removes the window's menus.
+
+The GUI copies the range, releases its mapping before replying and checks
+the copy. A malformed tree, a range that is a window's images, a launch
+record or the clipboard item, or another task's window gets
+`KERR_INVALID`, and an unknown handle `KERR_NOT_FOUND`; the previous tree
+stays. A valid tree replaces the window's and takes a new generation. A
+tree lapses when its window closes. Commands keep their low 24 bits. LIBKIT
+wraps the message as `kit_menu_begin`, `kit_menu_title`, `kit_menu_item`,
+`kit_menu_separator`, `kit_menu_send` and `kit_menu_enable` (kit.h).
+
+The bar shows, from column 1, the application name in bold, then each title
+after a blank with its Alt letter underlined. Titles that would reach the
+Logo button are left out. A window without a tree, and every text pane,
+shows the desktop's own `Desktop` menu, with no application name: `New
+Shell` opens a shell window, `Arrange Windows` cascades the visible
+unzoomed windows from the top left and `Show MAIN` shows MAIN.
+
+A left press on a title opens its drop-down under it, and a press on the
+open title closes it. The drop-down is a bevelled card in the theme's
+`bar` role with one 16-pixel row an item, at most 43 rows. The highlighted
+item is in `select` and `select_ink`, a disabled item in `dark`, a checked
+item has a `*` before it and a separator is a bevelled line. Key labels are
+right-aligned and are text only: the window still handles its shortcuts.
+The card casts the window shadow above every window. Moving over another
+title opens that menu, and over an item highlights it. Releasing the left
+button over an enabled item chooses it. A press anywhere else closes the
+menu, and the GUI takes it and its release.
+
+Alt with the Alt letter of a shown title opens that menu. The GUI then
+takes that key's press and release and the letter's next character event,
+in either case. Every other Alt combination reaches the window. While a
+menu is open the GUI takes every key and character: Up and Down move the
+highlight over the enabled items, Left and Right open the neighbouring
+menu, Enter chooses the highlighted item, or closes the menu when none is,
+and Escape closes it; it also takes the release of each of those keys and
+the character of Enter or Escape. F9 to F12 close the menu and keep their
+usual meaning, so F10 still focuses the command line. The modifier keys
+always pass.
+
+Choosing posts the menu event word `0x0A000000 | command`
+(`CONS32_EVENT_MENU`, type 10) to the window, which LIBKIT decodes as
+`KIT_EV_MENU`, but only when the window is still the one the menu opened
+for and its tree's generation is still the one the menu opened with. The
+GUI also closes an open menu whose window sends a new tree, closes or loses
+the focus, so a stale item is never chosen. A full event port drops the
+command.
+
 The desktop's [Logo shortcut](../tools/logo-v1.md) launches the client
 directly and lets it open a single shared window. In tiled frames the
 compositor can shift the divider or use the other split direction to fit the requested
@@ -498,6 +566,7 @@ other direction as a one-way post with the event word in `type`.
 | 12, theme get | Empty |
 | 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
 | 14, replace images | Current handle, fresh shared handle, width, height |
+| 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -593,6 +662,12 @@ Run `make test-libkit` for the [LIBKIT probe](../../tests/integration/gui/kit_pr
 Friendly's roles and the toolbar icons as a desktop client and must receive the theme-changed
 event when `theme WORK` is given. The [theme test](../../tests/integration/gui/themes.sh) in
 `make test-gui` checks theme get's roles under both themes on both graphics devices.
+
+Run `make test-gui-v2-menus`, part of `make test-gui`, for the [menu bar test](../../tests/integration/gui/menus.py).
+Its [probe](../../tests/integration/gui/menu_probe.c) first sends malformed trees that must be refused,
+then the test reads the bar's text from the raster, chooses items by click and by Alt with a letter,
+and checks that a stale tree, a disabled item and Alt's letter send nothing, that F10 still reaches the
+command line and that a shell shows the Desktop menu.
 
 Run `make test-libgui` for both graphics devices. The [guest probe](../../tests/integration/gui/client.c)
 checks page rotation, request validation, ownership, close and reopen.

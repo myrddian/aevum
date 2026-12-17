@@ -57,6 +57,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "clipboard.HC"
 #include "console_service.HC"
 #include "service.HC"
+#include "menu_tree.HC"
 #ifdef GUI_V2
 #include "damage.HC"
 #include "windows.HC"
@@ -67,12 +68,16 @@ static U0 ResetCapture(class GuiState *g);
 #include "inspector.HC"
 #include "desktop_ipc.HC"
 #include "desktop.HC"
+#include "menudrop.HC"
+#include "menubar.HC"
+#include "menu_input.HC"
 #include "wallpaper.HC"
 #include "shadows.HC"
 #include "repair.HC"
 #include "compose.HC"
 #endif
 #include "surface.HC"
+#include "menu_service.HC"
 #include "launcher.HC"
 
 #define GUI_SECOND_MS 1000

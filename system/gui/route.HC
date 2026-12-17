@@ -380,7 +380,7 @@ static U0 RouteEvent(class GuiState *g, U32 event)
     } else if (g->lent) {
         return;
 #ifdef GUI_V2
-    } else if (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event))) {
+    } else if (MenuEvent(g, event) || (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event)))) {
         return;
 #endif
     } else if (type == ROUTE_KEY) {

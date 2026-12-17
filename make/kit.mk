@@ -13,7 +13,8 @@ LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_dra
                kit_tree_add kit_tree_expand kit_list_clear kit_list_add \
                kit_window_open kit_window_root kit_window_step kit_window_input kit_window_inputs kit_window_damage \
                kit_window_overlay kit_window_resizer kit_window_modal kit_dialog_open kit_dialog_panel kit_file_dialog \
-               kit_window_theme kit_window_gui kit_window_close
+               kit_window_theme kit_window_gui kit_window_close \
+               kit_menu_begin kit_menu_title kit_menu_item kit_menu_separator kit_menu_send kit_menu_enable
 
 LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_internal.h system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
@@ -28,7 +29,7 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
                 build/libkit-iconbar.o build/libkit-tooltip.o build/libkit-scrollbar.o build/libkit-status.o \
                 build/libkit-rows.o build/libkit-tree.o build/libkit-list.o build/libkit-textfield.o \
                 build/libkit-dialog.o build/libkit-folderlist.o build/libkit-filedialog.o \
-                build/libkit-window.o build/cons32-ld
+                build/libkit-window.o build/libkit-menu.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
 KIT_PROBE_PARTS = containers controls views routing window dialogs edges resize sizing
@@ -41,6 +42,13 @@ build/kit-probe: tests/integration/gui/kit_probe.c tests/integration/gui/kit_pro
                  build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o $@.o tests/integration/gui/kit_probe.c
 	build/cons32-ld --libc build/libc.o -o $@ $@.o $(KIT_PROBE_OBJS) build/libkit.o build/libgui.o
+
+# The global menu bar's probe (tests/integration/gui/menus.py): a toolkit window that sends menus
+# and prints the commands and characters it gets.
+build/menu-probe: tests/integration/gui/menu_probe.c $(LIBKIT_HEADERS) build/libkit.o build/libgui.o build/libc.o \
+                  build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -I system/libkit -I system/libgui -o $@.o tests/integration/gui/menu_probe.c
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libkit.o build/libgui.o
 
 .PHONY: test-libkit
 test-libkit: build/kit-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img build/gui-v2.img

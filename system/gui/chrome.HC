@@ -140,6 +140,10 @@ static U0 ArtText(I32 x, U8 *text, U32 ink)
 static U0 ArtBar(class GuiState *g)
 {
     I32 x = 1;
+    if (ON_DESK(g)) {
+        MenuBarDraw(g);
+        return;
+    }
     ScreenFill(0, 0, GUI_WIDTH, 16, 68);
     __builtin_fillw(chrome_row, COMPACT_EMPTY, GUI_COLUMNS);
     for (I32 i = 0; i < g->frame_count && x < GUI_COLUMNS; i++) {

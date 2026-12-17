@@ -364,6 +364,28 @@ KitRect kit_dialog_panel(KitObject *dialog);
 KitObject *kit_file_dialog(KitWindow *kw, const char *title, const char *start_path, bool save, KitNotify notify,
                            void *owner, int32_t command);
 
+/* Menus. The desktop draws the focused window's menus in its top bar (gui.v1 type 15) and posts the
+ * command of an item the user chooses, which reaches the root as KIT_EV_MENU. kit_menu_begin starts
+ * a tree whose bar begins with app_name in bold (none for a null or empty name); then each
+ * kit_menu_title starts a menu, & before a letter marking its Alt letter, and kit_menu_item and
+ * kit_menu_separator add to the last menu. An item before any title, or past the 128th record, is
+ * left out; labels keep 23 bytes and keys 11. key is the shortcut's label, shown only: the program
+ * still handles the key itself. Commands are 24-bit. kit_menu_send gives the tree to the window,
+ * which sends it and keeps it until the next tree or the window closes; with a null window it frees
+ * the tree. It returns 0 or a negative KERR. kit_menu_enable enables or disables the window's items
+ * with command and, when that changes one, sends the tree again. */
+#define KIT_MENU_DISABLED 1u
+#define KIT_MENU_CHECKED 2u
+
+typedef struct KitMenu KitMenu;
+
+KitMenu *kit_menu_begin(const char *app_name);
+void kit_menu_title(KitMenu *m, const char *label);
+void kit_menu_item(KitMenu *m, const char *label, const char *key, int32_t command, uint32_t flags);
+void kit_menu_separator(KitMenu *m);
+int32_t kit_menu_send(KitWindow *kw, KitMenu *m);
+void kit_menu_enable(KitWindow *kw, int32_t command, bool on);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

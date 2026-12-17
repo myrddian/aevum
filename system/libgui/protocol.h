@@ -39,6 +39,34 @@
 /* The largest body a desktop window has, the zoomed window under its 16 pixel title. */
 #define GUI_KIT_W_MAX 1024
 #define GUI_KIT_H_MAX 688
+/* A GuiMenuSet request: the window's menu tree, read from a shared range, replaces the last one. */
+#define GUI_MENU_SET 15u
+/* Posted to a window when the user chooses one of its menu items: the item's 24-bit command. */
+#define GUI_EVENT_MENU 0x0A000000u
+#define GUI_MENU_MAX 128
+#define GUI_MENU_LABEL 24
+#define GUI_MENU_KEY 12
+#define GUI_MENU_DISABLED 1u
+#define GUI_MENU_CHECKED 2u
+#define GUI_MENU_SEPARATOR 4u
+#define GUI_MENU_APP 8u /* the first record may name the application, shown in bold */
+
+/* One record of a menu tree. Depth 0 is a menu title, in which & marks the Alt letter, and depth 1
+ * an item of the title before it. key labels the item's shortcut; key_label is 0 in v1. */
+typedef struct {
+    uint8_t depth;
+    uint8_t flags;
+    uint16_t key_label;
+    int32_t command;
+    char label[GUI_MENU_LABEL];
+    char key[GUI_MENU_KEY];
+} GuiMenuItem;
+
+/* The window's current handle, and a range holding a uint32_t count then count GuiMenuItems. */
+typedef struct {
+    int32_t window;
+    KSharedRange tree;
+} GuiMenuSet;
 
 typedef struct GuiPatch {
     KSharedRange page;

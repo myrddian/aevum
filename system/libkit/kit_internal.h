@@ -97,6 +97,12 @@ int32_t kit_dir_read(const char *folder, KitDirEntry *out, int32_t max);
 /* A dialog's content asks for the dialog to close with OK, which it does when OK is enabled. */
 void kit_dialog_accept(KitObject *dialog);
 
+/* The window's menu tree (menu.c): kit_window_keep_menu frees the one it held unless it is m, and
+ * kit_window_close frees the last with kit_menu_free. */
+KitMenu *kit_window_menu(KitWindow *kw);
+void kit_window_keep_menu(KitWindow *kw, KitMenu *m);
+void kit_menu_free(KitMenu *m);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
