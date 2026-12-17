@@ -10,7 +10,7 @@ import subprocess
 
 from create_screen import BODY, CTRL, F5, chars, key, motion, tap
 from create_frame import DIVIDER, first
-from create_code import ERROR, KEY_Z, ROW, VIEW_Y, cell, code_error_line, first_line, park, status_says
+from create_code import ERROR, GUTTER, KEY_Z, ROW, VIEW_X, VIEW_Y, cell, code_error_line, first_line, park, status_says
 
 DOWN, UP = 0x03010001, 0x03000001
 VIEW, BUILD = 18, 31
@@ -88,13 +88,20 @@ def foreign_diag(desk, row_text, run=False):
 
 
 def run_fails_to_output(desk):
-    """With the Output pane hidden, F5 saves and builds BROKEN's source, which fails: the pane comes
-    back with the failure, the game does not run and the display is not lent."""
+    """With the Output pane hidden and an edit pending, F5 saves the edit and builds BROKEN's source,
+    which fails: the pane comes back with the Build tab and the failure, the edit is saved, the game does not run and the display is not lent."""
     desk.menu(VIEW, 3)
     desk.step(6)
+    desk.click(VIEW_X + GUTTER + 2, VIEW_Y + 6, ticks=2)
+    desk.act(*chars("Q"), ticks=2)
+    assert status_says(desk, "Col 2"), "Q did not reach the code"
     desk.act(*tap(F5), ticks=2)
     desk.wait(lambda: "CC" not in desk.tasks(), "the compiler to finish", ticks=60)
     desk.act(motion(900, 300), ticks=8)
     list_x, list_y, output_y, rows = output_geometry(desk)
+    assert desk.find("Build", list_x - 18, output_y + 2, 64, 20), "the Build tab is not shown"
     assert desk.find("Build failed", list_x, list_y, 1, 128), "no Build failed after F5"
+    # The edit was saved: the studio is not modified, so that the caller's Quit ends it without
+    # the Save, Discard or Cancel prompt.
+    desk.step(120)
     assert "PLAY" not in desk.tasks() and desk.m.tool("video_inspect")["width"] == 1024
