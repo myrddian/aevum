@@ -46,6 +46,8 @@
 /* Posted to a resizable window when the user presses its close box: the window stays open until
  * its client closes it, unless the client is gone or does not answer (spec/abi/libgui-v1.md). */
 #define GUI_EVENT_CLOSE 0x0D000000u
+/* Posted to a pixel window when it gains (bit 0 set) or loses the keyboard. */
+#define GUI_EVENT_FOCUS 0x0E000000u
 #define GUI_MENU_MAX 128
 #define GUI_MENU_LABEL 24
 #define GUI_MENU_KEY 12

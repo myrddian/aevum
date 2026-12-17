@@ -22,9 +22,10 @@
  * kit_window_input handles one console event word, for programs that make their own: a resize
  * replaces the image (gui_resize) and places the root again, a theme change reloads the theme and
  * sends the root KIT_EV_THEME, a motion moves the pointer, and a button or wheel word goes to the
- * root at the pointer. A close request from the desktop's close box reaches the root as
- * KIT_EV_CLOSE: a root that consumes it decides whether and when to close, and otherwise
- * kit_window_step returns KERR_NOT_FOUND from then on, as when the desktop has closed the window.
+ * root at the pointer. A focus word reaches the root as KIT_EV_FOCUS. A close request from the
+ * desktop's close box reaches the root as KIT_EV_CLOSE: a root that consumes it decides whether
+ * and when to close, and otherwise kit_window_step returns KERR_NOT_FOUND from then on, as when
+ * the desktop has closed the window.
  * Any event the root consumes, and every resize and theme change, damages the whole window, unless
  * what handled the event called kit_window_scoped. Returns 0, or a negative KERR when the image
  * could not be replaced; unless the size was invalid the window then tries again at the next step.

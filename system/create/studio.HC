@@ -114,9 +114,16 @@ static U0 StudioWhere()
 
 #include "typing.HC"
 
+// Ctrl is forgotten when the window loses the keyboard, whose release then goes elsewhere, and
+// at a press of the mouse or a menu command, which the desktop may have taken it for.
 static Bool StudioEvent(KitObject *self, const KitEvent *e)
 {
     class Studio *s = (class Studio *)self;
+
+    if ((e->kind == KIT_EV_FOCUS && !e->pressed) || (e->kind == KIT_EV_BUTTON && e->pressed) ||
+        e->kind == KIT_EV_MENU) {
+        control_down = false;
+    }
 
     if (e->kind == KIT_EV_MENU) {
         Command(e->code);

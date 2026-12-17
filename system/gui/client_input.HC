@@ -6,11 +6,11 @@
 
 // Input for pixel windows, whose clients read it from an event port of eight words. Motion is
 // coalesced to the latest position, and the release that ends a captured stroke is kept until it
-// is posted. Every other word (keys, characters, buttons and menu commands) is posted in order:
-// once the port is full it waits in the window's backlog of PANE_BACKLOG words, which each frame
-// flushes, oldest first, as the client drains the port. A word that finds the backlog full is
-// dropped. A motion or release still waiting when an ordered word comes goes into the backlog
-// before it, so the client sees them in the order they happened.
+// is posted. Every other word (keys, characters, buttons, menu commands, close requests and focus
+// changes) is posted in order: once the port is full it waits in the window's backlog of
+// PANE_BACKLOG words, which each frame flushes, oldest first, as the client drains the port. A word
+// that finds the backlog full is dropped. A motion or release still waiting when an ordered word
+// comes goes into the backlog before it, so the client sees them in the order they happened.
 
 // Keep only the latest motion between buttons or keys. A full client queue
 // must not leave a pen down, even if the pointer leaves the window.
@@ -98,6 +98,17 @@ static U0 EndStroke(class GuiState *g, U32 event)
         }
     }
     capture_port = 0;
+}
+
+// Tells a pixel window that it gained or lost the keyboard, so that a client can forget the keys
+// it holds down, whose releases now go elsewhere.
+static U0 FocusPost(class GuiState *g, I32 pane, Bool gained)
+{
+    class Pane *p = pane >= 0 ? &g->panes[pane] : NULL;
+
+    if (p && p->used && p->kind == PANE_SHARED && p->events > 0) {
+        PostOrdered(p, GUI_EVENT_FOCUS | gained);
+    }
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

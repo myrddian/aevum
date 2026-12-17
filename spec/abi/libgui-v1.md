@@ -480,11 +480,18 @@ of the pane body. Check against the image dimensions before indexing because
 the pointer can be over the margin. GUI shortcuts remain with the session.
 The GUI coalesces motion between buttons or keys within a frame. The
 window receiving a left press gets its release even outside the pane.
+When a pixel window gains the keyboard, by a click, F11, a new window or the
+command line giving it back, the GUI posts the focus word `0x0E000001`
+(`CONS32_EVENT_FOCUS`, type 14), and `0x0E000000` when it loses the keyboard
+to another window or the command line. A client that tracks modifier keys
+forgets them on a loss, since their releases go elsewhere. LIBKIT decodes
+the word as `KIT_EV_FOCUS` with `pressed` set for a gain.
+
 Drain input regularly. The port holds eight events. The GUI keeps the
 latest motion and a captured release until the port takes them. Every other
-word, keys, characters, buttons and menu commands, goes in order: what the
-full port cannot take waits in the window's backlog of 64 words, and each
-frame the GUI posts the backlog, oldest first, as far as the port has room,
+word, keys, characters, buttons, menu commands, close requests and focus
+changes, goes in order: what the full port cannot take waits in the
+window's backlog of 64 words, and each frame the GUI posts the backlog, oldest first, as far as the port has room,
 then the latest motion and then the release. A motion or release still
 waiting when another word comes enters the backlog before it, so the window
 sees every word in the order it happened. Once 64 words wait, a further word

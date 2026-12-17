@@ -20,7 +20,7 @@ import create
 
 # Twelve letters, each a key press, its character and the release, at six a second.
 LETTERS, RATE = "abcdefghijkl", 6
-KEY_Q = 20
+KEY_Q, F11 = 20, 68
 LINE = "static int x = 1, y = 1;"
 # The close box, the title's last three cells, over the window's top right corner.
 CLOSE_BOX = (BODY[0] + BODY[2] - 12, BODY[1] - 8)
@@ -47,6 +47,27 @@ def typing_rate(desk):
     # The caret now stands on the 1 after the letters.
     want = LINE[:15] + LETTERS
     assert code_line(desk, 10).startswith(want), code_line(desk, 10)
+
+
+def focused(desk):
+    return next(line for line in reversed(desk.lines(1)) if line.startswith("GUI focus "))
+
+
+def ctrl_focus(desk):
+    """Ctrl pressed in CREATE and released after F11 has moved the keyboard to the shell's window:
+    back in CREATE, a typed a goes into the code rather than selecting all of it."""
+    studio = focused(desk)
+    desk.act(key(CTRL), key(F11), key(F11, False), ticks=2)
+    assert focused(desk) != studio, desk.lines(1)[-4:]
+    desk.act(key(CTRL, False), ticks=2)
+    for _ in range(4):
+        if focused(desk) == studio:
+            break
+        desk.act(key(F11), key(F11, False), ticks=2)
+    assert focused(desk) == studio, desk.lines(1)[-4:]
+    desk.act(*letter("a"), ticks=2)
+    park(desk)
+    assert code_line(desk, 10).startswith(LINE[:15] + LETTERS + "a"), code_line(desk, 10)
 
 
 def saved_source(desk):
@@ -118,11 +139,13 @@ def main():
             desk.act(key(CTRL), key(KEY_S), key(KEY_S, False), key(CTRL, False), ticks=2)
             typing_rate(desk)
             print("PASS typing_rate")
+            ctrl_focus(desk)
+            print("PASS ctrl_focus")
             close_box(desk)
             print("PASS close_box")
             work_quit(desk)
             print("PASS work_quit")
-    print("CREATE input: typing rate, the close box and Ctrl+Q under WORK passed")
+    print("CREATE input: typing rate, Ctrl and focus, the close box and Ctrl+Q under WORK passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

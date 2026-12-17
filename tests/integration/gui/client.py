@@ -198,21 +198,22 @@ BURST = "abcdefghijklmnopqrstuvwxyz0123"
 
 
 def backlog(machine):
-    """Thirty characters while the client sleeps, more than its port of eight holds: all of them
-    reach it in order once it drains the port."""
+    """Thirty characters while the client sleeps, more than its port of eight holds, then F10,
+    which takes the keyboard to the command line: all of them reach it in order once it drains the
+    port, after the focus it gained on opening and before the focus it lost to F10."""
     machine.tool("console_send", id=3, text="run /WORK/PROBE backlog\n")
     for _ in range(10):
         machine.step(10_000_000)
         if "BACKLOG READY" in lines(machine, 3):
             break
     expect(machine, "BACKLOG READY" in lines(machine, 3))
-    machine.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in BURST])
+    machine.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in BURST] + [0x01010043])
     for _ in range(40):
         machine.step(10_000_000)
         if any(line.startswith("BACKLOG ") and line != "BACKLOG READY" for line in lines(machine, 3)):
             break
     got = [line for line in lines(machine, 3) if line.startswith("BACKLOG ") and line != "BACKLOG READY"]
-    expect(machine, got and got[-1].replace("+", "") == "BACKLOG " + BURST)
+    expect(machine, got and got[-1] == "BACKLOG +" + BURST + "-")
     machine.step(20_000_000)
 
 

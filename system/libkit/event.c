@@ -10,7 +10,8 @@
 /* Console event words: the kind in bits 31:24. Key (1) and button (3) carry a code in bits 15:0 and
  * the pressed bit in bit 16. Motion (2) has x in bits 9:0 and y in bits 19:10. Char (7) has the
  * character in bits 23:0. Menu (10) has a command in bits 23:0. Resize (11) has the width in bits
- * 10:0 and the height in bits 20:11. Theme changed (12) and close request (13) have no payload. Buttons 6 and 7 are the
+ * 10:0 and the height in bits 20:11. Theme changed (12) and close request (13) have no payload.
+ * Focus (14) has bit 0 set when the window gained the keyboard and clear when it lost it. Buttons 6 and 7 are the
  * wheel's notches up and down, each a press and a release. */
 
 #define WORD_KEY 1u
@@ -21,6 +22,7 @@
 #define WORD_RESIZE 11u
 #define WORD_THEME 12u
 #define WORD_CLOSE 13u
+#define WORD_FOCUS 14u
 #define WHEEL_UP 6u
 #define WHEEL_DOWN 7u
 
@@ -72,6 +74,10 @@ bool kit_decode(uint32_t word, KitEvent *out)
         return true;
     case WORD_CLOSE:
         out->kind = KIT_EV_CLOSE;
+        return true;
+    case WORD_FOCUS:
+        out->kind = KIT_EV_FOCUS;
+        out->pressed = (word & 1u) != 0;
         return true;
     default:
         return false;
