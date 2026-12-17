@@ -4,23 +4,51 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// The Output pane and the diagnostics in it. A diagnostic that names the source as FILE:LINE: leads
-// to its line: the first one is marked in the code after a failed build, and Enter or a double
-// click on one shows the code with the caret on that line.
+// The Output pane and the diagnostics in it. A diagnostic that names the source as FILE:LINE: or
+// FILE(LINE) leads to its line: the first one is marked in the code after a failed build, and Enter
+// or a double click on one shows the code with the caret on that line. Other rows do nothing.
 
-// The line that row names in the source, or 0.
+// Reads the diagnostic FILE(LINE) or FILE:LINE: at the start of line: the file, of up to 24
+// characters, into file, which holds 25, and the line, from 1, into number. Anything else, such as
+// a linker line or an error without a line number, is not a diagnostic and gives false.
+Bool DiagParse(const U8 *line, U8 *file, I32 *number)
+{
+    I32 n = 0;
+    I32 value = 0;
+    I32 digits = 0;
+    U8 close;
+
+    while (line[n] && line[n] != ':' && line[n] != '(' && line[n] != ' ') {
+        if (n == 24) {
+            return false;
+        }
+        file[n] = line[n];
+        n++;
+    }
+    file[n] = 0;
+    close = line[n] == '(' ? ')' : ':';
+    if (!n || (line[n] != ':' && line[n] != '(')) {
+        return false;
+    }
+    for (n++; line[n] >= '0' && line[n] <= '9' && digits < 6; n++) {
+        value = value * 10 + line[n] - '0';
+        digits++;
+    }
+    if (!digits || line[n] != close || !value) {
+        return false;
+    }
+    *number = value;
+    return true;
+}
+
+// The line that row names in the project's source, or 0 when it is no diagnostic or names another
+// file.
 static I32 RowLine(const U8 *row)
 {
-    I32 n = strlen(code_path);
-    const U8 *at = row + n;
+    U8 file[25];
     I32 line = 0;
-    if (strncmp(row, code_path, n) || *at++ != ':') {
-        return 0;
-    }
-    while (*at >= '0' && *at <= '9') {
-        line = line * 10 + *at++ - '0';
-    }
-    return *at == ':' ? line : 0;
+
+    return DiagParse(row, file, &line) && !strcmp(file, code_path) ? line : 0;
 }
 
 static I32 FirstError()

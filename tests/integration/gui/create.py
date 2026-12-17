@@ -18,6 +18,7 @@ from lisp_demos import Machine
 from create_screen import (BODY, CTRL, ENTER, ESCAPE, F5, KEY_S, RIGHT, SHELL, Desk, bar_text, chars, key, motion,
                            tap)
 from create_frame import DIVIDER, colours, first, measure, placed, studio_layout
+from create_output import (build_error_jump, foreign_diag, output_fixtures, run_fails_to_output)
 from create_code import (code_clamp, code_click_caret, code_goto, code_keys, code_scroll, code_scroll_end,
                          code_work_theme, edit_starter, ROW, VIEW_Y)
 
@@ -188,6 +189,8 @@ def failed_build(desk):
     rows = (output_y - DIVIDER - VIEW_Y) // ROW
     code_goto(desk, list_x, list_y, rows)
     print("PASS code_goto")
+    build_error_jump(desk, list_x, list_y, rows)
+    print("PASS build_error_jump")
     code_click_caret(desk)
     print("PASS code_click_caret")
     code_keys(desk)
@@ -198,6 +201,18 @@ def failed_build(desk):
     print("PASS code_scroll")
     code_scroll_end(desk, output_y, rows)
     print("PASS code_scroll_end")
+    run_fails_to_output(desk)
+    print("PASS run_fails_to_output")
+    quit_studio(desk)
+
+
+def foreign_diagnostics(desk):
+    """Diagnostics that name an included file, LIBC.O, or carry no line, a Lisp error, do nothing."""
+    launch(desk, "create FOREIGN")
+    foreign_diag(desk, "LIBC.O")
+    quit_studio(desk)
+    launch(desk, "create LISPBAD")
+    foreign_diag(desk, "GAME.LSP", run=True)
     quit_studio(desk)
 
 
@@ -262,6 +277,7 @@ def broken_image(folder):
     disk = folder / "studio.img"
     shutil.copyfile(IMAGE, disk)
     broken_project(folder, disk)
+    output_fixtures(folder, disk, (folder / "WORLD.DAT").read_bytes())
     return disk
 
 
@@ -284,6 +300,8 @@ def studio():
         print("PASS quit_prompts")
         failed_build(desk)
         print("PASS failed_build")
+        foreign_diagnostics(desk)
+        print("PASS foreign_diag")
     print("CREATE studio: global menus, toolbar, tree, resizing, the quit prompt and a failed build passed")
 
 

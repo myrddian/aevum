@@ -69,7 +69,13 @@ Split moves the selected document into a second tab area beside the
 first, and Split again brings it back. The Output pane's Build tab lists
 the last build's compiler, linker or Lisp diagnostics, ending with
 `Build failed` after a failure, and comes back into view when a build
-fails. The status line describes the toolbar button
+fails. A diagnostic of the form `FILE:LINE:` or `FILE(LINE)` that names
+the project's source takes Enter or a double click to the code with the
+caret on that line; other rows do nothing, whether they name another file
+(an included header, say), a linker line or a Lisp error. A Lisp error
+reads `GAME.LSP stage: message` and carries no line. F5 and Run build
+first and play only if the build succeeds; a failure leaves the display
+with the studio and shows the Output pane. The status line describes the toolbar button
 under the pointer, or the last result, and while the code is the active
 document it reports the caret as `Ln L, Col C`.
 
