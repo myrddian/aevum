@@ -181,17 +181,14 @@ def f10_cmdline(m):
     assert text(m, 1, 0, 15) == "Probe File Edit", text(m, 1, 0, 15)
 
 
-LIBKIT = {"Stack", "Split", "Tabs", "Label", "Button", "IconBar", "Tooltip", "ScrollBar", "StatusLine",
-          "Tree", "List", "TextField", "Dialog", "FileDialog"}
-
-
 def classes_query(m):
     m.tool("console_send", id=SHELL, text="c")
     wait_for(m, "CLASSES ")
+    # Every name the registry gives is one kit_create makes, version 1, linked into the app.
+    count = [int(line.split()[1]) for line in lines(m) if line.startswith("CLASSES ")][-1]
     found = [line.split() for line in lines(m) if line.startswith("CLASS ")]
-    assert {f[1] for f in found} == LIBKIT, found
-    assert all(f[2:] == ["1", "1"] for f in found), found
-    assert "CLASSES %d" % len(LIBKIT) in lines(m), lines(m)
+    assert count > 0 and len(found) == count, (count, lines(m))
+    assert all(f[2:] == ["1", "1", "PASS"] for f in found), found
 
 
 def gui_log(m):

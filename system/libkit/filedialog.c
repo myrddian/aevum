@@ -257,7 +257,7 @@ static int32_t picker_set(KitObject *self, uint32_t property, const KitValue *va
     return 0;
 }
 
-const KitClassTable kit_filepicker_class = {KIT_OBJECT_V1, "FilePicker",  sizeof(Picker), picker_init,
+const KitClassTable kit_filepicker_class = {KIT_OBJECT_V1, "FileDialog", sizeof(Picker), picker_init,
                                             picker_destroy, picker_measure, picker_place,   picker_draw,
                                             picker_event,   picker_get,     picker_set};
 
@@ -274,7 +274,7 @@ static void picker_done(KitObject *picker, uint32_t what, int32_t command, void 
 KitObject *kit_file_dialog(KitWindow *kw, const char *title, const char *start_path, bool save, KitNotify notify,
                            void *owner, int32_t command)
 {
-    KitObject *body = kit_create("FilePicker", NULL, NULL, 0);
+    KitObject *body = kit_create("FileDialog", NULL, NULL, 0);
     KitValue v = {KIT_VALUE_TEXT, 0, start_path && start_path[0] ? start_path : "/"};
     KitObject *dialog;
 

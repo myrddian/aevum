@@ -133,12 +133,12 @@ static KitObject *build(int which)
     case 10: return with_list();
     case 11: return with_text("TextField", "Some edited text");
     case 12: return kit_create("Dialog", 0, 0, 0);
-    default: return kit_create("FilePicker", 0, 0, 0);
+    default: return kit_create("FileDialog", 0, 0, 0);
     }
 }
 
 static const char *const names[] = {"Stack",     "Split", "Tabs", "Label", "Button", "IconBar", "Tooltip",
-                                    "ScrollBar", "Status", "Tree", "List", "TextField", "Dialog", "FilePicker"};
+                                    "ScrollBar", "Status", "Tree", "List", "TextField", "Dialog", "FileDialog"};
 #define CLASSES 14
 
 /* Counts the bytes of row y between x0 and x1 that differ from the sentinel. A whole row is read

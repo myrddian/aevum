@@ -14,8 +14,9 @@
  * application Probe, with File and Edit menus. It prints MENU and the command of each menu event,
  * CHAR and the code of each character, and KEY, the code and 1 or 0 for each key press or release,
  * that reach its root. Characters typed on its console drive it: n sends a second tree, e enables
- * the disabled item, c asks the class registry (GUI_CLASSES) for its list, printing CLASS, each
- * name, version and where, then CLASSES and the count, and q quits. First it sends malformed trees
+ * the disabled item, c asks the class registry (GUI_CLASSES) for its list, printing on one line
+ * CLASS, each name, version, where and PASS or FAIL as kit_create makes that class or not, then
+ * CLASSES and the count, and q quits. First it sends malformed trees
  * straight to the desktop, and a registry request in a short range, each of which must be refused
  * with KERR_INVALID. */
 
@@ -171,7 +172,11 @@ static int32_t ask_classes(KitWindow *kw, uint32_t size, bool print)
     result = MsgSend(w->service, &msg, &msg);
     result = result < 0 ? result : (int32_t)msg.type;
     for (int32_t i = 0; print && i < result && i < GUI_CLASS_MAX; i++) {
-        Print("CLASS %s %u %u\n", list[i].name, list[i].version, list[i].where);
+        KitObject *made = kit_create(list[i].name, 0, 0, 0);
+        Print("CLASS %s %u %u %s\n", list[i].name, list[i].version, list[i].where, made ? "PASS" : "FAIL");
+        if (made) {
+            kit_destroy(made);
+        }
     }
     ShmClose(handle);
     return result;

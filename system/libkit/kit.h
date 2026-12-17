@@ -334,7 +334,7 @@ const struct KitTheme *kit_window_theme(KitWindow *kw);
 GuiWindow *kit_window_gui(KitWindow *kw);
 void kit_window_close(KitWindow *kw);
 
-/* Dialogs, also built in: "Dialog" and "FilePicker" (the body of the file dialog). kit_dialog_open
+/* Dialogs, also built in: "Dialog" and "FileDialog" (the body of the file dialog). kit_dialog_open
  * makes a bevelled panel with a title bar, content and an OK and a Cancel button, centred within
  * the window's current size, and puts it up as the window's modal object (kit_window_modal), so it
  * captures all input to the window until it closes. The dialog owns content and destroys it with
