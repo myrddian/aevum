@@ -22,6 +22,12 @@ typedef struct {
     uint8_t fg[DL_STYLES], bg[DL_STYLES];
 } Run;
 
+/* The list may be in memory its client can still write, so each word is read once, through this. */
+static uint32_t load(const uint32_t *p)
+{
+    return *(const volatile uint32_t *)p;
+}
+
 static bool sane(int32_t v)
 {
     return v > -DL_LIMIT && v < DL_LIMIT;
@@ -40,13 +46,17 @@ static bool copy_ok(const DlTarget *t, const uint32_t *c)
            sx + w <= t->stride && sy + h <= t->height;
 }
 
+/* The operands only: the style bytes after them are read, and masked, when the glyphs are drawn. */
 static bool text_ok(const uint32_t *c, uint32_t words)
 {
     int32_t count = (int32_t)c[3];
-    if (!sane((int32_t)c[1]) || !sane((int32_t)c[2]) || count < 0 || count > 0xffff ||
-        words != 4u + (uint32_t)((2 * count + 3) / 4)) {
-        return false;
-    }
+    return sane((int32_t)c[1]) && sane((int32_t)c[2]) && count >= 0 && count <= 0xffff &&
+           words == 4u + (uint32_t)((2 * count + 3) / 4);
+}
+
+static bool styles_ok(const uint32_t *c)
+{
+    int32_t count = (int32_t)c[3];
     for (int32_t i = 0; i < count; i++) {
         if (((c[4 + i / 2] >> (16 * (i & 1) + 8)) & 0xffu) >= DL_STYLES) {
             return false;
@@ -55,8 +65,9 @@ static bool text_ok(const uint32_t *c, uint32_t words)
     return true;
 }
 
-/* One command, c[0] its header: is it well formed? */
-static bool command_ok(const DlTarget *t, const uint32_t *c)
+/* One command, c[0] its header: is its shape well formed? Only c[0..6] are read, and TEXT's words
+ * are checked by styles_ok. */
+static bool shape_ok(const DlTarget *t, const uint32_t *c)
 {
     uint32_t words = c[0] >> 16;
     switch (c[0] & 0xffffu) {
@@ -77,6 +88,11 @@ static bool command_ok(const DlTarget *t, const uint32_t *c)
     default:
         return false;
     }
+}
+
+static bool command_ok(const DlTarget *t, const uint32_t *c)
+{
+    return shape_ok(t, c) && ((c[0] & 0xffffu) != DL_TEXT || styles_ok(c));
 }
 
 static bool list_ok(const DlTarget *t, const uint32_t *words, int32_t count)
@@ -141,7 +157,7 @@ static void fill(Run *r, const uint32_t *c)
 {
     Box v = visible(r, box_of(c));
     for (int32_t y = v.y0; y < v.y1; y++) {
-        memset(r->t->pixels + y * r->t->stride + v.x0, (int)c[5], (size_t)(v.x1 - v.x0));
+        memset(r->t->pixels + y * r->t->stride + v.x0, (int)(c[5] & 0xffu), (size_t)(v.x1 - v.x0));
     }
 }
 
@@ -173,12 +189,12 @@ static void glyph_whole(Run *r, int32_t x, int32_t y, uint8_t ch, uint8_t fg, ui
     }
 }
 
-static void text(Run *r, const uint32_t *c)
+static void text(Run *r, const uint32_t *c, const uint32_t *list)
 {
     int32_t x = (int32_t)c[1], y = (int32_t)c[2], count = (int32_t)c[3];
     for (int32_t i = 0; i < count; i++, x += DL_GLYPH_W) {
-        uint32_t pair = c[4 + i / 2] >> (16 * (i & 1));
-        uint8_t ch = (uint8_t)pair, style = (uint8_t)(pair >> 8);
+        uint32_t pair = load(list + 4 + i / 2) >> (16 * (i & 1));
+        uint8_t ch = (uint8_t)pair, style = (uint8_t)(pair >> 8) & (DL_STYLES - 1);
         Box cell = {x, y, x + DL_GLYPH_W, y + DL_GLYPH_H};
         Box v = visible(r, cell);
         if (v.x1 - v.x0 == DL_GLYPH_W && v.y1 - v.y0 == DL_GLYPH_H) {
@@ -224,7 +240,7 @@ static void pixels(Run *r, const uint32_t *c, bool keyed)
     }
 }
 
-static void step(Run *r, const uint32_t *c)
+static void step(Run *r, const uint32_t *c, const uint32_t *list)
 {
     switch (c[0] & 0xffffu) {
     case DL_CLIP:
@@ -234,11 +250,11 @@ static void step(Run *r, const uint32_t *c)
         fill(r, c);
         break;
     case DL_STYLE:
-        r->fg[c[1]] = (uint8_t)c[2];
-        r->bg[c[1]] = (uint8_t)c[3];
+        r->fg[c[1] & (DL_STYLES - 1)] = (uint8_t)c[2];
+        r->bg[c[1] & (DL_STYLES - 1)] = (uint8_t)c[3];
         break;
     case DL_TEXT:
-        text(r, c);
+        text(r, c, list);
         break;
     case DL_COPY:
         copy(r, c);
@@ -252,6 +268,43 @@ static void step(Run *r, const uint32_t *c)
     }
 }
 
+/* The drawing pass, which trusts nothing: each command's header is read once, its operands are copied
+ * and checked as copied, and what is drawn stays inside the target whatever the list holds. */
+void dl_draw(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4])
+{
+    Run r;
+    memset(&r, 0, sizeof r);
+    for (int32_t i = 0; i < 4; i++) {
+        bounds[i] = 0;
+    }
+    if (count < 0 || t->stride < 0 || t->height < 0) {
+        return;
+    }
+    r.t = t;
+    r.clip = (Box){0, 0, t->stride, t->height};
+    for (int32_t at = 0; at < count;) {
+        uint32_t head = load(words + at);
+        uint32_t n = head >> 16;
+        uint32_t op[7] = {head, 0, 0, 0, 0, 0, 0};
+        if (n == 0 || n > (uint32_t)(count - at)) {
+            break;
+        }
+        for (uint32_t i = 1; i < n && i < 7; i++) {
+            op[i] = load(words + at + i);
+        }
+        if (shape_ok(t, op)) {
+            step(&r, op, words + at);
+        }
+        at += (int32_t)n;
+    }
+    if (!empty(r.touched)) {
+        bounds[0] = r.touched.x0;
+        bounds[1] = r.touched.y0;
+        bounds[2] = r.touched.x1 - r.touched.x0;
+        bounds[3] = r.touched.y1 - r.touched.y0;
+    }
+}
+
 int32_t dl_run(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4])
 {
     for (int32_t i = 0; i < 4; i++) {
@@ -260,19 +313,7 @@ int32_t dl_run(const DlTarget *t, const uint32_t *words, int32_t count, int32_t 
     if (!list_ok(t, words, count)) {
         return DL_INVALID;
     }
-    Run r;
-    memset(&r, 0, sizeof r);
-    r.t = t;
-    r.clip = (Box){0, 0, t->stride, t->height};
-    for (int32_t at = 0; at < count; at += (int32_t)(words[at] >> 16)) {
-        step(&r, words + at);
-    }
-    if (!empty(r.touched)) {
-        bounds[0] = r.touched.x0;
-        bounds[1] = r.touched.y0;
-        bounds[2] = r.touched.x1 - r.touched.x0;
-        bounds[3] = r.touched.y1 - r.touched.y0;
-    }
+    dl_draw(t, words, count, bounds);
     return 0;
 }
 

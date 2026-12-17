@@ -182,7 +182,7 @@ static void malformed_rejected(void)
     dl_fill(&l, 0, 0, 8, 8, 1);
     uint32_t over[2 + 6];
     memcpy(over, l.words, 6 * 4);
-    over[6] = 99u | 3u << 16;
+    over[6] = 99u | 2u << 16;
     over[7] = 0;
     malformed_one(over, 8, "unknown op");
     uint32_t runs[6];
@@ -213,6 +213,45 @@ static void encoder_full(void)
     expect(dl_clip(&l, 0, 0, 1, 1) && l.count == last + 5, "clip fits exactly");
 }
 
+/* A list that changes after it was checked: the drawing pass runs on mutated copies, on a target
+ * with guard bytes on both sides, and nothing outside the target may change. */
+static void changed_after_check(void)
+{
+    enum { GUARD = 64 };
+    static uint8_t arena[GUARD + W * H + GUARD], pages[GUARD + W * H + GUARD];
+    DlList l;
+    int32_t b[4];
+    setup(&l);
+    memset(arena, 0xA5, sizeof arena);
+    memset(pages, 0x5A, sizeof pages);
+    const uint8_t chars[2] = {'a', 'b'}, styles[2] = {0, 1};
+    dl_style(&l, 3, 5, 6);
+    dl_text(&l, 0, 0, chars, styles, 2);
+    dl_copy(&l, 0, 0, 8, 8, 20, 20);
+    dl_fill(&l, 0, 0, 8, 8, 7);
+    dl_pixels(&l, 0, 0, 8, 8, 9);
+    expect(l.count == 4 + 5 + 7 + 6 + 6, "changed list shape");
+    l.words[1] = 100;           /* STYLE k out of range */
+    l.words[4 + 4] = 0x7f7f7f7fu; /* TEXT: both style bytes out of range */
+    l.words[4 + 5 + 1] = (uint32_t)-100; /* COPY source outside the target */
+    l.words[4 + 5 + 3] = 1000;
+    l.words[4 + 5 + 7 + 5] = 0x1234u;    /* FILL index too wide */
+    memcpy(arena + GUARD, pixels, W * H);
+    memcpy(pages + GUARD, page, W * H);
+    DlTarget t = {arena + GUARD, W, H, pages + GUARD, font};
+    dl_draw(&t, l.words, l.count, b);
+    bool ok = true;
+    for (int i = 0; i < GUARD; i++) {
+        ok = ok && arena[i] == 0xA5 && arena[GUARD + W * H + i] == 0xA5;
+        ok = ok && pages[i] == 0x5A && pages[GUARD + W * H + i] == 0x5A;
+    }
+    expect(ok, "changed_after_check guards");
+    expect(b[0] >= 0 && b[1] >= 0 && b[0] + b[2] <= W && b[1] + b[3] <= H, "changed_after_check bounds");
+    uint32_t cut[2] = {DL_FILL | 6u << 16, 0};
+    dl_draw(&t, cut, 2, b);
+    expect(b[2] == 0, "list shorter than its header");
+}
+
 int main(void)
 {
     fill_clipped();
@@ -223,6 +262,7 @@ int main(void)
     pixels_and_keyed();
     malformed_rejected();
     encoder_full();
+    changed_after_check();
     if (failures == 0) {
         printf("drawlist tests passed\n");
     }

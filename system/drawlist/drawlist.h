@@ -56,6 +56,8 @@ bool dl_copy(DlList *l, int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx
 /* PIXELS when key < 0, KEYED otherwise. */
 bool dl_pixels(DlList *l, int32_t x, int32_t y, int32_t w, int32_t h, int32_t key);
 
+/* pixels and page must each be valid for stride * height bytes. A list in memory its client can still
+ * write should be copied first: dl_run validates, then draws, and reads the list twice. */
 /* The target image is stride x height bytes. page is the client's writable image, the same size.
  * font is 256 glyphs of 16 bytes, one byte per row, bit 7 the leftmost pixel. */
 typedef struct {
@@ -68,6 +70,11 @@ typedef struct {
 /* Returns 0, or DL_INVALID for a malformed list, which is validated whole before anything is drawn.
  * bounds is {x, y, w, h}: the union of every rectangle drawn, or all zero when none was. */
 int32_t dl_run(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4]);
+
+/* The drawing pass alone, without the validation, for a list that may change under it. It reads each
+ * word once and never reads or writes outside the target, the page, the font or the list; a command
+ * that is not well formed as read is skipped. dl_run calls it after validating. */
+void dl_draw(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4]);
 
 #endif
 
