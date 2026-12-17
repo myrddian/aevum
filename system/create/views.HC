@@ -40,11 +40,15 @@ static U0 ViewTitle(I32 kind, I32 index, U8 *out)
     }
 }
 
-// A placeholder view that names its document, until the real views replace it.
+// The code document's CodeView, or for the others a placeholder view that names the document,
+// until the real views replace it.
 static KitObject *ViewMake(I32 kind, I32 index)
 {
     U8 title[24];
     KitValue v;
+    if (kind == VIEW_CODE) {
+        return kit_create("CodeView", NULL, NULL, 0);
+    }
     KitObject *label = kit_create("Label", NULL, NULL, 0);
 
     if (label) {

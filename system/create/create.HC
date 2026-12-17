@@ -20,8 +20,6 @@
 #define ART 2
 #define LOG 3
 #define LIMIT 8192
-#define ROWS 30
-#define COLS 55
 #define LOAD_Y 458
 
 static KitWindow *studio;
@@ -58,6 +56,7 @@ static Bool Matches(const U8 *a, const U8 *b)
 #include "source.HC"
 #include "render.HC"
 #include "views.HC"
+#include "codeview.HC"
 #include "studio.HC"
 
 I32 main(I32 argc, U8 **argv)

@@ -11,63 +11,6 @@ static U0 Button(I32 x, I32 y, I32 w, const U8 *s, U8 bg, U8 fg)
     Text(x + (inset & ~3), y + 6, s, fg, bg);
 }
 
-static U0 Number(I32 x, I32 y, I32 n, U8 fg, U8 bg)
-{
-    U8 str[5];
-    I32 i = 4;
-    str[4] = 0;
-    do {
-        str[--i] = '0' + n % 10;
-        n /= 10;
-    } while (n && i);
-    Text(x + 8 * i, y, str + i, fg, bg);
-}
-
-static I32 FindLine(I32 row)
-{
-    I32 at = 0;
-    while (row-- > 0 && at < length) {
-        at = End(at);
-        if (at < length) {
-            at++;
-        }
-    }
-    return at;
-}
-
-static U0 Listing()
-{
-    I32 line = 0;
-    for (I32 i = 0; i < caret; i++) {
-        if (source[i] == '\n') {
-            line++;
-        }
-    }
-    I32 col = caret - Start(caret);
-    if (line < top || line >= top + ROWS) {
-        top = line < top ? line : line - ROWS + 1;
-    }
-    if (col < offset || col >= offset + COLS) {
-        offset = col < COLS ? 0 : col - COLS + 1;
-    }
-    Highlight();
-    Text(12, 44, code_path, 10, 1);
-    Box(4, 64, WIDTH - 8, 480, 0);
-    I32 at = FindLine(top);
-    for (I32 r = 0; r < ROWS && at <= length; r++) {
-        I32 y = 64 + 16 * r;
-        I32 end = End(at);
-        U8 bg = selected ? 3 : line == top + r ? 1 : 0;
-        Number(8, y, top + r + 1, 13, 0);
-        if (bg) {
-            Box(48, y, COLS * 8, 16, bg);
-        }
-        SourceLine(at, end, y, bg);
-        at = end + 1;
-    }
-    Box(48 + (col - offset) * 8, 64 + 16 * (line - top), 2, 16, 10);
-}
-
 static U0 Preview(const U8 *src, I32 side, I32 x, I32 y, I32 scale)
 {
     U8 line[64];

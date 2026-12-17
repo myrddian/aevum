@@ -149,6 +149,7 @@ static U0 EditCommand(I32 command)
     }
     if (kind == VIEW_CODE) {
         CodeCtrl(letters[command - CMD_UNDO]);
+        code_follow = true;
     } else if (kind == VIEW_MAP && command == CMD_UNDO) {
         UndoMap();
     } else {

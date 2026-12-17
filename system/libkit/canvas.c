@@ -81,6 +81,20 @@ static void glyph(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uint8_t f
     }
 }
 
+/* A glyph wholly inside the clip and the buffer: each row is written straight, without a clip
+ * test per pixel, which a page of code would otherwise pay for every pixel of every character. */
+static void glyph_whole(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uint8_t fg, uint8_t bg)
+{
+    const volatile uint8_t *rows = software_font() + (uint32_t)ch * KIT_GLYPH_H;
+    uint8_t *line = canvas->pixels + y * canvas->stride + x;
+    for (int32_t row = 0; row < KIT_GLYPH_H; row++, line += canvas->stride) {
+        uint32_t bits = rows[row];
+        for (int32_t col = 0; col < KIT_GLYPH_W; col++, bits <<= 1) {
+            line[col] = (bits & 0x80u) ? fg : bg;
+        }
+    }
+}
+
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role)
 {
     uint8_t fg = role_color(canvas, fg_role);
@@ -88,7 +102,9 @@ void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t
     for (; *text; text++, x += KIT_GLYPH_W) {
         KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
         KitRect seen = visible(canvas, cell);
-        if (seen.w && seen.h) {
+        if (seen.w == KIT_GLYPH_W && seen.h == KIT_GLYPH_H) {
+            glyph_whole(canvas, x, y, (uint8_t)*text, fg, bg);
+        } else if (seen.w && seen.h) {
             glyph(canvas, x, y, (uint8_t)*text, fg, bg);
         }
     }

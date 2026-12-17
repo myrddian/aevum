@@ -4,7 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// The code buffer is exactly the text passed to the guest compiler.
+// The code buffer is exactly the text passed to the guest compiler. Edits keep 12 undo steps, and
+// CodeCtrl gives the Edit commands by their Ctrl letter. The code view (codeview.HC) shows it.
 class Edit {
     I32 at;
     U8 text[LIMIT + 1];
@@ -119,53 +120,6 @@ static U0 CodeCtrl(I32 key)
             }
             notice = key == 'X' ? "CUT" : "COPIED";
         }
-    }
-}
-
-static U0 CodeKey(I32 scan)
-{
-    if (scan == 76) {
-        if (selected || caret < length) {
-            Replace(selected ? 0 : caret, selected ? length : caret + 1, NULL, 0);
-        }
-    } else if (scan == 80 && caret) {
-        caret--;
-    } else if (scan == 79 && caret < length) {
-        caret++;
-    } else if (scan == 74) {
-        caret = Start(caret);
-    } else if (scan == 77) {
-        caret = End(caret);
-    } else if (scan == 82 || scan == 81) {
-        MoveLine(scan == 82 ? -1 : 1);
-    } else if (scan == 75 || scan == 78) {
-        for (I32 i = 0; i < ROWS - 1; i++) {
-            MoveLine(scan == 75 ? -1 : 1);
-        }
-    }
-    selected = false;
-}
-
-static U0 CodeChar(I32 c)
-{
-    U8 ch = c;
-    if (c == 8 || c == 127) {
-        if (selected || caret) {
-            Replace(selected ? 0 : caret - 1, selected ? length : caret, NULL, 0);
-        }
-    } else if (c == 10 || c == 13) {
-        U8 indent[65];
-        indent[0] = '\n';
-        I32 at = Start(caret);
-        I32 n = 1;
-        while (!selected && at < caret && n < 65 && source[at] == ' ') {
-            indent[n++] = source[at++];
-        }
-        Write(indent, n);
-    } else if (c == 9) {
-        Write("    ", 4);
-    } else if (c >= 32 && c <= 126) {
-        Write(&ch, 1);
     }
 }
 

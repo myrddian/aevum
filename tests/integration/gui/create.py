@@ -18,6 +18,7 @@ from lisp_demos import Machine
 from create_screen import (BODY, CTRL, ENTER, ESCAPE, F5, KEY_S, RIGHT, SHELL, Desk, bar_text, chars, key, motion,
                            tap)
 from create_frame import DIVIDER, colours, first, measure, placed, studio_layout
+from create_code import code_click_caret, code_error_line, code_keys, code_scroll, edit_starter
 
 IMAGE = "build/compat/default.img"
 # Title columns of the global bar, and the rows of the items used in their drop-downs.
@@ -64,18 +65,17 @@ class Studio(Desk):
             if self.m.tool("video_inspect")["width"] == 640 and self.rgb(48, 48) == "00e436":
                 break
         self.m.step(25_000_000)
-        # The imported sprite is the hero, on cell (1, 1); the imported tiles replace tile 1, the wall.
-        assert self.rgb(48, 48) == "00e436", (self.rgb(48, 48), self.lines(SHELL)[-4:])
+        # The imported sprite is the hero. The edit to x starts it on cell (2, 1), one step right of
+        # the starter's, next to the first gem. The imported tiles replace tile 1, the wall.
+        assert self.rgb(80, 48) == "00e436", (self.rgb(80, 48), self.lines(SHELL)[-4:])
+        assert self.rgb(48, 48) == "1d2b53", self.rgb(48, 48)
         assert self.rgb(16, 16) == "29adff", self.rgb(16, 16)
         assert self.m.tool("sound_inspect")["voices"][0]["freq"] == 167392
-        self.push(*tap(RIGHT))
-        self.m.step(12_000_000)
-        assert self.rgb(80, 48) == "00e436"
-        assert self.rgb(48, 48) == "1d2b53"
-        # The next cell holds a gem, whose pickup plays an effect.
+        # The next cell holds the gem, whose pickup plays an effect.
         self.push(*tap(RIGHT))
         self.m.step(12_000_000)
         assert self.rgb(112, 48) == "00e436"
+        assert self.rgb(80, 48) == "1d2b53"
         assert self.m.tool("sound_inspect")["voices"][4]["freq"]
         self.push(0x07000071)
         self.m.step(45_000_000)
@@ -85,6 +85,7 @@ class Studio(Desk):
         launch(self, "create test " + lang)
         for path in ("S.SPR", "T.TIL", "M.MUS"):
             self.import_file(path)
+        edit_starter(self, lang)
         self.play()
         assert "CREATE" in self.tasks()
         self.wait(lambda: self.m.tool("video_inspect")["width"] == 1024, "the desktop back")
@@ -102,7 +103,7 @@ def saved(folder, dst, lang):
     source = "GAME." + ("LSP" if lang == "lisp" else lang.upper())
     for name in (source, "WORLD.DAT"):
         subprocess.run(["build/cons32-disk", dst, "get", "/WORK/TEST/" + name, folder / name], check=True)
-    assert ("*x* 1)" if lang == "lisp" else "x = 1,") in (folder / source).read_text()
+    assert ("*x* 2)" if lang == "lisp" else "x = 2,") in (folder / source).read_text()
     world = (folder / "WORLD.DAT").read_bytes()
     # The tiles from tile 1, the hero's first frame and the score went into WORLD.DAT.
     assert world[4 + 300 + 64:4 + 300 + 128] == bytes([12]) * 64
@@ -153,10 +154,10 @@ def studio_commands(desk):
 
 
 def broken_project(folder, disk):
-    """/WORK/BROKEN: a GAME.C that cannot compile and an empty world."""
+    """/WORK/BROKEN: a GAME.C of 60 lines that cannot compile at its first, and an empty world."""
     art = struct.pack("<II", 8, 0) + bytes(8 + 8 * 1024)
     world = b"WLD1" + bytes(300 + 16 * 64) + art * 4 + bytes(280)
-    (folder / "GAME.C").write_text("@\n")
+    (folder / "GAME.C").write_text("@\n" + "".join("// line %d\n" % n for n in range(2, 61)))
     (folder / "WORLD.DAT").write_bytes(world)
     subprocess.run(["build/cons32-disk", disk, "mkdir", "/WORK/BROKEN"], check=True)
     for name in ("GAME.C", "WORLD.DAT"):
@@ -165,13 +166,15 @@ def broken_project(folder, disk):
 
 def failed_build(desk):
     """With the Output pane hidden, Build from the Build menu fails: the pane comes back, its Build
-    tab listing the compiler's diagnostic for GAME.C and the summary Build failed."""
+    tab listing the compiler's diagnostic for GAME.C and the summary Build failed, and the code view
+    marks the error's line. Then the code view takes a click, keys and its ScrollBar."""
     launch(desk, "create BROKEN")
     desk.menu(VIEW, 3)
     desk.step(6)
     x, y, w, h = BODY
     output_y = y + 28 + first(h - 44, 780) + DIVIDER
-    assert desk.pixel(x + w - 2, output_y + 21) != desk.pixel(x + w - 2, y + 2), "Output still shown"
+    # Left of the code view's ScrollBar, whose track is in the bar's colour too.
+    assert desk.pixel(x + w - 20, output_y + 21) != desk.pixel(x + w - 2, y + 2), "Output still shown"
     desk.menu(BUILD, 1)
     desk.wait(lambda: "CC" not in desk.tasks(), "the compiler to finish", ticks=60)
     # Park the pointer, which the toolbar check would otherwise count over a button.
@@ -180,6 +183,14 @@ def failed_build(desk):
     list_x, list_y = x + first(w, 200) + DIVIDER + 18, output_y + 22
     assert desk.find("GAME.C", list_x, list_y, 1, 64), "no diagnostic for GAME.C"
     assert desk.find("Build failed", list_x, list_y, 1, 128), "no Build failed summary"
+    code_error_line(desk)
+    print("PASS code_error_line")
+    code_click_caret(desk)
+    print("PASS code_click_caret")
+    code_keys(desk)
+    print("PASS code_keys")
+    code_scroll(desk, output_y)
+    print("PASS code_scroll")
     quit_studio(desk)
 
 

@@ -10,8 +10,28 @@
 
 static U8 project_name[25];
 
+// The line of the first diagnostic that names the source as FILE:LINE:, or 0.
+static I32 FirstError()
+{
+    I32 n = strlen(code_path);
+    for (I32 i = 0; i < 18; i++) {
+        U8 *at = log_rows[i] + n;
+        I32 line = 0;
+        if (strncmp(log_rows[i], code_path, n) || *at++ != ':') {
+            continue;
+        }
+        while (*at >= '0' && *at <= '9') {
+            line = line * 10 + *at++ - '0';
+        }
+        if (line && *at == ':') {
+            return line;
+        }
+    }
+    return 0;
+}
+
 // Builds, and with play runs the game, then shows the diagnostics in the Output pane, which
-// comes back into view when the build failed.
+// comes back into view when the build failed, and marks the first error's line in the code.
 static U0 RunBuild(Bool play)
 {
     tab = CODE;
@@ -22,6 +42,7 @@ static U0 RunBuild(Bool play)
     }
     control_down = false;
     build_failed = tab == LOG;
+    error_line = build_failed ? FirstError() : 0;
     OutputFill();
     if (tab == LOG && !output_on) {
         Toggle(&output_on);
@@ -40,6 +61,7 @@ static U0 ProjectReset()
     offset = 0;
     changed = false;
     build_failed = false;
+    error_line = 0;
     selected = false;
     stale = true;
     source_stamp = 0;

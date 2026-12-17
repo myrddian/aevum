@@ -4778,6 +4778,17 @@ address setup, SDRAM contention and other renderer work remain unpriced. Test ac
 backpressure and same-word forwarding before relying on the gain. No RTL, guest
 timing, ABI, snapshot or replay format changed. These ratios apply to PP service only.
 
+## LIBKIT whole glyphs
+
+2026-12-17. CREATE's code view draws about 900 characters of the C starter with
+`kit_text`, which wrote each glyph pixel through a clip test. A glyph wholly inside the
+clip and the buffer now writes its 16 rows straight; a cut glyph keeps the per-pixel
+path, and the `text_cut` LIBKIT probe checks that both draw the same pixels. Measured
+from `create studio` in the shell to the first frame with the project tree drawn, on
+the V2 desktop: 96M to 112M cycles with the code view before the change (16M-cycle
+steps), 48M after and 40M for the placeholder label it replaces (1M-cycle steps). No ISA, ABI or
+format changed.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

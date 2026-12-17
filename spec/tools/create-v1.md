@@ -9,8 +9,13 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 Run `make run-gui`. Click CREATE for the default C project or enter
 `create QUEST lisp` in the floating shell. CREATE opens a window on the
-desktop for the project. Press F5 to play. Move with the arrow keys or WASD.
-Pick up a gem to hear the synth. Press Q to return to the studio.
+desktop for the project, with its source in the code view. Press F5 to
+play. Move with the arrow keys or WASD. Pick up a gem to hear the synth.
+Press Q to return to the studio. In the C starter, click just before the
+`1` in `static int x = 1, y = 1;` on line 10, type `2` and press Delete; in
+Lisp, change `(defparameter *x* 1)` on line 7 to `(defparameter *x* 2)` the
+same way. Press F5 again and take one step right. Your character now starts
+next to the first gem.
 
 The launch target uses a volatile image. For a persistent disk, build
 `build/gui-v2.img`, `build/cons32-desktop` and `build/kernel.c32n`. Copy
@@ -65,10 +70,21 @@ first, and Split again brings it back. The Output pane's Build tab lists
 the last build's compiler, linker or Lisp diagnostics, ending with
 `Build failed` after a failure, and comes back into view when a build
 fails. The status line describes the toolbar button
-under the pointer, or the last result.
+under the pointer, or the last result, and while the code is the active
+document it reports the caret as `Ln L, Col C`.
 
-In this version each document shows its name only. The code, map, art and
-music editors return as views of their own.
+The code document is the source with line numbers and a vertical scroll
+bar. Syntax colours recognise comments, literals, keywords and function
+calls in the theme's colours. After a failed build the line of the first
+error that names the source is filled in the theme's error colour until
+the next build. In this version the map, sprite, tile and music documents
+show their names only; their editors return as views of their own.
+
+| Code view | How to use it |
+| --- | --- |
+| Pointer | Click to place the caret. The scroll bar and the wheel scroll the lines. |
+| Keys | Arrows, Home, End and Page Up/Down move the caret. Backspace and Delete erase, Enter keeps the line's indent and Tab types four spaces. |
+| Edit | Ctrl+C and Ctrl+X act on the line, Ctrl+A selects the whole buffer, Ctrl+V pastes clipboard text and Ctrl+Z undoes. Typing replaces a selected buffer. |
 
 | Menu | Items |
 | --- | --- |
@@ -87,10 +103,10 @@ Undo and Find; Build and Run; and Split, with a tooltip on each.
   existing name opens that project.
 - **Open Project** opens a file dialog on `/WORK`. Choose the project's
   folder, or any file in it.
-- **Edit** commands act on the shown document: Undo, Cut, Copy, Paste and
-  Select All on the code, Undo on the map. Code has 12 undo steps, the
-  map has 16. Cut and Copy take the current line, or all the code after
-  Select All.
+- **Edit** commands act on the active document, the tab last chosen or
+  the code after a click in it: Undo, Cut, Copy, Paste and Select All on
+  the code, Undo on the map. Code has 12 undo steps, the map has 16. Cut
+  and Copy take the current line, or all the code after Select All.
 - **Import** opens a file dialog on `/WORK`. A sprite replaces the bank of
   the Sprites document last shown, bank 0 at first. Tiles replace the map
   palette from tile 1 on. Imports take effect at once, and Save or a build
@@ -164,8 +180,9 @@ and eight 1,024-byte frame slots. Each used frame starts with side² indices.
 The atlas has 4,096 hardware tiles. The map art occupies 256 and each
 sprite frame takes side²/4. The remaining 280 bytes hold a MUS1 score or
 zeros. Run `make -j3 test-create` for the guest integration tests: the
-studio's frame, resizing and quit prompt, the desktop icon and a game
-built and played in each language, all on the V2 desktop.
+studio's frame, resizing, quit prompt and code view, the desktop icon, and
+a game edited in the code view, built and played in each language, all on
+the V2 desktop.
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

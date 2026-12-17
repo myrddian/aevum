@@ -107,6 +107,24 @@ static void check_text_clips(void)
     report("text_clips", ok, "glyph cell");
 }
 
+/* A glyph that the clip cuts draws, column for column, what the same glyph draws whole. */
+static void check_text_cut(void)
+{
+    static uint8_t whole[16 * 16];
+    KitCanvas c = canvas_for((KitRect){0, 0, 16, 16});
+    kit_text(&c, 3, 0, "A", KIT_ROLE_INK, KIT_ROLE_FACE);
+    memcpy(whole, pixels, sizeof whole);
+    c = canvas_for((KitRect){0, 0, 7, 16});
+    kit_text(&c, 3, 0, "A", KIT_ROLE_INK, KIT_ROLE_FACE);
+    bool ok = count(theme.role[KIT_ROLE_INK]) > 0;
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 16; x++) {
+            ok = ok && pixels[y * 16 + x] == (x < 7 ? whole[y * 16 + x] : 0);
+        }
+    }
+    report("text_cut", ok, "cut glyph differs from the whole one");
+}
+
 static void check_icon(void)
 {
     static uint8_t bitmap[256];
@@ -221,6 +239,7 @@ int main(int argc, char **argv)
     check_fill_clips();
     check_bevel_edges();
     check_text_clips();
+    check_text_cut();
     check_icon();
     check_decode_words();
     check_theme_no_desktop();

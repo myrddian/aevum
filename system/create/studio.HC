@@ -118,8 +118,23 @@ static U0 StudioPlace(KitObject *self, KitRect area)
     kit_place(((class Studio *)self)->body, area);
 }
 
+// The status line reports the caret while the code is the active document.
+static U0 StudioWhere()
+{
+    U8 where[24];
+    I32 slot = ViewActive();
+    where[0] = 0;
+    if (slot >= 0 && docs[slot].kind == VIEW_CODE) {
+        CodeWhere(where);
+    }
+    if (status) {
+        kit_status_field(status, 0, where);
+    }
+}
+
 static U0 StudioDraw(KitObject *self, KitCanvas *canvas)
 {
+    StudioWhere();
     kit_draw(((class Studio *)self)->body, canvas);
 }
 
@@ -310,7 +325,7 @@ I32 StudioRun()
 {
     I32 result = 0;
 
-    if (!kit_register(&studio_class) || !StudioOpen()) {
+    if (!kit_register(&studio_class) || !kit_register(&code_class) || !StudioOpen()) {
         return STUDIO_NO_WINDOW;
     }
     while (!quitting) {
