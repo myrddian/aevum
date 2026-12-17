@@ -310,7 +310,7 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
   the error line plus syntax colours), which forces a STYLE reload mid-list.
 - [ ] **Step 2:** Run `make test-create`. Expected: PASS before the change, because text still goes through PIXELS.
   It is the guard for this task.
-- [ ] **Step 3: Implement** `draw_text.HC`.
+- [ ] **Step 3: Implement** `dl_text.HC`.
 - [ ] **Step 4:** Run `make test-create`, `make test-desktop` and `make test`. Expected: PASS, with every replay screen
   equal.
 - [ ] **Step 5:** Commit "Draw LIBKIT text on the GPU with the tile program".
