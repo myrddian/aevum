@@ -31,7 +31,7 @@ build/cart-%.o: system/create/%.c system/create/runtime.h system/create/cart.h $
 	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) system/libkit/kit.h \
-                       build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+                       system/libkit/kit_window.h build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o build/create.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libkit.o build/libgui.o
@@ -68,8 +68,10 @@ build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o 
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
 # CREATE runs on the V2 desktop (tests/integration/gui/create.py): its frame, resizing and quit prompt
-# (studio), the desktop icon and the game's loan (desktop), and a game in each language.
-CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio test-create-desktop test-create-diag
+# (studio), the desktop icon and the game's loan (desktop), typing, focus, the close box and the
+# project checks (input), and a game in each language.
+CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio test-create-desktop test-create-input \
+               test-create-diag
 .PHONY: test-create $(CREATE_TESTS)
 test-create: $(CREATE_TESTS)
 

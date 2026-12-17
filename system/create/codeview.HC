@@ -205,7 +205,7 @@ static U0 CodeCaret(KitCanvas *canvas, KitObject *self)
     kit_fill(canvas, bar, line + 1 == error_line ? KIT_ROLE_LIGHT : KIT_ROLE_ACCENT);
 }
 
-// Also the row that the view's foot cuts through.
+// Also the row that the view's foot cuts through. Rows outside the clip are skipped.
 static U0 CodeDraw(KitObject *self, KitCanvas *canvas)
 {
     class CodeView *v = (class CodeView *)self;
@@ -214,7 +214,10 @@ static U0 CodeDraw(KitObject *self, KitCanvas *canvas)
     kit_fill(canvas, self->area, KIT_ROLE_PANE);
     I32 at = FindLine(top);
     for (I32 r = 0; r <= CodeRows(self) && at <= length; r++) {
-        CodeRow(canvas, self, top + r, at, self->area.y + CODE_ROW * r);
+        I32 y = self->area.y + CODE_ROW * r;
+        if (y + CODE_ROW > canvas->clip.y && y < canvas->clip.y + canvas->clip.h) {
+            CodeRow(canvas, self, top + r, at, y);
+        }
         at = End(at) + 1;
     }
     CodeCaret(canvas, self);

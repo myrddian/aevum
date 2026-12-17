@@ -360,6 +360,9 @@ if __name__ == "__main__":
             desktop_game()
         elif language == "studio":
             studio()
+        elif language == "input":
+            import create_input
+            create_input.main()
         else:
             test(language)
 

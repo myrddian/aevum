@@ -192,10 +192,46 @@ static int resizable(void)
     return gui_close(&window);
 }
 
+/* Sleeps through a burst of input, then prints the words it got in order: characters as they are, a
+ * focus word as + (gained) or - (lost). It stops when no word has come for half a second. */
+static int backlog(void)
+{
+    char seen[80];
+    int32_t n = 0;
+    int32_t idle = 0;
+    uint32_t event;
+    if (gui_open(&window, "Backlog", 64, 32)) {
+        return 30;
+    }
+    paint(8);
+    Print("BACKLOG READY\n");
+    TaskSleep(1500);
+    while (n < 79 && idle < 50) {
+        int32_t got = gui_poll(&window, &event);
+        if (got <= 0) {
+            TaskSleep(10);
+            idle++;
+            continue;
+        }
+        idle = 0;
+        if (event >> 24 == 7) {
+            seen[n++] = (char)(event & 0x7F);
+        } else if (event >> 24 == 0x0E) {
+            seen[n++] = (event & 1) ? '+' : '-';
+        }
+    }
+    seen[n] = 0;
+    Print("BACKLOG %s\n", seen);
+    return gui_close(&window);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "kit")) {
         return resizable();
+    }
+    if (argc > 1 && !strcmp(argv[1], "backlog")) {
+        return backlog();
     }
     if (argc > 1 && !strcmp(argv[1], "patch")) {
         return patches();

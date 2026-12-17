@@ -13,10 +13,10 @@ LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_dra
                kit_tree_add kit_tree_expand kit_list_clear kit_list_add \
                kit_window_open kit_window_root kit_window_step kit_window_input kit_window_inputs kit_window_damage \
                kit_window_overlay kit_window_resizer kit_window_modal kit_dialog_open kit_dialog_panel kit_file_dialog \
-               kit_window_theme kit_window_gui kit_window_close \
+               kit_window_theme kit_window_gui kit_window_close kit_window_scoped \
                kit_menu_begin kit_menu_title kit_menu_item kit_menu_separator kit_menu_send kit_menu_enable
 
-LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_internal.h system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_window.h system/libkit/kit_internal.h system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
 build/libkit-canvas.o: system/libkit/canvas.c $(LIBKIT_HEADERS) system/include/software_font.h build/font8x16.h build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@ $<
@@ -29,7 +29,7 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
                 build/libkit-iconbar.o build/libkit-tooltip.o build/libkit-scrollbar.o build/libkit-status.o \
                 build/libkit-rows.o build/libkit-tree.o build/libkit-list.o build/libkit-textfield.o \
                 build/libkit-dialog.o build/libkit-folderlist.o build/libkit-filedialog.o \
-                build/libkit-window.o build/libkit-menu.o build/cons32-ld
+                build/libkit-window.o build/libkit-damage.o build/libkit-menu.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
 KIT_PROBE_PARTS = containers controls views routing window dialogs edges resize sizing

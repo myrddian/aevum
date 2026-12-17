@@ -100,6 +100,7 @@ class GuiFrame {
 #define PANE_PIXELS 1
 #define PANE_SCENE 2
 #define PANE_SHARED 3
+#define PANE_BACKLOG 64 // ordered event words a pixel window's full port can wait for (client_input.HC)
 
 // The kind of pane a command opens, and a pixel pane's surface size in pixels.
 class PaneKind {
@@ -150,6 +151,9 @@ class Pane {
     U32 *words;
     I32 kind;       // PANE_TEXT, PANE_PIXELS, PANE_SCENE or PANE_SHARED
     U32 motion, release; // coalesced pointer position and pending end of a drag
+    U32 backlog[PANE_BACKLOG]; // words posted after the port filled, oldest at backlog_head
+    I32 backlog_head, backlog_count;
+    Bool close_asked; // the close box asked the client, which has not presented since
     I32 events;     // a shared pane's client-owned event port
     I32 shared_id;  // handle to both images, unique for the lifetime of this pane
     U8 *shared_base;

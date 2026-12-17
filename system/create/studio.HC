@@ -93,33 +93,6 @@ static Bool StudioKey(const KitEvent *e)
     return command != 0;
 }
 
-static Bool StudioEvent(KitObject *self, const KitEvent *e)
-{
-    class Studio *s = (class Studio *)self;
-
-    if (e->kind == KIT_EV_MENU) {
-        Command(e->code);
-        return true;
-    }
-    if (e->kind == KIT_EV_KEY && StudioKey(e)) {
-        return true;
-    }
-    if (e->kind == KIT_EV_CHAR && control_down) {
-        return true;
-    }
-    return kit_event(s->body, e);
-}
-
-static U0 StudioMeasure(KitObject *self, KitSize *wanted)
-{
-    kit_measure(((class Studio *)self)->body, wanted);
-}
-
-static U0 StudioPlace(KitObject *self, KitRect area)
-{
-    kit_place(((class Studio *)self)->body, area);
-}
-
 // The status line reports the caret while the code is the active document.
 static U0 StudioWhere()
 {
@@ -134,6 +107,38 @@ static U0 StudioWhere()
     if (status) {
         kit_status_field(status, 0, where);
     }
+}
+
+#include "typing.HC"
+
+static Bool StudioEvent(KitObject *self, const KitEvent *e)
+{
+    class Studio *s = (class Studio *)self;
+
+    if (e->kind == KIT_EV_MENU) {
+        Command(e->code);
+        return true;
+    }
+    if (e->kind == KIT_EV_KEY && StudioKey(e)) {
+        return true;
+    }
+    if (e->kind == KIT_EV_CHAR && control_down) {
+        return true;
+    }
+    if (e->kind == KIT_EV_KEY || e->kind == KIT_EV_CHAR) {
+        return Typed(s->body, e);
+    }
+    return kit_event(s->body, e);
+}
+
+static U0 StudioMeasure(KitObject *self, KitSize *wanted)
+{
+    kit_measure(((class Studio *)self)->body, wanted);
+}
+
+static U0 StudioPlace(KitObject *self, KitRect area)
+{
+    kit_place(((class Studio *)self)->body, area);
 }
 
 static U0 StudioDraw(KitObject *self, KitCanvas *canvas)

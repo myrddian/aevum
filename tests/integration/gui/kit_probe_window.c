@@ -177,6 +177,57 @@ static void check_window_wheel(void)
     report("window_wheel", ok, "wheel notches or their target");
 }
 
+/* Paints its area in the role in its flags. A character sets the role to the character's code and,
+ * as an editor marks the cell it typed in, damages a 10 by 10 square at 20, 20 and says so. */
+static KitWindow *scoped_host;
+
+static bool scoped_event(KitObject *self, const KitEvent *e)
+{
+    if (e->kind != KIT_EV_CHAR) {
+        return false;
+    }
+    self->flags = e->code;
+    kit_window_damage(scoped_host, (KitRect){20, 20, 10, 10});
+    kit_window_scoped(scoped_host);
+    return true;
+}
+
+static const KitClassTable scoped_class = {KIT_OBJECT_V1, "Scoped", sizeof(KitObject), 0, 0, 0, 0, counter_draw,
+                                           scoped_event,  0,        0};
+
+/* An event whose handler damaged what it changed redraws only that: the square takes the new role
+ * and the rest of the window keeps the old. Two rectangles far apart are drawn without the pixels
+ * between them. */
+static void check_window_scoped(void)
+{
+    KitWindow *kw = opened("window_scoped");
+    if (!kw || !kit_register(&scoped_class)) {
+        report("window_scoped", false, "scoped class");
+        return;
+    }
+    const struct KitTheme *t = kit_window_theme(kw);
+    KitObject *o = kit_create("Scoped", 0, 0, 0);
+    o->flags = KIT_ROLE_GO;
+    scoped_host = kw;
+    kit_window_root(kw, o);
+    kit_window_step(kw);
+    kit_window_input(kw, 0x07000000u | KIT_ROLE_STOP);
+    kit_window_step(kw);
+    uint8_t go = t->role[KIT_ROLE_GO];
+    uint8_t stop = t->role[KIT_ROLE_STOP];
+    bool ok = go != stop && count_in(kw, stop, (KitRect){20, 20, 10, 10}) == 100 &&
+              count_in(kw, go, (KitRect){0, 0, W, 20}) == W * 20;
+    o->flags = KIT_ROLE_PANE;
+    kit_window_damage(kw, (KitRect){0, 0, 4, 4});
+    kit_window_damage(kw, (KitRect){W - 4, H - 4, 4, 4});
+    kit_window_step(kw);
+    uint8_t pane = t->role[KIT_ROLE_PANE];
+    ok = ok && count_in(kw, pane, (KitRect){0, 0, 4, 4}) == 16 && count_in(kw, pane, (KitRect){W - 4, H - 4, 4, 4}) == 16;
+    ok = ok && count_in(kw, pane, (KitRect){100, 100, 100, 100}) == 0;
+    report("window_scoped", ok, "scoped or separate damage redrew more or less than it marked");
+    kit_window_close(kw);
+}
+
 int check_window(void)
 {
     if (!kit_register(&counter_class)) {
@@ -186,6 +237,7 @@ int check_window(void)
     check_window_relayout();
     check_window_overlay();
     check_window_wheel();
+    check_window_scoped();
     Print("WINDOW DONE\n");
     return 0;
 }

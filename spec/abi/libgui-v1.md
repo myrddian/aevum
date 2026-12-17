@@ -432,8 +432,8 @@ Choosing posts the menu event word `0x0A000000 | command`
 `KIT_EV_MENU`, but only when the window is still the one the menu opened
 for and its tree's generation is still the one the menu opened with. The
 GUI also closes an open menu whose window sends a new tree, closes or loses
-the focus, so a stale item is never chosen. A full event port drops the
-command.
+the focus, so a stale item is never chosen. A command that finds the
+window's event port full waits in its backlog with the other input.
 
 The desktop's [Logo object](../tools/logo-v1.md), `LOGO.OBJ`, and the
 `logo` command launch the client directly and let it open a single shared
@@ -467,9 +467,16 @@ of the pane body. Check against the image dimensions before indexing because
 the pointer can be over the margin. GUI shortcuts remain with the session.
 The GUI coalesces motion between buttons or keys within a frame. The
 window receiving a left press gets its release even outside the pane.
-Drain input regularly. The port holds eight events. The GUI retries
-pending motion and a captured release, but can drop other input on overflow. Closing the pane sets a separate shared word so a full event queue
-cannot lose the close indication.
+Drain input regularly. The port holds eight events. The GUI keeps the
+latest motion and a captured release until the port takes them. Every other
+word, keys, characters, buttons and menu commands, goes in order: what the
+full port cannot take waits in the window's backlog of 64 words, and each
+frame the GUI posts the backlog, oldest first, as far as the port has room,
+then the latest motion and then the release. A motion or release still
+waiting when another word comes enters the backlog before it, so the window
+sees every word in the order it happened. Once 64 words wait, a further word
+is dropped until the client drains its port. Closing the pane sets a
+separate shared word so a full event queue cannot lose the close indication.
 
 ## Virtual console panes
 

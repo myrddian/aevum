@@ -1,0 +1,56 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#include "kit_internal.h"
+
+/* A window's damage as a few separate rectangles, so that a keystroke's row and the status line far
+ * below it are drawn and presented without everything between them. */
+
+static bool touches(KitRect a, KitRect b)
+{
+    return a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+}
+
+static KitRect bound(KitRect a, KitRect b)
+{
+    int32_t x0 = a.x < b.x ? a.x : b.x;
+    int32_t y0 = a.y < b.y ? a.y : b.y;
+    int32_t x1 = a.x + a.w > b.x + b.w ? a.x + a.w : b.x + b.w;
+    int32_t y1 = a.y + a.h > b.y + b.h ? a.y + a.h : b.y + b.h;
+    return (KitRect){x0, y0, x1 - x0, y1 - y0};
+}
+
+static void take(KitDamage *d, int32_t i)
+{
+    d->count--;
+    d->rect[i] = d->rect[d->count];
+}
+
+void kit_damage_add(KitDamage *d, KitRect r)
+{
+    int32_t i = 0;
+
+    while (i < d->count) {
+        if (touches(d->rect[i], r)) {
+            r = bound(d->rect[i], r);
+            take(d, i);
+            i = 0;
+        } else {
+            i++;
+        }
+    }
+    if (d->count == KIT_DAMAGE_MAX) {
+        while (d->count > 0) {
+            r = bound(d->rect[0], r);
+            take(d, 0);
+        }
+    }
+    d->rect[d->count++] = r;
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

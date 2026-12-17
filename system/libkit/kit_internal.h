@@ -97,6 +97,18 @@ int32_t kit_dir_read(const char *folder, KitDirEntry *out, int32_t max);
 /* A dialog's content asks for the dialog to close with OK, which it does when OK is enabled. */
 void kit_dialog_accept(KitObject *dialog);
 
+/* A window's damage (damage.c): at most KIT_DAMAGE_MAX rectangles that do not touch. kit_damage_add
+ * takes a rectangle within the image and not empty: one that touches others joins them, and one
+ * more than fits joins every rectangle into one. */
+#define KIT_DAMAGE_MAX 4
+
+typedef struct {
+    KitRect rect[KIT_DAMAGE_MAX];
+    int32_t count;
+} KitDamage;
+
+void kit_damage_add(KitDamage *d, KitRect r);
+
 /* The window's menu tree (menu.c): kit_window_keep_menu frees the one it held unless it is m, and
  * kit_window_close frees the last with kit_menu_free. */
 KitMenu *kit_window_menu(KitWindow *kw);

@@ -117,7 +117,7 @@ static U0 MenuChoose(class GuiState *g, I32 i)
 
     MenuDropClose(g);
     if (current) {
-        PostInput(p, GUI_EVENT_MENU | (command & 0xFFFFFF));
+        PostOrdered(p, GUI_EVENT_MENU | (command & 0xFFFFFF));
     } else if (pane == MENU_SYSTEM) {
         SysChoose(g, item);
     } else if (pane < 0 && command == MENU_NEW_SHELL) {

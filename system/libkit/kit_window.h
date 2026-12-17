@@ -1,0 +1,127 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See COPYING.LESSER and LICENSE for the terms governing use, modification, and
+ * redistribution.
+ */
+
+#ifndef CONS32_LIBKIT_WINDOW_H
+#define CONS32_LIBKIT_WINDOW_H
+
+/* Part of kit.h, which includes it: LIBKIT's window host, dialogs and menus. */
+
+/* Window host: a resizable LIBGUI window on DESKTOP (gui_open_kit) whose image a root object fills.
+ * kit_window_open takes the window's title, its image size and its least size, loads the theme and
+ * returns null on a failure. The window owns its root: kit_window_root destroys the previous one,
+ * places the new one over the whole image and redraws, and kit_window_close destroys it with the
+ * window. kit_window_step polls up to 16 event words and handles each as kit_window_input does,
+ * sends the root a KIT_EV_TIMER every 250 ms of TimeMs, redraws what was damaged and presents it.
+ * It returns 0 to go on, or a negative KERR once the window has closed; call it from the program's
+ * loop with a short sleep between calls.
+ *
+ * kit_window_input handles one console event word, for programs that make their own: a resize
+ * replaces the image (gui_resize) and places the root again, a theme change reloads the theme and
+ * sends the root KIT_EV_THEME, a motion moves the pointer, and a button or wheel word goes to the
+ * root at the pointer. Any event the root consumes, and every resize and theme change, damages the
+ * whole window, unless what handled the event called kit_window_scoped. Returns 0, or a negative
+ * KERR when the image could not be replaced; unless the size was invalid the window then tries
+ * again at the next step.
+ *
+ * kit_window_inputs handles several words as one poll's, which is what kit_window_step does with
+ * the up to 16 it polls: every resize word only notes its size, and the last one is made once after
+ * the others, so ten events of a drag cost one new image. Returns kit_window_input's result for that
+ * resize, or 0. A failed resize is made again at the next kit_window_step. A theme change that the
+ * desktop cannot answer keeps the previous theme and still redraws. kit_window_open asks for the
+ * image rounded up to whole 8 by 16 pixel cells, which is the body the desktop gives the window, so
+ * that the two agree until the first resize; read the image's size from kit_window_gui.
+ *
+ * kit_window_damage marks part of the image for the next step to draw, for a change the program
+ * made itself. The step draws and presents up to 4 separate rectangles, so a change far from
+ * another costs only its own pixels; rectangles that touch, or a fifth, are drawn as their bounds.
+ * kit_window_scoped, called while an event is handled, says that the handler has already marked
+ * all the event changed with kit_window_damage, so the consumed event does not damage the whole
+ * window; it lasts for that event only. Use it where a change is small and frequent, such as a
+ * keystroke in an editor, and keep whole redraws for changes of layout.
+ *
+ * kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root, where no
+ * sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
+ * kit_window_modal puts modal, owned by owner, over the window until a null modal takes owner's off.
+ * It is placed over the whole image (again after a resize), drawn after the root and before the
+ * overlay, and gets every motion, button, key, char, wheel and menu event, which the root then never
+ * sees; timer and theme events reach the root and then the modal object. A modal object that is
+ * destroyed while up, or when its window closes (kit_window_close destroys it), takes itself off.
+ * kit_window_gui gives the LIBGUI window for calls LIBKIT does not wrap: its writable page holds the
+ * image last drawn. */
+/* Makes the window's resizes through resizer in place of gui_resize, which a null resizer restores:
+ * a seam for tests that need a resize to fail on demand, such as with KERR_BUSY. */
+typedef int32_t (*KitResizer)(GuiWindow *w, int32_t width, int32_t height);
+void kit_window_resizer(KitWindow *kw, KitResizer resizer);
+KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
+void kit_window_root(KitWindow *kw, KitObject *root);
+int32_t kit_window_step(KitWindow *kw);
+int32_t kit_window_input(KitWindow *kw, uint32_t word);
+int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count);
+void kit_window_damage(KitWindow *kw, KitRect r);
+void kit_window_scoped(KitWindow *kw);
+void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay);
+void kit_window_modal(KitWindow *kw, KitObject *owner, KitObject *modal);
+const struct KitTheme *kit_window_theme(KitWindow *kw);
+GuiWindow *kit_window_gui(KitWindow *kw);
+void kit_window_close(KitWindow *kw);
+
+/* Dialogs, also built in: "Dialog" and "FileDialog" (the body of the file dialog). kit_dialog_open
+ * makes a bevelled panel with a title bar, content and an OK and a Cancel button, centred within
+ * the window's current size, and puts it up as the window's modal object (kit_window_modal), so it
+ * captures all input to the window until it closes. The dialog owns content and destroys it with
+ * itself, also when it returns null; a null ok or cancel leaves out that button. The caller then
+ * sets notify, owner and command on the returned object. The panel is the content's measured size
+ * and a margin of 8 around it, kept 4 pixels within the window; the buttons are in a row at the
+ * bottom edge, right aligned, Cancel outermost, each 24 high and at least 72 wide, 8 apart. Mouse
+ * events go to the content or a button under the pointer, key and char events to the content. Escape
+ * closes the dialog with KIT_CLOSED, as does Cancel. OK, and Enter when the content does not take
+ * it, closes with KIT_ACTIVATED. A dialog whose content answers KIT_PROP_ENABLED (when it does not,
+ * OK is enabled) enables OK only when that is 1. KIT_PROP_TEXT is the content's. A closing dialog
+ * takes itself off the window before the notification, which is the last thing it does, so the
+ * owner may destroy it there or later; it must do so, as only a dialog still up when its window
+ * closes is destroyed with it. kit_dialog_panel gives the panel's area.
+ *
+ * kit_file_dialog is a dialog whose content is a path field over a list of the folder's entries
+ * from DirList, folders first and each group in directory order, each with KIT_ICON_FOLDER or
+ * KIT_ICON_FILE, led by ".." except at "/" and in a path that names no folder. A press on an entry
+ * puts its full path in the field; a double click or Enter on a folder enters it (".." goes up) and
+ * on a file takes it. The field edits the path, which lists the folder it names, or the folder
+ * that holds the file it names. OK delivers the field's text, at most 127 bytes, through
+ * kit_get(dialog, KIT_PROP_TEXT). It is enabled when the path names a folder or a file, and in a
+ * save dialog also when it names a new file in a folder. A path that names nothing, in an open
+ * dialog, lists nothing, leaves the field editable and disables OK until a valid path is typed. */
+KitObject *kit_dialog_open(KitWindow *kw, const char *title, KitObject *content, const char *ok, const char *cancel);
+KitRect kit_dialog_panel(KitObject *dialog);
+KitObject *kit_file_dialog(KitWindow *kw, const char *title, const char *start_path, bool save, KitNotify notify,
+                           void *owner, int32_t command);
+
+/* Menus. The desktop draws the focused window's menus in its top bar (gui.v1 type 15) and posts the
+ * command of an item the user chooses, which reaches the root as KIT_EV_MENU. kit_menu_begin starts
+ * a tree whose bar begins with app_name in bold (none for a null or empty name); then each
+ * kit_menu_title starts a menu, & before a letter marking its Alt letter, and kit_menu_item and
+ * kit_menu_separator add to the last menu. An item before any title, or past the 128th record, is
+ * left out; labels keep 23 bytes and keys 11. key is the shortcut's label, shown only: the program
+ * still handles the key itself. Commands are 24-bit. kit_menu_send gives the tree to the window,
+ * which sends it and keeps it until the next tree or the window closes; with a null window it frees
+ * the tree. It returns 0 or a negative KERR. kit_menu_enable enables or disables the window's items
+ * with command and, when that changes one, sends the tree again. */
+#define KIT_MENU_DISABLED 1u
+#define KIT_MENU_CHECKED 2u
+
+typedef struct KitMenu KitMenu;
+
+KitMenu *kit_menu_begin(const char *app_name);
+void kit_menu_title(KitMenu *m, const char *label);
+void kit_menu_item(KitMenu *m, const char *label, const char *key, int32_t command, uint32_t flags);
+void kit_menu_separator(KitMenu *m);
+int32_t kit_menu_send(KitWindow *kw, KitMenu *m);
+void kit_menu_enable(KitWindow *kw, int32_t command, bool on);
+
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

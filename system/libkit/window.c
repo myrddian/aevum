@@ -27,7 +27,8 @@ struct KitWindow {
     KitObject *overlay_owner;
     KitObject *modal; /* takes every input event while it is set */
     KitObject *modal_owner;
-    KitRect damage; /* w 0 when nothing is to be drawn */
+    KitDamage damage; /* what the next step draws */
+    bool scoped;      /* the event being handled damaged what it changed itself */
     int32_t px, py; /* the pointer, from the last motion */
     uint32_t tick;  /* TimeMs at the last timer tick */
     int32_t want_w; /* a resize still to make, or 0 */
@@ -50,18 +51,17 @@ void kit_window_damage(KitWindow *kw, KitRect r)
     int32_t y0 = r.y < 0 ? 0 : r.y;
     int32_t x1 = r.x + r.w > kw->gui.width ? kw->gui.width : r.x + r.w;
     int32_t y1 = r.y + r.h > kw->gui.height ? kw->gui.height : r.y + r.h;
-    KitRect d = kw->damage;
 
-    if (x1 <= x0 || y1 <= y0) {
-        return;
+    if (x1 > x0 && y1 > y0) {
+        kit_damage_add(&kw->damage, (KitRect){x0, y0, x1 - x0, y1 - y0});
     }
-    if (d.w > 0) {
-        x0 = d.x < x0 ? d.x : x0;
-        y0 = d.y < y0 ? d.y : y0;
-        x1 = d.x + d.w > x1 ? d.x + d.w : x1;
-        y1 = d.y + d.h > y1 ? d.y + d.h : y1;
+}
+
+void kit_window_scoped(KitWindow *kw)
+{
+    if (kw) {
+        kw->scoped = true;
     }
-    kw->damage = (KitRect){x0, y0, x1 - x0, y1 - y0};
 }
 
 /* The desktop rounds a window's opening body up to whole cells and does not tell the client, so the
@@ -148,23 +148,36 @@ static bool is_input(KitEventKind kind)
            kind == KIT_EV_WHEEL || kind == KIT_EV_MENU;
 }
 
-/* Gives the root an event, damaging the whole window when it is consumed: the host cannot tell
- * which object changed. While a modal object is up it takes all input and the root sees none; timer,
- * focus and theme events reach the root and then the modal object. The modal object may be
- * destroyed by what it is told, so nothing here touches it afterwards. */
-static void deliver(KitWindow *kw, KitEvent *e)
+/* After an object handled an event: unless it damaged what it changed itself (kit_window_scoped),
+ * a consumed event damages the whole window, as the host cannot tell which object changed. */
+static bool settle(KitWindow *kw, bool consumed)
 {
+    if (consumed && !kw->scoped) {
+        kit_window_damage(kw, whole(kw));
+    }
+    kw->scoped = false;
+    return consumed;
+}
+
+/* Gives the root an event. While a modal object is up it takes all input and the root sees none;
+ * timer, focus and theme events reach the root and then the modal object. The modal object may be
+ * destroyed by what it is told, so nothing here touches it afterwards. Returns whether the root
+ * consumed the event. */
+static bool deliver(KitWindow *kw, KitEvent *e)
+{
+    bool consumed;
+
+    kw->scoped = false;
     if (kw->modal && is_input(e->kind)) {
         kit_event(kw->modal, e);
-        kit_window_damage(kw, whole(kw));
-        return;
+        settle(kw, true);
+        return false;
     }
-    if (kit_event(kw->root, e)) {
-        kit_window_damage(kw, whole(kw));
+    consumed = settle(kw, kit_event(kw->root, e));
+    if (kw->modal) {
+        settle(kw, kit_event(kw->modal, e));
     }
-    if (kw->modal && kit_event(kw->modal, e)) {
-        kit_window_damage(kw, whole(kw));
-    }
+    return consumed;
 }
 
 /* Makes the pending resize. On a failure that a later try can mend, such as KERR_BUSY while the
@@ -184,7 +197,7 @@ static int32_t resize(KitWindow *kw)
     kw->want_h = 0;
     kit_place(kw->root, whole(kw));
     kit_place(kw->modal, whole(kw));
-    kw->damage.w = 0;
+    kw->damage.count = 0;
     kit_window_damage(kw, whole(kw));
     return 0;
 }
@@ -266,24 +279,29 @@ static void tick(KitWindow *kw)
     }
 }
 
-/* Fills the damage with the face, draws the root and then the overlay over it, clipped to the
- * damage, and copies that part to the front. */
+/* Each damaged rectangle in turn: fills it with the face, draws the root, the modal object and
+ * then the overlay over it, clipped to the rectangle, and copies that part to the front. A
+ * rectangle the desktop did not take stays damaged for the next step. */
 static void draw(KitWindow *kw)
 {
     uint8_t *pixels = gui_pixels(&kw->gui);
-    KitRect d = kw->damage;
+    KitDamage left = {{{0, 0, 0, 0}}, 0};
 
-    if (d.w <= 0 || !pixels) {
+    if (!pixels) {
         return;
     }
-    KitCanvas canvas = {pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw};
-    kit_fill(&canvas, d, KIT_ROLE_FACE);
-    kit_draw_child(kw->root, &canvas);
-    kit_draw(kw->modal, &canvas);
-    kit_draw(kw->overlay, &canvas);
-    if (gui_present_rect(&kw->gui, d.x, d.y, d.w, d.h) == 0) {
-        kw->damage.w = 0;
+    for (int32_t i = 0; i < kw->damage.count; i++) {
+        KitRect d = kw->damage.rect[i];
+        KitCanvas canvas = {pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw};
+        kit_fill(&canvas, d, KIT_ROLE_FACE);
+        kit_draw_child(kw->root, &canvas);
+        kit_draw(kw->modal, &canvas);
+        kit_draw(kw->overlay, &canvas);
+        if (gui_present_rect(&kw->gui, d.x, d.y, d.w, d.h) != 0) {
+            kit_damage_add(&left, d);
+        }
     }
+    kw->damage = left;
 }
 
 int32_t kit_window_step(KitWindow *kw)

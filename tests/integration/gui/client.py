@@ -187,6 +187,28 @@ def kit_window(machine):
     expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])
 
 
+BURST = "abcdefghijklmnopqrstuvwxyz0123"
+
+
+def backlog(machine):
+    """Thirty characters while the client sleeps, more than its port of eight holds: all of them
+    reach it in order once it drains the port."""
+    machine.tool("console_send", id=3, text="run /WORK/PROBE backlog\n")
+    for _ in range(10):
+        machine.step(10_000_000)
+        if "BACKLOG READY" in lines(machine, 3):
+            break
+    expect(machine, "BACKLOG READY" in lines(machine, 3))
+    machine.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in BURST])
+    for _ in range(40):
+        machine.step(10_000_000)
+        if any(line.startswith("BACKLOG ") and line != "BACKLOG READY" for line in lines(machine, 3)):
+            break
+    got = [line for line in lines(machine, 3) if line.startswith("BACKLOG ") and line != "BACKLOG READY"]
+    expect(machine, got and got[-1].replace("+", "") == "BACKLOG " + BURST)
+    machine.step(20_000_000)
+
+
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
     for graphics in ("v1", "v2"):
@@ -195,6 +217,7 @@ with tempfile.TemporaryDirectory() as directory:
         with Machine("build/cons32-mcp", "build/kernel.c32n", image,
                      "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-volatile") as machine:
             run(machine)
+            backlog(machine)
             if graphics == "v2":
                 kit_window(machine)
             print(f"LIBGUI {graphics} shared pages, consoles, resize, input and cleanup passed")
