@@ -318,6 +318,10 @@ bool kit_decode(uint32_t word, KitEvent *out);
  * destroyed while up, or when its window closes (kit_window_close destroys it), takes itself off.
  * kit_window_gui gives the LIBGUI window for calls LIBKIT does not wrap: its writable page holds the
  * image last drawn. */
+/* Makes the window's resizes through resizer in place of gui_resize, which a null resizer restores:
+ * a seam for tests that need a resize to fail on demand, such as with KERR_BUSY. */
+typedef int32_t (*KitResizer)(GuiWindow *w, int32_t width, int32_t height);
+void kit_window_resizer(KitWindow *kw, KitResizer resizer);
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
 void kit_window_root(KitWindow *kw, KitObject *root);
 int32_t kit_window_step(KitWindow *kw);

@@ -185,7 +185,6 @@ static int draw_in(int which, KitRect area)
         KitCanvas c = {pixels, CW, CH, {0, 0, CW, CH}, &theme, 0};
         kit_place(o, area);
         kit_draw(o, &c);
-        Print("ROWS"); for (int y = 0; y < 14; y++) { int k = 0; for (int x = 0; x < 20; x++) k += pixels[y*CW+x] != SENTINEL; Print(" %d", k); } Print("\n");
         n = outside(area);
         kit_destroy(o);
     }

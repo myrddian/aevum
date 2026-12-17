@@ -23,7 +23,7 @@ static int themes;
 static void counter_draw(KitObject *self, KitCanvas *canvas)
 {
     draws++;
-    kit_fill(canvas, self->area, KIT_ROLE_GO);
+    kit_fill(canvas, self->area, (uint8_t)self->flags);
 }
 
 static bool counter_event(KitObject *self, const KitEvent *e)
@@ -106,31 +106,79 @@ static void check_resize_storm(void)
     report("resize_storm", ok, "not exactly one image, at the last size");
 }
 
+/* A row of two fixed children of 250 pixels, which cannot fit the least window of 320 wide, and one
+ * that takes the rest. Every pixel of the image belongs to one of the three. */
+static KitObject *wide_row(KitWindow *kw, KitObject *out[3])
+{
+    KitObject *row = kit_create("Stack", 0, 0, 0);
+    static const uint32_t roles[3] = {KIT_ROLE_GO, KIT_ROLE_STOP, KIT_ROLE_PANE};
+
+    for (int i = 0; i < 3; i++) {
+        out[i] = kit_create("SizeCounter", 0, 0, 0);
+        out[i]->flags = roles[i];
+        kit_stack_add(row, out[i], i < 2 ? 250 : 0);
+    }
+    kit_window_root(kw, row);
+    kit_window_step(kw);
+    draws = 0;
+    return row;
+}
+
+/* Whether the image has its size and the three roles and nothing else on every pixel. */
+static bool image_covered(KitWindow *kw, int32_t w, int32_t h)
+{
+    GuiWindow *g = kit_window_gui(kw);
+    const uint8_t *role = kit_window_theme(kw)->role;
+    uint8_t *pixels = gui_pixels(g);
+    int32_t stray = 0;
+
+    if (!pixels || g->width != w || g->height != h) {
+        return false;
+    }
+    for (int32_t i = 0; i < w * h; i++) {
+        stray += pixels[i] != role[KIT_ROLE_GO] && pixels[i] != role[KIT_ROLE_STOP] &&
+                 pixels[i] != role[KIT_ROLE_PANE];
+    }
+    return stray == 0;
+}
+
+/* The third child has no room at the least size and is not drawn then: two draws, then three each.
+ * The least size, then a zoom with a theme change in the same poll, then the restore: the image
+ * always has its new size, is drawn once, holds nothing that is not a child's, and the restored
+ * layout fills the restored size. */
 static void check_theme_mid_resize(void)
 {
     KitWindow *kw = opened("theme_mid_resize", 400, 304);
-    GuiWindow *g = kw ? kit_window_gui(kw) : NULL;
-    uint32_t words[2] = {resize_word(480, 320), 0x0C000000u};
+    KitObject *c[3];
+    uint32_t least[1] = {resize_word(320, 208)};
+    uint32_t zoom[2] = {resize_word(1024, 688), 0x0C000000u};
+    uint32_t back[3] = {0x0C000000u, resize_word(640, 400), 0x0C000000u};
 
     if (!kw) {
         return;
     }
-    kit_window_inputs(kw, words, 2);
+    KitObject *row = wide_row(kw, c);
+    kit_window_inputs(kw, least, 1);
     kit_window_step(kw);
-    uint8_t *pixels = gui_pixels(g);
-    uint8_t go = kit_window_theme(kw)->role[KIT_ROLE_GO];
-    bool filled = pixels && pixels[0] == go && pixels[g->width * g->height - 1] == go;
-    bool ok = g->width == 480 && g->height == 320 && draws == 1 && themes == 1 && filled;
+    bool ok = image_covered(kw, 320, 208) && row->area.w == 320 && row->area.h == 208 && draws == 2;
+    kit_window_inputs(kw, zoom, 2);
+    kit_window_step(kw);
+    ok = ok && image_covered(kw, 1024, 688) && c[2]->area.x + c[2]->area.w == 1024 && draws == 5;
+    kit_window_inputs(kw, back, 3);
+    kit_window_step(kw);
+    ok = ok && image_covered(kw, 640, 400) && c[2]->area.x == 500 && c[2]->area.w == 140 &&
+         c[2]->area.h == 400 && draws == 8 && themes == 9;
     kit_window_close(kw);
-    report("theme_mid_resize", ok, "drawn not once, at the new size, or no theme event");
+    report("theme_mid_resize", ok, "image, layout, or draw count after the least size, a zoom or the restore");
 }
 
-/* A theme event that the desktop cannot answer keeps the roles the window had and still redraws.
- * The probe points the window at a service that does not exist for the length of the event. */
+/* The desktop cannot answer a theme change: the load itself fails, the window keeps the roles it
+ * had, and it still gets the event and redraws. */
 static void check_theme_failure(void)
 {
     KitWindow *kw = opened("theme_failure", 400, 304);
     GuiWindow *g = kw ? kit_window_gui(kw) : NULL;
+    struct KitTheme probe;
 
     if (!kw) {
         return;
@@ -138,45 +186,62 @@ static void check_theme_failure(void)
     struct KitTheme before = *kit_window_theme(kw);
     int32_t service = g->service;
     g->service = 0x7FFF;
+    bool failed = kit_theme_load(g, &probe) != 0;
     kit_window_input(kw, 0x0C000000u);
     g->service = service;
     kit_window_step(kw);
     const struct KitTheme *t = kit_window_theme(kw);
-    bool ok = memcmp(t->role, before.role, KIT_ROLES) == 0 && t->stamp == before.stamp && themes == 1;
-    ok = ok && draws == 1;
+    bool kept = memcmp(t->role, before.role, KIT_ROLES) == 0 && t->stamp == before.stamp;
     kit_window_close(kw);
-    report("theme_failure", ok, "the theme changed, or no theme event, or no redraw");
+    report("theme_failure", failed && kept && themes == 1 && draws == 1, "load succeeded, theme changed, or no redraw");
 }
 
-/* A resize that fails for a reason that a later try can mend stays pending and is made at the next
- * step. The desktop's KERR_BUSY, while it still releases the last image, cannot be had on demand, so
- * the probe takes the shared memory slots all, which fails gui_resize the same way, and frees them
- * again. A size that can never be had is dropped at once. */
+static int resizes;
+static int busy_left;
+
+/* gui_resize that says KERR_BUSY for the next busy_left calls. */
+static int32_t busy_resizer(GuiWindow *w, int32_t width, int32_t height)
+{
+    resizes++;
+    if (busy_left > 0) {
+        busy_left--;
+        return KERR_BUSY;
+    }
+    return gui_resize(w, width, height);
+}
+
+/* The desktop's KERR_BUSY leaves the old image in use and the resize pending: the next step makes it
+ * at the size asked for, a newer size replaces the pending one, and a step tries once, not twice. */
 static void check_resize_retry(void)
 {
     KitWindow *kw = opened("resize_retry", 400, 304);
     GuiWindow *g = kw ? kit_window_gui(kw) : NULL;
-    int32_t held[2 * SHM_SLOTS];
-    int32_t n = 0;
-    int32_t handle;
+    uint32_t batch[2] = {resize_word(480, 320), resize_word(560, 336)};
 
     if (!kw) {
         return;
     }
-    while (n < 2 * SHM_SLOTS && (handle = ShmCreate(16)) >= 0) {
-        held[n++] = handle;
-    }
-    int32_t status = kit_window_input(kw, resize_word(480, 320));
-    bool ok = status != 0 && status != KERR_INVALID && g->width == 400 && g->height == 304;
-    while (n > 0) {
-        ShmClose(held[--n]);
-    }
+    kit_window_resizer(kw, busy_resizer);
+    resizes = 0;
+    busy_left = 1;
+    bool ok = kit_window_input(kw, resize_word(480, 320)) == KERR_BUSY && g->width == 400 && resizes == 1;
     kit_window_step(kw);
-    ok = ok && g->width == 480 && g->height == 320 && draws >= 1;
-    report("resize_retry", ok, "a failed resize was not made again");
-    status = kit_window_input(kw, resize_word(1028, 320));
+    ok = ok && resizes == 2 && g->width == 480 && g->height == 320 && draws >= 1;
     kit_window_step(kw);
-    ok = status == KERR_INVALID && g->width == 480 && g->height == 320;
+    ok = ok && resizes == 2;
+    busy_left = 3;
+    resizes = 0;
+    ok = ok && kit_window_inputs(kw, batch, 2) == KERR_BUSY && resizes == 1 && g->width == 480;
+    kit_window_step(kw);
+    ok = ok && resizes == 2;
+    busy_left = 0;
+    kit_window_step(kw);
+    ok = ok && resizes == 3 && g->width == 560 && g->height == 336;
+    report("resize_retry", ok, "BUSY did not keep the resize pending or it was tried twice");
+    ok = kit_window_input(kw, resize_word(1028, 320)) == KERR_INVALID;
+    kit_window_resizer(kw, 0);
+    kit_window_step(kw);
+    ok = ok && g->width == 560 && g->height == 336;
     kit_window_close(kw);
     report("resize_invalid", ok, "an invalid size was kept or changed the image");
 }

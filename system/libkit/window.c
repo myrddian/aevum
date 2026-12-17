@@ -12,6 +12,7 @@
 
 #define POLL_MAX 16
 #define TICK_MS 250
+#define KIT_RESIZE_WORD 0x0B /* the kind in the top byte of a resize word */
 #define CELL_W 8 /* the desktop's cell, which sizes its windows */
 #define CELL_H 16
 
@@ -31,6 +32,7 @@ struct KitWindow {
     uint32_t tick;  /* TimeMs at the last timer tick */
     int32_t want_w; /* a resize still to make, or 0 */
     int32_t want_h;
+    KitResizer resizer; /* gui_resize unless a test put another */
 };
 
 static KitRect whole(const KitWindow *kw)
@@ -85,6 +87,13 @@ KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_
     kw->tick = TimeMs();
     kit_window_damage(kw, whole(kw));
     return kw;
+}
+
+void kit_window_resizer(KitWindow *kw, KitResizer resizer)
+{
+    if (kw) {
+        kw->resizer = resizer;
+    }
 }
 
 void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay)
@@ -161,7 +170,7 @@ static void deliver(KitWindow *kw, KitEvent *e)
  * desktop still releases the last image, it stays pending for the next step. */
 static int32_t resize(KitWindow *kw)
 {
-    int32_t status = gui_resize(&kw->gui, kw->want_w, kw->want_h);
+    int32_t status = (kw->resizer ? kw->resizer : gui_resize)(&kw->gui, kw->want_w, kw->want_h);
 
     if (status == KERR_INVALID) {
         kw->want_w = 0;
@@ -233,13 +242,16 @@ int32_t kit_window_input(KitWindow *kw, uint32_t word)
  * so that a drag's burst of events costs one new image. */
 int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count)
 {
+    bool sized = false;
+
     if (!kw) {
         return 0;
     }
     for (int32_t i = 0; i < count; i++) {
+        sized = sized || (words[i] >> 24) == KIT_RESIZE_WORD;
         handle(kw, words[i], true);
     }
-    return kw->want_w ? resize(kw) : 0;
+    return sized && kw->want_w ? resize(kw) : 0;
 }
 
 static void tick(KitWindow *kw)

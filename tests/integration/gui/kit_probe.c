@@ -213,10 +213,6 @@ int main(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "dialogs") == 0) {
         return check_dialogs();
     }
-    if (argc > 1 && strcmp(argv[1], "tiny") == 0) {
-        check_tiny_place();
-        return 0;
-    }
     if (argc > 1 && strcmp(argv[1], "sizing") == 0) {
         return check_sizing();
     }
@@ -232,6 +228,7 @@ int main(int argc, char **argv)
     check_controls();
     check_views();
     check_routing();
+    check_tiny_place();
     return 0;
 }
 

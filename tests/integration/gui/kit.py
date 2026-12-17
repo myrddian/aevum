@@ -22,8 +22,7 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "status_fields", "button_click", "tree_expand", "tree_activate_double",
             "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow",
             "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel",
-            "split_replace_hover"]
-TINY_EXPECTED = ["tiny_place"]
+            "split_replace_hover", "tiny_place"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel"]
 DIALOGS_EXPECTED = ["dialog_modal", "dialog_buttons", "dialog_centre", "file_list", "file_enter_up",
@@ -122,16 +121,12 @@ def main():
         subprocess.run(["build/cons32-disk", str(image), "put", "build/kit-probe", "/TST/KITPROBE"], check=True)
         with Client("build/cons32-mcp", "build/kernel.c32n", "--disk", str(image)) as client:
             client.wait_for_prompt()
-            result = client.tool("guest.run", path="/TST/KITPROBE", timeoutMs=20000)
-            tiny = client.tool("guest.run", path="/TST/KITPROBE", args=["tiny"], timeoutMs=60000)
+            result = client.tool("guest.run", path="/TST/KITPROBE", timeoutMs=60000)
         failed, missing = verdicts(result["output"].splitlines(), EXPECTED)
         if result["exitCode"] != 0 or failed or missing:
             raise RuntimeError((result, failed, missing))
-        failed, missing = verdicts(tiny["output"].splitlines(), TINY_EXPECTED)
-        if tiny["exitCode"] != 0 or failed or missing:
-            raise RuntimeError((tiny, failed, missing))
         theme_run(directory)
-    print(f"LIBKIT {len(EXPECTED) + len(TINY_EXPECTED) + len(SIZING_EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED) + len(LIVE_EXPECTED)} probes passed")
+    print(f"LIBKIT {len(EXPECTED) + len(SIZING_EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED) + len(LIVE_EXPECTED)} probes passed")
 
 
 main()
