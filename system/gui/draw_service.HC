@@ -1,0 +1,103 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+// GUI_DRAW (gui.v1 type 17, spec/abi/libgui-v1.md): a GuiDraw names the sender's window by its image
+// handle, its writable image by offset, and a range of drawlist commands in the window's command
+// allocation. The first list binds that allocation to the pane, which maps it until the pane ends.
+// It must be no window, launch record or clipboard item. The client can still write it, so the GUI
+// copies the list into draw_words and reads only the copy. This is the software path: the list runs
+// into the GUI's copy of the window, and its bounds join the patch the next frame uploads. The
+// lists of a step that continues hold their bounds in draw_held until the last one.
+#include "../drawlist/drawlist.h"
+#include "../include/software_font.h"
+
+static U32 draw_words[GUI_DRAW_BYTES / 4];
+
+// Binds the window's command allocation at its first list, then accepts only that handle.
+static Bool DrawBind(class GuiState *g, class Pane *p, I32 handle)
+{
+    if (p->draw_handle) {
+        return handle == p->draw_handle;
+    }
+    if (handle <= 0 || SurfaceInUse(g, handle)) {
+        return false;
+    }
+    p->draw_base = ShmMap(handle, 0, GUI_DRAW_BYTES);
+    if (p->draw_base == NULL) {
+        return false;
+    }
+    p->draw_handle = handle;
+    return true;
+}
+
+// Copies the list out of the shared range once: 0, or KERR_INVALID for a range outside it.
+static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
+{
+    if (list->offset > GUI_DRAW_BYTES || list->size > GUI_DRAW_BYTES - list->offset || list->size & 3 ||
+        !DrawBind(g, p, list->handle)) {
+        return KERR_INVALID;
+    }
+    memcpy(draw_words, p->draw_base + list->offset, list->size);
+    return 0;
+}
+
+// Runs the copied list into the GUI's copy of the window, with page the client's writable image.
+static I32 DrawRun(class Pane *p, GuiDraw *req)
+{
+    U32 bytes = p->surface_w * p->surface_h;
+    I32 bounds[4];
+    I32 merged[4];
+    DlTarget t;
+
+    if ((req->page != GUI_HEADER_BYTES && req->page != GUI_HEADER_BYTES + bytes) ||
+        p->surface == p->shared_base + req->page) {
+        return KERR_INVALID;
+    }
+    t.pixels = p->surface;
+    t.stride = p->surface_w;
+    t.height = p->surface_h;
+    t.page = p->shared_base + req->page;
+    t.font = software_font();
+    if (dl_run(&t, draw_words, req->list.size / 4, bounds) != 0) {
+        return KERR_INVALID;
+    }
+    PixelsUnion(bounds, p->draw_held, merged);
+    memcpy(p->draw_held, merged, sizeof(merged));
+    if (!(req->flags & GUI_DRAW_CONTINUES)) {
+        PixelsUnion(p->draw_held, p->patch, merged);
+        memcpy(p->patch, merged, sizeof(merged));
+        memset(p->draw_held, 0, sizeof(p->draw_held));
+    }
+    p->drawn = true;
+    p->close_asked = false;
+    return 0;
+}
+
+static I32 DrawRequest(class GuiState *g, KMessage *msg)
+{
+    GuiDraw req;
+    class Pane *p;
+    I32 slot;
+    I32 result;
+
+    if (msg->size != sizeof(req)) {
+        return KERR_INVALID;
+    }
+    memcpy(&req, msg->data, sizeof(req));
+    slot = SurfaceFind(g, req.window);
+    if (slot < 0) {
+        return KERR_NOT_FOUND;
+    }
+    p = &g->panes[slot];
+    if (p->task != msg->sender || ClientPort(p->task) != p->events) {
+        return KERR_INVALID;
+    }
+    result = DrawCopy(g, p, &req.list);
+    return result != 0 ? result : DrawRun(p, &req);
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

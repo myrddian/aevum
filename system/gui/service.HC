@@ -47,7 +47,7 @@ static I32 ClientValid(class GuiState *g, U32 sender, GuiOpenRequest *req)
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         p = &g->panes[i];
         if (p->used && (p->events == req->events || p->shared_id == req->handle ||
-                        p->control == req->handle)) {
+                        p->control == req->handle || p->draw_handle == req->handle)) {
             return KERR_EXISTS;
         }
     }
@@ -222,6 +222,9 @@ static U0 ServiceDrain(class GuiState *g)
                 msg.size = 0;
             } else if (msg.type == GUI_MENU_SET) {
                 result = MenuSet(g, &msg);
+                msg.size = 0;
+            } else if (msg.type == GUI_DRAW) {
+                result = DrawRequest(g, &msg);
                 msg.size = 0;
             } else if (msg.type == GUI_CLASSES) {
                 result = ClassesQuery(g, &msg);

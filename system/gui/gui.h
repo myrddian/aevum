@@ -161,6 +161,10 @@ class Pane {
     U8 *shared_base;
     I32 patch[4]; // pending shared damage, merged until the next visible upload
     Bool shared_dirty; // a new front image awaits its first copy
+    Bool drawn;        // the client has sent a draw list (draw_service.HC)
+    I32 draw_handle;   // its command allocation, bound by the first list, or 0
+    U8 *draw_base;
+    I32 draw_held[4];  // damage of the lists of a step not yet ended, held back from patch
     Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP, whose images GUI_SURFACE replaces (surface.HC)
     I32 least_w, least_h; // a resizable window's least body size
     I32 told_w, told_h;   // the body size its client last heard of
@@ -286,8 +290,9 @@ static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);
 #endif
 
-// surface.HC, menu_service.HC and registry.HC
+// surface.HC, menu_service.HC, registry.HC and draw_service.HC
 static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
+static I32 DrawRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
 static I32 MenuSet(class GuiState *g, KMessage *msg);
 static I32 ClassesQuery(class GuiState *g, KMessage *msg);

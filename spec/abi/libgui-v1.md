@@ -288,6 +288,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
+| `gui_draw(&w, words, count, continues)` | 0 once the GUI has run count words of drawing commands into the window's image |
 
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
@@ -640,6 +641,7 @@ other direction as a one-way post with the event word in `type`.
 | 14, replace images | Current handle, fresh shared handle, width, height |
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
 | 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
+| 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -691,6 +693,34 @@ into each application: `Stack`, `Split`, `Tabs`, `Label`, `Button`,
 `IconBar`, `Tooltip`, `ScrollBar`, `StatusLine`, `Tree`, `List`,
 `TextField`, `Dialog` and `FileDialog`. Later versions may add classes the
 desktop serves from another process, with another `where`.
+
+Draw (type 17, `GuiDraw`) runs a list of drawing commands, the format in
+[drawlist.h](../../system/drawlist/drawlist.h), into the window's image. The
+request names the window by its current handle and gives `page`, the byte
+offset of the client's writable image, the same value present rectangle
+passes; `PIXELS` and `KEYED` read from that image. The list lies in the
+window's command allocation, which `gui_draw` makes on first use: one shared
+range of exactly 16384 bytes (`GUI_DRAW_BYTES`), kept through resizes and
+freed by `gui_close`. The first list binds its handle to the window, and every
+later list must use the same one. The GUI refuses, with `KERR_INVALID`, a
+handle that is a window, launch record or clipboard item, a range that does
+not lie within the 16384 bytes, a size that is not a multiple of 4, a page
+that is not the writable image, another task's window and a malformed list.
+A closed window is `KERR_NOT_FOUND`. The client can still write the range, so
+the GUI first copies the list into its own memory, then checks and runs only
+the copy. It runs the list before it replies, so the client may reuse the
+range at once. `GUI_DRAW_CONTINUES` (bit 0 of the flags) marks every list of a
+step but the last: the GUI runs each at once but shows the window's changes
+only after the last. A GUI that knows type 17 accepts lists for every window
+for the window's whole life, whatever its frame or display path, and never
+refuses a well-formed one later. Only a GUI without type 17 refuses it, with
+`KERR_INVALID` to the first list, after which the client presents pixels for
+the window's life. This version runs every list in software into the GUI's
+copy of the window and uploads the changed area as a present rectangle does.
+The event word `GUI_EVENT_EXPOSE` (0x0F000000) is reserved: a later version
+posts it to a window that has sent a draw list when the GUI loses the window's
+image, and the client then redraws the whole window. This version never posts
+it.
 
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its

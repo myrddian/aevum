@@ -87,6 +87,24 @@ typedef struct {
     uint32_t where;
 } GuiClass;
 
+/* A GuiDraw request: run a list of drawlist commands (system/drawlist/drawlist.h) into the window's
+ * image. list is a range of the window's command allocation, GUI_DRAW_BYTES made on first use. */
+#define GUI_DRAW 17u
+#define GUI_DRAW_BYTES 16384u
+/* Set on every list of a step but the last: the desktop shows the step only after the last list. */
+#define GUI_DRAW_CONTINUES 1u
+/* Posted to a window that has sent a draw list when the desktop loses its image: redraw it all. */
+#define GUI_EVENT_EXPOSE 0x0F000000u
+
+/* The window's current handle and the byte offset of its writable image, as present rectangle
+ * passes, then the list's range and the flags. */
+typedef struct GuiDraw {
+    int32_t window;
+    uint32_t page;
+    KSharedRange list;
+    uint32_t flags;
+} GuiDraw;
+
 typedef struct GuiPatch {
     KSharedRange page;
     int32_t x, y, width, height;

@@ -22,7 +22,8 @@ static Bool SurfaceInUse(class GuiState *g, I32 handle)
         return true;
     }
     for (i = 0; i < GUI_PANES_MAX; i++) {
-        if (g->panes[i].used && (g->panes[i].shared_id == handle || g->panes[i].control == handle)) {
+        class Pane *p = &g->panes[i];
+        if (p->used && (p->shared_id == handle || p->control == handle || p->draw_handle == handle)) {
             return true;
         }
     }

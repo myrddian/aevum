@@ -80,6 +80,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "surface.HC"
 #include "menu_service.HC"
 #include "registry.HC"
+#include "draw_service.HC"
 #include "launcher.HC"
 
 #define GUI_SECOND_MS 1000
