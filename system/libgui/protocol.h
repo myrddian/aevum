@@ -68,6 +68,20 @@ typedef struct {
     KSharedRange tree;
 } GuiMenuSet;
 
+/* A KSharedRange of exactly GUI_CLASS_MAX GuiClass records, which the desktop fills with the object
+ * classes it knows and zeroes after them. The reply's type is the count filled. */
+#define GUI_CLASSES 16u
+#define GUI_CLASS_MAX 32
+#define GUI_CLASS_NAME 16
+#define GUI_CLASS_IN_APP 1u /* the class's code is linked into each application (LIBKIT) */
+
+/* One class: its zero-terminated name, its object table version and where its code runs. */
+typedef struct {
+    char name[GUI_CLASS_NAME];
+    uint32_t version;
+    uint32_t where;
+} GuiClass;
+
 typedef struct GuiPatch {
     KSharedRange page;
     int32_t x, y, width, height;

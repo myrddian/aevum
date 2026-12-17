@@ -106,6 +106,7 @@ class PaneKind {
     I32 kind;
     U32 arg_bytes; // packed arguments when nonzero
     Bool require_task; // refuse the split if TaskRunWith fails
+    U0 (*spawn)();     // a text pane runs this function of the GUI's as a task, not a program
     I32 error;
     I32 w;
     I32 h;
@@ -279,10 +280,11 @@ static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);
 #endif
 
-// surface.HC and menu_service.HC
+// surface.HC, menu_service.HC and registry.HC
 static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
 static I32 MenuSet(class GuiState *g, KMessage *msg);
+static I32 ClassesQuery(class GuiState *g, KMessage *msg);
 
 // chrome.HC and doc.HC
 static U0 ChromeDraw(class Theme *t, class GuiState *g);

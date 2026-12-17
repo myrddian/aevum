@@ -267,8 +267,6 @@ static U0 RoutePress(class GuiState *g)
         hit = ChromeBarFrame(g, g->pointer_x);
         if (hit >= 0) {
             FrameSwitch(g, g->frames[hit].name);
-        } else if (LogoHit(g, g->pointer_x)) {
-            LaunchLogo(g);
         }
         return;
     }

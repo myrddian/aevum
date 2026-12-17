@@ -9,9 +9,9 @@
 // The global menu bar: row 0 of DESKTOP in the workstation look (chrome.HC's ArtBar). From column 1
 // it shows the bar's tree (menu_tree.HC): its application name in bold, then a button for each
 // title, its label after a blank with the Alt letter underlined on the bottom pixel row. The open title is in the
-// select colours. Titles that would reach the Logo button are left out. The name is a small image
-// drawn in software, kept in two halves of one VRAM range so that a new name never overwrites one
-// that a draft still in flight copies.
+// select colours. Titles that would reach the System corner's gear (syscorner.HC), drawn at the
+// right end, are left out. The name is a small image drawn in software, kept in two halves of one
+// VRAM range so that a new name never overwrites one that a draft still in flight copies.
 
 #define MENU_NAME_W 184 // 23 bold glyphs, the longest a label holds
 #define MENU_NAME_BYTES (MENU_NAME_W * GUI_CELL_H)
@@ -23,12 +23,10 @@ static U8 name_shown[2][GUI_MENU_LABEL];
 static I32 name_page;
 static U32 name_ink;
 
-// The last column a title may take.
+// The column after the last a title may take, a cell clear of the gear.
 static I32 MenuBarEnd(class GuiState *g)
 {
-    I32 logo = LogoColumn(g);
-
-    return logo > 0 ? logo - 1 : GUI_COLUMNS;
+    return SYS_GEAR_X / GUI_CELL_W - 1;
 }
 
 // Where title number n's button starts and how wide it is, in cells: a blank and its label, so that
@@ -148,11 +146,7 @@ static U0 MenuBarDraw(class GuiState *g)
         ArtEmblem();
         ArtText(61, "CONS-32", 64);
     }
-    I32 logo = LogoColumn(g);
-    if (logo >= 0) {
-        ArtButton(logo * 8, 0, 48, false);
-        ArtText(logo, LOGO_LABEL, 64);
-    }
+    SysGearDraw(g, drop.open && drop.pane == MENU_SYSTEM, role[MENU_INK]);
     RowPut(GUI_BAR_ROW);
 }
 

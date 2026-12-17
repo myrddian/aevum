@@ -91,32 +91,6 @@ static I32 BarWidth(class GuiState *g, I32 i)
     return (BarIcon(g, i) >= 0 ? 1 : 0) + strlen(g->frames[i].name) + 2;
 }
 
-// Keep the shortcut at the right edge. Frame buttons always have priority.
-#define LOGO_LABEL " Logo "
-
-static I32 LogoIcon(class GuiState *g)
-{
-    return g->large ? IconFind(&g->theme, "logo") : -1;
-}
-
-static I32 LogoColumn(class GuiState *g)
-{
-    I32 left = GUI_WIDTH / BarUnit(g) - strlen(LOGO_LABEL) - (LogoIcon(g) >= 0);
-    I32 end = 1;
-
-    for (I32 i = 0; i < g->frame_count; i++) {
-        end += BarWidth(g, i) + 1;
-    }
-    return end <= left ? left : -1;
-}
-
-static Bool LogoHit(class GuiState *g, I32 x)
-{
-    I32 left = LogoColumn(g);
-
-    return left >= 0 && x >= left * BarUnit(g);
-}
-
 // Frame i's button's colours: light on dark, the shown frame's inverted.
 static U0 BarColours(class GuiState *g, I32 i, U32 *fg, U32 *bg)
 {
@@ -156,11 +130,6 @@ static U0 ArtBar(class GuiState *g)
         ArtEmblem();
         ArtText(61, "CONS-32", 64);
     }
-    x = LogoColumn(g);
-    if (x >= 0) {
-        ArtButton(x * 8, 0, 48, false);
-        ArtText(x, LOGO_LABEL, 64);
-    }
     RowPut(GUI_BAR_ROW);
 }
 #endif
@@ -187,13 +156,6 @@ static U0 ChromeBar(class Theme *t, class GuiState *g)
         x = RowText(x, " ", fg, bg, false);
         x = RowText(x, g->frames[i].name, fg, bg, t->upper);
         x = RowText(x, " ", fg, bg, false) + 1;
-    }
-    x = LogoColumn(g);
-    if (x >= 0) {
-        if (LogoIcon(g) >= 0) {
-            chrome_row[x++] = ScreenCell(CHROME_SPACE, t->icon, t->icon_back, 1);
-        }
-        RowText(x, LOGO_LABEL, t->icon, t->icon_back, t->upper);
     }
     RowPut(GUI_BAR_ROW);
 }

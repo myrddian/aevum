@@ -6,7 +6,9 @@
 """Drive the global menu bar on the compact V2 desktop with the menu probe (menu_probe.c): the bar
 shows the focused window's tree, a click or Alt and a letter opens a menu, a choice reaches the probe,
 a stale or disabled item sends nothing, F10 keeps the command line and a window without menus shows
-the Desktop menu."""
+the Desktop menu. It also asks the class registry, follows the taskbar's MAIN and DESKTOP switch and
+the Desktop menu's frame list, checks that a lost Alt release under a full-screen program leaves no
+Alt behind, and uses the System Settings corner that replaced the Logo button."""
 
 import shutil
 import subprocess
@@ -16,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
 
-from compact_bench import DOWN, UP, guest, motion, pixels, send, settle  # noqa: E402
+from compact_bench import CLOCK, DOWN, UP, guest, motion, pixels, send, settle  # noqa: E402
 
 BUILD = Path("build")
 FONT = (BUILD / "font8x16.bin").read_bytes()
@@ -36,7 +38,7 @@ for code in range(32, 127):
     GLYPHS[FONT[16 * code + TOP:16 * code + BOTTOM]] = chr(code)
     GLYPHS.setdefault(bold(FONT[16 * code + TOP:16 * code + BOTTOM]), chr(code))
 
-ALT, KEY_F, KEY_D = 226, 9, 7
+ALT, KEY_F, KEY_D, KEY_X = 226, 9, 7, 27
 ENTER, ESCAPE, DOWN_KEY, F9, F10 = 40, 41, 81, 66, 67
 SHELL = 4
 
@@ -179,6 +181,154 @@ def f10_cmdline(m):
     assert text(m, 1, 0, 15) == "Probe File Edit", text(m, 1, 0, 15)
 
 
+LIBKIT = {"Stack", "Split", "Tabs", "Label", "Button", "IconBar", "Tooltip", "ScrollBar", "StatusLine",
+          "Tree", "List", "TextField", "Dialog", "FileDialog"}
+
+
+def classes_query(m):
+    m.tool("console_send", id=SHELL, text="c")
+    wait_for(m, "CLASSES ")
+    found = [line.split() for line in lines(m) if line.startswith("CLASS ")]
+    assert {f[1] for f in found} == LIBKIT, found
+    assert all(f[2:] == ["1", "1"] for f in found), found
+    assert "CLASSES %d" % len(LIBKIT) in lines(m), lines(m)
+
+
+def gui_log(m):
+    return m.tool("console_cells", id=1)["lines"]
+
+
+def command(m, line):
+    act(m, *tap(F10), *[char(c) for c in line + "\n"])
+    settle(m, 1)
+
+
+# The taskbar on row 46: the MAIN and DESKTOP switch, then a button for each window.
+TASK_ROW = 46
+
+
+def taskbar_switch(m):
+    assert text(m, 1, TASK_ROW, 4) == "MAIN", text(m, 0, TASK_ROW, 16)
+    assert text(m, 7, TASK_ROW, 7) == "DESKTOP", text(m, 0, TASK_ROW, 16)
+    click(m, 24, 16 * TASK_ROW + 8)
+    assert m.console()[-2] == "GUI frame MAIN", m.console()[-4:]
+    act(m, *tap(F9))
+    assert m.console()[-2] == "GUI frame DESKTOP", m.console()[-4:]
+    settle(m, 1)
+    # DESKTOP is already shown: its button changes nothing.
+    log = m.console()
+    click(m, 80, 16 * TASK_ROW + 8)
+    assert m.console() == log, m.console()[-4:]
+
+
+def frame_list(m):
+    command(m, "frame OTHER")
+    assert "GUI frame OTHER" in m.console()[-3:], m.console()[-4:]
+    act(m, *tap(F9))
+    assert "GUI frame DESKTOP" in m.console()[-3:], m.console()[-4:]
+    settle(m, 1)
+    # The shell window has no menus, so the bar shows the Desktop menu, which lists the frames.
+    click(m, 200, 104)
+    act(m, key(ALT, True), key(KEY_D, True), char("d"), key(KEY_D, False), key(ALT, False))
+    assert text(m, 2, 3, 9) == "Show MAIN", text(m, 1, 3, 16)
+    assert text(m, 2, 4, 10) == "Show OTHER", text(m, 1, 4, 16)
+    click(m, 40, 16 * 4 + 8)
+    assert "GUI frame OTHER" in m.console()[-3:], m.console()[-4:]
+    act(m, *tap(F9))
+    assert "GUI frame DESKTOP" in m.console()[-3:], m.console()[-4:]
+    settle(m, 1)
+
+
+def focus_probe(m):
+    """Clicks the probe window's taskbar button, the second, so that it has the focus and its tree
+    shows. A click on the focused window's button would minimise it."""
+    if text(m, 1, 0, 15) != "Probe File Edit":
+        click(m, 300, 16 * TASK_ROW + 8)
+        park(m)
+    assert text(m, 1, 0, 15) == "Probe File Edit", text(m, 1, 0, 15)
+
+
+def alt_passes(m):
+    focus_probe(m)
+    act(m, key(ALT, True), key(KEY_X, True), char("x"), key(KEY_X, False), key(ALT, False))
+    wait_for(m, "CHAR 120")
+    assert "KEY %d 1" % KEY_X in lines(m) and "KEY %d 0" % KEY_X in lines(m), lines(m)
+    assert text(m, 7, 1, 3) != "New", "Alt+X opened a menu"
+
+
+def other_shell(m):
+    """The console of the shell that frame OTHER started, the newest one."""
+    return max(c["id"] for c in m.tool("console_list")["consoles"])
+
+
+def lent_wait(m, prefix):
+    """Steps the machine, which settle cannot while a program has the screen at 640 x 480, until the
+    GUI logs a line starting with prefix."""
+    for _ in range(12):
+        m.step(CLOCK)
+        if any(line.startswith(prefix) for line in gui_log(m)):
+            return
+    raise AssertionError((prefix, gui_log(m)[-4:]))
+
+
+def stuck_alt(m):
+    send(m, key(ALT, True))
+    m.step(CLOCK)
+    m.tool("console_send", id=other_shell(m), text="run tunnel\n")
+    lent_wait(m, "GUI lent ")
+    # The GUI has lent the screen, so it never sees Alt go up.
+    send(m, key(ALT, False))
+    m.step(CLOCK)
+    send(m, char("q"))
+    lent_wait(m, "GUI returned ")
+    settle(m, 2)
+    focus_probe(m)
+    before = lines(m).count("CHAR 102")
+    act(m, key(KEY_F, True), char("f"), key(KEY_F, False))
+    settle(m, 1)
+    assert text(m, 7, 1, 3) != "New", "a plain letter opened a menu"
+    assert lines(m).count("CHAR 102") == before + 1, lines(m)
+
+
+def no_logo_button(m):
+    assert "Logo" not in text(m, 100, 0, 28), text(m, 100, 0, 28)
+
+
+# The gear takes cells 125 and 126 of the bar; its drop-down is right-aligned, 15 cells wide.
+GEAR_X, CARD = 1004, 113
+
+
+def gear_menu(m):
+    gear = pixels(m, 1000, 0, 16, 16)
+    blank = pixels(m, 900, 0, 16, 16)
+    assert len(set(gear)) >= 2 and gear != blank, "no gear at the bar's right end"
+    open_menu(m, GEAR_X)
+    assert text(m, CARD + 1, 1, 8) == "FRIENDLY", text(m, CARD, 1, 15)
+    assert text(m, CARD + 1, 2, 4) == "WORK", text(m, CARD, 2, 15)
+    # The shown theme is checked: a * in the padding cell, which the card's left bevel edges, so
+    # compare that cell right of the bevel with the unchecked item's.
+    mark, plain = (pixels(m, 8 * CARD + 1, 16 * row + 2, 7, 12) for row in (1, 2))
+    assert len(set(plain)) == 1 and len(set(mark)) == 2, (mark, plain)
+    click(m, 8 * CARD + 24, 16 * 2 + 8)
+    settle(m, 1)
+    assert "GUI theme WORK" in gui_log(m), gui_log(m)[-4:]
+    command(m, "theme FRIENDLY")
+    assert "GUI theme FRIENDLY" in gui_log(m)[-3:], gui_log(m)[-4:]
+
+
+def about_pane(m):
+    before = {c["id"] for c in m.tool("console_list")["consoles"]}
+    open_menu(m, GEAR_X)
+    assert text(m, CARD + 1, 4, 13) == "About CONS-32", text(m, CARD, 4, 15)
+    click(m, 8 * CARD + 24, 16 * 4 + 8)
+    settle(m, 2)
+    new = [c["id"] for c in m.tool("console_list")["consoles"] if c["id"] not in before]
+    assert len(new) == 1, new
+    about = [line for line in m.tool("console_cells", id=new[0])["lines"] if line]
+    assert len(about) == 1 and about[0].startswith("CONS-32 kernel 0."), about
+    command(m, "close")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "menus.img"
@@ -190,8 +340,10 @@ def main():
             wait_for(m, "READY")
             wait_for(m, "TREE 1 0")
             refused = [line for line in lines(m) if line.startswith(("PASS", "FAIL"))]
-            assert len(refused) == 10 and all(line.startswith("PASS") for line in refused), refused
+            assert len(refused) == 11 and all(line.startswith("PASS") for line in refused), refused
             print("PASS invalid_trees")
+            classes_query(m)
+            print("PASS classes_query")
             settle(m, 2)
             for check in (bar_shows_menus, click_choose, alt_mnemonic, stale_tree, disabled_item):
                 check(m)
@@ -200,7 +352,12 @@ def main():
             print("PASS f10_cmdline")
             no_menu_pane(m)
             print("PASS no_menu_pane")
-    print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, F10 and the Desktop menu")
+            for check in (taskbar_switch, frame_list, alt_passes, stuck_alt, no_logo_button, about_pane,
+                          gear_menu):
+                check(m)
+                print("PASS", check.__name__)
+    print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, F10, the Desktop menu,"
+          " the class registry, the taskbar switch, the frame list, Alt under a loan and the System corner")
 
 
 if __name__ == "__main__":

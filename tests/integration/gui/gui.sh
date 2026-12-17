@@ -14,9 +14,10 @@
 BOOT_CLOCKS=${BOOT_CLOCKS:-150000000}
 STEP_CLOCKS=${STEP_CLOCKS:-10000000}
 
-# The Friendly bar has 64 cells. Its last seven hold the turtle icon and " LOGO ".
+# The Friendly bar has 64 cells. It holds only the frame buttons: Logo's button has gone, and Logo
+# is a desktop object and the logo command.
 friendly_bar() {
-    printf '%-59sLOGO' "$1"
+    printf '%s' "$1"
 }
 
 # shellcheck source=tests/integration/kernel/session.sh

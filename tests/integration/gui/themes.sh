@@ -209,7 +209,7 @@ for n in "$as_work" "$back"; do
         fail "the switch changed console 3: $(result "$n" | jq -c .lines)"
 done
 live_is "$before" 6 1 "$(friendly_bar '   MAIN')" true
-live_is "$as_work" 0 15 "$(printf '%-123sLogo' '  MAIN')" false
+live_is "$as_work" 0 15 '  MAIN' false
 live_is "$back" 6 1 "$(friendly_bar '   MAIN')" true
 
 if [ "${GRAPHICS_ARGS:-}" != "--graphics emulator_2" ]; then

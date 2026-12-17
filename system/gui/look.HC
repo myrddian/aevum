@@ -102,10 +102,6 @@ static U0 LookBar(class GuiState *g)
         IconQueue(BarIcon(g, i), left * unit, 0, fg, bg);
         left += BarWidth(g, i) + 1;
     }
-    left = LogoColumn(g);
-    if (left >= 0) {
-        IconQueue(LogoIcon(g), left * unit, 0, g->theme.icon, g->theme.icon_back);
-    }
 }
 
 // Queues what the raster lacks in this draw and starts it: in a raster draw, the frame bar's icons

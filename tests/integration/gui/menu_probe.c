@@ -12,9 +12,12 @@
 
 /* The menu bar probe (tests/integration/gui/menus.py): a toolkit window whose tree names the
  * application Probe, with File and Edit menus. It prints MENU and the command of each menu event,
- * and CHAR and the code of each character, that reach its root. Characters typed on its console
- * drive it: n sends a second tree, e enables the disabled item and q quits. First it sends malformed
- * trees straight to the desktop, each of which must be refused with KERR_INVALID. */
+ * CHAR and the code of each character, and KEY, the code and 1 or 0 for each key press or release,
+ * that reach its root. Characters typed on its console drive it: n sends a second tree, e enables
+ * the disabled item, c asks the class registry (GUI_CLASSES) for its list, printing CLASS, each
+ * name, version and where, then CLASSES and the count, and q quits. First it sends malformed trees
+ * straight to the desktop, and a registry request in a short range, each of which must be refused
+ * with KERR_INVALID. */
 
 #define CMD_NEW 1
 #define CMD_SAVE 2
@@ -31,6 +34,8 @@ static bool logger_event(KitObject *self, const KitEvent *e)
         Print("MENU %u\n", e->code);
     } else if (e->kind == KIT_EV_CHAR) {
         Print("CHAR %u\n", e->code);
+    } else if (e->kind == KIT_EV_KEY) {
+        Print("KEY %u %d\n", e->code, e->pressed ? 1 : 0);
     }
     return false;
 }
@@ -142,6 +147,43 @@ static void check_invalid(KitWindow *kw)
     }
 }
 
+/* Asks for the class registry in a range of size bytes. Returns the reply's count or error. */
+static int32_t ask_classes(KitWindow *kw, uint32_t size, bool print)
+{
+    GuiWindow *w = kit_window_gui(kw);
+    uint32_t bytes = GUI_CLASS_MAX * sizeof(GuiClass);
+    int32_t handle = ShmCreate(bytes);
+    GuiClass *list = handle > 0 ? ShmMap(handle, 0, bytes) : 0;
+    KSharedRange range;
+    KMessage msg;
+    int32_t result;
+
+    if (!list) {
+        return -1;
+    }
+    range.handle = handle;
+    range.offset = 0;
+    range.size = size;
+    memset(&msg, 0, sizeof msg);
+    msg.type = GUI_CLASSES;
+    msg.size = sizeof range;
+    memcpy(msg.data, &range, sizeof range);
+    result = MsgSend(w->service, &msg, &msg);
+    result = result < 0 ? result : (int32_t)msg.type;
+    for (int32_t i = 0; print && i < result && i < GUI_CLASS_MAX; i++) {
+        Print("CLASS %s %u %u\n", list[i].name, list[i].version, list[i].where);
+    }
+    ShmClose(handle);
+    return result;
+}
+
+static void check_classes(KitWindow *kw)
+{
+    int32_t short_range = ask_classes(kw, sizeof(GuiClass), false);
+
+    Print("%s classes_short %d\n", short_range == KERR_INVALID ? "PASS" : "FAIL", short_range);
+}
+
 int main(void)
 {
     KitWindow *kw;
@@ -155,6 +197,7 @@ int main(void)
     }
     kit_window_root(kw, kit_create("MenuLogger", 0, 0, 0));
     check_invalid(kw);
+    check_classes(kw);
     send_tree(kw, 1);
     Print("READY\n");
     while (running && kit_window_step(kw) == 0) {
@@ -162,6 +205,8 @@ int main(void)
             int32_t c = GetChar();
             if (c == 'n') {
                 send_tree(kw, 2);
+            } else if (c == 'c') {
+                Print("CLASSES %d\n", ask_classes(kw, GUI_CLASS_MAX * sizeof(GuiClass), true));
             } else if (c == 'e') {
                 kit_menu_enable(kw, CMD_LOCKED, true);
                 Print("ENABLED\n");

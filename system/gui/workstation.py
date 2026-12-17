@@ -155,6 +155,25 @@ def listener(x):
             box(x + 31 - i // 2, 11 + i, 4, 1, 1)
 
 
+def turtle(x):
+    """Logo's turtle from above: legs, head and tail round a green shell of plates."""
+    disc(x + 30, 28, 17, 31)
+    for dx, dy in [(13, 15), (41, 15), (13, 37), (41, 37)]:
+        disc(x + dx, dy, 5, 28)
+        disc(x + dx, dy - 1, 3, 29)
+    box(x + 26, 41, 3, 4, 28)
+    disc(x + 27, 8, 6, 28)
+    disc(x + 27, 7, 5, 29)
+    dot(x + 25, 5, 0)
+    dot(x + 29, 5, 0)
+    disc(x + 27, 26, 16, 28)
+    disc(x + 27, 25, 14, 29)
+    disc(x + 27, 24, 7, 30)
+    for dx, dy in [(19, 17), (35, 17), (19, 32), (35, 32)]:
+        disc(x + dx, dy, 3, 30)
+    box(x + 24, 19, 3, 1, 7)
+
+
 def arrow(x):
     for i in range(16):
         w = min(i + 1, 13) if i < 13 else 16 - i
@@ -205,6 +224,7 @@ listener(280)
 bevel(349, 4, 30, 39, 6)
 for y in range(12, 38, 5):
     box(354, y, 19, 2, 3)
+turtle(392)
 atlas[32 * WIDTH:] = pixels
 pixels = atlas
 pointers()

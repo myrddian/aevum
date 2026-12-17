@@ -69,6 +69,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "menudrop.HC"
+#include "syscorner.HC"
 #include "menubar.HC"
 #include "menu_input.HC"
 #include "wallpaper.HC"
@@ -78,10 +79,10 @@ static U0 ResetCapture(class GuiState *g);
 #endif
 #include "surface.HC"
 #include "menu_service.HC"
+#include "registry.HC"
 #include "launcher.HC"
 
 #define GUI_SECOND_MS 1000
-
 
 // Makes the directory at path unless it is there, logging a failure.
 static U0 DirEnsure(U8 *path)
@@ -379,6 +380,9 @@ I32 main()
             ScreenReopen(&gui);
         }
         if (gui.lent) {
+#ifdef GUI_V2
+            MenuCheck(&gui);
+#endif
             gui.presented = false;
             continue;
         }

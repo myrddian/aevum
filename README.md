@@ -946,7 +946,8 @@ Swatches and press **Q** to quit. The new shell stays open.
 
 **[Logo turtle graphics](spec/tools/logo-v1.md).** Type `LOGO` on either
 the legacy or V2 system disk. It opens full screen at the shell and in a window
-when the desktop is running. The desktop also has a **LOGO** button.
+when the desktop is running. The desktop also has a **Logo** object, and F10
+`logo` launches or focuses it.
 
 Press **Step** (F6) on an empty page to try the growing spiral. Watch the
 highlighted word and see `SIDE` change from 20 to 24. Use F3 to see the

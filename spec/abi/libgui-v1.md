@@ -154,7 +154,10 @@ memory layout are the same in both kinds of frame.
 ### V2 desktop objects
 
 The V2 GUI creates `/HOME/<user>/DESKTOP` on first entry to DESKTOP.
-Only a newly created folder receives the six defaults. Removing one
+Only a newly created folder receives the seven defaults: Shell, Files,
+Pixel, Music, Create, Listener and Logo, whose `program` object runs
+`/BIN/LOGO`, or focuses its window when it runs, and shows the turtle
+icon. Removing one
 or keeping an empty folder is valid. Re-entering the frame or running
 `desktop` at F10 scans the whole DESKTOP tree and returns to its root.
 `desktop ID` also selects the containing folder and page and opens the
@@ -338,10 +341,17 @@ cannot be resized, and on `emulator_1`, which has no DESKTOP,
 ### Global menu bar
 
 On DESKTOP with the workstation look (FRIENDLY on the compact V2 display),
-row 0 is the menu bar of the focused window. Other frames, and DESKTOP in
-other looks, keep the frame bar; the `MAIN` button stays at the left end of
-the taskbar on row 46, and F12 and the `frame` command still reach every
-frame. The Logo button keeps the right end of the bar.
+row 0 is the menu bar of the focused window, with the System Settings corner
+at its right end. Other frames, and DESKTOP in other looks, keep the frame
+bar, which holds only the frame buttons. No frame shows a Logo button any
+more: Logo is the desktop object `LOGO.OBJ` and the `logo` command.
+
+On DESKTOP the taskbar on row 46 starts with the frame switch: `MAIN`
+(pixels 0 to 47), which shows MAIN, and `DESKTOP` (48 to 119), drawn
+pressed because DESKTOP is shown, so a click on it changes nothing. A
+button for each window follows from cell 16, every 18 cells, 136 pixels
+wide. The Desktop menu lists every other frame, so each is a click away
+from DESKTOP, and F12, F9 and the `frame` command still reach every frame.
 
 A window describes its menus with menu set (type 15, `GuiMenuSet`): its
 current image handle and a `KSharedRange` holding a 32-bit count, then that
@@ -367,11 +377,13 @@ wraps the message as `kit_menu_begin`, `kit_menu_title`, `kit_menu_item`,
 `kit_menu_separator`, `kit_menu_send` and `kit_menu_enable` (kit.h).
 
 The bar shows, from column 1, the application name in bold, then each title
-after a blank with its Alt letter underlined. Titles that would reach the
-Logo button are left out. A window without a tree, and every text pane,
-shows the desktop's own `Desktop` menu, with no application name: `New
+after a blank with its Alt letter underlined. Titles that would reach cell
+123, next to the gear, are left out. A window without a tree, and every text
+pane, shows the desktop's own `Desktop` menu, with no application name: `New
 Shell` opens a shell window, `Arrange Windows` cascades the visible
-unzoomed windows from the top left and `Show MAIN` shows MAIN.
+unzoomed windows from the top left, and a `Show NAME` item for each frame
+other than DESKTOP, in frame order, shows that frame. The menu is rebuilt
+when the frames change, which closes it if it is open.
 
 A left press on a title opens its drop-down under it, and a press on the
 open title closes it. The drop-down is a bevelled card in the theme's
@@ -395,6 +407,26 @@ the character of Enter or Escape. F9 to F12 close the menu and keep their
 usual meaning, so F10 still focuses the command line. The modifier keys
 always pass.
 
+The System Settings corner is a gear on a raised button at pixels 996 to
+1019 of row 0: icon 17 (`KIT_ICON_GEAR`) of the toolbar icon atlas, or the
+theme's `settings` icon drawn in the `ink` role when the atlas is missing.
+A left press on it opens its drop-down, the same card as a menu's,
+right-aligned at the screen's edge, and the button shows pressed while the
+card is open; another press closes it. The card lists each `NAME.THM` in
+`/SYS/THEMES` as `NAME`, in name order, with the shown theme checked, then a
+separator and `About CONS-32`. Choosing a theme switches to it as the
+`theme` command does. `About CONS-32` opens a small text pane, 400 × 96
+pixels on DESKTOP, titled `About CONS-32`, holding the line the boot log
+prints, `CONS-32 kernel` and the kernel's release; it stays until closed.
+The corner's card follows the menu rules above except that Left and Right do
+nothing in it and it belongs to no window, so a focus change leaves it open.
+The full Settings notebook is later work.
+
+While a full-screen program has the screen the GUI sees no input. Each turn
+of a loan it forgets both Alt keys and every key whose press the menu took,
+so a release lost during the loan can neither leave Alt held nor swallow a
+later release.
+
 Choosing posts the menu event word `0x0A000000 | command`
 (`CONS32_EVENT_MENU`, type 10) to the window, which LIBKIT decodes as
 `KIT_EV_MENU`, but only when the window is still the one the menu opened
@@ -403,8 +435,9 @@ GUI also closes an open menu whose window sends a new tree, closes or loses
 the focus, so a stale item is never chosen. A full event port drops the
 command.
 
-The desktop's [Logo shortcut](../tools/logo-v1.md) launches the client
-directly and lets it open a single shared window. In tiled frames the
+The desktop's [Logo object](../tools/logo-v1.md), `LOGO.OBJ`, and the
+`logo` command launch the client directly and let it open a single shared
+window; opening Logo again focuses that window. In tiled frames the
 compositor can shift the divider or use the other split direction to fit the requested
 image and title. Other clients retain the ordinary half split.
 
@@ -567,6 +600,7 @@ other direction as a one-way post with the event word in `type`.
 | 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
 | 14, replace images | Current handle, fresh shared handle, width, height |
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
+| 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -605,6 +639,19 @@ the old range and shows image A of the new one in full. The resize event
 word is type 11, `CONS32_EVENT_SURFACE` in `cons32.h`, unlike the
 [console resize event](kernel-v6.md#console-events) of type 8, which
 counts cells.
+
+Classes (type 16, `GUI_CLASSES`) asks the class registry which object
+classes the desktop knows. The range must be exactly `GUI_CLASS_MAX` (32)
+24-byte `GuiClass` records: a 16-byte zero-terminated name, a 32-bit object
+table version and a 32-bit `where`. A handle that is a window, launch record
+or clipboard item, or any other size, is `KERR_INVALID`. The GUI fills the
+records in registry order, zeroes the rest, releases its mapping and replies
+with the count. This version lists LIBKIT's built-in classes, each at
+version 1 with `where` `GUI_CLASS_IN_APP` (1), meaning its code is linked
+into each application: `Stack`, `Split`, `Tabs`, `Label`, `Button`,
+`IconBar`, `Tooltip`, `ScrollBar`, `StatusLine`, `Tree`, `List`,
+`TextField`, `Dialog` and `FileDialog`. Later versions may add classes the
+desktop serves from another process, with another `where`.
 
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its
@@ -667,7 +714,10 @@ Run `make test-gui-v2-menus`, part of `make test-gui`, for the [menu bar test](.
 Its [probe](../../tests/integration/gui/menu_probe.c) first sends malformed trees that must be refused,
 then the test reads the bar's text from the raster, chooses items by click and by Alt with a letter,
 and checks that a stale tree, a disabled item and Alt's letter send nothing, that F10 still reaches the
-command line and that a shell shows the Desktop menu.
+command line and that a shell shows the Desktop menu. It also checks the class registry's list, the
+taskbar's MAIN and DESKTOP switch, a frame shown from the Desktop menu, that Alt with a letter no title
+uses reaches the window, that an Alt release lost under a full-screen program leaves no Alt held, that
+the bar has no Logo button, and the System corner's About pane and theme choice.
 
 Run `make test-libgui` for both graphics devices. The [guest probe](../../tests/integration/gui/client.c)
 checks page rotation, request validation, ownership, close and reopen.

@@ -7,11 +7,14 @@
 // Menu trees (spec/abi/libgui-v1.md, global menu bar). A pixel window's tree is its last valid
 // GUI_MENU_SET, kept with the window's event port, so it lapses when the slot holds another window.
 // Each set takes a new generation from one counter, so a drop-down can tell that its tree was
-// replaced. A window without a tree, and every other pane, shows the desktop's own Desktop menu.
+// replaced. A window without a tree, and every other pane, shows the desktop's own Desktop menu,
+// whose Show items list every frame but DESKTOP, rebuilt when the frames change (MenuDesktopUpdate).
+// The system corner's tree (syscorner.HC) is the drop-down's pane MENU_SYSTEM.
 
 #define MENU_NEW_SHELL 1
 #define MENU_ARRANGE 2
-#define MENU_SHOW_MAIN 3
+#define MENU_FRAME 16 // Show the frame numbered command - MENU_FRAME
+#define MENU_SYSTEM -2
 
 class MenuTree {
     I32 events; // the window's event port when the tree was set, 0 for none
@@ -23,6 +26,8 @@ class MenuTree {
 static class MenuTree menu_trees[GUI_PANES_MAX];
 static class MenuTree menu_desktop;
 static class MenuTree menu_scratch; // a request's copy, checked before it replaces a tree
+static class MenuTree menu_system;  // the system corner's, built as it opens
+static class MenuTree menu_built;   // the Desktop menu as the frames now are
 static U32 menu_serial;
 
 static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
@@ -35,14 +40,40 @@ static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
     strcpy(item->label, label);
 }
 
+// Builds the Desktop menu for the frames there are, and replaces the shown one, with a new
+// generation, only when it differs, so that an open Desktop menu closes when a frame comes or goes.
+static U0 MenuDesktopUpdate(class GuiState *g)
+{
+    class MenuTree *t = &menu_built;
+    U8 label[GUI_MENU_LABEL];
+
+    t->count = 0;
+    MenuRecord(t, 0, "&Desktop", 0);
+    MenuRecord(t, 1, "New Shell", MENU_NEW_SHELL);
+    MenuRecord(t, 1, "Arrange Windows", MENU_ARRANGE);
+    for (I32 i = 0; i < g->frame_count && t->count < GUI_MENU_MAX; i++) {
+#ifdef GUI_V2
+        if (g->frames[i].desktop) {
+            continue;
+        }
+#endif
+        strcpy(label, "Show ");
+        strncpy(label + 5, g->frames[i].name, GUI_MENU_LABEL - 6);
+        label[GUI_MENU_LABEL - 1] = 0;
+        MenuRecord(t, 1, label, MENU_FRAME + i);
+    }
+    if (t->count != menu_desktop.count ||
+        memcmp(t->items, menu_desktop.items, t->count * sizeof(GuiMenuItem))) {
+        memcpy(menu_desktop.items, t->items, t->count * sizeof(GuiMenuItem));
+        menu_desktop.count = t->count;
+        menu_desktop.gen = ++menu_serial;
+    }
+}
+
 static class MenuTree *MenuDesktop()
 {
     if (!menu_desktop.count) {
-        MenuRecord(&menu_desktop, 0, "&Desktop", 0);
-        MenuRecord(&menu_desktop, 1, "New Shell", MENU_NEW_SHELL);
-        MenuRecord(&menu_desktop, 1, "Arrange Windows", MENU_ARRANGE);
-        MenuRecord(&menu_desktop, 1, "Show MAIN", MENU_SHOW_MAIN);
-        menu_desktop.gen = ++menu_serial;
+        MenuDesktopUpdate(&gui);
     }
     return &menu_desktop;
 }

@@ -102,7 +102,8 @@ def sample(app):
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     # These two images are the outputs of plain make. Launch in the floating
-    # shell, minimise the window and restore the same drawing from the bar.
+    # shell, minimise the window and restore the same drawing from Logo's
+    # desktop object, the seventh.
     for target in ("shell", "default"):
         check_binary("build/" + target + ".img", root / target)
     with boot("build/default.img", "v2", "--disk-out", str(root / "floating.img")) as machine:
@@ -112,7 +113,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert turtle_pixel(app) == "00e436"
         app.click(420, -8)
         assert turtle_pixel(app) == "1d2b53"
-        app.click(960 - app.x, 8 - app.y)
+        app.click(60 - app.x, 548 - app.y)
         assert turtle_pixel(app) == "00e436"
         assert sum(t["name"] == "LOGO" for t in machine.tool("task_list")["tasks"]) == 1
         app.quit()

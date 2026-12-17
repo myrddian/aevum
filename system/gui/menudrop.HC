@@ -21,10 +21,10 @@
 
 class MenuDrop {
     Bool open;
-    I32 pane;   // the window whose tree it shows, or -1 for the Desktop menu
+    I32 pane;   // the window whose tree it shows, -1 for the Desktop menu, MENU_SYSTEM for the corner's
     I32 events; // that window's event port, and its tree's generation, when it opened
     U32 gen;
-    I32 title;  // the title number it belongs to
+    I32 title;  // the title number it belongs to, -1 for the system corner's
     I32 first;  // the record of its first item, and the items shown
     I32 count;
     I32 item;   // the highlighted item, or -1
@@ -46,6 +46,9 @@ static Bool MenuDropRect(CoreRect *r)
 
 static class MenuTree *MenuDropTree()
 {
+    if (drop.pane == MENU_SYSTEM) {
+        return &menu_system;
+    }
     return drop.pane < 0 ? MenuDesktop() : &menu_trees[drop.pane];
 }
 
@@ -91,14 +94,11 @@ static U0 MenuDropClose(class GuiState *g)
     g->dirty |= GUI_DIRTY_BAR;
 }
 
-// Opens title number title of the bar's tree from column col, closing any other first. A title
-// without items opens nothing. Returns whether it opened.
-static Bool MenuDropOpen(class GuiState *g, I32 title, I32 col)
+// Opens the items after record of tree t, the tree of pane slot, as title number title, from column
+// col or as far right as fits, closing any other first. A title without items opens nothing.
+// Returns whether it opened.
+static Bool MenuDropFrom(class GuiState *g, class MenuTree *t, I32 slot, I32 title, I32 record, I32 col)
 {
-    I32 slot;
-    class MenuTree *t = MenuShown(g, &slot);
-    I32 record = MenuTitle(t, title);
-
     MenuDropClose(g);
     if (record < 0 || !MenuItems(t, record)) {
         return false;
@@ -116,6 +116,15 @@ static Bool MenuDropOpen(class GuiState *g, I32 title, I32 col)
     drop.paint = true;
     g->dirty |= GUI_DIRTY_BAR;
     return true;
+}
+
+// Opens title number title of the bar's tree from column col.
+static Bool MenuDropOpen(class GuiState *g, I32 title, I32 col)
+{
+    I32 slot;
+    class MenuTree *t = MenuShown(g, &slot);
+
+    return MenuDropFrom(g, t, slot, title, MenuTitle(t, title), col);
 }
 
 // Whether the card's raster must be drawn after this frame's repair: it changed, or the repair

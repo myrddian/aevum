@@ -58,10 +58,14 @@ static U0 ArtOpen(class Theme *t)
 
 static U0 ArtObject(U8 *icon, I32 top)
 {
-    U8 *names[6] = {"shell", "files", "paint", "music", "settings", "lisp"};
+    // Slot 6, the blank page, stands for every other name.
+    U8 *names[8] = {"shell", "files", "paint", "music", "settings", "lisp", "", "logo"};
     I32 i = 0;
-    while (i < 6 && strcmp(names[i], icon)) {
+    while (i < 8 && strcmp(names[i], icon)) {
         i++;
+    }
+    if (i == 8) {
+        i = 6;
     }
     CoreRect src = {i * 56, 32, 56, 48};
     if (ScreenDraft()) {
@@ -90,12 +94,17 @@ static U0 ArtEmblem()
     }
 }
 
+// A taskbar button, 136 pixels of the 144 the art holds: its left part and its last column.
 static U0 ArtTask(I32 x, Bool active, Bool hidden)
 {
     I32 sy = hidden ? 64 : (active ? 48 : 32);
-    CoreRect src = {712, sy, 144, 16};
+    CoreRect src = {712, sy, 135, 16};
+    CoreRect right = {855, sy, 1, 16};
     if (ScreenDraft()) {
         failure = draw_copy(&draft, back, x, GUI_DOC_ROW * 16, art, src, 0);
+    }
+    if (ScreenDraft()) {
+        failure = draw_copy(&draft, back, x + 135, GUI_DOC_ROW * 16, art, right, 0);
     }
 }
 
