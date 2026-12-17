@@ -45,8 +45,8 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
   lifetime.
 - `STYLE` slots: **16**. Glyphs are **8 x 16**, from the software font, drawn exactly as `kit_text` draws them.
 - Output must equal LIBKIT's pixel drawing byte for byte, on every display profile.
-- Targets, on the MiSTer V2 profile, `--graphics v2` (the compact display, which `make bench-create` runs).
-  Full V2 is `--graphics emulator_2`, which stays correct and is measured too:
+- **V2 is the only hardware** (`--graphics v2`, what `make bench-create` runs). The `emulator_1` and `emulator_2`
+  profiles are obsolete: they may take the software path, and no GPU work targets them. Targets, on V2:
   - a code wheel notch costs CREATE plus GUI2 at most **3M** cycles (about 10M now);
   - a whole code-view redraw costs at most **3M** cycles (about 14M now).
 - gui.v1 changes go in `spec/abi/libgui-v1.md`. The protocol gets an ADR in `docs/adr/`, numbered after the newest
@@ -304,7 +304,7 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
     separate band draw (`docs/research/perf-log.md`, "Draw-command spike"). Draw every TEXT run of one list
     with as few tile draws as possible, ideally one band over the bounds of all of them. Map entries for runs
     that do not share an 8-pixel tile grid go in separate map areas within the same draw.
-- Modify: `system/gui/draw_gpu.HC` to use it on the profiles Task 1 approved. Move the tile program's set-up out of
+- Modify: `system/gui/draw_gpu.HC` to use it on V2. Move the tile program's set-up out of
   `compact_display.HC` into `dl_text.HC` if both profiles share it.
 
 **Interfaces:**
@@ -336,3 +336,15 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
 - [ ] **Step 2:** Write the perf log section and the ADR.
 - [ ] **Step 3:** Run `make test-all` once, since the branch is about to be offered for merge. Expected: PASS.
 - [ ] **Step 4:** Commit "Log the draw-command results and record the decision".
+
+### Task 9: Refresh the docs so V2 is the only hardware
+
+**Files:**
+- Modify: docs, specs and comments that present `emulator_1`, `emulator_2` or "full V2" as current hardware. Find
+  them with `grep -rn -e emulator_1 -e emulator_2 -e "full V2" -e "compact display" docs spec system`.
+
+- [ ] **Step 1:** Rewrite each passage so V2, the hardware implementation (`--graphics v2`, the profile once called
+  the compact display), is the only current hardware. Mark the other profiles as obsolete where code still selects
+  them, rather than deleting their code in this task.
+- [ ] **Step 2:** Run `make check` and `make test`. Expected: PASS.
+- [ ] **Step 3:** Commit "Describe V2 as the only graphics hardware".
