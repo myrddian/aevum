@@ -6,6 +6,7 @@
  */
 
 #include "kit_internal.h"
+#include "protocol.h"
 #include "window_state.h"
 
 #include <stdlib.h>
@@ -177,7 +178,7 @@ static int32_t resize(KitWindow *kw)
     kit_place(kw->modal, whole(kw));
     kw->damage.count = 0;
     kw->shown.count = 0;
-    kit_window_damage(kw, whole(kw));
+    kit_window_redraw(kw);
     return 0;
 }
 
@@ -194,11 +195,17 @@ static void theme_changed(KitWindow *kw, KitEvent *e)
     kit_window_damage(kw, whole(kw));
 }
 
-/* Handles one event word. A resize is only noted when later is set, for the caller to make once. */
+/* Handles one event word. A resize is only noted when later is set, for the caller to make once. An
+ * expose, the desktop having lost the image drawn with lists, redraws the window and is the host's
+ * alone. */
 static int32_t handle(KitWindow *kw, uint32_t word, bool later)
 {
     KitEvent e;
 
+    if (word >> 24 == GUI_EVENT_EXPOSE >> 24) {
+        kit_window_redraw(kw);
+        return 0;
+    }
     if (!kit_decode(word, &e)) {
         return 0;
     }

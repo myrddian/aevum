@@ -14,7 +14,7 @@ LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_dra
                kit_window_open kit_window_root kit_window_step kit_window_input kit_window_inputs kit_window_damage \
                kit_window_overlay kit_window_resizer kit_window_modal kit_dialog_open kit_dialog_panel kit_file_dialog \
                kit_window_theme kit_window_gui kit_window_close kit_window_scoped kit_damage \
-               kit_window_scroll kit_scroll \
+               kit_window_scroll kit_scroll kit_window_draw_mode \
                kit_menu_begin kit_menu_title kit_menu_item kit_menu_separator kit_menu_send kit_menu_enable
 
 LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_window.h system/libkit/kit_internal.h system/libkit/window_state.h system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
@@ -22,7 +22,7 @@ LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_window.h system/libkit/ki
 build/libkit-canvas.o: system/libkit/canvas.c $(LIBKIT_HEADERS) system/include/software_font.h build/font8x16.h build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@ $<
 
-build/libkit-record.o: system/drawlist/drawlist.h
+build/libkit-record.o build/libkit-paint.o: system/drawlist/drawlist.h
 
 build/libkit-%.o: system/libkit/%.c $(LIBKIT_HEADERS) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@ $<

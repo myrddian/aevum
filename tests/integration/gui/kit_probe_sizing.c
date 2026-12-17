@@ -50,6 +50,8 @@ static KitWindow *opened(const char *name, int32_t w, int32_t h)
         report(name, false, "kit_window_open or the class");
         return NULL;
     }
+    /* The checks read the writable page, which holds the image only in pixels. */
+    kit_window_draw_mode(kw, KIT_DRAW_PIXELS);
     kit_window_root(kw, root);
     kit_window_step(kw);
     draws = 0;

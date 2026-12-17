@@ -158,6 +158,8 @@ void check_scroll(void)
         report("scroll_exact", false, "kit_window_open");
         return;
     }
+    /* The checks read the writable page, which holds the image only in pixels. */
+    kit_window_draw_mode(s.kw, KIT_DRAW_PIXELS);
     s.view = (Ruled *)kit_create("Ruled", 0, 0, 0);
     s.view->mark = -1;
     kit_window_root(s.kw, &s.view->base);

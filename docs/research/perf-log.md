@@ -4958,6 +4958,29 @@ The pixels matched exactly on both profiles: each of code lines 2 to 29 was read
 with the tile program from the decoded glyphs and colour pairs, and compared, after a draw with
 the pairs swapped had first visibly changed the row.
 
+## LIBKIT windows drawn with draw lists
+
+2026-12-18. LIBKIT windows now record each step as gui.v1 draw lists (type 17) and the desktop
+runs them, still in software (`dl_run` into its copy of the window). A scroll goes as a COPY in
+the list instead of moving the client's page, and nothing is presented. `create -pixels` keeps a
+window in pixels, so the two modes run the same build.
+
+`make bench-create` in `create test`, same build, pixels against lists:
+
+| Case | Pixels | Lists |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 750,000 / 6,200,000 | 500,000 / 7,900,000 |
+| Next button, latency / work | 833,333 / 8,000,000 | 750,000 / 7,100,000 |
+| Code wheel notch, latency / work | 13,416,666 / 13,700,000 | 9,333,333 / 7,600,000 |
+| Tree selection, latency / work | 4,666,666 / 4,600,000 | 1,666,666 / 1,700,000 |
+| Map press, latency / work | 3,416,666 / 2,800,000 | 3,666,666 / 3,100,000 |
+
+No gain was expected yet, as the desktop still draws in software, but a wheel notch and a tree
+selection are already cheaper: the client no longer moves the page's rows or presents, and the
+desktop no longer copies a presented rectangle out of the client's page. Work is good to about 3M.
+`tests/gui/create_replay.py` (`make test-create`) checks that 30 screens of two CREATE replays
+are equal in both modes; a whole view of its 120-line file takes two or three 16 KiB lists.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

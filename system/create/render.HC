@@ -5,8 +5,9 @@
  */
 
 // What the map and art views share. Map cells, tiles and sprite frames are content: they draw the
-// world's own colour indices, scaled, straight into the canvas. Their frames are chrome, drawn in
-// theme roles.
+// world's own colour indices, scaled, straight into the canvas's pixels, and then say so with
+// kit_canvas_pixels for a window that draws with lists. Their frames are chrome, drawn in theme
+// roles.
 #define LINE_MAX 512
 
 // Copies n indices to row y from x, within the canvas's clip.
@@ -27,6 +28,17 @@ static U0 ContentLine(KitCanvas *canvas, I32 x, I32 y, const U8 *src, I32 n)
     }
 }
 
+// Says that the w by h box at (x, y), every pixel of which ContentLine wrote, is the canvas's pixels.
+static U0 ContentDone(KitCanvas *canvas, I32 x, I32 y, I32 w, I32 h)
+{
+    KitRect r;
+    r.x = x;
+    r.y = y;
+    r.w = w;
+    r.h = h;
+    kit_canvas_pixels(canvas, r, false);
+}
+
 // A side by side square of indices at (x, y), each scale pixels square.
 static U0 Preview(KitCanvas *canvas, const U8 *src, I32 side, I32 x, I32 y, I32 scale)
 {
@@ -40,6 +52,7 @@ static U0 Preview(KitCanvas *canvas, const U8 *src, I32 side, I32 x, I32 y, I32 
             ContentLine(canvas, x, y + v * scale + k, line, w);
         }
     }
+    ContentDone(canvas, x, y, w, w);
 }
 
 // A one pixel frame in role around the w by h box at (x, y).

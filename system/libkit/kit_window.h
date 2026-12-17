@@ -64,6 +64,18 @@
  * or dy is r's height or more, r is damaged instead. kit_scroll is kit_window_scroll on the window
  * whose event is being handled, and is a mark as kit_damage is; outside an event it does nothing.
  *
+ * The window draws in one of two modes. With draw lists (gui.v1 type 17) the step records what it
+ * draws as commands and sends them to the desktop, which draws the window's image; a scroll is
+ * queued, up to 4 a step (a fifth damages r instead), and goes first in the step's list as a
+ * COPY. A step longer than one list goes as several, and the desktop shows it after the last. With
+ * pixels the step draws into the writable page and presents it, and a scroll moves the page's
+ * pixels at once. A window starts with lists; a desktop that refuses the first list (an older one)
+ * puts it in pixels for its life, and the window is drawn again whole. A list the desktop did not
+ * take leaves the step's damage and scrolls for the next step. Only in pixels does the writable
+ * page hold the whole image. The desktop's expose event, posted when it lost the image, damages the
+ * whole window and does not reach the root. kit_window_draw_mode puts the window in KIT_DRAW_LISTS
+ * or KIT_DRAW_PIXELS and redraws it whole: a seam for tests and for comparing the two.
+ *
  * kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root, where no
  * sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
  * kit_window_modal puts modal, owned by owner, over the window until a null modal takes owner's off.
@@ -71,8 +83,8 @@
  * overlay, and gets every motion, button, key, char, wheel and menu event, which the root then never
  * sees; timer and theme events reach the root and then the modal object. A modal object that is
  * destroyed while up, or when its window closes (kit_window_close destroys it), takes itself off.
- * kit_window_gui gives the LIBGUI window for calls LIBKIT does not wrap: its writable page holds the
- * image last drawn. */
+ * kit_window_gui gives the LIBGUI window for calls LIBKIT does not wrap: in pixels its writable page
+ * holds the image last drawn. */
 /* Makes the window's resizes through resizer in place of gui_resize, which a null resizer restores:
  * a seam for tests that need a resize to fail on demand, such as with KERR_BUSY. */
 typedef int32_t (*KitResizer)(GuiWindow *w, int32_t width, int32_t height);
@@ -86,6 +98,8 @@ void kit_window_damage(KitWindow *kw, KitRect r);
 void kit_window_scoped(KitWindow *kw);
 void kit_damage(KitRect r);
 void kit_window_scroll(KitWindow *kw, KitRect r, int32_t dy);
+enum { KIT_DRAW_UNKNOWN = 0, KIT_DRAW_LISTS = 1, KIT_DRAW_PIXELS = 2 };
+void kit_window_draw_mode(KitWindow *kw, int32_t mode);
 void kit_scroll(KitRect r, int32_t dy);
 void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay);
 void kit_window_modal(KitWindow *kw, KitObject *owner, KitObject *modal);

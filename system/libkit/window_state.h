@@ -11,9 +11,18 @@
 /* A window host's state, shared by window.c, which handles its events, and paint.c, which draws
  * and presents its image. */
 
-/* The host draws into the writable page and presents with gui_present_rect alone, which copies to
- * the front without swapping pages, so the writable page always holds the whole current image and
- * a step need only draw what was damaged, and present what was damaged or scrolled. */
+/* In pixels the host draws into the writable page and presents with gui_present_rect alone, which
+ * copies to the front without swapping pages, so the writable page always holds the whole current
+ * image and a step need only draw what was damaged, and present what was damaged or scrolled. With
+ * lists the desktop holds the image: a step sends the queued scrolls as COPYs and what was damaged
+ * as commands, and the writable page holds only what PIXELS and KEYED commands read. */
+#define KIT_SCROLLS 4
+
+typedef struct {
+    KitRect r;
+    int32_t dy;
+} KitScrollMove;
+
 struct KitWindow {
     GuiWindow gui;
     struct KitTheme theme;
@@ -23,7 +32,10 @@ struct KitWindow {
     KitObject *modal; /* takes every input event while it is set */
     KitObject *modal_owner;
     KitDamage damage; /* what the next step draws */
-    KitDamage shown;  /* what the next step presents without drawing: pixels a scroll moved */
+    KitDamage shown;  /* in pixels, what the next step presents without drawing: pixels a scroll moved */
+    int32_t mode;     /* KIT_DRAW_UNKNOWN until the desktop answers the first list */
+    KitScrollMove scroll[KIT_SCROLLS]; /* with lists, the scrolls the next step sends first */
+    int32_t scrolls;
     int32_t px, py;   /* the pointer, from the last motion */
     uint32_t tick;    /* TimeMs at the last timer tick */
     int32_t want_w;   /* a resize still to make, or 0 */
@@ -35,6 +47,8 @@ struct KitWindow {
 
 /* Draws what was damaged and presents it with what was scrolled (paint.c). */
 void kit_window_paint(KitWindow *kw);
+/* Forgets the queued scrolls and damages the whole window, for a step that draws everything. */
+void kit_window_redraw(KitWindow *kw);
 
 #endif
 

@@ -111,6 +111,8 @@ KitWindow *dlg_opened(const char *name)
     if (!kw) {
         report(name, false, "kit_window_open");
     }
+    /* The checks read the writable page, which holds the image only in pixels. */
+    kit_window_draw_mode(kw, KIT_DRAW_PIXELS);
     dlg_activated = 0;
     dlg_closed = 0;
     return kw;

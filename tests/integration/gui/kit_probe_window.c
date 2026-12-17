@@ -91,6 +91,8 @@ static KitWindow *opened(const char *name)
     if (!kw) {
         report(name, false, "kit_window_open");
     }
+    /* The checks read the writable page, which holds the image only in pixels. */
+    kit_window_draw_mode(kw, KIT_DRAW_PIXELS);
     return kw;
 }
 
@@ -243,6 +245,28 @@ static void check_window_scoped(void)
     report("window_close", kept && closes, "a close request a root takes or leaves to the host");
 }
 
+/* The desktop's expose word redraws the whole window, here a root whose role changed without
+ * damage, and reaches no object. */
+static void check_window_expose(void)
+{
+    KitWindow *kw = opened("window_expose");
+    if (!kw) {
+        return;
+    }
+    KitObject *o = counter(KIT_ROLE_GO);
+    kit_window_root(kw, o);
+    kit_window_step(kw);
+    o->flags = KIT_ROLE_STOP;
+    kit_window_step(kw);
+    uint8_t stop = kit_window_theme(kw)->role[KIT_ROLE_STOP];
+    bool before = count_in(kw, stop, (KitRect){0, 0, W, H}) == 0;
+    kit_window_input(kw, 0x0F000000u);
+    kit_window_step(kw);
+    bool ok = before && count_in(kw, stop, (KitRect){0, 0, W, H}) == W * H && ((Counter *)o)->wheels == 0;
+    kit_window_close(kw);
+    report("window_expose", ok, "an expose did not redraw the whole window");
+}
+
 /* A theme switch whose event the window never sees, taken from its port here, still reaches the
  * window within a few timer ticks: it compares the theme's stamp and reloads WORK's roles. */
 int check_theme_poll(void)
@@ -282,6 +306,7 @@ int check_window(void)
     check_window_overlay();
     check_window_wheel();
     check_window_scoped();
+    check_window_expose();
     check_damage();
     check_scroll();
     check_record();

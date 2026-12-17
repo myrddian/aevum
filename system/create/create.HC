@@ -22,7 +22,7 @@ static I32 length, caret, top, offset, brush = 1, bank;
 static Bool changed, selected, build_failed;
 static const U8 *notice = "READY   F5 TO PLAY";
 static const U8 *code_path;
-static Bool lisp, holy;
+static Bool lisp, holy, pixels_only;
 static const U8 *name = "GEMRUN";
 static const U8 *hex = "0123456789ABCDEF";
 static U8 log_rows[18][81];
@@ -49,13 +49,20 @@ static Bool Matches(const U8 *a, const U8 *b)
 #include "codeview.HC"
 #include "studio.HC"
 
+// A leading -pixels draws the studio's window in pixels, never with draw lists, so that tests can
+// compare the two (tests/gui/create_replay.py).
 I32 main(I32 argc, U8 **argv)
 {
+    if (argc >= 2 && Matches(argv[1], "-PIXELS")) {
+        pixels_only = true;
+        argc--;
+        argv++;
+    }
     if (argc >= 2) {
         name = argv[1];
     }
     if (argc > 3 || !Project(argc == 3 ? argv[2] : NULL)) {
-        Print("Cannot open project. Use CREATE [name [c|hc|lisp]].\n");
+        Print("Cannot open project. Use CREATE [-pixels] [name [c|hc|lisp]].\n");
         return 1;
     }
     I32 result = StudioRun();

@@ -1,0 +1,221 @@
+# Copyright (c) 2026 Enzo Reyes.
+# Licensed under the GNU General Public License, version 3 or any later version.
+# Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+# See LICENSE for the terms governing use, modification, and redistribution.
+
+"""CREATE draws the same screens with draw lists as with pixels. Two replays run twice each, once with
+CREATE's window forced to pixels (create -pixels) and once drawing with lists, and the studio's
+window (palette indices) must be equal at every checkpoint:
+
+- on create test c: hover, a tooltip, code clicks and the wheel, the tree, the map and tabs;
+- on a seeded 120-line project LONG, whose whole view takes more than one 16 KiB list: the wheel,
+  keys, Page Down and the scroll bar, then a tooltip over the code view while it scrolls, Select All
+  and a resize between two wheel notches.
+
+The four runs are independent machines and run side by side."""
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "integration" / "gui"))
+
+from lisp_demos import Machine  # noqa: E402
+from create_screen import BODY, CTRL, ENTER, Desk, chars, key, motion, tap  # noqa: E402
+from create_code import BAR_W, VIEW_Y, cell, park  # noqa: E402
+from create_frame import DIVIDER, first  # noqa: E402
+from create_views import VIEW, Map  # noqa: E402
+import create  # noqa: E402
+
+WHEEL_DOWN, WHEEL_UP = 0x03010007, 0x03010006
+DOWN_KEY, PAGE_DOWN, KEY_A = 81, 78, 4
+X, Y, W, H = BODY
+# The toolbar's last button, Split, after ten buttons and three separators: its tooltip shows below
+# the pointer, over the top of the code view.
+SPLIT = (X + 2 + 10 * 24 + 3 * 8 + 12, Y + 14)
+# The sizing control on the title row, 84 pixels from the window's right edge.
+SIZER = (X + W - 84, Y - 8)
+
+
+class Replay(Desk):
+    def __init__(self, machine):
+        super().__init__(machine)
+        self.screens = []
+
+    def checkpoint(self, name, ticks=6, parked=True):
+        if parked:
+            park(self)
+        self.step(ticks)
+        rows = self.region(X, Y, W, H)
+        self.screens.append((name, b"".join(bytes(r) for r in rows)))
+
+    def wheel(self, word, times=1):
+        self.push(motion(X + 500, VIEW_Y + 100))
+        for _ in range(times):
+            self.push(word, word & ~0x10000)
+            self.step(1)
+        self.step(2)
+
+
+def same_screen(d):
+    d.checkpoint("launch")
+    d.push(motion(X + 14, Y + 14))
+    d.checkpoint("hover-tooltip", parked=False)
+    d.push(motion(X + 38, Y + 14))
+    d.checkpoint("next-button", parked=False)
+    d.push(motion(X + 600, VIEW_Y + 200))
+    d.checkpoint("left-bar", parked=False)
+    x, y = cell(10, 16)
+    d.click(x + 2, y + 6)
+    d.checkpoint("code-click")
+    d.push(motion(X + 500, VIEW_Y + 100), WHEEL_DOWN, WHEEL_DOWN & ~0x10000)
+    d.push(WHEEL_DOWN, WHEEL_DOWN & ~0x10000)
+    d.checkpoint("code-wheel")
+    found = d.find("Map", X, Y + 28, 120, 16 * 11)
+    d.click(found[0] + 4, found[1] + 8)
+    d.checkpoint("tree-select")
+    d.act(*tap(ENTER))
+    d.checkpoint("tree-open")
+    d.menu(VIEW, 1)
+    d.step(10)
+    mp = Map(d)
+    mp.swatch(1)
+    d.checkpoint("swatch", parked=False)
+    mp.click(4, 2)
+    d.checkpoint("map-click", parked=False)
+    mp.stroke((2, 5), (7, 5))
+    d.checkpoint("map-stroke", parked=False)
+    d.act(*chars("z"))
+    d.checkpoint("map-undo")
+    found = d.find("Sprites 0", X, Y + 28, 120, 16 * 11)
+    d.click(found[0] + 4, found[1] + 8)
+    d.act(*tap(ENTER))
+    d.checkpoint("sprites-open")
+
+
+def scroll_screen(d):
+    d.checkpoint("launch")
+    d.wheel(WHEEL_DOWN, 45)
+    d.checkpoint("wheel-end-1")
+    d.wheel(WHEEL_UP)
+    d.checkpoint("wheel-up-1")
+    d.wheel(WHEEL_UP, 3)
+    d.checkpoint("wheel-up-3")
+    d.wheel(WHEEL_DOWN)
+    d.checkpoint("wheel-down-1")
+    d.wheel(WHEEL_UP, 45)
+    d.checkpoint("wheel-top")
+    x, y = cell(5, 3)
+    d.click(x, y + 6)
+    for _ in range(40):
+        d.act(*tap(DOWN_KEY), ticks=1)
+    d.checkpoint("down-40")
+    d.act(*chars("x"))
+    d.checkpoint("typed-after-scroll")
+    d.act(*tap(PAGE_DOWN))
+    d.checkpoint("page-down")
+    output_y = Y + 28 + first(H - 44, 780) + DIVIDER
+    arrow = (X + W - BAR_W // 2, output_y - DIVIDER - 8)
+    track = (X + W - BAR_W // 2, output_y - DIVIDER - BAR_W - 4)
+    d.wheel(WHEEL_UP, 45)
+    d.checkpoint("wheel-top-2")
+    d.click(*arrow, ticks=2)
+    d.click(*arrow, ticks=2)
+    d.checkpoint("bar-arrow")
+    d.click(*track, ticks=2)
+    d.checkpoint("bar-track")
+    d.wheel(WHEEL_DOWN, 45)
+    d.checkpoint("wheel-end")
+    review(d)
+
+
+def review(d):
+    """The draw plan's Review Focus: an overlay over a scrolling view, a step that takes more than one
+    list, and scrolls queued around a resize."""
+    d.wheel(WHEEL_UP, 45)
+    x, y = cell(1, 3)
+    d.click(x, y + 6)
+    for _ in range(45):
+        d.act(*tap(DOWN_KEY), ticks=1)
+    d.act(motion(*SPLIT), ticks=8)
+    d.checkpoint("tooltip", parked=False)
+    d.act(WHEEL_DOWN, WHEEL_DOWN & ~0x10000, *tap(DOWN_KEY), *tap(DOWN_KEY))
+    d.checkpoint("tooltip-scroll", parked=False)
+    d.act(key(CTRL), *tap(KEY_A), key(CTRL, False), ticks=2)
+    d.checkpoint("select-all")
+    d.push(motion(X + 500, VIEW_Y + 100), WHEEL_DOWN, WHEEL_DOWN & ~0x10000, motion(*SIZER), 0x03010001)
+    d.step(1)
+    d.act(motion(SIZER[0] - 200, 1))
+    d.act(0x03000001)
+    d.push(motion(X + 500, VIEW_Y + 100), WHEEL_DOWN, WHEEL_DOWN & ~0x10000)
+    d.checkpoint("resize-wheel")
+
+
+def seed_long(image, folder):
+    """LONG's GAME.C: 120 lines, every fourth a sum of one-digit numbers wider than the view. Each digit
+    is a run of its own colour, a TEXT command of its own, so a whole view of them takes more than one
+    16 KiB list."""
+    art = struct.pack("<II", 8, 0) + bytes(8 + 8 * 1024)
+    dense = "    t = " + "+".join(str(i % 10) for i in range(64)) + ";"
+    lines = []
+    for k in range(1, 121):
+        lines.append(["int v%d = %d * 3;" % (k, k), "// line %d of the long file" % k,
+                      "    if (v%d > %d) { tone(%d); }" % (k % 9, k, k), dense][k % 4])
+    (folder / "GAME.C").write_text("\n".join(lines) + "\n")
+    (folder / "WORLD.DAT").write_bytes(b"WLD1" + bytes(300 + 16 * 64) + art * 4 + bytes(280))
+    subprocess.run(["build/cons32-disk", str(image), "mkdir", "/WORK/LONG"], check=True)
+    for name in ("GAME.C", "WORLD.DAT"):
+        subprocess.run(["build/cons32-disk", str(image), "put", str(folder / name), "/WORK/LONG/" + name],
+                       check=True)
+
+
+def run(tmp, replay, command):
+    folder = Path(tmp) / command.replace(" ", "_")
+    folder.mkdir()
+    image = folder / "in.img"
+    shutil.copyfile(create.IMAGE, image)
+    if replay is scroll_screen:
+        seed_long(image, folder)
+    with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
+        d = Replay(m)
+        d.step(8)
+        create.launch(d, command)
+        park(d)
+        replay(d)
+        return d.screens
+
+
+def differ(name, pixels, lists):
+    at = next(i for i in range(len(pixels)) if pixels[i] != lists[i])
+    return "%s: first differs at (%d, %d): pixels %d, lists %d" % (name, X + at % W, Y + at // W, pixels[at],
+                                                                    lists[at])
+
+
+def main():
+    runs = [(same_screen, "test c"), (scroll_screen, "LONG")]
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as pool:
+        jobs = [(pool.submit(run, tmp, replay, "create -pixels " + project), pool.submit(run, tmp, replay,
+                 "create " + project)) for replay, project in runs]
+        pairs = [(pixels.result(), lists.result()) for pixels, lists in jobs]
+    failed = []
+    count = 0
+    for pixels, lists in pairs:
+        assert [name for name, _ in pixels] == [name for name, _ in lists]
+        for (name, a), (_, b) in zip(pixels, lists):
+            count += 1
+            if a != b:
+                failed.append(differ(name, a, b))
+    if failed:
+        raise AssertionError("\n".join(failed))
+    print("CREATE replay: %d screens drawn with lists equal those drawn with pixels" % count)
+
+
+if __name__ == "__main__":
+    main()
+
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later
