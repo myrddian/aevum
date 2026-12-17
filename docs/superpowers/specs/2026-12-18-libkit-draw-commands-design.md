@@ -31,7 +31,8 @@ stream of **draw commands**, which the desktop executes on the GPU into the wind
   the desktop.
 - Every LIBKIT control speeds up at once: the code view, List, Tree, Tabs, StatusLine, IconBar,
   buttons and dialogs. Apps that only use LIBKIT's canvas calls need no change.
-- Targets, measured with `make bench-create` and sampled profiles:
+- Targets, measured with `make bench-create` and sampled profiles on the MiSTer V2 profile (`--graphics v2`,
+  the compact display; full V2 is `emulator_2`, kept correct and measured too):
   - a code wheel notch costs CREATE plus the desktop at most 3M cycles, against about 10M now;
   - redrawing the whole code view costs at most 3M, against about 14M now.
 - The screen looks exactly as it does today: GPU output equals LIBKIT's CPU drawing byte for byte.

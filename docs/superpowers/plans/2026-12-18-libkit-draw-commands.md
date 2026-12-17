@@ -45,7 +45,8 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
   lifetime.
 - `STYLE` slots: **16**. Glyphs are **8 x 16**, from the software font, drawn exactly as `kit_text` draws them.
 - Output must equal LIBKIT's pixel drawing byte for byte, on every display profile.
-- Targets, on full V2 (`make bench-create`):
+- Targets, on the MiSTer V2 profile, `--graphics v2` (the compact display, which `make bench-create` runs).
+  Full V2 is `--graphics emulator_2`, which stays correct and is measured too:
   - a code wheel notch costs CREATE plus GUI2 at most **3M** cycles (about 10M now);
   - a whole code-view redraw costs at most **3M** cycles (about 14M now).
 - gui.v1 changes go in `spec/abi/libgui-v1.md`. The protocol gets an ADR in `docs/adr/`, numbered after the newest
@@ -299,7 +300,10 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
   - write tile-map entries into a staging map, two 16-bit entries a glyph, as `TileUpdate` does;
   - load the list's STYLE slots into the remap table;
   - draw the run's rectangle with the tile program into a band target over `p->image`, at the run's pixel offset.
-  - Batch runs that share a row and its styles.
+  - **Batching is required, not optional.** The spike measured about 35K cycles of LIBGFXCORE overhead per
+    separate band draw (`docs/research/perf-log.md`, "Draw-command spike"). Draw every TEXT run of one list
+    with as few tile draws as possible, ideally one band over the bounds of all of them. Map entries for runs
+    that do not share an 8-pixel tile grid go in separate map areas within the same draw.
 - Modify: `system/gui/draw_gpu.HC` to use it on the profiles Task 1 approved. Move the tile program's set-up out of
   `compact_display.HC` into `dl_text.HC` if both profiles share it.
 
