@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 from lisp_demos import Machine
-from create_screen import BODY, CLOCK, CTRL, ENTER, KEY_S, Desk, chars, glyphs, key, tap
+from create_screen import BODY, CLOCK, CTRL, DOWN, ENTER, KEY_S, UP, Desk, chars, glyphs, key, tap
 from create_code import cell, park, theme
 from create_views import type_path
 
@@ -136,6 +136,20 @@ def prompt_button(desk, label):
     return create.prompt_text(desk, BODY, label, below=below)
 
 
+def double_close(desk):
+    """A double click on the close box, its second press a fifth of a second after the first, long
+    before CREATE has drawn its answer: the save prompt still comes, and Cancel keeps the edits."""
+    desk.click(*CLOSE_BOX, ticks=0)
+    desk.m.step(CLOCK // 5)
+    desk.act(DOWN, UP, ticks=0)
+    cancel = prompt_button(desk, "Cancel")
+    assert "CREATE" in desk.tasks(), "a double click on the close box ended CREATE with edits pending"
+    desk.click(cancel[0] + 8, cancel[1] + 8, ticks=2)
+    park(desk)
+    assert "CREATE" in desk.tasks() and not create.prompt_text(desk, BODY, "Discard")
+    assert code_line(desk, 10).startswith(LINE[:15] + LETTERS + "a"), code_line(desk, 10)
+
+
 def close_box(desk):
     """With edits pending the title's close box asks Save, Discard or Cancel: Cancel keeps CREATE
     and Discard ends it without writing GAME.C. With none pending it ends CREATE at once."""
@@ -232,6 +246,8 @@ def main():
             print("PASS ctrl_focus")
             project_checks(desk)
             print("PASS project_checks")
+            double_close(desk)
+            print("PASS double_close")
             close_box(desk)
             print("PASS close_box")
             work_quit(desk)

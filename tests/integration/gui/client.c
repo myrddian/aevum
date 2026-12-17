@@ -245,6 +245,38 @@ static int backlog(void)
     return gui_close(&window);
 }
 
+/* A resizable window that sleeps through a burst of characters, more than its port and backlog
+ * hold, and a close request after them, then takes what came and presents. It prints how many
+ * characters it got, and EARLY if the close request was among them. It closes at the next close
+ * request. */
+static int stalled(void)
+{
+    uint32_t event;
+    int32_t got;
+    int32_t chars = 0;
+    bool early = false;
+    if (gui_open_kit(&window, "Stall", 400, 304, 320, 200)) {
+        return 50;
+    }
+    paint(8);
+    Print("STALL READY\n");
+    TaskSleep(2000);
+    while ((got = gui_poll(&window, &event)) > 0) {
+        chars += event >> 24 == 7;
+        early = early || event == 0x0D000000u;
+    }
+    paint(12);
+    Print("STALL DRAINED %d%s\n", chars, early ? " EARLY" : "");
+    while ((got = gui_poll(&window, &event)) >= 0) {
+        if (got > 0 && event == 0x0D000000u) {
+            Print("STALL CLOSE\n");
+            return gui_close(&window);
+        }
+        TaskSleep(10);
+    }
+    return 51;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "kit")) {
@@ -252,6 +284,9 @@ int main(int argc, char **argv)
     }
     if (argc > 1 && !strcmp(argv[1], "kitrefused")) {
         return kit_refused();
+    }
+    if (argc > 1 && !strcmp(argv[1], "stall")) {
+        return stalled();
     }
     if (argc > 1 && !strcmp(argv[1], "backlog")) {
         return backlog();

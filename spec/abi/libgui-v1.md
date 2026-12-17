@@ -335,12 +335,21 @@ no payload) and leaves the window open, raised and focused. The client
 closes its window with `gui_close` when it is ready, or keeps it, for
 instance to ask whether to save first. LIBKIT decodes the word as
 `KIT_EV_CLOSE` for the root object and closes the window itself when the
-root does not take it. The GUI closes the window at once, as it does a
-fixed window, when the client's mailbox is gone, when the request finds the
-window's input backlog full, or when the close box is pressed again before
-the client has presented an image since the last request, as a client that
-has stopped would not. A task that ends without closing its window loses
-it within a second, as before.
+root does not take it. A client that keeps its window answers by
+presenting an image; LIBKIT does so for every request the root takes, as
+for any event the root consumes. The GUI closes the window at once, as it
+does a fixed window, when the client's mailbox is gone. While a request is
+outstanding, that is until the client presents an image, a further press of
+the close box closes the window only when 3,000 ms (`TimeMs`) or more have
+passed since the request, as a client that has stopped would not present.
+An earlier press, such as the second click of a double click, keeps the
+window and does not post the word again, so the client sees one request. A
+request that finds the window's input backlog full is not posted and the
+window stays; each later press within the 3,000 ms tries to post it again,
+and a press after them closes the window if the client has still presented
+nothing. A press after the client has presented asks again, as the first
+did. A task that ends without closing its window loses it within a second,
+as before.
 
 `gui_resize` creates and maps a zeroed range for two images of the new
 size, which need not be the posted one, and asks the GUI to use it. On

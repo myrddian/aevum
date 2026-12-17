@@ -141,7 +141,8 @@ def kit_window(machine):
     """A resizable window from MAIN: it opens on DESKTOP, at (256, 144) behind the desktop's shell,
     400 x 320 with its title, unless the GUI refuses it, which leaves MAIN shown. Each resize event
     is answered with gui_resize and an image in 12. A
-    client that ignores the close box's request has its window closed by a second press."""
+    client that ignores the close box's request keeps its window through a second press soon
+    after, and has it closed by a press three seconds or more after the request."""
     def gui(events):
         machine.tool("console_send", id=1, events=events)
         machine.step(20_000_000)
@@ -189,11 +190,14 @@ def kit_window(machine):
     expect(machine, lines(machine, 3).count("TWICE 0 0") == 2 and surfaces[-2:] == [surfaces[-1]] * 2)
     expect(machine, surfaces[-1].endswith(" 1"))
     # The close box asks the client, which ignores the request and presents nothing: the window
-    # stays, and a second press closes it.
+    # stays, and stays through a second press 1.25 s later. A press three seconds or more after
+    # the request, still with no image presented, closes it.
     closes = len([line for line in lines(machine, 1) if line.startswith("GUI close")])
-    gui([motion(564, 312), 0x03010001, 0x03000001])
-    expect(machine, len([line for line in lines(machine, 1) if line.startswith("GUI close")]) == closes)
-    expect(machine, "exit 0" not in lines(machine, 3)[-2:])
+    for _ in range(2):
+        gui([motion(564, 312), 0x03010001, 0x03000001])
+        expect(machine, len([line for line in lines(machine, 1) if line.startswith("GUI close")]) == closes)
+        expect(machine, "exit 0" not in lines(machine, 3)[-2:])
+    machine.step(32_000_000)
     gui([motion(564, 312), 0x03010001, 0x03000001])
     machine.step(15_000_000)
     expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])
@@ -222,6 +226,34 @@ def backlog(machine):
     machine.step(20_000_000)
 
 
+
+def full_backlog(machine):
+    """A resizable window whose client sleeps through ninety characters, more than its port and
+    backlog hold, and then a press of its close box, whose request finds the backlog full: the
+    window stays and the client never sees that request. Once the client has drained its input and
+    presented, a second press asks it, and it closes."""
+    machine.tool("console_send", id=3, text="run /WORK/PROBE stall\n")
+    for _ in range(10):
+        machine.step(10_000_000)
+        if "STALL READY" in lines(machine, 3):
+            break
+    expect(machine, "STALL READY" in lines(machine, 3))
+    closes = len([line for line in lines(machine, 1) if line.startswith("GUI close")])
+    press = [0x02000000 | (152 << 10) | 644, 0x03010001, 0x03000001]
+    machine.tool("console_send", id=1, events=[0x07000000 | ord("x")] * 90 + press)
+    machine.step(4_000_000)
+    expect(machine, len([line for line in lines(machine, 1) if line.startswith("GUI close")]) == closes)
+    for _ in range(10):
+        machine.step(10_000_000)
+        if any(line.startswith("STALL DRAINED") for line in lines(machine, 3)):
+            break
+    drained = [line for line in lines(machine, 3) if line.startswith("STALL DRAINED")]
+    expect(machine, drained and not drained[-1].endswith("EARLY") and int(drained[-1].split()[2]) < 90)
+    machine.step(10_000_000)
+    machine.tool("console_send", id=1, events=press)
+    machine.step(20_000_000)
+    expect(machine, lines(machine, 3)[-3:] == ["STALL CLOSE", "exit 0", "/>"])
+
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
     for graphics in ("v1", "v2"):
@@ -233,6 +265,7 @@ with tempfile.TemporaryDirectory() as directory:
             backlog(machine)
             if graphics == "v2":
                 kit_window(machine)
+                full_backlog(machine)
             print(f"LIBGUI {graphics} shared pages, consoles, resize, input and cleanup passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

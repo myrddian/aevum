@@ -163,22 +163,36 @@ static U0 DeskClose(class GuiState *g, I32 slot)
     }
 }
 
+// How long a client that the close box asked has to present an image before another press of
+// the box closes its window anyway. CREATE can take over a second to draw its save prompt.
+#define CLOSE_WAIT_MS 3000
+
 // The close box. A resizable window's client is asked first, with the close request, and closes
-// its window itself or keeps it. The window closes at once when it is not resizable, when its
-// client's mailbox is gone, when the request finds the backlog full, or when the box is pressed
-// again before the client has presented since the last request, as a client that has stopped
-// would not.
+// its window itself or keeps it, presenting an image as it answers. The window closes at once when
+// it is not resizable or its client's mailbox is gone. A press while a request is outstanding
+// closes the window only once CLOSE_WAIT_MS have passed since the request with no image presented,
+// as a client that has stopped would not present; an earlier press only posts the request again
+// if a full backlog refused it before, so a double click asks once.
 static U0 DeskCloseBox(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
 
-    if (p->resizable && !p->close_asked && ClientPort(p->task) == p->events &&
-        PostOrdered(p, GUI_EVENT_CLOSE)) {
-        p->close_asked = true;
-        FocusSet(g, slot);
+    if (!p->resizable || ClientPort(p->task) != p->events) {
+        PaneClose(g, slot);
         return;
     }
-    PaneClose(g, slot);
+    if (!p->close_asked) {
+        p->close_asked = true;
+        p->close_queued = false;
+        p->close_at = TimeMs();
+    } else if (TimeMs() - p->close_at >= CLOSE_WAIT_MS) {
+        PaneClose(g, slot);
+        return;
+    }
+    if (!p->close_queued) {
+        p->close_queued = PostOrdered(p, GUI_EVENT_CLOSE);
+    }
+    FocusSet(g, slot);
 }
 
 static U0 DeskZoom(class GuiState *g, I32 slot)

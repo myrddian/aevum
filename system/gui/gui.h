@@ -154,6 +154,8 @@ class Pane {
     U32 backlog[PANE_BACKLOG]; // words posted after the port filled, oldest at backlog_head
     I32 backlog_head, backlog_count;
     Bool close_asked; // the close box asked the client, which has not presented since
+    Bool close_queued; // the request's word reached the port or the backlog
+    U32 close_at;     // TimeMs when the close box asked
     I32 events;     // a shared pane's client-owned event port
     I32 shared_id;  // handle to both images, unique for the lifetime of this pane
     U8 *shared_base;
