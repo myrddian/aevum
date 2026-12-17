@@ -178,7 +178,7 @@ static Bool Compile()
     if (built_stamp != source_stamp || !Current("PLAY", play_stamp)) {
         memset(log_rows, 0, sizeof(log_rows));
         if (!Tool("/BIN/CC", holy ? "-HC -o GAME.O GAME.HC" : "-std=c -o GAME.O GAME.C")) {
-            tab = LOG;
+            build_failed = true;
             notice = "COMPILE FAILED";
             return false;
         }
@@ -186,7 +186,7 @@ static Bool Compile()
                   "/SYS/LIB/LIBSCENE2.O /SYS/LIB/LIBDRAW.O /SYS/LIB/LIBTEXT.O "
                   "/SYS/LIB/LIBGFXCORE.O /SYS/LIB/LIBG2DRV.O /SYS/LIB/LIBSND.O") ||
             FileStat("PLAY", &stat)) {
-            tab = LOG;
+            build_failed = true;
             notice = "LINK FAILED";
             return false;
         }
@@ -205,7 +205,7 @@ static U0 Build()
     if (lisp) {
         memset(log_rows, 0, sizeof(log_rows));
         if (!Tool("/SYS/LIB/LISPCART", NULL)) {
-            tab = LOG;
+            build_failed = true;
             notice = "LISP ERROR";
         } else {
             notice = "BACK IN STUDIO";

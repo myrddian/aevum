@@ -87,8 +87,29 @@ inverted and the rest plain. After a failed build the line of the first
 error that names the source is filled in the theme's error colour until
 the next build or edit. Enter or a double click on a diagnostic in the
 Build tab that names the source as `FILE:LINE:` shows the code with the
-caret on that line. In this version the map, sprite, tile and music documents
-show their names only; their editors return as views of their own.
+caret on that line.
+
+The Map document shows the 20 × 15 map over a palette of its 16 tiles,
+each swatch labelled with its hex digit. The map scales to 8, 16 or 24
+pixels a cell, whichever fits, and the palette wraps into rows when the
+document is narrow, as in a split beside the code. Click a cell to paint it
+with the selected tile, or drag to paint a line of cells. The right button
+erases to tile 0 the same way. Click a swatch or type `0`–`9` or `A`–`F`
+to select a tile, and type `Z` or use Undo to undo the last stroke. The map
+keeps 16 strokes of undo.
+
+Sprites 0 to 3, Tiles and Music each have an Import... button that opens
+the file dialog on `/WORK`; Music also has Clear, which removes the score.
+A Sprites document describes its bank, such as `8 x 8, 2 frames`, and
+shows each frame 64 pixels square. Tiles shows the 16 tiles and names the
+selected one, `Imports start at tile F` for instance: click a tile to
+select it. The map's palette selects the same tile. Music shows
+`Score: 120 BPM, 1 bar` or `No score`.
+
+| Map view | How to use it |
+| --- | --- |
+| Pointer | Click or drag to paint cells; the right button erases to tile 0. Click a swatch to select its tile. |
+| Keys | `0`–`9` and `A`–`F` select a tile, and `Z` undoes the last stroke. |
 
 | Code view | How to use it |
 | --- | --- |
@@ -114,13 +135,15 @@ Undo and Find; Build and Run; and Split, with a tooltip on each.
 - **Open Project** opens a file dialog on `/WORK`. Choose the project's
   folder, or any file in it.
 - **Edit** commands act on the active document, the tab last chosen or
-  the code after a click in it: Undo, Cut, Copy, Paste and Select All on
+  the document last clicked in: Undo, Cut, Copy, Paste and Select All on
   the code, Undo on the map. Code has 12 undo steps, the map has 16. Cut
   and Copy take the current line, or all the code after Select All.
-- **Import** opens a file dialog on `/WORK`. A sprite replaces the bank of
-  the Sprites document last shown, bank 0 at first. Tiles replace the map
-  palette from tile 1 on. Imports take effect at once, and Save or a build
-  embeds them.
+- **Import** opens a file dialog on `/WORK`, from the Project menu or from
+  the Import... button of a Sprites, Tiles or Music document. A sprite
+  replaces the bank of the Sprites document last shown, bank 0 at first.
+  Tiles replace the map palette from the selected tile on, tile 1 at
+  first; select another in the Tiles document or the map's palette.
+  Imports take effect at once, and Save or a build embeds them.
 - **Build** saves, then compiles and links a C or HolyC32 game into PLAY.
   A Lisp game is compiled when it runs. **Run** builds and lends the
   display to the game. Q or Escape returns to the studio.
@@ -137,7 +160,8 @@ Original art files stay independent of the project.
   Each of four banks takes an 8, 16 or 32 pixel square with up to eight
   frames. Visible layers flatten in order. Colour zero is transparent.
 - Draw an 8×8 animation in PIXEL and import the SPR with Project >
-  Import Tiles. Each frame fills one consecutive swatch. A packed
+  Import Tiles. Each frame fills one consecutive swatch, from the
+  selected tile on. A packed
   `.TIL` export also works, starting with its first 32-byte tile. The
   entire import must fit through tile F.
 - Save a loop with [MUSIC](music-v1.md) and import `/WORK/TUNE.MUS`
@@ -191,8 +215,9 @@ The atlas has 4,096 hardware tiles. The map art occupies 256 and each
 sprite frame takes side²/4. The remaining 280 bytes hold a MUS1 score or
 zeros. Run `make -j3 test-create` for the guest integration tests: the
 studio's frame, resizing, quit prompt and code view, the desktop icon, and
-a game edited in the code view, built and played in each language, all on
-the V2 desktop.
+a game edited in the code view, its map painted in a split beside the code,
+built and played in each language, all on the V2 desktop. The C game also
+imports through the Sprites, Tiles and Music documents.
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

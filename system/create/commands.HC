@@ -211,7 +211,7 @@ static U0 ProjectCommand(I32 command)
     } else if (command == CMD_IMPORT_MUSIC) {
         AskImport(2, "Import Music");
     } else if (command == CMD_CLEAR_MUSIC) {
-        Import(3);
+        Import(3, NULL);
     }
 }
 

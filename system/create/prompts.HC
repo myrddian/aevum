@@ -210,12 +210,7 @@ static U0 OnImport(KitObject *dialog, U32 what, I32 command, U0 *owner)
     KitValue v;
 
     if (what == KIT_ACTIVATED && !kit_get(dialog, KIT_PROP_TEXT, &v)) {
-        if (strlen(v.text) < sizeof(file)) {
-            strcpy(file, v.text);
-            Import(command);
-        } else {
-            notice = "PATH TOO LONG";
-        }
+        Import(command, v.text);
     }
     PromptEnd();
     StatusShow(notice);

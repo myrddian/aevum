@@ -13,30 +13,20 @@
 #define SCORE_DATA_ONLY 1
 #include "world.h"
 
-#define WIDTH 496
-#define HEIGHT 600
-#define CODE 0
-#define MAP 1
-#define ART 2
-#define LOG 3
 #define LIMIT 8192
-#define LOAD_Y 458
 
 static KitWindow *studio;
 static World world;
 static U8 source[LIMIT + 1], original[LIMIT + 1];
-static I32 length, caret, top, offset, tab = MAP, brush = 1, bank;
-static Bool changed, selected;
+static I32 length, caret, top, offset, brush = 1, bank;
+static Bool changed, selected, build_failed;
 static const U8 *notice = "READY   F5 TO PLAY";
 static const U8 *code_path;
 static Bool lisp, holy;
 static const U8 *name = "GEMRUN";
 static const U8 *hex = "0123456789ABCDEF";
-static U8 file[53] = "/WORK/PIXEL.SPR";
-static Bool replace_path = true;
 static U8 log_rows[18][81];
 
-#include "../gui/paint.HC"
 static Bool Matches(const U8 *a, const U8 *b)
 {
     while (*a && *b) {

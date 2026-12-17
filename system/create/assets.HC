@@ -5,30 +5,6 @@
  */
 
 // The first 16 tiles are the map palette. Art banks hold independent animations.
-static U8 map_history[16][MAP_W * MAP_H];
-static I32 undo_at, undo_count;
-static U8 eraser;
-
-static U0 RememberMap()
-{
-    memcpy(map_history[undo_at], world.map, sizeof(world.map));
-    undo_at = (undo_at + 1) % 16;
-    if (undo_count < 16) {
-        undo_count++;
-    }
-}
-
-static U0 UndoMap()
-{
-    if (undo_count) {
-        undo_count--;
-        undo_at = (undo_at + 15) % 16;
-        memcpy(world.map, map_history[undo_at], sizeof(world.map));
-        changed = true;
-        notice = "STROKE UNDONE";
-    }
-}
-
 static U0 Pattern(U8 *to, const U8 *s)
 {
     for (I32 i = 0; i < 64; i++) {
@@ -89,9 +65,9 @@ static Art imported;
 static Score score;
 static U8 packed[4096];
 
-static Bool ReadSprite()
+static Bool ReadSprite(const U8 *path)
 {
-    I32 n = FileRead(file, (U8 *)&sprite, sizeof(sprite));
+    I32 n = FileRead(path, (U8 *)&sprite, sizeof(sprite));
     I32 side = sprite.side;
     if (n < 24 || sprite.magic != 0x31525053u || !sprite.frames || sprite.frames > 8 ||
         (side != 8 && side != 16 && side != 32) || sprite.shown > 7 ||
@@ -127,12 +103,12 @@ static U0 Unpack(U8 *to, const U8 *bytes)
     }
 }
 
-// Import an 8x8 SPR animation as consecutive tiles or take packed TIL data.
-static Bool Tiles()
+// Import an 8x8 SPR animation as consecutive tiles or take packed TIL data, from the brush on.
+static Bool Tiles(const U8 *path)
 {
-    I32 n = FileRead(file, packed, sizeof(packed));
+    I32 n = FileRead(path, packed, sizeof(packed));
     I32 count;
-    const U8 *ext = strrchr(file, '.');
+    const U8 *ext = strrchr(path, '.');
     if (ext && Matches(ext, ".TIL") && n > 0 && n <= 512 && n % 32 == 0) {
         count = n / 32;
         if (brush + count > TILES) {
@@ -142,7 +118,7 @@ static Bool Tiles()
             Unpack(world.tiles[brush + i], packed + i * 32);
         }
     } else {
-        if (!ReadSprite() || imported.side != 8 || brush + imported.frames > TILES) {
+        if (!ReadSprite(path) || imported.side != 8 || brush + imported.frames > TILES) {
             return false;
         }
         for (I32 f = 0; f < imported.frames; f++) {
@@ -152,18 +128,18 @@ static Bool Tiles()
     return true;
 }
 
-static U0 Import(I32 kind)
+// Kind 0 imports tiles from path, 1 a sprite into the bank, 2 a score; 3 removes the score.
+static U0 Import(I32 kind, const U8 *path)
 {
     memset(&imported, 0, sizeof(imported));
-    replace_path = true;
     if (kind == 0) {
-        if (!Tiles()) {
+        if (!Tiles(path)) {
             notice = "NEED 8X8 SPR OR TIL THAT FITS";
             return;
         }
         notice = "TILES LOADED";
     } else if (kind == 1) {
-        if (!ReadSprite()) {
+        if (!ReadSprite(path)) {
             notice = "NEED PIXEL .SPR";
             return;
         }
@@ -174,7 +150,7 @@ static U0 Import(I32 kind)
         world.art[bank] = imported;
         notice = "SPRITE LOADED";
     } else if (kind == 2) {
-        if (!score_load(&score, file)) {
+        if (!score_load(&score, path)) {
             notice = "NEED MUSIC .MUS";
             return;
         }

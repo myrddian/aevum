@@ -4,91 +4,67 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-static U0 Button(I32 x, I32 y, I32 w, const U8 *s, U8 bg, U8 fg)
+// What the map and art views share. Map cells, tiles and sprite frames are content: they draw the
+// world's own colour indices, scaled, straight into the canvas. Their frames are chrome, drawn in
+// theme roles.
+#define LINE_MAX 512
+
+// Copies n indices to row y from x, within the canvas's clip.
+static U0 ContentLine(KitCanvas *canvas, I32 x, I32 y, const U8 *src, I32 n)
 {
-    Box(x, y, w, 28, bg);
-    I32 inset = (w - strlen(s) * 8) / 2;
-    Text(x + (inset & ~3), y + 6, s, fg, bg);
+    KitRect c = canvas->clip;
+    I32 left = c.x > 0 ? c.x : 0;
+    I32 right = c.x + c.w < canvas->stride ? c.x + c.w : canvas->stride;
+    I32 top = c.y > 0 ? c.y : 0;
+    I32 bottom = c.y + c.h < canvas->height ? c.y + c.h : canvas->height;
+    if (y < top || y >= bottom) {
+        return;
+    }
+    I32 a = x > left ? x : left;
+    I32 b = x + n < right ? x + n : right;
+    if (b > a) {
+        memcpy(canvas->pixels + y * canvas->stride + a, src + (a - x), b - a);
+    }
 }
 
-static U0 Preview(const U8 *src, I32 side, I32 x, I32 y, I32 scale)
+// A side by side square of indices at (x, y), each scale pixels square.
+static U0 Preview(KitCanvas *canvas, const U8 *src, I32 side, I32 x, I32 y, I32 scale)
 {
-    U8 line[64];
+    U8 line[LINE_MAX];
     I32 w = side * scale;
     for (I32 v = 0; v < side; v++) {
         for (I32 u = 0; u < side; u++) {
             __builtin_fillb(line + u * scale, *src++, scale);
         }
         for (I32 k = 0; k < scale; k++) {
-            __builtin_moveb(screen + (y + v * scale + k) * WIDTH + x, line, w);
+            ContentLine(canvas, x, y + v * scale + k, line, w);
         }
     }
 }
 
-static U0 Palette(I32 y)
+// A one pixel frame in role around the w by h box at (x, y).
+static U0 Outline(KitCanvas *canvas, I32 x, I32 y, I32 w, I32 h, U8 role)
 {
-    for (I32 i = 0; i < TILES; i++) {
-        I32 x = 8 + 30 * i;
-        U8 label[] = "0";
-        label[0] = hex[i];
-        Preview(world.tiles[i], 8, x + 2, y + 2, 3);
-        Border(x, y, 28, 28, i == brush ? 10 : 5);
-        Text(x + 8 + i % 2 * 2, y + 30, label, brush == i ? 10 : 7, 1);
-    }
+    KitRect edge;
+    edge.x = x;
+    edge.y = y;
+    edge.w = w;
+    edge.h = 1;
+    kit_fill(canvas, edge, role);
+    edge.y = y + h - 1;
+    kit_fill(canvas, edge, role);
+    edge.y = y;
+    edge.w = 1;
+    edge.h = h;
+    kit_fill(canvas, edge, role);
+    edge.x = x + w - 1;
+    kit_fill(canvas, edge, role);
 }
 
-static U0 MapView()
+// Whether (x, y) is in area. The views test the pointer with it.
+static Bool Inside(KitRect a, I32 x, I32 y)
 {
-    static U8 scaled[TILES][8][24];
-    for (I32 i = 0; i < TILES; i++) {
-        for (I32 v = 0; v < 8; v++) {
-            for (I32 u = 0; u < 8; u++) {
-                __builtin_fillb(scaled[i][v] + u * 3, world.tiles[i][v * 8 + u], 3);
-            }
-        }
-    }
-    for (I32 y = 0; y < MAP_H; y++) {
-        for (I32 v = 0; v < 8; v++) {
-            U8 *row = screen + (68 + y * 24 + v * 3) * WIDTH + 8;
-            for (I32 x = 0; x < MAP_W; x++) {
-                U8 *line = scaled[world.map[y][x]][v];
-                __builtin_movew((U32 *)(row + x * 24), (U32 *)line, 6);
-            }
-            __builtin_movew((U32 *)(row + WIDTH), (U32 *)row, 120);
-            __builtin_movew((U32 *)(row + WIDTH * 2), (U32 *)row, 120);
-        }
-    }
-    Border(7, 67, 482, 362, 13);
-    Palette(442);
-}
-
-static U0 Assets()
-{
-    for (I32 i = 0; i < BANKS; i++) {
-        I32 x = 8 + i * 120;
-        U8 label[] = "SPR 0";
-        label[4] += i;
-        Art *a = &world.art[i];
-        Box(x, 82, 116, 112, 0);
-        Border(x, 82, 116, 112, i == bank ? 10 : 5);
-        if (a->frames) {
-            Preview(a->pixels[0], a->side, x + 24, 92, 64 / a->side);
-        }
-        Text(x + 36, 166, label, i == bank ? 10 : 7, 0);
-    }
-    Art *a = &world.art[bank];
-    for (I32 f = 0; f < a->frames; f++) {
-        Preview(a->pixels[f], a->side, 16 + f * 60, 206, 32 / a->side);
-    }
-    Palette(286);
-    Text(8, 348, world.song.magic ? "MUSIC   SCORE LOADED" : "MUSIC   NO SCORE", 11, 1);
-    Box(8, LOAD_Y - 24, 480, 24, 0);
-    Text(16, LOAD_Y - 20, file, replace_path ? 12 : 7, 0);
-    Box(16 + strlen(file) * 8, LOAD_Y - 20, 2, 16, 10);
-    Button(8, 470, 116, "LOAD TILES", 5, 7);
-    Button(128, 470, 116, "LOAD SPRITE", 3, 7);
-    Button(248, 470, 116, "LOAD MUSIC", 5, 7);
-    Button(368, 470, 116, "NO MUSIC", 5, 7);
+    return x >= a.x && y >= a.y && x < a.x + a.w && y < a.y + a.h;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

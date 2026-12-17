@@ -14,17 +14,16 @@ static U8 project_name[25];
 // comes back into view when the build failed, and marks the first error's line in the code.
 static U0 RunBuild(Bool play)
 {
-    tab = CODE;
+    build_failed = false;
     if (play) {
         Build();
     } else {
         Compile();
     }
     control_down = false;
-    build_failed = tab == LOG;
     error_line = build_failed ? FirstError() : 0;
     OutputFill();
-    if (tab == LOG && !output_on) {
+    if (build_failed && !output_on) {
         Toggle(&output_on);
     }
     StatusShow(notice);

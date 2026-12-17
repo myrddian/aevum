@@ -21,11 +21,6 @@ class CodeView {
 static Bool code_follow;     // the caret moved, so the next draw scrolls it into view
 static KitObject *code_view; // the CodeView that is open, or null
 
-static Bool CodeInside(KitRect a, I32 x, I32 y)
-{
-    return x >= a.x && y >= a.y && x < a.x + a.w && y < a.y + a.h;
-}
-
 // The offset of line, from 0, or the end of the source past its last line.
 static I32 FindLine(I32 line)
 {
@@ -245,11 +240,11 @@ static Bool CodeEvent(KitObject *self, const KitEvent *e)
 {
     class CodeView *v = (class CodeView *)self;
     KitRect a = self->area;
-    if (e->kind == KIT_EV_WHEEL && CodeInside(a, e->x, e->y)) {
+    if (e->kind == KIT_EV_WHEEL && Inside(a, e->x, e->y)) {
         top -= (I32)e->code * CODE_WHEEL;
         return true;
     }
-    if (e->kind == KIT_EV_BUTTON && e->pressed && CodeInside(a, e->x, e->y)) {
+    if (e->kind == KIT_EV_BUTTON && e->pressed && Inside(a, e->x, e->y)) {
         if (e->x >= a.x + a.w - CODE_BAR) {
             return kit_event(v->bar, e);
         }

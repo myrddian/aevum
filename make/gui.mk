@@ -31,7 +31,7 @@ build/cart-%.o: system/create/%.c system/create/runtime.h system/create/cart.h $
 	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
 build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) system/libkit/kit.h \
-                       system/gui/paint.HC build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+                       build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o build/create.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libkit.o build/libgui.o
@@ -47,7 +47,7 @@ build/programs/PIXEL: system/pixel/pixel.HC system/gui/paint.HC $(wildcard syste
 	build/cons32cc --isa=7 -I kernel/include -o build/pixel.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/pixel.o build/libgui.o
 
-build/programs/CREATE build/programs/PIXEL build/programs/MUSIC: $(SOFTWARE_FONT)
+build/programs/PIXEL build/programs/MUSIC: $(SOFTWARE_FONT)
 
 build/programs/SPRPLAY: examples/gui/sprplay.c build/compat/libgfx.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)

@@ -23,7 +23,7 @@ class Studio {
 };
 
 static KitObject *status, *log_list, *tree, *middle, *docs_area, *docs_split;
-static Bool tree_on = true, output_on = true, relayout, quitting, control_down, build_failed;
+static Bool tree_on = true, output_on = true, relayout, quitting, control_down;
 static I32 run_pending, tree_share = 200, output_share = 780;
 
 static U0 StudioDamage()
@@ -45,8 +45,10 @@ static U0 StatusShow(const U8 *text)
     }
 }
 
+#include "mapview.HC"
 #include "prompts.HC"
 #include "commands.HC"
+#include "artview.HC"
 
 // Ctrl and a letter, by HID code, as a command, or 0.
 static I32 ControlCommand(U32 code)
@@ -301,7 +303,8 @@ I32 StudioRun()
 {
     I32 result = 0;
 
-    if (!kit_register(&studio_class) || !kit_register(&code_class) || !StudioOpen()) {
+    if (!kit_register(&studio_class) || !kit_register(&code_class) || !kit_register(&map_class) ||
+        !kit_register(&art_class) || !StudioOpen()) {
         return STUDIO_NO_WINDOW;
     }
     while (!quitting) {

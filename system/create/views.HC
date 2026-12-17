@@ -40,24 +40,17 @@ static U0 ViewTitle(I32 kind, I32 index, U8 *out)
     }
 }
 
-// The code document's CodeView, or for the others a placeholder view that names the document,
-// until the real views replace it.
+// The code document's CodeView, the map's MapView, or the ArtView of Sprites, Tiles or Music,
+// whose command is the document's ViewKey.
 static KitObject *ViewMake(I32 kind, I32 index)
 {
-    U8 title[24];
-    KitValue v;
     if (kind == VIEW_CODE) {
         return kit_create("CodeView", NULL, NULL, 0);
     }
-    KitObject *label = kit_create("Label", NULL, NULL, 0);
-
-    if (label) {
-        ViewTitle(kind, index, title);
-        v.type = KIT_VALUE_TEXT;
-        v.text = title;
-        kit_set(label, KIT_PROP_TEXT, &v);
+    if (kind == VIEW_MAP) {
+        return kit_create("MapView", NULL, NULL, 0);
     }
-    return label;
+    return kit_create("ArtView", NULL, NULL, ViewKey(kind, index));
 }
 
 static I32 ViewFind(I32 kind, I32 index)

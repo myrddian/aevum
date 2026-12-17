@@ -21,18 +21,19 @@ from create_frame import DIVIDER, colours, first, measure, placed, studio_layout
 from create_output import (build_error_jump, foreign_diag, output_fixtures, run_fails_to_output)
 from create_code import (code_clamp, code_click_caret, code_goto, code_keys, code_scroll, code_scroll_end,
                          code_work_theme, edit_starter, ROW, VIEW_Y)
+from create_views import GEMS, art_views, map_paint, type_path
 
 IMAGE = "build/compat/default.img"
 # Title columns of the global bar, and the rows of the items used in their drop-downs.
 FILE, VIEW, PROJECT, BUILD = 8, 18, 23, 31
-QUIT_ROW, IMPORT_ROWS, CLEAR_ROW = 8, {"S.SPR": 1, "T.TIL": 2, "M.MUS": 3}, 4
+QUIT_ROW, IMPORT_ROWS, CLEAR_ROW = 8, {"PIXEL.SPR": 1, "T.TIL": 2, "M.MUS": 3}, 4
 
 
 def fixtures(folder, disk):
     sprite = struct.pack("<4sIII8B", b"SPR1", 8, 1, 7, 3, *([0] * 7)) + bytes([11]) * 64 + bytes(128)
     song = struct.pack("<4sIII", b"MUS1", 120, 1, 0) + bytes([0, 1, 2, 3, 12, 0, 0, 0])
     song += bytes([69, 1, 1, 1]) * 4 + bytes(240)
-    for path, data in [("S.SPR", sprite), ("T.TIL", bytes([0xcc]) * 32), ("M.MUS", song)]:
+    for path, data in [("PIXEL.SPR", sprite), ("T.TIL", bytes([0xcc]) * 32), ("M.MUS", song)]:
         (folder / path).write_bytes(data)
         subprocess.run(["build/cons32-disk", disk, "put", folder / path, "/WORK/" + path], check=True)
 
@@ -54,10 +55,10 @@ class Studio(Desk):
         """Project > Import: the file dialog opens on /WORK, and the path typed after it is taken
         with Enter."""
         self.menu(PROJECT, IMPORT_ROWS[path])
-        self.act(*chars("/" + path), ticks=2)
+        type_path(self, "/" + path)
         self.act(*tap(ENTER), ticks=2)
 
-    def play(self, command=""):
+    def play(self, command="", win=False):
         if command:
             self.m.tool("console_send", id=SHELL, text=command + "\n")
         else:
@@ -68,10 +69,12 @@ class Studio(Desk):
                 break
         self.m.step(25_000_000)
         # The imported sprite is the hero. The edit to x starts it on cell (2, 1), one step right of
-        # the starter's, next to the first gem. The imported tiles replace tile 1, the wall.
+        # the starter's, next to the first gem. The imported tiles replace tile 1, the wall, which
+        # was also painted on cell (2, 2).
         assert self.rgb(80, 48) == "00e436", (self.rgb(80, 48), self.lines(SHELL)[-4:])
         assert self.rgb(48, 48) == "1d2b53", self.rgb(48, 48)
         assert self.rgb(16, 16) == "29adff", self.rgb(16, 16)
+        assert self.rgb(80, 80) == "29adff", self.rgb(80, 80)
         assert self.m.tool("sound_inspect")["voices"][0]["freq"] == 167392
         # The next cell holds the gem, whose pickup plays an effect.
         self.push(*tap(RIGHT))
@@ -79,16 +82,25 @@ class Studio(Desk):
         assert self.rgb(112, 48) == "00e436"
         assert self.rgb(80, 48) == "1d2b53"
         assert self.m.tool("sound_inspect")["voices"][4]["freq"]
+        if win:
+            # The other gems were painted over, so this one wins and the banner shows.
+            banner = self.m.tool("frame_read", x=292, y=232, w=56, h=16)["rows"]
+            assert any("ffec27" in row.lower() for row in banner), banner[6]
         self.push(0x07000071)
         self.m.step(45_000_000)
         assert "PLAY" not in self.tasks() or command, self.tasks()
 
     def run(self, lang):
         launch(self, "create test " + lang)
-        for path in ("S.SPR", "T.TIL", "M.MUS"):
-            self.import_file(path)
+        if lang == "c":
+            art_views(self)
+        else:
+            for path in ("PIXEL.SPR", "T.TIL", "M.MUS"):
+                self.import_file(path)
         edit_starter(self, lang)
-        self.play()
+        map_paint(self, lang)
+        print("PASS map_paint")
+        self.play(win=lang == "hc")
         assert "CREATE" in self.tasks()
         self.wait(lambda: self.m.tool("video_inspect")["width"] == 1024, "the desktop back")
         quit_studio(self)
@@ -107,8 +119,13 @@ def saved(folder, dst, lang):
         subprocess.run(["build/cons32-disk", dst, "get", "/WORK/TEST/" + name, folder / name], check=True)
     assert ("*x* 2)" if lang == "lisp" else "x = 2,") in (folder / source).read_text()
     world = (folder / "WORLD.DAT").read_bytes()
-    # The tiles from tile 1, the hero's first frame and the score went into WORLD.DAT.
+    # The painted map, the tiles from tile 1 (and in C tile F), the hero's first frame and the score
+    # went into WORLD.DAT.
+    assert world[4 + 2 * 20 + 2] == 1 and world[4 + 2 * 20 + 4] == 0 and world[4 + 3 * 20 + 4] == 1
+    assert all(world[4 + y * 20 + x] == (0 if lang == "hc" else 2) for x, y in GEMS)
     assert world[4 + 300 + 64:4 + 300 + 128] == bytes([12]) * 64
+    if lang == "c":
+        assert world[4 + 300 + 15 * 64:4 + 300 + 16 * 64] == bytes([12]) * 64
     assert world[4 + 300 + 1024 + 16:4 + 300 + 1024 + 80] == bytes([11]) * 64
     assert world[-280:-276] == b"MUS1"
 
