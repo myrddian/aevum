@@ -21,6 +21,7 @@ static U0 RunBuild(Bool play)
         Compile();
     }
     control_down = false;
+    build_failed = tab == LOG;
     OutputFill();
     if (tab == LOG && !output_on) {
         Toggle(&output_on);
@@ -38,6 +39,7 @@ static U0 ProjectReset()
     top = 0;
     offset = 0;
     changed = false;
+    build_failed = false;
     selected = false;
     stale = true;
     source_stamp = 0;

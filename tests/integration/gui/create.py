@@ -15,12 +15,13 @@ import tempfile
 import sys
 
 from lisp_demos import Machine
-from create_screen import BODY, CTRL, ENTER, ESCAPE, F5, KEY_S, RIGHT, SHELL, Desk, bar_text, chars, key, tap
+from create_screen import (BODY, CTRL, ENTER, ESCAPE, F5, KEY_S, RIGHT, SHELL, Desk, bar_text, chars, key, motion,
+                           tap)
 from create_frame import DIVIDER, colours, first, measure, placed, studio_layout
 
 IMAGE = "build/compat/default.img"
 # Title columns of the global bar, and the rows of the items used in their drop-downs.
-FILE, VIEW, PROJECT = 8, 18, 23
+FILE, VIEW, PROJECT, BUILD = 8, 18, 23, 31
 QUIT_ROW, IMPORT_ROWS, CLEAR_ROW = 8, {"S.SPR": 1, "T.TIL": 2, "M.MUS": 3}, 4
 
 
@@ -151,6 +152,37 @@ def studio_commands(desk):
     assert desk.find("GAME.LSP", docs_x, y + 28, 128, 8), "no GAME.LSP tab"
 
 
+def broken_project(folder, disk):
+    """/WORK/BROKEN: a GAME.C that cannot compile and an empty world."""
+    art = struct.pack("<II", 8, 0) + bytes(8 + 8 * 1024)
+    world = b"WLD1" + bytes(300 + 16 * 64) + art * 4 + bytes(280)
+    (folder / "GAME.C").write_text("@\n")
+    (folder / "WORLD.DAT").write_bytes(world)
+    subprocess.run(["build/cons32-disk", disk, "mkdir", "/WORK/BROKEN"], check=True)
+    for name in ("GAME.C", "WORLD.DAT"):
+        subprocess.run(["build/cons32-disk", disk, "put", folder / name, "/WORK/BROKEN/" + name], check=True)
+
+
+def failed_build(desk):
+    """With the Output pane hidden, Build from the Build menu fails: the pane comes back, its Build
+    tab listing the compiler's diagnostic for GAME.C and the summary Build failed."""
+    launch(desk, "create BROKEN")
+    desk.menu(VIEW, 3)
+    desk.step(6)
+    x, y, w, h = BODY
+    output_y = y + 28 + first(h - 44, 780) + DIVIDER
+    assert desk.pixel(x + w - 2, output_y + 21) != desk.pixel(x + w - 2, y + 2), "Output still shown"
+    desk.menu(BUILD, 1)
+    desk.wait(lambda: "CC" not in desk.tasks(), "the compiler to finish", ticks=60)
+    # Park the pointer, which the toolbar check would otherwise count over a button.
+    desk.act(motion(900, 300), ticks=8)
+    placed(desk, *BODY)
+    list_x, list_y = x + first(w, 200) + DIVIDER + 18, output_y + 22
+    assert desk.find("GAME.C", list_x, list_y, 1, 64), "no diagnostic for GAME.C"
+    assert desk.find("Build failed", list_x, list_y, 1, 128), "no Build failed summary"
+    quit_studio(desk)
+
+
 def quit_prompts(desk, where):
     """Escape no longer quits. With an edit pending, Quit asks Save, Discard or Cancel: Cancel keeps
     the studio and Discard ends it."""
@@ -208,8 +240,17 @@ def studio_resize(desk):
     return least
 
 
+def broken_image(folder):
+    disk = folder / "studio.img"
+    shutil.copyfile(IMAGE, disk)
+    broken_project(folder, disk)
+    return disk
+
+
 def studio():
-    with Machine("build/cons32-mcp", "build/kernel.c32n", IMAGE, "--graphics", "v2", "--disk-volatile") as m:
+    with tempfile.TemporaryDirectory() as tmp, Machine("build/cons32-mcp", "build/kernel.c32n",
+                                                       broken_image(Path(tmp)), "--graphics", "v2",
+                                                       "--disk-volatile") as m:
         desk = Desk(m)
         desk.step(8)
         launch(desk, "create studio")
@@ -221,7 +262,9 @@ def studio():
         print("PASS studio_resize")
         quit_prompts(desk, where)
         print("PASS quit_prompts")
-    print("CREATE studio: global menus, toolbar, tree, resizing and the quit prompt passed")
+        failed_build(desk)
+        print("PASS failed_build")
+    print("CREATE studio: global menus, toolbar, tree, resizing, the quit prompt and a failed build passed")
 
 
 def desktop_game():

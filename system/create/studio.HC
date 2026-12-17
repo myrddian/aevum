@@ -23,7 +23,7 @@ class Studio {
 };
 
 static KitObject *status, *log_list, *tree, *middle, *docs_area, *docs_split;
-static Bool tree_on = true, output_on = true, relayout, quitting, control_down;
+static Bool tree_on = true, output_on = true, relayout, quitting, control_down, build_failed;
 static I32 run_pending, tree_share = 200, output_share = 780;
 
 static U0 StudioDamage()
@@ -185,7 +185,8 @@ static KitObject *ProjectTree()
     return t;
 }
 
-// The Build tab lists the last build's compiler, linker or Lisp diagnostics.
+// The Build tab lists the last build's compiler, linker or Lisp diagnostics, and after a failure
+// a summary line.
 static U0 OutputFill()
 {
     if (!log_list) {
@@ -196,6 +197,9 @@ static U0 OutputFill()
         if (log_rows[i][0]) {
             kit_list_add(log_list, log_rows[i], KIT_ICONS);
         }
+    }
+    if (build_failed) {
+        kit_list_add(log_list, "Build failed", KIT_ICONS);
     }
 }
 

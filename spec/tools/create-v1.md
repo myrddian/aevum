@@ -62,8 +62,9 @@ with a double click, or select it and press Enter. Documents are tabs;
 opening one already open selects its tab, and its close box closes it.
 Split moves the selected document into a second tab area beside the
 first, and Split again brings it back. The Output pane's Build tab lists
-the last build's compiler, linker or Lisp diagnostics, and comes back into
-view when a build fails. The status line describes the toolbar button
+the last build's compiler, linker or Lisp diagnostics, ending with
+`Build failed` after a failure, and comes back into view when a build
+fails. The status line describes the toolbar button
 under the pointer, or the last result.
 
 In this version each document shows its name only. The code, map, art and
