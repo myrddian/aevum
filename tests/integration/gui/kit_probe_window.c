@@ -282,6 +282,7 @@ int check_window(void)
     check_window_overlay();
     check_window_wheel();
     check_window_scoped();
+    check_damage();
     Print("WINDOW DONE\n");
     return 0;
 }

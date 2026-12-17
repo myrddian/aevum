@@ -4840,6 +4840,41 @@ counting menu-bar redraws (fewer than 30 in 11 s, so the bar is not redrawn per 
 not move it, so it is not the menu rebuild; the desktop's frame sits at the edge of a refresh,
 where small timing shifts decide which refreshes it makes. No ISA, image or file format changed.
 
+## CREATE partial redraws
+
+2026-12-17. Outside the code view's keystrokes, every event a LIBKIT object consumed redrew and
+presented the whole 1024 x 688 studio, which costs CREATE 22M to 28M cycles: a pointer move onto a
+toolbar button, a wheel notch, a press in the project tree or a dab on the map each kept the studio
+busy for about 1.5 s of the 16 MHz clock. Now an object says what it changed with `kit_damage`,
+and the window draws only that when every object that consumed the event, and every owner it
+notified, has said so; anything that says nothing still redraws the whole window. IconBar marks
+the bar and the tooltip's place as it shows or hides (it no longer follows the pointer once shown),
+Tree and List the rows of the old and new selection or their area after a scroll, ScrollBar,
+Button and Split their areas. In CREATE the map marks the cells it painted, the code view its area
+on a wheel notch or a press, the status line when the caret's report or a toolbar hint changes,
+and the tree, tab and Output owners mark nothing for a selection. Menus, layouts, opening a
+document and dialogs still redraw everything.
+
+Measured with `make bench-create` (`tests/gui/create_bench.py`) in `create test`: latency is the
+cycles from the event to the region showing its result, in 250K-cycle steps, the mean of 3 and
+repeatable; work is the cycles a task other than idle ran in the 30M after the event, less an
+event-free window, sampled every 100K cycles and good to about 3M:
+
+| Case | Before (75bbdea5) | After |
+| --- | ---: | ---: |
+| Toolbar hover, work | 25,000,000 | 5,800,000 |
+| Toolbar hover to the next button, work | 27,800,000 | 9,000,000 |
+| Code wheel notch, latency | 26,250,000 | 15,000,000 |
+| Tree selection, latency | 30,666,666 | 4,666,666 |
+| Map press, latency | 35,166,666 | 3,583,333 |
+
+A wheel notch still redraws the whole code view, whose glyphs are most of its cost; scrolling by
+moving the drawn rows would need a way to present pixels without drawing them. The `damage_exact`
+LIBKIT probe checks that each partial redraw of a toolbar, tree, list, bar and split matches a full
+one, and a replay of CREATE through hover, tooltip, code, tree, map and tabs drew the same 13
+screens before and after. LIBKIT gains `kit_damage`; no ISA, gui.v1 protocol or file format
+changed.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

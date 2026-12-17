@@ -128,6 +128,9 @@ static U0 CodeBarChanged(KitObject *bar, U32 what, I32 command, U0 *owner)
     if (what == KIT_CHANGED && !kit_get(bar, KIT_PROP_VALUE, &value)) {
         top = value.number;
     }
+    if (code_view) {
+        kit_damage(code_view->area);
+    }
 }
 
 static U0 CodeInit(KitObject *self)
@@ -239,12 +242,15 @@ static U0 CodeClick(KitObject *self, I32 x, I32 y)
 
 #include "codekeys.HC"
 
+static Bool code_typed; // the code view took the key or character being handled
+
 static Bool CodeEvent(KitObject *self, const KitEvent *e)
 {
     class CodeView *v = (class CodeView *)self;
     KitRect a = self->area;
     if (e->kind == KIT_EV_WHEEL && Inside(a, e->x, e->y)) {
         top -= (I32)e->code * CODE_WHEEL;
+        kit_damage(a);
         return true;
     }
     if (e->kind == KIT_EV_BUTTON && e->pressed && Inside(a, e->x, e->y)) {
@@ -256,15 +262,19 @@ static Bool CodeEvent(KitObject *self, const KitEvent *e)
             ViewChosen(slot);
         }
         CodeClick(self, e->x, e->y);
+        kit_damage(a);
         return true;
     }
     if (e->kind == KIT_EV_BUTTON || e->kind == KIT_EV_MOTION) {
         return kit_event(v->bar, e);
     }
-    if (e->kind == KIT_EV_KEY && e->pressed) {
-        return CodeKey(CodeRows(self), e->code);
+    Bool used = e->kind == KIT_EV_KEY && e->pressed && CodeKey(CodeRows(self), e->code);
+    used = used || (e->kind == KIT_EV_CHAR && CodeChar(e->code));
+    if (used) {
+        code_typed = true;
+        Unchanged(); // Typed marks what the key changed once the view has followed the caret
     }
-    return e->kind == KIT_EV_CHAR && CodeChar(e->code);
+    return used;
 }
 
 // KIT_PROP_VALUE is the caret's line, from 1. Setting it is CodeGoto.

@@ -26,6 +26,18 @@ static Bool split_on;
 static I32 active_pane;
 static I32 chosen[2] = {-1, -1}; // the selected document of each pane, as ViewKey
 
+// Says, while an event is handled, that it changed nothing on screen (kit_damage of nothing), so
+// that the window does not redraw everything for it.
+static U0 Unchanged()
+{
+    KitRect none;
+    none.x = 0;
+    none.y = 0;
+    none.w = 0;
+    none.h = 0;
+    kit_damage(none);
+}
+
 static I32 ViewKey(I32 kind, I32 index)
 {
     return kind * 4 + index;

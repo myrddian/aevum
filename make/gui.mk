@@ -90,6 +90,11 @@ test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	$(CC) $(C17_FLAGS) -o build/diag-test $<
 	build/diag-test
 
+# What an input event costs CREATE (tests/gui/create_bench.py): a measurement, not a test.
+.PHONY: bench-create
+bench-create: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
+
 .PHONY: test-music
 test-music: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/music.py

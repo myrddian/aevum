@@ -28,7 +28,6 @@ struct KitWindow {
     KitObject *modal; /* takes every input event while it is set */
     KitObject *modal_owner;
     KitDamage damage; /* what the next step draws */
-    bool scoped;      /* the event being handled damaged what it changed itself */
     int32_t px, py; /* the pointer, from the last motion */
     uint32_t tick;  /* TimeMs at the last timer tick */
     int32_t want_w; /* a resize still to make, or 0 */
@@ -60,9 +59,7 @@ void kit_window_damage(KitWindow *kw, KitRect r)
 
 void kit_window_scoped(KitWindow *kw)
 {
-    if (kw) {
-        kw->scoped = true;
-    }
+    kit_scope_all(kw);
 }
 
 /* The desktop rounds a window's opening body up to whole cells and does not tell the client, so the
@@ -149,34 +146,34 @@ static bool is_input(KitEventKind kind)
            kind == KIT_EV_WHEEL || kind == KIT_EV_MENU;
 }
 
-/* After an object handled an event: unless it damaged what it changed itself (kit_window_scoped),
- * a consumed event damages the whole window, as the host cannot tell which object changed. */
-static bool settle(KitWindow *kw, bool consumed)
+/* Gives one object the event. Unless every object that consumed it and every owner it told said
+ * what they changed (kit_damage), a consumed event damages the whole window; with always, so does
+ * one that nothing consumed and nothing claimed. The object may be gone afterwards. */
+static bool give(KitWindow *kw, KitObject *object, KitEvent *e, bool always)
 {
-    if (consumed && !kw->scoped) {
+    KitScope s;
+
+    kit_scope_begin(&s, kw);
+    bool consumed = kit_event(object, e);
+    kit_scope_end(&s);
+    if ((consumed || always) && (s.unclaimed || s.claims == 0)) {
         kit_window_damage(kw, whole(kw));
     }
-    kw->scoped = false;
     return consumed;
 }
 
 /* Gives the root an event. While a modal object is up it takes all input and the root sees none;
- * timer, focus and theme events reach the root and then the modal object. The modal object may be
- * destroyed by what it is told, so nothing here touches it afterwards. Returns whether the root
+ * timer, focus and theme events reach the root and then the modal object. Returns whether the root
  * consumed the event. */
 static bool deliver(KitWindow *kw, KitEvent *e)
 {
-    bool consumed;
-
-    kw->scoped = false;
     if (kw->modal && is_input(e->kind)) {
-        kit_event(kw->modal, e);
-        settle(kw, true);
+        give(kw, kw->modal, e, true);
         return false;
     }
-    consumed = settle(kw, kit_event(kw->root, e));
+    bool consumed = give(kw, kw->root, e, false);
     if (kw->modal) {
-        settle(kw, kit_event(kw->modal, e));
+        give(kw, kw->modal, e, false);
     }
     return consumed;
 }

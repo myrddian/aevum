@@ -111,6 +111,7 @@ static void drag_to(KitSplit *s, int32_t x, int32_t y)
     kit_place(&s->base, s->base.area);
 }
 
+/* A drag lays out and redraws the split's area alone. */
 static bool drag_event(KitSplit *s, const KitEvent *e)
 {
     if (e->kind == KIT_EV_MOTION) {
@@ -118,6 +119,7 @@ static bool drag_event(KitSplit *s, const KitEvent *e)
     } else if (e->kind == KIT_EV_BUTTON && !e->pressed) {
         s->dragging = false;
     }
+    kit_damage(s->base.area);
     return true;
 }
 
@@ -135,6 +137,7 @@ static bool split_event(KitObject *self, const KitEvent *e)
         KitRect d = divider_rect(s);
         s->dragging = true;
         s->grip = s->vertical ? e->y - d.y : e->x - d.x;
+        kit_damage((KitRect){0, 0, 0, 0});
         return true;
     }
     if (e->kind == KIT_EV_THEME || e->kind == KIT_EV_TIMER || e->kind == KIT_EV_FOCUS) {

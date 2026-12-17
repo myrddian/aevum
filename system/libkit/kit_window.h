@@ -29,8 +29,9 @@
  * and when to close, and otherwise kit_window_step returns KERR_NOT_FOUND from then on, as when
  * the desktop has closed the window.
  * Any event the root consumes, and every resize and theme change, damages the whole window, unless
- * what handled the event called kit_window_scoped. Returns 0, or a negative KERR when the image
- * could not be replaced; unless the size was invalid the window then tries again at the next step.
+ * what handled the event said what it changed (kit_damage, kit_window_scoped). Returns 0, or a
+ * negative KERR when the image could not be replaced; unless the size was invalid the window then
+ * tries again at the next step.
  *
  * kit_window_inputs handles several words as one poll's, which is what kit_window_step does with
  * the up to 16 it polls: every resize word only notes its size, and the last one is made once after
@@ -43,10 +44,15 @@
  * kit_window_damage marks part of the image for the next step to draw, for a change the program
  * made itself. The step draws and presents up to 4 separate rectangles, so a change far from
  * another costs only its own pixels; rectangles that touch, or a fifth, are drawn as their bounds.
- * kit_window_scoped, called while an event is handled, says that the handler has already marked
- * all the event changed with kit_window_damage, so the consumed event does not damage the whole
- * window; it lasts for that event only. Use it where a change is small and frequent, such as a
- * keystroke in an editor, and keep whole redraws for changes of layout.
+ * kit_damage, called while an event is handled, marks r as what the caller changed, and an empty r
+ * as nothing changed. When every object that consumed the event, and every owner that one of them
+ * notified, has called it, the window draws only what they marked; one that consumed the event or
+ * took a notify without a call makes the whole window redraw, so a class or owner that says nothing
+ * stays correct. LIBKIT's IconBar, Tree, List, ScrollBar, Button and Split mark their own areas;
+ * an owner notified by one marks whatever it changed in turn, or the whole window redraws. Outside
+ * an event kit_damage does nothing: use kit_window_damage there. kit_window_scoped, called while an
+ * event is handled, says that everything the event changed so far has been marked with
+ * kit_window_damage, whatever consumed it before. Keep whole redraws for changes of layout.
  *
  * kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root, where no
  * sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
@@ -68,6 +74,7 @@ int32_t kit_window_input(KitWindow *kw, uint32_t word);
 int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count);
 void kit_window_damage(KitWindow *kw, KitRect r);
 void kit_window_scoped(KitWindow *kw);
+void kit_damage(KitRect r);
 void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay);
 void kit_window_modal(KitWindow *kw, KitObject *owner, KitObject *modal);
 const struct KitTheme *kit_window_theme(KitWindow *kw);

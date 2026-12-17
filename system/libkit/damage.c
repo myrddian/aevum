@@ -52,5 +52,57 @@ void kit_damage_add(KitDamage *d, KitRect r)
     d->rect[d->count++] = r;
 }
 
+static KitScope *scope;
+
+void kit_scope_begin(KitScope *s, KitWindow *kw)
+{
+    s->window = kw;
+    s->outer = scope;
+    s->claims = 0;
+    s->unclaimed = false;
+    scope = s;
+}
+
+void kit_scope_end(KitScope *s)
+{
+    scope = s->outer;
+}
+
+uint32_t kit_scope_claims(void)
+{
+    return scope ? scope->claims : 0;
+}
+
+void kit_scope_unclaimed(void)
+{
+    if (scope) {
+        scope->unclaimed = true;
+    }
+}
+
+void kit_scope_told(uint32_t claims)
+{
+    if (scope) {
+        scope->unclaimed = scope->unclaimed || scope->claims == claims;
+        scope->claims = claims;
+    }
+}
+
+void kit_scope_all(KitWindow *kw)
+{
+    if (scope && scope->window == kw) {
+        scope->claims++;
+        scope->unclaimed = false;
+    }
+}
+
+void kit_damage(KitRect r)
+{
+    if (scope) {
+        kit_window_damage(scope->window, r);
+        scope->claims++;
+    }
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: LGPL-3.0-or-later

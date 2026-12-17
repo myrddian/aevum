@@ -48,7 +48,7 @@ static void button_draw(KitObject *self, KitCanvas *canvas)
              b->enabled ? KIT_ROLE_INK : KIT_ROLE_DARK, KIT_ROLE_FACE);
 }
 
-static bool button_event(KitObject *self, const KitEvent *e)
+static bool button_handle(KitObject *self, const KitEvent *e)
 {
     KitButton *b = (KitButton *)self;
     bool inside = kit_inside(self->area, e->x, e->y);
@@ -74,6 +74,17 @@ static bool button_event(KitObject *self, const KitEvent *e)
         return true;
     }
     return false;
+}
+
+static bool button_event(KitObject *self, const KitEvent *e)
+{
+    KitRect area = self->area; /* the owner's notify may destroy the object */
+    bool consumed = button_handle(self, e);
+
+    if (consumed) {
+        kit_damage(area);
+    }
+    return consumed;
 }
 
 static int32_t button_get(KitObject *self, uint32_t property, KitValue *out)

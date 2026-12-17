@@ -13,6 +13,16 @@
 #define SWATCH 30
 #define SWATCH_ROW 46
 
+// Picks the brush. The map's palette and the Tiles view both show it, and a split can show both,
+// so a change redraws the whole window rather than the view that made it.
+static U0 BrushPick(I32 i)
+{
+    if (i != brush) {
+        brush = i;
+        StudioDamage();
+    }
+}
+
 class MapView {
     KitObject base;
     I32 scale, cols;
@@ -118,8 +128,20 @@ static U0 MapDraw(KitObject *self, KitCanvas *canvas)
     MapPalette(canvas, m, a.x + 8, a.y + 16 + MAP_H * side);
 }
 
+// Marks the cells from (x0, y0) to (x1, y1), corners either way round, as changed.
+static U0 MapChanged(class MapView *m, I32 x0, I32 y0, I32 x1, I32 y1)
+{
+    I32 side = 8 * m->scale;
+    KitRect r;
+    r.x = m->base.area.x + 8 + side * (x0 < x1 ? x0 : x1);
+    r.y = m->base.area.y + 8 + side * (y0 < y1 ? y0 : y1);
+    r.w = side * ((x0 < x1 ? x1 - x0 : x0 - x1) + 1);
+    r.h = side * ((y0 < y1 ? y1 - y0 : y0 - y1) + 1);
+    kit_damage(r);
+}
+
 // Paints the cell under (px, py) and, while a drag goes on, the cells on the line from the last
-// one, as the desktop coalesces pointer motion.
+// one, as the desktop coalesces pointer motion, and marks the cells it painted.
 static U0 Dab(class MapView *m, I32 px, I32 py)
 {
     I32 side = 8 * m->scale;
@@ -137,6 +159,9 @@ static U0 Dab(class MapView *m, I32 px, I32 py)
         for (I32 i = 1; i < steps; i++) {
             world.map[last_y + dy * i / steps][last_x + dx * i / steps] = ink;
         }
+        MapChanged(m, last_x, last_y, x, y);
+    } else {
+        MapChanged(m, x, y, x, y);
     }
     last_x = x;
     last_y = y;
@@ -176,8 +201,9 @@ static Bool MapPress(class MapView *m, const KitEvent *e)
     I32 col = (e->x - a.x - 8) / SWATCH;
     I32 i = col + m->cols * ((e->y - top) / SWATCH_ROW);
     if (e->code == 1 && e->x >= a.x + 8 && e->y >= top && col < m->cols && i < TILES) {
-        brush = i;
+        BrushPick(i);
     }
+    kit_damage(a);
     return true;
 }
 
@@ -190,7 +216,7 @@ static Bool MapChar(U32 c)
     if (c == 'Z') {
         UndoMap();
     } else if (digit) {
-        brush = digit - hex;
+        BrushPick(digit - hex);
     } else {
         return false;
     }
@@ -206,13 +232,18 @@ static Bool MapEvent(KitObject *self, const KitEvent *e)
     if (e->kind == KIT_EV_BUTTON) {
         Bool was = painting;
         painting = false;
+        Unchanged();
         return was;
     }
     if (e->kind == KIT_EV_MOTION && painting && MapOn(m, e->x, e->y)) {
         Dab(m, e->x, e->y);
         return true;
     }
-    return e->kind == KIT_EV_CHAR && MapChar(e->code);
+    if (e->kind == KIT_EV_CHAR && MapChar(e->code)) {
+        kit_damage(self->area);
+        return true;
+    }
+    return false;
 }
 
 static const KitClassTable map_class = {KIT_OBJECT_V1, "MapView", sizeof(class MapView), &MapInit, NULL,
