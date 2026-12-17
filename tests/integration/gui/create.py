@@ -18,7 +18,8 @@ from lisp_demos import Machine
 from create_screen import (BODY, CTRL, ENTER, ESCAPE, F5, KEY_S, RIGHT, SHELL, Desk, bar_text, chars, key, motion,
                            tap)
 from create_frame import DIVIDER, colours, first, measure, placed, studio_layout
-from create_code import code_click_caret, code_error_line, code_keys, code_scroll, edit_starter
+from create_code import (code_clamp, code_click_caret, code_goto, code_keys, code_scroll, code_scroll_end,
+                         code_work_theme, edit_starter, ROW, VIEW_Y)
 
 IMAGE = "build/compat/default.img"
 # Title columns of the global bar, and the rows of the items used in their drop-downs.
@@ -154,10 +155,10 @@ def studio_commands(desk):
 
 
 def broken_project(folder, disk):
-    """/WORK/BROKEN: a GAME.C of 60 lines that cannot compile at its first, and an empty world."""
+    """/WORK/BROKEN: a GAME.C of 60 lines that cannot compile at line 50, and an empty world."""
     art = struct.pack("<II", 8, 0) + bytes(8 + 8 * 1024)
     world = b"WLD1" + bytes(300 + 16 * 64) + art * 4 + bytes(280)
-    (folder / "GAME.C").write_text("@\n" + "".join("// line %d\n" % n for n in range(2, 61)))
+    (folder / "GAME.C").write_text("".join("@\n" if n == 50 else "// line %d\n" % n for n in range(1, 61)))
     (folder / "WORLD.DAT").write_bytes(world)
     subprocess.run(["build/cons32-disk", disk, "mkdir", "/WORK/BROKEN"], check=True)
     for name in ("GAME.C", "WORLD.DAT"):
@@ -167,7 +168,8 @@ def broken_project(folder, disk):
 def failed_build(desk):
     """With the Output pane hidden, Build from the Build menu fails: the pane comes back, its Build
     tab listing the compiler's diagnostic for GAME.C and the summary Build failed, and the code view
-    marks the error's line. Then the code view takes a click, keys and its ScrollBar."""
+    marks the error's line. Then the code view takes Enter on the diagnostic, clicks, keys and its
+    ScrollBar."""
     launch(desk, "create BROKEN")
     desk.menu(VIEW, 3)
     desk.step(6)
@@ -183,14 +185,19 @@ def failed_build(desk):
     list_x, list_y = x + first(w, 200) + DIVIDER + 18, output_y + 22
     assert desk.find("GAME.C", list_x, list_y, 1, 64), "no diagnostic for GAME.C"
     assert desk.find("Build failed", list_x, list_y, 1, 128), "no Build failed summary"
-    code_error_line(desk)
-    print("PASS code_error_line")
+    rows = (output_y - DIVIDER - VIEW_Y) // ROW
+    code_goto(desk, list_x, list_y, rows)
+    print("PASS code_goto")
     code_click_caret(desk)
     print("PASS code_click_caret")
     code_keys(desk)
     print("PASS code_keys")
-    code_scroll(desk, output_y)
+    code_clamp(desk)
+    print("PASS code_clamp")
+    code_scroll(desk, output_y, rows)
     print("PASS code_scroll")
+    code_scroll_end(desk, output_y, rows)
+    print("PASS code_scroll_end")
     quit_studio(desk)
 
 
@@ -267,6 +274,8 @@ def studio():
         launch(desk, "create studio")
         studio_layout(desk)
         print("PASS studio_layout")
+        code_work_theme(desk)
+        print("PASS code_work_theme")
         studio_commands(desk)
         print("PASS studio_commands")
         where = studio_resize(desk)

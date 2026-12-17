@@ -120,6 +120,28 @@ static U0 Highlight()
     }
 }
 
+// Whether a token role draws in the pane's ink or paper colour, as every role does in a two-colour
+// theme such as WORK.
+static Bool Blends(KitCanvas *canvas, U8 role)
+{
+    U8 color = canvas->theme->role[role];
+    return color == canvas->theme->role[INK_PLAIN] || color == canvas->theme->role[KIT_ROLE_PANE];
+}
+
+// Draws one run in its role on bg. Where that role would not show apart from plain text, keywords
+// and comments draw inverted, in the pane's colour on the role, and the other tokens plain.
+static U0 SourceRun(KitCanvas *canvas, I32 x, I32 y, const U8 *text, U8 role, U8 bg)
+{
+    if (role != INK_PLAIN && Blends(canvas, role)) {
+        if (role == INK_KEYWORD || role == INK_COMMENT) {
+            kit_text(canvas, x, y, text, KIT_ROLE_PANE, role);
+            return;
+        }
+        role = INK_PLAIN;
+    }
+    kit_text(canvas, x, y, text, role, bg);
+}
+
 // Draws the source from at to end, from column offset on and at most cols columns, at x and y as
 // runs of one role over bg, or all in fg unless fg is -1. A tab shows as a space.
 static U0 SourceLine(KitCanvas *canvas, I32 at, I32 end, I32 x, I32 y, I32 cols, U8 bg, I32 fg)
@@ -142,7 +164,11 @@ static U0 SourceLine(KitCanvas *canvas, I32 at, I32 end, I32 x, I32 y, I32 cols,
             pos++;
         }
         buf[n] = 0;
-        kit_text(canvas, left, y, buf, fg < 0 ? color : fg, bg);
+        if (fg < 0) {
+            SourceRun(canvas, left, y, buf, color, bg);
+        } else {
+            kit_text(canvas, left, y, buf, fg, bg);
+        }
     }
 }
 

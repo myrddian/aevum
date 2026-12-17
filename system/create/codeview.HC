@@ -18,8 +18,8 @@ class CodeView {
     KitObject *bar;
 };
 
-static I32 error_line;   // the line, from 1, of the last build's first error, or 0
-static Bool code_follow; // the caret moved, so the next draw scrolls it into view
+static Bool code_follow;     // the caret moved, so the next draw scrolls it into view
+static KitObject *code_view; // the CodeView that is open, or null
 
 static Bool CodeInside(KitRect a, I32 x, I32 y)
 {
@@ -87,11 +87,11 @@ static I32 Decimal(I32 n, U8 *out)
     return count;
 }
 
-// The status line's report of the caret: Ln L, Col C, both from 1.
-static U0 CodeWhere(U8 *out)
+// The status line's report of the caret on line: Ln L, Col C, both from 1.
+static U0 CodeWhere(I32 line, U8 *out)
 {
     strcpy(out, "Ln ");
-    I32 n = 3 + Decimal(LineOf(caret) + 1, out + 3);
+    I32 n = 3 + Decimal(line, out + 3);
     strcpy(out + n, ", Col ");
     Decimal(caret - Start(caret) + 1, out + n + 6);
 }
@@ -137,11 +137,16 @@ static U0 CodeBarChanged(KitObject *bar, U32 what, I32 command, U0 *owner)
 
 static U0 CodeInit(KitObject *self)
 {
+    code_view = self;
     ((class CodeView *)self)->bar = kit_create("ScrollBar", &CodeBarChanged, NULL, 0);
 }
 
+// A rebuilt layout makes the new view before it destroys the old one.
 static U0 CodeDestroy(KitObject *self)
 {
+    if (code_view == self) {
+        code_view = NULL;
+    }
     kit_destroy(((class CodeView *)self)->bar);
 }
 
@@ -248,7 +253,10 @@ static Bool CodeEvent(KitObject *self, const KitEvent *e)
         if (e->x >= a.x + a.w - CODE_BAR) {
             return kit_event(v->bar, e);
         }
-        ViewChosen(ViewFind(VIEW_CODE, 0));
+        I32 slot = ViewFind(VIEW_CODE, 0);
+        if (slot >= 0) {
+            ViewChosen(slot);
+        }
         CodeClick(self, e->x, e->y);
         return true;
     }

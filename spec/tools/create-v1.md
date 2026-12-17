@@ -75,9 +75,13 @@ document it reports the caret as `Ln L, Col C`.
 
 The code document is the source with line numbers and a vertical scroll
 bar. Syntax colours recognise comments, literals, keywords and function
-calls in the theme's colours. After a failed build the line of the first
+calls in the theme's colours. In a two-colour theme such as WORK, where
+those colours cannot differ from the text's, keywords and comments show
+inverted and the rest plain. After a failed build the line of the first
 error that names the source is filled in the theme's error colour until
-the next build. In this version the map, sprite, tile and music documents
+the next build or edit. Enter or a double click on a diagnostic in the
+Build tab that names the source as `FILE:LINE:` shows the code with the
+caret on that line. In this version the map, sprite, tile and music documents
 show their names only; their editors return as views of their own.
 
 | Code view | How to use it |

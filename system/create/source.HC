@@ -13,6 +13,7 @@ class Edit {
 
 static class Edit undo[12];
 static I32 history_at, history_count;
+static I32 error_line; // the line, from 1, of the last build's first error until an edit, or 0
 
 static I32 Start(I32 at)
 {
@@ -64,6 +65,7 @@ static U0 Replace(I32 begin, I32 end, const U8 *text, I32 n)
         memcpy(source + begin, text, n);
     }
     stale = true;
+    error_line = 0;
     length += n - (end - begin);
     caret = begin + n;
     selected = false;
@@ -83,6 +85,7 @@ static U0 CodeCtrl(I32 key)
         notice = "ALL CODE SELECTED";
     } else if (key == 'Z' && history_count) {
         stale = true;
+        error_line = 0;
         history_count--;
         history_at = (history_at + 11) % 12;
         strcpy(source, undo[history_at].text);

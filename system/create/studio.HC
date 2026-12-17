@@ -122,10 +122,12 @@ static U0 StudioPlace(KitObject *self, KitRect area)
 static U0 StudioWhere()
 {
     U8 where[24];
+    KitValue line;
     I32 slot = ViewActive();
     where[0] = 0;
-    if (slot >= 0 && docs[slot].kind == VIEW_CODE) {
-        CodeWhere(where);
+    Bool code = slot >= 0 && docs[slot].kind == VIEW_CODE && code_view;
+    if (code && !kit_get(code_view, KIT_PROP_VALUE, &line)) {
+        CodeWhere(line.number, where);
     }
     if (status) {
         kit_status_field(status, 0, where);
@@ -200,33 +202,7 @@ static KitObject *ProjectTree()
     return t;
 }
 
-// The Build tab lists the last build's compiler, linker or Lisp diagnostics, and after a failure
-// a summary line.
-static U0 OutputFill()
-{
-    if (!log_list) {
-        return;
-    }
-    kit_list_clear(log_list);
-    for (I32 i = 0; i < 18; i++) {
-        if (log_rows[i][0]) {
-            kit_list_add(log_list, log_rows[i], KIT_ICONS);
-        }
-    }
-    if (build_failed) {
-        kit_list_add(log_list, "Build failed", KIT_ICONS);
-    }
-}
-
-static KitObject *OutputPane()
-{
-    KitObject *tabs = kit_create("Tabs", NULL, NULL, 0);
-
-    log_list = kit_create("List", NULL, NULL, 0);
-    OutputFill();
-    kit_tabs_add(tabs, "Build", log_list, false);
-    return tabs;
-}
+#include "output.HC"
 
 static KitObject *SplitOf(KitObject *a, KitObject *b, Bool vertical, I32 permille)
 {
