@@ -11,20 +11,6 @@ static U0 Button(I32 x, I32 y, I32 w, const U8 *s, U8 bg, U8 fg)
     Text(x + (inset & ~3), y + 6, s, fg, bg);
 }
 
-static U0 Chrome()
-{
-    static const U8 *tabs[] = {"F1 CODE", "F2 MAP", "F3 ART", "F4 LOG", "F5 RUN", "F6 SAVE"};
-    Box(0, 0, WIDTH, 40, 0);
-    for (I32 i = 0; i < 6; i++) {
-        U8 bg = tab == i ? 10 : i == 4 ? 11 : i == 5 ? 3 : 5;
-        Button(8 + i * 80, 6, 76, tabs[i], bg, tab == i || i == 4 ? 0 : 7);
-    }
-    Box(0, 564, WIDTH, 36, 0);
-    Text(8, 574, notice, 10, 0);
-    Text(264, 574, Modified() ? "*" : " ", 14, 0);
-    Text(280, 574, name, 7, 0);
-}
-
 static U0 Number(I32 x, I32 y, I32 n, U8 fg, U8 bg)
 {
     U8 str[5];
@@ -66,7 +52,6 @@ static U0 Listing()
     }
     Highlight();
     Text(12, 44, code_path, 10, 1);
-    Text(104, 44, "CTRL+Z UNDO   CTRL+C/X/V LINE   F5 PLAY", 12, 1);
     Box(4, 64, WIDTH - 8, 480, 0);
     I32 at = FindLine(top);
     for (I32 r = 0; r < ROWS && at <= length; r++) {
@@ -112,7 +97,6 @@ static U0 Palette(I32 y)
 static U0 MapView()
 {
     static U8 scaled[TILES][8][24];
-    Text(8, 44, "WORLD.DAT    20 x 15        LEFT PAINT   RIGHT ERASE", 12, 1);
     for (I32 i = 0; i < TILES; i++) {
         for (I32 v = 0; v < 8; v++) {
             for (I32 u = 0; u < 8; u++) {
@@ -133,13 +117,10 @@ static U0 MapView()
     }
     Border(7, 67, 482, 362, 13);
     Palette(442);
-    Text(8, 500, "0-F BRUSH   Z UNDO   F3 LOAD TILES OR SPRITES", 7, 1);
-    Text(8, 526, "GEM RUN   ARROWS MOVE   COLLECT PINK GEMS   Q RETURN", 10, 1);
 }
 
 static U0 Assets()
 {
-    Text(8, 52, "SPRITE BANKS   SELECT A SLOT TO REPLACE", 12, 1);
     for (I32 i = 0; i < BANKS; i++) {
         I32 x = 8 + i * 120;
         U8 label[] = "SPR 0";
@@ -156,11 +137,8 @@ static U0 Assets()
     for (I32 f = 0; f < a->frames; f++) {
         Preview(a->pixels[f], a->side, 16 + f * 60, 206, 32 / a->side);
     }
-    Text(8, 260, "TILES   SELECT THE FIRST DESTINATION", 12, 1);
     Palette(286);
     Text(8, 348, world.song.magic ? "MUSIC   SCORE LOADED" : "MUSIC   NO SCORE", 11, 1);
-    Text(8, 382, "TYPE A PATH THEN CLICK AN IMPORT BUTTON", 7, 1);
-    Text(8, 406, "8X8 SPR / TIL      PIXEL SPR      MUSIC MUS", 13, 1);
     Box(8, LOAD_Y - 24, 480, 24, 0);
     Text(16, LOAD_Y - 20, file, replace_path ? 12 : 7, 0);
     Box(16 + strlen(file) * 8, LOAD_Y - 20, 2, 16, 10);
@@ -168,30 +146,6 @@ static U0 Assets()
     Button(128, 470, 116, "LOAD SPRITE", 3, 7);
     Button(248, 470, 116, "LOAD MUSIC", 5, 7);
     Button(368, 470, 116, "NO MUSIC", 5, 7);
-    Text(8, 524, "ART IS COPIED INTO WORLD.DAT ON SAVE", 7, 1);
-}
-
-static U0 Report()
-{
-    Text(8, 54, "BUILD LOG    F1 RETURN TO SOURCE", 10, 1);
-    I32 y = 84;
-    for (I32 i = 0; i < 18 && y < 508; i++) {
-        U8 *s = log_rows[i];
-        if (!*s) {
-            continue;
-        }
-        U8 row[61];
-        I32 n = strlen(s);
-        memcpy(row, s, n > 60 ? 60 : n);
-        row[n > 60 ? 60 : n] = 0;
-        Text(8, y, row, 7, 1);
-        y += 16;
-        if (n > 60) {
-            Text(8, y, s + 60, 7, 1);
-            y += 16;
-        }
-    }
-    Text(8, 524, "ESC CLOSE STUDIO   CTRL+S SAVE   F5 BUILD AND RUN", 12, 1);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

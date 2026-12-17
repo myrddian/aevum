@@ -30,11 +30,11 @@ CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(CO
 build/cart-%.o: system/create/%.c system/create/runtime.h system/create/cart.h $(CREATE_FILES) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
-build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) \
-                       system/gui/paint.HC build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) system/libkit/kit.h \
+                       system/gui/paint.HC build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32cc --isa=7 -I kernel/include -o build/create.o $<
-	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libgui.o
+	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o build/create.o $<
+	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libkit.o build/libgui.o
 
 build/programs/MUSIC: system/music/music.HC $(wildcard system/music/*.HC) system/music/score.h \
                      system/gui/paint.HC build/libgui.o build/libsnd.o build/libc.o build/cons32cc build/cons32-ld
@@ -67,21 +67,20 @@ build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o 
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
-CREATE_TESTS = test-create-c test-create-hc test-create-lisp
+# CREATE runs on the V2 desktop (tests/integration/gui/create.py): its frame, resizing and quit prompt
+# (studio), the desktop icon and the game's loan (desktop), and a game in each language.
+CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio test-create-desktop
 .PHONY: test-create $(CREATE_TESTS)
-test-create: $(CREATE_TESTS) test-create-desktop
+test-create: $(CREATE_TESTS)
 
-.PHONY: test-create-desktop
 build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.o build/cons32-disk
 	cp $< $@.tmp
 	build/cons32-disk $@.tmp write build/compat/libg2-driver.o /SYS/LIB/LIBG2DRV.O
 	build/cons32-disk $@.tmp write build/compat/lispcart /SYS/LIB/LISPCART
 	mv $@.tmp $@
 
-test-create-desktop: build/cons32-mcp build/kernel.c32n build/compat/default.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py desktop
-
-$(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/gui-v2.img
+$(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+                                build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
 
 .PHONY: test-music

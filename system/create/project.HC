@@ -163,46 +163,58 @@ static Bool Tool(const U8 *tool, const U8 *args)
     return code == 0;
 }
 
-static U0 Build()
+// Saves, then compiles and links a C or HolyC32 game into PLAY unless PLAY is current. A Lisp game
+// is compiled when it runs.
+static Bool Compile()
 {
     KFileStat stat;
     if (!Save()) {
-        return;
+        return false;
     }
     if (lisp) {
-        memset(log_rows, 0, sizeof(log_rows));
-        if (!Tool("/SYS/LIB/LISPCART", NULL)) {
-            tab = LOG;
-            notice = "LISP ERROR   F1 CODE";
-        } else {
-            notice = "BACK IN STUDIO";
-            strcpy(log_rows[0], "GAME.LSP finished.");
-        }
-        return;
+        notice = "SAVED   LISP COMPILES WHEN IT RUNS";
+        return true;
     }
     if (built_stamp != source_stamp || !Current("PLAY", play_stamp)) {
         memset(log_rows, 0, sizeof(log_rows));
         if (!Tool("/BIN/CC", holy ? "-HC -o GAME.O GAME.HC" : "-std=c -o GAME.O GAME.C")) {
             tab = LOG;
-            notice = "COMPILE FAILED   F1 CODE";
-            return;
+            notice = "COMPILE FAILED";
+            return false;
         }
         if (!Tool("/BIN/LD", "-o PLAY GAME.O /SYS/LIB/CARTMAIN.O /SYS/LIB/CART.O "
                   "/SYS/LIB/LIBSCENE2.O /SYS/LIB/LIBDRAW.O /SYS/LIB/LIBTEXT.O "
                   "/SYS/LIB/LIBGFXCORE.O /SYS/LIB/LIBG2DRV.O /SYS/LIB/LIBSND.O") ||
             FileStat("PLAY", &stat)) {
             tab = LOG;
-            notice = "LINK FAILED   F1 CODE";
-            return;
+            notice = "LINK FAILED";
+            return false;
         }
         built_stamp = source_stamp;
         play_stamp = stat.stamp;
     }
-    strcpy(log_rows[0], "Built PLAY. Q or Escape returns to the studio.");
-    if (tab == LOG) {
-        tab = CODE;
+    notice = "BUILD SUCCEEDED";
+    return true;
+}
+
+static U0 Build()
+{
+    if (!Compile()) {
+        return;
     }
-    if (!gui_pixels(&window)) {
+    if (lisp) {
+        memset(log_rows, 0, sizeof(log_rows));
+        if (!Tool("/SYS/LIB/LISPCART", NULL)) {
+            tab = LOG;
+            notice = "LISP ERROR";
+        } else {
+            notice = "BACK IN STUDIO";
+            strcpy(log_rows[0], "GAME.LSP finished.");
+        }
+        return;
+    }
+    strcpy(log_rows[0], "Built PLAY. Q or Escape returns to the studio.");
+    if (!gui_pixels(kit_window_gui(studio))) {
         return;
     }
     notice = Tool("PLAY", NULL) ? "BACK IN STUDIO" : "GAME EXITED WITH ERROR";

@@ -4,11 +4,12 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// CREATE keeps the source, world and build log in the editor task.
-// The game runs as a separate program with its own graphics lease.
+// CREATE keeps the source, world and build log in the studio's task, in a LIBKIT window on the
+// desktop. The game runs as a separate program with its own graphics lease.
 #include <cons32.h>
 #include <cons32_gui.h>
 #include <string.h>
+#include "kit.h"
 #define SCORE_DATA_ONLY 1
 #include "world.h"
 
@@ -23,11 +24,11 @@
 #define COLS 55
 #define LOAD_Y 458
 
-static GuiWindow window;
+static KitWindow *studio;
 static World world;
 static U8 source[LIMIT + 1], original[LIMIT + 1];
-static I32 length, caret, top, offset, tab = MAP, brush = 1, bank, mx, my;
-static Bool painting, changed, confirm, run_pending, control, selected;
+static I32 length, caret, top, offset, tab = MAP, brush = 1, bank;
+static Bool changed, selected;
 static const U8 *notice = "READY   F5 TO PLAY";
 static const U8 *code_path;
 static Bool lisp, holy;
@@ -56,59 +57,8 @@ static Bool Matches(const U8 *a, const U8 *b)
 #include "project.HC"
 #include "source.HC"
 #include "render.HC"
-#include "input.HC"
-
-static I32 Draw()
-{
-    U8 *page = gui_pixels(&window);
-    if (!page) {
-        return KERR_NOT_FOUND;
-    }
-    PaintPage(page);
-    Box(0, 0, WIDTH, HEIGHT, 1);
-    Chrome();
-    if (tab == CODE) {
-        Listing();
-    } else if (tab == MAP) {
-        MapView();
-    } else if (tab == ART) {
-        Assets();
-    } else {
-        Report();
-    }
-    return gui_present(&window);
-}
-
-static I32 Edit()
-{
-    Bool dirty = true;
-    for (;;) {
-        U32 event;
-        I32 got = gui_poll(&window, &event);
-        if (got < 0) {
-            return got;
-        }
-        if (got && !run_pending) {
-            if (!Input(event, &dirty)) {
-                return 0;
-            }
-        } else if (dirty) {
-            I32 result = Draw();
-            if (result && result != KERR_BUSY) {
-                return result;
-            }
-            dirty = result != 0;
-            if (run_pending && !dirty) {
-                run_pending = false;
-                Build();
-                control = false;
-                dirty = true;
-            }
-        } else {
-            TaskSleep(10);
-        }
-    }
-}
+#include "views.HC"
+#include "studio.HC"
 
 I32 main(I32 argc, U8 **argv)
 {
@@ -119,13 +69,10 @@ I32 main(I32 argc, U8 **argv)
         Print("Cannot open project. Use CREATE [name [c|hc|lisp]].\n");
         return 1;
     }
-    if (gui_open(&window, "Create   Game studio", WIDTH, HEIGHT)) {
-        Print("CREATE needs a GUI shell.\n");
+    I32 result = StudioRun();
+    if (result == STUDIO_NO_WINDOW) {
+        Print("CREATE needs the desktop.\n");
         return 1;
-    }
-    I32 result = Edit();
-    while (gui_close(&window) == KERR_BUSY) {
-        TaskSleep(10);
     }
     return result == 0 || result == KERR_NOT_FOUND ? 0 : 2;
 }

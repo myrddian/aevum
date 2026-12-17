@@ -8,11 +8,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # CREATE game studio for Graphics V2
 
 Run `make run-gui`. Click CREATE for the default C project or enter
-`create QUEST lisp` in the floating shell. The editor opens
-on a map with five gems. Press F5 to play. Move with the arrow keys or WASD.
-Pick up a gem to hear the synth. Press Q to return, then F1. Change
-`(defparameter *x* 1)` to `(defparameter *x* 2)`, press F5 again and take
-one step right. Your character now starts next to the first gem.
+`create QUEST lisp` in the floating shell. CREATE opens a window on the
+desktop for the project. Press F5 to play. Move with the arrow keys or WASD.
+Pick up a gem to hear the synth. Press Q to return to the studio.
 
 The launch target uses a volatile image. For a persistent disk, build
 `build/gui-v2.img`, `build/cons32-desktop` and `build/kernel.c32n`. Copy
@@ -48,35 +46,75 @@ to the studio, which frees the console after the game exits.
 
 A game must return from each update for the runtime to handle Q and Escape.
 
-## Workspace
+## Studio
 
-| Tab or command | How to use it |
+CREATE runs on the desktop only. Its window, titled with the project's
+name, opens at 1,024 × 688, the whole desktop between the menu bar and the
+taskbar. The sizing control and zoom resize it down to 640 × 400, and the
+layout follows. The desktop's menu bar shows CREATE's menus while the
+window has the focus. CREATE draws with LIBKIT, the desktop's toolkit.
+
+From the top, the window holds the icon toolbar, the project tree beside
+the documents, the Output pane under the documents and the status line.
+The tree shows the project, its source file under Source, and the parts of
+`WORLD.DAT` under World: Map, Sprites 0 to 3, Tiles and Music. Open a part
+with a double click, or select it and press Enter. Documents are tabs;
+opening one already open selects its tab, and its close box closes it.
+Split moves the selected document into a second tab area beside the
+first, and Split again brings it back. The Output pane's Build tab lists
+the last build's compiler, linker or Lisp diagnostics, and comes back into
+view when a build fails. The status line describes the toolbar button
+under the pointer, or the last result.
+
+In this version each document shows its name only. The code, map, art and
+music editors return as views of their own.
+
+| Menu | Items |
 | --- | --- |
-| F1 Code | Click to place the caret. Arrows, Home, End and Page Up/Down navigate. Ctrl+C and Ctrl+X act on the line, Ctrl+A selects the whole buffer, Ctrl+V pastes clipboard text, Ctrl+Z undoes. |
-| F2 Map | Pick a swatch or press 0–F. Drag to paint, right drag to erase, Z to undo a stroke. |
-| F3 Art | Choose the target sprite bank or first tile. Type a guest path and click Load Sprite, Load Tiles or Load Music. No Music clears the score. |
-| F4 Log | Inspect the latest compiler, linker or Lisp diagnostics. Return with F1. |
-| F5 Run | Save, build and lend the display to the game. Q or Escape returns to the editor. |
-| F6 Save | Write the project. Ctrl+S also saves. Escape closes the editor, twice to discard edits. |
+| File | New Project, Open Project, Save (Ctrl+S), Save All, Close Tab, Quit CREATE |
+| Edit | Undo (Ctrl+Z), Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Select All (Ctrl+A), Find (not yet available) |
+| View | Split, Project Tree, Output, each checked while shown |
+| Project | Import Sprite, Import Tiles, Import Music, Clear Music |
+| Build | Build, Run (F5) |
+| Help | CREATE Guide |
 
-The source limit is 8,192 ASCII bytes including tabs and LF. Syntax
-highlighting recognises comments, literals, keywords and function calls.
-Code has 12 undo steps, the map has 16. Art imports replace the selected
-asset and take effect immediately in the editor. Save or run to embed them.
-Original art files stay independent.
+The toolbar holds New Project, Open Project and Save; Cut, Copy, Paste,
+Undo and Find; Build and Run; and Split, with a tooltip on each.
+
+- **New Project** takes a name and optionally `c`, `hc` or `lisp`, as the
+  `create` command does, and opens that project in a new window. An
+  existing name opens that project.
+- **Open Project** opens a file dialog on `/WORK`. Choose the project's
+  folder, or any file in it.
+- **Edit** commands act on the shown document: Undo, Cut, Copy, Paste and
+  Select All on the code, Undo on the map. Code has 12 undo steps, the
+  map has 16. Cut and Copy take the current line, or all the code after
+  Select All.
+- **Import** opens a file dialog on `/WORK`. A sprite replaces the bank of
+  the Sprites document last shown, bank 0 at first. Tiles replace the map
+  palette from tile 1 on. Imports take effect at once, and Save or a build
+  embeds them.
+- **Build** saves, then compiles and links a C or HolyC32 game into PLAY.
+  A Lisp game is compiled when it runs. **Run** builds and lends the
+  display to the game. Q or Escape returns to the studio.
+- **Quit CREATE**, New Project and Open Project ask first when edits are
+  pending: Save, Discard or Cancel. Escape does not close CREATE.
+
+The source limit is 8,192 ASCII bytes including tabs and LF.
+Original art files stay independent of the project.
 
 ## Make your own art and music
 
-- Save a character with [PIXEL](pixel-v1.md). In CREATE select SPR 0,
-  type `/WORK/PIXEL.SPR` and click Load Sprite to replace the hero.
+- Save a character with [PIXEL](pixel-v1.md). In CREATE choose
+  Project > Import Sprite and `/WORK/PIXEL.SPR` to replace the hero.
   Each of four banks takes an 8, 16 or 32 pixel square with up to eight
   frames. Visible layers flatten in order. Colour zero is transparent.
-- Draw an 8×8 animation in PIXEL. Select tile 5 in CREATE and load the
-  SPR as tiles. Each frame fills one consecutive swatch. A packed
+- Draw an 8×8 animation in PIXEL and import the SPR with Project >
+  Import Tiles. Each frame fills one consecutive swatch. A packed
   `.TIL` export also works, starting with its first 32-byte tile. The
   entire import must fit through tile F.
-- Save a loop with [MUSIC](music-v1.md). Type `/WORK/TUNE.MUS` in Art
-  and click Load Music. Voices 0–3 play the imported score and voice 4
+- Save a loop with [MUSIC](music-v1.md) and import `/WORK/TUNE.MUS`
+  with Project > Import Music. Voices 0–3 play the imported score and voice 4
   handles game effects when sound is available.
 
 ## Game API
@@ -103,7 +141,7 @@ See [the Lisp starter](../../system/create/start.lsp) and
 
 ## Implementation and file format
 
-The editor uses LIBGUI. Guest CC and LD build the C and HolyC32 games.
+The studio uses LIBKIT over LIBGUI. Guest CC and LD build the C and HolyC32 games.
 LISPCART loads the native Lisp compiler, prelude and conditions, compiles
 the project with the normal program cache and keeps the update form rooted
 between frames. The game primitives are local to this Lisp executable.
@@ -124,7 +162,9 @@ two 32-bit words for side and frame count, eight durations in 50 ms units,
 and eight 1,024-byte frame slots. Each used frame starts with side² indices.
 The atlas has 4,096 hardware tiles. The map art occupies 256 and each
 sprite frame takes side²/4. The remaining 280 bytes hold a MUS1 score or
-zeros. Run `make -j3 test-create` for the three guest integration tests.
+zeros. Run `make -j3 test-create` for the guest integration tests: the
+studio's frame, resizing and quit prompt, the desktop icon and a game
+built and played in each language, all on the V2 desktop.
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
