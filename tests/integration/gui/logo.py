@@ -150,10 +150,10 @@ class Logo:
         def logo_tasks():
             return [t["id"] for t in self.m.tool("task_list")["tasks"] if t["name"] == "LOGO"]
 
-        # From an idle desktop, double-click the shortcut before gui_open can reply.
+        # From an idle desktop, give the logo command twice before gui_open can reply.
         assert shells()[-1] == (3, 128, 43), shells()
-        button = [0x02000000 | (8 << 10) | 960, 0x03010001, 0x03000001]
-        self.send(events=button * 2, clocks=50_000_000)
+        twice = (key(67) + [0x07000000 | ord(c) for c in "logo\n"]) * 2
+        self.send(events=twice, clocks=50_000_000)
         self.expect(240, 162, 11)
         self.click(252, 430)
         self.expect(240, 192, 11)
@@ -168,7 +168,7 @@ class Logo:
         lines = self.m.tool("console_cells", id=3)["lines"]
         assert "TRIP.LGO" in lines, lines
         command("frame other")
-        self.send(events=button, clocks=20_000_000)
+        command("logo")
         assert logo_tasks() == ids
         self.expect(240, 152, 11)
         self.send("BK 40\n", clocks=25_000_000)

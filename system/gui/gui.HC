@@ -29,6 +29,7 @@ static class GuiState gui;
 
 #include "config.HC"
 #include "theme.HC"
+#include "theme_service.HC"
 #include "pane_ink.HC"
 #ifdef GUI_V2
 #include "workstation.HC"
@@ -56,6 +57,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "clipboard.HC"
 #include "console_service.HC"
 #include "service.HC"
+#include "menu_tree.HC"
 #ifdef GUI_V2
 #include "damage.HC"
 #include "windows.HC"
@@ -66,15 +68,21 @@ static U0 ResetCapture(class GuiState *g);
 #include "inspector.HC"
 #include "desktop_ipc.HC"
 #include "desktop.HC"
+#include "menudrop.HC"
+#include "syscorner.HC"
+#include "menubar.HC"
+#include "menu_input.HC"
 #include "wallpaper.HC"
 #include "shadows.HC"
 #include "repair.HC"
 #include "compose.HC"
 #endif
+#include "surface.HC"
+#include "menu_service.HC"
+#include "registry.HC"
 #include "launcher.HC"
 
 #define GUI_SECOND_MS 1000
-
 
 // Makes the directory at path unless it is there, logging a failure.
 static U0 DirEnsure(U8 *path)
@@ -372,6 +380,9 @@ I32 main()
             ScreenReopen(&gui);
         }
         if (gui.lent) {
+#ifdef GUI_V2
+            MenuCheck(&gui);
+#endif
             gui.presented = false;
             continue;
         }

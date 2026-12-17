@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<!-- Approved mockup (version 4) for docs/superpowers/specs/2026-12-17-gui-toolkit-and-create-design.md -->
+<html lang="en">
+<head><meta charset="utf-8"><title>CREATE mockup, version 4</title>
+<style>body { background: #222; color: #ddd; font-family: sans-serif; padding: 16px; }</style>
+</head>
+<body>
+<style>
+  .scr { font: 12px/16px "Menlo", "Courier New", monospace; color: #101427;
+         width: 100%; max-width: 1024px; aspect-ratio: 4 / 3; display: flex; flex-direction: column;
+         border: 2px solid #000; margin: 8px 0 4px; position: relative; }
+  .up   { background: #9097d7; border: 2px solid; border-color: #b3bcf5 #7073b7 #7073b7 #b3bcf5; }
+  .down { background: #1d2b53; border: 2px solid; border-color: #7073b7 #b3bcf5 #b3bcf5 #7073b7; }
+  .gbar { display: flex; align-items: center; gap: 14px; padding: 1px 8px; background: #aebbc9; border-bottom: 2px solid #7073b7; }
+  .gbar .app { font-weight: bold; }
+  .gbar .open { background: #9097d7; padding: 0 4px; }
+  .gbar .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .gbar u { text-decoration: underline; }
+  .gear { width: 18px; height: 16px; display: inline-flex; align-items: center; justify-content: center; }
+  .dropdown { position: absolute; top: 20px; left: 92px; width: 190px; padding: 2px 0; z-index: 2; background: #aebbc9;
+              box-shadow: 6px 6px 0 rgba(10, 6, 24, 0.55); }
+  .dropdown div { padding: 0 10px; display: flex; justify-content: space-between; }
+  .dropdown .hi { background: #1d2b53; color: #d1dae4; }
+  .dropdown hr { border: 0; border-top: 1px solid #7073b7; border-bottom: 1px solid #b3bcf5; margin: 2px 4px; }
+  .desk { flex: 1; position: relative; background: linear-gradient(#1b1640 0%, #3c2160 35%, #b4506e 55%, #ffb86a 62%, #46255d 70%, #1b1333 100%); }
+  .win { position: absolute; left: 3%; top: 3%; right: 4%; bottom: 5%; display: flex; flex-direction: column;
+         box-shadow: 8px 8px 0 rgba(10, 6, 24, 0.55); }
+  .title { background: #9097d7; color: #101427; padding: 0 6px; display: flex; justify-content: space-between;
+           border-top: 1px solid #b3bcf5; border-bottom: 1px solid #7073b7; }
+  .title span:first-child { flex: 1; text-align: center; }
+  .gad { display: inline-block; width: 14px; height: 12px; margin-left: 3px; vertical-align: middle; }
+  .tool { display: flex; gap: 2px; padding: 3px 6px; align-items: center; background: #aebbc9; border-color: #d1dae4 #7073b7 #7073b7 #d1dae4; }
+  .ib { width: 24px; height: 22px; display: inline-flex; align-items: center; justify-content: center; background: #aebbc9;
+        border-color: #d1dae4 #7073b7 #7073b7 #d1dae4; }
+  .ib svg { width: 16px; height: 16px; shape-rendering: crispEdges; }
+  .sep { width: 2px; height: 18px; border-left: 1px solid #7073b7; border-right: 1px solid #d1dae4; margin: 0 5px; }
+  .body { flex: 1; display: flex; min-height: 0; gap: 3px; padding: 3px; background: #9097d7; }
+  .col { display: flex; flex-direction: column; min-height: 0; gap: 3px; }
+  .tree { color: #c2c3c7; flex: 1; padding: 3px 6px; overflow: hidden; }
+  .tabs { display: flex; gap: 2px; padding: 2px 3px 0; }
+  .tab { padding: 0 8px; background: #aebbc9; border-bottom: none; } .tab.on { background: #d1dae4; }
+  .code { background: #1d2b53; color: #c2c3c7; flex: 1; padding: 3px 6px; overflow: hidden; white-space: pre; }
+  .ln { color: #83769c; } .kw { color: #29adff; } .str { color: #00e436; } .err { background: #7e2553; }
+  .out { color: #c2c3c7; padding: 3px 6px; white-space: pre; flex: 1; overflow: hidden; }
+  .sel { background: #9097d7; color: #101427; }
+  .status { display: flex; justify-content: space-between; padding: 0 8px; background: #282f48; color: #d1dae4; border: none; }
+  .map { flex: 1; display: grid; grid-template-columns: repeat(10, 1fr); grid-auto-rows: 1fr; gap: 1px; padding: 4px; }
+  .map i { background: #101427; } .map i.w { background: #5f574f; } .map i.g { background: #ff77a8; } .map i.p { background: #29adff; }
+  .doc { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .task { display: flex; gap: 3px; padding: 1px 4px; background: #aebbc9; border: none; border-top: 2px solid #d1dae4; }
+  .task span { padding: 0 8px; background: #d1dae4; border-color: #fff #7073b7 #7073b7 #fff; }
+  .task .on { background: #9097d7; }
+  .sbar { display: flex; gap: 14px; padding: 0 8px; background: #282f48; color: #d1dae4; }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <g id="i-new"><path d="M3 1h7l3 3v11H3z" fill="#fff1e8" stroke="#000"/></g>
+    <g id="i-open"><path d="M1 4h5l1 1h7v9H1z" fill="#ffa300" stroke="#000"/><path d="M1 14l3-6h11l-3 6z" fill="#ffec27" stroke="#000"/></g>
+    <g id="i-save"><rect x="1" y="1" width="14" height="14" fill="#1d2b53" stroke="#000"/><rect x="4" y="1" width="8" height="5" fill="#c2c3c7"/><rect x="3" y="9" width="10" height="6" fill="#fff1e8"/></g>
+    <g id="i-build"><rect x="1" y="2" width="9" height="5" fill="#5f574f" stroke="#000"/><rect x="5" y="7" width="3" height="8" fill="#ab5236" stroke="#000"/></g>
+    <g id="i-run"><path d="M4 2l10 6-10 6z" fill="#00e436" stroke="#000"/></g>
+    <g id="i-stop"><rect x="3" y="3" width="10" height="10" fill="#ff004d" stroke="#000"/></g>
+    <g id="i-split"><rect x="1" y="2" width="14" height="12" fill="#fff1e8" stroke="#000"/><path d="M8 2v12" stroke="#000"/></g>
+    <g id="i-gear"><circle cx="8" cy="8" r="5" fill="#5f574f" stroke="#000"/><circle cx="8" cy="8" r="2" fill="#c2c3c7"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3" stroke="#000" stroke-width="2"/></g>
+  </defs>
+</svg>
+
+<h2>One menu bar, in the current 4Dwm/Amiga theme</h2>
+<p class="subtitle">The top bar now belongs to the focused app: Create's menus live there and Create's window has none of its own. File is open to show the drop-down. The gear in the top-right corner is System Settings, replacing Logo. The MAIN and DESKTOP switch moves down into the taskbar. Colours are sampled from the running desktop: periwinkle frames with light-over-dark bevels, blue-grey bars, navy panes, and drop shadows that darken the wallpaper.</p>
+
+<div class="scr">
+  <div class="gbar up">
+    <span class="app">Create</span>
+    <span class="open"><u>F</u>ile</span><span><u>E</u>dit</span><span><u>V</u>iew</span><span><u>P</u>roject</span><span><u>B</u>uild</span><span><u>T</u>ools</span><span><u>H</u>elp</span>
+    <span class="right"><span>14:02</span><span class="gear up"><svg viewBox="0 0 16 16" width="14" height="14"><use href="#i-gear"/></svg></span></span>
+  </div>
+  <div class="dropdown up">
+    <div><span>New File</span><span>Ctrl+N</span></div>
+    <div><span>Open…</span><span>Ctrl+O</span></div>
+    <div class="hi"><span>Save</span><span>Ctrl+S</span></div>
+    <div><span>Save All</span><span></span></div>
+    <hr>
+    <div><span>New Project…</span><span></span></div>
+    <div><span>Open Project…</span><span></span></div>
+    <hr>
+    <div><span>Close</span><span>Ctrl+W</span></div>
+    <div><span>Quit Create</span><span>Ctrl+Q</span></div>
+  </div>
+  <div class="desk">
+    <div class="win up">
+      <div class="title"><span>▣ GEMRUN</span><span><span class="gad up"></span><span class="gad up"></span><span class="gad up"></span></span></div>
+      <div class="tool up">
+        <span class="ib up"><svg viewBox="0 0 16 16"><use href="#i-new"/></svg></span>
+        <span class="ib up"><svg viewBox="0 0 16 16"><use href="#i-open"/></svg></span>
+        <span class="ib up"><svg viewBox="0 0 16 16"><use href="#i-save"/></svg></span>
+        <span class="sep"></span>
+        <span class="ib up"><svg viewBox="0 0 16 16"><use href="#i-build"/></svg></span>
+        <span class="ib up"><svg viewBox="0 0 16 16"><use href="#i-run"/></svg></span>
+        <span class="ib up"><svg viewBox="0 0 16 16"><use href="#i-stop"/></svg></span>
+        <span class="sep"></span>
+        <span class="ib up"><svg viewBox="0 0 16 16"><use href="#i-split"/></svg></span>
+      </div>
+      <div class="body">
+        <div class="col" style="width: 20%">
+          <div class="tree down">
+<b>⊟ GEMRUN</b>
+<div>&nbsp;⊟ Source</div>
+<div class="sel">&nbsp;&nbsp;&nbsp;GAME.C</div>
+<div>&nbsp;⊟ Maps</div>
+<div>&nbsp;&nbsp;&nbsp;WORLD.MAP</div>
+<div>&nbsp;⊟ Art</div>
+<div>&nbsp;&nbsp;&nbsp;HERO.SPR</div>
+<div>&nbsp;⊟ Sound</div>
+<div>&nbsp;&nbsp;&nbsp;THEME.MUS</div>
+          </div>
+        </div>
+        <div class="col" style="flex: 1; min-width: 0">
+          <div style="flex: 1; display: flex; gap: 3px; min-height: 0">
+            <div class="doc">
+              <div class="tabs"><span class="tab up on">GAME.C</span><span class="tab up">HERO.SPR</span></div>
+              <div class="code down"><span class="ln">14</span>  <span class="kw">int</span> dx = tap(RIGHT) - tap(LEFT);
+<span class="ln">15</span>  <span class="kw">int</span> dy = tap(DOWN) - tap(UP);
+<span class="err"><span class="ln">16</span>  <span class="kw">int</span> next = tile(x+dx, y+dy) </span>
+<span class="ln">17</span>  <span class="kw">if</span> (next != <span class="str">1</span>) {</div>
+            </div>
+            <div class="doc" style="flex: 0.7">
+              <div class="tabs"><span class="tab up on">WORLD.MAP</span></div>
+              <div class="map down"><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i></i><i class="g"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="g"></i><i></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i><i class="w"></i><i></i><i></i><i class="g"></i><i></i><i></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i></div>
+            </div>
+          </div>
+          <div style="height: 22%" class="col">
+            <div class="tabs"><span class="tab up on">Build</span><span class="tab up">Run log</span><span class="tab up">Find</span></div>
+            <div class="out down">GAME.C(16): error: expected ';' after declaration
+Build failed: 1 error</div>
+          </div>
+        </div>
+      </div>
+      <div class="status up"><span>Saves the current file</span><span>Ln 16, Col 41</span></div>
+    </div>
+  </div>
+  <div class="task"><span class="up">MAIN</span><span class="up on">DESKTOP</span><span style="width: 12px"></span><span class="up">SHELL</span><span class="up on">Create</span><span class="up">Music</span></div>
+</div>
+</body>
+</html>

@@ -1453,6 +1453,7 @@ demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o 
 	build/cons32-desktop --disk build/shell.img --symbols build/demo-copper-blitter.o $<
 
 include make/gui.mk
+include make/kit.mk
 include make/logo.mk
 include make/dsp.mk
 
@@ -1580,6 +1581,8 @@ build/tst-objs/%.o: tests/kernel/programs/%.HC $(KERNEL_HEADERS) $(SYSTEM_HEADER
 	build/cons32cc -I kernel/include -I system/include -o $@ $<
 
 build/tst-objs/argvq.o: tests/kernel/programs/argv.c
+# THEMEGET asks the desktop's gui.v1 service for its theme roles (tests/integration/gui/themes.sh).
+build/tst-objs/themeget.o: system/libgui/protocol.h
 
 build/tst-objs/lispseed.o build/tst-objs/lispproc.o build/tst-objs/lispgc.o build/tst-objs/lispgcedge.o \
         build/tst-objs/lispmod.o build/tst-objs/lispfix.o build/tst-objs/lispblock.o: build/tst-objs/%.o: \
@@ -2673,7 +2676,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
       test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
       test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
-      test-gui test-libgui test-pixel test-music test-logo test-create test-basic test-tools test-tools-text \
+      test-gui test-libgui test-libkit test-pixel test-music test-logo test-create test-basic test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
       test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \

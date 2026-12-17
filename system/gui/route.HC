@@ -28,11 +28,28 @@
 #define ROUTE_LEFT 1u
 #define ROUTE_GRAB 4 // a press this many pixels either side of a divider takes it
 
+#include "client_input.HC"
+
+// The focused pane loses the keyboard to the command line, or gets it back.
+static U0 CmdlineFocus(class GuiState *g, Bool on)
+{
+    if (on != g->cmdline_focus) {
+        FocusPost(g, g->focus, !on);
+    }
+    g->cmdline_focus = on;
+    g->dirty |= GUI_DIRTY_CMDLINE;
+}
+
 // Gives the shown frame's pane number pane the focus, or none for -1, and logs GUI focus P when it
 // moves. The focused pane's title is drawn in inverse video, and the who line shows its task.
 static U0 FocusSet(class GuiState *g, I32 pane)
 {
     Bool moved = pane != g->focus;
+
+    if (moved && !g->cmdline_focus) {
+        FocusPost(g, g->focus, false);
+        FocusPost(g, pane, true);
+    }
 
 #ifdef GUI_V2
     if (moved && ON_DESK(g)) {
@@ -79,67 +96,7 @@ static U0 FocusNext(class GuiState *g)
             break;
         }
     }
-    g->cmdline_focus = false;
-    g->dirty |= GUI_DIRTY_CMDLINE;
-}
-
-static U0 CmdlineFocus(class GuiState *g, Bool on)
-{
-    g->cmdline_focus = on;
-    g->dirty |= GUI_DIRTY_CMDLINE;
-}
-
-// Keep only the latest motion between buttons or keys. A full client queue
-// must not leave a pen down, even if the pointer leaves the window.
-static I32 capture_port;
-
-static Bool PostInput(class Pane *p, U32 event)
-{
-    KMessage msg;
-
-    msg.type = event;
-    msg.size = 0;
-    return MsgSend(p->events, &msg, NULL) != KERR_BUSY;
-}
-
-static U0 FlushPointer(class Pane *p)
-{
-    if (p->motion && PostInput(p, p->motion)) {
-        p->motion = 0;
-    }
-    if (p->release && !p->motion && PostInput(p, p->release)) {
-        p->release = 0;
-    }
-}
-
-static U0 PaneInput(class Pane *p, U32 event)
-{
-    if (p->kind != PANE_SHARED) {
-        ConPush(p->console, event);
-    } else if (event >> 24 == ROUTE_MOTION) {
-        if (!p->release) {
-            p->motion = event;
-        }
-    } else {
-        FlushPointer(p);
-        if (!p->release && !p->motion && PostInput(p, event) &&
-            event >> 24 == ROUTE_BUTTON && (event & 255) == ROUTE_LEFT && (event & ROUTE_PRESSED)) {
-            capture_port = p->events;
-        }
-    }
-}
-
-static U0 EndStroke(class GuiState *g, U32 event)
-{
-    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
-        class Pane *p = &g->panes[i];
-        if (p->used && p->kind == PANE_SHARED && p->events == capture_port) {
-            p->release = event;
-            FlushPointer(p);
-            break;
-        }
-    }
-    capture_port = 0;
+    CmdlineFocus(g, false);
 }
 
 static U0 RouteToPane(class GuiState *g, U32 event)
@@ -267,8 +224,6 @@ static U0 RoutePress(class GuiState *g)
         hit = ChromeBarFrame(g, g->pointer_x);
         if (hit >= 0) {
             FrameSwitch(g, g->frames[hit].name);
-        } else if (LogoHit(g, g->pointer_x)) {
-            LaunchLogo(g);
         }
         return;
     }
@@ -380,7 +335,7 @@ static U0 RouteEvent(class GuiState *g, U32 event)
     } else if (g->lent) {
         return;
 #ifdef GUI_V2
-    } else if (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event))) {
+    } else if (MenuEvent(g, event) || (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event)))) {
         return;
 #endif
     } else if (type == ROUTE_KEY) {

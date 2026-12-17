@@ -6,7 +6,11 @@
 
 // Desktop input and glyph-plane chrome. The task strip uses slot order
 // so buttons stay put even when a click changes the stacking order.
-#define DESK_TASK_WIDTH 19
+// The taskbar on row 46: the MAIN and DESKTOP switch, DESKTOP pressed as it is shown, then a button
+// for each window, from cell 16, every 18 cells. MAIN takes x 0 to 47 and DESKTOP 48 to 119.
+#define DESK_TASK_WIDTH 18
+#define DESK_TASK_FIRST 16
+#define DESK_SWITCH_END 48
 
 static U8 *DeskName(class Pane *p)
 {
@@ -83,17 +87,20 @@ static U0 DeskTasks(class GuiState *g)
     if (styled) {
         __builtin_fillw(chrome_row, COMPACT_EMPTY, GUI_COLUMNS);
         ScreenFill(0, GUI_DOC_ROW * 16, GUI_WIDTH, 16, 68);
-        ArtButton(8, GUI_DOC_ROW * 16, 72, false);
-        ArtText(3, "MAIN", 64);
+        ArtButton(0, GUI_DOC_ROW * 16, DESK_SWITCH_END, false);
+        ArtText(1, "MAIN", 64);
+        ArtButton(DESK_SWITCH_END, GUI_DOC_ROW * 16, 72, true);
+        ArtText(7, "DESKTOP", 64);
     } else {
         RowClear(t->bar_text, t->bar);
-        RowText(1, "  MAIN   ", t->icon, t->icon_back, false);
+        RowText(0, " MAIN ", t->icon, t->icon_back, false);
+        RowText(6, " DESKTOP ", t->icon_back, t->icon, false);
     }
     for (I32 i = 0; i < stack_size; i++) {
         I32 slot = TaskSlot(g, i);
         if (slot >= 0) {
             class Pane *p = &g->panes[slot];
-            I32 x = 12 + i * DESK_TASK_WIDTH;
+            I32 x = DESK_TASK_FIRST + i * DESK_TASK_WIDTH;
             U8 label[16];
             strncpy(label, DeskName(p), 14);
             label[14] = 0;
@@ -105,7 +112,7 @@ static U0 DeskTasks(class GuiState *g)
             }
             U32 bg = p->focused ? t->icon : t->icon_back;
             U32 fg = p->focused ? t->icon_back : t->icon;
-            RowText(x, "                  ", fg, bg, false);
+            RowText(x, "                 ", fg, bg, false);
             RowText(x, hidden ? " -" : " >", fg, bg, false);
             RowText(x + 3, label, fg, bg, t->upper);
         }
@@ -211,10 +218,11 @@ static U0 DeskPress(class GuiState *g, I32 slot)
     I32 y = g->pointer_y;
     CmdlineFocus(g, false);
     if (y / 16 == GUI_DOC_ROW) {
-        if (x >= 8 && x < 80) {
+        I32 first = 8 * DESK_TASK_FIRST;
+        if (x < DESK_SWITCH_END) {
             FrameSwitch(g, "MAIN");
-        } else if (x >= 96 && (x - 96) % (8 * DESK_TASK_WIDTH) < 144) {
-            slot = TaskSlot(g, (x - 96) / (8 * DESK_TASK_WIDTH));
+        } else if (x >= first && (x - first) % (8 * DESK_TASK_WIDTH) < 8 * DESK_TASK_WIDTH - 8) {
+            slot = TaskSlot(g, (x - first) / (8 * DESK_TASK_WIDTH));
             if (slot >= 0) {
                 DeskSelect(g, slot);
             }
@@ -228,7 +236,7 @@ static U0 DeskPress(class GuiState *g, I32 slot)
     class Pane *p = &g->panes[slot];
     I32 action = TitleAction(p, x);
     if (action == POINTER_CLOSE) {
-        PaneClose(g, slot);
+        DeskCloseBox(g, slot);
         return;
     }
     FocusSet(g, slot);

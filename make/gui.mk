@@ -12,7 +12,7 @@ SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT)
 
-LIBGUI_NAMES = gui_open gui_pixels gui_present gui_present_rect gui_poll gui_close \
+LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
 
@@ -30,11 +30,11 @@ CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(CO
 build/cart-%.o: system/create/%.c system/create/runtime.h system/create/cart.h $(CREATE_FILES) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
-build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) \
-                       system/gui/paint.HC build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(CREATE_FILES) system/libkit/kit.h \
+                       system/libkit/kit_window.h build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32cc --isa=7 -I kernel/include -o build/create.o $<
-	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libgui.o
+	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o build/create.o $<
+	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libkit.o build/libgui.o
 
 build/programs/MUSIC: system/music/music.HC $(wildcard system/music/*.HC) system/music/score.h \
                      system/gui/paint.HC build/libgui.o build/libsnd.o build/libc.o build/cons32cc build/cons32-ld
@@ -47,7 +47,7 @@ build/programs/PIXEL: system/pixel/pixel.HC system/gui/paint.HC $(wildcard syste
 	build/cons32cc --isa=7 -I kernel/include -o build/pixel.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/pixel.o build/libgui.o
 
-build/programs/CREATE build/programs/PIXEL build/programs/MUSIC: $(SOFTWARE_FONT)
+build/programs/PIXEL build/programs/MUSIC: $(SOFTWARE_FONT)
 
 build/programs/SPRPLAY: examples/gui/sprplay.c build/compat/libgfx.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
@@ -67,22 +67,28 @@ build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o 
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
-CREATE_TESTS = test-create-c test-create-hc test-create-lisp
+# CREATE runs on the V2 desktop (tests/integration/gui/create.py): its frame, resizing and quit prompt
+# (studio), the desktop icon and the game's loan (desktop), typing, focus, the close box and the
+# project checks (input), and a game in each language.
+CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio test-create-desktop test-create-input \
+               test-create-diag
 .PHONY: test-create $(CREATE_TESTS)
-test-create: $(CREATE_TESTS) test-create-desktop
+test-create: $(CREATE_TESTS)
 
-.PHONY: test-create-desktop
 build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.o build/cons32-disk
 	cp $< $@.tmp
 	build/cons32-disk $@.tmp write build/compat/libg2-driver.o /SYS/LIB/LIBG2DRV.O
 	build/cons32-disk $@.tmp write build/compat/lispcart /SYS/LIB/LISPCART
 	mv $@.tmp $@
 
-test-create-desktop: build/cons32-mcp build/kernel.c32n build/compat/default.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py desktop
-
-$(CREATE_TESTS): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/gui-v2.img
+$(filter-out test-create-diag,$(CREATE_TESTS)): test-create-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+                                build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
+
+# DiagParse, the Output pane's diagnostic parser, runs on the host.
+test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
+	$(CC) $(C17_FLAGS) -o build/diag-test $<
+	build/diag-test
 
 .PHONY: test-music
 test-music: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
@@ -122,11 +128,20 @@ build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)
 
-build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/cons32-disk
+# LIBKIT's toolbar icons (system/libkit/icons.py, spec/abi/libgui-v1.md). Every desktop image
+# derives from gui-v1.img or gui-v2.img, so each has /SYS/ICONS/TOOLBAR.ICN.
+build/TOOLBAR.ICN: system/libkit/icons.py
+	mkdir -p $(@D)
+	python3 -B $< $@.tmp
+	mv $@.tmp $@
+
+build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLBAR.ICN build/cons32-disk
 	cp $< $@.tmp
 	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
+	build/cons32-disk $@.tmp mkdir /SYS/ICONS
+	build/cons32-disk $@.tmp put build/TOOLBAR.ICN /SYS/ICONS/TOOLBAR.ICN
 	mv $@.tmp $@
 
 build/desktop-v2.img: build/gui-v2.img build/cons32-disk
@@ -157,7 +172,19 @@ run-gui-v2-tiled: build/cons32-desktop build/kernel.c32n build/gui-v2.img
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
-             test-gui-demo-rates
+             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame
+
+# The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
+.PHONY: test-gui-v2-menus
+test-gui-v2-menus: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/default.img \
+                   build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
+
+# CREATE's chrome, read back from the raster, draws with the theme's 16 roles only, under FRIENDLY and WORK.
+.PHONY: test-gui-v2-frame
+test-gui-v2-frame: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/TOOLBAR.ICN \
+                   build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_frame.py
 
 .PHONY: test-gui-demo-rates
 test-gui-demo-rates: build/cons32-mcp build/kernel.c32n build/default.img

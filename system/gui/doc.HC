@@ -17,7 +17,6 @@
 #define DOC_DIVIDER 3
 #define DOC_PANE 4
 #define DOC_PROGRAM 5 // a pixel or scene pane's body, whose program gets the buttons too
-#define DOC_LOGO 6
 #define DOC_SHIFT 8
 #define DOC_INDEX 0xFF
 
@@ -29,9 +28,6 @@ static I32 DocItem(class GuiState *g)
     class Pane *p;
 
     if (row == GUI_BAR_ROW) {
-        if (LogoHit(g, g->pointer_x)) {
-            return DOC_LOGO << DOC_SHIFT;
-        }
         hit = ChromeBarFrame(g, g->pointer_x);
         return hit >= 0 ? (DOC_FRAME << DOC_SHIFT) | hit : DOC_DESKTOP << DOC_SHIFT;
     }
@@ -78,8 +74,6 @@ static U0 DocLeft(class GuiState *g, U8 *text)
     if (kind == DOC_FRAME) {
         strcat(text, "show frame ");
         strcat(text, g->frames[g->doc_item & DOC_INDEX].name);
-    } else if (kind == DOC_LOGO) {
-        strcat(text, "open or focus Logo turtle graphics");
     } else if (kind == DOC_CMDLINE) {
         strcat(text, "type a command");
     } else if (kind == DOC_DIVIDER) {

@@ -27,15 +27,22 @@ static Bool ReadSource(const U8 *from)
     return true;
 }
 
-static Bool Language(const U8 *mode)
+static const U8 *game_paths[] = {"GAME.C", "GAME.HC", "GAME.LSP"};
+static const U8 *game_names[] = {"C", "HC", "LISP"};
+
+// The language of the project in folder, a path that ends in / or "" for the current folder:
+// that of its one source, or mode's when it holds none, C without a mode. 0 is C, 1 HolyC32 and
+// 2 Lisp; -1 when it holds two sources, a source in another language than mode or mode is none.
+static I32 LanguageIn(const U8 *folder, const U8 *mode)
 {
-    static const U8 *paths[] = {"GAME.C", "GAME.HC", "GAME.LSP"};
-    static const U8 *names[] = {"C", "HC", "LISP"};
+    U8 path[48];
     I32 lang = -1;
     for (I32 i = 0; i < 3; i++) {
-        if (FileSize(paths[i]) != KERR_NOT_FOUND) {
-            if (lang >= 0 || (mode && !Matches(mode, names[i]))) {
-                return false;
+        strcpy(path, folder);
+        strcat(path, game_paths[i]);
+        if (FileSize(path) != KERR_NOT_FOUND) {
+            if (lang >= 0 || (mode && !Matches(mode, game_names[i]))) {
+                return -1;
             }
             lang = i;
         }
@@ -43,32 +50,88 @@ static Bool Language(const U8 *mode)
     if (lang < 0) {
         lang = !mode || Matches(mode, "C") ? 0 : Matches(mode, "HC") ? 1 : Matches(mode, "LISP") ? 2 : -1;
     }
+    return lang;
+}
+
+static Bool Language(const U8 *mode)
+{
+    I32 lang = LanguageIn("", mode);
     if (lang < 0) {
         return false;
     }
-    code_path = paths[lang];
+    code_path = game_paths[lang];
     holy = lang == 1;
     lisp = lang == 2;
     return true;
 }
 
-static Bool Project(const U8 *mode)
+// A project name: 1 to 24 letters, digits, - and _.
+static Bool NameValid(const U8 *text)
 {
-    KFileStat stat;
-    if (!*name || strlen(name) > 24) {
+    if (!*text || strlen(text) > 24) {
         return false;
     }
-    for (I32 i = 0; name[i]; i++) {
-        I32 c = name[i];
+    for (I32 i = 0; text[i]; i++) {
+        I32 c = text[i];
         if (!(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') &&
             c != '-' && c != '_') {
             return false;
         }
     }
-    if (DirChange("/WORK")) {
+    return true;
+}
+
+// Whether folder, a path that ends in /, holds a file it names.
+static Bool Holds(const U8 *folder, const U8 *file)
+{
+    U8 path[48];
+    strcpy(path, folder);
+    strcat(path, file);
+    return FileSize(path) != KERR_NOT_FOUND;
+}
+
+// Whether Project would take name and mode, checked without making anything: a valid name and
+// language, and a folder /WORK/name that is missing, holds a source and WORLD.DAT, or holds
+// neither a source nor anything built, for the starter. existing asks for a folder with a source.
+static Bool ProjectCheck(const U8 *project, const U8 *mode, Bool existing)
+{
+    U8 folder[48];
+    KFileStat stat;
+    if (!NameValid(project)) {
         return false;
     }
-    if (FileStat(name, &stat) == KERR_NOT_FOUND && DirMake(name)) {
+    strcpy(folder, "/WORK/");
+    strcat(folder, project);
+    I32 found = FileStat(folder, &stat);
+    if (found != KERR_NOT_FOUND && (found || !stat.is_dir)) {
+        return false;
+    }
+    strcat(folder, "/");
+    if (LanguageIn(folder, mode) < 0) {
+        return false;
+    }
+    if (found == KERR_NOT_FOUND) {
+        return !existing;
+    }
+    Bool source = Holds(folder, "GAME.C") || Holds(folder, "GAME.HC") || Holds(folder, "GAME.LSP");
+    if (source) {
+        return Holds(folder, "WORLD.DAT");
+    }
+    return !existing && !Holds(folder, "WORLD.DAT") && !Holds(folder, "GAME.O") && !Holds(folder, "PLAY");
+}
+
+// Opens the project name in /WORK, made with the starter when it is new. The language is checked
+// before the folder is made, so a bad mode leaves no empty folder behind.
+static Bool Project(const U8 *mode)
+{
+    KFileStat stat;
+    U8 folder[32];
+    if (!NameValid(name) || DirChange("/WORK")) {
+        return false;
+    }
+    strcpy(folder, name);
+    strcat(folder, "/");
+    if (FileStat(name, &stat) == KERR_NOT_FOUND && (LanguageIn(folder, mode) < 0 || DirMake(name))) {
         return false;
     }
     if (DirChange(name) || !Language(mode)) {
@@ -163,46 +226,58 @@ static Bool Tool(const U8 *tool, const U8 *args)
     return code == 0;
 }
 
-static U0 Build()
+// Saves, then compiles and links a C or HolyC32 game into PLAY unless PLAY is current. A Lisp game
+// is compiled when it runs.
+static Bool Compile()
 {
     KFileStat stat;
     if (!Save()) {
+        return false;
+    }
+    if (lisp) {
+        notice = "SAVED   LISP COMPILES WHEN IT RUNS";
+        return true;
+    }
+    if (built_stamp != source_stamp || !Current("PLAY", play_stamp)) {
+        memset(log_rows, 0, sizeof(log_rows));
+        if (!Tool("/BIN/CC", holy ? "-HC -o GAME.O GAME.HC" : "-std=c -o GAME.O GAME.C")) {
+            build_failed = true;
+            notice = "COMPILE FAILED";
+            return false;
+        }
+        if (!Tool("/BIN/LD", "-o PLAY GAME.O /SYS/LIB/CARTMAIN.O /SYS/LIB/CART.O "
+                  "/SYS/LIB/LIBSCENE2.O /SYS/LIB/LIBDRAW.O /SYS/LIB/LIBTEXT.O "
+                  "/SYS/LIB/LIBGFXCORE.O /SYS/LIB/LIBG2DRV.O /SYS/LIB/LIBSND.O") ||
+            FileStat("PLAY", &stat)) {
+            build_failed = true;
+            notice = "LINK FAILED";
+            return false;
+        }
+        built_stamp = source_stamp;
+        play_stamp = stat.stamp;
+    }
+    notice = "BUILD SUCCEEDED";
+    return true;
+}
+
+static U0 Build()
+{
+    if (!Compile()) {
         return;
     }
     if (lisp) {
         memset(log_rows, 0, sizeof(log_rows));
         if (!Tool("/SYS/LIB/LISPCART", NULL)) {
-            tab = LOG;
-            notice = "LISP ERROR   F1 CODE";
+            build_failed = true;
+            notice = "LISP ERROR";
         } else {
             notice = "BACK IN STUDIO";
             strcpy(log_rows[0], "GAME.LSP finished.");
         }
         return;
     }
-    if (built_stamp != source_stamp || !Current("PLAY", play_stamp)) {
-        memset(log_rows, 0, sizeof(log_rows));
-        if (!Tool("/BIN/CC", holy ? "-HC -o GAME.O GAME.HC" : "-std=c -o GAME.O GAME.C")) {
-            tab = LOG;
-            notice = "COMPILE FAILED   F1 CODE";
-            return;
-        }
-        if (!Tool("/BIN/LD", "-o PLAY GAME.O /SYS/LIB/CARTMAIN.O /SYS/LIB/CART.O "
-                  "/SYS/LIB/LIBSCENE2.O /SYS/LIB/LIBDRAW.O /SYS/LIB/LIBTEXT.O "
-                  "/SYS/LIB/LIBGFXCORE.O /SYS/LIB/LIBG2DRV.O /SYS/LIB/LIBSND.O") ||
-            FileStat("PLAY", &stat)) {
-            tab = LOG;
-            notice = "LINK FAILED   F1 CODE";
-            return;
-        }
-        built_stamp = source_stamp;
-        play_stamp = stat.stamp;
-    }
     strcpy(log_rows[0], "Built PLAY. Q or Escape returns to the studio.");
-    if (tab == LOG) {
-        tab = CODE;
-    }
-    if (!gui_pixels(&window)) {
+    if (!gui_pixels(kit_window_gui(studio))) {
         return;
     }
     notice = Tool("PLAY", NULL) ? "BACK IN STUDIO" : "GAME EXITED WITH ERROR";

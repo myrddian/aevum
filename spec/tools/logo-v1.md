@@ -23,14 +23,16 @@ If the desktop is out of space, Logo reports the problem and leaves it running.
 | How to start | Where it runs | Ctrl+Q |
 | --- | --- | --- |
 | `LOGO` from the ordinary foreground shell | Full screen | Return to the shell |
-| `LOGO` in a desktop shell or the **LOGO** button | A floating window on DESKTOP or a pane in a tiled frame | Save and close the window |
+| `LOGO` in a desktop shell, the **Logo** desktop object or F10 `logo` | A floating window on DESKTOP or a pane in a tiled frame | Save and close the window |
 | `make run-logo` or `make run-logo-v2` | Full screen on a personal disk | Save and return to My work |
-| `make run-logo-gui` or `make run-logo-gui-v2`, then **LOGO** | A window on the same personal disk | Save and close the window |
+| `make run-logo-gui` or `make run-logo-gui-v2`, then F10 `logo` | A window on the same personal disk | Save and close the window |
 
-The turtle button opens Logo while leaving the shell free. Click it again
-to return to the same window and drawing, even from another frame. Frame
-buttons take priority when the bar fills up. Press F10, type `logo` and
-press Enter to launch or focus Logo from the desktop command line.
+The **Logo** object on the desktop, `LOGO.OBJ` with the turtle icon, opens
+Logo while leaving the shell free. Open it again to return to the same
+window and drawing. Press F10, type `logo` and press Enter to launch or
+focus Logo from the desktop command line, even from another frame. The
+frame bar's Logo button has gone: the menu bar's right end is the System
+Settings corner.
 Typing `logo` directly into a desktop shell also works, with that shell waiting
 until you quit. Click a pane or press F11 to change keyboard focus.
 

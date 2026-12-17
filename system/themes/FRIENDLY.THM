@@ -22,6 +22,26 @@ labels=upper
 # font=large or normal (normal when the key is missing). large: the frame bar in a 16 x 16
 # font, each 8 x 16 glyph with its columns doubled, with an icon on each frame button.
 font=large
+# Toolkit roles (role.NAME=INDEX): the palette index each LIBKIT role draws with, 0 to 15 or a
+# workstation colour from 64 (system/gui/workstation.py). A role left out follows the bar, body
+# and accent roles above. Faces and bevels are the violet chrome, bars the silver, panes and the
+# error marker the theme's own colours.
+role.ink=64
+role.face=75
+role.light=76
+role.dark=74
+role.bar=68
+role.chip=69
+role.pane=1
+role.pane_ink=6
+role.select=75
+role.select_ink=64
+role.status=65
+role.status_ink=69
+role.error=2
+role.go=11
+role.stop=8
+role.accent=10
 # Icons, 8 x 8 and drawn at 2x in one theme colour: one a frame kind, for the frame bar's
 # buttons and the pane titles. Rows from the top, # a set pixel.
 icon.shell=######## #......# #.#....# #..#...# #.#..### #......# ######## ........

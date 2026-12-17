@@ -34,61 +34,81 @@ static U0 ClientCheck(class GuiState *g, I32 i)
     }
 }
 
+// Checks an open request from sender before anything changes: 0, or the KERR its refusal replies.
+static I32 ClientValid(class GuiState *g, U32 sender, GuiOpenRequest *req)
+{
+    class Pane *p;
+
+    if (req->handle == clipboard.handle || !PixelsSize(req->width, req->height) ||
+        !req->title[0] || req->title[GUI_TITLE_BYTES - 1] ||
+        req->events <= 0 || ClientPort(sender) != req->events) {
+        return KERR_INVALID;
+    }
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        p = &g->panes[i];
+        if (p->used && (p->events == req->events || p->shared_id == req->handle ||
+                        p->control == req->handle)) {
+            return KERR_EXISTS;
+        }
+    }
+    return 0;
+}
+
+// Validates and maps an open request from sender and places its pane, in front and focused.
+// Returns the pane's slot or a negative KERR.
+static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
+{
+    class Pane *p;
+    I32 slot = ClientValid(g, sender, req);
+    U32 bytes;
+    U8 *base;
+
+    if (slot < 0) {
+        return slot;
+    }
+    bytes = GUI_HEADER_BYTES + 2 * req->width * req->height;
+    base = ShmMap(req->handle, 0, bytes);
+    if (base == NULL) {
+        return KERR_INVALID;
+    }
+    g->opening.kind = PANE_SHARED;
+    g->opening.w = req->width;
+    g->opening.h = req->height;
+    p = g->focus < 0 ? NULL : &g->panes[g->focus];
+    if (strcmp(req->title, "Logo") == 0 && LogoClient(sender)) {
+        slot = PaneFit(g, p, req->title, req->width, req->height);
+    } else {
+        slot = PaneSplit(g, p, req->title, NULL);
+    }
+    g->opening.kind = PANE_TEXT;
+    if (slot < 0) {
+        ShmClose(req->handle);
+        return KERR_NO_SPACE;
+    }
+    p = &g->panes[slot];
+    p->task = sender;
+    p->events = req->events;
+    p->shared_id = req->handle;
+    p->shared_base = base;
+    p->surface = base + GUI_HEADER_BYTES;
+    p->surface_w = req->width;
+    p->surface_h = req->height;
+    FocusSet(g, slot);
+    CmdlineFocus(g, false);
+    return slot;
+}
+
 static I32 ClientOpen(class GuiState *g, KMessage *msg)
 {
     GuiOpenRequest req;
-    class Pane *p;
     I32 slot;
-    U32 bytes;
-    U8 *base;
-    I32 i;
 
     if (msg->size != sizeof(req)) {
         return KERR_INVALID;
     }
     memcpy(&req, msg->data, sizeof(req));
-    if (req.handle == clipboard.handle || !PixelsSize(req.width, req.height) ||
-        !req.title[0] || req.title[GUI_TITLE_BYTES - 1] ||
-        req.events <= 0 || ClientPort(msg->sender) != req.events) {
-        return KERR_INVALID;
-    }
-    for (i = 0; i < GUI_PANES_MAX; i++) {
-        p = &g->panes[i];
-        if (p->used && (p->events == req.events || p->shared_id == req.handle ||
-                        p->control == req.handle)) {
-            return KERR_EXISTS;
-        }
-    }
-    bytes = GUI_HEADER_BYTES + 2 * req.width * req.height;
-    base = ShmMap(req.handle, 0, bytes);
-    if (base == NULL) {
-        return KERR_INVALID;
-    }
-    g->opening.kind = PANE_SHARED;
-    g->opening.w = req.width;
-    g->opening.h = req.height;
-    p = g->focus < 0 ? NULL : &g->panes[g->focus];
-    if (strcmp(req.title, "Logo") == 0 && LogoClient(msg->sender)) {
-        slot = PaneFit(g, p, req.title, req.width, req.height);
-    } else {
-        slot = PaneSplit(g, p, req.title, NULL);
-    }
-    g->opening.kind = PANE_TEXT;
-    if (slot < 0) {
-        ShmClose(req.handle);
-        return KERR_NO_SPACE;
-    }
-    p = &g->panes[slot];
-    p->task = msg->sender;
-    p->events = req.events;
-    p->shared_id = req.handle;
-    p->shared_base = base;
-    p->surface = base + GUI_HEADER_BYTES;
-    p->surface_w = req.width;
-    p->surface_h = req.height;
-    FocusSet(g, slot);
-    CmdlineFocus(g, false);
-    return 0;
+    slot = ClientAttach(g, msg->sender, &req);
+    return slot < 0 ? slot : 0;
 }
 
 // A patch leaves ownership unchanged. Copy before acknowledging so the
@@ -158,6 +178,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             PaneClose(g, i);
             return 0;
         }
+        p->close_asked = false;
         bytes = p->surface_w * p->surface_h;
         if (range.size != bytes || (range.offset != GUI_HEADER_BYTES &&
             range.offset != GUI_HEADER_BYTES + bytes) ||
@@ -194,6 +215,16 @@ static U0 ServiceDrain(class GuiState *g)
                 result = ClipRequest(g, &msg);
             } else if (msg.type == GUI_CONSOLE_OPEN) {
                 result = ConsoleLaunch(g, &msg, service_port);
+            } else if (msg.type == GUI_THEME_GET) {
+                result = ThemeGet(g, &msg);
+            } else if (msg.type == GUI_OPEN_KIT || msg.type == GUI_SURFACE) {
+                result = SurfaceRequest(g, &msg);
+                msg.size = 0;
+            } else if (msg.type == GUI_MENU_SET) {
+                result = MenuSet(g, &msg);
+                msg.size = 0;
+            } else if (msg.type == GUI_CLASSES) {
+                result = ClassesQuery(g, &msg);
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;
@@ -205,6 +236,7 @@ static U0 ServiceDrain(class GuiState *g)
             MsgReply(msg.token, &msg);
         }
     }
+    SurfaceFlush(g);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

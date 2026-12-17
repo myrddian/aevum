@@ -20,7 +20,11 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
+// Window textures to release at the next desktop frame. A slot holds at most one: the compositor
+// allocates a window's next texture only after releasing all of them, so a pane with a live
+// texture never has one pending as well.
 static CoreResource retired[GUI_PANES_MAX];
+static I32 desk_textures; // window textures allocated and not yet released
 
 static I32 DeskClamp(I32 n, I32 low, I32 high)
 {
@@ -115,6 +119,10 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
     if (g->opening.kind != PANE_TEXT) {
         w = DeskClamp((g->opening.w + 7) & ~7, DESK_MIN_W, GUI_WIDTH);
         h = DeskClamp(((g->opening.h + 15) & ~15) + 16, DESK_MIN_H, DESK_BOTTOM - 16);
+    } else if (g->opening.spawn) {
+        // A pane of the GUI's own text, such as About (syscorner.HC), shows a few lines.
+        w = 400;
+        h = 96;
     }
     I32 x = DeskClamp(144 + 112 * (stack_size % 4), 0, GUI_WIDTH - w);
     I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, DESK_BOTTOM - h);
@@ -155,6 +163,24 @@ static U0 DeskClose(class GuiState *g, I32 slot)
     }
 }
 
+// The close box. A resizable window's client is asked first, with the close request, and closes
+// its window itself or keeps it. The window closes at once when it is not resizable, when its
+// client's mailbox is gone, when the request finds the backlog full, or when the box is pressed
+// again before the client has presented since the last request, as a client that has stopped
+// would not.
+static U0 DeskCloseBox(class GuiState *g, I32 slot)
+{
+    class Pane *p = &g->panes[slot];
+
+    if (p->resizable && !p->close_asked && ClientPort(p->task) == p->events &&
+        PostOrdered(p, GUI_EVENT_CLOSE)) {
+        p->close_asked = true;
+        FocusSet(g, slot);
+        return;
+    }
+    PaneClose(g, slot);
+}
+
 static U0 DeskZoom(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
@@ -168,6 +194,7 @@ static U0 DeskZoom(class GuiState *g, I32 slot)
         DeskMove(p, slot, p->saved_x, p->saved_y, p->saved_w, p->saved_h);
     }
     p->zoomed = !p->zoomed;
+    SurfaceResized(p);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

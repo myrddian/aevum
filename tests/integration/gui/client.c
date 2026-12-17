@@ -4,6 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include <cons32.h>
+
 #include "protocol.h"
 
 /* Exercise both the public API and the server's own validation via raw messages. */
@@ -125,8 +127,135 @@ static int patches(void)
     return gui_close(&window);
 }
 
+static void paint(uint8_t colour)
+{
+    memset(gui_pixels(&window), colour, window.width * window.height);
+    gui_present(&window);
+}
+
+/* The GUI refuses a surface for another window, a bad size or a handle that is in use. */
+static bool surface_checks(void)
+{
+    GuiSurface s = {window.handle + 1000, window.handle, 400, 300};
+    if (!rejected(GUI_SURFACE, &s, sizeof s, KERR_NOT_FOUND)) {
+        return false;
+    }
+    s.old_handle = window.handle;
+    s.width = 402;
+    if (!rejected(GUI_SURFACE, &s, sizeof s, KERR_INVALID)) {
+        return false;
+    }
+    s.width = 400;
+    return rejected(GUI_SURFACE, &s, sizeof s, KERR_INVALID) && gui_resize(&window, 1028, 300) == KERR_INVALID &&
+           gui_resize(&window, 400, GUI_KIT_H_MAX + 1) == KERR_INVALID;
+}
+
+/* The character d on the probe's console replaces the images twice in a row, with no desktop
+ * frame between when DESKTOP is not showing. */
+static void twice(void)
+{
+    int32_t first = gui_resize(&window, window.width, window.height);
+    int32_t second = gui_resize(&window, window.width, window.height);
+    Print("TWICE %d %d\n", first, second);
+    paint(12);
+}
+
+/* A resizable window: each resize event gets an image of the new size in colour 12. */
+static int resizable(void)
+{
+    uint32_t event;
+    int32_t got;
+    if (gui_open_kit(&window, "Kit", 400, 300, 404, 200) != KERR_INVALID ||
+        gui_open_kit(&window, "Kit", 1024, GUI_KIT_H_MAX + 1, 320, 200) != KERR_INVALID ||
+        gui_open_kit(&window, "Kit", 400, 300, 320, 200)) {
+        return 20;
+    }
+    if (!surface_checks()) {
+        return 21;
+    }
+    paint(8);
+    Print("KIT READY\n");
+    while ((got = gui_poll(&window, &event)) >= 0) {
+        if (got == 0 && KeyAvail()) {
+            if (GetChar() == 'd') {
+                twice();
+            }
+        } else if (got == 0) {
+            TaskSleep(10);
+        } else if (event >> 24 == 0x0B) {
+            int32_t w = (int32_t)(event & 0x7FF);
+            int32_t h = (int32_t)(event >> 11 & 0x3FF);
+            Print("RESIZE %d %d %d\n", w, h, gui_resize(&window, w, h));
+            paint(12);
+        }
+    }
+    return gui_close(&window);
+}
+
+/* A resizable window that the GUI refuses after the sizes pass, here for an events port that
+ * already has a window, leaves the frame as it was rather than showing DESKTOP. */
+static int kit_refused(void)
+{
+    GuiOpenKit kit = {0};
+    if (gui_open(&window, "Fixed", 64, 32)) {
+        return 40;
+    }
+    kit.events = window.events;
+    kit.handle = window.handle;
+    kit.width = 400;
+    kit.height = 304;
+    kit.min_w = 320;
+    kit.min_h = 200;
+    strcpy(kit.title, "Kit");
+    bool ok = rejected(GUI_OPEN_KIT, &kit, sizeof kit, KERR_EXISTS);
+    Print("KIT REFUSED %d\n", ok);
+    return gui_close(&window) || !ok;
+}
+
+/* Sleeps through a burst of input, then prints the words it got in order: characters as they are, a
+ * focus word as + (gained) or - (lost). It stops when no word has come for half a second. */
+static int backlog(void)
+{
+    char seen[80];
+    int32_t n = 0;
+    int32_t idle = 0;
+    uint32_t event;
+    if (gui_open(&window, "Backlog", 64, 32)) {
+        return 30;
+    }
+    paint(8);
+    Print("BACKLOG READY\n");
+    TaskSleep(1500);
+    while (n < 79 && idle < 50) {
+        int32_t got = gui_poll(&window, &event);
+        if (got <= 0) {
+            TaskSleep(10);
+            idle++;
+            continue;
+        }
+        idle = 0;
+        if (event >> 24 == 7) {
+            seen[n++] = (char)(event & 0x7F);
+        } else if (event >> 24 == 0x0E) {
+            seen[n++] = (event & 1) ? '+' : '-';
+        }
+    }
+    seen[n] = 0;
+    Print("BACKLOG %s\n", seen);
+    return gui_close(&window);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "kit")) {
+        return resizable();
+    }
+    if (argc > 1 && !strcmp(argv[1], "kitrefused")) {
+        return kit_refused();
+    }
+    if (argc > 1 && !strcmp(argv[1], "backlog")) {
+        return backlog();
+    }
     if (argc > 1 && !strcmp(argv[1], "patch")) {
         return patches();
     }

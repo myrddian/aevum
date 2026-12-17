@@ -37,6 +37,14 @@ int32_t gui_present_rect(GuiWindow *window, int32_t x, int32_t y, int32_t width,
 int32_t gui_poll(GuiWindow *window, uint32_t *event);
 int32_t gui_close(GuiWindow *window);
 
+/* A resizable window on DESKTOP, which the GUI shows first if MAIN is showing. The body is at
+ * most 1024 x 688 and at least min_w x min_h. When the user changes the body the window gets the
+ * event 0x0B000000 | height << 11 | width; gui_resize then gives it an image of that size. */
+int32_t gui_open_kit(GuiWindow *window, const char *title, int32_t width, int32_t height, int32_t min_w,
+                     int32_t min_h);
+/* Replaces the images with blank ones of the new size. Reacquire gui_pixels afterwards. */
+int32_t gui_resize(GuiWindow *window, int32_t width, int32_t height);
+
 /* Launch a normal GUI-owned text pane. A NULL path starts the shell, a NULL out
  * leaves all control with the desktop. The pane survives the launcher's exit.
  * The console and task IDs are snapshots. Initialise to zero before opening.

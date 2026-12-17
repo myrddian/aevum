@@ -23,6 +23,69 @@
 #define GUI_CLIP_LIST 9u
 #define GUI_CLIP_CLEAR 10u
 #define GUI_PRESENT_RECT 11u
+/* No payload. The reply carries GUI_THEME_ROLES role bytes, each a palette index, then the theme's
+ * 32-bit stamp, which changes at each theme switch. */
+#define GUI_THEME_GET 12u
+#define GUI_THEME_ROLES 16u
+#define GUI_THEME_REPLY_BYTES (GUI_THEME_ROLES + 4u)
+/* The one-way event word posted to every pixel window's events port after a theme switch. */
+#define GUI_EVENT_THEME 0x0C000000u
+/* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */
+#define GUI_OPEN_KIT 13u
+/* A GuiSurface request: the resizable window's image moves to a new shared range. */
+#define GUI_SURFACE 14u
+/* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
+#define GUI_EVENT_RESIZE 0x0B000000u
+/* The largest body a desktop window has, the zoomed window under its 16 pixel title. */
+#define GUI_KIT_W_MAX 1024
+#define GUI_KIT_H_MAX 688
+/* A GuiMenuSet request: the window's menu tree, read from a shared range, replaces the last one. */
+#define GUI_MENU_SET 15u
+/* Posted to a window when the user chooses one of its menu items: the item's 24-bit command. */
+#define GUI_EVENT_MENU 0x0A000000u
+/* Posted to a resizable window when the user presses its close box: the window stays open until
+ * its client closes it, unless the client is gone or does not answer (spec/abi/libgui-v1.md). */
+#define GUI_EVENT_CLOSE 0x0D000000u
+/* Posted to a pixel window when it gains (bit 0 set) or loses the keyboard. */
+#define GUI_EVENT_FOCUS 0x0E000000u
+#define GUI_MENU_MAX 128
+#define GUI_MENU_LABEL 24
+#define GUI_MENU_KEY 12
+#define GUI_MENU_DISABLED 1u
+#define GUI_MENU_CHECKED 2u
+#define GUI_MENU_SEPARATOR 4u
+#define GUI_MENU_APP 8u /* the first record may name the application, shown in bold */
+
+/* One record of a menu tree. Depth 0 is a menu title, in which & marks the Alt letter, and depth 1
+ * an item of the title before it. key labels the item's shortcut; key_label is 0 in v1. */
+typedef struct {
+    uint8_t depth;
+    uint8_t flags;
+    uint16_t key_label;
+    int32_t command;
+    char label[GUI_MENU_LABEL];
+    char key[GUI_MENU_KEY];
+} GuiMenuItem;
+
+/* The window's current handle, and a range holding a uint32_t count then count GuiMenuItems. */
+typedef struct {
+    int32_t window;
+    KSharedRange tree;
+} GuiMenuSet;
+
+/* A KSharedRange of exactly GUI_CLASS_MAX GuiClass records, which the desktop fills with the object
+ * classes it knows and zeroes after them. The reply's type is the count filled. */
+#define GUI_CLASSES 16u
+#define GUI_CLASS_MAX 32
+#define GUI_CLASS_NAME 16
+#define GUI_CLASS_IN_APP 1u /* the class's code is linked into each application (LIBKIT) */
+
+/* One class: its zero-terminated name, its object table version and where its code runs. */
+typedef struct {
+    char name[GUI_CLASS_NAME];
+    uint32_t version;
+    uint32_t where;
+} GuiClass;
 
 typedef struct GuiPatch {
     KSharedRange page;
@@ -50,6 +113,26 @@ typedef struct GuiOpenRequest {
     int32_t height;
     char title[GUI_TITLE_BYTES];
 } GuiOpenRequest;
+
+/* GuiOpenRequest with the least body size added. The sizes are 16-bit so that the request keeps
+ * the full title and still fits the 48 bytes of a message. */
+typedef struct GuiOpenKit {
+    int32_t events;
+    int32_t handle;
+    uint16_t width;
+    uint16_t height;
+    uint16_t min_w;
+    uint16_t min_h;
+    char title[GUI_TITLE_BYTES];
+} GuiOpenKit;
+
+/* The window's current handle, the fresh one holding two images of the new size, and the size. */
+typedef struct GuiSurface {
+    int32_t old_handle;
+    int32_t new_handle;
+    int32_t width;
+    int32_t height;
+} GuiSurface;
 
 /* A task ID names a mailbox. Its non-reused port handle identifies this incarnation. */
 static void gui_mailbox(char *name, uint32_t id)

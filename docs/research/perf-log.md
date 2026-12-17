@@ -4778,6 +4778,43 @@ address setup, SDRAM contention and other renderer work remain unpriced. Test ac
 backpressure and same-word forwarding before relying on the gain. No RTL, guest
 timing, ABI, snapshot or replay format changed. These ratios apply to PP service only.
 
+## LIBKIT whole glyphs
+
+2026-12-17. CREATE's code view draws about 900 characters of the C starter with
+`kit_text`, which wrote each glyph pixel through a clip test. A glyph wholly inside the
+clip and the buffer now writes its 16 rows straight; a cut glyph keeps the per-pixel
+path, and the `text_cut` LIBKIT probe checks that both draw the same pixels. Measured
+from `create studio` in the shell to the first frame with the project tree drawn, on
+the V2 desktop: 96M to 112M cycles with the code view before the change (16M-cycle
+steps), 48M after and 40M for the placeholder label it replaces (1M-cycle steps). No ISA, ABI or
+format changed.
+
+## CREATE keystrokes
+
+2026-12-17. Typing into CREATE's code view lost characters at ordinary rates: with a key
+press, its character and the release for each of 12 letters, 4 were lost at 4 characters a
+second and 5 at 8. LIBKIT redrew and presented the whole 1024 × 688 window after every event
+it handled, and the desktop dropped whatever its 8-word event port could not take. Now the
+desktop keeps up to 64 key, character, button and menu words per pixel window in order until
+the port drains, and a keystroke in the code view damages only the rows from the caret's old
+line to its new one and the status line (`kit_window_scoped`, with up to 4 separate damage
+rectangles). Scrolling, a change of line count, Select All, the error line or a change of
+syntax colour after the line still redraws the code view; layouts still redraw everything.
+
+Measured on the V2 desktop in `create test`, from pushing a letter's three words to the
+letter showing on screen, in 250K-cycle steps, 8 letters typed one at a time into line 10:
+
+| Case | Before | After |
+| --- | ---: | ---: |
+| Cycles from key to letter shown, mean of 8 | 28,000,000 | 2,437,500 |
+| Without damaging the status line (experiment) | | 2,312,500 |
+| Letters lost of 12 at 4, 8 and 16 a second | 4, 5, not run | 0, 0, 0 |
+
+The remaining 2.4M cycles are mostly the path through the desktop: the frame that routes the
+key, CREATE's 10 ms sleep between steps, the present's reply and the next composed frame.
+`make test-create-input` types 12 letters at 6 a second and checks each arrives in order. No
+ISA, image or file format changed.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

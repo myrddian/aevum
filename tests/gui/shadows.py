@@ -55,9 +55,9 @@ def controls(m):
 
 def overlay(m):
     initial = edges(m, 144, 96)
-    assert 80 in pixels(m, 102, 739, 14, 10)
+    assert 80 in pixels(m, 134, 739, 14, 10)
     act(m, 643, 103, DOWN, UP)
-    assert 84 in pixels(m, 102, 739, 14, 10)
+    assert 84 in pixels(m, 134, 739, 14, 10)
     paper = edges(m, 144, 96)
     # First eight columns are shaded. Wallpaper indices are 32..63.
     for y in range(64):

@@ -100,12 +100,14 @@ class GuiFrame {
 #define PANE_PIXELS 1
 #define PANE_SCENE 2
 #define PANE_SHARED 3
+#define PANE_BACKLOG 64 // ordered event words a pixel window's full port can wait for (client_input.HC)
 
 // The kind of pane a command opens, and a pixel pane's surface size in pixels.
 class PaneKind {
     I32 kind;
     U32 arg_bytes; // packed arguments when nonzero
     Bool require_task; // refuse the split if TaskRunWith fails
+    U0 (*spawn)();     // a text pane runs this function of the GUI's as a task, not a program
     I32 error;
     I32 w;
     I32 h;
@@ -149,11 +151,18 @@ class Pane {
     U32 *words;
     I32 kind;       // PANE_TEXT, PANE_PIXELS, PANE_SCENE or PANE_SHARED
     U32 motion, release; // coalesced pointer position and pending end of a drag
+    U32 backlog[PANE_BACKLOG]; // words posted after the port filled, oldest at backlog_head
+    I32 backlog_head, backlog_count;
+    Bool close_asked; // the close box asked the client, which has not presented since
     I32 events;     // a shared pane's client-owned event port
     I32 shared_id;  // handle to both images, unique for the lifetime of this pane
     U8 *shared_base;
     I32 patch[4]; // pending shared damage, merged until the next visible upload
     Bool shared_dirty; // a new front image awaits its first copy
+    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP, whose images GUI_SURFACE replaces (surface.HC)
+    I32 least_w, least_h; // a resizable window's least body size
+    I32 told_w, told_h;   // the body size its client last heard of
+    U32 size_event;       // a resize event word still to post, or 0
     U8 *surface;    // a pixel pane's surface, surface_w x surface_h bytes (ConSurface)
     I32 surface_w;
     I32 surface_h;
@@ -255,6 +264,8 @@ static I32 FolderCreate(class GuiState *g, U8 *name);
 static I32 ObjectInspect(class GuiState *g, U8 *id);
 static U0 InspectDamage();
 static Bool InspectEvent(class GuiState *g, U32 event);
+static Bool MenuEvent(class GuiState *g, U32 event);
+static U0 MenuBarDraw(class GuiState *g);
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args);
 static U0 DeskClose(class GuiState *g, I32 slot);
 static U0 DeskFocus(class GuiState *g, I32 slot);
@@ -268,7 +279,16 @@ static U0 DeskDrag(class GuiState *g);
 static U0 DeskTasks(class GuiState *g);
 static U0 DeskTitle(class Pane *p, class Theme *t);
 static Bool DeskDraw(class GuiState *g);
+static I32 SurfaceLeastW(class Pane *p);
+static I32 SurfaceLeastH(class Pane *p);
+static U0 SurfaceResized(class Pane *p);
 #endif
+
+// surface.HC, menu_service.HC and registry.HC
+static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
+static U0 SurfaceFlush(class GuiState *g);
+static I32 MenuSet(class GuiState *g, KMessage *msg);
+static I32 ClassesQuery(class GuiState *g, KMessage *msg);
 
 // chrome.HC and doc.HC
 static U0 ChromeDraw(class Theme *t, class GuiState *g);
