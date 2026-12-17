@@ -296,6 +296,13 @@ poll the channel's sticky EVENTS register. STREAM and PUBLISH are reserved.
 Pass `-FastFit` to request the Quartus fast fitter with the same clock and
 pin constraints. The default uses the pinned template's standard fitter.
 
+For a compact placement trial, add `-CompactV2 -PlacementSeed 3` and
+use a fresh build directory. The seed changes only the generated
+Quartus project. Keep the same template, RTL, clock constraints and
+fitter effort when comparing seeds. Check the complete board reports
+for each placement. A generated RBF alone does not establish timing.
+See the [PP64 fit results](../../docs/research/machine-review/pp-evolution.md).
+
 The script exports the pinned framework, supplies the Quartus 17 IP manifest
 under the Quartus 23 selector name in the build directory, and compiles
 `output_files/CONS32.rbf`. The final TimeQuest pass writes

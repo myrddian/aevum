@@ -23,6 +23,22 @@ module pp_context_test;
 	int cycle, issued, retired, requests, replies, writes, pairs, bubbles, blocked, conflicts;
 	int begin_at, bytes, ring[0:127], due[0:127];
 	bit broken, fault_seen, writing;
+	bit probing, skipped, early;
+	always @(posedge clk) begin
+		if (reset) begin
+			skipped <= 0;
+			early <= 0;
+		end else if (probing && pp.engine.t_start) begin
+			// R8 must be produced before PC 1. A LIN after a gap and
+			// REG after an unrelated TEX may both issue speculatively.
+			case (pp.engine.t_pc)
+				1: assert(pp.engine.group_pc[0] == 1);
+				3: skipped <= pp.engine.group_pc[0] == 1;
+				4: early <= pp.engine.group_pc[0] == 3;
+				default: $fatal(1,"unexpected speculative request");
+			endcase
+		end
+	end
 	wire pending = replies < requests && due[replies] <= cycle && cycle%5!=0;
 	assign demand_rev.ready = cycle%9>2;
 	assign demand_rev.done = pending;
@@ -129,9 +145,43 @@ module pp_context_test;
 		assert(retired==(fail ? 3 : GROUPS));
 	endtask
 
+	task automatic lookahead;
+		broken=0;
+		probing=1;
+		reset=1;
+		repeat(5) @(negedge clk);
+		reset=0;
+		cfg(64,'h2000);
+		cfg(65,'h10040);
+		cfg(66,64);
+		cfg(67,'h203);
+		cfg(28,5);
+		cfg(29,1);
+		cfg(32,'h80);
+		cfg(33,'h54000000); // LDX R8
+		cfg(34,'h1f000600); // TEX.REG R15, S0, R8, R0
+		cfg(35,0);
+		cfg(36,0);
+		cfg(37,0);
+		cfg(38,'h1c000400); // TEX.LIN R14, S0
+		cfg(39,0);
+		cfg(40,'h1f0006c0);
+		cfg(41,'h0478000c); // TEX.REG R15 and ADD R8, R15, 12
+		cfg(42,'h40);
+		cfg(43,'h68000000);
+		issue_fwd={1'b1,2'd1,8'd0,12'd0,4'hf,14'd0,4'd5};
+		do @(posedge clk); while(!shade_fwd.ready);
+		@(negedge clk);
+		issue_fwd='0;
+		wait(retired==1);
+		assert(writes==1 && skipped && early && requests==3 && pairs==6);
+		$display("PASS register producer, two-pair LIN and independent REG lookahead");
+	endtask
+
 	initial begin
 		run(0);
 		run(1);
+		lookahead();
 		$finish;
 	end
 	initial #100000 $fatal(1,"context timeout %0d writes %0d requests %0d replies",writes,requests,replies);

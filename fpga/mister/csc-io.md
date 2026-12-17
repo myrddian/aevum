@@ -210,6 +210,13 @@ ROM upload waits unchanged. Check the 15.625 ns cache paths in TimeQuest.
 
 ### Physical RAM lines in builds 73 and 74
 
+The compact sequencer presents COPY operand bits 8 and 9 on the existing
+DMA data port on the dispatch edge. They fix the effective read and write
+address respectively, after applying descriptor direction. Either bit
+requires scalar operation even when both endpoints are aligned RAM.
+Descriptor fetches still advance. The legacy sequencer disables these
+flags. There are no changes to the bus pins.
+
 A MEM line request sets `mem_burst` and supplies a 16-byte aligned RAM address.
 The lowest addressed word uses the existing data pins. Bits 31:0, 63:32
 and 95:64 of each extra data bus carry the following three words in order.

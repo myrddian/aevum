@@ -12,6 +12,12 @@
 
 /* Private live observation. Only the effect walk has a non-null profile. */
 typedef struct Gfx2Profile Gfx2Profile;
+/* Logical SIMD work and per-byte model probes in the current effect walk.
+ * Host-only storage. Physical issue, merged sectors and waits belong to RTL. */
+typedef struct {
+    uint64_t pairs, lanes, fetches, remaps, hits, misses, refills, refill_bytes;
+} Gfx2PpStats;
+Gfx2PpStats *gfx2_profile_stats(Gfx2Profile *p);
 void gfx2_profile_upload(Gfx2Profile *p, uint32_t address);
 void gfx2_profile_transfer(const Gfx2Cp *cp, uint32_t opcode, const Gfx2Transfer *transfer);
 void gfx2_profile_begin(const Gfx2Cp *cp, uint32_t cost);

@@ -60,7 +60,7 @@ module cp_walk (
 	logic tail;
 	logic [7:0] bindings [0:7];
 	logic [7:0] tex8,tex4,maps,managed,inputs;
-	logic [7:0] need_tex,need_four,need_map;
+	logic [7:0] need_tex,need_four,need_map,need_numeric;
 	logic [3:0] need_table,tables;
 	logic program_set, skip_clear;
 	logic [7:0] cursor_x, fill_color, high_input;
@@ -77,6 +77,7 @@ module cp_walk (
 	logic [23:0] row_base,row_pitch,row_product;
 	wire row_enabled = row_count != 0 && {1'b0,cursor_y} < row_limit;
 	wire bound = program_set && !(|(need_tex & ~(tex4|tex8))) &&
+		!(|(need_numeric & ~(managed & tex8))) &&
 		!(|(need_four & ~tex4)) && !(|(need_map & ~maps)) && !(|(need_table & ~tables));
 	logic band_open, bank;
 	logic [9:0] body_pc;

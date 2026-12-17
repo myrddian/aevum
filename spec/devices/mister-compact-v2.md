@@ -199,9 +199,24 @@ The two independently started banks are at `F005E100` and `F005E180`. Use aligne
 
 Each instruction uses two words. Bits 31–28 of the first encode END 0, MOVE 1, COPY 3, SIGNAL 5, LOOP 6 or JUMP 7. Other opcodes fail. Supply checked aligned pointers, valid targets and nonzero lengths. There is no timed WAIT, graphics takeover or private PCM ingress. Use the ordinary disk and console registers.
 
-Each instruction has a four-bit opcode in bits 31–28, a 28-bit argument and a second word. MOVE writes that word to `F0000000 | argument`. COPY selects descriptor 0–255 with the argument and needs a zero second word. The four descriptor words are two byte addresses, a 19-bit word count and a direction bit. Direction 1 exchanges source and destination. Both addresses advance. SIGNAL sets one of the low sixteen event bits by index. JUMP and LOOP take a pair index in the second word. LOOP uses the low 16 argument bits as a pass count. Use one counted loop at a time. End every list with END.
+Each instruction has a four-bit opcode in bits 31–28, a 28-bit argument and a second word. MOVE writes that word to `F0000000 | argument`. COPY selects descriptor 0–255 with the argument. A zero second word advances both addresses and works on all revisions. The four descriptor words are two byte addresses, a 19-bit word count and a direction bit. Direction 1 exchanges source and destination. SIGNAL sets one of the low sixteen event bits by index. JUMP and LOOP take a pair index in the second word. LOOP uses the low 16 argument bits as a pass count. Use one counted loop at a time. End every list with END.
 
 A list may contain up to 8,191 pairs and 256 descriptors. STATUS bits 3–0 report idle (0), accepted (1), running (2), done (9), cancelled (10) or failed (11). Bits 10–8 distinguish invalid instruction or target (1) from a bus fault (3). Event bits 16, 17 and 18 indicate done, error and cancellation. Write ones to ACK to clear selected events. A new launch clears them all.
+
+### Fixed endpoints (PP capability bit 3)
+
+When F005C370 bit 3 is set, both banks additionally accept COPY operand
+bit 8 to hold the source and bit 9 to hold the destination. All other operand
+bits must be zero. Apply these flags after exchanging bases. The descriptor
+and list fetches still increment. Only a completed payload write advances
+progress. The existing stall, stop, fault, reset and event rules apply.
+No port changes. Each dispatcher samples the two flags on successful operand
+completion and masks the payload offset before the shared address adder.
+
+For the destructive PP download register, wait for AVAILABLE to cover the
+whole burst (1–16 words). A premature pop remains a bus refusal. Keep the
+job and RAM destination owned until completion or cancellation. Software
+targeting earlier hardware must use operand zero.
 
 ## Sound
 

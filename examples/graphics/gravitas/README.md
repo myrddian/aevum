@@ -8,10 +8,13 @@ kinetic energy sets the upper voice.
 
 ## Running it
 
-Run `make demo-gravitas` for the desktop simulator or `make test-gravitas`
-for the native guest tests. The demo requires the PP64 compute/readback
-core. The shell disk is `build/gravitas.img`. From the CONS-32 prompt run
-`run /demo/gravitas` or `run /demo/gravitas bench`.
+Type `run gravitas` in the standard V2 shell or the desktop's floating shell.
+Use `run gravitas bench` for the benchmark and `help demos` for the demo list.
+GRAVITAS requires PP64 compute and readback, available on the default V2 simulator.
+
+Run `make demo-gravitas` to boot directly into the simulator demo or
+`make test-gravitas` for the native guest tests. The separate `build/gravitas.img`
+also includes `/BIN/PPCHECK`.
 
 For the MiSTer bundle copy the contents of `sd` to the SD card root,
 keeping your existing CONS32_PP64.rbf if its hash matches. Select
@@ -65,10 +68,13 @@ continues directly from the current bank.
 
 LIBPP's pp_load_le helper assembles 16- or 32-bit little-endian values
 using four or ten instruction pairs. The existing 8 bpp sampler can
-therefore read both widths on the fitted core. A native wide FETCH
-would require changes to the managed byte sampler, group scheduling
-and fetch charge model. The current design keeps the repeated gravity
-loop on single-byte bin and field samples. Wide reads occur outside it.
+therefore read both widths on the fitted core. Run `run /demo/gravitas wide`
+to try native TEX16 for projection, TEX32 for state and TEX16S for force.
+The guest checks PP capability bit 4 and prints a confirmation when enabled.
+Without that capability it runs the byte baseline. The ordinary demo and
+`bench` keep using byte assembly because the serial gather lost throughput
+in the [RTL comparison](../../../docs/research/machine-review/pp-evolution.md).
+Both paths keep the repeated gravity loop on single-byte samples.
 
 ## Reading the counters
 

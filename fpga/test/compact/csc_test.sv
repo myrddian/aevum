@@ -244,13 +244,13 @@ module csc_test #(parameter bit BLOCK=0, parameter integer RAM_BITS=24);
 		tick();
 		$display("PASS sequential RAM hits, held miss and fault, last RAM word and BOOT exclusion");
 	endtask
-	task automatic list_word(input [31:0] address);
+	task automatic list_word(input [31:0] address, input [31:0] value=0);
 		while (!mem_req) begin
 			assert(!cpu_grant && !cpu_done);
 			tick();
 		end
 		assert(!mem_write && mem_addr==address);
-		mem_rdata=0;
+		mem_rdata=value;
 		mem_done=1;
 		tick();
 		mem_done=0;
@@ -355,6 +355,9 @@ module csc_test #(parameter bit BLOCK=0, parameter integer RAM_BITS=24);
 		issue(1,'hf005c338,15); check_reply(1,0,0);
 		issue(1,'hf005e800,15); check_reply(0,6,'1);
 		device('hf005c300,'h20c0,0,1);
+		for (int i=0;i<8;i++) device('hf005c370+4*i,'h20dc+i,0,1);
+		issue(1,'hf005c390,15); check_reply(1,0,0);
+		issue(1,'hf105c38c,15); check_reply(1,0,0);
 		device('hf027fffc,'hc000,0,3);
 		device('hf005b620,'h188,1,1);
 		device('hf00541fc,127,2,2);
@@ -372,6 +375,8 @@ module csc_test #(parameter bit BLOCK=0, parameter integer RAM_BITS=24);
 		ram_latency();
 		stream();
 		arbitration();
+		download(0);
+		download(1);
 		issue(2,'hf0054200,15);
 		sup_quiesce=1;
 		cpu_run=0;

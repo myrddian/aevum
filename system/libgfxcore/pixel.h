@@ -14,6 +14,7 @@
 #define GC_TEX 1u
 #define GC_TILE 2u
 #define GC_MAP 3u
+#define GC_NUMERIC 4u
 
 typedef struct {
     CoreProgram id;
@@ -21,6 +22,7 @@ typedef struct {
     uint32_t pairs, charge, expanded;
     uint32_t samples[8], uniforms, tables, refs;
     bool dst, numerical;
+    uint8_t sample_end;
 } GcProgram;
 
 typedef struct {

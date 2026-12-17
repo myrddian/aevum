@@ -114,6 +114,7 @@ task automatic change_state;
 			else begin
 				program_set <= 1;
 				need_tex <= 0;
+				need_numeric <= 0;
 				need_four <= 0;
 				need_map <= 0;
 				need_table <= 0;

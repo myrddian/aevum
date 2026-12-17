@@ -161,3 +161,53 @@
 		issue(1,'hf005e13c,15); check_reply(0,0,4);
 		$display("PASS aligned MMIO COPY issues four ordered scalar writes");
 	endtask
+	task automatic download(input int channel);
+		int bank, base;
+		bank='hf005e100+channel*128;
+		base='h1000+channel*256;
+		issue(2,bank+52,15,7<<16); check_reply(0,0,0);
+		issue(2,bank,15,base); check_reply(0,0,0);
+		issue(2,bank+4,15,2); check_reply(0,0,0);
+		issue(2,bank+8,15,base+16); check_reply(0,0,0);
+		issue(2,bank+12,15,1); check_reply(0,0,0);
+		issue(2,bank+36,15,1); check_reply(0,0,0);
+		list_word(base,'h30000000);
+		tick(); // Return the unused CPU grant before the next list request.
+		list_word(base+4,'h100);
+		tick();
+		list_word(base+16,'hf005c38c);
+		tick();
+		list_word(base+20,base+64);
+		tick();
+		list_word(base+24,16);
+		tick();
+		list_word(base+28);
+		for(int i=0;i<16;i++) begin
+			while(!slot0_sel) tick();
+			assert(!mmio_write && mmio_addr=='h20e3 && mmio_lanes==15);
+			repeat(3) begin
+				tick();
+				assert(!slot0_sel && !mem_req);
+			end
+			slot0_rdata=base+i;
+			slot0_status=1;
+			tick();
+			slot0_status=0;
+			while(!mem_req) tick();
+			assert(mem_write && mem_addr==base+64+4*i && mem_wdata==base+i);
+			mem_done=1;
+			tick();
+			mem_done=0;
+			assert(cpu_snoop_valid && cpu_snoop_addr==base+64+4*i);
+			cpu_snoop_ready=1;
+			tick();
+			cpu_snoop_ready=0;
+			tick();
+		end
+		tick();
+		list_word(base+8);
+		tick();
+		list_word(base+12);
+		issue(1,bank+40,15); check_reply(0,0,9);
+		$display("PASS channel %0d fixed PP FIFO through CSC to 16 snooped RAM words",channel);
+	endtask

@@ -247,8 +247,9 @@ module cpu_graphics_test;
 		do @(posedge cpu_clk); while (machine.csc.cmd!=1 || machine.csc.addr!='hf005c3fc);
 		do @(posedge cpu_clk); while(!machine.cpu_done);
 		assert(!machine.slot0_sel && machine.cpu_fault);
-		assert(architectural_a2==2 && acks==1);
-		$display("PASS registered graphics read followed by unmapped F0 fault");
+		assert(architectural_a2==2 && acks==3);
+		assert(machine.soc.cpu.a_regs[4]==31 && machine.soc.cpu.a_regs[6]==0);
+		$display("PASS CPU read of graphics version, PP caps and FIFO level before unmapped F0 fault");
 		$finish;
 	end
 

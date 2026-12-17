@@ -47,7 +47,7 @@ module vr_pp (
 			end else if (ca == 29)
 				format <= cd[1:0];
 			else if (ca >= 32 && ca < 64) begin
-				if (ca[0] ? cd[31:26] >= 24 : |cd[10:5])
+				if (ca[0] ? cd[31:26] >= 24 : (|cd[10:5] || (cd[31:28] == 1 && |cd[19:17])))
 					extended_program <= 1;
 				if (!ca[0] && cd[31:28] == 4) extended_dst <= 1;
 			end

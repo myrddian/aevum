@@ -54,7 +54,7 @@ module cons32_compact_seq #(parameter integer BURST_BITS=0) (
 	wire accept = advance && !reset && !stop && complete && busy;
 	wire clear_progress = reset || (advance && start);
 	wire operand = accept && !bus_fault && phase == OPERAND;
-	wire dispatch = operand && opcode == OP_COPY && valid_copy && data_in == 0;
+	wire dispatch = operand && opcode == OP_COPY && valid_copy && (data_in & ~32'h300) == 0;
 	wire move_write = phase == WRITE_MOVE;
 	wire dma_active = phase == EXEC_DMA;
 	wire read_payload, write_payload, last_write;
@@ -63,7 +63,9 @@ module cons32_compact_seq #(parameter integer BURST_BITS=0) (
 	wire dma_burst;
 	wire [31:0] burst_dst;
 	assign burst=dma_active && dma_burst;
-	cons32_single_dma #(.BURST_BITS(BURST_BITS)) dma (.burst(dma_burst),.burst_dst,.clk, .clear_progress, .dispatch, .step(accept && !bus_fault && dma_active),
+	cons32_single_dma #(.BURST_BITS(BURST_BITS),.FIXED_ENDPOINTS(1)) dma (
+		.burst(dma_burst), .burst_dst, .clk, .clear_progress, .dispatch,
+		.step(accept && !bus_fault && dma_active),
 		.rdata(data_in), .desc_base, .descriptor, .base_word(dma_base), .offset(dma_offset),
 		.progress, .read_payload, .write_payload, .last_write);
 

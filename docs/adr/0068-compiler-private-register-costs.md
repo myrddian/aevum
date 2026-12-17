@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# 0067. Price compiler memory traffic for private v7 operand registers
+# 0068. Price compiler memory traffic for private v7 operand registers
 
 ## Decision
 

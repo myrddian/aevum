@@ -40,7 +40,7 @@ build/compat/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/t
 v2-graphics: build/libgfx.o build/libg2.o build/libg2-debug.o build/libg2-driver.o
 compat-graphics: build/compat/libgfx.o build/compat/libg2.o build/compat/libg2-driver.o
 
-libpp_exports = pp_repeat pp_endrep pp_emit_out pp_result pp_emit_i pp_emit_r \
+libpp_exports = pp_repeat pp_endrep pp_emit_out pp_result pp_emit_i pp_emit_r pp_numeric pp_packed \
                 pp_begin pp_emit pp_load_le pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
                 pp_tile_lin pp_tile_aff pp_spr_lin pp_spr_aff pp_alu_r pp_alu_i pp_key pp_out
 libdraw_exports = draw_fill draw_line draw_copy draw_key draw_expand
@@ -81,14 +81,20 @@ build/pp-test: tests/graphics/pp_test.c system/libpp/builder.c system/libpp/enco
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
 	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
 
-build/pp-replay: fpga/test/compact/pp_replay.c examples/graphics/afterglow/glow.h \
+PP_GRAVITY := fpga/test/compact/pp_gravitas.c examples/graphics/gravitas/kernels.c
+build/pp-replay: fpga/test/compact/pp_replay.c $(PP_GRAVITY) examples/graphics/gravitas/gravitas.h \
+                 examples/graphics/afterglow/glow.h \
                  examples/graphics/afterglow/optics.h system/libpp/builder.c system/libpp/encoding.h \
                  compiler/runtime/include/cons32_pp.h $(wildcard tests/components/gfx2_*.h) build/libcons32.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
-	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
+	    -idirafter compiler/runtime/include -idirafter kernel/include $< $(PP_GRAVITY) \
+	    system/libpp/builder.c build/libcons32.a -o $@
 
-.PHONY: test-pp-replay
-test-pp-replay: build/pp-replay build/font8x16.bin build/GLOW.DAT
+.PHONY: test-pp-replay test-pp-packed
+test-pp-packed:
+	sh fpga/test/compact/packed.sh
+
+test-pp-replay: build/pp-replay build/font8x16.bin build/GLOW.DAT build/GRAV.DAT
 	sh fpga/test/compact/pp-replay.sh
 
 build/draw-device: tests/graphics/draw_device.c system/libdraw/draw.c system/libgfxcore/transfer.c \

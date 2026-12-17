@@ -840,12 +840,14 @@ include make/liquid.mk
 include make/afterglow.mk
 include make/gravitas.mk
 include make/overtone.mk
+include make/patchbay.mk
 
 # Copy from the same prepared disk independently. A saved session in one
 # public image must never become the template for another.
 $(DESKTOP_IMAGES): build/desktop-v2.img
-build/shell.img build/liquid.img build/afterglow.img: build/system-v2.img
-$(DESKTOP_IMAGES) build/shell.img build/liquid.img build/afterglow.img:
+SHELL_IMAGES = build/shell.img build/liquid.img build/afterglow.img build/overtone.img build/patchbay.img
+$(SHELL_IMAGES): build/system-v2.img
+$(DESKTOP_IMAGES) $(SHELL_IMAGES):
 	cp $< $@.tmp
 	mv $@.tmp $@
 
@@ -855,6 +857,9 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
                      build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/gravitas build/GRAV.DAT \
+                     build/patchbay build/BAY.DAT \
+                     build/overtone build/OVER.DSP build/PANEL.DAT \
                      build/lutlight build/LUTLIGHT.DAT \
                      build/liquid-bin build/LIQUID.DAT build/glow-bin build/GLOW.DAT build/GLOW.PCM \
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
@@ -886,6 +891,13 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	build/cons32-disk $@.tmp put $(DUEL)/DUEL2 /DEMO/DUEL
+	build/cons32-disk $@.tmp put build/gravitas /DEMO/GRAVITAS
+	build/cons32-disk $@.tmp put build/GRAV.DAT /DEMO/GRAV.DAT
+	build/cons32-disk $@.tmp put build/patchbay /DEMO/PATCHBAY
+	build/cons32-disk $@.tmp put build/BAY.DAT /DEMO/BAY.DAT
+	build/cons32-disk $@.tmp put build/overtone /DEMO/OVERTONE
+	build/cons32-disk $@.tmp put build/OVER.DSP /DEMO/OVER.DSP
+	build/cons32-disk $@.tmp put build/PANEL.DAT /DEMO/PANEL.DAT
 	build/cons32-disk $@.tmp put build/lutlight /DEMO/LUTLIGHT
 	build/cons32-disk $@.tmp put build/LUTLIGHT.DAT /DEMO/LUTLIGHT.DAT
 	build/cons32-disk $@.tmp put build/liquid-bin /DEMO/LIQUID

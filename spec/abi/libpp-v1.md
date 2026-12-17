@@ -242,6 +242,23 @@ coordinates and the predicate. It consumes tmp and emits four or ten
 pairs using REG byte samples. Each byte follows the usual texture bounds
 and wrapping rules. The helper adds no opcode or capability requirement.
 
+For compact capability bit 4, wrap a LIN, AFF or REG TEX with
+`pp_numeric(tex, type)`. Types PP_TEX8, PP_TEX8S, PP_TEX16, PP_TEX16S
+and PP_TEX32 use byte coordinates. For example, with x in R1 and y in R2,
+`pp_emit_i(p, pp_numeric(pp_tex_reg(3, 0, 1, 2), PP_TEX16S), PP_ADD, 3, 3, 1)`
+adds one to a sign-extended little-endian sample. Bind managed 8 bpp storage.
+Incomplete elements yield zero, even on wrapping surfaces. Keep fallback
+elements inside the row or guard the first coordinate for equivalent results.
+
+## Packed integer macros
+
+`pp_packed(p, op, bits, rd, a, b)` takes PP_ADD or PP_SUB. Choose 4, 8,
+16 or 32 bits and registers R0 through R11. The destination may alias either
+operand. Reserve R12 through R15. Fields start at bit zero and wrap independently
+modulo 2^bits for signed and unsigned data. There is no predicate update.
+Allow eleven scalar pairs, or one for 32 bits. Invalid arguments poison
+the builder. The macro uses the existing ALU and consumes no new opcode.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

@@ -2,6 +2,9 @@ CONS-32 V2 demos
 Type a command at the shell prompt. Press Q to return from a show.
 
 run afterglow  Nine scenes with a soundtrack. 1-9 jump, R restarts.
+run gravitas   PP64 gravity. 1-5 scenes, B stats, Space pauses.
+run overtone   FM synth (DSP v2). 1-6 presets, Space pauses, A-K play.
+run patchbay   Modular synth (DSP v2). Z routes, X draws, P applies.
 run lutlight   Moving light on a trefoil using LIBMATH. Space pauses.
 run liquid     Skyline. G lens, C gradient, Space pause.
 run flux2      Rotating texture with animated zoom.

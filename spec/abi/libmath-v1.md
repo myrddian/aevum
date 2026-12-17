@@ -134,6 +134,14 @@ that signed result, scaled by 512. At either pole it returns `MATH_TAN_POLE`
 (−32768). A PP program needs two REMAPs and integer reconstruction for that
 value. One REMAP returns only one byte of the packed table.
 
+## Q15 multiply and accumulate
+
+`math_q15_mac(acc, a, b)` treats three signed 16-bit arguments as Q1.15.
+Compute acc × 32768 + a × b exactly in signed 32 bits. Divide by 32768,
+round to nearest with ties away from zero, then clamp to −32768 through
+32767. Passing zero for acc gives fractional multiplication. This CPU helper
+uses integer arithmetic. Signed I4 tables retain two's complement encoding.
+
 ## Verification
 
 `make test-libmath` checks the installed library and headers, runs a CPU-only

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-module cons32_single_dma #(parameter integer BURST_BITS=0) (
+module cons32_single_dma #(parameter integer BURST_BITS=0, parameter bit FIXED_ENDPOINTS=0) (
 	input logic clk, clear_progress, dispatch, step,
 	input logic [31:0] rdata,
 	input logic [31:2] desc_base,
@@ -16,6 +16,13 @@ module cons32_single_dma #(parameter integer BURST_BITS=0) (
 	logic [31:2] first_word, second_word;
 	logic [18:0] word_count;
 	logic reverse_copy;
+	// On dispatch rdata contains the COPY operand. Apply its flags to
+	// the effective read/write roles after any direction exchange.
+	logic fixed_source, fixed_destination;
+	always_ff @(posedge clk) begin
+		if (clear_progress) {fixed_destination,fixed_source} <= 0;
+		else if (dispatch) {fixed_destination,fixed_source} <= FIXED_ENDPOINTS ? rdata[9:8] : 2'b0;
+	end
 
 	assign read_payload = phase == READ_WORD;
 	assign write_payload = phase == WRITE_WORD;
@@ -28,14 +35,16 @@ module cons32_single_dma #(parameter integer BURST_BITS=0) (
 	// A line is one paired operation. The CSC supplies one completion
 	// after the write and its snoop, or a fault on either endpoint.
 	assign burst_dst=reverse_copy ? {a[29:0],2'b0} : {b[29:0],2'b0};
-	assign burst=BURST_BITS>=4 && read_payload && a[1:0]==0 && b[1:0]==0 &&
+	assign burst=BURST_BITS>=4 && read_payload && !fixed_source && !fixed_destination &&
+		a[1:0]==0 && b[1:0]==0 &&
 		({a,2'b00} >> BURST_BITS)==0 && ({b,2'b00} >> BURST_BITS)==0 &&
 		word_count>=4 && progress<=word_count-19'd4;
 	wire [18:0] next_progress=progress+(burst ? 19'd4 : 19'd1);
 	wire commits_words=write_payload || burst;
 	assign last_write = commits_words && next_progress == word_count;
 	assign base_word = !transfer ? desc_base : (write_payload ^ reverse_copy) ? second_word : first_word;
-	assign offset = transfer ? progress : {9'd0,descriptor,phase[1:0]};
+	wire fixed_word = (read_payload && fixed_source) || (write_payload && fixed_destination);
+	assign offset = transfer ? (fixed_word ? 19'd0 : progress) : {9'd0,descriptor,phase[1:0]};
 
 	// Dispatch initializes the phase before the dispatcher selects our request.
 	always_ff @(posedge clk) begin

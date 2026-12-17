@@ -17,7 +17,16 @@ module vr_refill (
 	logic way, bypass;
 	wire [1:0] first = pending[0] ? 2'd0 : pending[1] ? 2'd1 : pending[2] ? 2'd2 : 2'd3;
 	wire [16:0] next_sector = addresses[first*24+7+:17];
-	wire [5:0] set_index = sector[7:2];
+	// Keep the full tag so the permutation is reversible. Scratch still
+	// owns physical lines. Snoop, fill and both hit paths use the same set.
+	function automatic [5:0] cache_index(input logic [16:0] key);
+		`ifdef PP_FOLDED
+		cache_index = key[7:2] ^ key[13:8];
+		`else
+		cache_index = key[7:2];
+		`endif
+	endfunction
+	wire [5:0] set_index = cache_index(sector);
 	wire [8:0] tag = sector[16:8];
 	wire [3:0] part = 4'b1 << sector[1:0];
 	wire [3:0] left = pending & ~group_mask;
@@ -80,8 +89,8 @@ module vr_refill (
 	logic [16:0] snoop;
 	logic invalidating;
 	wire invalidate = cache_fwd.invalidate;
-	wire [5:0] lookup = invalidate ? cache_fwd.sector[7:2] :
-		state == SELECT ? next_sector[7:2] : start_lookup ? incoming_sector[7:2] : set_index;
+	wire [5:0] lookup = invalidate ? cache_index(cache_fwd.sector) :
+		state == SELECT ? cache_index(next_sector) : start_lookup ? cache_index(incoming_sector) : set_index;
 	logic [63:0] victim;
 	logic [1:0] locked;
 	wire [1:0] same, vacant, hit;
@@ -138,7 +147,7 @@ module vr_refill (
 		// A single physical write address lets Quartus infer the tag RAM.
 		wire update = !initialized || (invalidating && key == snoop[16:8]) ||
 			replace_line || (publish && way == w[0]);
-		wire [5:0] index = !initialized ? init_set : invalidating ? snoop[7:2] : set_index;
+		wire [5:0] index = !initialized ? init_set : invalidating ? cache_index(snoop) : set_index;
 		wire [12:0] entry = !initialized ? 13'd0 : invalidating ? {key,kept} :
 			replace_line ? {tag,4'd0} : {tag,valid | part};
 		always_ff @(posedge clk) begin
@@ -151,7 +160,7 @@ module vr_refill (
 	// requested bytes are captured from the stream without writing TRAM.
 	wire fill_write = receive && !bypass;
 	wire [12:0] bank_row = state == CLEAR ? clear_row :
-		state == FILL ? {way,sector[7:0],beat} : wr_row;
+		state == FILL ? {way,set_index,sector[1:0],beat} : wr_row;
 	wire [7:0] bank_mask = state == CLEAR || fill_write || claim ? 8'hff : wr_mask;
 	wire [63:0] bank_data = state == CLEAR ? 64'd0 : state == FILL ?
 		read_data_fwd.data : claim ? initial_data : wr_data;
@@ -166,9 +175,9 @@ module vr_refill (
 	generate for (k=0;k<4;k++) begin : lane
 		wire [23:0] address = addresses[k*24+:24];
 		assign matches_sector[k] = pending[k] && address[23:7] == sector;
-		assign physical[k*16+:16] = {way,address[14:0]};
+		assign physical[k*16+:16] = {way,set_index,address[8:0]};
 		always_ff @(posedge clk)
-			if (fast_hit) fast_addr[k*16+:16] <= {hit[1],address[14:0]};
+			if (fast_hit) fast_addr[k*16+:16] <= {hit[1],set_index,address[8:0]};
 		logic visible;
 		always_ff @(posedge clk) begin
 			if (rd_valid) visible <= owned[rd_addr[k*16+9+:7]];

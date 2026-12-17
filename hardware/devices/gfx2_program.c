@@ -78,7 +78,10 @@ static bool fetch_valid(uint32_t word)
     case GFX2_FOP_NOP:
         break;
     case GFX2_FOP_TEX:
-        used |= FETCH_RD | FETCH_CM | FETCH_S | (cm == GFX2_CM_REG ? FETCH_REGS : 0);
+        if (GFX2_FETCH_M(word) > 4) {
+            return false;
+        }
+        used |= FETCH_RD | FETCH_CM | FETCH_S | FETCH_M | (cm == GFX2_CM_REG ? FETCH_REGS : 0);
         cm_max = GFX2_CM_REG;
         break;
     case GFX2_FOP_TILE:
@@ -167,7 +170,8 @@ uint32_t gfx2_program_decode(Gfx2Cp *cp, uint32_t first, uint32_t count, bool co
     for (uint32_t i = 0; i < count; i++) {
         Gfx2PpWord w = gfx2_program_word(cp->set, first, i);
         uint32_t op = GFX2_ALU_AOP(w.alu);
-        if (!compact && ((w.fetch & 0x7e0u) || op >= GFX2_REPEAT)) {
+        bool typed = GFX2_FETCH_FOP(w.fetch) == GFX2_FOP_TEX && GFX2_FETCH_M(w.fetch);
+        if (!compact && (typed || (w.fetch & 0x7e0u) || op >= GFX2_REPEAT)) {
             return GFX2_DESCRIPTOR;
         }
         if (op == GFX2_REPEAT) {
@@ -240,6 +244,11 @@ static bool fetch_bound(const Gfx2Cp *cp, uint32_t word)
     uint32_t s = GFX2_FETCH_S(word);
     switch (GFX2_FETCH_FOP(word)) {
     case GFX2_FOP_TEX:
+        if (GFX2_FETCH_M(word)) {
+            Gfx2Surface surface;
+            return gfx2_surface_read(cp->set, cp->surface[s], &surface) && surface.managed &&
+                   surface.space == GFX2_SPACE_INPUT && surface.format == FORMAT_8BPP;
+        }
         return texels_bound(cp, s, true);
     case GFX2_FOP_TILE:
         return texels_bound(cp, s, false) && map_bound(cp, GFX2_FETCH_M(word));
