@@ -99,7 +99,7 @@ void kit_window_paint(KitWindow *kw)
     }
     for (int32_t i = 0; i < kw->damage.count; i++) {
         KitRect d = kw->damage.rect[i];
-        KitCanvas canvas = {pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw};
+        KitCanvas canvas = {pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw, NULL, false};
         kit_fill(&canvas, d, KIT_ROLE_FACE);
         kit_draw_child(kw->root, &canvas);
         kit_draw(kw->modal, &canvas);

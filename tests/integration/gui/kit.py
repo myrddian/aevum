@@ -26,7 +26,7 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel",
                    "window_scoped", "window_close", "damage_exact", "damage_contained", "damage_owner",
-                   "scroll_exact", "scroll_band"]
+                   "scroll_exact", "scroll_band", "record_identity", "record_split"]
 DIALOGS_EXPECTED = ["dialog_modal", "dialog_buttons", "dialog_centre", "file_list", "file_enter_up",
                     "file_empty_folder", "file_missing", "dialog_theme", "file_save_new", "file_save_label",
                     "file_path_127", "file_join_long", "file_root_dotdot", "file_dirlist_error", "file_many"]

@@ -35,6 +35,9 @@ void check_damage(void);
 /* Scrolling by moving pixels (kit_probe_scroll.c). */
 void check_scroll(void);
 
+/* Canvas calls recorded as draw commands, on an in-memory canvas (kit_probe_record.c). */
+void check_record(void);
+
 /* The theme stamp check of the window host, a desktop client (kit_probe_window.c). */
 int check_theme_poll(void);
 

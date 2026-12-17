@@ -284,6 +284,7 @@ int check_window(void)
     check_window_scoped();
     check_damage();
     check_scroll();
+    check_record();
     Print("WINDOW DONE\n");
     return 0;
 }

@@ -7,7 +7,7 @@
 # again as a desktop client for the theme-changed event.
 
 LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_draw kit_event kit_get kit_set \
-               kit_notify kit_fill kit_bevel kit_text kit_icon kit_decode kit_theme_load \
+               kit_notify kit_fill kit_bevel kit_text kit_icon kit_canvas_pixels kit_decode kit_theme_load \
                kit_stack_add kit_split_set kit_tabs_add kit_tabs_select kit_tabs_remove \
                kit_iconbar_add kit_iconbar_separator kit_iconbar_enable kit_status_text kit_status_field \
                kit_tree_add kit_tree_expand kit_list_clear kit_list_add \
@@ -22,6 +22,8 @@ LIBKIT_HEADERS = system/libkit/kit.h system/libkit/kit_window.h system/libkit/ki
 build/libkit-canvas.o: system/libkit/canvas.c $(LIBKIT_HEADERS) system/include/software_font.h build/font8x16.h build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@ $<
 
+build/libkit-record.o: system/drawlist/drawlist.h
+
 build/libkit-%.o: system/libkit/%.c $(LIBKIT_HEADERS) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@ $<
 
@@ -30,19 +32,23 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
                 build/libkit-iconbar.o build/libkit-tooltip.o build/libkit-scrollbar.o build/libkit-status.o \
                 build/libkit-rows.o build/libkit-tree.o build/libkit-list.o build/libkit-textfield.o \
                 build/libkit-dialog.o build/libkit-folderlist.o build/libkit-filedialog.o \
-                build/libkit-window.o build/libkit-paint.o build/libkit-damage.o build/libkit-menu.o build/cons32-ld
+                build/libkit-window.o build/libkit-paint.o build/libkit-damage.o build/libkit-menu.o \
+                build/libkit-record.o build/drawlist.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
-KIT_PROBE_PARTS = containers controls views routing window damage scroll dialogs edges resize sizing
+KIT_PROBE_PARTS = containers controls views routing window damage scroll record dialogs edges resize sizing
 KIT_PROBE_OBJS = $(foreach part,$(KIT_PROBE_PARTS),build/kit-probe-$(part).o)
 
 build/kit-probe-%.o: tests/integration/gui/kit_probe_%.c tests/integration/gui/kit_probe.h $(LIBKIT_HEADERS) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o $@ $<
 
+# The record probe runs lists itself, so the probe links the drawlist library, which libkit.o keeps private.
+build/kit-probe-record.o: system/drawlist/drawlist.h system/include/software_font.h build/font8x16.h
+
 build/kit-probe: tests/integration/gui/kit_probe.c tests/integration/gui/kit_probe.h $(KIT_PROBE_OBJS) $(LIBKIT_HEADERS) \
-                 build/libkit.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+                 build/libkit.o build/drawlist.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o $@.o tests/integration/gui/kit_probe.c
-	build/cons32-ld --libc build/libc.o -o $@ $@.o $(KIT_PROBE_OBJS) build/libkit.o build/libgui.o
+	build/cons32-ld --libc build/libc.o -o $@ $@.o $(KIT_PROBE_OBJS) build/libkit.o build/drawlist.o build/libgui.o
 
 # The global menu bar's probe (tests/integration/gui/menus.py): a toolkit window that sends menus
 # and prints the commands and characters it gets.
