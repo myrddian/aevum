@@ -4815,6 +4815,31 @@ key, CREATE's 10 ms sleep between steps, the present's reply and the next compos
 `make test-create-input` types 12 letters at 6 a second and checks each arrives in order. No
 ISA, image or file format changed.
 
+## Desktop menu rebuild
+
+PR #103's System Settings commit made `MenuCheck`, which runs every GUI frame, rebuild the
+Desktop menu (its records, label copies and a compare against the shown tree) to notice a new
+frame. That per-frame work pushed the desktop's frame just past one refresh, so a flooding
+console updated on every other refresh. Frames are only ever added, never renamed or removed,
+so `MenuDesktopUpdate` now rebuilds only when the frame count changes.
+
+Measured with `tests/gui/compact_bench.py` on `default.img` (changes per second over 5 s at
+60 Hz; guest-clock runs, repeatable to the change):
+
+| Case | Before #103 (22973e49) | After #103 (72917f52) | Fixed |
+| --- | ---: | ---: | ---: |
+| pointer | 60.0 | 59.8 | 60.0 |
+| drag | 29.2 | 29.2 | 29.2 |
+| numbers (FLOOD 600 1 in a shell) | 57.8 | 30.0 | 56.2 |
+| dense | 29.0 | 28.8 | 29.0 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 183, 133, 33, 117, 117 | 167, 133, 33, 117, 117 | 183, 133, 33, 117, 117 |
+
+Bisecting the branch put the halving at a0eefb3c; the commit before it measured 57.8. The
+fixed build stays 1.6 changes/s short of the base. Gating the call at its site instead, and
+counting menu-bar redraws (fewer than 30 in 11 s, so the bar is not redrawn per frame), did
+not move it, so it is not the menu rebuild; the desktop's frame sits at the edge of a refresh,
+where small timing shifts decide which refreshes it makes. No ISA, image or file format changed.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
