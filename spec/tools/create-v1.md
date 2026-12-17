@@ -121,7 +121,7 @@ select it. The map's palette selects the same tile. Music shows
 
 | Menu | Items |
 | --- | --- |
-| File | New Project, Open Project, Save (Ctrl+S), Save All, Close Tab, Quit CREATE |
+| File | New Project, Open Project, Save (Ctrl+S), Save All, Close Tab, Quit CREATE (Ctrl+Q) |
 | Edit | Undo (Ctrl+Z), Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Select All (Ctrl+A), Find (not yet available) |
 | View | Split, Project Tree, Output, each checked while shown |
 | Project | Import Sprite, Import Tiles, Import Music, Clear Music |
@@ -130,6 +130,12 @@ select it. The map's palette selects the same tile. Music shows
 
 The toolbar holds New Project, Open Project and Save; Cut, Copy, Paste,
 Undo and Find; Build and Run; and Split, with a tooltip on each.
+
+The desktop shows the global menu bar only on DESKTOP in a workstation
+theme such as FRIENDLY. Under WORK there is no bar, so the View toggles (Split,
+Project Tree, Output) and the CREATE Guide are not available there; the
+toolbar still splits, and Ctrl+Q quits through the same save prompt as
+Quit CREATE, as it does in every theme.
 
 - **New Project** takes a name and optionally `c`, `hc` or `lisp`, as the
   `create` command does, and opens that project in a new window. An

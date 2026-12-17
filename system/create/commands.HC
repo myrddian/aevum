@@ -96,7 +96,7 @@ static U0 FileMenu(KitMenu *m)
     kit_menu_item(m, "Save All", "", CMD_SAVE_ALL, 0);
     kit_menu_item(m, "Close Tab", "", CMD_CLOSE_TAB, 0);
     kit_menu_separator(m);
-    kit_menu_item(m, "Quit CREATE", "", CMD_QUIT, 0);
+    kit_menu_item(m, "Quit CREATE", "Ctrl+Q", CMD_QUIT, 0);
 }
 
 static U0 EditMenu(KitMenu *m)

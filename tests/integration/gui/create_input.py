@@ -14,12 +14,13 @@ import tempfile
 
 from lisp_demos import Machine
 from create_screen import BODY, CLOCK, CTRL, KEY_S, Desk, glyphs, key
-from create_code import cell, park
+from create_code import cell, park, theme
 
 import create
 
 # Twelve letters, each a key press, its character and the release, at six a second.
 LETTERS, RATE = "abcdefghijkl", 6
+KEY_Q = 20
 LINE = "static int x = 1, y = 1;"
 # The close box, the title's last three cells, over the window's top right corner.
 CLOSE_BOX = (BODY[0] + BODY[2] - 12, BODY[1] - 8)
@@ -83,6 +84,27 @@ def close_box(desk):
     desk.wait(lambda: "CREATE" not in desk.tasks(), "the close box to end CREATE")
 
 
+def work_quit(desk):
+    """Under WORK, which has no global bar, Ctrl+Q runs Quit through the save prompt: Cancel keeps
+    CREATE, and Save writes the edit to GAME.C and ends it."""
+    create.launch(desk, "create test")
+    theme(desk, "WORK")
+    x, y = cell(10, 16)
+    desk.click(x + 2, y + 6, ticks=2)
+    desk.act(*letter("q"), ticks=2)
+    quit_keys = [key(CTRL), key(KEY_Q), key(KEY_Q, False), key(CTRL, False)]
+    desk.act(*quit_keys, ticks=2)
+    cancel = prompt_button(desk, "Cancel")
+    desk.click(cancel[0] + 8, cancel[1] + 8, ticks=2)
+    assert "CREATE" in desk.tasks(), "Cancel ended CREATE"
+    desk.act(*quit_keys, ticks=2)
+    save = prompt_button(desk, "Save")
+    desk.click(save[0] + 8, save[1] + 8, ticks=2)
+    desk.wait(lambda: "CREATE" not in desk.tasks(), "Save to end CREATE")
+    assert "x = q1," in saved_source(desk), "Save did not write the edit"
+    theme(desk, "FRIENDLY")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -98,7 +120,9 @@ def main():
             print("PASS typing_rate")
             close_box(desk)
             print("PASS close_box")
-    print("CREATE input: typing rate and the close box passed")
+            work_quit(desk)
+            print("PASS work_quit")
+    print("CREATE input: typing rate, the close box and Ctrl+Q under WORK passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

@@ -66,11 +66,14 @@ static I32 ControlCommand(U32 code)
         return CMD_PASTE;
     case 4:
         return CMD_SELECT_ALL;
+    case 20:
+        return CMD_QUIT;
     }
     return 0;
 }
 
-// F5 runs and Ctrl+S saves. Escape is the running game's, never the studio's.
+// F5 runs, Ctrl+S saves and Ctrl+Q quits, in every theme: under WORK there is no global bar to
+// choose Quit from. Escape is the running game's, never the studio's.
 static Bool StudioKey(const KitEvent *e)
 {
     I32 command = 0;
