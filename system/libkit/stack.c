@@ -102,6 +102,11 @@ static int32_t stack_get(KitObject *self, uint32_t property, KitValue *out)
 
 static int32_t stack_set(KitObject *self, uint32_t property, const KitValue *value)
 {
+    KitStack *s = (KitStack *)self;
+
+    if (property == KIT_PROP_FOCUS) {
+        return kit_focus_child(&s->pointer, s->child, s->count, value);
+    }
     if (property != KIT_PROP_VERTICAL) {
         return KIT_NO_PROPERTY;
     }

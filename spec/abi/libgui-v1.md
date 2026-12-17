@@ -305,7 +305,8 @@ window host uses it. It takes the same title and width rules as `gui_open`,
 a height from 1 to 688 and a least body size: `min_w` from 4 to the width
 and `min_h` from 1 to the height. The window opens on DESKTOP. When MAIN or
 another tiled frame is showing, the GUI shows DESKTOP first, as F9 does,
-and F9 returns to that frame.
+and F9 returns to that frame. A request the GUI refuses leaves the frame
+shown as it was.
 
 A desktop window's body, the part under its 16 pixel title, is at most
 1024 × 688: the zoomed window is 1024 × 704 including the title, between
@@ -700,7 +701,9 @@ After each successful `theme NAME`, the GUI posts the theme-changed event word
 port of every pixel window, once the new theme is current. A window whose
 port is full misses it. A client that redraws on this event reloads the roles
 with theme get, and can compare stamps to notice a switch it missed. LIBKIT's
-`kit_theme_load` sends the request and decodes the reply into `struct KitTheme`.
+`kit_theme_load` sends the request and decodes the reply into `struct KitTheme`,
+and LIBKIT's window host compares the stamp at each 250 ms timer tick, so a
+missed event still reloads the theme.
 
 A theme file gives the roles as `role.NAME=INDEX` lines, NAME being a role in
 lower case as listed above. A role the file omits follows the frame roles:

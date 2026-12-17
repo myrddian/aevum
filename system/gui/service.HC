@@ -34,27 +34,37 @@ static U0 ClientCheck(class GuiState *g, I32 i)
     }
 }
 
-// Validates and maps an open request from sender and places its pane, in front and focused.
-// Returns the pane's slot or a negative KERR.
-static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
+// Checks an open request from sender before anything changes: 0, or the KERR its refusal replies.
+static I32 ClientValid(class GuiState *g, U32 sender, GuiOpenRequest *req)
 {
     class Pane *p;
-    I32 slot;
-    U32 bytes;
-    U8 *base;
-    I32 i;
 
     if (req->handle == clipboard.handle || !PixelsSize(req->width, req->height) ||
         !req->title[0] || req->title[GUI_TITLE_BYTES - 1] ||
         req->events <= 0 || ClientPort(sender) != req->events) {
         return KERR_INVALID;
     }
-    for (i = 0; i < GUI_PANES_MAX; i++) {
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         p = &g->panes[i];
         if (p->used && (p->events == req->events || p->shared_id == req->handle ||
                         p->control == req->handle)) {
             return KERR_EXISTS;
         }
+    }
+    return 0;
+}
+
+// Validates and maps an open request from sender and places its pane, in front and focused.
+// Returns the pane's slot or a negative KERR.
+static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
+{
+    class Pane *p;
+    I32 slot = ClientValid(g, sender, req);
+    U32 bytes;
+    U8 *base;
+
+    if (slot < 0) {
+        return slot;
     }
     bytes = GUI_HEADER_BYTES + 2 * req->width * req->height;
     base = ShmMap(req->handle, 0, bytes);

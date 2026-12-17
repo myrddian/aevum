@@ -155,6 +155,14 @@ static int32_t split_get(KitObject *self, uint32_t property, KitValue *out)
 
 static int32_t split_set(KitObject *self, uint32_t property, const KitValue *value)
 {
+    KitSplit *s = (KitSplit *)self;
+    KitObject *both[2];
+
+    both[0] = s->a;
+    both[1] = s->b;
+    if (property == KIT_PROP_FOCUS) {
+        return kit_focus_child(&s->pointer, both, 2, value);
+    }
     if (property != KIT_PROP_VERTICAL) {
         return KIT_NO_PROPERTY;
     }

@@ -31,6 +31,9 @@ void check_routing(void);
 /* The window host probes, a desktop client (kit_probe_window.c). Returns the exit code. */
 int check_window(void);
 
+/* The theme stamp check of the window host, a desktop client (kit_probe_window.c). */
+int check_theme_poll(void);
+
 /* The dialog probes, a desktop client with the fixture folder /WORK/FD (kit_probe_dialogs.c). */
 int check_dialogs(void);
 

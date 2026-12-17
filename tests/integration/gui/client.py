@@ -139,7 +139,8 @@ F9 = 0x01010042
 
 def kit_window(machine):
     """A resizable window from MAIN: it opens on DESKTOP, at (256, 144) behind the desktop's shell,
-    400 x 320 with its title. Each resize event is answered with gui_resize and an image in 12. A
+    400 x 320 with its title, unless the GUI refuses it, which leaves MAIN shown. Each resize event
+    is answered with gui_resize and an image in 12. A
     client that ignores the close box's request has its window closed by a second press."""
     def gui(events):
         machine.tool("console_send", id=1, events=events)
@@ -154,6 +155,10 @@ def kit_window(machine):
     def resizes():
         return [line for line in lines(machine, 3) if line.startswith("RESIZE")]
 
+    expect(machine, not any("GUI frame DESKTOP" in line for line in lines(machine, 1)))
+    machine.tool("console_send", id=3, text="run /WORK/PROBE kitrefused\n")
+    machine.step(30_000_000)
+    expect(machine, "KIT REFUSED 1" in lines(machine, 3) and lines(machine, 3)[-2:] == ["exit 0", "/>"])
     expect(machine, not any("GUI frame DESKTOP" in line for line in lines(machine, 1)))
     machine.tool("console_send", id=3, text="run /WORK/PROBE kit\n")
     machine.step(45_000_000)

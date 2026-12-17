@@ -51,6 +51,10 @@ bool kit_route(KitPointer *p, KitObject *const *visible, int32_t count, const Ki
 /* Sends a theme, timer or focus event to every child. */
 bool kit_broadcast(KitObject *const *children, int32_t count, const KitEvent *e);
 
+/* KIT_PROP_FOCUS for a container: points the keys at the child among children that is or holds
+ * value's object. Returns 0, or KIT_NO_PROPERTY when none does. */
+int32_t kit_focus_child(KitPointer *p, KitObject *const *children, int32_t count, const KitValue *value);
+
 /* Drops a child that is going away from the pointer's memory. */
 void kit_forget(KitPointer *p, const KitObject *child);
 

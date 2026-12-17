@@ -272,6 +272,18 @@ int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count)
     return sized && kw->want_w ? resize(kw) : 0;
 }
 
+/* A theme event that never arrived, as when the window's port was full at the switch, shows as a
+ * new stamp, which each timer tick asks the desktop for. */
+static void theme_check(KitWindow *kw)
+{
+    struct KitTheme now;
+    KitEvent e = {KIT_EV_THEME, 0, 0, 0, false};
+
+    if (kit_theme_load(&kw->gui, &now) == 0 && now.stamp != kw->theme.stamp) {
+        theme_changed(kw, &e);
+    }
+}
+
 static void tick(KitWindow *kw)
 {
     uint32_t now = TimeMs();
@@ -279,6 +291,7 @@ static void tick(KitWindow *kw)
 
     if (now - kw->tick >= TICK_MS) {
         kw->tick = now;
+        theme_check(kw);
         deliver(kw, &e);
     }
 }

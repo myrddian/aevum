@@ -16,6 +16,8 @@
  * places the new one over the whole image and redraws, and kit_window_close destroys it with the
  * window. kit_window_step polls up to 16 event words and handles each as kit_window_input does,
  * sends the root a KIT_EV_TIMER every 250 ms of TimeMs, redraws what was damaged and presents it.
+ * At each timer tick it also compares the desktop's theme stamp, so that a theme event the window
+ * missed still reloads the theme and reaches the root as KIT_EV_THEME.
  * It returns 0 to go on, or a negative KERR once the window has closed; call it from the program's
  * loop with a short sleep between calls.
  *

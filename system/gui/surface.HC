@@ -5,7 +5,8 @@
  */
 
 // Resizable pixel windows (gui.v1 types 13 and 14). GUI_OPEN_KIT opens a shared window on DESKTOP,
-// showing DESKTOP first when a tiled frame is shown, and records the client's least body size.
+// showing DESKTOP first when a tiled frame is shown, and records the client's least body size. A
+// request it refuses leaves the frame shown as it was.
 // The sizing control stops at that size, rounded up to whole cells. When a release of [#], a zoom
 // or a restore changes the body, the client gets GUI_EVENT_RESIZE with the new body size, posted
 // again each turn while its queue is full. The window keeps showing the old image, clipped, until
@@ -47,18 +48,28 @@ static I32 SurfaceOpen(class GuiState *g, KMessage *msg)
         kit.min_h > kit.height) {
         return KERR_INVALID;
     }
-#ifdef GUI_V2
-    if (!ON_DESK(g)) {
-        DeskToggle(g);
-    }
-#endif
     req.events = kit.events;
     req.handle = kit.handle;
     req.width = kit.width;
     req.height = kit.height;
     memcpy(req.title, kit.title, GUI_TITLE_BYTES);
+    slot = ClientValid(g, msg->sender, &req);
+    if (slot < 0) {
+        return slot;
+    }
+#ifdef GUI_V2
+    Bool shown = !ON_DESK(g);
+    if (shown) {
+        DeskToggle(g);
+    }
+#endif
     slot = ClientAttach(g, msg->sender, &req);
     if (slot < 0) {
+#ifdef GUI_V2
+        if (shown) {
+            DeskToggle(g);
+        }
+#endif
         return slot;
     }
     class Pane *p = &g->panes[slot];

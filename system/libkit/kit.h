@@ -102,14 +102,16 @@ typedef struct {
 #define KIT_VALUE_INT 1
 #define KIT_VALUE_TEXT 2
 #define KIT_VALUE_ICON 3
+#define KIT_VALUE_OBJECT 4
+
+typedef struct KitObject KitObject;
 
 typedef struct {
     uint32_t type;
     int32_t number;
     const char *text;
+    KitObject *object;
 } KitValue;
-
-typedef struct KitObject KitObject;
 
 /* Notifications from an object to its owner. */
 #define KIT_CLICKED 1
@@ -148,6 +150,7 @@ typedef struct {
 #define KIT_PROP_SELECTED 6 /* number: index of the selected item */
 #define KIT_PROP_VALUE 7    /* number */
 #define KIT_PROP_RANGE 8    /* number: the largest value */
+#define KIT_PROP_FOCUS 9    /* object, set only: the keys go to the child that is or holds it */
 
 struct KitObject {
     const KitClassTable *table;
@@ -180,7 +183,9 @@ void kit_notify(KitObject *object, uint32_t what);
  * release until the button is up) and key, char and menu events to the child last pressed on, or
  * else the first. When the pointer moves off a child, onto another or out of the container, the
  * child it left gets that motion too, with the pointer outside its area, so that it can drop its
- * hover state. Timer, theme and focus events reach every child.
+ * hover state. Timer, theme and focus events reach every child. Setting KIT_PROP_FOCUS on a
+ * container gives its keys to the child that is value->object or holds it, as a press on that child
+ * would, and returns KIT_NO_PROPERTY when no child does; a Tabs passes it to its selected page.
  *
  * Stack: children in a row, or in a column with KIT_PROP_VERTICAL. A fixed size above 0 is in
  * pixels; 0 shares what is left equally. Split: two children, a 4 pixel divider and permille of

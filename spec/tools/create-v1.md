@@ -115,7 +115,7 @@ select it. The map's palette selects the same tile. Music shows
 
 | Code view | How to use it |
 | --- | --- |
-| Pointer | Click to place the caret. The scroll bar and the wheel scroll the lines. |
+| Pointer | Click to place the caret. The scroll bar and the wheel scroll the lines. The code, or the document last shown, has the keys at launch, after a View change and after a toolbar button, without a click. |
 | Keys | Arrows, Home, End and Page Up/Down move the caret. Backspace and Delete erase, Enter keeps the line's indent and Tab types four spaces. |
 | Edit | Ctrl+C and Ctrl+X act on the line, Ctrl+A selects the whole buffer, Ctrl+V pastes clipboard text and Ctrl+Z undoes. Typing replaces a selected buffer. |
 
@@ -232,7 +232,9 @@ and eight 1,024-byte frame slots. Each used frame starts with side² indices.
 The atlas has 4,096 hardware tiles. The map art occupies 256 and each
 sprite frame takes side²/4. The remaining 280 bytes hold a MUS1 score or
 zeros. Run `make -j3 test-create` for the guest integration tests: the
-studio's frame, resizing, quit prompt and code view, the desktop icon, and
+studio's frame, resizing, quit prompt and code view, the desktop icon,
+typing at six characters a second, Ctrl across a change of focus, the close
+box, Ctrl+Q under WORK and the project checks, and
 a game edited in the code view, its map painted in a split beside the code,
 built and played in each language, all on the V2 desktop. The C game also
 imports through the Sprites, Tiles and Music documents.

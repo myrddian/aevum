@@ -37,6 +37,24 @@ def letter(c):
     return [key(code), 0x07000000 | ord(c), key(code, False)]
 
 
+def typed_unclicked(desk):
+    """A w typed without a click lands at the caret, the start of line 1, then Backspace takes it."""
+    desk.act(*letter("w"), ticks=2)
+    park(desk)
+    assert desk.find("w", *cell(1, 1), 1, 1), code_line(desk, 1)
+    desk.act(0x07000008, ticks=2)
+
+
+def keys_at_launch(desk):
+    """The code view has the keys at launch and after View > Output builds the layout again."""
+    typed_unclicked(desk)
+    desk.menu(create.VIEW, 3)
+    desk.step(4)
+    typed_unclicked(desk)
+    desk.menu(create.VIEW, 3)
+    desk.step(4)
+
+
 def typing_rate(desk):
     """Every letter typed at six a second reaches the code in order, after x = on line 10."""
     x, y = cell(10, 16)
@@ -205,6 +223,8 @@ def main():
             desk = Desk(m)
             desk.step(8)
             create.launch(desk, "create test")
+            keys_at_launch(desk)
+            print("PASS keys_at_launch")
             desk.act(key(CTRL), key(KEY_S), key(KEY_S, False), key(CTRL, False), ticks=2)
             typing_rate(desk)
             print("PASS typing_rate")

@@ -224,6 +224,9 @@ int main(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "theme") == 0) {
         return check_theme_event();
     }
+    if (argc > 1 && strcmp(argv[1], "themepoll") == 0) {
+        return check_theme_poll();
+    }
     if (argc > 1 && strcmp(argv[1], "window") == 0) {
         return check_window();
     }

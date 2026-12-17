@@ -22,7 +22,7 @@ class Studio {
     KitObject *body;
 };
 
-static KitObject *status, *log_list, *tree, *middle, *docs_area, *docs_split;
+static KitObject *status, *log_list, *tree, *middle, *docs_area, *docs_split, *frame;
 static Bool tree_on = true, output_on = true, relayout, quitting, control_down;
 static I32 run_pending, tree_share = 200, output_share = 780;
 
@@ -170,10 +170,22 @@ static const KitClassTable studio_class = {KIT_OBJECT_V1, "Studio", sizeof(class
                                            &StudioDestroy, &StudioMeasure, &StudioPlace, &StudioDraw,
                                            &StudioEvent, NULL, NULL};
 
+// The keys go to the active pane's documents, not to the toolbar or the tree that the frame lists
+// first: at launch, after each layout and after a toolbar button.
+static U0 StudioFocus()
+{
+    KitValue v;
+
+    v.type = KIT_VALUE_OBJECT;
+    v.object = panes[active_pane];
+    kit_set(frame, KIT_PROP_FOCUS, &v);
+}
+
 static U0 OnToolbar(KitObject *object, U32 what, I32 command, U0 *owner)
 {
     if (what == KIT_CLICKED) {
         Command(command);
+        StudioFocus();
     } else if (what == KIT_CHANGED) {
         StatusShow(command == KIT_NO_COMMAND ? notice : CommandHint(command));
     }
@@ -282,7 +294,9 @@ static U0 StudioLayout()
     kit_stack_add(stack, status, STATUS_H);
     ((class Studio *)root)->body = stack;
     kit_window_root(studio, root);
+    frame = stack;
     active_pane = split_on ? pane : 0;
+    StudioFocus();
     StatusShow(notice);
 }
 

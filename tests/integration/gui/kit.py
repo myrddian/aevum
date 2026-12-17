@@ -22,7 +22,7 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "status_fields", "button_click", "tree_expand", "tree_activate_double",
             "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow",
             "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel",
-            "split_replace_hover", "tiny_place"]
+            "split_replace_hover", "focus_set", "tiny_place"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel",
                    "window_scoped", "window_close"]
@@ -32,6 +32,7 @@ DIALOGS_EXPECTED = ["dialog_modal", "dialog_buttons", "dialog_centre", "file_lis
 SIZING_EXPECTED = ["open_rounded", "resize_storm", "theme_mid_resize", "resize_retry",
                    "resize_invalid", "theme_failure"]
 LIVE_EXPECTED = ["dialog_live"]
+POLL_EXPECTED = ["theme_poll"]
 F10 = 0x01010043
 
 
@@ -106,6 +107,15 @@ def theme_run(directory):
         machine.tool("console_send", id=1, events=keys)
         wait_for(machine, "DLGTHEME DONE", steps=120)
         live = console(machine, 3)
+        machine.tool("console_send", id=3, text="run /WORK/KITPROBE themepoll\n")
+        wait_for(machine, "POLL READY")
+        keys = [F10] + [0x07000000 | ord(ch) for ch in "theme WORK\n"]
+        machine.tool("console_send", id=1, events=keys)
+        wait_for(machine, "theme_poll", steps=120)
+        polled = console(machine, 3)
+    failed, missing = verdicts(polled, POLL_EXPECTED)
+    if failed or missing:
+        raise RuntimeError((polled, failed, missing))
     failed, missing = verdicts(live, LIVE_EXPECTED)
     if failed or missing:
         raise RuntimeError((live, failed, missing))
@@ -127,7 +137,7 @@ def main():
         if result["exitCode"] != 0 or failed or missing:
             raise RuntimeError((result, failed, missing))
         theme_run(directory)
-    print(f"LIBKIT {len(EXPECTED) + len(SIZING_EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED) + len(LIVE_EXPECTED)} probes passed")
+    print(f"LIBKIT {len(EXPECTED) + len(SIZING_EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED) + len(LIVE_EXPECTED) + len(POLL_EXPECTED)} probes passed")
 
 
 main()

@@ -122,6 +122,18 @@ bool kit_broadcast(KitObject *const *children, int32_t count, const KitEvent *e)
     return consumed;
 }
 
+int32_t kit_focus_child(KitPointer *p, KitObject *const *children, int32_t count, const KitValue *value)
+{
+    for (int32_t i = 0; i < count; i++) {
+        KitObject *child = children[i];
+        if (child && (child == value->object || kit_set(child, KIT_PROP_FOCUS, value) == 0)) {
+            p->focus = child;
+            return 0;
+        }
+    }
+    return KIT_NO_PROPERTY;
+}
+
 void kit_forget(KitPointer *p, const KitObject *child)
 {
     if (p->grab == child) {

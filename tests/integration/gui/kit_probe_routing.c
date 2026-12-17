@@ -47,16 +47,20 @@ static void send(KitObject *o, KitEventKind kind, int32_t x, int32_t y, bool pre
     kit_event(o, &e);
 }
 
-/* A probe class that counts the presses it gets. */
+/* A probe class that counts the presses and the characters it gets. */
 typedef struct {
     KitObject base;
     int32_t presses;
+    int32_t chars;
 } Tally;
 
 static bool tally_event(KitObject *self, const KitEvent *e)
 {
     if (e->kind == KIT_EV_BUTTON && e->pressed) {
         ((Tally *)self)->presses++;
+    }
+    if (e->kind == KIT_EV_CHAR) {
+        ((Tally *)self)->chars++;
     }
     return true;
 }
@@ -173,6 +177,40 @@ static void check_decode_wheel(void)
     report("decode_wheel", ok, "wheel words");
 }
 
+/* KIT_PROP_FOCUS sends the keys down a Stack, a Split and a Tabs to the object named, where they
+ * would otherwise go to each container's first child, and refuses an object none of them holds. */
+static void check_focus_set(void)
+{
+    KitObject *stack = kit_create("Stack", 0, 0, 0);
+    KitObject *split = kit_create("Split", 0, 0, 0);
+    KitObject *tabs = kit_create("Tabs", 0, 0, 0);
+    KitObject *a = kit_create("Tally", 0, 0, 0);
+    KitObject *b = kit_create("Tally", 0, 0, 0);
+    KitObject *c = kit_create("Tally", 0, 0, 0);
+    KitObject *stranger = kit_create("Tally", 0, 0, 0);
+    KitValue v = {KIT_VALUE_OBJECT, 0, 0, tabs};
+    kit_tabs_add(tabs, "C", c, false);
+    kit_split_set(split, b, tabs, false, 500);
+    kit_stack_add(stack, a, 0);
+    kit_stack_add(stack, split, 0);
+    kit_place(stack, (KitRect){0, 0, CW, CH});
+    send(stack, KIT_EV_CHAR, 0, 0, false);
+    bool ok = ((Tally *)a)->chars == 1 && kit_set(stack, KIT_PROP_FOCUS, &v) == 0;
+    send(stack, KIT_EV_CHAR, 0, 0, false);
+    ok = ok && ((Tally *)c)->chars == 1;
+    v.object = b;
+    ok = ok && kit_set(stack, KIT_PROP_FOCUS, &v) == 0;
+    send(stack, KIT_EV_CHAR, 0, 0, false);
+    ok = ok && ((Tally *)b)->chars == 1;
+    v.object = stranger;
+    ok = ok && kit_set(stack, KIT_PROP_FOCUS, &v) == KIT_NO_PROPERTY;
+    send(stack, KIT_EV_CHAR, 0, 0, false);
+    ok = ok && ((Tally *)b)->chars == 2 && ((Tally *)a)->chars == 1;
+    kit_destroy(stack);
+    kit_destroy(stranger);
+    report("focus_set", ok, "the keys after KIT_PROP_FOCUS");
+}
+
 void check_routing(void)
 {
     if (!kit_register(&tally_class) || !kit_register(&spy_class)) {
@@ -183,6 +221,7 @@ void check_routing(void)
     check_press_after_relayout();
     check_decode_wheel();
     check_split_replace_hover();
+    check_focus_set();
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

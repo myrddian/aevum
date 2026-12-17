@@ -243,6 +243,35 @@ static void check_window_scoped(void)
     report("window_close", kept && closes, "a close request a root takes or leaves to the host");
 }
 
+/* A theme switch whose event the window never sees, taken from its port here, still reaches the
+ * window within a few timer ticks: it compares the theme's stamp and reloads WORK's roles. */
+int check_theme_poll(void)
+{
+    KitWindow *kw = opened("theme_poll");
+    uint32_t word = 0;
+    if (!kw) {
+        return 1;
+    }
+    kit_window_root(kw, kit_create("Stack", 0, 0, 0));
+    kit_window_step(kw);
+    uint32_t stamp = kit_window_theme(kw)->stamp;
+    Print("POLL READY\n");
+    bool missed = false;
+    for (int i = 0; i < 3000 && !missed; i++) {
+        int32_t got = gui_poll(kit_window_gui(kw), &word);
+        missed = got > 0 && word == 0x0C000000u;
+        if (got <= 0) {
+            TaskSleep(10);
+        }
+    }
+    run_for(kw, 700);
+    const struct KitTheme *t = kit_window_theme(kw);
+    bool ok = missed && t->stamp != stamp && t->role[KIT_ROLE_FACE] == 0 && t->role[KIT_ROLE_INK] == 15;
+    report("theme_poll", ok, "a missed theme event was not recovered");
+    kit_window_close(kw);
+    return 0;
+}
+
 int check_window(void)
 {
     if (!kit_register(&counter_class)) {

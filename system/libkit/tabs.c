@@ -200,6 +200,11 @@ static int32_t tabs_get(KitObject *self, uint32_t property, KitValue *out)
 
 static int32_t tabs_set(KitObject *self, uint32_t property, const KitValue *value)
 {
+    KitTabs *t = (KitTabs *)self;
+
+    if (property == KIT_PROP_FOCUS && t->selected >= 0 && t->selected < t->count) {
+        return kit_focus_child(&t->pointer, &t->child[t->selected], 1, value);
+    }
     if (property != KIT_PROP_SELECTED) {
         return KIT_NO_PROPERTY;
     }

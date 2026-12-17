@@ -192,6 +192,26 @@ static int resizable(void)
     return gui_close(&window);
 }
 
+/* A resizable window that the GUI refuses after the sizes pass, here for an events port that
+ * already has a window, leaves the frame as it was rather than showing DESKTOP. */
+static int kit_refused(void)
+{
+    GuiOpenKit kit = {0};
+    if (gui_open(&window, "Fixed", 64, 32)) {
+        return 40;
+    }
+    kit.events = window.events;
+    kit.handle = window.handle;
+    kit.width = 400;
+    kit.height = 304;
+    kit.min_w = 320;
+    kit.min_h = 200;
+    strcpy(kit.title, "Kit");
+    bool ok = rejected(GUI_OPEN_KIT, &kit, sizeof kit, KERR_EXISTS);
+    Print("KIT REFUSED %d\n", ok);
+    return gui_close(&window) || !ok;
+}
+
 /* Sleeps through a burst of input, then prints the words it got in order: characters as they are, a
  * focus word as + (gained) or - (lost). It stops when no word has come for half a second. */
 static int backlog(void)
@@ -229,6 +249,9 @@ int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "kit")) {
         return resizable();
+    }
+    if (argc > 1 && !strcmp(argv[1], "kitrefused")) {
+        return kit_refused();
     }
     if (argc > 1 && !strcmp(argv[1], "backlog")) {
         return backlog();
