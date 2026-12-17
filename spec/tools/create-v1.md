@@ -28,11 +28,11 @@ build/cons32-desktop --graphics v2 --disk games.img build/kernel.c32n
 
 ## Projects
 
-| MAIN command | Source | Play outside the editor after F5 |
+| Launch | Source | Play outside the editor after F5 |
 | --- | --- | --- |
-| `create` | `/WORK/GEMRUN/GAME.C` | `/WORK/GEMRUN/PLAY` |
-| `create ROBOT hc` | `/WORK/ROBOT/GAME.HC` | `/WORK/ROBOT/PLAY` |
-| `create QUEST lisp` | `/WORK/QUEST/GAME.LSP` | `/SYS/LIB/LISPCART /WORK/QUEST` |
+| The desktop's CREATE icon, or `create` in a shell on the desktop | `/WORK/GEMRUN/GAME.C` | `/WORK/GEMRUN/PLAY` |
+| `create ROBOT hc` in a shell on the desktop | `/WORK/ROBOT/GAME.HC` | `/WORK/ROBOT/PLAY` |
+| `create QUEST lisp` in a shell on the desktop | `/WORK/QUEST/GAME.LSP` | `/SYS/LIB/LISPCART /WORK/QUEST` |
 
 Use `create NAME` to reopen any project. Names allow up to 24 letters,
 digits, underscores and hyphens. A new project starts in C unless you
@@ -57,7 +57,9 @@ CREATE runs on the desktop only. Its window, titled with the project's
 name, opens at 1,024 × 688, the whole desktop between the menu bar and the
 taskbar. The sizing control and zoom resize it down to 640 × 400, and the
 layout follows. The desktop's menu bar shows CREATE's menus while the
-window has the focus. CREATE draws with LIBKIT, the desktop's toolkit.
+window has the focus. CREATE draws with LIBKIT, the desktop's toolkit. Its chrome uses only
+the theme's 16 toolkit roles, which `make test-gui-v2-frame` checks in FRIENDLY and WORK; the
+toolbar icons keep their workstation colours, and the code, map and art keep their own.
 
 From the top, the window holds the icon toolbar, the project tree beside
 the documents, the Output pane under the documents and the status line.

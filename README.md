@@ -40,6 +40,7 @@ The LGPLv3 incorporates the terms of the GPLv3.
 - [Text and glyph masks (LIBTEXT)](system/libtext/LICENSE.md)
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
 - [GUI client library (LIBGUI)](system/libgui/LICENSE.md)
+- [GUI toolkit (LIBKIT)](system/libkit/LICENSE.md)
 
 Assets and files that need to stay byte-for-byte intact carry their notices in
 [REUSE.toml](REUSE.toml). See [source provenance](docs/provenance/sources.md) for
@@ -943,6 +944,8 @@ Press **T** to launch a virtual console alongside the pixel window with
 Swatches and press **Q** to quit. The new shell stays open.
 [Swatches source](examples/gui/swatches.c) shows the complete client.
 `make test-libgui` exercises the session on `emulator_1` and `emulator_2`.
+[LIBKIT](spec/abi/libgui-v1.md) builds on LIBGUI: themed windows with resizing, menus,
+icon bars, trees, tabs, split views, dialogs and a file picker, which CREATE uses.
 
 **[Logo turtle graphics](spec/tools/logo-v1.md).** Type `LOGO` on either
 the legacy or V2 system disk. It opens full screen at the shell and in a window
@@ -963,12 +966,18 @@ The [Logo roadmap](docs/superpowers/plans/2026-12-13-logo-roadmap.md) tracks
 the seven milestones from personal workspaces to games, music and language support.
 
 **[CREATE game studio](spec/tools/create-v1.md).** Start `make run-gui-v2`
-and enter `create QUEST lisp` in MAIN for a native Lisp game. Use
-`create ROBOT hc` for HolyC32 or `create` for C. Edit syntax-highlighted
-source with F1, paint the map with F2 and import PIXEL art or MUSIC scores
-with F3. F5 builds and runs the game on LIBGFXCORE, LIBSCENE2, LIBDRAW
-and LIBTEXT. Use arrows or WASD to collect gems and Q to return. F6 saves
-in `/WORK`. The launch target is volatile. For a persistent project,
+and open CREATE from its desktop icon, or enter `create QUEST lisp` in a
+shell on the desktop for a native Lisp game. Use `create ROBOT hc` for
+HolyC32 or `create` for C. CREATE is a Developer Studio-style editor built
+on [LIBKIT](system/libkit/): its menus appear in the desktop's global bar
+and an icon toolbar sits over the project tree and the documents. Documents
+are tabs that can be split side by side: syntax-highlighted source, the map
+painter, and sprite, tile and music views whose Import... buttons and
+Project menu open a file picker. F5 builds and runs the game on LIBGFXCORE,
+LIBSCENE2, LIBDRAW and LIBTEXT. A failed build fills the Output pane with
+diagnostics, and a double click or Enter on one jumps to that line. Use
+arrows or WASD to collect gems and Q to return. Ctrl+S saves in `/WORK`.
+The launch target is volatile. For a persistent project,
 [use a personal copy of the V2 disk](spec/tools/create-v1.md).
 Run `make -j3 test-create` to exercise all three languages.
 
