@@ -300,6 +300,14 @@ bool kit_decode(uint32_t word, KitEvent *out);
  * whole window. Returns 0, or a negative KERR when the image could not be replaced; unless the size
  * was invalid the window then tries again at the next step.
  *
+ * kit_window_inputs handles several words as one poll's, which is what kit_window_step does with
+ * the up to 16 it polls: every resize word only notes its size, and the last one is made once after
+ * the others, so ten events of a drag cost one new image. Returns kit_window_input's result for that
+ * resize, or 0. A failed resize is made again at the next kit_window_step. A theme change that the
+ * desktop cannot answer keeps the previous theme and still redraws. kit_window_open asks for the
+ * image rounded up to whole 8 by 16 pixel cells, which is the body the desktop gives the window, so
+ * that the two agree until the first resize; read the image's size from kit_window_gui.
+ *
  * kit_window_damage marks part of the image for the next step to draw, for a change the program
  * made itself. kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root,
  * where no sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
@@ -314,6 +322,7 @@ KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_
 void kit_window_root(KitWindow *kw, KitObject *root);
 int32_t kit_window_step(KitWindow *kw);
 int32_t kit_window_input(KitWindow *kw, uint32_t word);
+int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count);
 void kit_window_damage(KitWindow *kw, KitRect r);
 void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay);
 void kit_window_modal(KitWindow *kw, KitObject *owner, KitObject *modal);

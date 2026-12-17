@@ -319,7 +319,11 @@ Escape that restores the old bounds, minimising and the live steps of a
 `RESIZE=LIVE` gesture post nothing. The GUI posts the event again on each
 turn while the window's port is full. Until the client replaces its images
 the window shows the old image, clipped, in the theme's body colour beyond
-it. The opening body is the image size rounded up to whole cells.
+it. The opening body is the image size rounded up to whole cells, and the GUI does not post a resize
+event for the difference. A client therefore opens with a width that is a multiple of 8 and a height
+that is a multiple of 16, so that its image and the body agree from the start and show no strip of
+the body colour. LIBKIT's `kit_window_open` rounds its size up this way and reports the result in
+`w.width` and `w.height`.
 
 `gui_resize` creates and maps a zeroed range for two images of the new
 size, which need not be the posted one, and asks the GUI to use it. On

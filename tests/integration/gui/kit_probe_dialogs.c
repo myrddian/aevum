@@ -16,7 +16,7 @@
  * a 24 high path field at the top of the content, the list 28 below it in 16 pixel rows. */
 
 #define W 400
-#define H 300
+#define H 304 /* 300 rounded up to whole 16 pixel cells, as kit_window_open does */
 #define KEY_ENTER 40u
 #define KEY_ESCAPE 41u
 #define KEY_BACKSPACE 42u

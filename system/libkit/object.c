@@ -97,10 +97,24 @@ void kit_place(KitObject *object, KitRect area)
     }
 }
 
+/* Draws with the clip narrowed to the object's area, so that no class can paint outside it whatever
+ * its area is, such as the few pixels that a resize leaves it. */
 void kit_draw(KitObject *object, KitCanvas *canvas)
 {
-    if (object && object->table->draw) {
+    if (!object || !object->table->draw) {
+        return;
+    }
+    KitRect saved = canvas->clip;
+    KitRect a = object->area;
+    int32_t x0 = a.x > saved.x ? a.x : saved.x;
+    int32_t y0 = a.y > saved.y ? a.y : saved.y;
+    int32_t x1 = a.x + a.w < saved.x + saved.w ? a.x + a.w : saved.x + saved.w;
+    int32_t y1 = a.y + a.h < saved.y + saved.h ? a.y + a.h : saved.y + saved.h;
+
+    if (x1 > x0 && y1 > y0) {
+        canvas->clip = (KitRect){x0, y0, x1 - x0, y1 - y0};
         object->table->draw(object, canvas);
+        canvas->clip = saved;
     }
 }
 

@@ -23,11 +23,14 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow",
             "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel",
             "split_replace_hover"]
+TINY_EXPECTED = ["tiny_place"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel"]
 DIALOGS_EXPECTED = ["dialog_modal", "dialog_buttons", "dialog_centre", "file_list", "file_enter_up",
                     "file_empty_folder", "file_missing", "dialog_theme", "file_save_new", "file_save_label",
                     "file_path_127", "file_join_long", "file_root_dotdot", "file_dirlist_error", "file_many"]
+SIZING_EXPECTED = ["open_rounded", "resize_storm", "theme_mid_resize", "resize_retry",
+                   "resize_invalid", "theme_failure"]
 LIVE_EXPECTED = ["dialog_live"]
 F10 = 0x01010043
 
@@ -86,6 +89,11 @@ def theme_run(directory):
         failed, missing = verdicts(console(machine, 3), DIALOGS_EXPECTED)
         if failed or missing:
             raise RuntimeError((console(machine, 3), failed, missing))
+        machine.tool("console_send", id=3, text="run /WORK/KITPROBE sizing\n")
+        wait_for(machine, "SIZING DONE", steps=120)
+        failed, missing = verdicts(console(machine, 3), SIZING_EXPECTED)
+        if failed or missing:
+            raise RuntimeError((console(machine, 3), failed, missing))
         machine.tool("console_send", id=3, text="run /WORK/KITPROBE theme\n")
         wait_for(machine, "READY")
         keys = [F10] + [0x07000000 | ord(ch) for ch in "theme WORK\n"]
@@ -115,11 +123,15 @@ def main():
         with Client("build/cons32-mcp", "build/kernel.c32n", "--disk", str(image)) as client:
             client.wait_for_prompt()
             result = client.tool("guest.run", path="/TST/KITPROBE", timeoutMs=20000)
+            tiny = client.tool("guest.run", path="/TST/KITPROBE", args=["tiny"], timeoutMs=60000)
         failed, missing = verdicts(result["output"].splitlines(), EXPECTED)
         if result["exitCode"] != 0 or failed or missing:
             raise RuntimeError((result, failed, missing))
+        failed, missing = verdicts(tiny["output"].splitlines(), TINY_EXPECTED)
+        if tiny["exitCode"] != 0 or failed or missing:
+            raise RuntimeError((tiny, failed, missing))
         theme_run(directory)
-    print(f"LIBKIT {len(EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED) + len(LIVE_EXPECTED)} probes passed")
+    print(f"LIBKIT {len(EXPECTED) + len(TINY_EXPECTED) + len(SIZING_EXPECTED) + len(THEME_EXPECTED) + len(WINDOW_EXPECTED) + len(DIALOGS_EXPECTED) + len(LIVE_EXPECTED)} probes passed")
 
 
 main()

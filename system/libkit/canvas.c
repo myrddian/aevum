@@ -29,7 +29,9 @@ static KitRect visible(const KitCanvas *canvas, KitRect area)
 static void put(KitCanvas *canvas, int32_t x, int32_t y, uint8_t value)
 {
     KitRect one = {x, y, 1, 1};
-    if (visible(canvas, one).w) {
+    KitRect seen = visible(canvas, one);
+
+    if (seen.w && seen.h) {
         canvas->pixels[y * canvas->stride + x] = value;
     }
 }
@@ -85,7 +87,8 @@ void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t
     uint8_t bg = role_color(canvas, bg_role);
     for (; *text; text++, x += KIT_GLYPH_W) {
         KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
-        if (visible(canvas, cell).w) {
+        KitRect seen = visible(canvas, cell);
+        if (seen.w && seen.h) {
             glyph(canvas, x, y, (uint8_t)*text, fg, bg);
         }
     }

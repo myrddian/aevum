@@ -11,7 +11,7 @@ LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_dra
                kit_stack_add kit_split_set kit_tabs_add kit_tabs_select kit_tabs_remove \
                kit_iconbar_add kit_iconbar_separator kit_iconbar_enable kit_status_text kit_status_field \
                kit_tree_add kit_tree_expand kit_list_clear kit_list_add \
-               kit_window_open kit_window_root kit_window_step kit_window_input kit_window_damage \
+               kit_window_open kit_window_root kit_window_step kit_window_input kit_window_inputs kit_window_damage \
                kit_window_overlay kit_window_modal kit_dialog_open kit_dialog_panel kit_file_dialog \
                kit_window_theme kit_window_gui kit_window_close
 
@@ -31,7 +31,7 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
                 build/libkit-window.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
-KIT_PROBE_PARTS = containers controls views routing window dialogs edges
+KIT_PROBE_PARTS = containers controls views routing window dialogs edges resize sizing
 KIT_PROBE_OBJS = $(foreach part,$(KIT_PROBE_PARTS),build/kit-probe-$(part).o)
 
 build/kit-probe-%.o: tests/integration/gui/kit_probe_%.c tests/integration/gui/kit_probe.h $(LIBKIT_HEADERS) build/cons32cc

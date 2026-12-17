@@ -12,6 +12,8 @@
 
 #define POLL_MAX 16
 #define TICK_MS 250
+#define CELL_W 8 /* the desktop's cell, which sizes its windows */
+#define CELL_H 16
 
 /* The host draws into the writable page and presents with gui_present_rect alone, which copies to
  * the front without swapping pages, so the writable page always holds the whole current image and
@@ -59,6 +61,8 @@ void kit_window_damage(KitWindow *kw, KitRect r)
     kw->damage = (KitRect){x0, y0, x1 - x0, y1 - y0};
 }
 
+/* The desktop rounds a window's opening body up to whole cells and does not tell the client, so the
+ * image is asked for at that size: the body and the image then agree from the start. */
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h)
 {
     KitWindow *kw = malloc(sizeof *kw);
@@ -67,6 +71,8 @@ KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_
         return NULL;
     }
     memset(kw, 0, sizeof *kw);
+    w = w > 0 ? (w + CELL_W - 1) / CELL_W * CELL_W : w;
+    h = h > 0 ? (h + CELL_H - 1) / CELL_H * CELL_H : h;
     if (gui_open_kit(&kw->gui, title, w, h, min_w, min_h) != 0) {
         free(kw);
         return NULL;
@@ -173,22 +179,34 @@ static int32_t resize(KitWindow *kw)
     return 0;
 }
 
-int32_t kit_window_input(KitWindow *kw, uint32_t word)
+/* A theme event reloads the theme. When the desktop cannot give it, the previous theme stays and
+ * the window is redrawn all the same. */
+static void theme_changed(KitWindow *kw, KitEvent *e)
+{
+    struct KitTheme fresh;
+
+    if (kit_theme_load(&kw->gui, &fresh) == 0) {
+        kw->theme = fresh;
+    }
+    deliver(kw, e);
+    kit_window_damage(kw, whole(kw));
+}
+
+/* Handles one event word. A resize is only noted when later is set, for the caller to make once. */
+static int32_t handle(KitWindow *kw, uint32_t word, bool later)
 {
     KitEvent e;
 
-    if (!kw || !kit_decode(word, &e)) {
+    if (!kit_decode(word, &e)) {
         return 0;
     }
     switch (e.kind) {
     case KIT_EV_RESIZE:
         kw->want_w = e.x;
         kw->want_h = e.y;
-        return resize(kw);
+        return later ? 0 : resize(kw);
     case KIT_EV_THEME:
-        kit_theme_load(&kw->gui, &kw->theme);
-        deliver(kw, &e);
-        kit_window_damage(kw, whole(kw));
+        theme_changed(kw, &e);
         return 0;
     case KIT_EV_MOTION:
         kw->px = e.x;
@@ -204,6 +222,24 @@ int32_t kit_window_input(KitWindow *kw, uint32_t word)
     }
     deliver(kw, &e);
     return 0;
+}
+
+int32_t kit_window_input(KitWindow *kw, uint32_t word)
+{
+    return kw ? handle(kw, word, false) : 0;
+}
+
+/* The words of one poll: resizes are noted as they come and made once at the end, at the last size,
+ * so that a drag's burst of events costs one new image. */
+int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count)
+{
+    if (!kw) {
+        return 0;
+    }
+    for (int32_t i = 0; i < count; i++) {
+        handle(kw, words[i], true);
+    }
+    return kw->want_w ? resize(kw) : 0;
 }
 
 static void tick(KitWindow *kw)
@@ -239,7 +275,8 @@ static void draw(KitWindow *kw)
 
 int32_t kit_window_step(KitWindow *kw)
 {
-    uint32_t word;
+    uint32_t words[POLL_MAX];
+    int32_t count = 0;
 
     if (!kw) {
         return KERR_INVALID;
@@ -247,16 +284,18 @@ int32_t kit_window_step(KitWindow *kw)
     if (kw->want_w) {
         resize(kw);
     }
-    for (int32_t i = 0; i < POLL_MAX; i++) {
-        int32_t got = gui_poll(&kw->gui, &word);
+    while (count < POLL_MAX) {
+        int32_t got = gui_poll(&kw->gui, &words[count]);
         if (got < 0) {
+            kit_window_inputs(kw, words, count);
             return got;
         }
         if (got == 0) {
             break;
         }
-        kit_window_input(kw, word);
+        count++;
     }
+    kit_window_inputs(kw, words, count);
     tick(kw);
     draw(kw);
     return 0;

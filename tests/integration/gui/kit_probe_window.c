@@ -14,7 +14,7 @@
  * through kit_window_input, steps it and reads back the image it drew. */
 
 #define W 400
-#define H 300
+#define H 304 /* 300 rounded up to whole 16 pixel cells, as kit_window_open does */
 #define MIN_W 320
 #define MIN_H 200
 

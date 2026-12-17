@@ -15,7 +15,7 @@
  * would pass 127 bytes. */
 
 #define W 400
-#define H 300
+#define H 304 /* 300 rounded up to whole 16 pixel cells, as kit_window_open does */
 #define KEY_ESCAPE 41u
 #define KEY_DOWN 81u
 #define KEY_UP 82u

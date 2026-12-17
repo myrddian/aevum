@@ -51,6 +51,11 @@ bool dlg_text_is(KitObject *dialog, const char *want);
 void check_dialog_edges(void);
 int check_dialog_live(void);
 
+/* Every class placed into a tiny area (kit_probe_resize.c), and the resize and theme probes of the
+ * window host, a desktop client (kit_probe_sizing.c). Returns the exit code. */
+void check_tiny_place(void);
+int check_sizing(void);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
