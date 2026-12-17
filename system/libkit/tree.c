@@ -272,7 +272,7 @@ static bool key(KitTree *t, uint32_t code)
     }
 }
 
-static bool tree_event(KitObject *self, const KitEvent *e)
+static bool tree_handle(KitObject *self, const KitEvent *e)
 {
     KitTree *t = (KitTree *)self;
     Row rows[TREE_MAX];
@@ -290,6 +290,48 @@ static bool tree_event(KitObject *self, const KitEvent *e)
         return press(t, e);
     }
     return e->kind == KIT_EV_KEY && e->pressed && key(t, e->code);
+}
+
+/* The row that shows node, or nothing when it is not shown. */
+static KitRect row_rect(const KitTree *t, int32_t node)
+{
+    Row rows[TREE_MAX];
+    int32_t r = node < 0 ? -1 : row_of(rows, visible_rows(t, rows), node) - t->top;
+
+    if (r < 0 || r >= rows_shown(t)) {
+        return (KitRect){0, 0, 0, 0};
+    }
+    return (KitRect){t->base.area.x, t->base.area.y + r * KIT_ROW_H, t->base.area.w, KIT_ROW_H};
+}
+
+/* Which nodes are open, folded into a word: a change of it changes the rows. */
+static uint32_t openings(const KitTree *t)
+{
+    uint32_t h = 0;
+
+    for (int32_t i = 0; i < t->count; i++) {
+        h = h * 31 + t->nodes[i].open;
+    }
+    return h;
+}
+
+/* What the tree consumes redraws the rows of the old and new selection when the rows stayed where
+ * they were, and otherwise, after a scroll or a node opened or shut, its whole area. */
+static bool tree_event(KitObject *self, const KitEvent *e)
+{
+    KitTree *t = (KitTree *)self;
+    int32_t top = t->top;
+    int32_t selected = t->selected;
+    uint32_t open = openings(t);
+    bool consumed = tree_handle(self, e);
+
+    if (consumed && t->top == top && openings(t) == open) {
+        kit_damage(row_rect(t, selected));
+        kit_damage(row_rect(t, t->selected));
+    } else if (consumed) {
+        kit_damage(self->area);
+    }
+    return consumed;
 }
 
 static int32_t tree_get(KitObject *self, uint32_t property, KitValue *out)

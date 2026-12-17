@@ -129,11 +129,7 @@ static void tabs_draw(KitObject *self, KitCanvas *canvas)
 /* The owner is told the tab's index, which the owner's own command could not carry. */
 static void tell(KitTabs *t, uint32_t what, int32_t index)
 {
-    KitObject *o = &t->base;
-
-    if (o->notify) {
-        o->notify(o, what, index, o->owner);
-    }
+    kit_notify_as(&t->base, what, index);
 }
 
 void kit_tabs_select(KitObject *tabs, int32_t index)
@@ -175,10 +171,12 @@ static bool tabs_event(KitObject *self, const KitEvent *e)
     }
     if (e->kind == KIT_EV_BUTTON && e->pressed && kit_inside(strip, e->x, e->y)) {
         t->strip_down = true;
+        kit_damage(self->area);
         return strip_press(t, e->x, e->y);
     }
     if (e->kind == KIT_EV_BUTTON && !e->pressed && t->strip_down) {
         t->strip_down = false;
+        kit_damage((KitRect){0, 0, 0, 0});
         return true;
     }
     if (t->selected < 0 || t->selected >= t->count) {

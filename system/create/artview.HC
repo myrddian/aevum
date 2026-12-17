@@ -184,7 +184,7 @@ static U0 ArtPress(KitObject *self, I32 x, I32 y)
         ViewChosen(slot);
     }
     if (ArtKind(self) == VIEW_TILES && x >= left && y >= top && col < cols && i < TILES) {
-        brush = i;
+        BrushPick(i);
     }
 }
 
@@ -195,6 +195,7 @@ static Bool ArtEvent(KitObject *self, const KitEvent *e)
     Bool used = kit_event(v->import, e) | kit_event(v->clear, e);
     if (e->kind == KIT_EV_BUTTON && e->pressed && Inside(a, e->x, e->y)) {
         ArtPress(self, e->x, e->y);
+        kit_damage(a);
         return true;
     }
     return used;

@@ -93,6 +93,7 @@ static void bar_changed(KitObject *bar, uint32_t what, int32_t command, void *ow
     if (what == KIT_CHANGED && kit_get(bar, KIT_PROP_VALUE, &v) == 0) {
         l->top = v.number;
     }
+    kit_damage(l->base.area);
 }
 
 static void list_place(KitObject *self, KitRect area)
@@ -206,7 +207,7 @@ static bool key(KitList *l, uint32_t code)
     return true;
 }
 
-static bool list_event(KitObject *self, const KitEvent *e)
+static bool list_handle(KitObject *self, const KitEvent *e)
 {
     KitList *l = (KitList *)self;
 
@@ -226,6 +227,35 @@ static bool list_event(KitObject *self, const KitEvent *e)
         return kit_event(l->bar, e);
     }
     return e->kind == KIT_EV_KEY && e->pressed && key(l, e->code);
+}
+
+/* The row that shows item, or nothing when it is not shown. */
+static KitRect row_rect(const KitList *l, int32_t item)
+{
+    int32_t r = item - l->top;
+
+    if (item < 0 || r < 0 || r >= rows_shown(l)) {
+        return (KitRect){0, 0, 0, 0};
+    }
+    return (KitRect){l->base.area.x, l->base.area.y + r * KIT_ROW_H, l->base.area.w, KIT_ROW_H};
+}
+
+/* What the list consumes redraws the rows of the old and new selection when it did not scroll, and
+ * otherwise its whole area. A scroll by the bar has marked the area already. */
+static bool list_event(KitObject *self, const KitEvent *e)
+{
+    KitList *l = (KitList *)self;
+    int32_t top = l->top;
+    int32_t selected = l->selected;
+    bool consumed = list_handle(self, e);
+
+    if (consumed && l->top == top) {
+        kit_damage(row_rect(l, selected));
+        kit_damage(row_rect(l, l->selected));
+    } else if (consumed) {
+        kit_damage(self->area);
+    }
+    return consumed;
 }
 
 static int32_t list_get(KitObject *self, uint32_t property, KitValue *out)

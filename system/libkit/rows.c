@@ -43,9 +43,13 @@ KitRect kit_clip_enter(KitCanvas *canvas, KitRect area)
     return saved;
 }
 
+/* An owner may change anything when told, so a notify that says nothing of what it changed
+ * (kit_damage) leaves the window to redraw everything. */
 void kit_notify_as(KitObject *object, uint32_t what, int32_t command)
 {
     if (object && object->notify) {
+        uint32_t claims = kit_scope_claims();
         object->notify(object, what, command, object->owner);
+        kit_scope_told(claims);
     }
 }

@@ -8,7 +8,8 @@
 // as long as a typist waits between keys, so a keystroke that leaves the scroll, the line count,
 // the selection, the error line and the colours of the following lines alone redraws the rows
 // from the caret's old line to its new one and the status line. Any other keystroke redraws the
-// code view and the status line; changes of layout still redraw the whole window.
+// code view and the status line, as does one the code view took without a change the state shows;
+// changes of layout still redraw the whole window. Another object that takes the key marks its own.
 class CodeState {
     I32 caret, line, length, lines, top, offset, error_line;
     Bool selected;
@@ -72,12 +73,11 @@ static U0 CodeTypedDamage(class CodeState *a, class CodeState *b)
     if (rows) {
         r = CodeLines(a->line, b->line);
     }
-    kit_window_damage(studio, r);
+    kit_damage(r);
     StudioWhere();
     if (status) {
-        kit_window_damage(studio, status->area);
+        kit_damage(status->area);
     }
-    kit_window_scoped(studio);
 }
 
 // A key or a character for the body. One that the code view takes is followed to the caret, as
@@ -91,6 +91,7 @@ static Bool Typed(KitObject *body, const KitEvent *e)
         return kit_event(body, e);
     }
     CodeStateOf(&before);
+    code_typed = false;
     if (!kit_event(body, e)) {
         return false;
     }
@@ -98,6 +99,8 @@ static Bool Typed(KitObject *body, const KitEvent *e)
     CodeStateOf(&after);
     if (!CodeSame(&before, &after)) {
         CodeTypedDamage(&before, &after);
+    } else if (code_typed) {
+        kit_damage(code_view->area); // a key the code view took for a change the state misses
     }
     return true;
 }

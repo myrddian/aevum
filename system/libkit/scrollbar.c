@@ -155,7 +155,7 @@ static bool scroll_press(KitScroll *s, int32_t at)
     return true;
 }
 
-static bool scroll_event(KitObject *self, const KitEvent *e)
+static bool scroll_handle(KitObject *self, const KitEvent *e)
 {
     KitScroll *s = (KitScroll *)self;
 
@@ -176,6 +176,18 @@ static bool scroll_event(KitObject *self, const KitEvent *e)
         return true;
     }
     return false;
+}
+
+/* What the bar consumes redraws the bar; its owner, told of a new value, marks what that changes. */
+static bool scroll_event(KitObject *self, const KitEvent *e)
+{
+    KitRect area = self->area; /* the owner's notify may destroy the object */
+    bool consumed = scroll_handle(self, e);
+
+    if (consumed) {
+        kit_damage(area);
+    }
+    return consumed;
 }
 
 static int32_t scroll_get(KitObject *self, uint32_t property, KitValue *out)

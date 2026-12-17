@@ -97,9 +97,8 @@ static Bool StudioKey(const KitEvent *e)
 }
 
 // The status line reports the caret while the code is the active document.
-static U0 StudioWhere()
+static U0 StudioWhereText(U8 *where)
 {
-    U8 where[24];
     KitValue line;
     I32 slot = ViewActive();
     where[0] = 0;
@@ -107,9 +106,31 @@ static U0 StudioWhere()
     if (code && !kit_get(code_view, KIT_PROP_VALUE, &line)) {
         CodeWhere(line.number, where);
     }
+}
+
+static U0 StudioWhere()
+{
+    U8 where[24];
+    StudioWhereText(where);
     if (status) {
         kit_status_field(status, 0, where);
     }
+}
+
+// A press can move the caret or change the active document, so the status line's report of the
+// caret is redrawn when it changes.
+static Bool StudioPointed(KitObject *body, const KitEvent *e)
+{
+    U8 was[24];
+    U8 now[24];
+    StudioWhereText(was);
+    Bool used = kit_event(body, e);
+    StudioWhereText(now);
+    if (status && strcmp(was, now)) {
+        StudioWhere();
+        kit_damage(status->area);
+    }
+    return used;
 }
 
 #include "typing.HC"
@@ -142,7 +163,7 @@ static Bool StudioEvent(KitObject *self, const KitEvent *e)
     if (e->kind == KIT_EV_KEY || e->kind == KIT_EV_CHAR) {
         return Typed(s->body, e);
     }
-    return kit_event(s->body, e);
+    return StudioPointed(s->body, e);
 }
 
 static U0 StudioMeasure(KitObject *self, KitSize *wanted)
@@ -188,6 +209,9 @@ static U0 OnToolbar(KitObject *object, U32 what, I32 command, U0 *owner)
         StudioFocus();
     } else if (what == KIT_CHANGED) {
         StatusShow(command == KIT_NO_COMMAND ? notice : CommandHint(command));
+        if (status) {
+            kit_damage(status->area);
+        }
     }
 }
 
@@ -195,6 +219,8 @@ static U0 OnTree(KitObject *object, U32 what, I32 command, U0 *owner)
 {
     if (what == KIT_ACTIVATED && command >= 0) {
         ViewOpen(command / 4, command % 4);
+    } else {
+        Unchanged();
     }
 }
 
@@ -208,6 +234,7 @@ static U0 OnTabs(KitObject *object, U32 what, I32 command, U0 *owner)
     }
     if (what == KIT_SELECTED) {
         ViewChosen(slot);
+        Unchanged();
     } else if (what == KIT_CLOSED) {
         ViewClose(slot);
     }

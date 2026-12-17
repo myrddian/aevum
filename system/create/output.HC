@@ -36,6 +36,7 @@ static U0 OnOutput(KitObject *list, U32 what, I32 item, U0 *owner)
 {
     KitValue v;
     if (what != KIT_ACTIVATED) {
+        Unchanged();
         return;
     }
     for (I32 i = 0; i < 18; i++) {

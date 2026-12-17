@@ -31,7 +31,9 @@ typedef struct {
     char tip[TIP_MAX];
 } Item;
 
-/* A toolbar of icon buttons. It owns a Tooltip, placed at the pointer limited only by the canvas.
+/* A toolbar of icon buttons. It owns a Tooltip, placed at the pointer when it shows, limited only by
+ * the image, and left there until it hides, so that drawing the bar again never moves it. Each event
+ * marks what it changed (kit_damage): the bar, and the tooltip's place as it shows or hides.
  * On a window's canvas the tooltip goes on the window's overlay, which is drawn after everything
  * else; window remembers that window so that the bar can take it off again when destroyed. With no
  * window the bar draws it in its own draw pass. */
@@ -44,6 +46,7 @@ typedef struct {
     int32_t pressed;
     int32_t ticks;
     bool shown;
+    bool placed; /* the tooltip has its place for this showing */
     int32_t px, py;
     Item item[MAX_ITEMS];
 } KitIconBar;
@@ -115,7 +118,7 @@ static void draw_item(const KitIconBar *b, KitCanvas *canvas, int32_t i)
              !it->enabled);
 }
 
-static void place_tooltip(const KitIconBar *b, const KitCanvas *canvas)
+static void place_tooltip(KitIconBar *b, int32_t width, int32_t height)
 {
     KitSize size;
     KitValue text = {KIT_VALUE_TEXT, 0, b->item[b->hover].tip};
@@ -124,9 +127,10 @@ static void place_tooltip(const KitIconBar *b, const KitCanvas *canvas)
 
     kit_set(b->tooltip, KIT_PROP_TEXT, &text);
     kit_measure(b->tooltip, &size);
-    x = x + size.w > canvas->stride ? canvas->stride - size.w : x;
-    y = y + size.h > canvas->height ? b->py - size.h - 2 : y;
+    x = x + size.w > width ? width - size.w : x;
+    y = y + size.h > height ? b->py - size.h - 2 : y;
     kit_place(b->tooltip, (KitRect){x < 0 ? 0 : x, y < 0 ? 0 : y, size.w, size.h});
+    b->placed = true;
 }
 
 static void bar_draw(KitObject *self, KitCanvas *canvas)
@@ -139,8 +143,8 @@ static void bar_draw(KitObject *self, KitCanvas *canvas)
     for (int32_t i = 0; i < b->count; i++) {
         draw_item(b, canvas, i);
     }
-    if (tip) {
-        place_tooltip(b, canvas);
+    if (tip && !b->placed) {
+        place_tooltip(b, canvas->stride, canvas->height);
     }
     if (canvas->window) {
         b->window = canvas->window;
@@ -154,14 +158,22 @@ static void bar_draw(KitObject *self, KitCanvas *canvas)
 
 static void tell(KitIconBar *b, uint32_t what, int32_t command)
 {
-    KitObject *o = &b->base;
-
-    if (o->notify) {
-        o->notify(o, what, command, o->owner);
-    }
+    kit_notify_as(&b->base, what, command);
 }
 
-/* Consumed over a button, and wherever the pointer left one, so that the host redraws the bar. */
+/* Takes the tooltip down, and off the window's overlay, marking the place it showed in. */
+static void hide(KitIconBar *b)
+{
+    if (b->shown && b->placed) {
+        kit_damage(b->tooltip->area);
+    }
+    kit_window_overlay(b->window, &b->base, NULL);
+    b->shown = false;
+    b->placed = false;
+    b->ticks = 0;
+}
+
+/* Consumed over a button, and wherever the pointer left one. Only a change of button redraws. */
 static bool bar_motion(KitIconBar *b, const KitEvent *e)
 {
     int32_t over = item_at(b, e->x, e->y);
@@ -169,21 +181,31 @@ static bool bar_motion(KitIconBar *b, const KitEvent *e)
 
     b->px = e->x;
     b->py = e->y;
-    if (changed) {
-        b->hover = over;
-        b->ticks = 0;
-        b->shown = false;
-        tell(b, KIT_CHANGED, over >= 0 ? b->item[over].command : KIT_NO_COMMAND);
+    if (!changed) {
+        kit_damage((KitRect){0, 0, 0, 0});
+        return over >= 0;
     }
-    return over >= 0 || changed;
+    hide(b);
+    b->hover = over;
+    kit_damage(b->base.area);
+    tell(b, KIT_CHANGED, over >= 0 ? b->item[over].command : KIT_NO_COMMAND);
+    return true;
 }
 
+/* On a window the tooltip is placed and put on the overlay as it shows, as the bar itself may not
+ * be drawn again; with none, the next draw places it within the canvas. */
 static bool bar_timer(KitIconBar *b)
 {
     if (b->hover < 0 || b->shown || ++b->ticks < SHOW_TICKS) {
         return false;
     }
     b->shown = true;
+    if (b->window) {
+        GuiWindow *g = kit_window_gui(b->window);
+        place_tooltip(b, g->width, g->height);
+        kit_window_overlay(b->window, &b->base, b->tooltip);
+        kit_damage(b->tooltip->area);
+    }
     return true;
 }
 
@@ -192,9 +214,9 @@ static bool bar_button(KitIconBar *b, const KitEvent *e)
     int32_t at = item_at(b, e->x, e->y);
 
     if (e->pressed) {
-        b->shown = false;
-        b->ticks = 0;
+        hide(b);
         b->pressed = at;
+        kit_damage(b->base.area);
         return at >= 0;
     }
     if (b->pressed < 0) {
@@ -202,6 +224,7 @@ static bool bar_button(KitIconBar *b, const KitEvent *e)
     }
     int32_t armed = b->pressed;
     b->pressed = NONE;
+    kit_damage(b->base.area);
     if (armed == at && b->item[at].enabled) {
         tell(b, KIT_CLICKED, b->item[at].command);
     }

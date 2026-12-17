@@ -118,9 +118,20 @@ void kit_draw(KitObject *object, KitCanvas *canvas)
     }
 }
 
+/* An object that consumes the event without saying what it changed (kit_damage) leaves the window
+ * to redraw everything. The object may be gone once its handler returns, so nothing touches it. */
 bool kit_event(KitObject *object, const KitEvent *event)
 {
-    return object && object->table->event && object->table->event(object, event);
+    if (!object || !object->table->event) {
+        return false;
+    }
+    uint32_t claims = kit_scope_claims();
+    bool consumed = object->table->event(object, event);
+
+    if (consumed && kit_scope_claims() == claims) {
+        kit_scope_unclaimed();
+    }
+    return consumed;
 }
 
 int32_t kit_get(KitObject *object, uint32_t property, KitValue *out)
@@ -141,8 +152,8 @@ int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value)
 
 void kit_notify(KitObject *object, uint32_t what)
 {
-    if (object && object->notify) {
-        object->notify(object, what, object->command, object->owner);
+    if (object) {
+        kit_notify_as(object, what, object->command);
     }
 }
 

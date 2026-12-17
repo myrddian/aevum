@@ -113,6 +113,27 @@ typedef struct {
 
 void kit_damage_add(KitDamage *d, KitRect r);
 
+/* The event a window is handling (damage.c). The window gives each event to an object between
+ * kit_scope_begin and kit_scope_end. Meanwhile kit_damage counts a claim, and kit_event marks the
+ * scope unclaimed when an object consumes the event without one, as kit_notify_as does when an
+ * owner's notify makes none: an unclaimed event redraws the whole window. A notify's claims are
+ * its owner's alone, so kit_scope_told, after one, takes them back off the count: a notify that the
+ * owner's own handler set off, and claimed, says nothing of what that handler changed. kit_scope_all,
+ * which kit_window_scoped is, counts a claim and clears the mark. Outside a scope these do nothing. */
+typedef struct KitScope {
+    KitWindow *window;
+    struct KitScope *outer;
+    uint32_t claims;
+    bool unclaimed;
+} KitScope;
+
+void kit_scope_begin(KitScope *s, KitWindow *kw);
+void kit_scope_end(KitScope *s);
+uint32_t kit_scope_claims(void);
+void kit_scope_unclaimed(void);
+void kit_scope_told(uint32_t claims);
+void kit_scope_all(KitWindow *kw);
+
 /* The window's menu tree (menu.c): kit_window_keep_menu frees the one it held unless it is m, and
  * kit_window_close frees the last with kit_menu_free. */
 KitMenu *kit_window_menu(KitWindow *kw);

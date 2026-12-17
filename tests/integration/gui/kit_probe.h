@@ -30,6 +30,7 @@ void check_routing(void);
 
 /* The window host probes, a desktop client (kit_probe_window.c). Returns the exit code. */
 int check_window(void);
+void check_damage(void);
 
 /* The theme stamp check of the window host, a desktop client (kit_probe_window.c). */
 int check_theme_poll(void);
