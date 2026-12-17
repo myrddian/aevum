@@ -122,14 +122,27 @@ static U0 CodeFit(class CodeView *v)
     kit_set(v->bar, KIT_PROP_VALUE, &value);
 }
 
+// Shows the code view's text scrolled from line was to top by moving the pixels already drawn, so
+// that only the rows that come into view are drawn, and the scroll bar, which shows top.
+static U0 CodeScrolled(I32 was)
+{
+    KitRect text = code_view->area;
+    text.w -= CODE_BAR;
+    if (top != was) {
+        kit_scroll(text, (was - top) * CODE_ROW);
+    }
+    kit_damage(((class CodeView *)code_view)->bar->area);
+}
+
 static U0 CodeBarChanged(KitObject *bar, U32 what, I32 command, U0 *owner)
 {
     KitValue value;
+    I32 was = top;
     if (what == KIT_CHANGED && !kit_get(bar, KIT_PROP_VALUE, &value)) {
         top = value.number;
     }
     if (code_view) {
-        kit_damage(code_view->area);
+        CodeScrolled(was);
     }
 }
 
@@ -249,8 +262,15 @@ static Bool CodeEvent(KitObject *self, const KitEvent *e)
     class CodeView *v = (class CodeView *)self;
     KitRect a = self->area;
     if (e->kind == KIT_EV_WHEEL && Inside(a, e->x, e->y)) {
+        I32 was = top;
+        I32 shift = offset;
         top -= (I32)e->code * CODE_WHEEL;
-        kit_damage(a);
+        CodeFit(v);
+        if (offset != shift) {
+            kit_damage(a); // a caret still to follow moved the columns too
+        } else {
+            CodeScrolled(was);
+        }
         return true;
     }
     if (e->kind == KIT_EV_BUTTON && e->pressed && Inside(a, e->x, e->y)) {

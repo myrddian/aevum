@@ -6,6 +6,7 @@
  */
 
 #include "kit_internal.h"
+#include "window_state.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -15,27 +16,6 @@
 #define KIT_RESIZE_WORD 0x0B /* the kind in the top byte of a resize word */
 #define CELL_W 8 /* the desktop's cell, which sizes its windows */
 #define CELL_H 16
-
-/* The host draws into the writable page and presents with gui_present_rect alone, which copies to
- * the front without swapping pages, so the writable page always holds the whole current image and
- * a step need only draw what was damaged. */
-struct KitWindow {
-    GuiWindow gui;
-    struct KitTheme theme;
-    KitObject *root;
-    KitObject *overlay;
-    KitObject *overlay_owner;
-    KitObject *modal; /* takes every input event while it is set */
-    KitObject *modal_owner;
-    KitDamage damage; /* what the next step draws */
-    int32_t px, py; /* the pointer, from the last motion */
-    uint32_t tick;  /* TimeMs at the last timer tick */
-    int32_t want_w; /* a resize still to make, or 0 */
-    int32_t want_h;
-    KitResizer resizer; /* gui_resize unless a test put another */
-    KitMenu *menu;      /* the menu tree last sent, or null */
-    bool closing;       /* the root left a close request to the host */
-};
 
 static KitRect whole(const KitWindow *kw)
 {
@@ -196,6 +176,7 @@ static int32_t resize(KitWindow *kw)
     kit_place(kw->root, whole(kw));
     kit_place(kw->modal, whole(kw));
     kw->damage.count = 0;
+    kw->shown.count = 0;
     kit_window_damage(kw, whole(kw));
     return 0;
 }
@@ -293,31 +274,6 @@ static void tick(KitWindow *kw)
     }
 }
 
-/* Each damaged rectangle in turn: fills it with the face, draws the root, the modal object and
- * then the overlay over it, clipped to the rectangle, and copies that part to the front. A
- * rectangle the desktop did not take stays damaged for the next step. */
-static void draw(KitWindow *kw)
-{
-    uint8_t *pixels = gui_pixels(&kw->gui);
-    KitDamage left = {{{0, 0, 0, 0}}, 0};
-
-    if (!pixels) {
-        return;
-    }
-    for (int32_t i = 0; i < kw->damage.count; i++) {
-        KitRect d = kw->damage.rect[i];
-        KitCanvas canvas = {pixels, kw->gui.width, kw->gui.height, d, &kw->theme, kw};
-        kit_fill(&canvas, d, KIT_ROLE_FACE);
-        kit_draw_child(kw->root, &canvas);
-        kit_draw(kw->modal, &canvas);
-        kit_draw(kw->overlay, &canvas);
-        if (gui_present_rect(&kw->gui, d.x, d.y, d.w, d.h) != 0) {
-            kit_damage_add(&left, d);
-        }
-    }
-    kw->damage = left;
-}
-
 int32_t kit_window_step(KitWindow *kw)
 {
     uint32_t words[POLL_MAX];
@@ -342,7 +298,7 @@ int32_t kit_window_step(KitWindow *kw)
     }
     kit_window_inputs(kw, words, count);
     tick(kw);
-    draw(kw);
+    kit_window_paint(kw);
     return kw->closing ? KERR_NOT_FOUND : 0;
 }
 

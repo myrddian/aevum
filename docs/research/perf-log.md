@@ -4875,6 +4875,45 @@ one, and a replay of CREATE through hover, tooltip, code, tree, map and tabs dre
 screens before and after. LIBKIT gains `kit_damage`; no ISA, gui.v1 protocol or file format
 changed.
 
+## CREATE code scrolling by moving pixels
+
+2026-12-18. A wheel notch, the code view's scroll bar, or a key that takes the caret out of view
+now moves the rows already drawn with `kit_scroll` (LIBKIT's `kit_window_scroll`): the code view's
+text moves within the writable page, only the rows that come into view and the scroll bar are
+drawn, and the view is presented without drawing the rest. Damage marked before the move moves
+with its pixels; under the modal object or an overlay, or for a move as tall as the view, the
+rows are redrawn instead.
+
+The first measurement showed no gain. The new rows and the scroll bar beside them touched, and
+damage that touched joined into its bounds, which is the whole view, so every glyph was still
+drawn. Rectangles now join only when their bounds cover no more pixels than the two apart (one
+holds the other, or they meet along a whole side), and a step presents what it drew and what moved
+as one set, so no part is copied twice.
+
+Cycles per notch in `create test`, from sampled profiles (`profile_start`, period 1,000) over four
+notches, and `make bench-create`'s latency:
+
+| Per wheel notch | main (99147f69) | After |
+| --- | ---: | ---: |
+| CREATE | 8,800,000 | 4,800,000 |
+| Desktop (GUI2) | 5,200,000 | 5,200,000 |
+| Latency, bench | 15,000,000 | 13,500,000 |
+
+What is left is moving and copying the view, not drawing it. CREATE moves 343 KB of rows (0.8M)
+and draws an 800 x 48 band and the 16 x 477 bar; the desktop copies the presented 816 x 477 into
+its surface (`ClientPatch`, 0.9M) and uploads it to video memory (`push_words`, 1.3M, plus the
+upload's bookkeeping). Moving the pixels on the desktop's side too, with a gui.v1 request and a
+copy in video memory, would leave it only the band to upload. Two tries that did not help: filling
+rows under 24 pixels in place rather than through `memset` was slower, and widening presents to
+whole words changed nothing, as the desktop's copy was already word-aligned.
+
+The `scroll_exact` and `scroll_band` LIBKIT probes check that a scrolled image equals a full redraw,
+with damage marked before the move and under an overlay, and that a plain notch draws only the rows
+it uncovers. A replay of a 120-line file through wheel notches, arrow keys past the foot, Page
+Down and the bar's arrow and track drew the same 13 screens as main, and so did the 13 of the
+earlier partial-redraw replay. LIBKIT gains `kit_window_scroll` and `kit_scroll`; no ISA, gui.v1
+protocol or file format changed.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

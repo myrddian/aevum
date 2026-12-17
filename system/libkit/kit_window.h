@@ -43,7 +43,9 @@
  *
  * kit_window_damage marks part of the image for the next step to draw, for a change the program
  * made itself. The step draws and presents up to 4 separate rectangles, so a change far from
- * another costs only its own pixels; rectangles that touch, or a fifth, are drawn as their bounds.
+ * another costs only its own pixels. Two whose bounds cover no more pixels than they do apart,
+ * as when one holds the other or they meet along a whole side, are drawn as their bounds, as are
+ * all of them when a fifth comes.
  * kit_damage, called while an event is handled, marks r as what the caller changed, and an empty r
  * as nothing changed. When every object that consumed the event, and every owner that one of them
  * notified, has called it, the window draws only what they marked; one that consumed the event or
@@ -53,6 +55,14 @@
  * an event kit_damage does nothing: use kit_window_damage there. kit_window_scoped, called while an
  * event is handled, says that everything the event changed so far has been marked with
  * kit_window_damage, whatever consumed it before. Keep whole redraws for changes of layout.
+ *
+ * kit_window_scroll moves the pixels already drawn within r by dy rows, down when dy is positive,
+ * for content that moved as a whole, such as a view's text when it scrolls: the band that comes
+ * into view is damaged, damage already marked within r is marked again where its pixels went, and
+ * the step presents all of r without drawing the rest. Everything within r must move with it, so
+ * leave out a scroll bar or a frame. When the modal object, or an overlay over r, would move too,
+ * or dy is r's height or more, r is damaged instead. kit_scroll is kit_window_scroll on the window
+ * whose event is being handled, and is a mark as kit_damage is; outside an event it does nothing.
  *
  * kit_window_overlay puts overlay, owned by owner, on the layer drawn after the root, where no
  * sibling can paint over it; a null overlay takes owner's off. One overlay shows at a time.
@@ -75,6 +85,8 @@ int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count);
 void kit_window_damage(KitWindow *kw, KitRect r);
 void kit_window_scoped(KitWindow *kw);
 void kit_damage(KitRect r);
+void kit_window_scroll(KitWindow *kw, KitRect r, int32_t dy);
+void kit_scroll(KitRect r, int32_t dy);
 void kit_window_overlay(KitWindow *kw, KitObject *owner, KitObject *overlay);
 void kit_window_modal(KitWindow *kw, KitObject *owner, KitObject *modal);
 const struct KitTheme *kit_window_theme(KitWindow *kw);

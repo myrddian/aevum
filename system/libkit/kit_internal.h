@@ -101,9 +101,10 @@ int32_t kit_dir_read(const char *folder, KitDirEntry *out, int32_t max);
 /* A dialog's content asks for the dialog to close with OK, which it does when OK is enabled. */
 void kit_dialog_accept(KitObject *dialog);
 
-/* A window's damage (damage.c): at most KIT_DAMAGE_MAX rectangles that do not touch. kit_damage_add
- * takes a rectangle within the image and not empty: one that touches others joins them, and one
- * more than fits joins every rectangle into one. */
+/* A window's damage (damage.c): at most KIT_DAMAGE_MAX rectangles. kit_damage_add takes a rectangle
+ * within the image and not empty: one whose bounds with another cover no more pixels than the two
+ * apart, as when one holds the other or they meet along a whole side, joins it; one more than fits
+ * joins every rectangle into one. Others may overlap, and their overlap is drawn twice. */
 #define KIT_DAMAGE_MAX 4
 
 typedef struct {

@@ -32,6 +32,9 @@ void check_routing(void);
 int check_window(void);
 void check_damage(void);
 
+/* Scrolling by moving pixels (kit_probe_scroll.c). */
+void check_scroll(void);
+
 /* The theme stamp check of the window host, a desktop client (kit_probe_window.c). */
 int check_theme_poll(void);
 
