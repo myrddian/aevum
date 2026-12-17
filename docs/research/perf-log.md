@@ -4914,6 +4914,50 @@ Down and the bar's arrow and track drew the same 13 screens as main, and so did 
 earlier partial-redraw replay. LIBKIT gains `kit_window_scroll` and `kit_scroll`; no ISA, gui.v1
 protocol or file format changed.
 
+## Draw-command spike
+
+A throwaway spike for the LIBKIT draw-command plan
+(`docs/superpowers/specs/2026-12-18-libkit-draw-commands-design.md`): can the desktop draw a
+100-glyph text row with the compact display's PP tile program (`tile_text.HC`) into a window's
+texture cheaply? A scratch GUI2, driven from a poked control block, wrote the tile-map entries for
+the row, uploaded them with `core_upload`, loaded the colour pairs with `core_bind_remap` and drew
+the row in a band target over a `core_subview` of CREATE's texture (`p->image`), at texture
+(208, 96), then marked the screen area damaged. The code was not kept.
+
+Two profiles: the compact display is `--graphics v2` (what `make bench-create` and the CREATE tests
+run), full V2 is `--graphics emulator_2`. Desktop cycles are sampled profiles (`profile_start`,
+period 200) of GUI2 over 30 to 60 trigger frames, less the same frames with the same damage but no
+drawing. GPU cost is `core_measure` around the draws; a frame interval is about 266,700 edges.
+
+| Per 100-glyph row | Compact | Full V2 |
+| --- | ---: | ---: |
+| Desktop, one row a frame, its own band | 49,000 | 103,000 |
+| Desktop, 10 rows a frame, a band each | 47,000 | 45,000 |
+| Desktop, 10 rows a frame in one band | 13,800 | 14,800 |
+| of which building the map entries | 9,800 | 9,900 |
+| GPU, the row's draw (edges) | 5,848 | 5,848 |
+| Frame with the one row, without it (edges) | 50,700, 44,900 | 39,000, 33,100 |
+| Pixels against `kit_text`, 28 code lines | identical | identical |
+
+LIBKIT's software glyphs cost about 200,000 cycles for the same row, so every variant is cheaper,
+but only the batched one is under the 20,000-cycle go line. A band of its own costs about 35,000
+cycles a draw in LIBGFXCORE: band recording, descriptor flushes and, for each draw, `gc_constant`
+comparing the 64-word remap table with every constant already in the draft (`memcmp`, about
+11,000 by the tenth draw). On full V2 the first tile draw in a frame also adds about 55,000 of
+LIBG2 list and slot writes (`g2_copy_words`, `forward`, `ordinary_range`). Building the entries
+in HolyC costs about 100 cycles a glyph. The GPU side is small: one row is 2 % of a frame, and
+the frames stayed well inside one interval.
+
+Verdict, per profile, against the 20,000-cycle line:
+
+- **Full V2: no-go as specified** (one row, one draw: 103,000), **go when batched** (14,800 a row
+  with 10 rows in one band). Per the plan this goes back to the owner.
+- **Compact: no-go as specified** (49,000), **go when batched** (13,800).
+
+The pixels matched exactly on both profiles: each of code lines 2 to 29 was read back, redrawn
+with the tile program from the decoded glyphs and colour pairs, and compared, after a draw with
+the pairs swapped had first visibly changed the row.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
