@@ -41,6 +41,7 @@ extern Body wells[3];
 extern uint32_t well_count;
 
 Cons32DeviceStatus gravity_init(void);
+extern bool numeric_tex;
 void reset_scene(uint32_t scene);
 extern uint32_t reference[N];
 extern CoreView state_view[2];

@@ -54,7 +54,14 @@ module cons32_compact_seq (
 	wire accept = advance && !reset && !stop && complete && busy;
 	wire clear_progress = reset || (advance && start);
 	wire operand = accept && !bus_fault && phase == OPERAND;
-	wire dispatch = operand && opcode == OP_COPY && valid_copy && data_in == 0;
+	wire dispatch = operand && opcode == OP_COPY && valid_copy && (data_in & ~32'h300) == 0;
+	logic fixed_source, fixed_destination;
+	always_ff @(posedge clk) begin
+		if (clear_progress || (advance && stop))
+			{fixed_destination,fixed_source} <= 0;
+		else if (dispatch)
+			{fixed_destination,fixed_source} <= data_in[9:8];
+	end
 	wire move_write = phase == WRITE_MOVE;
 	wire dma_active = phase == EXEC_DMA;
 	wire read_payload, write_payload, last_write;
@@ -66,7 +73,8 @@ module cons32_compact_seq (
 
 	wire [31:2] base_word = dma_active ? dma_base : list_base;
 	wire [12:0] next_pc = pc + 1'b1;
-	wire [18:0] offset = dma_active ? dma_offset : {5'd0,pc,phase == OPERAND};
+	wire fixed_word = (read_payload && fixed_source) || (write_payload && fixed_destination);
+	wire [18:0] offset = dma_active ? (fixed_word ? 19'd0 : dma_offset) : {5'd0,pc,phase == OPERAND};
 	wire [31:0] indexed_address = {base_word + {11'd0,offset},2'b00};
 	assign address = move_write ? {4'hf,argument} : indexed_address;
 	assign write_data = held_word;

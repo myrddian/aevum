@@ -92,6 +92,28 @@ static bool texel_coordinate(int64_t source, uint32_t side, bool wrap, uint32_t 
     return true;
 }
 
+static uint32_t numeric_sample(const Gfx2PpRow *row, const Gfx2Surface *s, int64_t sx,
+                               int64_t sy, uint32_t type)
+{
+    uint32_t x, y;
+    uint32_t bytes = 1u << (type >> 1);
+    if (!texel_coordinate(sx, s->width, s->wrap, &x) ||
+        !texel_coordinate(sy, s->height, s->wrap, &y) || bytes > s->width - x) {
+        return 0;
+    }
+    uint64_t start = (uint64_t)s->base + (uint64_t)y * s->stride + x;
+    uint32_t value = 0;
+    for (uint32_t i = 0; i < bytes; i++) {
+        const uint8_t *b = resident_bytes(row, s, start + i, 1);
+        if (b == NULL) {
+            return 0;
+        }
+        value |= (uint32_t)*b << (8 * i);
+    }
+    uint32_t sign = type & 1 ? 1u << (8 * bytes - 1) : 0;
+    return (value ^ sign) - sign;
+}
+
 /* A texel's column is below the width and its row below the height, so its byte is inside the
  * row's bytes. */
 uint32_t gfx2_sample_tex(const Gfx2PpRow *row, const Gfx2Surface *surface, int64_t sx, int64_t sy)
@@ -219,6 +241,9 @@ uint32_t gfx2_pp_fetch(const Gfx2PpRow *row, uint32_t fetch, const Gfx2Lane *lan
     gfx2_pp_source(row, fetch, lane, &sx, &sy);
     switch (fop) {
     case GFX2_FOP_TEX:
+        if (GFX2_FETCH_M(fetch)) {
+            return numeric_sample(row, &texels, sx, sy, GFX2_FETCH_M(fetch));
+        }
         return gfx2_sample_tex(row, &texels, sx, sy);
     case GFX2_FOP_TILE:
         if (!bound_surface(row, GFX2_FETCH_M(fetch), &map)) {

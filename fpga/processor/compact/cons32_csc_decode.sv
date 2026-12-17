@@ -38,7 +38,7 @@ module cons32_csc_decode #(parameter integer RAM_BITS=24, ROM_BITS=17) (
 				else if (lo=='hc010) begin target=GFX; word={3'd2,13'd0}; end
 				else if (lo=='hc09c || lo=='hc0a0) begin target=GFX; word={3'd4,12'd0,lo=='hc0a0}; end
 				else if (lo=='hc008 || lo=='hc0b0 || (lo>='hc300 && lo<='hc354 && lo!='hc338)
-					|| (lo>='hc360 && lo<='hc36c)) begin target=GFX; word={3'd1,3'd0,a[11:2]}; end
+					|| (lo>='hc360 && lo<='hc38c)) begin target=GFX; word={3'd1,3'd0,a[11:2]}; end
 				else retired=(lo>='h9000 && lo<'ha000) || (lo>='hc080 && lo<'hc090)
 					|| (lo>='hc0f0 && lo<'hc0f8) || (lo>='hc200 && lo<'hc2fc)
 					|| (lo>='he800 && lo<'hed20);

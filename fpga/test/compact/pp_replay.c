@@ -4,9 +4,14 @@
 /* Replay the Chrome and Velvet instruction sequences from AFTERGLOW effects.c
  * on the guest atlas and synthetic textures in the C device and RTL. */
 #include "gfx2_products.h"
+#include "gfx2_profile.h"
+#include "cons32_machine.h"
+#include "video_list_tick.h"
 #include "../../../examples/graphics/afterglow/optics.h"
 #include <stdio.h>
 #include <stdlib.h>
+
+void gravitas_replay(DrawSet *set, uint8_t *state, const char *path, bool native);
 
 static void synthetic(DrawSet *set, uint8_t *state, bool velvet, unsigned gap)
 {
@@ -82,6 +87,64 @@ static void title(DrawSet *set, uint8_t *state, const char *path, bool dissolve,
     draw_set_list(set, list, sizeof(list) / 4);
 }
 
+/* Replace only the consumer of the signed-I4 product surface. Both
+ * programs are checked against the same independent integer oracle. */
+static void wide_products(DrawSet *set, unsigned type)
+{
+    PPProgram p;
+    pp_begin(&p);
+    pp_emit_r(&p, 0, PP_LDX, 0, 0, 0);
+    pp_emit_i(&p, 0, PP_SHL, 0, 0, 1);
+    if (type >= PP_TEX16S) {
+        pp_emit_i(&p, 0, PP_ADD, 0, 0, 1);
+    }
+    unsigned shift = type == PP_TEX8S ? 8 : type == PP_TEX16 ? 1 : type == PP_TEX16S ? 16 : 24;
+    pp_emit_i(&p, pp_numeric(pp_tex_reg(9, 0, 0, 3), type), PP_SHR, 9, 9, shift);
+    pp_emit_out(&p, 0, 9);
+    assert(pp_end(&p) == CONS32_DEVICE_OK);
+    draw_set_program(set, 33, p.words, p.pairs);
+    assert(set->list[11] == 0x11000621);
+    set->list[11] = 0x11000021 | ((p.pairs - 1) << 8);
+}
+
+static uint8_t product_byte(unsigned type, const int *products, unsigned i)
+{
+    if (type == PP_TEX8S) {
+        return products[i] & 128 ? 255 : 0;
+    }
+    if (type == PP_TEX16S) {
+        return i < 255 && (products[i + 1] & 128) ? 255 : 0;
+    }
+    if (type == PP_TEX32) {
+        return i < 254 ? (uint8_t)products[i + 2] : 0;
+    }
+    return (uint8_t)(products[i] / 2);
+}
+
+static void measured_frame(uint8_t *state, bool products, unsigned type)
+{
+    Gfx2Profile *profile = calloc(1, cons32_gfx_profile_size());
+    assert(profile);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == CONS32_BUS_READY);
+    for (unsigned i = 0; i < 40000000 && !gfx2_reg(state, 0x324); i += 10000) {
+        for (unsigned j = 0; j < 10000; j++) {
+            devices_tick_profile(state, profile);
+        }
+    }
+    Gfx2PpStats *s = gfx2_profile_stats(profile);
+    if (products) {
+        unsigned pairs = type >= PP_TEX16S ? 640 : type ? 576 : 768;
+        assert(s->pairs == pairs && s->lanes == s->pairs * 4);
+        assert(s->remaps == 64 && s->fetches == (type ? 128 : 192));
+    }
+    fprintf(stderr, "C pairs=%llu lanes=%llu fetch=%llu remap=%llu hits=%llu misses=%llu fills=%llu bytes=%llu\n",
+            (unsigned long long)s->pairs, (unsigned long long)s->lanes,
+            (unsigned long long)s->fetches, (unsigned long long)s->remaps,
+            (unsigned long long)s->hits, (unsigned long long)s->misses,
+            (unsigned long long)s->refills, (unsigned long long)s->refill_bytes);
+    free(profile);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2 || argc == 3);
@@ -93,11 +156,22 @@ int main(int argc, char **argv)
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     DrawSet set;
     int products[256];
-    bool i4 = !strcmp(argv[1], "products");
+    unsigned wide = !strcmp(argv[1], "wide") ? PP_TEX16 :
+                    !strcmp(argv[1], "wide8s") ? PP_TEX8S :
+                    !strcmp(argv[1], "wide16s") ? PP_TEX16S :
+                    !strcmp(argv[1], "wide32") ? PP_TEX32 : 0;
+    bool i4 = wide || !strcmp(argv[1], "products");
+    bool gravity = !strcmp(argv[1], "gravity") || !strcmp(argv[1], "gravity_native");
     /* Offset successive 64 KiB textures by one set without changing their contents. */
     unsigned gap = !strcmp(argv[1], "stagger") ? 512 : 0;
     if (i4) {
         draw_set_products(&set, state, products);
+        if (wide) {
+            wide_products(&set, wide);
+        }
+    } else if (gravity) {
+        assert(argc == 3);
+        gravitas_replay(&set, state, argv[2], !strcmp(argv[1], "gravity_native"));
     } else if (argc == 3) {
         title(&set, state, argv[2], strcmp(argv[1], "solid") != 0, !strcmp(argv[1], "title") ? 80 : 0);
     } else {
@@ -105,12 +179,9 @@ int main(int argc, char **argv)
     }
     draw_set_put(&set, state);
     assert(!gfx2_commit(state));
-    gfx2_run_frame(state);
-    for (unsigned i = 0; i < 40 && !gfx2_reg(state, 0x324); i++) {
-        gfx2_ticks(state, 1000000);
-    }
+    measured_frame(state, i4, wide);
     assert(!gfx2_reg(state, 0x314) && gfx2_reg(state, 0x324) == 1);
-    for (unsigned i = 0; i < 44 * 16; i++) {
+    for (unsigned i = 0; i < 56 * 16; i++) {
         printf("%08x\n", set.slot[i / 16][i % 16]);
     }
     for (unsigned i = 0; i < DRAW_LIST_WORDS; i++) {
@@ -120,10 +191,10 @@ int main(int argc, char **argv)
         uint8_t *vram = gfx2_vram(state) + TARGET_BASE;
         for (unsigned i = 0; i < 256; i++) {
             assert(vram[2 * i] + 256 * vram[2 * i + 1] == products[i]);
-            assert(vram[2048 + i] == products[i] / 2);
+            assert(vram[2048 + i] == product_byte(wide, products, i));
         }
     }
-    unsigned bytes = i4 ? 4096 : 640 * 480;
+    unsigned bytes = i4 ? 4096 : gravity ? 69632 : 640 * 480;
     for (unsigned i = 0; i < bytes; i += 4) {
         printf("%08x\n", le_read(gfx2_vram(state) + TARGET_BASE + i));
     }

@@ -79,13 +79,14 @@ Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t
                                         uint8_t *out, uint32_t bank)
 {
     bool dma = bank < 2;
+    bool fixed = false;
     bool requested = false;
     uint32_t block[16];
     uint32_t ready = 0;
     uint32_t remaining = 0;
     while (true) {
-        if (dma && !remaining && bytes) {
-            remaining = g2_dma_plan(out, bytes);
+        if (dma && requested && !remaining && bytes) {
+            remaining = g2_dma_plan(out, bytes, fixed);
         }
         uint32_t count = 0;
         Cons32DeviceStatus status;
@@ -97,6 +98,7 @@ Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t
             if (!bytes) {
                 *CONS32_GFX2_JOB = 0;
             } else if (!requested) {
+                fixed = dma && (*CONS32_GFX2_PP_CAPS & CONS32_GFX2_CAP_FIXED_DMA);
                 ready = TimeEdges();
                 *CONS32_GFX2_JOB_FIRST = first;
                 *CONS32_GFX2_JOB_LENGTH = bytes;

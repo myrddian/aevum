@@ -231,13 +231,13 @@ module csc_test;
 		tick();
 		$display("PASS sequential RAM hits, held miss and fault, last RAM word and BOOT exclusion");
 	endtask
-	task automatic list_word(input [31:0] address);
+	task automatic list_word(input [31:0] address, input [31:0] value=0);
 		while (!mem_req) begin
 			assert(!cpu_grant && !cpu_done);
 			tick();
 		end
 		assert(!mem_write && mem_addr==address);
-		mem_rdata=0;
+		mem_rdata=value;
 		mem_done=1;
 		tick();
 		mem_done=0;
@@ -264,6 +264,56 @@ module csc_test;
 		check_reply(0,0,'h12345678,1);
 		$display("PASS pending DMA takes the next turn, CPU hit credit resumes after END");
 	endtask
+	task automatic download(input int channel);
+		int bank, base;
+		bank='hf005e100+channel*128;
+		base='h1000+channel*256;
+		issue(2,bank+52,15,7<<16); check_reply(0,0,0);
+		issue(2,bank,15,base); check_reply(0,0,0);
+		issue(2,bank+4,15,2); check_reply(0,0,0);
+		issue(2,bank+8,15,base+16); check_reply(0,0,0);
+		issue(2,bank+12,15,1); check_reply(0,0,0);
+		issue(2,bank+36,15,1); check_reply(0,0,0);
+		list_word(base,'h30000000);
+		tick(); // Return the unused CPU grant before the next list request.
+		list_word(base+4,'h100);
+		tick();
+		list_word(base+16,'hf005c38c);
+		tick();
+		list_word(base+20,base+64);
+		tick();
+		list_word(base+24,16);
+		tick();
+		list_word(base+28);
+		for(int i=0;i<16;i++) begin
+			while(!slot0_sel) tick();
+			assert(!mmio_write && mmio_addr=='h20e3 && mmio_lanes==15);
+			repeat(3) begin
+				tick();
+				assert(!slot0_sel && !mem_req);
+			end
+			slot0_rdata=base+i;
+			slot0_status=1;
+			tick();
+			slot0_status=0;
+			while(!mem_req) tick();
+			assert(mem_write && mem_addr==base+64+4*i && mem_wdata==base+i);
+			mem_done=1;
+			tick();
+			mem_done=0;
+			assert(cpu_snoop_valid && cpu_snoop_addr==base+64+4*i);
+			cpu_snoop_ready=1;
+			tick();
+			cpu_snoop_ready=0;
+			tick();
+		end
+		tick();
+		list_word(base+8);
+		tick();
+		list_word(base+12);
+		issue(1,bank+40,15); check_reply(0,0,9);
+		$display("PASS channel %0d fixed PP FIFO through CSC to 16 snooped RAM words",channel);
+	endtask
 	initial begin
 		repeat(3) tick();
 		cold=0;
@@ -287,6 +337,9 @@ module csc_test;
 		issue(1,'hf005c338,15); check_reply(1,0,0);
 		issue(1,'hf005e800,15); check_reply(0,6,'1);
 		device('hf005c300,'h20c0,0,1);
+		for (int i=0;i<8;i++) device('hf005c370+4*i,'h20dc+i,0,1);
+		issue(1,'hf005c390,15); check_reply(1,0,0);
+		issue(1,'hf105c38c,15); check_reply(1,0,0);
 		device('hf027fffc,'hc000,0,3);
 		device('hf005b620,'h188,1,1);
 		device('hf00541fc,127,2,2);
@@ -304,6 +357,8 @@ module csc_test;
 		ram_latency();
 		stream();
 		arbitration();
+		download(0);
+		download(1);
 		issue(2,'hf0054200,15);
 		sup_quiesce=1;
 		cpu_run=0;

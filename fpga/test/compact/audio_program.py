@@ -62,6 +62,8 @@ if "--dsp" in sys.argv:
 
 if "--hole" in sys.argv:
     read(0xf005c300,2)
+    read(0xf005c370,4)
+    read(0xf005c388,6)
     read(0xf005c3fc,3)
     lines.append("stop: JMP stop")
     print("\n".join(lines))

@@ -66,7 +66,7 @@ bool gc_disjoint(const GcBinding *b, CoreView target)
     if (overlaps(target, b->rows)) {
         return false;
     }
-    for (uint32_t i = 0; i < 8; i++) {
+    for (uint32_t i = 0; i < b->program->sample_end; i++) {
         if (b->program->samples[i] && overlaps(target, b->surfaces[i])) {
             return false;
         }
@@ -103,7 +103,10 @@ static bool uniforms(const GcBinding *b, GcSceneInputs *inputs, bool sprite)
         /* DRAWD supplies the matrix and four sprite words. */
         mask &= ~0x0f3c0000u;
     }
-    for (uint32_t i = 0; i < 28 && mask; i++, mask >>= 1) {
+    /* TILE and SPR generally use only the implicit uniforms at U16 and above. */
+    uint32_t first = (mask & 0xffffu) ? 0 : 16;
+    mask >>= first;
+    for (uint32_t i = first; i < 28 && mask; i++, mask >>= 1) {
         if (!(mask & 1u)) {
             continue;
         }
@@ -137,7 +140,7 @@ bool gc_emit_state(const GcBinding *b, GcSceneInputs *inputs, bool sprite)
     if (b->rows && !rows(b)) {
         return false;
     }
-    for (uint32_t i = 0; i < 8; i++) {
+    for (uint32_t i = 0; i < p->sample_end; i++) {
         if (p->samples[i]) {
             CoreView v = inputs && i < 3 ? inputs->surfaces[i] : b->surfaces[i];
             if (!surface(v, i)) {
@@ -145,8 +148,8 @@ bool gc_emit_state(const GcBinding *b, GcSceneInputs *inputs, bool sprite)
             }
         }
     }
-    for (uint32_t i = 0; i < 4; i++) {
-        if (p->tables & (1u << i)) {
+    for (uint32_t i = 0, mask = p->tables; mask; i++, mask >>= 1) {
+        if (mask & 1u) {
             CoreView src = b->lookup[i];
             uint32_t table = src ? gc_surface(src, 0) : gc_constant(b->remap[i], 64);
             uint32_t bind = (src ? 0x16000000u : 0x15000000u) | (i << 8) | table;

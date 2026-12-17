@@ -35,5 +35,18 @@ Cons32DeviceStatus math_diffuse(MathTable *out, const MathVector *normals, const
     return CONS32_DEVICE_OK;
 }
 
+int16_t math_q15_mac(int16_t acc, int16_t a, int16_t b)
+{
+    /* The exact sum fits signed 32 bits, including the negative extreme.
+     * Round in unsigned magnitude so adding the half unit is also safe. */
+    int32_t sum = (int32_t)acc * 32768 + (int32_t)a * (int32_t)b;
+    uint32_t magnitude = sum < 0 ? 0u - (uint32_t)sum : (uint32_t)sum;
+    int32_t value = (int32_t)((magnitude + 16384u) >> 15);
+    if (sum < 0) {
+        return value >= 32768 ? -32768 : -value;
+    }
+    return value > 32767 ? 32767 : value;
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: LGPL-3.0-or-later

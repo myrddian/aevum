@@ -72,6 +72,8 @@ task automatic program_word;
 				if (q[31:28] == 4) indexed_op <= 1;
 				if (q[31:28] == 1)
 					need_tex[q[22:20]] <= 1;
+				if (q[31:28] == 1 && |q[19:17])
+					need_numeric[q[22:20]] <= 1;
 				if (q[31:28] == 2 || q[31:28] == 3)
 					need_four[q[22:20]] <= 1;
 				if (q[31:28] == 2)

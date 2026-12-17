@@ -221,6 +221,11 @@ static void probe(const Gfx2Cp *cp, uint32_t space, uint32_t block, enum probe_k
     uint8_t *state = cp->memory;
     bool hit = graphics_is_compact(state) ? kind == HINT || compact_hit(state, block)
                                           : reference_hit(cp, space, block, kind);
+    if (cp->profile != NULL && kind == SAMPLE) {
+        Gfx2PpStats *stats = gfx2_profile_stats(cp->profile);
+        stats->hits += hit;
+        stats->misses += !hit;
+    }
     if (hit) {
         return;
     }

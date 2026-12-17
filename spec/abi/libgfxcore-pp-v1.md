@@ -123,7 +123,18 @@ Use word-aligned, role-zero, 8 bpp VRAM views. The first row of a table
 contains 256 byte values. CORE counts 256 bytes of VRAM traffic for each
 band that loads the table. A palette holds 256 RGB words for `CORE_PALETTE_ALL`
 or 16 words for a bank from 0 to 15. A palette change belongs to a frame.
-Submit it with `core_submit`, with or without a raster flip.
+Submit it with `core_submit`, with or without a raster flip. Reuse the uploaded
+views across presentations. [PPCHECK fields](../../tests/graphics/fields.c)
+keeps two palettes and two curves resident. Each accent view covers 64
+bytes of the palette. Wait for CORE_PUBLISHED before reusing its storage.
+
+The [typed TEX operations](../graphics/pp-compute.md#managed-numerical-input)
+require compact PP_CAPS bit 4 and a managed CORE_INPUT view at 8 bpp.
+`core_program` checks support and tracks that requirement even if the
+same slot also supplies ordinary TEX. A typed TEX and TILE cannot share
+one input binding. For older targets construct a byte-only program with
+`pp_load_le` and sign extend as needed. The native and fallback paths
+are illustrated by [GRAVITAS](../../examples/graphics/gravitas/kernels.c).
 
 `core_compute` records a full dispatch, ENDB and FENCE. Pass 8, 16 or 32.
 Width and stride are bytes. A width of 10 and stride of 12 holds five
@@ -183,6 +194,11 @@ on BUSY from an occupied bank or IO from a failed transfer. Discard all
 partial data on failure. INVALID and FAULT_UNAVAILABLE before transfer
 allow retry using the CPU path. The default core_readback never takes a
 DMA bank.
+
+Capability bit 3 of PP_CAPS selects fixed-source COPY on either compact bank.
+The driver waits for up to 16 available words, issues one descriptor for that
+burst and waits for its terminal event under the graphics guard. Earlier
+hardware receives one descriptor per word. The public call is still blocking.
 
 An accepted job retains the list and descriptor words known to occupy
 the working bank, including data slots beyond a short job's prefix.

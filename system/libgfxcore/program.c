@@ -10,6 +10,7 @@
 #include "storage.h"
 
 #include <cons32_g2_driver.h>
+#include <cons32_gfx2.h>
 #include <string.h>
 
 #define PROGRAMS 32u
@@ -38,11 +39,17 @@ void gc_pp_reset(bool lost)
 static bool require_sample(GcProgram *p, uint32_t s, uint32_t type)
 {
     uint32_t old = p->samples[s];
+    if ((old == GC_TILE && type == GC_NUMERIC) || (old == GC_NUMERIC && type == GC_TILE)) {
+        return false;
+    }
     if (old && (old == GC_MAP) != (type == GC_MAP)) {
         return false;
     }
     if (type > old) {
         p->samples[s] = type;
+    }
+    if (s >= p->sample_end) {
+        p->sample_end = (uint8_t)(s + 1);
     }
     return true;
 }
@@ -73,7 +80,8 @@ static bool sample(GcProgram *p, uint32_t fetch)
             return false;
         }
     }
-    return require_sample(p, (fetch >> 20) & 7u, op == 1 ? GC_TEX : GC_TILE);
+    uint32_t tex = (fetch & 0xe0000u) ? GC_NUMERIC : GC_TEX;
+    return require_sample(p, (fetch >> 20) & 7u, op == 1 ? tex : GC_TILE);
 }
 
 static GcProgram *lookup(CoreProgram id)
@@ -95,11 +103,15 @@ Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *w
     }
     GcProgram code = {0};
     bool extended = pairs > 16;
+    uint32_t caps = 1;
     code.pairs = pairs;
     code.charge = 1;
     for (uint32_t i = 0; i < pairs; i++) {
         uint32_t fetch = words[2 * i];
         uint32_t alu = words[2 * i + 1];
+        if ((fetch >> 28) == 1 && (fetch & 0xe0000u)) {
+            caps |= CONS32_GFX2_CAP_NUMERIC_TEX;
+        }
         extended |= (fetch & 0x7e0u) != 0 || (alu >> 26) >= 24;
         if (!pp_pair_valid(fetch, alu) || !sample(&code, fetch)) {
             return CONS32_DEVICE_INVALID;
@@ -114,8 +126,8 @@ Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa, const uint32_t *w
     if (!code.expanded) {
         return CONS32_DEVICE_INVALID;
     }
-    if (extended) {
-        Cons32DeviceStatus status = g2_driver_pp_check(1);
+    if (extended || caps != 1) {
+        Cons32DeviceStatus status = g2_driver_pp_check(caps);
         if (status != CONS32_DEVICE_OK) {
             return gc_result(status);
         }
@@ -266,6 +278,9 @@ static bool matches(uint32_t type, CoreView view)
     if (type == GC_MAP) {
         return s.space == CORE_MAP;
     }
+    if (type == GC_NUMERIC) {
+        return s.space == CORE_INPUT && s.bpp == 8 && (s.flags & CORE_MANAGED);
+    }
     return s.space == CORE_INPUT && (s.bpp == 4 || (type != GC_TILE && s.bpp == 8));
 }
 
@@ -349,15 +364,20 @@ bool gc_ready(const GcBinding *b, const GcSceneInputs *inputs)
         return false;
     }
     CoreSurface rows;
-    for (uint32_t i = 0; i < 4; i++) {
-        if (b->lookup[i] && (b->program->tables & (1u << i)) && !gc_view(b->lookup[i], &rows)) {
+    for (uint32_t i = 0, mask = b->program->tables; mask; i++, mask >>= 1) {
+        if ((mask & 1u) && b->lookup[i] && !gc_view(b->lookup[i], &rows)) {
             return false;
         }
     }
     if (b->rows && !gc_view(b->rows, &rows)) {
         return false;
     }
-    for (uint32_t i = 0; i < 8; i++) {
+    /* Scene overrides reserve S0..S2 even for a program that omits them. */
+    uint32_t end = b->program->sample_end;
+    if (inputs && end < 3) {
+        end = 3;
+    }
+    for (uint32_t i = 0; i < end; i++) {
         CoreView v = b->surfaces[i];
         if (inputs && i < 3) {
             if (v) {

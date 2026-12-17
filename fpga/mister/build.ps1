@@ -7,10 +7,14 @@ param(
     [switch] $FastFit,
     [switch] $CompactV2,
     [ValidateSet(8,12)] [int] $PpGroups = 8,
-    [switch] $ClockWait
+    [switch] $ClockWait,
+    [ValidateRange(1,2147483647)] [int] $PlacementSeed = 1
 )
 $ErrorActionPreference = "Stop"
 if ($CompactV2 -and $ClockWait) {throw "Compact V2 has no clock wait instruction"}
+if (!$CompactV2 -and $PSBoundParameters.ContainsKey("PlacementSeed")) {
+    throw "PlacementSeed requires CompactV2"
+}
 $revision = "d6324f239f43d3b357ddcd82326e10533e32af6e"
 $fpga = Split-Path -Parent $PSScriptRoot
 $Template = (Resolve-Path -LiteralPath $Template).Path
@@ -51,9 +55,10 @@ if ($CompactV2) {
     if ($PpGroups -eq 8) {
         $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "PP_EIGHT=1"'
     }
-    # Build 64c closes timing with the template seed, including the packed blitter.
+    # Keep the pinned template intact. Change only the generated project's placement seed.
     $seed = 'set_global_assignment -name SEED'
     if (($qsf -split "\r?\n") -notcontains "$seed 1") {throw "Pinned template lacks the expected placement seed"}
+    $qsf = $qsf.Replace("$seed 1", "$seed $PlacementSeed")
     [IO.File]::WriteAllText($settings, $qsf.Replace("#$fb", $fb))
     & python -B (Join-Path $PSScriptRoot compact.py) $Build
     if ($LASTEXITCODE) {throw "Compact V2 staging failed. Build build/font8x16.bin first."}

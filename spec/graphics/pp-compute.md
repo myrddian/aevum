@@ -35,6 +35,25 @@ Replace N in the draw charge by the expanded length. Each loop costs
 fits 24 bits. Form the draw product in 64 bits. The model checks the expanded
 work budget before executing a loop draw.
 
+## Managed numerical input
+
+Capability bit 4 enables TEX field 19..17. Zero retains legacy sampling.
+Values 1, 2, 3 and 4 select signed byte, unsigned halfword, signed halfword
+and word. Reject 5–7. Nonzero codes require a managed 8 bpp input at DRAW.
+Apply LIN, AFF or REG to the first **byte**. For packed elements at column
+i supply x = i times element size (REG), or scale the affine step. LIN is
+a sliding window. Unaligned starts are legal. Normalise the first byte
+as usual, then return zero for an incomplete element at the end of a row.
+Never read padding. Assemble low byte first and sign extend signed values.
+Word results are raw two's complement bits.
+
+The experimental general sampler issues one four-lane request per byte.
+Each goes through REQUEST, RESPONSE and SAMPLE, waiting for acceptance
+and reply. Inactive requests skip the bus. Only the last SAMPLE writes
+the register. A failed beat discards the partial value. ALU operand read
+follows that write. Width does not change the number of logical pairs.
+The C device charge estimates logical cost. Use RTL to time this serial path.
+
 ## Numerical bands
 
 BANDS immediate bits 6..5 select indexed, numerical byte, halfword or word
@@ -98,6 +117,11 @@ generation. The graphics owner must release on handoff. A reset clears validity.
 | F005C388 | Available words, 0 through 16 | Reserved |
 | F005C38C | Pop little-endian word or Busy | Reserved |
 
+The compact CSC routes this full-word range to graphics slot 0 for
+both the CPU and list engines. The local word numbers are 20DC through
+20E3 hexadecimal. F005C390 is outside the range. An address with a
+different upper byte cannot alias the FIFO through this route.
+
 A download skips stride padding and zero-fills a final partial word. The model
 produces up to one word per tick, stopping before a full FIFO. Empty and stale
 requests cannot expose prior data. Poll the available count before popping.
@@ -152,8 +176,8 @@ The board build selects eight or twelve unretired groups including the issue
 register. This changes no commands or guest-visible resource limits.
 Managed TEX, local REMAP and numerical work share the four ALUs. The
 sampler and instruction selector can advance different groups. Each group
-holds two sample slots. The second can prefetch an independent LIN or AFF
-one pair ahead, never across loop control. REG waits for the current PC.
+holds two sample slots. In ADR 0064 the second can prefetch an independent
+LIN or AFF one pair ahead. REG waits for the current PC in that design.
 Each reservation is bound to one group, sample slot and eight-bit PC.
 Hardware tags identify the slot and group. A reservation cannot be
 reused until retirement. The simulator also checks the PC at issue.
@@ -174,3 +198,11 @@ The PP adds a 34-bit output for four byte indices and a table selector
 and a 32-bit synchronous input from the existing four REMAP copies.
 Read at X and consume on the following clock. Both sides are internal
 to vr_pp. No external ports change.
+
+### Experimental overlapping sampler (ADR 0067)
+
+Release the front end at normalisation. Retain the request identity through
+row multiplication and horizontal addition on the following two edges.
+Block the next normalisation while the old sum is stalled. Look ahead up to
+two pairs across a vacant FETCH, stopping at control. A REG read can pass
+one pair only if neither coordinate can be written by it.

@@ -13,6 +13,8 @@
  * F005C300, the working banks and the upload window. A V1 machine has none of them. FRAME
  * (F005C008, CONS32_VIDEO_FRAME) and GRAPHICS_RELEASE (F005C0B0) keep their v13 addresses. */
 #define CONS32_GFX2_PP_CAPS ((const __device uint32_t *)0xF005C370)
+#define CONS32_GFX2_CAP_FIXED_DMA 8u
+#define CONS32_GFX2_CAP_NUMERIC_TEX 16u
 #define CONS32_GFX2_JOB ((__device uint32_t *)0xF005C374)
 #define CONS32_GFX2_JOB_TOKEN ((const __device uint32_t *)0xF005C378)
 #define CONS32_GFX2_JOB_FIRST ((__device uint32_t *)0xF005C37C)

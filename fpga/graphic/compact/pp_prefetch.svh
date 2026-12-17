@@ -9,6 +9,7 @@ localparam int CONTEXTS = 8;
 localparam int CONTEXTS = 12;
 `endif
 logic [CONTEXTS-1:0] live, busy, complete_group, trapped, current_slot, wants, ahead;
+logic [CONTEXTS-1:0] distant;
 logic [3:0] first_ctx, next_ctx;
 logic [7:0] group_pc [0:CONTEXTS-1];
 logic [23:0] location [0:CONTEXTS-1];
@@ -20,7 +21,30 @@ logic [9:0] tags [0:31];
 logic offered;
 wire [3:0] tex_high;
 wire tex_byte;
-wire stream_tex = texture_mode && front == TEX_ADDR && (!offered || req_ready);
+// DECODE overlaps the old row multiply. SEED can overlap the final sum.
+// Keep tx, ty and eligible stable until the sum has been registered.
+logic row_pending, sum_pending;
+logic [4:0] sum_slot;
+logic [2:0] sum_binding;
+logic sum_byte;
+wire stream_tex = texture_mode && sum_pending && (!offered || req_ready);
+wire hold_coords = texture_mode && front == NORMALIZE && sum_pending && !stream_tex;
+wire finish_coords = texture_mode && ((front == NORMALIZE && !hold_coords && !slow_wrap) ||
+	(front == DIV_END && axis_y));
+always_ff @(posedge clk) begin
+	if (reset || !texture_mode) begin
+		row_pending <= 0;
+		sum_pending <= 0;
+	end else begin
+		row_pending <= finish_coords;
+		if (row_pending || stream_tex) sum_pending <= row_pending;
+		if (finish_coords) begin
+			sum_slot <= fetching_slot;
+			sum_binding <= binding_s;
+			sum_byte <= tex_byte;
+		end
+	end
+end
 wire [9:0] response_tag = tags[tag_out];
 wire [4:0] slot_done = response_tag[9:5];
 wire [3:0] fault_id = slot_done[4:1];
@@ -63,11 +87,12 @@ generate for (c=0;c<CONTEXTS;c++) begin : candidates
 end endgenerate
 wire [3:0] t_id = oldest(want_t);
 wire [4:0] t_slot = look[t_id];
-wire t_start = texture_mode && front == IDLE && |want_t;
-wire [7:0] t_pc = group_pc[t_id]+{7'd0,!wants[t_id] || reserved[slot[t_id]]};
+wire t_start = texture_mode && (front == IDLE || finish_coords) && |want_t;
+wire next_sample = !wants[t_id] || reserved[slot[t_id]];
+wire [7:0] t_pc = group_pc[t_id] + (next_sample ? (distant[t_id] ? 8'd2 : 8'd1) : 8'd0);
 wire [3:0] i_id = oldest(want_i);
 wire t_read = texture_mode && front == DECODE && reg_fetch;
-wire i_start = texture_mode && |want_i && !t_read;
+wire i_start = texture_mode && |want_i && (!t_read || !r_valid);
 wire admit = launch && texture_mode;
 wire w_fetch;
 logic [3:0] r_id, x_id, w_id;
@@ -94,7 +119,7 @@ always_ff @(posedge clk) begin
 			sample_pc[t_slot] <= t_pc;
 		end
 		if (stream_tex) begin
-			tags[tag_in] <= {fetching_slot,tex_byte,tex_high};
+			tags[tag_in] <= {sum_slot,sum_byte,tex_high};
 			tag_in <= tag_in + 1'b1;
 		end
 		if (rsp_valid) begin
