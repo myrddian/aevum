@@ -14,7 +14,17 @@
  * through its own dl_run into a copy of a base image and presents the result with present
  * rectangle, prints DRAW REF and waits for a character. It then presents the base again, sends the
  * same lists with gui_draw, the second with continues set, and prints DRAW DONE and each reply. The
- * test compares the two screens. A character after that closes the window.
+ * test compares the two screens.
+ *
+ * A character then runs a step held open: a FILL of colour 30 that ends its step, then a FILL of 31
+ * over it with continues set, and prints DRAW OPEN. The desktop must not show 31 while the step is
+ * open (but, on the GPU path, does once its hold runs out). A character sends the last list, a FILL
+ * of 32, and prints DRAW SHUT. A character after that has a task of its own open a second window,
+ * send it a list and close it at once, which the desktop takes in one turn, and prints DRAW CLOSED
+ * with both replies and the exposes the first window got meanwhile: the texture retired just after a
+ * list must not cost the desktop a lost frame, which exposes every window that draws lists. It then
+ * prints the reply to a first list of the second window that named the first one's command
+ * allocation, which another window has bound: KERR_BUSY (-6). A last character closes the window.
  *
  * The fourth list is text for the desktop's tile program: a row of 17 style pairs, which sets slot 0
  * again mid-row, runs on two places of the 8-pixel grid, glyphs that a clip cuts through, and a FILL
@@ -24,12 +34,14 @@
 #define KEY 0
 #define LISTS 4
 #define WORDS 192
+#define HOLD_WORDS 16
 
 static GuiWindow window;
 static uint8_t base[W * H];
 static uint8_t expected[W * H];
 static uint8_t source[W * H];
 static uint32_t words[LISTS][WORDS];
+static int32_t closed[3];
 static DlList lists[LISTS] = {{words[0], WORDS, 0}, {words[1], WORDS, 0}, {words[2], WORDS, 0}, {words[3], WORDS, 0}};
 
 static void images(void)
@@ -79,6 +91,62 @@ static bool record(void)
            dl_pixels(&lists[2], 40, 2, 20, 20, KEY) && text_list(&lists[3]);
 }
 
+/* Sends one FILL over the FILL area of the first list, in the colour given. */
+static int32_t fill(GuiWindow *w, uint8_t colour, bool continues)
+{
+    uint32_t hold[HOLD_WORDS];
+    DlList l = {hold, HOLD_WORDS, 0};
+    if (!dl_fill(&l, 2, 2, 20, 10, colour)) {
+        return -1;
+    }
+    return gui_draw(w, l.words, l.count, continues);
+}
+
+/* A first list for w that names the probe window's command allocation, bound already: the desktop
+ * answers KERR_BUSY and binds nothing, so w's own allocation binds after it. */
+static int32_t squat(GuiWindow *w)
+{
+    KMessage msg = {0};
+    GuiDraw request = {w->handle, w->offset, {window.draw, 0, 4}, 0};
+    msg.type = GUI_DRAW;
+    msg.size = sizeof request;
+    memcpy(msg.data, &request, sizeof request);
+    return MsgSend(w->service, &msg, &msg) == 0 ? (int32_t)msg.type : -100;
+}
+
+/* At system priority, above the desktop's: the desktop's reply to the list runs this task at once,
+ * so its close reaches the desktop in the same turn as the list. */
+static void close_task(void)
+{
+    GuiWindow other = {0};
+    if (gui_open(&other, "Close", W, H)) {
+        closed[0] = -100;
+        return;
+    }
+    TaskSleep(300);
+    closed[2] = squat(&other);
+    closed[0] = fill(&other, 33, false);
+    closed[1] = gui_close(&other);
+}
+
+/* Runs close_task, then returns how many exposes the probe's own window got meanwhile, or -1. */
+static int32_t close_other(void)
+{
+    uint32_t event;
+    int32_t exposes = 0;
+    while (gui_poll(&window, &event) == 1) {
+    }
+    int32_t id = TaskSpawnFn(close_task, "closer", TASK_SYSTEM, 1);
+    if (id < 0 || TaskWait(id) != 0) {
+        return -1;
+    }
+    TaskSleep(300);
+    while (gui_poll(&window, &event) == 1) {
+        exposes += event == GUI_EVENT_EXPOSE;
+    }
+    return exposes;
+}
+
 static void wait_key(void)
 {
     while (!KeyAvail()) {
@@ -122,6 +190,15 @@ int main(void)
         got[i] = gui_draw(&window, lists[i].words, lists[i].count, i == 1);
     }
     Print("DRAW DONE %d %d %d %d\n", got[0], got[1], got[2], got[3]);
+    wait_key();
+    got[0] = fill(&window, 30, false);
+    got[1] = fill(&window, 31, true);
+    Print("DRAW OPEN %d %d\n", got[0], got[1]);
+    wait_key();
+    Print("DRAW SHUT %d\n", fill(&window, 32, false));
+    wait_key();
+    int32_t exposes = close_other();
+    Print("DRAW CLOSED %d %d %d %d\n", closed[0], closed[1], exposes, closed[2]);
     wait_key();
     return gui_close(&window);
 }

@@ -121,6 +121,11 @@ static U0 RingDrain(CoreView image)
     Bool pixels = ring_y + ring_h != 0;
     CoreView view = 0;
 
+    // Opens the draft first, so a failure in an upload still marks it as holding lists, and expose
+    // follows when it is lost.
+    if (pixels || TextStaged() || ring_count) {
+        ScreenDraft();
+    }
     if (pixels || TextStaged()) {
         I32 slot = RingSlot();
         view = pixels ? RingUpload(slot) : 0;

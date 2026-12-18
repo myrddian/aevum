@@ -706,12 +706,19 @@ later list must use the same one. The GUI refuses, with `KERR_INVALID`, a
 handle that is a window, launch record or clipboard item, a range that does
 not lie within the 16384 bytes, a size that is not a multiple of 4, a page
 that is not the writable image, another task's window and a malformed list.
-A closed window is `KERR_NOT_FOUND`. The client can still write the range, so
+A closed window is `KERR_NOT_FOUND`. A first list whose handle another window
+has already bound, because another task named it first, or whose allocation
+the GUI cannot map at the time, is `KERR_BUSY`: the GUI binds nothing, and the
+client keeps the step and sends it again later. A handle bound by another
+window stays refused until that window closes. The client can still write the range, so
 the GUI first copies the list into its own memory, then checks and runs only
 the copy. It runs the list before it replies, so the client may reuse the
 range at once. `GUI_DRAW_CONTINUES` (bit 0 of the flags) marks every list of a
 step but the last: the GUI runs each at once but shows the window's changes
-only after the last. A GUI that knows type 17 accepts lists for every window
+only after the last. While such a step is open on the GPU path the DESKTOP
+frame composes nothing, for at most 250 ms; after that the GUI shows the step
+as far as it has run, so a client that never sends the last list cannot stop
+the desktop. A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 `KERR_INVALID` to the first list, after which the client presents pixels for

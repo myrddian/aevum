@@ -37,7 +37,9 @@ Rules the protocol keeps:
   copies the list into its own memory, then validates and runs only the copy.
 - **Long steps.** A step that does not fit in the 16 KiB command allocation goes as several
   lists, all but the last with the continues flag. Each runs at once, but the window is
-  composited only after the last, so a step never shows half done.
+  composited only after the last, so a step never shows half done. On the GPU path the window's
+  texture is half drawn meanwhile, so the desktop composes nothing until the last list, for at
+  most 250 ms; then it shows the step as it is, so a client cannot stop the desktop.
 - **Text is batched.** A tile-program draw for each run is too dear: the spike measured 49,000
   to 103,000 cycles for a 100-glyph row, against 13,800 to 14,800 with ten rows in one band. The
   desktop collects runs, grouped by place on the 8-pixel tile grid and clip, and draws a batch as
@@ -63,7 +65,7 @@ A wheel notch in CREATE's code view fell from 15.0M cycles of latency (CREATE 8.
 by profile) to 2.83M (about 1.1 to 1.3M by profile), and a whole code view redraws in 1.88M. Every
 LIBKIT control and app gains without changing its drawing code; programs that draw their own
 pixels without LIBKIT do not. The software executor stays as the reference and the fallback, and
-the two paths are tested for equal pixels (`make test-create`). The desktop owns a command
-allocation, a staging ring and a batch of text runs for each window, and must handle expose
-correctly. LIBKIT's per-pixel `kit_icon` is now the largest remaining cost of a redraw that
+the two paths are tested for equal pixels (`make test-create-replay`, in `make test-slow`). The
+desktop owns a command allocation, a staging ring and a batch of text runs for each window, and
+must handle expose correctly. LIBKIT's per-pixel `kit_icon` is now the largest remaining cost of a redraw that
 touches the toolbar.

@@ -18,29 +18,46 @@
 
 static U32 draw_words[GUI_DRAW_BYTES / 4];
 
-// Binds the window's command allocation at its first list, then accepts only that handle.
-static Bool DrawBind(class GuiState *g, class Pane *p, I32 handle)
+// Binds the window's command allocation at its first list, then accepts only that handle: 0, or
+// KERR_INVALID for a handle that is malformed or not the bound one. A handle another window has
+// bound, or one the GUI cannot map now, is KERR_BUSY: the client keeps its step and tries again.
+static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
 {
     if (p->draw_handle) {
-        return handle == p->draw_handle;
+        return handle == p->draw_handle ? 0 : KERR_INVALID;
     }
-    if (handle <= 0 || SurfaceInUse(g, handle)) {
-        return false;
+    if (handle <= 0 || handle == clipboard.handle) {
+        return KERR_INVALID;
+    }
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *q = &g->panes[i];
+        if (q->used && (q->shared_id == handle || q->control == handle)) {
+            return KERR_INVALID;
+        }
+        if (q->used && q->draw_handle == handle) {
+            return KERR_BUSY;
+        }
     }
     p->draw_base = ShmMap(handle, 0, GUI_DRAW_BYTES);
     if (p->draw_base == NULL) {
-        return false;
+        return KERR_BUSY;
     }
     p->draw_handle = handle;
-    return true;
+    return 0;
 }
 
-// Copies the list out of the shared range once: 0, or KERR_INVALID for a range outside it.
+// Copies the list out of the shared range once: 0, or the refusal (DrawBind) or KERR_INVALID for a
+// range outside it.
 static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 {
-    if (list->offset > GUI_DRAW_BYTES || list->size > GUI_DRAW_BYTES - list->offset || list->size & 3 ||
-        !DrawBind(g, p, list->handle)) {
+    I32 bound;
+
+    if (list->offset > GUI_DRAW_BYTES || list->size > GUI_DRAW_BYTES - list->offset || list->size & 3) {
         return KERR_INVALID;
+    }
+    bound = DrawBind(g, p, list->handle);
+    if (bound != 0) {
+        return bound;
     }
     memcpy(draw_words, p->draw_base + list->offset, list->size);
     return 0;
@@ -93,6 +110,9 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     if (p->draw_gpu) {
         DrawExpose(p);
     }
+    // A step begun on the GPU goes on in the GUI's copy and no longer holds the frame (DrawHold):
+    // the expose has the client draw the whole window again.
+    p->draw_open = false;
 #endif
     if (dl_run(&t, draw_words, req->list.size / 4, bounds) != 0) {
         return KERR_INVALID;

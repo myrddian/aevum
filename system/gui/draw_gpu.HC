@@ -23,6 +23,11 @@
 
 static U32 text_words[TEXT_PREFIX + GUI_DRAW_BYTES / 4];
 
+// DrawHold: whether the frame is held for an open step, and since when.
+#define DRAW_HOLD_MS 250
+static Bool hold_on;
+static U32 hold_since;
+
 class GpuRun {
     class Pane *p;
     U8 *page;      // the client's writable image
@@ -245,11 +250,13 @@ static U0 GpuStart(class Pane *p)
 }
 
 // Holds a list's bounds until its step ends, then has the frame compose them from the texture.
+// Until then the texture is half drawn, and DrawHold keeps the frame from composing at all.
 static U0 GpuShow(class GuiState *g, class Pane *p, Bool continues, I32 *bounds)
 {
     I32 *b = p->draw_held;
     I32 merged[4];
 
+    p->draw_open = continues;
     PixelsUnion(bounds, b, merged);
     memcpy(b, merged, sizeof(merged));
     if (continues) {
@@ -266,6 +273,39 @@ static U0 GpuShow(class GuiState *g, class Pane *p, Bool continues, I32 *bounds)
         }
     }
     memset(b, 0, 4 * sizeof(I32));
+}
+
+// Whether the DESKTOP frame waits for a step still open on the GPU path. Any compose of that window,
+// for its own damage or another's, a move or a theme, would read its half-drawn texture, so the frame
+// draws nothing until the step's last list. A hold lasts at most DRAW_HOLD_MS: then the open steps are
+// shown as they are, and the next hold waits for a turn with none open, so a client that never sends
+// its last list cannot stop the desktop.
+static Bool DrawHold(class GuiState *g)
+{
+    I32 none[4] = {0, 0, 0, 0};
+    Bool open = false;
+
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        open = open || (g->panes[i].used && g->panes[i].draw_open);
+    }
+    if (!open) {
+        hold_on = false;
+        return false;
+    }
+    if (!hold_on) {
+        hold_on = true;
+        hold_since = TimeMs();
+    }
+    if (TimeMs() - hold_since < DRAW_HOLD_MS) {
+        return true;
+    }
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (p->used && p->draw_open) {
+            GpuShow(g, p, false, none);
+        }
+    }
+    return false;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
