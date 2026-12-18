@@ -3,22 +3,6 @@
 
 wire [32:0] end_a = {1'b0,pa} + 33'd786432;
 wire [32:0] end_b = {1'b0,pb} + 33'd786432;
-task automatic check_frame;
-	begin
-		if (state == FRAME_CHECK) begin
-			if (tail || |(pa[1:0] | pb[1:0]) || |(flags & ~32'h11) ||
-				(flags[4] && !pair_valid))
-				refuse(DESC);
-			else
-				state <= FRAME_PAIR;
-		end else if (end_a > 16777216 || end_b > 16777216 ||
-			(pair_valid && {1'b0,pa} < end_b && {1'b0,pb} < end_a))
-			refuse(BOUNDS);
-		else
-			read_desc(SURFACE,16,15);
-	end
-endtask
-
 wire [2:0] bind_id = imm[2:0];
 wire [2:0] fmt = d3[2:0];
 wire [2:0] space_id = d3[6:4];
@@ -92,8 +76,7 @@ task automatic descriptor_word;
 			1: d1 <= q;
 			2: d2 <= q;
 			3: d3 <= q;
-			default: if (n >= (action == FRAME ? 6 : 4) && q != 0)
-				tail <= 1;
+			default: ;
 		endcase
 		case (action)
 			FRAME: case (n)
@@ -135,7 +118,10 @@ endtask
 
 task automatic set_target;
 	begin
-		if (imm[4:0] == 0 || !d3[31] || fmt != 3)
+		// The walker's row counter is 12 bits and the band store takes
+		// size minus one. Without these the run would never finish.
+		if (imm[4:0] == 0 || !d3[31] || fmt != 3 || d1[15:0] == 0 || d1[31:16] == 0 ||
+			d1[31:16] > 4096)
 			refuse(DESC);
 		else if (space_id != 0 || role >= 3)
 			refuse(TRANSFER);
@@ -192,8 +178,7 @@ task automatic next_descriptor;
 		end else begin
 			state <= ADVANCE;
 			case (action)
-				FRAME: state <= (CHECK || metadata) ? FRAME_CHECK : INIT;
-				SURFACE: state <= SURF_START;
+				FRAME: state <= FRAME_HOLD;
 				BIND: bind_surface();
 				SKIP_BIT: state <= SKIP_READ;
 				RTEX: if (byte_count(d1[12:0],fmt) < {7'd0,row_length,2'b00})

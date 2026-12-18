@@ -103,9 +103,10 @@ The producer fills the physical descriptor and list window at `F0260000` and `F0
 
 | STATUS at F005C308 | Meaning |
 |---|---|
-| 1–0, 5–4, 8 | Frame state, commit state and deferred flag as in v14 |
+| 1–0, 5–4, 8 | Frame state, commit state and deferred flag as in v14. The prototype produces commit states 0 and 2 only, and DEFERRED reads zero |
 | 9 | List error for the active commit |
 | 10 | One walker checks work as it executes |
+| 11 | LOST, prototype. See below |
 | 12 | Raster front page |
 
 Software checks lists and descriptor ranges before submission. An accepted commit may start and subsequently fail. A failed frame is not published. Its earlier VRAM writes may persist. Read FRAME_COMMIT at `F005C31C` with STATUS. A matching failure completes an outstanding publication wait with INVALID. Check published stamps first because an older frame may still be awaiting presentation. Do not use a fixed difference between STARTED and PUBLISHED as a count of queued work. A new launch or release clears the error indication. Rebuild any affected surfaces before reuse.
@@ -136,23 +137,23 @@ edge on which the selected engine accepts the word. This includes PP
 configuration at a fence or list end. The CP reports completion only
 after that acceptance and all outstanding operations have finished.
 
-An engine fault is terminal until machine reset. The CP holds FAILED
-on its existing three-bit dispatch reply and returns one error completion
-through the usual 34-bit event and retirement handshake. COMMIT_RESULT
-reports code 10 (ENGINE) and the walker's word index at detection.
-An overlapping PP or blitter request may belong to an earlier command.
-The controller records the list error once and blocks replay, including
-after GRAPHICS_RELEASE. COMMIT and working-bank writes return Busy
-(reason 4) without changing the banks or commit sequence. RELEASE still
-clears the list error and stops queued work. It cannot restart an aborted
-engine. Ordinary list errors remain recoverable without reset.
+**Prototype (ADR 0070).** An engine fault loses the device instead of
+needing a machine reset. The CP returns one error completion through the
+usual 34-bit event and retirement handshake, and COMMIT_RESULT reports
+code 10 (ENGINE) and the walker's word index at detection. An overlapping
+PP or blitter request may belong to an earlier command. The controller
+then sets [LOST](mmio-v14.md#compact-prototype-device-lost), resets the CP,
+PP, blitter, scratch and drain engines, and drops replay. An upload drain
+fault and a scanout fault do the same. A scanout fault also resets the
+display pipeline. COMMIT returns Busy (reason 4) and OPEN returns result 1
+until software writes GFX_CONTROL bit 2. Working-bank writes still succeed.
+Ordinary list errors remain recoverable without reset.
 
 Upload backpressure delays the addressed FIFO write. A busy scanout
 holds a due blank until it can be accepted. Other graphics activity
 continues in both cases. The architectural FIFO can reach level zero
 while the physical drain is still writing VRAM. UPLOAD_STATUS stays
-DRAINING and the page locks remain in force until the bridge acknowledges
-the last DDR write. Poll IDLE for completion.
+DRAINING until the bridge acknowledges the last DDR write. Poll IDLE for completion.
 
 The DDR port accepts a write on a rising graphics clock with write
 asserted and busy low. It must order later reads of those bytes after the

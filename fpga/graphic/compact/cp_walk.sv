@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 module cp_walk (
-	input logic clk, reset, launch, metadata, job,
+	input logic clk, reset, launch, job, hold,
 	output wire [33:0] events,
 	input logic front,
 	output logic [12:0] address,
@@ -31,12 +31,11 @@ module cp_walk (
 );
 	`include "cp_decode.svh"
 	localparam logic [3:0] ENGINE = 10;
-	typedef enum logic [5:0] {IDLE, INIT, REQ, TAKE, NEXT_D, FRAME_CHECK, FRAME_PAIR,
-		SURF_START,SURF_WAIT, FETCH, HEAD, ARG1, ARG2, EXECUTE, SKIP_READ, SKIP_TEST,
-		ADVANCE, CONFIGURE, FINISH, FAULT, BARRIER, BAND_CHECK, BAND_PREP,
+	typedef enum logic [5:0] {IDLE, INIT, REQ, TAKE, NEXT_D, FRAME_HOLD, FETCH, HEAD, ARG1, ARG2,
+		EXECUTE, SKIP_READ, SKIP_TEST, ADVANCE, CONFIGURE, FINISH, FAULT, BARRIER, BAND_CHECK, BAND_PREP,
 		DRAW_BOX, CLIP, CLIPPED, POS, ROW, ROW_REQ, ROW_WAIT, RESTORE, RESTORE_Q,
 		GROUP, SPR_U, CHECK_INPUT, X_START, X_WAIT, SEND, ABORTED, LUT_REQ, LUT_WAIT} state_t;
-	typedef enum logic [3:0] {FRAME,SURFACE,BIND,PROGRAM,UNIF,RTABLE,RTEX,
+	typedef enum logic [3:0] {FRAME,BIND,PROGRAM,UNIF,RTABLE,RTEX,
 		BAND_TARGET,SPRITE,TRANSFER_DESC,SRC,DST,SKIP_BIT,LOOKUP} action_t;
 	state_t state, resume;
 	action_t action;
@@ -57,7 +56,6 @@ module cp_walk (
 	logic [11:0] desc_base;
 	logic [8:0] n, final_n;
 	logic [31:0] d0,d1,d2,d3;
-	logic tail;
 	logic [7:0] bindings [0:7];
 	logic [7:0] tex8,tex4,maps,managed,inputs;
 	logic [7:0] need_tex,need_four,need_map,need_numeric;
@@ -110,13 +108,12 @@ module cp_walk (
 	wire [3:0] x_error;
 	wire [31:0] x_word;
 	localparam bit CHECK=0, SINGLE=1;
-	// Only words 0, 1 and 5 carry frame metadata. Keep guest offsets stable.
+	// Words 0, 1 and 5 of slot 0 carry the frame's display pair. The run
+	// latches them and reports them to the controller as kind 1 events.
 	logic [31:0] pa, pb, flags;
 	wire [47:0] pages = {pb[23:0],pa[23:0]};
 	wire pair_valid = flags[0];
 	wire group_ok,row_ok,blit_ok,quiet,pp_free,broken;
-	wire [3:0] surf_code;
-	wire surf_done;
 	wire take = state == TAKE;
 	wire store_band = op == ENDB;
 	wire group_take = group_valid && group_ready;
@@ -165,33 +162,15 @@ module cp_walk (
 		.src(store_band ? (bank ? 3'd4 : 3'd3) : xs),.dst(store_band ? 3'd0 : xd),
 		.source_used(store_band || x_read),.group_ok,.row_ok,.blit_ok,.quiet,.pp_free,.broken
 	);
-	generate
-	if (CHECK || SINGLE) begin : prepass
-		wire unused_busy;
-		wire [24:0] unused_end;
-		wire [24:0] last_byte = unused_end - 25'd1;
-		wire report = state == SURF_WAIT && surf_done && surf_code == 0 &&
-			d3[31] && d3[14:12] == 0 && (d3[6:4] == 0 || d3[9]);
-		// Raw frame words are speculative until verdict. All ranges are inclusive.
-		assign events = reset ? 34'd0 :
-			job && !metadata && state == BAND_PREP ? {2'd1,8'd0,band_base} :
-			job && !metadata && state == BAND_CHECK ? {2'd2,8'd0,band_stride} :
-			job && !metadata && state == CHECK_INPUT && check_slot == 0 ?
-				{2'd2,1'b1,5'd0,target_height,target_bytes} :
-			done ? {2'd3,6'b0,(reason == 0 ? 10'd0 : index),12'd0,reason} :
-			take && action == FRAME && (n < 2 || n == 5) ? {2'd1,q} :
-			report ? {2'd2,16'd0,last_byte[23:16],d0[23:16]} : 34'd0;
-		surface check_surface (
-			.clk,.reset,.start(state == SURF_START),.reserved(tail),
-			.base(d0),.size(d1),.stride(d2),.flags(d3),.pair_valid,.pages,
-			.busy(unused_busy),.done(surf_done),.reason(surf_code),.extent(unused_end)
-		);
-	end else begin : no_check
-		assign events = 0;
-		assign surf_done = 1;
-		assign surf_code = 0;
-	end
-	endgenerate
+	// Job geometry and the frame pair travel on the event bus while running.
+	// A failed run reports its code and word index once, through done.
+	assign events = reset ? 34'd0 :
+		job && state == BAND_PREP ? {2'd1,8'd0,band_base} :
+		job && state == BAND_CHECK ? {2'd2,8'd0,band_stride} :
+		job && state == CHECK_INPUT && check_slot == 0 ?
+			{2'd2,1'b1,5'd0,target_height,target_bytes} :
+		done ? {2'd3,6'b0,(reason == 0 ? 10'd0 : index),12'd0,reason} :
+		take && action == FRAME && (n < 2 || n == 5) ? {2'd1,q} : 34'd0;
 	cp_transfer transfer (
 		.clk,.reset,.start(state == X_START),.op(op[2:0]),
 		.load(take && action == TRANSFER_DESC),.load_s(take && action == SRC),
@@ -219,7 +198,6 @@ module cp_walk (
 			desc_base <= first;
 			final_n <= last;
 			n <= 0;
-			tail <= 0;
 			state <= REQ;
 		end
 	endtask
@@ -256,7 +234,6 @@ module cp_walk (
 			state <= FAULT;
 		else case (state)
 			IDLE: if (launch) begin
-				fronts <= front;
 				index <= 0;
 				budget <= 4096;
 				loops <= 0;
@@ -275,7 +252,7 @@ module cp_walk (
 				constant_program <= 0;
 				row_count <= 0;
 				u <= 0;
-				read_desc(FRAME,0,(CHECK || metadata) ? 15 : 5);
+				read_desc(FRAME,0,5);
 			end
 			INIT: begin
 				config_word({4'd0,u},initial_u(u),u == 27 ? FETCH : INIT);
@@ -284,15 +261,11 @@ module cp_walk (
 			REQ: state <= TAKE;
 			TAKE: descriptor_word();
 			NEXT_D: next_descriptor();
-			FRAME_CHECK,FRAME_PAIR: check_frame();
-			SURF_START: state <= SURF_WAIT;
-			SURF_WAIT: if (surf_done) begin
-				if (surf_code != 0)
-					refuse(surf_code);
-				else if (desc_base == 496)
-					state <= SINGLE ? FINISH : FETCH;
-				else
-					read_desc(SURFACE,desc_base+12'd16,15);
+			// A frame that draws a raster waits for the prior flip to publish.
+			// Resolve display roles against the fronts current at release.
+			FRAME_HOLD: if (!(hold && pair_valid)) begin
+				fronts <= front;
+				state <= INIT;
 			end
 			FETCH: state <= HEAD;
 			HEAD: header();
@@ -335,7 +308,8 @@ module cp_walk (
 			default: render_step();
 		endcase
 		if (!reset && state == FAULT && quiet) begin
-			// Retire the error once. A failed engine stays parked until reset.
+			// Retire the error once. The engine stays parked until the controller
+			// resets the engines for device LOST.
 			state <= ABORTED;
 			reason <= ENGINE;
 			done <= 1;

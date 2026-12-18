@@ -4,39 +4,30 @@
 module cons32_cp (
 	`include "cp_inner.svh"
 );
-	logic active, have_active, checking, queued, request_check;
+	logic active, have_active, queued;
 	logic retiring;
 	wire fatal;
 	wire [12:0] va,ea;
 	wire [31:0] vq,eq;
 	wire copying, accepted_host;
-	wire checked, ended;
-	wire [3:0] result;
-	wire check_start = request_check && !copying && !cancel && !running;
-	wire metadata = (check_start || checking);
 	wire walk_done;
 	wire [3:0] walk_code;
 	wire [9:0] walk_pc;
 	wire [33:0] walk_events;
 	wire bad_run = retiring && events[31];
-	wire success = checked && result == 0 && !cancel;
-	wire switch_slot = (queued || success) && !cancel;
 	wire finishing = complete && retire_ready;
-	logic deferred;
+	// A COMMIT queues the frozen bank at once. Words are checked as they run.
 	wire launch = initialized && !fatal && permit && !bad_run && (!running || finishing) &&
-		(switch_slot || (replay && have_active && !queued && !checked));
-	wire swap = launch && switch_slot && !job;
-	wire execute = (launch || deferred) && !issue_hold;
-	always_ff @(posedge clk) begin
-		if (reset) deferred <= 0;
-		else if (launch || deferred) deferred <= issue_hold;
-	end
+		((queued && !cancel) || (replay && have_active && !queued));
+	wire swap = launch && queued && !job;
 	// A failing walk must capture its result before it can retire.
 	// Keep the successful completion bypass for same-cycle presentation.
-	assign complete = retiring || (ended && walk_code == 0);
-	wire editable = initialized && !fatal && !(checking || request_check || queued);
+	assign complete = retiring || (walk_done && walk_code == 0);
+	wire editable = initialized && !fatal && !queued;
 	assign host_ready = accepted_host;
-	assign failed = fatal;
+	// FAILED follows the retirement of the engine error, so the controller
+	// records code 10 before it resets the engines and reports LOST.
+	assign failed = fatal && !walk_done && !retiring;
 
 	cp_store slots (
 		.clk,.reset,.swap,.active,
@@ -44,30 +35,27 @@ module cons32_cp (
 		.host_index,.host_be,.host_data,.host_ready(accepted_host),
 		.initialized,.copying,.host_q,.va,.vq,.ea,.eq
 	);
-	// The single walker reads the fixed slot header and 31 surface records
-	// for upload locks. It first fetches a command only on execution.
+	// The single walker reads the frame descriptor and then the list.
+	// A job reads the producer bank without swapping it.
 	/* verilator lint_off PINCONNECTEMPTY */
 	assign va = ea;
-	assign checked = checking && walk_done;
-	assign result = walk_code;
-	assign ended = walk_done && !checking;
-	// Register the entire shared event bus. In particular, cancel may reset
-	// a descriptor walk, but it cannot change the visible result this cycle.
+	// Register the entire shared event bus. In particular, cancel cannot
+	// change the visible result this cycle. Kind 1 carries the frame pair.
 	// Kind 0 + bit 31 carries the failed PC and code until retirement.
 	always_ff @(posedge clk) begin
 		if (reset)
 			events <= 0;
-		else if (checking || (job && running && !ended && !retiring))
+		else if (running && !walk_done && !retiring)
 			events <= cancel ? 34'd0 : walk_events;
-		else if (ended && walk_code != 0)
+		else if (walk_done && walk_code != 0)
 			events <= {2'd0,1'b1,5'd0,walk_pc,12'd0,walk_code};
 		else if (!retiring || retire_ready)
 			events <= 0;
 	end
 	cp_walk executor (
-		.clk,.reset(reset || (cancel && checking)),.metadata,.job,
-		.launch(execute || (check_start)),.front,.events(walk_events),
-		.address(ea),.q(metadata || job ? vq : eq),.done(walk_done),.failed(fatal),
+		.clk,.reset,.job,.hold(issue_hold),
+		.launch,.front,.events(walk_events),
+		.address(ea),.q(job ? vq : eq),.done(walk_done),.failed(fatal),
 		.reason(walk_code),.index(walk_pc),.cfg_valid,.cfg_addr,.cfg_data,.cfg_ready,
 		.group_valid,.group_x,.group_y,.group_mask,.group_word,.last_pc,
 		.group_ready,.group_done,.group_error,
@@ -80,28 +68,15 @@ module cons32_cp (
 		if (reset) begin
 			active <= 0;
 			have_active <= 0;
-			checking <= 0;
-			request_check <= 0;
 			queued <= 0;
 			retiring <= 0;
 			running <= 0;
 		end else begin
-			if (commit && editable && !host_req)
-				request_check <= 1;
-			if (check_start) begin
-				request_check <= 0;
-				checking <= 1;
-			end
-			if (checked && !cancel) begin
-				checking <= 0;
-				queued <= result == 0;
-			end
-			if (cancel) begin
-				request_check <= 0;
-				checking <= 0;
+			if (commit && !fatal)
+				queued <= 1;
+			if (cancel)
 				queued <= 0;
-			end
-			if (ended || retiring) begin
+			if (walk_done || retiring) begin
 				retiring <= !finishing;
 				running <= !finishing;
 				if (bad_run && finishing && !job) have_active <= 0;

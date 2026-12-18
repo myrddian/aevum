@@ -132,7 +132,6 @@ def main():
             ("u_pp[.]bases$", "u_scratch[.]input_store.*bytes$"),
             ("u_pp[.]req_slot$", "u_scratch[.]input_store.*bytes$"),
             ("u_control[.]length$", "u_drain[.]position$"),
-            ("u_control[.]dest$", "u_control[.]upload_pages$"),
             ("u_blitter[.]last_lane$", "u_control[.]"),
         ]
     for source, target in queries:

@@ -2,18 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Reuse the single descriptor walker without swapping out the replay bank.
-// Validate the current display pair before allowing any numerical export.
+// The CP queues the job at its COMMIT. Launch it on a later tick.
 logic [23:0] result_base, result_stride;
 logic [12:0] result_width;
 logic [24:0] result_size;
-wire [31:0] current_a = active.valid ? {8'd0,active.r0} : 32'd0;
-wire [31:0] current_b = active.valid ? {8'd0,active.r1} : 32'hc0000;
-wire job_pages = candidate.valid && !candidate.flip &&
-	candidate.r0 == current_a && candidate.r1 == current_b;
-wire job_judged = tick && job_status == 1 && !job_executing && !job_stop &&
-	(event_end || verdict_wait);
-wire job_reject = job_judged && (|outcome[3:0] || !job_pages);
-wire job_launch = job_judged && !job_reject;
+wire job_launch = tick && job_status == 1 && !job_executing && !job_stop && !job_start &&
+	!job_cancel && !lost && !fault_now;
 wire job_done = tick && job_executing && dispatch_rev.complete;
 wire job_failed = validation_fwd.event_kind == 0 && ev[31];
 wire dl_begin = action && off == 'h384;
@@ -21,7 +15,7 @@ wire dl_pop = accept && target == CTRL && !wr && off == 'h38c;
 wire dl_invalid = d != job_token || !d || !dl_length ||
 	{1'b0,dl_first}+{1'b0,dl_length} > {8'd0,result_size};
 assign job_refusal =
-	wr && off=='h374 && d==1 && (frozen || run || saved || |us) ? 4 :
+	wr && off=='h374 && d==1 && (frozen || lost || run || saved || |us) ? 4 :
 	wr && off=='h384 && (job_status!=2 || dl_remaining!=0 || download_busy) ? 4 :
 	wr && off=='h384 && dl_invalid ? 3 :
 	!wr && off=='h38c && dl_level==0 ? 4 : 0;
@@ -34,6 +28,14 @@ always_ff @(posedge clk) begin
 		job_executing <= 0;
 		job_cancel <= 0;
 		has_result <= 0;
+	end else if (lose) begin
+		// The engines and the band store restart empty. Report ENGINE.
+		if (job_status != 0) begin
+			job_status <= 3;
+			job_error <= 10;
+		end
+		job_executing <= 0;
+		job_cancel <= 0;
 	end else if (job_start) begin
 		job_token <= &job_token ? 32'd1 : job_token + 1'b1;
 		job_status <= 1;
@@ -53,9 +55,6 @@ always_ff @(posedge clk) begin
 		job_cancel <= job_executing;
 		if (!job_executing) job_status <= 0;
 		job_error <= 0;
-	end else if (job_reject) begin
-		job_status <= 3;
-		job_error <= |outcome[3:0] ? outcome : 32'd7;
 	end else if (job_launch)
 		job_executing <= 1;
 	else if (job_executing) begin
@@ -104,7 +103,7 @@ assign download_fwd.mask = 4'hf >> (4 - dl_take);
 assign download_fwd.address = {dl_address+24'd3,dl_address+24'd2,dl_address+24'd1,dl_address};
 
 always_ff @(posedge clk) begin
-	if (reset || job_stop || dl_bad) begin
+	if (reset || job_stop || dl_bad || lose) begin
 		dl_first <= 0;
 		dl_length <= 0;
 		dl_remaining <= 0;
@@ -133,7 +132,7 @@ always_ff @(posedge clk) begin
 end
 
 always_ff @(posedge clk) begin
-	if (reset) begin
+	if (reset || lose) begin
 		dl_state <= EMPTY;
 		dl_drop <= 0;
 	end else if (job_stop && (dl_state == OFFER_READ || dl_state == WAIT_READ)) begin

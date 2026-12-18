@@ -146,7 +146,7 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | Offset | Register | Access | Reset | Meaning |
 | --- | --- | --- | --- | --- |
 | `300` | GFX_VERSION | R | 2 | Graphics contract version |
-| `304` | GFX_CONTROL | R/W | 1 | Bit 0 STOP. Bit 1 ONCE. Bits 31:2 reserved, written as zero |
+| `304` | GFX_CONTROL | R/W | 1 | Bit 0 STOP. Bit 1 ONCE. Bit 2 ACK_LOST on the [compact prototype](#compact-prototype-device-lost), otherwise reserved. Bits 31:3 reserved, written as zero |
 | `308` | GFX_STATUS | R | 0 | See [Status](#status) |
 | `30C` | COMMIT | W | — | Write 1 to commit the working banks |
 | `310` | COMMIT_SEQ | R | 0 | Accepted commits since reset, modulo 2^32 |
@@ -175,6 +175,7 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | 1:0 | Frame state: 0 IDLE, 1 RUNNING, 2 COMPLETE |
 | 5:4 | Commit state: 0 NONE, 1 VALIDATING, 2 PENDING, 3 REFUSED |
 | 8 | DEFERRED: the last eligible dispatch was blocked by an unfinished upload |
+| 11 | LOST on the [compact prototype](#compact-prototype-device-lost), otherwise reserved |
 | 12 | Raster front index, 0 or 1 |
 | 13 | Scene front index, 0 or 1 |
 | Others | Reserved, read zero |
@@ -193,9 +194,27 @@ profile observes ERROR on each.
 | GFX_CONTROL write with any of bits 31:2 set | Value |
 | COMMIT write of a value other than 1 | Value |
 | COMMIT or working-bank write while VALIDATING or PENDING | Busy |
+| COMMIT while LOST, on the compact prototype | Busy |
 
 A refused access changes nothing. Upload refusals are in the
 [upload document](mmio-v14-upload.md#refusals).
+
+### Compact prototype: device LOST
+
+**Prototype ([ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md)).** The compact
+RTL checks nothing before a frame starts. A COMMIT goes straight to PENDING, so commit states 1
+VALIDATING and 3 REFUSED are not produced, and a run-time list error leaves the state NONE.
+There are no upload locks, so DEFERRED reads zero. The display pair is read from slot 0 when
+the frame starts.
+
+An engine memory error, an upload drain fault or a scanout request or response error sets the
+sticky LOST bit. The device then resets its own engines without clearing VRAM, drops the
+running list, any saved result and any open upload, and stops replay. COMMIT and an upload OPEN
+are refused while LOST. Scanout keeps the shown raster after an engine fault, and restarts on
+VRAM 0 after a scanout fault. Entering LOST raises interrupt source 10 once, without a
+publication. Software rebuilds its surfaces, writes GFX_CONTROL with bit 2 set to clear LOST,
+and commits again without a machine reset. Bit 2 is a strobe that is not stored and does
+nothing while LOST is clear. The C reference model does not implement this yet.
 
 ## Bank rotation and commit
 

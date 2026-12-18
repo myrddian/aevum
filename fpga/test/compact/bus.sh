@@ -154,6 +154,9 @@ verilator --binary --timing --assert --top-module band_hazard_test -j 3 -Wno-fat
 verilator --binary --timing --assert --top-module display_write_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/display" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/display_write_test.sv"
 "$work/display/Vdisplay_write_test"
+verilator --binary --timing --assert --top-module lost_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/lost" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/lost_test.sv"
+"$work/lost/Vlost_test"
 sed -i 's/wire terminal=/wire terminal=!cpu_graphics_test.test_hold \&\& /' gfx/vr_control.sv
 sed -i 's/\.machine_reset(guest_reset)/.machine_reset(guest_reset || cpu_graphics_test.test_video_reset)/' \
     core/io/cons32_csc_media.sv

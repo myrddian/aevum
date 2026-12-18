@@ -35,16 +35,17 @@ module pipeline_test;
 	task automatic issue_test;
 		issue_fwd_t held;
 		int count;
-		// Cleared descriptors and a single END. Cancel the metadata read
-		// and retry before permitting execution.
+		// Cleared descriptors and a single END. A cancel discards the queued
+		// set, so a permit cannot start it. The retry reports the frame pair.
 		dispatch_fwd.commit=1;
 		@(negedge clk);
 		dispatch_fwd.commit=0;
-		wait(validation_fwd.event_kind==1);
-		@(negedge clk);
 		dispatch_fwd.cancel=1;
 		@(negedge clk);
 		dispatch_fwd.cancel=0;
+		dispatch_fwd.permit=1;
+		@(negedge clk);
+		dispatch_fwd.permit=0;
 		repeat(5) begin
 			@(negedge clk);
 			assert(!dispatch_rev.running && !issue_fwd.valid && validation_fwd=='0);
@@ -52,12 +53,15 @@ module pipeline_test;
 		dispatch_fwd.commit=1;
 		@(negedge clk);
 		dispatch_fwd.commit=0;
-		wait(validation_fwd.event_kind==3);
-		@(negedge clk);
-		assert(!validation_fwd.data);
+		assert(!dispatch_rev.running && validation_fwd=='0);
 		dispatch_fwd.permit=1;
 		@(negedge clk);
 		dispatch_fwd.permit=0;
+		for (int k=0;k<3;k++) begin
+			wait(validation_fwd.event_kind==1);
+			assert(validation_fwd.data==0);
+			@(negedge clk);
+		end
 		wait(issue_fwd.valid);
 		@(negedge clk);
 		held=issue_fwd;
@@ -94,7 +98,7 @@ module pipeline_test;
 		dispatch_fwd.retire_ready=1;
 		@(negedge clk);
 		assert(!dispatch_rev.running && !dispatch_rev.failed);
-		$display("PASS CP metadata cancel/retry and 28 ordered configuration words with backpressure");
+		$display("PASS CP COMMIT cancel/retry, run-time frame pair and 28 ordered configuration words with backpressure");
 	endtask
 
 	task automatic store(input bit map, input logic [3:0] be, input int data);

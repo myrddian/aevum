@@ -37,4 +37,6 @@
 	input v2_review_pkg::upload_rev_t upload_rev,
 	input v2_review_pkg::protection_fwd_t protection_fwd,
 	output v2_review_pkg::protection_rev_t protection_rev,
-	input v2_review_pkg::startup_fwd_t startup_fwd
+	input v2_review_pkg::startup_fwd_t startup_fwd,
+	output logic engine_reset,
+	output logic scan_reset

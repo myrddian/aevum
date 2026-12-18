@@ -135,7 +135,7 @@ compares these names, directions and widths with the elaborated design.
 | `cp_store` | output | 99 | `copying[1]`, `eq[32]`, `host_q[32]`, `host_ready[1]`, `initialized[1]`, `vq[32]` |
 | `cp_transfer` | input | 97 | `beat[3]`, `clk[1]`, `front[1]`, `load[1]`, `load_d[1]`, `load_s[1]`, `number[4]`, `op[3]`, `pages[48]`, `q[32]`, `reset[1]`, `start[1]` |
 | `cp_transfer` | output | 55 | `done[1]`, `dst[3]`, `error[4]`, `omit[1]`, `slot_d[5]`, `slot_s[5]`, `source_used[1]`, `src[3]`, `word_out[32]` |
-| `cp_walk` | input | 80 | `blit_done[1]`, `blit_error[1]`, `blit_ready[1]`, `cfg_ready[1]`, `clk[1]`, `front[1]`, `group_done[1]`, `group_error[1]`, `group_ready[1]`, `job[1]`, `launch[1]`, `metadata[1]`, `q[32]`, `reset[1]`, `row_data[32]`, `row_done[1]`, `row_error[1]`, `row_ready[1]` |
+| `cp_walk` | input | 80 | `blit_done[1]`, `blit_error[1]`, `blit_ready[1]`, `cfg_ready[1]`, `clk[1]`, `front[1]`, `group_done[1]`, `group_error[1]`, `group_ready[1]`, `hold[1]`, `job[1]`, `launch[1]`, `q[32]`, `reset[1]`, `row_data[32]`, `row_done[1]`, `row_error[1]`, `row_ready[1]` |
 | `cp_walk` | output | 207 | `address[13]`, `blit_data[32]`, `blit_valid[1]`, `cfg_addr[9]`, `cfg_data[32]`, `cfg_valid[1]`, `done[1]`, `events[34]`, `failed[1]`, `group_mask[4]`, `group_valid[1]`, `group_word[14]`, `group_x[8]`, `group_y[12]`, `index[10]`, `last_pc[4]`, `reason[4]`, `row_addr[24]`, `row_managed[1]`, `row_valid[1]` |
 | `gus12` | input | 147 | `clk[1]`, `data[32]`, `done[1]`, `offset[12]`, `q[32]`, `request[1]`, `reset[1]`, `synth_l[22]`, `synth_r[22]`, `synth_send[22]`, `write[1]` |
 | `gus12` | output | 118 | `error[1]`, `irq[1]`, `left[16]`, `rdata[32]`, `ready[1]`, `right[16]`, `store[1]`, `tick[1]`, `valid[1]`, `wdata[32]`, `word_addr[16]` |
@@ -157,14 +157,12 @@ compares these names, directions and widths with the elaborated design.
 | `risk_mapram` | output | 67 | `initialized[1]`, `rd_data[64]`, `rd_done[1]`, `rd_ready[1]` |
 | `stream_copper` | input | 58 | `apply_fwd[1]`, `clk[1]`, `copper_bus_fwd_commit_io[1]`, `copper_bus_fwd_request[1]`, `host_fwd[19]`, `moves_fwd[2]`, `reset[1]`, `write_data_fwd[32]` |
 | `stream_copper` | output | 68 | `copper_bus_rev_data[32]`, `copper_bus_rev_initialized[1]`, `copper_bus_rev_locked[1]`, `enabled_fwd[1]`, `moves_rev[33]` |
-| `surface` | input | 181 | `base[32]`, `clk[1]`, `flags[32]`, `pages[48]`, `pair_valid[1]`, `reserved[1]`, `reset[1]`, `size[32]`, `start[1]`, `stride[32]` |
-| `surface` | output | 31 | `busy[1]`, `done[1]`, `extent[25]`, `reason[4]` |
 | `v2_review` | input | 142 | `clk[1]`, `ddram_rev[66]`, `guest_fwd[70]`, `reset[1]`, `scaler_rev[2]`, `timebase_fwd[2]` |
 | `v2_review` | output | 231 | `ddram_fwd[112]`, `guest_rev[38]`, `scaler_fwd[77]`, `timebase_rev[4]` |
 | `vr_blitter` | input | 150 | `clk[1]`, `issue_fwd[45]`, `local_copy_rev[35]`, `read_data_fwd[64]`, `reset[1]`, `transfer_rev[4]` |
 | `vr_blitter` | output | 150 | `copy_fwd[3]`, `local_copy_fwd[53]`, `transfer_fwd[94]` |
 | `vr_control` | input | 312 | `clk[1]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `copper_bus_rev_data[32]`, `copper_bus_rev_initialized[1]`, `copper_bus_rev_locked[1]`, `dispatch_rev[3]`, `download_rev[35]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `guest_fwd[70]`, `palette_bus_rev[34]`, `picture_fwd[2]`, `protection_fwd[24]`, `reset[1]`, `scrub_fwd[1]`, `startup_fwd[1]`, `timebase_fwd[2]`, `upload_rev[3]`, `validation_fwd[34]` |
-| `vr_control` | output | 244 | `apply_fwd[1]`, `blank_fwd[1]`, `compose_bus_fwd[2]`, `copper_bus_fwd_commit_io[1]`, `copper_bus_fwd_request[1]`, `dispatch_fwd[8]`, `download_busy[1]`, `download_fwd[101]`, `editing_fwd[2]`, `guest_rev[38]`, `host_fwd[19]`, `palette_bus_fwd[5]`, `protection_rev[1]`, `timebase_rev[4]`, `upload_fwd[2]`, `view_fwd[25]`, `write_data_fwd[32]` |
+| `vr_control` | output | 246 | `apply_fwd[1]`, `blank_fwd[1]`, `compose_bus_fwd[2]`, `copper_bus_fwd_commit_io[1]`, `copper_bus_fwd_request[1]`, `dispatch_fwd[8]`, `download_busy[1]`, `download_fwd[101]`, `editing_fwd[2]`, `engine_reset[1]`, `guest_rev[38]`, `host_fwd[19]`, `palette_bus_fwd[5]`, `protection_rev[1]`, `scan_reset[1]`, `timebase_rev[4]`, `upload_fwd[2]`, `view_fwd[25]`, `write_data_fwd[32]` |
 | `vr_cp` | input | 101 | `clk[1]`, `copy_fwd[3]`, `dispatch_fwd[8]`, `editing_fwd[2]`, `host_fwd[19]`, `reset[1]`, `shade_fwd[35]`, `write_data_fwd[32]` |
 | `vr_cp` | output | 116 | `dispatch_rev[3]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `issue_fwd[45]`, `validation_fwd[34]` |
 | `vr_ddr_bridge` | input | 165 | `backend_fwd[97]`, `clk[1]`, `ddram_rev[66]`, `reset[1]` |

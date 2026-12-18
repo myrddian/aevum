@@ -78,8 +78,13 @@ module v2_review (
 	v2_review_pkg::backend_fwd_t backend_fwd;
 	v2_review_pkg::backend_rev_t backend_rev;
 	v2_review_pkg::startup_fwd_t startup_fwd;
+	// A severe fault resets the engines and, after a scanout fault, the
+	// display pipeline. The fabric, DDR bridge, Copper and palette keep running.
+	wire engine_reset, scan_reset;
+	wire engine_clear = reset || engine_reset;
+	wire scan_clear = reset || scan_reset;
 	vr_blitter u_blitter (
-		.clk(clk), .reset(reset),
+		.clk(clk), .reset(engine_clear),
 		.issue_fwd(issue_fwd),
 		.copy_fwd(copy_fwd),
 		.local_copy_fwd(local_copy_fwd),
@@ -89,7 +94,7 @@ module v2_review (
 		.transfer_rev(transfer_rev)
 	);
 	linear_display u_compose (
-		.clk(clk), .reset(reset),
+		.clk(clk), .reset(scan_clear),
 		.host_fwd(host_fwd),
 		.write_data_fwd(write_data_fwd),
 		.compose_bus_fwd(compose_bus_fwd),
@@ -145,7 +150,9 @@ module v2_review (
 		.upload_rev(upload_rev),
 		.protection_fwd(protection_fwd),
 		.protection_rev(protection_rev),
-		.startup_fwd(startup_fwd)
+		.startup_fwd(startup_fwd),
+		.engine_reset(engine_reset),
+		.scan_reset(scan_reset)
 	);
 	stream_copper u_copper (
 		.clk(clk), .reset(reset),
@@ -162,7 +169,7 @@ module v2_review (
 		.moves_rev(moves_rev)
 	);
 	vr_cp u_cp (
-		.clk(clk), .reset(reset),
+		.clk(clk), .reset(engine_clear),
 		.host_fwd(host_fwd),
 		.write_data_fwd(write_data_fwd),
 		.editing_fwd(editing_fwd),
@@ -185,7 +192,7 @@ module v2_review (
 		.ddram_rev(ddram_rev)
 	);
 	vr_drain u_drain (
-		.clk(clk), .reset(reset),
+		.clk(clk), .reset(engine_clear),
 		.write_data_fwd(write_data_fwd),
 		.upload_fwd(upload_fwd),
 		.upload_rev(upload_rev),
@@ -227,7 +234,7 @@ module v2_review (
 	logic palette_write;
 	logic [31:0] palette_word;
 	always_ff @(posedge clk) begin
-		palette_write <= !reset && load_palette && !palette_bus_fwd.hold_load;
+		palette_write <= !engine_clear && load_palette && !palette_bus_fwd.hold_load;
 		palette_word <= issue_fwd.payload[31:0];
 	end
 	vr_palette u_palette (
@@ -249,7 +256,7 @@ module v2_review (
 		.rgb_rev(rgb_rev)
 	);
 	vr_pp u_pp (
-		.clk(clk), .reset(reset),
+		.clk(clk), .reset(engine_clear),
 		.issue_fwd(pp_issue),
 		.shade_fwd(pp_shade),
 		.local_fwd(local_fwd),
@@ -261,7 +268,7 @@ module v2_review (
 	assign pp_reply = download_busy ? '0 : demand_rev;
 	assign download_rev = download_busy ? demand_rev : '0;
 	vr_scanout u_scanout (
-		.clk(clk), .reset(reset),
+		.clk(clk), .reset(scan_clear),
 		.view_fwd(view_fwd),
 		.scan_begin_fwd(scan_begin_fwd),
 		.scan_fwd(scan_fwd),
@@ -276,7 +283,7 @@ module v2_review (
 		.scaler_rev(scaler_rev)
 	);
 	vr_scratch u_scratch (
-		.clk(clk), .reset(reset),
+		.clk(clk), .reset(engine_clear),
 		.local_fwd(local_fwd),
 		.local_rev(local_rev),
 		.local_copy_fwd(local_copy_fwd),
