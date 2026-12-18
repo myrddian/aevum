@@ -10,7 +10,8 @@
 
 static U32 theme_stamp = 1;
 
-// GUI_THEME_GET, which carries nothing: the reply's data is the 16 role bytes, then the stamp.
+// GUI_THEME_GET, which carries nothing: the reply's data is the 16 role bytes, the stamp, then the
+// 16 console colours (textmap).
 static I32 ThemeGet(class GuiState *g, KMessage *msg)
 {
     if (msg->size != 0) {
@@ -19,7 +20,8 @@ static I32 ThemeGet(class GuiState *g, KMessage *msg)
     }
     memcpy(msg->data, g->theme.kit, THEME_KIT_ROLES);
     memcpy(msg->data + THEME_KIT_ROLES, &theme_stamp, sizeof(theme_stamp));
-    msg->size = GUI_THEME_REPLY_BYTES;
+    memcpy(msg->data + GUI_THEME_REPLY_BYTES, g->theme.textmap, GUI_THEME_TEXT);
+    msg->size = GUI_THEME_REPLY_TEXT_BYTES;
     return 0;
 }
 

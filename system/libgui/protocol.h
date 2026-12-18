@@ -24,10 +24,14 @@
 #define GUI_CLIP_CLEAR 10u
 #define GUI_PRESENT_RECT 11u
 /* No payload. The reply carries GUI_THEME_ROLES role bytes, each a palette index, then the theme's
- * 32-bit stamp, which changes at each theme switch. */
+ * 32-bit stamp, which changes at each theme switch, then GUI_THEME_TEXT bytes: the console colour
+ * map, attribute colour i to its palette index. A client that reads only the first
+ * GUI_THEME_REPLY_BYTES bytes sees the older reply. */
 #define GUI_THEME_GET 12u
 #define GUI_THEME_ROLES 16u
 #define GUI_THEME_REPLY_BYTES (GUI_THEME_ROLES + 4u)
+#define GUI_THEME_TEXT 16u
+#define GUI_THEME_REPLY_TEXT_BYTES (GUI_THEME_REPLY_BYTES + GUI_THEME_TEXT)
 /* The one-way event word posted to every pixel window's events port after a theme switch. */
 #define GUI_EVENT_THEME 0x0C000000u
 /* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */

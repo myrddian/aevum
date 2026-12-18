@@ -749,8 +749,13 @@ per-window pixel console, device lease or graphics call in the client.
 
 ### Theme roles and toolbar icons
 
-Theme get (type 12) needs no window. Its reply is 20 bytes: 16 role bytes, then
-the theme's 32-bit stamp. Each role byte is the palette index that a LIBKIT
+Theme get (type 12) needs no window. Its reply is 36 bytes: 16 role bytes, the
+theme's 32-bit stamp, then 16 console colour bytes. A client that reads only the
+first 20 bytes sees the earlier reply, and LIBKIT treats a 20-byte reply as one
+without the console colours (`has_text` false). The console colour byte `i` is
+the palette index, in the same ranges as a role byte, that the theme's `textmap`
+gives text attribute colour `i` (0 to 15), so a terminal can draw any
+attribute with the desktop's own colours. Each role byte is the palette index that a LIBKIT
 role draws with, in `KIT_ROLE_*` order: ink, face, light, dark, bar, chip,
 pane, pane_ink, select, select_ink, status, status_ink, error, go, stop and
 accent. An index is 0 to 15, a theme colour, or 64 to 95, a workstation colour

@@ -101,36 +101,44 @@ static void glyph_whole(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uin
     }
 }
 
-/* Records the glyphs of text that are at least partly visible, the clip cutting the rest. */
-static void record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg, uint8_t bg)
+/* Records the glyphs of count that are at least partly visible, the clip cutting the rest. */
+static void record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg,
+                        uint8_t bg, bool smooth)
 {
-    int32_t count = (int32_t)strlen(text);
     KitRect seen = visible(canvas, (KitRect){x, y, count * KIT_GLYPH_W, KIT_GLYPH_H});
     if (!seen.w || !seen.h) {
         return;
     }
     int32_t first = (seen.x - x) / KIT_GLYPH_W;
     int32_t last = (seen.x + seen.w - 1 - x) / KIT_GLYPH_W;
-    kit_record_text(canvas, x + first * KIT_GLYPH_W, y, text + first, last - first + 1, fg, bg);
+    kit_record_text(canvas, x + first * KIT_GLYPH_W, y, text + first, last - first + 1, fg, bg, smooth);
+}
+
+void kit_text_styled(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
+                     bool smooth)
+{
+    if (count <= 0) {
+        return;
+    }
+    if (canvas->list) {
+        record_text(canvas, x, y, text, count, fg, bg, smooth);
+        return;
+    }
+    for (int32_t i = 0; i < count; i++, x += KIT_GLYPH_W) {
+        KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
+        KitRect seen = visible(canvas, cell);
+        if (seen.w == KIT_GLYPH_W && seen.h == KIT_GLYPH_H) {
+            glyph_whole(canvas, x, y, (uint8_t)text[i], fg, bg);
+        } else if (seen.w && seen.h) {
+            glyph(canvas, x, y, (uint8_t)text[i], fg, bg);
+        }
+    }
 }
 
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role)
 {
-    uint8_t fg = role_color(canvas, fg_role);
-    uint8_t bg = role_color(canvas, bg_role);
-    if (canvas->list) {
-        record_text(canvas, x, y, text, fg, bg);
-        return;
-    }
-    for (; *text; text++, x += KIT_GLYPH_W) {
-        KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
-        KitRect seen = visible(canvas, cell);
-        if (seen.w == KIT_GLYPH_W && seen.h == KIT_GLYPH_H) {
-            glyph_whole(canvas, x, y, (uint8_t)*text, fg, bg);
-        } else if (seen.w && seen.h) {
-            glyph(canvas, x, y, (uint8_t)*text, fg, bg);
-        }
-    }
+    kit_text_styled(canvas, x, y, text, (int32_t)strlen(text), role_color(canvas, fg_role),
+                    role_color(canvas, bg_role), false);
 }
 
 /* Recording, an icon is drawn into the page over KIT_CANVAS_KEY and recorded as KEYED. */

@@ -38,6 +38,20 @@ static void atlas_load(void)
     atlas_count = count;
 }
 
+int32_t kit_theme_parse(const uint8_t *data, int32_t size, struct KitTheme *out)
+{
+    if (size < (int32_t)GUI_THEME_REPLY_BYTES) {
+        return KERR_INVALID;
+    }
+    memcpy(out->role, data, KIT_ROLES);
+    memcpy(&out->stamp, data + KIT_ROLES, sizeof out->stamp);
+    out->has_text = size >= (int32_t)GUI_THEME_REPLY_TEXT_BYTES;
+    if (out->has_text) {
+        memcpy(out->text, data + GUI_THEME_REPLY_BYTES, sizeof out->text);
+    }
+    return 0;
+}
+
 int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
 {
     KMessage msg;
@@ -56,8 +70,8 @@ int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
     if (result == 0) {
         result = (int32_t)msg.type;
     }
-    if (result == 0 && msg.size != GUI_THEME_REPLY_BYTES) {
-        result = KERR_INVALID;
+    if (result == 0) {
+        result = kit_theme_parse(msg.data, (int32_t)msg.size, out);
     }
     if (result != 0) {
         return result;
@@ -65,8 +79,6 @@ int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out)
     if (!atlas_tried) {
         atlas_load();
     }
-    memcpy(out->role, msg.data, KIT_ROLES);
-    memcpy(&out->stamp, msg.data + KIT_ROLES, sizeof out->stamp);
     out->icons = atlas_count ? atlas + 4 : 0;
     out->icon_count = atlas_count;
     return 0;

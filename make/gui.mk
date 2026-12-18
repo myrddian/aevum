@@ -95,7 +95,7 @@ test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	build/diag-test
 
 # The drawlist library: a command format for drawing and its software executor. The test runs on the host.
-DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_text dl_copy dl_pixels dl_run dl_draw dl_check
+DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_style_font dl_text dl_copy dl_pixels dl_run dl_draw dl_check
 DRAWLIST_FILES = system/drawlist/drawlist.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
 build/drawlist-%.o: system/drawlist/%.c $(DRAWLIST_FILES) build/cons32cc
