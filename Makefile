@@ -864,7 +864,7 @@ DESKTOP_LISP = system/lisp/desktop/DESKTOP.LSP
 build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) examples/gui/HERO.PX \
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
-                     build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/programs/ROBO2 build/programs/TERM build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
                      build/gravitas build/GRAV.DAT \
                      build/patchbay build/BAY.DAT \
                      build/overtone build/OVER.DSP build/PANEL.DAT \
@@ -880,6 +880,7 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
 	build/cons32-disk $@.tmp put $(DESKTOP_LISP) /LISP/DESKTOP.LSP
 	build/cons32-disk $@.tmp put examples/gui/HERO.PX /DEMO/HERO.PX
 	build/cons32-disk $@.tmp put build/programs/CREATE /BIN/CREATE
+	build/cons32-disk $@.tmp put build/programs/TERM /BIN/TERM
 	build/cons32-disk $@.tmp put system/create/start.c /DEMO/START.C
 	build/cons32-disk $@.tmp put system/create/start.lsp /DEMO/START.LSP
 	build/cons32-disk $@.tmp put build/cart-main.o /SYS/LIB/CARTMAIN.O
@@ -1457,6 +1458,7 @@ demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o 
 
 include make/gui.mk
 include make/kit.mk
+include make/term.mk
 include make/logo.mk
 include make/dsp.mk
 

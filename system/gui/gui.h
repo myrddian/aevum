@@ -174,6 +174,7 @@ class Pane {
                        // replaces (surface.HC)
     I32 reserved_task; // a tile kept empty for this task's first GUI_OPEN_KIT window (PaneReserve), or 0
     U32 reserved_at;   // TimeMs when it was kept
+    I32 tree_task;     // a TERM the GUI started into this tile, whose task tree ends with it (PaneTreeEnd)
     I32 least_w, least_h; // a resizable window's least body size
     I32 told_w, told_h;   // the body size its client last heard of
     U32 size_event;       // a resize event word still to post, or 0

@@ -253,6 +253,7 @@ static I32 PaneReserve(class GuiState *g, I32 task)
     }
     g->panes[slot].reserved_task = task;
     g->panes[slot].reserved_at = TimeMs();
+    g->panes[slot].tree_task = task;
     "GUI reserve %d %d\n", slot, task;
     return slot;
 }

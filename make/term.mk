@@ -1,0 +1,31 @@
+# Copyright (c) 2026 Enzo Reyes.
+# Licensed under the GNU General Public License, version 3 or any later version.
+# Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+# See LICENSE for the terms governing use, modification, and redistribution.
+
+# TERM, the LIBKIT terminal (system/term, docs/superpowers/specs/2026-12-19-terminal-app-design.md): it owns
+# a console, runs a program on it and draws its cells as draw lists. It is /BIN/TERM on system-v2.img.
+
+TERM_PARTS = term view ink keys
+TERM_OBJS = $(foreach part,$(TERM_PARTS),build/term-$(part).o)
+
+build/term-%.o: system/term/%.c system/term/term.h $(LIBKIT_HEADERS) build/cons32cc
+	build/cons32cc --isa=7 -I kernel/include -I system/libkit -I system/libgui -o $@ $<
+
+build/programs/TERM: $(TERM_OBJS) build/libkit.o build/libgui.o build/libc.o build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --libc build/libc.o -o $@ $(TERM_OBJS) build/libkit.o build/libgui.o
+
+# TERM's colour probe (tests/integration/gui/term.py term_colours): 18 attribute pairs on one row.
+build/term-colours: tests/integration/gui/term_colours.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/libc.o \
+                    build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_colours.c
+	build/cons32-ld --libc build/libc.o -o $@ $@.o
+
+.PHONY: test-term
+test: test-term
+test-term: build/term-colours build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py
+
+# SPDX-FileCopyrightText: 2026 Enzo Reyes
+# SPDX-License-Identifier: GPL-3.0-or-later
