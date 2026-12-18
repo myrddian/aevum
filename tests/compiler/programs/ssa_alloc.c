@@ -5,7 +5,7 @@
  */
 
 // expect: 0x9A051940
-// Step 4 of the SSA plan (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, stack
+// Step 4 of the SSA plan (archive/designs/2026-11-30-compiler-ssa-design.md, stack
 // allocation) against host cc, on every path: run_ssa.sh repeats it under --ssa. Five checks
 // cover the allocation (a swap at a loop's back edge, thirteen values live at once, an argument
 // read under 70 pending words) and three the copies into block parameters across a JMPI or a JZ

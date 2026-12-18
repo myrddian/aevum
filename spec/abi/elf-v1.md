@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # ELF relocatable objects v1
 
-`cons32cc FILE` writes one ELF32 relocatable object for its input file, and `cons32cc --compile-all -c FILE...` for several input files together ([ADR 0011](../../docs/adr/0011-phase5c-kernel.md#relocatable-objects)). The code inside is the code of the [C calling convention v1](c-calling-v1.md) for [native ISA v2](../isa/native-v2.md), for [native ISA v4](../isa/native-v4.md) with `--isa=4`, or for [v5](../isa/native-v5.md) with `--isa=5`, and only its placement changes: every address the code or data holds is a relocation, so the object runs at whatever address a loader puts it. This spec defines the subset of ELF that the objects use. A loader may rely on everything here and on nothing else. Multi-byte fields are little-endian, as in the [ELF specification](https://refspecs.linuxfoundation.org/elf/gabi4+/contents.html).
+`cons32cc FILE` writes one ELF32 relocatable object for its input file, and `cons32cc --compile-all -c FILE...` for several input files together ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md#relocatable-objects)). The code inside is the code of the [C calling convention v1](c-calling-v1.md) for [native ISA v2](../isa/native-v2.md), for [native ISA v4](../isa/native-v4.md) with `--isa=4`, or for [v5](../isa/native-v5.md) with `--isa=5`, and only its placement changes: every address the code or data holds is a relocation, so the object runs at whatever address a loader puts it. This spec defines the subset of ELF that the objects use. A loader may rely on everything here and on nothing else. Multi-byte fields are little-endian, as in the [ELF specification](https://refspecs.linuxfoundation.org/elf/gabi4+/contents.html).
 
 ## Header
 
@@ -113,7 +113,7 @@ A program may ask the loader for a heap size by defining the global object `__cc
 
 ## Merged objects
 
-`ld` (`tools/ld/`) merges ELF v1 objects into one program object with the header, the nine sections and the file layout above ([ADR 0015](../../docs/adr/0015-system-utilities.md#the-compiler-and-the-build-tools)). It is written in the compiler's C subset behind `compiler/sys.h`, so the same source builds on the host, as `build/cons32-ld`, and on CONS-32.
+`ld` (`tools/ld/`) merges ELF v1 objects into one program object with the header, the nine sections and the file layout above ([ADR 0015](../../archive/adr/0015-system-utilities.md#the-compiler-and-the-build-tools)). It is written in the compiler's C subset behind `compiler/sys.h`, so the same source builds on the host, as `build/cons32-ld`, and on CONS-32.
 
 ```text
 ld [--libc FILE | --nostdlib | --library] [--export NAME]... -o OUT OBJ...
@@ -134,7 +134,7 @@ The inputs are program and library objects, which ld checks as `elflink` does: t
 
 ## The C library
 
-The C library is one library object, `build/libc.o` on the host and `/SYS/LIB/LIBC.O` on the system disk, with the same bytes, which ld links into each program ([ADR 0016](../../docs/adr/0016-memory-layout.md#amendment-the-c-library-is-linked-into-each-program-2026-11-27)). The build compiles the allocator, startup and packed string and memory routines together with `cons32cc --compile-all -c -I kernel/include` so the register analysis sees calls between their source files. `ld --library` exports the same library names and makes all other definitions local.
+The C library is one library object, `build/libc.o` on the host and `/SYS/LIB/LIBC.O` on the system disk, with the same bytes, which ld links into each program ([ADR 0016](../../archive/adr/0016-memory-layout.md#amendment-the-c-library-is-linked-into-each-program-2026-11-27)). The build compiles the allocator, startup and packed string and memory routines together with `cons32cc --compile-all -c -I kernel/include` so the register analysis sees calls between their source files. `ld --library` exports the same library names and makes all other definitions local.
 
 - **Its names.** The string functions `memcpy`, `memmove`, `memset`, `memcmp`, `memchr`, `strlen`, `strcmp`, `strncmp`, `strchr`, `strrchr`, `strcpy`, `strncpy` and `strcat`, every function that `string.h` declares, the heap's `malloc`, `free`, `realloc` and `calloc`, and `abs`, `exit`, `abort` and `__cc_libc_init`.
 - **Not in it.** The console functions, `Print`, `cons32_print`, `cons32_vprint`, `cons32_putc`, `cons32_puts` and `cons32_set_attr`, stay kernel exports, because the console and its lock belong to the kernel.
@@ -165,7 +165,7 @@ also reports short and unaligned-tail sizes. The profiled functions select the b
 
 ## The kernel object
 
-The kernel is one program object ([ADR 0016](../../docs/adr/0016-memory-layout.md#the-kernel)). Its sources and the runtime's, except `start.c`, are each compiled with `cons32cc --isa=4 -nostart`, so the kernel's `boot.c`, which defines `_start`, is the program object, and `ld --nostdlib` merges them all. The merged object's only imports are some of the five **layout names**, which the boot stage defines. Any other import is an error.
+The kernel is one program object ([ADR 0016](../../archive/adr/0016-memory-layout.md#the-kernel)). Its sources and the runtime's, except `start.c`, are each compiled with `cons32cc --isa=4 -nostart`, so the kernel's `boot.c`, which defines `_start`, is the program object, and `ld --nostdlib` merges them all. The merged object's only imports are some of the five **layout names**, which the boot stage defines. Any other import is an error.
 
 The **boot stage**, `boot/stage.c`, is a C32N v5 image, compiled with `--compile-all --isa=5` together with `kernel/elf.c`, `kernel/reloc.c` and the object's bytes as a C array (`scripts/words2c.sh`). The host loads it at 0. Let `T` be the RAM size. It runs these steps in order:
 

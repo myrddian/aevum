@@ -322,7 +322,7 @@ Pitch, pulse width and volume use the units of `SndVoiceSpec`.
 | `snd_clip_tone_noise` | Change a tonal waveform to noise and then release the gate. |
 
 Applications can also write typed events directly for their own score or effect.
-[SID-style examples and comparison](../../docs/research/libsnd-sid-effects.md)
+[SID-style examples and comparison](../../archive/research/libsnd-sid-effects.md)
 
 ## Timed sample clips
 

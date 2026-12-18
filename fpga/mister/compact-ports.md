@@ -6,11 +6,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Compact board port contract
 
 The table covers the hierarchy rooted at `cons32_machine` and the wrapper's
-[board synchronizers](../../docs/adr/0056-mister-wrapper.md).
+[board synchronizers](../../archive/adr/0056-mister-wrapper.md).
 Each row counts all bits in one direction, including clocks, resets and
 packed fields. Bidirectional pins appear once. Repeated instances with
 identical ports share a row. The counts describe module boundaries and
-cannot be added to obtain a package pin count. See [the CSC link contract](csc-io.md), [CPU ports](cpu-ports-68.md) and [split execution](../processor/split/integration.md)
+cannot be added to obtain a package pin count. See [the CSC link contract](csc-io.md), [CPU ports](../../archive/mister-builds/cpu-ports-68.md) and [split execution](../processor/split/integration.md)
 for ownership and transfer timing. The [bus test](../test/compact/bus.sh)
 compares these names, directions and widths with the elaborated design.
 

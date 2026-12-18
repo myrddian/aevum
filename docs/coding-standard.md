@@ -48,7 +48,7 @@ Use the repository's `.clang-format` with clang-format 20 or newer. Apply it to 
 
 ## CONS-32 software in C and HolyC32
 
-This category covers code that runs on CONS-32 itself ([ADR 0010](adr/0010-phase5a-platform-and-compiler.md)): the compiler in `compiler/`, its runtime in `compiler/runtime/` and, later, the kernel and other runtimes. The compiler is built for the host today and must keep compiling itself, so its source stays inside what `cons32cc` accepts.
+This category covers code that runs on CONS-32 itself ([ADR 0010](../archive/adr/0010-phase5a-platform-and-compiler.md)): the compiler in `compiler/`, its runtime in `compiler/runtime/` and, later, the kernel and other runtimes. The compiler is built for the host today and must keep compiling itself, so its source stays inside what `cons32cc` accepts.
 
 - Write C99 with no floating point, no `long long`, no VLAs and no compiler extensions. Do not rely on a type size beyond the [C calling convention](../spec/abi/c-calling-v1.md): `char` is signed and 1 byte, `short` 2 bytes, and `int`, `long`, pointers and `size_t` 4 bytes. The host build uses `-std=c99 -Wall -Wextra -Werror -pedantic`.
 - Include only the runtime's headers: `stdint.h`, `stddef.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `string.h` and `stdlib.h`, and call only the functions they declare. The compiler itself uses `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp`, `strncmp`, `strchr`, `malloc`, `free`, `realloc` and `abort`.

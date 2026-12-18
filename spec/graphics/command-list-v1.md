@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Graphics command-list ISA v1
 
 **Status:** Draft. It specifies the command processor of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
 Items marked *ruling* were decided by the writer and are listed under [Rulings](#rulings). Every
 constant marked *provisional* waits for the board measurements that ADR 0038 requires.
 
@@ -75,7 +75,7 @@ Any other space is DESCRIPTOR. BASE is an absolute VRAM byte address. Test the
 extent against VRAM_SIZE and exclude display pages exactly as for roleless VRAM.
 The extent takes upload locks even if no LOAD names it. Fetches, including
 ROWTAB, read the current backing bytes in command order. Cache contents never
-alias explicit scratch addresses. See [ADR 0041](../../docs/adr/0041-managed-tram.md).
+alias explicit scratch addresses. See [ADR 0041](../../archive/adr/0041-managed-tram.md).
 
 ### Frame descriptor and display targets
 
@@ -108,7 +108,7 @@ stride of 640.
 ### Other descriptors
 
 - **Sprite descriptor.** The V1 16-word layout of the
-  [graphics design](../../docs/superpowers/specs/2026-11-26-graphics-design.md#sprites), unchanged.
+  [graphics design](../../archive/designs/2026-11-26-graphics-design.md#sprites), unchanged.
   Every bit pattern is valid.
 - **Transfer descriptor.** See [Transfers](#transfers).
 - **Program, remap table and uniform block.** Raw words, read as `PROG`, `RTAB` and `UNIL` state.
@@ -432,7 +432,7 @@ eligible. The first eligible blank publishes a saved result. RTL uses observed d
 
 ## The guest clock-enable stall
 
-Under [ADR 0038 §12](../../docs/adr/0038-graphics-v2-contract.md), RTL has no predicted
+Under [ADR 0038 §12](../../archive/adr/0038-graphics-v2-contract.md), RTL has no predicted
 frame deadline. A slow frame keeps running while the guest advances. The upload window
 retains its own timing guarantees.
 

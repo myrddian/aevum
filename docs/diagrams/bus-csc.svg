@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 bus and central service controller</title>
+  <desc id="desc">The CPU sends physical requests to the central service controller (CSC), which also serves two list engines. The CSC arbitrates with CPU priority, decodes the full 32-bit address and answers from a shared 8 KiB RAM cache, the SDRAM controller or one of four peripheral slots, and every reply returns through a register. The SDRAM controller runs at 96 MHz and also serves the sound device's PCM port. Graphics data reaches DDR3 VRAM only through the upload FIFO behind slot 0.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .csc { fill: #fdfeff; stroke: #3976b2; stroke-width: 2.4 }
+      .link, .data, .signal, .ctl, .bus { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .both { marker-start: url(#bb) }
+      .bus { stroke: #165ba1 }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="bb" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto"><path d="M12 0L1 6 12 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text class="title" x="50" y="54">ÆVUM 32 bus and central service controller</text>
+  <text class="sub" x="50" y="86">One 32 MHz clock serves the CPU, the CSC and all four slots. Every reply is registered, and the CPU wins every tie.</text>
+
+  <!-- CPU -->
+  <rect class="cpu" x="40" y="260" width="320" height="190" rx="14"/>
+  <text class="head" x="58" y="294">CPU · 32 MHz</text>
+  <text class="sub" x="58" y="324">Microcoded stack machine</text>
+  <text class="sub" x="58" y="348">Instruction cache and</text>
+  <text class="sub" x="58" y="372">write-back data cache</text>
+  <text class="sub" x="58" y="402">MMU checks user accesses</text>
+  <text class="sub" x="58" y="426">before they issue</text>
+
+
+  <!-- CSC -->
+  <rect class="csc" x="460" y="120" width="660" height="640" rx="14"/>
+  <path class="link both" d="M362 350H478"/>
+  <text class="sub mid" x="410" y="336">physical</text>
+  <text class="tag" x="480" y="150">CSC · CENTRAL SERVICE CONTROLLER · 32 MHz</text>
+
+  <rect class="cpu" x="480" y="172" width="300" height="100" rx="12"/>
+  <text class="med" x="496" y="200">List engine 0</text>
+  <text class="pin edge" x="764" y="200">F005E100</text>
+  <text class="sub" x="496" y="226">END, MOVE, COPY, SIGNAL,</text>
+  <text class="sub" x="496" y="250">LOOP, JUMP · events to IRQ 8</text>
+
+  <rect class="cpu" x="800" y="172" width="300" height="100" rx="12"/>
+  <text class="med" x="816" y="200">List engine 1</text>
+  <text class="pin edge" x="1084" y="200">F005E180</text>
+  <text class="sub" x="816" y="226">Same six instructions,</text>
+  <text class="sub" x="816" y="250">started on its own</text>
+
+  <path class="link both" d="M630 274V298"/>
+  <path class="link both" d="M950 274V298"/>
+
+  <rect class="cpu" x="480" y="300" width="620" height="100" rx="12"/>
+  <text class="med" x="496" y="330">Arbiter, request and reply registers</text>
+  <text class="sub" x="496" y="356">CPU wins simultaneous bids. Lists alternate on completed words.</text>
+  <text class="sub" x="496" y="380">One transaction at a time, held through its waits.</text>
+
+  <path class="link both" d="M790 402V428"/>
+
+  <rect class="io" x="480" y="430" width="620" height="70" rx="12"/>
+  <text class="med" x="496" y="460">Decode the full 32-bit physical address</text>
+  <text class="sub" x="496" y="484">Holes, bad lanes and retired ranges fault here</text>
+
+  <path class="link both" d="M630 502V538"/>
+  <path class="link both" d="M950 502V538"/>
+
+  <rect class="mem" x="480" y="540" width="300" height="160" rx="12"/>
+  <text class="med" x="496" y="570">Shared RAM cache</text>
+  <text class="sub" x="496" y="596">8 KiB, direct-mapped</text>
+  <text class="sub" x="496" y="620">write-through, 4 word banks</text>
+  <text class="sub" x="496" y="644">line fill on a read miss</text>
+  <text class="sub" x="496" y="668">used by CPU and both lists</text>
+
+  <rect class="io" x="800" y="540" width="300" height="160" rx="12"/>
+  <text class="med" x="816" y="570">MMIO bridge</text>
+  <text class="sub" x="816" y="596">53 shared request bits</text>
+  <text class="sub" x="816" y="620">one select per slot</text>
+  <text class="sub" x="816" y="644">34-bit registered reply</text>
+  <text class="sub" x="816" y="668">answers RAM_SIZE itself</text>
+
+  <!-- Bridge to the four slots -->
+  <path class="bus" d="M1100 620H1160M1160 530V770"/>
+  <path class="link both" d="M1162 530H1198"/>
+  <path class="link both" d="M1162 610H1198"/>
+  <path class="link both" d="M1162 690H1198"/>
+  <path class="link both" d="M1162 770H1198"/>
+
+  <rect class="gfx" x="1200" y="500" width="350" height="60" rx="12"/>
+  <text class="med" x="1216" y="526">Slot 0 · Graphics V2</text>
+  <text class="sub" x="1216" y="548">registers, palette, Copper, banks</text>
+  <rect class="snd" x="1200" y="580" width="350" height="60" rx="12"/>
+  <text class="med" x="1216" y="606">Slot 1 · Sound</text>
+  <text class="sub" x="1216" y="628">PCM voices and synthesizer</text>
+  <rect class="io" x="1200" y="660" width="350" height="60" rx="12"/>
+  <text class="med" x="1216" y="686">Slot 2 · Disk</text>
+  <text class="sub" x="1216" y="708">sector buffer and registers</text>
+  <rect class="io" x="1200" y="740" width="350" height="60" rx="12"/>
+  <text class="med" x="1216" y="766">Slot 3 · System I/O</text>
+  <text class="sub" x="1216" y="788">input, timers, console, text, IRQ</text>
+
+  <!-- Graphics pool -->
+  <rect class="gfx" x="1200" y="140" width="350" height="100" rx="12"/>
+  <text class="med" x="1216" y="170">DDR3 VRAM · 16 MiB</text>
+  <text class="sub" x="1216" y="196">Graphics pool, own addresses</text>
+  <text class="sub" x="1216" y="220">The CPU cannot address it</text>
+
+  <rect class="gfx" x="1200" y="290" width="350" height="160" rx="12"/>
+  <text class="med" x="1216" y="320">Graphics device · 64 MHz</text>
+  <text class="sub" x="1216" y="346">Upload FIFO, 16 words</text>
+  <text class="sub" x="1216" y="370">Command processor, pixel</text>
+  <text class="sub" x="1216" y="394">processor and blitter</text>
+  <text class="sub" x="1216" y="418">Scanout and palette</text>
+
+  <path class="data" d="M1375 500V452"/>
+  <text class="sub" x="1390" y="482">upload window</text>
+  <path class="data" d="M1375 290V242"/>
+
+  <!-- Memory service -->
+  <path class="link both" d="M630 702V838"/>
+  <text class="sub" x="646" y="810">MEM port · one ordered slot</text>
+
+  <rect class="mem" x="420" y="840" width="480" height="150" rx="12"/>
+  <text class="med" x="436" y="870">SDRAM controller · 96 MHz</text>
+  <text class="sub" x="436" y="896">PSX-derived · CL2 · BL2 reads, single writes</text>
+  <text class="sub" x="436" y="920">Trains its first-beat capture at cold start</text>
+  <text class="sub" x="436" y="944">Refreshes itself every 700 clocks</text>
+  <text class="sub" x="436" y="968">Prefetches one line on sequential reads</text>
+
+  <path class="link both" d="M660 992V1028"/>
+
+  <rect class="mem" x="420" y="1030" width="480" height="90" rx="12"/>
+  <text class="med" x="436" y="1060">SDRAM · CPU pool</text>
+  <text class="sub" x="436" y="1086">16 MiB main RAM · 256 KiB samples · ROM image</text>
+
+  <path class="data" d="M1550 610H1575V915H902"/>
+  <text class="sub" x="930" y="904">PCM port · 96 MHz · one word per accept</text>
+
+  <!-- Legend and clocks -->
+  <rect class="out" x="40" y="520" width="320" height="130" rx="12"/>
+  <text class="med" x="56" y="550">Legend</text>
+  <path class="link both" d="M68 584H128"/>
+  <text class="sub" x="142" y="590">request and registered reply</text>
+  <path class="data" d="M68 624H128"/>
+  <text class="sub" x="142" y="630">data into a private pool</text>
+
+  <rect class="out" x="40" y="690" width="320" height="120" rx="12"/>
+  <text class="med" x="56" y="720">Clocks from one PLL</text>
+  <text class="sub" x="56" y="746">C 32 MHz: CPU, CSC, slots</text>
+  <text class="sub" x="56" y="770">G 64 MHz: graphics, synth</text>
+  <text class="sub" x="56" y="794">M 96 MHz: SDRAM, PCM port</text>
+</svg>

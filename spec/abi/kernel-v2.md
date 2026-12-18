@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 kernel interface v2
 
-Kernel interface v2 is [v1](kernel-v1.md) with the memory layout of [ADR 0016](../../docs/adr/0016-memory-layout.md): fixed things at the two ends of RAM and one page pool in the middle. Everything in v1 still applies, except where this file amends it: the crash record, the task table, the symbol table's entries, the errors and every call of the [core API](kernel-v1.md#core-api) keep their names and meanings. v2 adds the [page runs](#page-runs) calls and their error, and the read-only [disk](#disk) call. The kernel gives a program pages only: its heap, `malloc` and its friends, is the [C library](elf-v1.md#the-c-library)'s, linked into the program ([task heaps](#task-heaps)), and the [exports](#exports) are kernel calls only.
+Kernel interface v2 is [v1](kernel-v1.md) with the memory layout of [ADR 0016](../../archive/adr/0016-memory-layout.md): fixed things at the two ends of RAM and one page pool in the middle. Everything in v1 still applies, except where this file amends it: the crash record, the task table, the symbol table's entries, the errors and every call of the [core API](kernel-v1.md#core-api) keep their names and meanings. v2 adds the [page runs](#page-runs) calls and their error, and the read-only [disk](#disk) call. The kernel gives a program pages only: its heap, `malloc` and its friends, is the [C library](elf-v1.md#the-c-library)'s, linked into the program ([task heaps](#task-heaps)), and the [exports](#exports) are kernel calls only.
 
 The kernel is C, compiled by `cons32cc` into one relocatable [kernel object](elf-v1.md#the-kernel-object) for native ISA v4. The host loads a C32N v4 boot stage that carries it, and the boot stage places it below the stack slots at the top of RAM. Programs reach it only through [shims](#shims), as in v1.
 
@@ -128,7 +128,7 @@ A task spawned with heap pages gets a first run of them from the kernel, as the 
 
 ## Program lock
 
-`void ProgramLock(void)` and `void ProgramUnlock(void)` are the C library's heap lock ([ADR 0016](../../docs/adr/0016-memory-layout.md#amendment-the-c-library-is-linked-into-each-program-2026-11-27)). They are kernel calls rather than code in the library, which every program links statically, so that a later kernel can change how they lock without any program being relinked.
+`void ProgramLock(void)` and `void ProgramUnlock(void)` are the C library's heap lock ([ADR 0016](../../archive/adr/0016-memory-layout.md#amendment-the-c-library-is-linked-into-each-program-2026-11-27)). They are kernel calls rather than code in the library, which every program links statically, so that a later kernel can change how they lock without any program being relinked.
 
 - **Today.** They are the kernel's own lock. `ProgramLock` turns interrupts off and adds a level, and `ProgramUnlock` takes one off and turns interrupts back on when none is left. On one CPU, with preemption only by the timer, no other task runs while a task holds it, so it is a complete lock. The levels are the calling task's own: a task switch saves them with the task, as it does the kernel's lock levels. The task also counts its `ProgramLock` levels apart from any kernel lock levels it holds.
 - **Nesting.** A task that holds the lock may call `ProgramLock` again, up to 16 levels. Interrupts come back on only at the outermost `ProgramUnlock`: lock, lock and unlock leave them off, and the second unlock turns them on.

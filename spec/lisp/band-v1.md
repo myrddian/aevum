@@ -14,7 +14,7 @@ A band stores a quiescent Lisp world on the guest disk. A band restores Lisp val
 compiled definitions at new addresses, then resolves and calls its session entry. The kernel
 stacks, live process state, open resources, console, peripherals and native machine state are
 created through ordinary boot. This format is separate from machine snapshots.
-[ADR 0018](../../docs/adr/0018-lisp-world.md) · [Lisp language v1](../lang/lisp-v1.md)
+[ADR 0018](../../archive/adr/0018-lisp-world.md) · [Lisp language v1](../lang/lisp-v1.md)
 
 ## Encoding
 

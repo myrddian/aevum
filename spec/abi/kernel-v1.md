@@ -7,9 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 kernel interface v1
 
-Kernel interface [v2](kernel-v2.md) supersedes this one with the memory layout of [ADR 0016](../../docs/adr/0016-memory-layout.md).
+Kernel interface [v2](kernel-v2.md) supersedes this one with the memory layout of [ADR 0016](../../archive/adr/0016-memory-layout.md).
 
-This is the interface of the CONS-32 kernel described in [ADR 0011](../../docs/adr/0011-phase5c-kernel.md). It pins the memory map, the records that the kernel keeps in RAM for debuggers, the symbol table and its shims, the error codes, and the names and signatures of the core kernel calls. A later kernel keeps every name in the [core API](#core-api) with the meaning given here. Every other export is available but unversioned.
+This is the interface of the CONS-32 kernel described in [ADR 0011](../../archive/adr/0011-phase5c-kernel.md). It pins the memory map, the records that the kernel keeps in RAM for debuggers, the symbol table and its shims, the error codes, and the names and signatures of the core kernel calls. A later kernel keeps every name in the [core API](#core-api) with the meaning given here. Every other export is available but unversioned.
 
 The kernel is C, compiled by `cons32cc` into a [C32N v3 image](../isa/native-v3.md#native-image) that the host loads. Programs reach it only through [shims](#shims). All multi-byte fields are little-endian 32-bit words unless a field says otherwise.
 
@@ -98,7 +98,7 @@ The crash record is 128 bytes in kernel memory, at the address in the info block
 
 The [trap handler](#traps) writes every field but the sequence first and bumps the sequence last, so a reader that sees the sequence change sees a whole record. Backtrace entries past the count are 0.
 
-The backtrace comes from the task's return stack, scanned from the trapped RSP up (`kernel/backtrace.c`), because a compiled function whose locals all live on the data stack has no frame ([ADR 0034](../../docs/adr/0034-stack-resident-locals.md)) and the FP chain skips its caller. A frame that FP names gives its return address directly and the scan follows the saved FP. Any other word is taken when it points just after a `CALL` or `CALLI` in the kernel image or a program's code block. A frame's locals can in principle hold such a word, so a scanned entry is very likely, not certainly, a return address.
+The backtrace comes from the task's return stack, scanned from the trapped RSP up (`kernel/backtrace.c`), because a compiled function whose locals all live on the data stack has no frame ([ADR 0034](../../archive/adr/0034-stack-resident-locals.md)) and the FP chain skips its caller. A frame that FP names gives its return address directly and the scan follows the saved FP. Any other word is taken when it points just after a `CALL` or `CALLI` in the kernel image or a program's code block. A frame's locals can in principle hold such a word, so a scanned entry is very likely, not certainly, a return address.
 
 ## Task table
 
@@ -229,7 +229,7 @@ A task runs a function on its own stacks: task i has stack slot i and task table
 
 ### Traps
 
-At boot the kernel fills the trap stack fields (offsets 52–72) of a 76-byte [trap frame](../isa/native-v3.md#trap-frame) in kernel BSS, with a 2 KiB data stack (1 KiB before compiled locals moved onto the data stack, [ADR 0034](../../docs/adr/0034-stack-resident-locals.md)) and a 4 KiB return stack also in kernel BSS, sets STATUS to 0 and installs the handler `KernelTrap` with `__builtin_settvec`. Every trap with reason 1–12 is then delivered to `KernelTrap`, on the trap stack with interrupts off, which:
+At boot the kernel fills the trap stack fields (offsets 52–72) of a 76-byte [trap frame](../isa/native-v3.md#trap-frame) in kernel BSS, with a 2 KiB data stack (1 KiB before compiled locals moved onto the data stack, [ADR 0034](../../archive/adr/0034-stack-resident-locals.md)) and a 4 KiB return stack also in kernel BSS, sets STATUS to 0 and installs the handler `KernelTrap` with `__builtin_settvec`. Every trap with reason 1–12 is then delivered to `KernelTrap`, on the trap stack with interrupts off, which:
 
 1. Copies frame words 4–48 into the [crash record](#crash-record), with the trapped task's id and name.
 2. Scans the trapped task's return stack from the frame's RSP up to the top of its return-stack slot ([backtrace](#crash-record)), so the callers of functions without a frame are found too. Where the frame's FP, and then each saved FP above it, names a frame, it takes that frame's return address at FP + 4 and follows the saved FP at FP. Any other word counts when it points just after a `CALL` or `CALLI` in the kernel image or a program's code block, so such an entry is very likely, not certainly, a return address. It stores at most 13 return addresses, innermost first, and gives none when RSP lies outside the slot or is misaligned.
@@ -420,7 +420,7 @@ Both are as defined in [symbol calls](#symbol-calls).
 
 ## Shell
 
-The shell is the HolyC32 program `/BIN/SHELL`, built with `cons32cc` from `system/shell/shell.HC`, which includes the other `system/shell/*.HC` files and the error texts it shares with the tools, `system/include/error_text.HC` ([ADR 0011](../../docs/adr/0011-phase5c-kernel.md)). It is one translation unit and every function in it is `static`, so it exports nothing ([export policy](#programs)) and a program may use any name. It is the system disk's [session](#session), so the kernel runs it at boot and runs it again whenever it ends. It uses only exported kernel calls.
+The shell is the HolyC32 program `/BIN/SHELL`, built with `cons32cc` from `system/shell/shell.HC`, which includes the other `system/shell/*.HC` files and the error texts it shares with the tools, `system/include/error_text.HC` ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md)). It is one translation unit and every function in it is `static`, so it exports nothing ([export policy](#programs)) and a program may use any name. It is the system disk's [session](#session), so the kernel runs it at boot and runs it again whenever it ends. It uses only exported kernel calls.
 
 - **Prompt.** At start it prints `CONS-32 shell. Type help for the commands.`, then for each command the prompt `<cwd>> `, for example `/> `.
 - **Input.** The shell reads console events with `GetEvent`. Printable ASCII (U+0020–U+007E) inserts at the cursor. The line wraps at the console width and accepts up to 512 characters. Left and Right move one character, Home and End jump to the ends, Delete removes the character at the cursor, and Backspace (U+0008 or U+007F) removes the preceding one. Enter (U+000A or U+000D) submits the whole line. The shell uses key presses for navigation and Delete, and uses character events for Backspace and Enter.

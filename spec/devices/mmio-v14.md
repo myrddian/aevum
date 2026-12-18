@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # CONS-32 peripherals v14: Graphics V2
 
 **Status:** Draft. It specifies the device side of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
 Items marked *ruling* were decided by the writer and are listed under [Rulings](#rulings).
 
 Peripherals v14 replaces the scene engine, the Blitter registers and the buffered rasters of
@@ -29,7 +29,7 @@ The [compact MiSTer V2 profile](mister-compact-v2.md) defines a separately selec
 
 ## Device selection
 
-Until the cut-over in [ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner),
+Until the cut-over in [ADR 0038 §7](../../archive/adr/0038-graphics-v2-contract.md#7-software-owner),
 a machine configuration selects exactly one graphics device:
 
 | Configuration | Bus | Peripherals | Graphics device |
@@ -45,7 +45,7 @@ a machine configuration selects exactly one graphics device:
 
 ## Frame timing profiles
 
-[ADR 0038 §12](../../docs/adr/0038-graphics-v2-contract.md) distinguishes the implemented
+[ADR 0038 §12](../../archive/adr/0038-graphics-v2-contract.md) distinguishes the implemented
 C17 simulator from the completion-driven RTL design. For the RTL design, the following
 rows override the cost fields and timing clauses below. The separate
 [dispatch amendment](#dispatch-and-presentation) replaces the three-copy bank rotation
@@ -74,7 +74,7 @@ Actual hardware timing is collected through the [host debug path](../../docs/fpg
 
 ## Dispatch and presentation
 
-[ADR 0038 §13](../../docs/adr/0038-graphics-v2-contract.md) applies to both timing profiles.
+[ADR 0038 §13](../../archive/adr/0038-graphics-v2-contract.md) applies to both timing profiles.
 The simulator models one renderer, a producer slot and a completed presentation latch.
 
 **Two list slots.** A and B each hold commands and descriptors. At most one executes.

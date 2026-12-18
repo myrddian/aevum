@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Interrupt wait
 
 This extends [packed native fetch and admission](native-fetch-v6.md). See
-[ADR 0026](../../docs/adr/0026-interrupt-wait.md), the [native ISA](../isa/native-v6.md),
+[ADR 0026](../../archive/adr/0026-interrupt-wait.md), the [native ISA](../isa/native-v6.md),
 and [snapshot v13](../snapshots/format-v13.md).
 
 ## Retirement and wake

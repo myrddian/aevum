@@ -30,7 +30,7 @@ typedef enum OperandKind {
 } OperandKind;
 
 /* How a load or store reaches its object, recorded by gen_load and gen_store for the value model
- * (docs/adr/0035-value-model.md). Any other load or store is unmarked. */
+ * (archive/adr/0035-value-model.md). Any other load or store is unmarked. */
 typedef enum InsnAccess {
     ACCESS_UNMARKED, /* not a C object access the code generator recorded */
     ACCESS_TRACKED,  /* an untagged object: its value may be reused */

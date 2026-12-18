@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v11
 
-Peripherals v11 extends [v10](mmio-v10.md) with Blitter v2 ([ADR 0031](../../docs/adr/0031-blitter-v2.md)): a second video register page and destination logic modes. The expand operation (START 4), the line operation (START 5), the descriptor queue, the [raster regions](#raster-regions) and the [display Copper targets](#display-copper-targets) for the glyph plane and the regions are defined below. Everything else keeps its v10 contract, including every v5 Blitter rule that this document does not change.
+Peripherals v11 extends [v10](mmio-v10.md) with Blitter v2 ([ADR 0031](../../archive/adr/0031-blitter-v2.md)): a second video register page and destination logic modes. The expand operation (START 4), the line operation (START 5), the descriptor queue, the [raster regions](#raster-regions) and the [display Copper targets](#display-copper-targets) for the glyph plane and the regions are defined below. Everything else keeps its v10 contract, including every v5 Blitter rule that this document does not change.
 
 ## The register page
 
@@ -144,7 +144,7 @@ For example, a horizontal line of 100 pixels inside the page takes 232 edges in 
 
 ## Queue
 
-A queue is a chain of descriptors in graphics scratch that the Blitter runs one after another without the CPU ([ADR 0031 §3](../../docs/adr/0031-blitter-v2.md#3-the-queue)).
+A queue is a chain of descriptors in graphics scratch that the Blitter runs one after another without the CPU ([ADR 0031 §3](../../archive/adr/0031-blitter-v2.md#3-the-queue)).
 
 **Descriptors.** A descriptor is 12 little-endian words at a word-aligned scratch address `a`, with `F0260000 ≤ a ≤ F029FFD0`, so that all 48 bytes lie in scratch. These are the *descriptor addresses*.
 
@@ -220,7 +220,7 @@ BLIT_QUEUE_STATUS is read-only.
 
 ## Raster regions
 
-Sixteen raster regions generalise the Amiga's per-row display pointers to rectangles ([ADR 0031 §4](../../docs/adr/0031-blitter-v2.md#4-copper-display-targets-and-raster-regions)). Each one shows a rectangle of the framebuffer at a place on the screen, rotated in place by a scroll offset, so a pane scrolls by changing one word and drawing only the rows or columns it exposes.
+Sixteen raster regions generalise the Amiga's per-row display pointers to rectangles ([ADR 0031 §4](../../archive/adr/0031-blitter-v2.md#4-copper-display-targets-and-raster-regions)). Each one shows a rectangle of the framebuffer at a place on the screen, rotated in place by a scroll offset, so a pane scrolls by changing one word and drawing only the rows or columns it exposes.
 
 ### Registers
 
@@ -291,7 +291,7 @@ Targets `008`–`03F` and `080`–`0FF` remain invalid. Each move follows the v5
 
 ## Refusals
 
-Under the native v5.1 profile these rows extend the [v7 refusal table](mmio-v7.md), as ruling G-R1 of the glyph plan and [ADR 0031](../../docs/adr/0031-blitter-v2.md) require. The legacy profile observes ERROR on each.
+Under the native v5.1 profile these rows extend the [v7 refusal table](mmio-v7.md), as ruling G-R1 of the glyph plan and [ADR 0031](../../archive/adr/0031-blitter-v2.md) require. The legacy profile observes ERROR on each.
 
 | Device and rejection condition | Reason |
 | --- | --- |

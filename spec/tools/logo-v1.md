@@ -11,7 +11,7 @@ The native program `/BIN/LOGO` includes a [Logo interpreter](../lang/logo-v1.md)
 an animated turtle, a project gallery, six challenges and ten illustrated
 examples with editable code. It uses the same
 480 × 320 paper on both graphics devices. A step is one pixel.
-See the [Logo roadmap](../../docs/superpowers/plans/2026-12-13-logo-roadmap.md)
+See the [Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md)
 for completed milestones and planned features.
 
 Plain `make` installs the same `/BIN/LOGO` in the V2 desktop and shell

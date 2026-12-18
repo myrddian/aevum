@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # CONS-32 V2 on MiSTer
 
-The MiSTer hardware defines V2. The default emulator implements this contract under [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../docs/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
+The MiSTer hardware defines V2. The default emulator implements this contract under [ADR 0059](../../archive/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../archive/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
 
 ## Persistent surfaces
 
@@ -38,16 +38,16 @@ the parts covered by other windows.
 
 ## Identification and memory
 
-The [build 73 experiment](../../fpga/mister/compact-73.md) retains the 32 MHz CPU
+The [build 73 experiment](../../archive/mister-builds/compact-73.md) retains the 32 MHz CPU
 and CSC and 64 MHz graphics clocks. A related 96 MHz PLL output now drives
 the controller and PCM service. SDRAM samples commands on the inverted
 96 MHz clock. A line read uses four successive BL2 commands. A line write
 uses eight single column commands. Each word is low half first. The final
 command requests auto-precharge. This is a simulation candidate. The
-[earlier BL1 schedule](../../docs/adr/0057-sdram-columns.md) remains the
+[earlier BL1 schedule](../../archive/adr/0057-sdram-columns.md) remains the
 reference for the 71b board design.
 
-The [build 74 simulation](../../fpga/mister/compact-74.md) pairs an aligned
+The [build 74 simulation](../../archive/mister-builds/compact-74.md) pairs an aligned
 four-word RAM COPY read and write inside CSC. A completed line advances
 progress by four after the CPU snoop. STOP serializes behind an accepted
 line. Descriptor layout, direction, MMIO transfers and scalar edges retain
@@ -84,12 +84,12 @@ destination line are invalidated before the sequencer proceeds. The port
 does not combine MMIO, boot writes or PCM into lines. The 16 MHz reference
 emulator keeps its own bus timing.
 
-The [compact board](../../docs/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
+The [compact board](../../archive/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
 The size register at `F005C368` reports one bank (32,768 bytes).
-See the [build 51 emulator alignment plan](../../docs/research/mister-emulator-alignment.md)
+See the [build 51 emulator alignment plan](../../archive/research/mister-emulator-alignment.md)
 for the measured register replies and software compatibility cases.
 
-The [managed cache](../../docs/research/compact-v2-input-cache.md)
+The [managed cache](../../archive/research/compact-v2-input-cache.md)
 shares the 64 KiB input store with explicit scratch. Its 128 lines form 64
 two-way sets. The 512-byte line size and 128-byte demand transfers are
 implementation details. Explicit writes reserve their physical lines until
@@ -110,7 +110,7 @@ The producer fills the physical descriptor and list window at `F0260000` and `F0
 
 Software checks lists and descriptor ranges before submission. An accepted commit may start and subsequently fail. A failed frame is not published. Its earlier VRAM writes may persist. Read FRAME_COMMIT at `F005C31C` with STATUS. A matching failure completes an outstanding publication wait with INVALID. Check published stamps first because an older frame may still be awaiting presentation. Do not use a fixed difference between STARTED and PUBLISHED as a count of queued work. A new launch or release clears the error indication. Rebuild any affected surfaces before reuse.
 
-The [V2 command set](../../docs/adr/0058-compact-band-output.md) keeps
+The [V2 command set](../../archive/adr/0058-compact-band-output.md) keeps
 `BANDS` (0x22) and `ENDB` (0x23). Each `ENDB` stores the current output bank
 to the resolved target automatically. Software supplies no transfer descriptor
 for this step. `LOAD` (0x30), `MOVE` (0x32) and VRAM blits (0x33–0x37) remain
@@ -123,7 +123,7 @@ A taken `SKIPZ` decodes and skips the one-word command without executing it.
 [LIBGFXCORE](../abi/libgfxcore-v1.md#a-frame) rejects the request at recording
 time. This restriction covers all scratch spaces, including input and map RAM.
 
-The [graphics controller](../../docs/adr/0054-compact-graphics-dispatch.md)
+The [graphics controller](../../archive/adr/0054-compact-graphics-dispatch.md)
 accepts a command once on READY. Dispatch reaches the CP one graphics
 clock later, before the next guest tick. An explicit GRAPHICS_RELEASE
 stops replay, discards pending work, disables Copper through its
@@ -161,7 +161,7 @@ or the last beat of a 32-pixel framebuffer packet. Clear, upload, blit,
 band output and framebuffer writes require no verification read. FENCE
 waits for outstanding operations to retire. Display selection still waits
 for scaler blank after the last packet. The port has no separate physical
-write confirmation. See [the write contract](../../docs/research/compact-v2-band-writes.md#3-internal-bus-contract).
+write confirmation. See [the write contract](../../archive/research/compact-v2-band-writes.md#3-internal-bus-contract).
 
 On the graphics edge that accepts a blank, the VRAM fabric defers
 checked blitter and upload writes for that edge while the controller

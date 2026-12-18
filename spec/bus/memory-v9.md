@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Synchronous memory bus v9
 
-**Status:** Draft. It specifies the bus side of [ADR 0038](../../docs/adr/0038-graphics-v2-contract.md)
+**Status:** Draft. It specifies the bus side of [ADR 0038](../../archive/adr/0038-graphics-v2-contract.md)
 and is written ahead of its implementation. Items marked *ruling* were decided by the writer and are
 listed under [Rulings](#rulings).
 
@@ -20,7 +20,7 @@ of [v8](memory-v8.md), except where this document changes them. The CPU remains 
 ## Applicability
 
 This version is the bus contract of a machine configured with the **V2 graphics device**. Until the
-cut-over in [ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner), a machine
+cut-over in [ADR 0038 §7](../../archive/adr/0038-graphics-v2-contract.md#7-software-owner), a machine
 configured with the V1 device keeps [bus memory v8](memory-v8.md) unchanged. The selection is fixed
 per machine, as described in [peripherals v14](../devices/mmio-v14.md#device-selection). After the
 cut-over, this version is the only bus contract.
@@ -144,7 +144,7 @@ plus one, the age that E would have.
    - the physical latch is free;
    - no request of issue classes 1 to 6 of [v8](memory-v8.md#issue-priority) is eligible on E.
 
-   This is the BUS_FREE condition of [ADR 0032](../../docs/adr/0032-sequencer.md), on which only a
+   This is the BUS_FREE condition of [ADR 0032](../../archive/adr/0032-sequencer.md), on which only a
    normal sequencer request (class 7) could otherwise issue.
 2. **A free refresh.** If `a ≥ REFRESH_MIN` and E is bus-free, E is a *refresh edge*.
 3. **A forced refresh.** If `a ≥ REFRESH_DEADLINE` and the physical latch is free in phase 4 of E,

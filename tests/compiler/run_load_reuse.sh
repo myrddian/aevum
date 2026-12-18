@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Value model shape tests (docs/adr/0035-value-model.md), sourced by run.sh. Each C and HolyC32
+# Value model shape tests (archive/adr/0035-value-model.md), sourced by run.sh. Each C and HolyC32
 # file in load_reuse/ is compiled to assembly on its own, by default and with --no-load-reuse, and each
 # function its `// loads:` and `// seq:` lines name is checked in both. Load reuse belongs to the
 # old path, so both compiles take --no-ssa.

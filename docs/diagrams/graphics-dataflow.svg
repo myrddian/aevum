@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1090" viewBox="0 0 1700 1090" role="img" aria-labelledby="title desc">
+<title id="title">ÆVUM 32 Graphics V2 data flow</title>
+<desc id="desc">The CPU and DMA lists reach Graphics V2 through its registers, the command-list windows, the upload window and the download FIFO. The command processor walks a list and drives the four-lane pixel processor and the blitter. The pixel processor samples on-chip TRAM, which caches VRAM, and writes output bands that ENDB exports to the 16 MiB DDR3 VRAM. The display reads one indexed raster from VRAM, applies the palette and Copper, and hands XRGB pixels to the MiSTer scaler, while a separate startup text console feeds the scaler in text mode.</desc>
+<defs>
+  <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#165ba1"/></marker>
+  <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#00766b"/></marker>
+  <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#a04210"/></marker>
+  <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#546b81"/></marker>
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+    .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+    .head { font-size: 22px; font-weight: bold }
+    .med { font-size: 19px; font-weight: bold }
+    .sub { font-size: 16px; fill: #39546a }
+    .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+    .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+    .mid { text-anchor: middle }
+    .edge { text-anchor: end }
+    rect { stroke-width: 1.6 }
+    .cpu { fill: #edf5ff; stroke: #3976b2 }
+    .io { fill: #f3f6fa; stroke: #728ca2 }
+    .gfx { fill: #fff; stroke: #329589 }
+    .snd { fill: #fff7ef; stroke: #b5662a }
+    .mem { fill: #eef8f2; stroke: #3f8f5a }
+    .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+    .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+    .link { stroke: #165ba1; marker-end: url(#b) }
+    .data { stroke: #00766b; marker-end: url(#g) }
+    .signal { stroke: #a04210; marker-end: url(#r) }
+    .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#fbfcfe"/>
+
+<text x="40" y="56" class="title">ÆVUM 32 · Graphics V2 data flow</text>
+<text x="40" y="86" class="sub">MiSTer board · graphics clock 64 MHz · CPU and CSC 32 MHz · 16 MiB VRAM in DDR3</text>
+
+<!-- Legend -->
+<path d="M1080 46 H1126" class="link"/><text x="1138" y="52" class="sub">Commands and control</text>
+<path d="M1360 46 H1406" class="data"/><text x="1418" y="52" class="sub">Memory data</text>
+<path d="M1080 80 H1126" class="signal"/><text x="1138" y="86" class="sub">Interrupts</text>
+<path d="M1360 80 H1406" class="ctl"/><text x="1418" y="86" class="sub">Completion and flip</text>
+
+<!-- Guest bus -->
+<rect x="40" y="110" width="1620" height="90" rx="12" class="cpu"/>
+<text x="60" y="147" class="head">Guest bus · CPU and DMA lists</text>
+<text x="60" y="176" class="sub">32 MHz CSC · full-word MMIO, one transaction at a time</text>
+<text x="700" y="147" class="med">Graphics registers and windows</text>
+<text x="700" y="176" class="sub">F005C300 registers · F0260000 lists · F0270000 upload · F0258000 Copper</text>
+<text x="1640" y="147" class="pin edge">vr_control</text>
+<text x="1640" y="176" class="sub edge">IRQ 6 · 9 · 10</text>
+
+<!-- Upload window -->
+<rect x="40" y="270" width="220" height="170" rx="12" class="io"/>
+<text x="56" y="304" class="head">Upload window</text>
+<text x="56" y="332" class="pin">F0270000</text>
+<text x="56" y="360" class="sub">64 KiB, write-only</text>
+<text x="56" y="384" class="sub">16-word FIFO</text>
+<text x="56" y="408" class="sub">256-word drain buffer</text>
+<path d="M150 200 V266" class="link"/>
+<text x="160" y="240" class="sub">push words</text>
+<path d="M150 440 V936" class="data"/>
+<text x="160" y="686" class="sub">drain to</text>
+<text x="160" y="706" class="sub">VRAM</text>
+
+<!-- Download FIFO -->
+<rect x="280" y="600" width="220" height="150" rx="12" class="io"/>
+<text x="296" y="634" class="head">Download FIFO</text>
+<text x="296" y="662" class="pin">F005C38C</text>
+<text x="296" y="690" class="sub">16 words, one job</text>
+<text x="296" y="714" class="sub">token-checked pops</text>
+<path d="M390 600 V204" class="data"/>
+<text x="400" y="240" class="sub">pop words</text>
+<path d="M390 940 V754" class="data"/>
+<text x="400" y="850" class="sub">readback</text>
+
+<!-- Command processor -->
+<rect x="540" y="270" width="720" height="140" rx="12" class="gfx"/>
+<text x="560" y="304" class="head">Command processor (CP)</text>
+<text x="1240" y="304" class="pin edge">vr_cp · cons32_cp</text>
+<text x="560" y="334" class="sub">Two list slots, A and B: 1,024 command words and 256 descriptor slots each</text>
+<text x="560" y="358" class="sub">Walks a list once and checks each command as it runs; a scoreboard allows overlap</text>
+<text x="560" y="382" class="sub">Issues pixel groups to the PP and transfers to the blitter</text>
+<path d="M700 200 V266" class="link"/>
+<text x="710" y="240" class="sub">lists, COMMIT</text>
+<path d="M1180 270 V204" class="signal"/>
+<text x="1170" y="240" class="sub edge">IRQ 9 frame start</text>
+<path d="M650 410 V466" class="link"/>
+<text x="660" y="445" class="pin">CONFIG · GROUP · ROW</text>
+<path d="M1100 410 V466" class="link"/>
+<text x="1110" y="445" class="pin">transfers · ENDB</text>
+
+<!-- Pixel processor -->
+<rect x="540" y="470" width="360" height="150" rx="12" class="gfx"/>
+<text x="556" y="504" class="head">Pixel processor (PP64)</text>
+<text x="556" y="530" class="pin">vr_pp · cons32_pp</text>
+<text x="556" y="556" class="sub">4 lanes · 256 instruction pairs</text>
+<text x="556" y="580" class="sub">16 registers per lane, tables T0–T3</text>
+<text x="556" y="604" class="sub">8 groups in flight (12 option)</text>
+
+<!-- Blitter -->
+<rect x="940" y="470" width="320" height="150" rx="12" class="gfx"/>
+<text x="956" y="504" class="head">Blitter</text>
+<text x="956" y="530" class="pin">vr_blitter</text>
+<text x="956" y="556" class="sub">LOAD, MOVE, VRAM blits</text>
+<text x="956" y="580" class="sub">ENDB band export</text>
+<text x="956" y="604" class="sub">STORE refused (error 7)</text>
+
+<!-- TRAM -->
+<rect x="540" y="690" width="660" height="180" rx="12" class="mem"/>
+<rect x="556" y="706" width="170" height="105" rx="10" class="gfx"/>
+<text x="570" y="736" class="med">Map RAM</text>
+<text x="570" y="762" class="sub">16 KiB</text>
+<text x="570" y="786" class="sub">halfword banks</text>
+<rect x="742" y="706" width="200" height="105" rx="10" class="gfx"/>
+<text x="756" y="736" class="med">Input TRAM</text>
+<text x="756" y="762" class="sub">64 KiB · scratch and</text>
+<text x="756" y="786" class="sub">managed 2-way cache</text>
+<rect x="958" y="706" width="226" height="105" rx="10" class="gfx"/>
+<text x="972" y="736" class="med">Output banks</text>
+<text x="972" y="762" class="sub">2 × 32 KiB band buffers</text>
+<text x="972" y="786" class="sub">used in turn per band</text>
+<text x="556" y="852" class="head">TRAM, on chip</text>
+<text x="1184" y="852" class="pin edge">vr_scratch</text>
+
+<!-- PP and blitter TRAM paths -->
+<path d="M640 706 V624" class="data"/>
+<text x="648" y="664" class="sub">samples</text>
+<path d="M830 706 V624" class="data"/>
+<text x="770" y="664" class="sub">TEX</text>
+<path d="M880 620 V650 H1010 V702" class="data"/>
+<text x="1020" y="684" class="sub">band writes</text>
+<path d="M1140 706 V624" class="data"/>
+<text x="1148" y="664" class="sub">ENDB</text>
+
+<!-- VRAM paths -->
+<path d="M830 940 V815" class="data"/>
+<text x="842" y="912" class="sub">refill on a miss · LOAD hint</text>
+<path d="M1230 940 V624" class="data"/>
+<text x="1222" y="800" class="sub" transform="rotate(-90 1222 800)">reads</text>
+<path d="M1260 520 H1285 V936" class="data"/>
+<text x="1304" y="800" class="sub" transform="rotate(-90 1304 800)">writes</text>
+
+<!-- VRAM -->
+<rect x="40" y="940" width="1260" height="110" rx="12" class="mem"/>
+<text x="60" y="976" class="head">VRAM · 16 MiB in the board's DDR3</text>
+<text x="60" y="1006" class="sub">The VRAM fabric (vr_fabric) grants the upload drain, TRAM refill, blitter and display in turn</text>
+<text x="60" y="1030" class="sub">The DDR bridge (vr_ddr_bridge) reads 128-byte bursts and writes one 64-bit beat per request</text>
+
+<!-- Display column -->
+<path d="M1300 990 H1335 V350 H1356" class="data"/>
+<path d="M1260 300 H1356" class="ctl"/>
+<text x="1266" y="292" class="pin">COMPLETE</text>
+<path d="M1440 200 V266" class="link"/>
+<text x="1450" y="258" class="sub">RASTER, Copper</text>
+<path d="M1630 270 V204" class="signal"/>
+<text x="1622" y="230" class="sub edge">IRQ 6, 10</text>
+
+<rect x="1360" y="270" width="300" height="140" rx="12" class="gfx"/>
+<text x="1376" y="304" class="head">Scanout</text>
+<text x="1376" y="330" class="pin">vr_scanout</text>
+<text x="1376" y="356" class="sub">One indexed raster</text>
+<text x="1376" y="380" class="sub">640 × 480 or 1024 × 768</text>
+<path d="M1510 410 V476" class="data"/>
+<text x="1520" y="448" class="sub">8-bit indices</text>
+
+<rect x="1360" y="480" width="300" height="150" rx="12" class="gfx"/>
+<text x="1376" y="514" class="head">Palette + Copper</text>
+<text x="1376" y="540" class="pin">vr_palette · stream_copper</text>
+<text x="1376" y="566" class="sub">256 colours, per-row changes</text>
+<text x="1376" y="590" class="sub">two 1,024-pair Copper banks</text>
+<text x="1376" y="614" class="sub">flip shown at blank</text>
+<path d="M1510 630 V696" class="data"/>
+<text x="1520" y="668" class="sub">24-bit RGB</text>
+
+<rect x="1360" y="700" width="300" height="120" rx="12" class="out"/>
+<text x="1376" y="734" class="head">MiSTer scaler</text>
+<text x="1376" y="762" class="sub">alternate XRGB8888 buffers,</text>
+<text x="1376" y="786" class="sub">switched at blank, to HDMI</text>
+<path d="M1510 890 V824" class="data"/>
+<text x="1520" y="862" class="sub">text mode</text>
+
+<rect x="1360" y="890" width="300" height="160" rx="12" class="io"/>
+<text x="1376" y="924" class="head">Startup text console</text>
+<text x="1376" y="950" class="pin">cons32_boot_video</text>
+<text x="1376" y="976" class="sub">80 × 30 cells, 8 × 16 font</text>
+<text x="1376" y="1000" class="sub">private font ROM</text>
+<text x="1376" y="1024" class="sub">separate from V2</text>
+</svg>

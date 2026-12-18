@@ -7,7 +7,7 @@
 // expect: 0x7356F180
 #include "check.h"
 
-/* The value model (docs/adr/0035-value-model.md): a value loaded or an address computed again in
+/* The value model (archive/adr/0035-value-model.md): a value loaded or an address computed again in
  * a straight line is kept on the stack, and every store that may overlap it, every call, every
  * volatile, __shared or __device access and every join ends that. Each function here computes a
  * value the reuse must not change; the wanted values come from host cc, with the tags defined

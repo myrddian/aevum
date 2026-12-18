@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v2
 
-Peripherals v2 is [v1](mmio-v1.md) plus text mode, an interrupt controller, character input events, and an 8 MiB block medium. Everything not listed here keeps its v1 behavior. This includes the 2-edge access rule, the byte lanes of buffer windows, the full-word rule and ERROR for reserved addresses and wrong directions, the order "evaluate the request, advance the CPU, tick the devices", the video framebuffer and palette, audio, timers, mailbox registers and reset rules. Addresses lie in `F0000000–F005FFFF` of [bus memory v2](../bus/memory-v2.md). It formalizes [ADR 0010](../../docs/adr/0010-phase5a-platform-and-compiler.md).
+Peripherals v2 is [v1](mmio-v1.md) plus text mode, an interrupt controller, character input events, and an 8 MiB block medium. Everything not listed here keeps its v1 behavior. This includes the 2-edge access rule, the byte lanes of buffer windows, the full-word rule and ERROR for reserved addresses and wrong directions, the order "evaluate the request, advance the CPU, tick the devices", the video framebuffer and palette, audio, timers, mailbox registers and reset rules. Addresses lie in `F0000000–F005FFFF` of [bus memory v2](../bus/memory-v2.md). It formalizes [ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md).
 
 ## Device map additions
 

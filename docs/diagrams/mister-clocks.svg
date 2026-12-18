@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1230" viewBox="0 0 1620 1230" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 on MiSTer: clocks and crossings</title>
+  <desc id="desc">One PLL in the board wrapper turns the 50 MHz reference into the 32 MHz CPU and CSC clock, the 64 MHz graphics and synthesizer clock, the 96 MHz SDRAM controller clock, a phase-shifted 96 MHz SDRAM pin clock and the 25.6 MHz startup console clock. Because these clocks are related, every path between them is timed, and the crossings are registered handshakes rather than synchronisers. Only the MiSTer framework's clocks (HDMI scaler, DDR3 bridge, HPS link, audio output and the 50 MHz LED and reset inputs) are asynchronous, and the signals that cross to them pass through two-register synchronisers.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .group { fill: none; stroke: #3976b2; stroke-width: 2; stroke-dasharray: 10 6 }
+      .async { fill: none; stroke: #708496; stroke-width: 2; stroke-dasharray: 10 6 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text class="title" x="40" y="62">ÆVUM 32 on MiSTer: clocks and crossings</text>
+  <text class="sub" x="40" y="98">One PLL makes every core clock, so the crossings between them are timed registers. Only the framework's own clocks need synchronisers.</text>
+
+  <!-- Reference and PLL -->
+  <rect class="io" x="40" y="150" width="260" height="84" rx="12"/>
+  <text class="head mid" x="170" y="186">CLK_50M</text>
+  <text class="sub mid" x="170" y="214">50 MHz board reference</text>
+  <path class="link" d="M170 234V296"/>
+
+  <rect class="cpu" x="40" y="300" width="260" height="340" rx="12"/>
+  <text class="head mid" x="170" y="336">mem_pll</text>
+  <text class="sub mid" x="170" y="362">fractional-N altera_pll</text>
+  <text class="pin" x="60" y="404">out0  96.0 MHz mem_clk</text>
+  <text class="pin" x="60" y="432">out1  25.6 MHz video_clk</text>
+  <text class="pin" x="60" y="460">out2  64.0 MHz gfx_clk</text>
+  <text class="pin" x="60" y="488">out3  32.0 MHz cpu_clk</text>
+  <text class="pin" x="60" y="516">out4  96.0 MHz clk_pin</text>
+  <text class="sub" x="60" y="550">out4 is shifted +1302 ps</text>
+  <text class="sub" x="60" y="584">locked releases cold reset</text>
+  <text class="sub" x="60" y="608">through cold_pipe</text>
+  <path class="link" d="M300 470H356"/>
+
+  <!-- Legend -->
+  <rect class="out" x="40" y="700" width="260" height="190" rx="12"/>
+  <text class="tag" x="60" y="732">LEGEND</text>
+  <path class="link" d="M60 764H110"/>
+  <text class="sub" x="122" y="769">PLL clock</text>
+  <path class="data" d="M60 804H110"/>
+  <text class="sub" x="122" y="809">registered data</text>
+  <path class="signal" d="M60 844H110"/>
+  <text class="sub" x="122" y="849">synchronised signal</text>
+  <text class="sub" x="60" y="878">Dashed outline: clock group</text>
+
+  <!-- Related clock group -->
+  <rect class="group" x="360" y="140" width="800" height="940" rx="14"/>
+  <text class="tag" x="380" y="168">CORE PLL · RELATED CLOCKS · EVERY PATH TIMED</text>
+
+  <!-- Row A -->
+  <rect class="io" x="400" y="215" width="340" height="170" rx="12"/>
+  <text class="head mid" x="570" y="252">Startup console</text>
+  <text class="med mid" x="570" y="282">video_clk · 25.6 MHz</text>
+  <text class="sub mid" x="570" y="312">cons32_boot_video</text>
+  <text class="sub mid" x="570" y="338">640 × 480 text, CLK_VIDEO</text>
+
+  <rect class="gfx" x="780" y="215" width="360" height="170" rx="12"/>
+  <text class="head mid" x="960" y="252">Graphics and synth</text>
+  <text class="med mid" x="960" y="282">gfx_clk · 64 MHz</text>
+  <text class="sub mid" x="960" y="312">V2 CP, PP, blitter, scanout</text>
+  <text class="sub mid" x="960" y="338">synthesizer DSP</text>
+  <text class="sub mid" x="960" y="364">DDR3 port runs on gfx_clk</text>
+
+  <!-- Row B -->
+  <rect class="cpu" x="400" y="495" width="740" height="270" rx="12"/>
+  <text class="head mid" x="770" y="534">CPU and CSC</text>
+  <text class="med mid" x="770" y="564">cpu_clk · 32 MHz</text>
+  <text class="sub mid" x="770" y="600">CPU, caches, MMU, CSC, both DMA lists, loaders</text>
+  <text class="sub mid" x="770" y="626">device slots, PCM voices and mixer, input adapters</text>
+  <text class="sub mid" x="770" y="652">hps_io runs on this clock (clk_sys)</text>
+  <text class="sub mid" x="770" y="678">cold_pipe: three registers after PLL lock</text>
+
+  <!-- Crossings between rows A and B -->
+  <path class="data" d="M440 493V389"/>
+  <text class="pin" x="458" y="420">boot_video RAM</text>
+  <text class="sub" x="458" y="444">written on cpu_clk,</text>
+  <text class="sub" x="458" y="468">read on video_clk</text>
+
+  <path class="data" d="M800 493V389"/>
+  <path class="data" d="M826 387V491"/>
+  <text class="pin" x="842" y="410">cons32_video_port</text>
+  <text class="sub" x="842" y="432">marker + registered reply, 2:1</text>
+  <text class="pin" x="842" y="458">cons32_audio_endpoint</text>
+  <text class="sub" x="842" y="480">staged writes, samples per tick</text>
+
+  <!-- Row C -->
+  <rect class="mem" x="400" y="870" width="340" height="180" rx="12"/>
+  <text class="head mid" x="570" y="908">SDRAM controller</text>
+  <text class="med mid" x="570" y="938">mem_clk · 96 MHz</text>
+  <text class="sub mid" x="570" y="968">cons32_psx96 and the</text>
+  <text class="sub mid" x="570" y="992">PCM memory side</text>
+  <text class="sub mid" x="570" y="1018">16 DQ capture registers</text>
+
+  <rect class="mem" x="780" y="870" width="360" height="180" rx="12"/>
+  <text class="head mid" x="960" y="908">Forwarded SDRAM clock</text>
+  <text class="med mid" x="960" y="938">clk_pin · 96 MHz +1302 ps</text>
+  <text class="sub mid" x="960" y="968">altddio_out drives its inverse</text>
+  <text class="sub mid" x="960" y="992">onto SDRAM_CLK only</text>
+
+  <!-- Crossings between rows B and C -->
+  <path class="data" d="M440 767V866"/>
+  <path class="data" d="M466 868V769"/>
+  <text class="pin" x="484" y="792">cons32_psx_port</text>
+  <text class="sub" x="484" y="814">sent/ack toggle, 3:1</text>
+  <text class="pin" x="484" y="840">gus_port</text>
+  <text class="sub" x="484" y="862">PCM toggle handshakes</text>
+
+  <!-- SDRAM board -->
+  <rect class="out" x="400" y="1120" width="740" height="70" rx="12"/>
+  <text class="head mid" x="770" y="1163">SDRAM board · two AS4C32M16SB chips</text>
+  <path class="data" d="M540 1052V1116"/>
+  <path class="data" d="M600 1116V1052"/>
+  <text class="sub" x="616" y="1100">commands, DQ</text>
+  <path class="link" d="M960 1052V1116"/>
+  <text class="pin" x="976" y="1100">SDRAM_CLK</text>
+
+  <!-- Asynchronous group -->
+  <rect class="async" x="1300" y="140" width="280" height="660" rx="14"/>
+  <text class="tag" x="1316" y="168">ASYNC CLOCKS</text>
+
+  <rect class="out" x="1320" y="215" width="240" height="90" rx="12"/>
+  <text class="head mid" x="1440" y="250">HDMI scaler</text>
+  <text class="sub mid" x="1440" y="280">ascal on its own PLL</text>
+
+  <rect class="out" x="1320" y="320" width="240" height="70" rx="12"/>
+  <text class="head mid" x="1440" y="352">DDR3 via HPS</text>
+  <text class="sub mid" x="1440" y="376">sysmem bridge</text>
+
+  <rect class="io" x="1320" y="495" width="240" height="100" rx="12"/>
+  <text class="head mid" x="1440" y="528">HPS</text>
+  <text class="sub mid" x="1440" y="556">files, disk, input</text>
+  <text class="sub mid" x="1440" y="580">own SPI and user clocks</text>
+
+  <rect class="io" x="1320" y="610" width="240" height="80" rx="12"/>
+  <text class="head mid" x="1440" y="642">50 MHz inputs</text>
+  <text class="sub mid" x="1440" y="670">LEDs, host RESET</text>
+
+  <rect class="snd" x="1320" y="705" width="240" height="70" rx="12"/>
+  <text class="head mid" x="1440" y="735">Audio output</text>
+  <text class="sub mid" x="1440" y="760">own audio PLL</text>
+
+  <!-- Video to scaler, over the top lane -->
+  <path class="data" d="M570 215V196H1500V211"/>
+  <text class="sub" x="860" y="190">VGA-style input on CLK_VIDEO</text>
+
+  <!-- Graphics to the framework -->
+  <path class="data" d="M1140 250H1316"/>
+  <text class="sub" x="1168" y="242">FB registers</text>
+  <path class="signal" d="M1320 290H1144"/>
+  <text class="sub" x="1168" y="282">FB_VBL, 2 regs</text>
+  <path class="data" d="M1140 365H1316"/>
+  <text class="sub" x="1168" y="357">DDRAM port</text>
+
+  <!-- CPU domain to the framework -->
+  <path class="data" d="M1320 530H1144"/>
+  <text class="pin" x="1168" y="522">HPS_BUS</text>
+  <path class="data" d="M1140 570H1316"/>
+  <text class="sub" x="1168" y="562">sector requests</text>
+  <path class="signal" d="M1140 640H1316"/>
+  <text class="sub" x="1168" y="632">LEDs, 2 regs</text>
+  <path class="signal" d="M1320 676H1144"/>
+  <text class="sub" x="1168" y="668">RESET, 2 regs</text>
+  <path class="data" d="M1140 740H1316"/>
+  <text class="pin" x="1168" y="732">AUDIO_L/R</text>
+</svg>

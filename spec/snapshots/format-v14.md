@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Machine snapshot format v14
 
 Format v14 is [v13](format-v13.md) with the glyph plane of [peripherals v10](../devices/mmio-v10.md)
-([ADR 0030](../../docs/adr/0030-glyph-plane.md)). The header is `43 33 32 53 0E 00 00 00`. The
+([ADR 0030](../../archive/adr/0030-glyph-plane.md)). The header is `43 33 32 53 0E 00 00 00`. The
 CPU block keeps the v5 fields and v13 rules, including the interrupt-wait phase. The device
 payload grows by 81,920 bytes at its end, and the parts before it are unchanged. Let R be the RAM
 size in bytes.

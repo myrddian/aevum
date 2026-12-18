@@ -13,10 +13,10 @@ version = 1
 [[annotations]]
 path = [
     "assets/font8x16.txt",
-    "docs/research/**/*.jsonl",
-    "docs/research/**/*.patch",
-    "docs/research/**/*.tsv",
-    "docs/superpowers/specs/2026-11-28-gui-shell-concept.svg",
+    "archive/research/**/*.jsonl",
+    "archive/research/**/*.patch",
+    "archive/research/**/*.tsv",
+    "archive/designs/2026-11-28-gui-shell-concept.svg",
     "examples/basic/*.BAS",
     "examples/basic/*.PX",
     "examples/lisp/demo-index.txt",

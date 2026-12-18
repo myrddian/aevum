@@ -13,7 +13,7 @@
  * opening it stops. Each count is weighted by the loop depth of where it runs, as the stack-locals
  * pass weighs a local's uses, and a use past a conditional branch by the half of the paths taken
  * to reach it (ruling: no profile says which way a branch goes). A value whose uses save less
- * than it costs is re-made or reloaded (docs/adr/0035-value-model.md#4-the-guides). */
+ * than it costs is re-made or reloaded (archive/adr/0035-value-model.md#4-the-guides). */
 
 int32_t guide_clocks(const Insn *in)
 {

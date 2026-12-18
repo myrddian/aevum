@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Frame slots as SSA variables (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 2),
+// Frame slots as SSA variables (archive/designs/2026-11-30-compiler-ssa-design.md, step 2),
 // checked by run_ssa.sh. A word local reached only by LDL and STL of its own offset becomes an SSA
 // variable; an address-taken local, a variadic function and a record result's pointer stay
 // memory. `// ssa-not:` needs the text absent from the dump, `// ssa-refused:` a refusal line of

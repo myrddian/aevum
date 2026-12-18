@@ -159,7 +159,7 @@ CTRL readback, trap 11 on disabled entry, high virtual PCs, RAM aliases,
 cross-page instructions, the return stack, dirty updates, rejected and mapped device-numbered VAs,
 permission faults and invalid frames. The bench checks that no user
 transaction can reach physical MMIO. Both RAM configurations run the
-same cases. See [build 77](../../mister/compact-77.md) for fitted
+same cases. See [build 77](../../../archive/mister-builds/compact-77.md) for fitted
 resources, timing and isolation checks with the RAM-based caches. Run
 `sh fpga/test/compact/bank.sh /path/to/quartus/eda/sim_lib/altera_mf.v`
 to check cache word timing against the Intel simulation library.

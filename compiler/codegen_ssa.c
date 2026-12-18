@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The SSA optimiser's entry from code generation (docs/superpowers/specs/2026-11-30-compiler-ssa-
+/* The SSA optimiser's entry from code generation (archive/designs/2026-11-30-compiler-ssa-
  * design.md). It lifts the frame-based code of each function, before the stack-locals pass, and
  * prints the result for --ssa-dump and --ssa-report. The function's peephole pass runs first
  * (peephole_lift, which keeps symbol addends apart), since its compare and branch folds need the

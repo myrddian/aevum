@@ -9,7 +9,7 @@
 
 #include <stdio.h>
 
-/* The cost model (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 4): a constant
+/* The cost model (archive/designs/2026-11-30-compiler-ssa-design.md, step 4): a constant
  * is re-made at each use, an expression-shaped value stays a temporary, a value used again sits
  * in a stack slot, and only one whose slot would push the stack well past the 64-entry buffer,
  * itself or under the calls it is live across, goes to the frame, or is re-made when it is the

@@ -112,7 +112,7 @@ void test_compact_probes(void)
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                     GFX2_MIN_VRAM) == GFX2_MIN_BYTES);
     cons32_devices_reset(state, CONS32_RAM_BYTES);
-    FILE *file = fopen("docs/research/mister-compact-probes.csv", "r");
+    FILE *file = fopen("fpga/test/compact/mister-compact-probes.csv", "r");
     assert(file != NULL);
     char line[160];
     assert(fgets(line, sizeof line, file) != NULL);

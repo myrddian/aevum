@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="830" viewBox="0 0 1520 830" role="img" aria-labelledby="title desc">
+  <title id="title">The path of one ÆVUM kernel call, FileRead</title>
+  <desc id="desc">The top row shows one call at run time: the program saves its live values, pushes path, buf and max, and CALLs shim 14 at 00002070, whose long JMP enters the kernel's FileRead. FileRead takes the file system lock and reads sectors through the disk driver, which sleeps until the disk controller raises IRQ 3, and the result word returns straight to the caller.
+    The bottom row shows how the CALL was bound once when the program loaded: cons32cc leaves FileRead as an undefined symbol, ld keeps it as an import, and the TaskRun loader asks the export table for its shim address and patches the CALL word. A side note gives the v7 calling convention.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+  <text x="40" y="56" class="title">One kernel call: FileRead</text>
+  <text x="42" y="88" class="sub">A program calls the kernel by name. The loader bound that name to a shim once; every call then costs one JMP.</text>
+
+  <text x="40" y="136" class="tag">AT RUN TIME, EVERY CALL</text>
+
+  <!-- Run-time row -->
+  <rect x="40" y="150" width="270" height="220" rx="12" class="cpu"/>
+  <text x="56" y="180" class="med">Program code</text>
+  <text x="56" y="210" class="pin">FileRead(path, buf, max)</text>
+  <text x="56" y="240" class="sub">Saves its live values</text>
+  <text x="56" y="264" class="sub">Pushes path, buf, max</text>
+  <text x="56" y="292" class="pin">CALL 00002070</text>
+  <text x="56" y="322" class="sub">Gets one result word</text>
+  <text x="56" y="346" class="sub">kernel.h declares it</text>
+
+  <rect x="370" y="150" width="230" height="220" rx="12" class="io"/>
+  <text x="386" y="180" class="med">Shim 14</text>
+  <text x="386" y="210" class="pin">00002070</text>
+  <text x="386" y="240" class="sub">NOP</text>
+  <text x="386" y="264" class="sub">long JMP header</text>
+  <text x="386" y="288" class="sub">target word</text>
+  <text x="386" y="322" class="sub">One of 126 kernel</text>
+  <text x="386" y="346" class="sub">shims at 00002000</text>
+
+  <rect x="660" y="150" width="230" height="220" rx="12" class="cpu"/>
+  <text x="676" y="180" class="med">Kernel FileRead</text>
+  <text x="676" y="210" class="pin">kernel/file.c</text>
+  <text x="676" y="240" class="sub">Checks buf is in RAM</text>
+  <text x="676" y="264" class="sub">Takes the FS lock</text>
+  <text x="676" y="288" class="sub">Walks the FAT v3 path</text>
+  <text x="676" y="312" class="sub">Copies up to max bytes</text>
+  <text x="676" y="346" class="sub">Then RET</text>
+
+  <rect x="950" y="150" width="230" height="220" rx="12" class="mem"/>
+  <text x="966" y="180" class="med">Disk driver</text>
+  <text x="966" y="210" class="pin">kernel/disk.c</text>
+  <text x="966" y="240" class="sub">Writes LBA and READ</text>
+  <text x="966" y="264" class="sub">Sleeps; others run</text>
+  <text x="966" y="288" class="sub">Woken by IRQ 3</text>
+  <text x="966" y="312" class="sub">Copies the sector</text>
+
+  <rect x="1240" y="150" width="240" height="220" rx="12" class="out"/>
+  <text x="1256" y="180" class="med">Disk controller</text>
+  <text x="1256" y="210" class="pin">F0054000</text>
+  <text x="1256" y="240" class="sub">One command at a time</text>
+  <text x="1256" y="264" class="sub">32 MiB, 65,536 sectors</text>
+  <text x="1256" y="288" class="sub">Raises IRQ 3 when done</text>
+
+  <!-- Run-time arrows -->
+  <path d="M310 250H368" class="link"/>
+  <text x="340" y="240" class="sub mid">CALL</text>
+  <path d="M600 250H658" class="link"/>
+  <text x="630" y="240" class="sub mid">JMP</text>
+  <path d="M890 225H948" class="link"/>
+  <text x="920" y="215" class="sub mid">LBA</text>
+  <path d="M950 300H892" class="data"/>
+  <text x="920" y="290" class="sub mid">512 B</text>
+  <path d="M1180 225H1238" class="link"/>
+  <text x="1210" y="215" class="sub mid">READ</text>
+  <path d="M1240 300H1182" class="signal"/>
+  <text x="1210" y="290" class="sub mid">IRQ 3</text>
+
+  <!-- Return path -->
+  <path d="M775 370V410H250V372" class="data"/>
+  <text x="512" y="436" class="sub mid">RET goes straight back to the caller with one word: the file size, or a KERR_ code below 0</text>
+
+  <!-- Load-time row -->
+  <text x="1480" y="506" class="tag edge">AT LOAD TIME, ONCE PER RUN</text>
+
+  <rect x="40" y="520" width="270" height="150" rx="12" class="cpu"/>
+  <text x="56" y="550" class="med">TaskRun loader</text>
+  <text x="56" y="578" class="pin">kernel/load.c</text>
+  <text x="56" y="606" class="sub">Checks the ELF object</text>
+  <text x="56" y="630" class="sub">Gives each import its shim</text>
+  <text x="56" y="654" class="sub">Patches each CALL word</text>
+
+  <rect x="370" y="520" width="230" height="150" rx="12" class="io"/>
+  <text x="386" y="550" class="med">ld</text>
+  <text x="386" y="578" class="pin">/BIN/LD</text>
+  <text x="386" y="606" class="sub">Adds /SYS/LIB/LIBC.O</text>
+  <text x="386" y="630" class="sub">FileRead stays an</text>
+  <text x="386" y="654" class="sub">undefined import</text>
+
+  <rect x="660" y="520" width="230" height="150" rx="12" class="io"/>
+  <text x="676" y="550" class="med">cons32cc / CC</text>
+  <text x="676" y="578" class="sub">Emits CALL FileRead</text>
+  <text x="676" y="602" class="sub">as an undefined symbol</text>
+  <text x="676" y="626" class="sub">with an R_CONS32_32</text>
+  <text x="676" y="650" class="sub">relocation</text>
+
+  <rect x="950" y="520" width="230" height="150" rx="12" class="mem"/>
+  <text x="966" y="550" class="med">Export table</text>
+  <text x="966" y="578" class="pin">kernel/exports.c</text>
+  <text x="966" y="606" class="sub">126 entries in order</text>
+  <text x="966" y="630" class="sub">Entry i has its shim at</text>
+  <text x="966" y="654" class="pin">00002000 + 8i</text>
+
+  <rect x="1240" y="520" width="240" height="150" rx="12" class="out"/>
+  <text x="1256" y="550" class="med">Calling convention v7</text>
+  <text x="1256" y="578" class="sub">Up to 16 argument words</text>
+  <text x="1256" y="602" class="sub">in operand registers</text>
+  <text x="1256" y="626" class="sub">Variadic: block pointer</text>
+  <text x="1256" y="650" class="sub">One result word back</text>
+
+  <!-- Load-time arrows -->
+  <path d="M660 595H602" class="ctl"/>
+  <text x="631" y="585" class="sub mid">.o</text>
+  <path d="M370 595H312" class="ctl"/>
+  <text x="341" y="585" class="sub mid">.o</text>
+  <path d="M1065 670V712H175V672" class="ctl"/>
+  <text x="620" y="738" class="sub mid">SymLookup("FileRead") returns 00002070, the shim of entry 14</text>
+  <path d="M100 520V372" class="ctl"/>
+  <text x="112" y="472" class="sub">binds the CALL word</text>
+
+  <!-- Legend -->
+  <path d="M40 790H90" class="link"/>
+  <text x="102" y="796" class="sub">Control flow of the call</text>
+  <path d="M340 790H390" class="data"/>
+  <text x="402" y="796" class="sub">Data and the result</text>
+  <path d="M620 790H670" class="signal"/>
+  <text x="682" y="796" class="sub">Interrupt</text>
+  <path d="M820 790H870" class="ctl"/>
+  <text x="882" y="796" class="sub">Load-time binding, once per program run</text>
+</svg>

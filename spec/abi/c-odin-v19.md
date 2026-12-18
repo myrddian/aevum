@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # C/Odin ABI v19
 
-ABI 19 publishes the CPU list engine of [ADR 0032](../../docs/adr/0032-sequencer.md)
+ABI 19 publishes the CPU list engine of [ADR 0032](../../archive/adr/0032-sequencer.md)
 and [bus v8](../bus/memory-v8.md). `cons32_cpu_abi_version()` returns 19.
 CPU storage is opaque, with size and alignment obtained from the existing queries.
 The CPU block grows to 5,760 u64 words. Device bytes grow to 40,294,272, a 2,560-byte

@@ -25,7 +25,7 @@ ODIN_STYLE = -strict-style -vet-tabs -disallow-do
 
 C_HEADERS = $(wildcard hardware/include/*.h hardware/cpu/*.h hardware/memory/*.h hardware/devices/*.h)
 # The CPU and its run loop are archived as one translation unit, build/cpu-unit.o, so the compiler
-# can inline the many small per-edge routines across files (docs/research/emulator-perf-2026-11-29.md).
+# can inline the many small per-edge routines across files (archive/research/emulator-perf-2026-11-29.md).
 # Each file is still compiled on its own, so it keeps standing alone. File-local names and
 # differing macros must not clash across hardware/cpu and hardware/memory.
 CPU_UNIT_SOURCES = $(sort $(wildcard hardware/cpu/*.c hardware/memory/*.c))

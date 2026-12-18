@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # HolyC32 language v1
 
-HolyC32 is CONS-32's own systems language: HolyC-flavoured, tied to this machine, and an easy way into C ([ADR 0010](../../docs/adr/0010-phase5a-platform-and-compiler.md)). It is C mode plus the additions in this file. C mode is the freestanding C99 subset of `cons32cc`: no floating point, no `long long`, no VLAs, and the type sizes of the [C calling convention](../abi/c-calling-v1.md). Everything C mode accepts, HolyC32 accepts with the same meaning, except for the four changes listed under [changes to C meanings](#changes-to-c-meanings).
+HolyC32 is CONS-32's own systems language: HolyC-flavoured, tied to this machine, and an easy way into C ([ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md)). It is C mode plus the additions in this file. C mode is the freestanding C99 subset of `cons32cc`: no floating point, no `long long`, no VLAs, and the type sizes of the [C calling convention](../abi/c-calling-v1.md). Everything C mode accepts, HolyC32 accepts with the same meaning, except for the four changes listed under [changes to C meanings](#changes-to-c-meanings).
 
 Grammar fragments use the C99 grammar's nonterminals. `[x]` is optional and `x...` repeats. Each section ends with how the addition maps to C semantics and code, and the [last section](#c-mode) says what C mode does with it.
 

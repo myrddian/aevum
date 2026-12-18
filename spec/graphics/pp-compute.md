@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact V2 pixel computation
 
-This is the implementation contract for [ADR 0064](../../docs/adr/0064-four-lane-pp-compute.md).
+This is the implementation contract for [ADR 0064](../../archive/adr/0064-four-lane-pp-compute.md).
 It extends the [pixel instruction set](pixel-processor-v1.md) and [command list](command-list-v1.md).
 Read the capability word at F005C370 before emitting extensions. Bit 0 advertises
 extended programs and numerical bands. An absent register means unsupported.

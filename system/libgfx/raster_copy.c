@@ -19,7 +19,7 @@
  * 3 rows of 320, 61 of 8, 108 of 1, and always at least one row, 1,024 bytes at most. The make
  * test-libgfx probe measures the longest span a band keeps interrupts off (spec/abi/libgfx-v2.md:
  * at most 4,281 edges, the call's own checks included); an interrupt that comes during it is
- * served at its end, adding its handler, up to 3,915 clocks (docs/research/perf-log.md), which
+ * served at its end, adding its handler, up to 3,915 clocks (archive/research/perf-log.md), which
  * keeps the total under the 8,295-clock limit. */
 
 #define RASTER_COPY_EDGES 3840u /* a band's MOVER, in edges */

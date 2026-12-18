@@ -8,7 +8,7 @@
 
 #include <limits.h>
 
-/* Memory states, bases and clobbers (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md,
+/* Memory states, bases and clobbers (archive/designs/2026-11-30-compiler-ssa-design.md,
  * step 2, "Memory"). One token chain orders every operation that may touch memory: each reads
  * the current state, and a store, a call or another operation that clobbers all memory, or a
  * fresh or device load, makes the next one, so fresh and device accesses keep their order. The

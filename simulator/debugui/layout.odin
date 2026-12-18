@@ -7,7 +7,7 @@
 package debugui
 
 // The tiled layout: six panes and five draggable dividers above three text lines at the bottom
-// (docs/adr/0014-host-debugger.md, "The look"). The panes are this package's own layout, not microui
+// (archive/adr/0014-host-debugger.md, "The look"). The panes are this package's own layout, not microui
 // windows, because microui windows float and overlap. microui runs inside each pane's body.
 //
 //	+-------------------+--+-----------+

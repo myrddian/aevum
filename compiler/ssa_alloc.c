@@ -10,7 +10,7 @@
 #include <string.h>
 
 /*
- * Step 4's stack allocation (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, "Step 4:
+ * Step 4's stack allocation (archive/designs/2026-11-30-compiler-ssa-design.md, "Step 4:
  * stack allocation"). A dry run of the lowering's schedule (ssa_sched.c) counts the temporaries on the stack at each
  * operation and at each block's exit copy, so the depth of every PICK, PUT and XCH of a value is
  * known but for its slot's position. ssa_cost_choose then gives each value that needs a home a

@@ -5,24 +5,29 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32
+# ÆVUM
 
-CONS-32 is the hardware and simulation project within fantasy-system. Start with [README.md](README.md).
+ÆVUM, formerly CONS-32, is a 32-bit workstation built as a C17 model, a simulator and an FPGA core. Start with [README.md](README.md).
+
+Identifiers, file names and tools keep the `cons32` / `CONS32` / `Cons32` names until the scripted sweep (`scripts/rename-aevum.sh`) lands. Do not rename them by hand. Write ÆVUM in new prose.
 
 ## Read before changing anything
 
 Read the `docs/` folder before you plan or edit, and read the parts of `spec/` that cover the area you touch.
 
 - [docs/coding-standard.md](docs/coding-standard.md) is mandatory before writing code. It sets formatting, naming and the file and function size limits.
-- [docs/adr/](docs/adr/) records why the architecture is shaped as it is. Do not reverse a decision without a new ADR.
+- [docs/hardware/](docs/hardware/README.md) explains the machine as it is now, with SVG diagrams in `docs/diagrams/`. Update the page for a part when you change that part.
+- [docs/software/](docs/software/README.md) explains the kernel, the kernel API, the libraries, the languages, the programs and the host toolchain as they are now. Update the matching page when you change one of them; `kernel-api.md` must list every export in `kernel/exports.c`.
+- [docs/decisions.md](docs/decisions.md) lists the design decisions that hold today and why. Do not reverse one without updating its entry in the same change. Its ADR index maps the ADR numbers that code comments cite.
 - [docs/provenance/sources.md](docs/provenance/sources.md) governs outside code. Record its exact source and licensing terms before incorporating any.
-- [docs/fpga-and-verification.md](docs/fpga-and-verification.md) and [docs/research/](docs/research/) give the hardware roadmap and background.
+- [docs/fpga-and-verification.md](docs/fpga-and-verification.md) gives the hardware roadmap.
+- [archive/](archive/README.md) holds history: old ADRs, research, agent plans and designs, and MiSTer build logs. It explains how the design got here. It does not describe the current system, so do not plan from it, and write no new documents there except measurement logs such as `archive/research/perf-log.md`.
 - `spec/` defines observable instruction, timing, ABI, image and snapshot semantics.
 
 ## Rules
 
 - Write the hardware reference model in C17 using explicit fixed-width state and deterministic clock transitions.
-- Write CONS-32 software in C or HolyC32 (ADR 0010). The compiler in `compiler/` is a strict C99 subset with no floating point, no `long long` and no VLAs, and it reaches the host only through `compiler/sys.h`.
+- Write ÆVUM software in C or HolyC32 (ADR 0010). The compiler in `compiler/` is a strict C99 subset with no floating point, no `long long` and no VLAs, and it reaches the host only through `compiler/sys.h`.
 - Keep machine control and host transports in Odin behind the versioned C ABI. Keep protocol details out of hardware code.
 - Keep files and routines small and single-purpose. When a file or routine nears its limit, split it along its responsibilities instead of growing it. Never satisfy `make check` by cramming code.
 - Update the specification and tests when observable instruction or timing semantics change.

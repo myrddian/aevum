@@ -10,7 +10,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 The graphics and sound libraries share this ABI for guest C, HolyC32 and typed Lisp calls.
 Each exposes its own functions and resource handles. The common definitions are in
 `<cons32_device.h>`, available from `/SYS/INCLUDE` on the guest.
-[ADR 0020](../../docs/adr/0020-guest-device-libraries.md)
+[ADR 0020](../../archive/adr/0020-guest-device-libraries.md)
 
 ## Calls and storage
 

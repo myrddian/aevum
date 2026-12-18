@@ -45,7 +45,7 @@ static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
 // generation, only when it differs, so that an open Desktop menu closes when a frame comes or goes.
 // MenuCheck calls this every frame. Frames are only ever added, never renamed or removed, so an
 // unchanged count means an unchanged menu: rebuilding it every frame cost enough to halve the
-// desktop's console refresh rate (docs/research/perf-log.md, "Desktop menu rebuild").
+// desktop's console refresh rate (archive/research/perf-log.md, "Desktop menu rebuild").
 static U0 MenuDesktopUpdate(class GuiState *g)
 {
     class MenuTree *t = &menu_built;

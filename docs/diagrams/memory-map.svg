@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1260" viewBox="0 0 1500 1260" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 physical address map</title>
+  <desc id="desc">The 32-bit physical address map, highest address at the top and not to scale. Main RAM starts at 0 and holds the kernel's fixed low pages, one 4 KiB page pool and the kernel, heap and stack slots at the top. Device registers sit in F004B000 to F005FFFF, a small graphics block-RAM window sits at F0250000 and a 128 KiB ROM sits at FFFE0000. VRAM, TRAM and sample RAM are drawn to the side because no CPU address reaches them: the upload window feeds VRAM and the sound registers feed sample RAM.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .hole { fill: #fff; stroke: #708496; stroke-width: 2; stroke-dasharray: 6 5 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text class="title" x="60" y="56">ÆVUM 32 physical address map</text>
+  <text class="sub" x="60" y="88">32-bit byte addresses, highest at the top. Not to scale. Wait clocks are those of the bus contract.</text>
+  <text class="tag" x="60" y="128">CPU ADDRESS MAP</text>
+
+  <!-- ROM -->
+  <rect class="mem" x="60" y="140" width="740" height="64" rx="12"/>
+  <text class="pin" x="80" y="170">FFFE0000–FFFFFFFF</text>
+  <text class="med" x="290" y="170">ROM · 128 KiB</text>
+  <text class="sub" x="290" y="194">Read only · 2 wait clocks · boot code</text>
+
+  <rect class="hole" x="60" y="210" width="740" height="40" rx="10"/>
+  <text class="pin" x="80" y="236">F0300000–FFFDFFFF</text>
+  <text class="sub" x="290" y="236">Unmapped: returns ERROR</text>
+
+  <!-- Graphics block-RAM window -->
+  <rect class="gfx" x="60" y="256" width="740" height="160" rx="12"/>
+  <text class="pin" x="80" y="284">F0250000–F02BFFFF</text>
+  <text class="med" x="290" y="284">Graphics window · 1 wait clock</text>
+  <text class="pin" x="100" y="314">F0258000</text>
+  <text class="sub" x="290" y="314">Copper banks 0 and 1, 2 × 8 KiB</text>
+  <text class="pin" x="100" y="340">F0260000</text>
+  <text class="sub" x="290" y="340">Descriptor bank, 256 slots of 16 words</text>
+  <text class="pin" x="100" y="366">F0264000</text>
+  <text class="sub" x="290" y="366">Command-list bank, 1,024 words</text>
+  <text class="pin" x="100" y="392">F0270000</text>
+  <text class="sub" x="290" y="392">Upload window, 64 KiB, write-only FIFO</text>
+
+  <rect class="hole" x="60" y="422" width="740" height="40" rx="10"/>
+  <text class="pin" x="80" y="448">F0060000–F024FFFF</text>
+  <text class="sub" x="290" y="448">Unmapped: returns ERROR</text>
+
+  <!-- Devices -->
+  <rect class="io" x="60" y="468" width="740" height="300" rx="12"/>
+  <text class="pin" x="80" y="496">F004B000–F005FFFF</text>
+  <text class="med" x="290" y="496">Memory-mapped devices · 0 wait</text>
+
+  <rect class="gfx" x="76" y="512" width="352" height="34" rx="10"/>
+  <text class="pin" x="88" y="535">F0050000</text>
+  <text class="sub" x="176" y="535">Palette, 256 entries</text>
+  <rect class="io" x="444" y="512" width="340" height="34" rx="10"/>
+  <text class="pin" x="456" y="535">F0051000</text>
+  <text class="sub" x="544" y="535">Input event FIFO</text>
+
+  <rect class="io" x="76" y="554" width="352" height="34" rx="10"/>
+  <text class="pin" x="88" y="577">F0052000</text>
+  <text class="sub" x="176" y="577">Timers 0 and 1</text>
+  <rect class="io" x="444" y="554" width="340" height="34" rx="10"/>
+  <text class="pin" x="456" y="577">F0054000</text>
+  <text class="sub" x="544" y="577">Disk sector and registers</text>
+
+  <rect class="io" x="76" y="596" width="352" height="34" rx="10"/>
+  <text class="pin" x="88" y="619">F0056000</text>
+  <text class="sub" x="176" y="619">Console mode and cursor</text>
+  <rect class="io" x="444" y="596" width="340" height="34" rx="10"/>
+  <text class="pin" x="456" y="619">F0057000</text>
+  <text class="sub" x="544" y="619">Text RAM, 80 × 30 cells</text>
+
+  <rect class="io" x="76" y="638" width="352" height="34" rx="10"/>
+  <text class="pin" x="88" y="661">F005A000</text>
+  <text class="sub" x="176" y="661">Interrupt controller</text>
+  <rect class="snd" x="444" y="638" width="340" height="34" rx="10"/>
+  <text class="pin" x="456" y="661">F005B000</text>
+  <text class="sub" x="544" y="661">Sound: PCM and synth</text>
+
+  <rect class="gfx" x="76" y="680" width="352" height="34" rx="10"/>
+  <text class="pin" x="88" y="703">F005C000</text>
+  <text class="sub" x="176" y="703">Graphics V2 registers</text>
+  <rect class="io" x="444" y="680" width="340" height="34" rx="10"/>
+  <text class="pin" x="456" y="703">F005D000</text>
+  <text class="sub" x="544" y="703">RAM_SIZE, read only</text>
+
+  <rect class="io" x="76" y="722" width="352" height="34" rx="10"/>
+  <text class="pin" x="88" y="745">F005E000</text>
+  <text class="sub" x="176" y="745">Features and list engines</text>
+
+  <rect class="hole" x="60" y="774" width="740" height="40" rx="10"/>
+  <text class="pin" x="80" y="800">RAM_SIZE–F004AFFF</text>
+  <text class="sub" x="290" y="800">Unmapped: returns ERROR</text>
+
+  <!-- Main RAM and the kernel layout -->
+  <rect class="mem" x="60" y="820" width="740" height="364" rx="12"/>
+  <text class="pin" x="80" y="848">00000000–T − 1</text>
+  <text class="med" x="290" y="848">Main RAM · 1 wait clock</text>
+  <text class="sub" x="80" y="874">T = RAM_SIZE (16 MiB on MiSTer). Kernel layout:</text>
+
+  <rect class="cpu" x="76" y="888" width="708" height="30" rx="10"/>
+  <text class="pin" x="92" y="909">T − 100000h</text>
+  <text class="sub" x="290" y="909">Return-stack slots, 64 × 16 KiB</text>
+  <rect class="cpu" x="76" y="924" width="708" height="30" rx="10"/>
+  <text class="pin" x="92" y="945">T − 200000h</text>
+  <text class="sub" x="290" y="945">Data-stack slots, 64 × 16 KiB</text>
+  <rect class="cpu" x="76" y="960" width="708" height="30" rx="10"/>
+  <text class="pin" x="92" y="981">__kernel_start</text>
+  <text class="sub" x="290" y="981">Kernel text, data and BSS, then 1 MiB heap</text>
+  <rect class="mem" x="76" y="996" width="708" height="66" rx="10"/>
+  <text class="pin" x="92" y="1020">00004000</text>
+  <text class="med" x="290" y="1020">Page pool of 4 KiB pages</text>
+  <text class="sub" x="290" y="1046">Heaps from the top, code from the bottom</text>
+  <rect class="cpu" x="76" y="1068" width="708" height="30" rx="10"/>
+  <text class="pin" x="92" y="1089">00002000</text>
+  <text class="sub" x="290" y="1089">Kernel shims, 1,024 × 8 bytes</text>
+  <rect class="cpu" x="76" y="1104" width="708" height="30" rx="10"/>
+  <text class="pin" x="92" y="1125">00001000</text>
+  <text class="sub" x="290" y="1125">Info block, 256 bytes</text>
+  <rect class="cpu" x="76" y="1140" width="708" height="30" rx="10"/>
+  <text class="pin" x="92" y="1161">00000000</text>
+  <text class="sub" x="290" y="1161">Null page, filled with FFFFFFFF</text>
+
+  <text class="sub" x="60" y="1222">Ranges follow spec/bus/memory-v9.md and the CSC decoder. Unlisted addresses inside a block fault.</text>
+
+  <!-- Memories off the CPU map -->
+  <text class="tag" x="900" y="160">OFF THE CPU MAP</text>
+  <text class="sub" x="900" y="186">No CPU address reaches these memories.</text>
+
+  <rect class="gfx" x="900" y="230" width="540" height="190" rx="12"/>
+  <text class="med" x="920" y="262">VRAM · 16 MiB DDR3</text>
+  <text class="sub" x="920" y="290">Graphics pool with its own byte addresses,</text>
+  <text class="sub" x="920" y="314">0 to VRAM_SIZE − 1, named in descriptors</text>
+  <text class="sub" x="920" y="338">Raster pages, surfaces, tilesets and maps</text>
+  <text class="sub" x="920" y="362">Written by graphics engines, read by scanout</text>
+  <text class="sub" x="920" y="398">Filled from RAM only by the upload FIFO</text>
+
+  <rect class="gfx" x="900" y="450" width="540" height="140" rx="12"/>
+  <text class="med" x="920" y="482">TRAM · graphics-engine local memory</text>
+  <text class="sub" x="920" y="510">Input 64 KiB: a managed two-way cache</text>
+  <text class="sub" x="920" y="534">Map 16 KiB · output 2 × 32 KiB banks</text>
+  <text class="sub" x="920" y="558">LOAD is a hint about what to keep</text>
+
+  <rect class="snd" x="900" y="620" width="540" height="140" rx="12"/>
+  <text class="med" x="920" y="652">Sample RAM · 256 KiB</text>
+  <text class="sub" x="920" y="680">An SDRAM partition after main RAM</text>
+  <text class="sub" x="920" y="704">Filled through F005B000 and F005B004</text>
+  <text class="sub" x="920" y="728">Read by 12 PCM voices over the PCM port</text>
+
+  <rect class="out" x="900" y="800" width="540" height="216" rx="12"/>
+  <text class="med" x="920" y="832">Key</text>
+  <rect class="mem" x="920" y="848" width="28" height="20" rx="4"/>
+  <text class="sub" x="962" y="864">CPU pool (SDRAM): RAM, ROM image, samples</text>
+  <rect class="gfx" x="920" y="880" width="28" height="20" rx="4"/>
+  <text class="sub" x="962" y="896">VRAM pool (DDR3) and graphics memory</text>
+  <rect class="io" x="920" y="912" width="28" height="20" rx="4"/>
+  <text class="sub" x="962" y="928">Device registers</text>
+  <rect class="hole" x="920" y="944" width="28" height="20" rx="4"/>
+  <text class="sub" x="962" y="960">Unmapped: the bus answers ERROR</text>
+  <path class="data" d="M920 984H950"/>
+  <text class="sub" x="962" y="990">Data path into a private memory</text>
+
+  <path class="data" d="M800 384H898"/>
+  <path class="data" d="M784 655H898"/>
+  <path class="data" d="M1170 420V448"/>
+</svg>

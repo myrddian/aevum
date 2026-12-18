@@ -11,7 +11,7 @@ import "cons32:native"
 import "cons32:simulator/machine"
 
 // The one interface the debugger's panels and the desktop use to read and drive the machine
-// (docs/adr/0014-host-debugger.md). It wraps the machine package's debugging procedures, the ones
+// (archive/adr/0014-host-debugger.md). It wraps the machine package's debugging procedures, the ones
 // MCP uses, and keeps no second copy of their rules: memory is RAM only, and every stop is on a
 // NATIVE dispatch edge, where the instruction at the PC (IR_ADDRESS) is dispatched and has not
 // yet run. It has no SDL, UI or drawing, so an attach mode can later put a transport behind it.

@@ -6,7 +6,7 @@
 
 #include "ssa.h"
 
-/* Refusal reasons and the --ssa-report lines (docs/superpowers/specs/2026-11-30-compiler-ssa-
+/* Refusal reasons and the --ssa-report lines (archive/designs/2026-11-30-compiler-ssa-
  * design.md, step 2, "Refusals"): each function that stays on the old path is counted by reason,
  * so coverage is measured, and each lifted one reports its peak arena bytes. */
 
@@ -88,7 +88,7 @@ void ssa_load_list_add(SsaFunc *f, SsaLoadList *list, int load)
 }
 
 /* "ssa: NAME WHAT OBJECT" for each load of list, with the symbol it reads, "frame" or "pointer"
- * (docs/adr/0035-value-model.md, "Phase 2, loops"). */
+ * (archive/adr/0035-value-model.md, "Phase 2, loops"). */
 static void put_loads(Buffer *out, const char *name, const char *what, const SsaFunc *f,
                       const SsaLoadList *list)
 {

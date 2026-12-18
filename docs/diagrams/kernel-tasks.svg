@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1150" viewBox="0 0 1600 1150" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 kernel tasks, scheduler and interrupt handler</title>
+  <desc id="desc">Ready tasks wait on three first-in, first-out queues, one per priority; the scheduler runs the first task of the highest non-empty queue, or the idle task. A running task that sleeps goes to the sleep list and one that waits goes to a blocked list. Every device raises its interrupt into one handler, which serves the sources in a fixed order, makes waiting tasks ready and asks the scheduler to switch. The bottom row shows a file call: the task takes the file-system lock, starts a sector command, blocks, and is made ready again by the disk interrupt.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+  <text x="40" y="56" class="title">ÆVUM 32 kernel: tasks, scheduler and interrupts</text>
+  <text x="42" y="88" class="sub">One handler serves every interrupt, wakes the tasks that wait for it and asks the scheduler to switch.</text>
+  <text x="80" y="140" class="tag">TASKS</text>
+  <text x="600" y="140" class="tag">SCHEDULER</text>
+  <text x="1020" y="140" class="tag">INTERRUPTS</text>
+  <text x="1330" y="140" class="tag">DEVICES</text>
+  <rect x="80" y="160" width="440" height="270" rx="14" class="mem"/>
+  <text x="100" y="194" class="head">Ready queues</text>
+  <text x="100" y="218" class="sub">One first-in, first-out queue per priority</text>
+  <rect x="100" y="236" width="400" height="50" rx="10" class="io"/>
+  <text x="116" y="267" class="pin">0 SYSTEM</text>
+  <rect x="262" y="244" width="100" height="34" rx="8" class="cpu"/>
+  <text x="312" y="266" class="pin mid">task 1</text>
+  <rect x="100" y="296" width="400" height="50" rx="10" class="io"/>
+  <text x="116" y="327" class="pin">1 INTERACTIVE</text>
+  <rect x="262" y="304" width="100" height="34" rx="8" class="cpu"/>
+  <text x="312" y="326" class="pin mid">task 3</text>
+  <rect x="374" y="304" width="100" height="34" rx="8" class="cpu"/>
+  <text x="424" y="326" class="pin mid">task 5</text>
+  <rect x="100" y="356" width="400" height="50" rx="10" class="io"/>
+  <text x="116" y="387" class="pin">2 BACKGROUND</text>
+  <rect x="262" y="364" width="100" height="34" rx="8" class="cpu"/>
+  <text x="312" y="386" class="pin mid">task 9</text>
+  <rect x="80" y="470" width="440" height="80" rx="12" class="io"/>
+  <text x="100" y="502" class="med">Sleep list</text>
+  <text x="100" y="530" class="sub">Sorted by wake tick. Each tick readies the due ones</text>
+  <path d="M300 468V436" class="link"/>
+  <text x="312" y="458" class="sub">tick</text>
+  <rect x="80" y="590" width="440" height="170" rx="12" class="io"/>
+  <text x="100" y="622" class="med">Blocked</text>
+  <text x="100" y="650" class="sub">Disk waiter, in a file call</text>
+  <text x="100" y="676" class="sub">Console reader: GetChar, GetEvent</text>
+  <text x="100" y="702" class="sub">TaskWait, MsgReceive, pipes</text>
+  <text x="100" y="728" class="sub">WaitFrame, SoundWait, SeqWait</text>
+  <rect x="80" y="790" width="440" height="64" rx="12" class="io"/>
+  <text x="100" y="828" class="med">Idle task 0</text>
+  <text x="222" y="828" class="sub">never queued; parks in WAITIRQ</text>
+  <path d="M80 700H54V330H76" class="data"/>
+  <rect x="600" y="190" width="340" height="180" rx="14" class="cpu"/>
+  <text x="620" y="226" class="head">Scheduler</text>
+  <text x="620" y="254" class="pin">Schedule()</text>
+  <text x="620" y="284" class="sub">Runs the first task of the</text>
+  <text x="620" y="310" class="sub">highest non-empty queue,</text>
+  <text x="620" y="336" class="sub">or the idle task if none</text>
+  <path d="M522 280H596" class="link"/>
+  <text x="560" y="270" class="sub mid">take</text>
+  <rect x="600" y="450" width="340" height="150" rx="14" class="cpu"/>
+  <text x="620" y="486" class="head">Running task</text>
+  <text x="620" y="516" class="sub">Owns the CPU for one 10 ms</text>
+  <text x="620" y="542" class="sub">slice. Its kernel lock depth</text>
+  <text x="620" y="568" class="sub">is saved with its context</text>
+  <path d="M770 372V446" class="link"/>
+  <text x="784" y="414" class="sub">enter</text>
+  <path d="M598 510H524" class="ctl"/>
+  <text x="560" y="500" class="sub mid">sleep</text>
+  <path d="M640 602V640H524" class="ctl"/>
+  <text x="580" y="664" class="sub mid">block</text>
+  <rect x="1020" y="160" width="240" height="600" rx="14" class="cpu"/>
+  <text x="1040" y="196" class="head">Interrupt</text>
+  <text x="1040" y="222" class="head">handler</text>
+  <text x="1040" y="252" class="pin">sched_interrupt</text>
+  <text x="1040" y="290" class="sub">Reads PENDING once,</text>
+  <text x="1040" y="318" class="sub">then serves in order:</text>
+  <text x="1040" y="346" class="sub">1 disk ready</text>
+  <text x="1040" y="374" class="sub">2 input FIFO</text>
+  <text x="1040" y="402" class="sub">3 Timer 0 tick</text>
+  <text x="1040" y="430" class="sub">4 alarms, sound,</text>
+  <text x="1056" y="458" class="sub">vblank, sequencer,</text>
+  <text x="1056" y="486" class="sub">frame published</text>
+  <text x="1040" y="542" class="sub">Then one decision:</text>
+  <text x="1040" y="570" class="sub">switch if the slice</text>
+  <text x="1040" y="598" class="sub">ended or a woken task</text>
+  <text x="1040" y="626" class="sub">outranks the running one</text>
+  <path d="M1018 300H944" class="link"/>
+  <text x="982" y="290" class="sub mid">switch</text>
+  <path d="M1018 700H524" class="data"/>
+  <text x="770" y="690" class="sub mid">wake: the waiter becomes ready</text>
+  <rect x="1330" y="170" width="230" height="64" rx="10" class="io"/>
+  <text x="1348" y="198" class="med">Timer 0</text>
+  <text x="1348" y="222" class="sub">IRQ 0 · 10 ms tick</text>
+  <path d="M1328 202H1264" class="signal"/>
+  <rect x="1330" y="254" width="230" height="64" rx="10" class="io"/>
+  <text x="1348" y="282" class="med">Input FIFO</text>
+  <text x="1348" y="306" class="sub">IRQ 2 · keys, pointer</text>
+  <path d="M1328 286H1264" class="signal"/>
+  <rect x="1330" y="338" width="230" height="64" rx="10" class="io"/>
+  <text x="1348" y="366" class="med">Disk controller</text>
+  <text x="1348" y="390" class="sub">IRQ 3 · sector done</text>
+  <path d="M1328 370H1264" class="signal"/>
+  <rect x="1330" y="422" width="230" height="64" rx="10" class="io"/>
+  <text x="1348" y="450" class="med">Timer 1</text>
+  <text x="1348" y="474" class="sub">IRQ 1 · alarms</text>
+  <path d="M1328 454H1264" class="signal"/>
+  <rect x="1330" y="506" width="230" height="64" rx="10" class="io"/>
+  <text x="1348" y="534" class="med">Sound</text>
+  <text x="1348" y="558" class="sub">IRQ 5 · voice events</text>
+  <path d="M1328 538H1264" class="signal"/>
+  <rect x="1330" y="590" width="230" height="64" rx="10" class="io"/>
+  <text x="1348" y="618" class="med">Graphics</text>
+  <text x="1348" y="642" class="sub">IRQ 6, 10 · frames</text>
+  <path d="M1328 622H1264" class="signal"/>
+  <rect x="1330" y="674" width="230" height="64" rx="10" class="io"/>
+  <text x="1348" y="702" class="med">List engines</text>
+  <text x="1348" y="726" class="sub">IRQ 8 · sequencer</text>
+  <path d="M1328 706H1264" class="signal"/>
+  <text x="80" y="906" class="tag">HOW A FILE CALL WAITS FOR THE DISK</text>
+  <rect x="80" y="924" width="272" height="136" rx="12" class="mem"/>
+  <text x="100" y="958" class="pin">1</text>
+  <text x="124" y="958" class="med">Take the lock</text>
+  <text x="100" y="988" class="sub">FileRead takes the</text>
+  <text x="100" y="1012" class="sub">file-system lock and</text>
+  <text x="100" y="1036" class="sub">writes LBA, COMMAND</text>
+  <path d="M354 992H380" class="link"/>
+  <rect x="382" y="924" width="272" height="136" rx="12" class="cpu"/>
+  <text x="402" y="958" class="pin">2</text>
+  <text x="426" y="958" class="med">Block</text>
+  <text x="402" y="988" class="sub">Enable IRQ 3, mark the</text>
+  <text x="402" y="1012" class="sub">task blocked and call</text>
+  <text x="402" y="1036" class="sub">Schedule(); others run</text>
+  <path d="M656 992H682" class="link"/>
+  <rect x="684" y="924" width="272" height="136" rx="12" class="io"/>
+  <text x="704" y="958" class="pin">3</text>
+  <text x="728" y="958" class="med">Sector done</text>
+  <text x="704" y="988" class="sub">The disk finishes the</text>
+  <text x="704" y="1012" class="sub">command and raises</text>
+  <text x="704" y="1036" class="sub">IRQ 3</text>
+  <path d="M958 992H984" class="link"/>
+  <rect x="986" y="924" width="272" height="136" rx="12" class="cpu"/>
+  <text x="1006" y="958" class="pin">4</text>
+  <text x="1030" y="958" class="med">Wake</text>
+  <text x="1006" y="988" class="sub">The handler acks IRQ 3</text>
+  <text x="1006" y="1012" class="sub">and puts the waiter on</text>
+  <text x="1006" y="1036" class="sub">its ready queue</text>
+  <path d="M1260 992H1286" class="link"/>
+  <rect x="1288" y="924" width="272" height="136" rx="12" class="mem"/>
+  <text x="1308" y="958" class="pin">5</text>
+  <text x="1332" y="958" class="med">Resume</text>
+  <text x="1308" y="988" class="sub">When it is highest it</text>
+  <text x="1308" y="1012" class="sub">runs, copies the sector</text>
+  <text x="1308" y="1036" class="sub">and releases the lock</text>
+  <path d="M80 1104H130" class="link"/>
+  <text x="142" y="1110" class="sub">scheduling step</text>
+  <path d="M330 1104H380" class="data"/>
+  <text x="392" y="1110" class="sub">wake</text>
+  <path d="M500 1104H550" class="signal"/>
+  <text x="562" y="1110" class="sub">interrupt request</text>
+  <path d="M760 1104H810" class="ctl"/>
+  <text x="822" y="1110" class="sub">the running task gives up the CPU</text>
+</svg>

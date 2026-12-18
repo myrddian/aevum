@@ -89,7 +89,7 @@ For explicit memory operations the split CPU latches computed addresses
 before translation. Microcode holds through this address cycle. A direct
 top-of-stack address is already registered and skips the extra cycle.
 Implicit return-stack accesses still use RSP. See the
-[build 80 measurements](../../mister/compact-80.md#simulation-and-cost).
+[build 80 measurements](../../../archive/mister-builds/compact-80.md#simulation-and-cost).
 
 The split CPU uses a 2 KiB write-back data cache. Its 512 direct-mapped
 words have independent physical tags, valid bits and dirty bits. Four

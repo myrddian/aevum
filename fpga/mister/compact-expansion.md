@@ -12,7 +12,7 @@ have yet to be verified on a MiSTer.
 ## Board result
 
 Quartus Prime Lite 23.1std.1 build 993, Cyclone V 5CSEBA6U23I7, physical
-sys_top. The [board changes](../../docs/adr/0056-mister-wrapper.md) and
+sys_top. The [board changes](../../archive/adr/0056-mister-wrapper.md) and
 standard fitter effort were applied together. The comparison measures
 their combined effect. Clocks remain 16 MHz CPU, 64 MHz graphics, 128 MHz
 memory controller, 64 MHz SDRAM pins and 25.6 MHz input video.
@@ -108,9 +108,9 @@ routing, timing and resource sharing.
 
 ### 1. MMU
 
-The [software migration plan](../../docs/research/compact-mmu-software.md) covers the two privilege levels, kernel entry, mapping, DMA ownership and release checks.
+The [software migration plan](../../archive/research/compact-mmu-software.md) covers the two privilege levels, kernel entry, mapping, DMA ownership and release checks.
 
-The [kernel allocator](../../docs/adr/0016-memory-layout.md) already
+The [kernel allocator](../../archive/adr/0016-memory-layout.md) already
 uses 4 KiB pages. The existing CPU address bus carries A[31:0].
 Use 4 GiB of virtual addresses per process. The 16 MiB limit applies to
 the current main RAM configuration. Store a sparse 1,024-entry directory

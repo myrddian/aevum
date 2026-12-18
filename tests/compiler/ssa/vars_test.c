@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Frame slots as SSA variables (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 2,
+/* Frame slots as SSA variables (archive/designs/2026-11-30-compiler-ssa-design.md, step 2,
  * "Lifting"): a word local reached only by LDL and STL of its exact offset becomes a variable
  * whose joins are block parameters (Braun et al. 2013), and an address-taken one stays memory. */
 

@@ -9,7 +9,7 @@
 /* The scheduler's lists (spec/abi/kernel-v1.md#scheduling): one FIFO ready queue per priority
  * and the sleep list, sorted by wake tick. The idle task is never on them. Every operation runs
  * with interrupts off. The interrupt handler's tick wakes sleepers onto the ready queues, so their
- * heads are __shared (docs/adr/0035-value-model.md#the-audit), and so is each link a walk reads. */
+ * heads are __shared (archive/adr/0035-value-model.md#the-audit), and so is each link a walk reads. */
 
 static Task *__shared ready_head[TASK_PRIORITIES];
 static Task *__shared ready_tail[TASK_PRIORITIES];

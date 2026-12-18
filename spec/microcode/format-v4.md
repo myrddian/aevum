@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # C32U v4 and the private operand ABI
 
-This document describes the compact processor's control image for native ABI 7. It amends the [microword format](format-v1.md), [packed native operations](../isa/native-v6.md) and [trap delivery](../isa/native-v3.md). The [hardware ports](../../fpga/mister/cpu-ports-68.md) define the implementation boundary.
+This document describes the compact processor's control image for native ABI 7. It amends the [microword format](format-v1.md), [packed native operations](../isa/native-v6.md) and [trap delivery](../isa/native-v3.md). The [hardware ports](../../archive/mister-builds/cpu-ports-68.md) define the implementation boundary.
 
 ## Container and microinstructions
 

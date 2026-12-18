@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # FAT-simple disk format v2
 
-Version 2 of the file system on the 8 MiB block medium of [peripherals v2](../devices/mmio-v2.md). It follows [ADR 0015](../../docs/adr/0015-system-utilities.md). Names grow from 8.3 to 40 bytes, so that the compiler's own sources fit, and every change takes a stamp from a disk-wide counter, so that `make` can compare file ages.
+Version 2 of the file system on the 8 MiB block medium of [peripherals v2](../devices/mmio-v2.md). It follows [ADR 0015](../../archive/adr/0015-system-utilities.md). Names grow from 8.3 to 40 bytes, so that the compiler's own sources fit, and every change takes a stamp from a disk-wide counter, so that `make` can compare file ages.
 
 [FAT v1](fat-v1.md) defines everything that this document does not change: the image and sector geometry, the allocation table, the allocation order, the cluster chain rules, the order of effects of `format`, `put`, `write` and `append`, `get` and `rm`, the subdirectory growth rule and the path syntax. Read both. The host tool `cons32-disk` and the kernel implement v2 independently and must produce byte-identical images, stamps and counter included, for the same operations. All multi-byte fields are little-endian.
 

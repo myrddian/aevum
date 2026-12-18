@@ -10,7 +10,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 Native v5 extends the layout-only native v4 delivered with ADR 0016 and retains the CPU v1
 datapath. Native v1–v4 and their C32N headers retain their meanings. The v4 layout, RAM-size read, system stack spaces and initial empty pair
 tuple remain the base for v5. The v3 trap frame keeps its existing size and field meanings.
-[Native v3](native-v3.md) · [Native v4](native-v4.md) · [ADR 0018](../../docs/adr/0018-lisp-world.md)
+[Native v3](native-v3.md) · [Native v4](native-v4.md) · [ADR 0018](../../archive/adr/0018-lisp-world.md)
 
 ## Pair tuple
 

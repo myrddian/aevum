@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # FAT-simple disk format v3
 
-Version 3 of the file system, on the 32 MiB block medium of [peripherals v8](../devices/mmio-v8.md) and [v9](../devices/mmio-v9.md): 65,536 sectors of 512 bytes, LBA 0 to 65,535. It follows [ADR 0023](../../docs/adr/0023-32mib-disk.md). It is [FAT v2](fat-v2.md) with a larger table, so that one-sector clusters and 16-bit table entries fill the medium.
+Version 3 of the file system, on the 32 MiB block medium of [peripherals v8](../devices/mmio-v8.md) and [v9](../devices/mmio-v9.md): 65,536 sectors of 512 bytes, LBA 0 to 65,535. It follows [ADR 0023](../../archive/adr/0023-32mib-disk.md). It is [FAT v2](fat-v2.md) with a larger table, so that one-sector clusters and 16-bit table entries fill the medium.
 
 FAT v2, and [FAT v1](fat-v1.md) for the parts that v2 keeps, define everything that this document does not change: the 64-byte entries, the 40-byte names and their case rule, the change stamps and the counter, the allocation order, the cluster chain rules, the subdirectory growth rule, the path syntax and the order of effects of every operation. The host tool `cons32-disk` and the kernel implement v3 independently and must produce byte-identical images, stamps and counter included, for the same operations. All multi-byte fields are little-endian.
 
@@ -26,7 +26,7 @@ FAT v2, and [FAT v1](fat-v1.md) for the parts that v2 keeps, define everything t
 
 ## Geometry
 
-The geometry is data: the boot block records it, and the values in this document are what the formulas below give the 65,536 sectors of the medium ([ADR 0023, amendment](../../docs/adr/0023-32mib-disk.md#amendment-geometry-is-data-not-constants)). Only `format` and `upgrade` choose a geometry. For a medium of T sectors they write:
+The geometry is data: the boot block records it, and the values in this document are what the formulas below give the 65,536 sectors of the medium ([ADR 0023, amendment](../../archive/adr/0023-32mib-disk.md#amendment-geometry-is-data-not-constants)). Only `format` and `upgrade` choose a geometry. For a medium of T sectors they write:
 
 | Region | Formula | For T = 65,536 |
 | --- | --- | --- |

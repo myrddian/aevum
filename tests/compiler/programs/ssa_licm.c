@@ -5,7 +5,7 @@
  */
 
 // expect: 0x2718B0A0
-// Loop-invariant code motion (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 3)
+// Loop-invariant code motion (archive/designs/2026-11-30-compiler-ssa-design.md, step 3)
 // against host cc: each check's want is what host cc gives for these functions. Under --ssa the
 // load of gv in each loop's header is read once before the loop; the old path reads it on every
 // test. Both must count the same. A division by zero in a loop that never runs must not trap.

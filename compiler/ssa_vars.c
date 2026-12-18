@@ -10,7 +10,7 @@
 
 #include <string.h>
 
-/* Frame slots as SSA variables (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 2,
+/* Frame slots as SSA variables (archive/designs/2026-11-30-compiler-ssa-design.md, step 2,
  * "Lifting"), by the on-the-fly construction of Braun, Buchwald, Hack, Leißa, Mallon and
  * Zwinkau (2013), "Simple and Efficient Construction of SSA Form", which needs no dominance
  * frontiers. A slot qualifies by the rule of the stack-locals pass (ADR 0034): every reachable

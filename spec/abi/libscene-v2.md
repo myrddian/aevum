@@ -8,9 +8,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBSCENE v2 · Tilemaps and sprites on a CORE frame
 
 **Guest ABI · 13 December 2026.** This is the first managed scene
-interface under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md).
+interface under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md).
 [LIBSCENE v1](libscene-v1.md) remains the standalone interface. The
-[CORE recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+[CORE recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
 defines shared types, status codes, ownership, frame order and recovery.
 
 A scene owns its map configuration, scroll offsets, sprite records and

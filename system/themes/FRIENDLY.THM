@@ -1,4 +1,4 @@
-# The Friendly theme (docs/superpowers/specs/2026-11-28-gui-shell-design.md section 2):
+# The Friendly theme (archive/designs/2026-11-28-gui-shell-design.md section 2):
 # the PICO-8 colours, red bars with light text, a dark grey desktop and dark blue panes.
 # One key=value a line; # starts a comment. Indices name palette entries 0 to 15.
 name=FRIENDLY

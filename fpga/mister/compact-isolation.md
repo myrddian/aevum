@@ -59,7 +59,7 @@ signals. Both intermediate builds were superseded before placement.
 ## Verification
 
 The [bus test](../test/compact/bus.sh) checks the
-[contract](../../docs/adr/0053-compact-isolation.md) on the elaborated
+[contract](../../archive/adr/0053-compact-isolation.md) on the elaborated
 design. Five temporary changes each caused it to fail. They linked
 graphics to reset, linked graphics to PCM request, let CPU phase
 gate the sample bus, bypassed the DMA grant register or fed device

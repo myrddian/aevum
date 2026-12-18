@@ -8,8 +8,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBGFXCORE v1 · Managed V2 graphics
 
 **Guest ABI · 13 December 2026.** [cons32_gfxcore.h](../../compiler/runtime/include/cons32_gfxcore.h)
-defines the types and signatures. [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md)
-assigns ownership of a managed session to CORE. The [recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+defines the types and signatures. [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md)
+assigns ownership of a managed session to CORE. The [recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
 defines shared coordinates, status conventions, ordering and lifetime.
 [Programmable draws](libgfxcore-pp-v1.md) are part of this ABI.
 

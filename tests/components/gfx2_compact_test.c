@@ -223,7 +223,7 @@ static void copper_prefix(void)
     free(state);
 }
 
-/* Build 51 performance controls in docs/research/mister-emulator-alignment.md.
+/* Build 51 performance controls in archive/research/mister-emulator-alignment.md.
  * The no-scan service estimate is checked separately from display cadence. */
 static uint32_t time_draw(bool gradient)
 {

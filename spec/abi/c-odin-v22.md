@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # C/Odin ABI v22
 
 **Status:** Draft. It is the host-interface side of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) and is written ahead of its
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) and is written ahead of its
 implementation. Items marked *ruling* were decided by the writer and are listed under
 [Rulings](#rulings).
 
@@ -24,7 +24,7 @@ the inspection calls below, and keep that logic in Odin.
 
 ## V2 hardware profile
 
-[ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md) adds the
+[ADR 0059](../../archive/adr/0059-hardware-canonical-v2.md) adds the
 host selector `CONS32_GRAPHICS_COMPACT` (51) to the existing five-word
 configuration with fixed sizes 65536, 16384, 32768 and 16777216.
 The public signatures and allocation size at those dimensions stay
@@ -88,7 +88,7 @@ called on such a pair.
 The two historical machines require `--graphics emulator_1` or `--graphics emulator_2`.
 Only `emulator_2` accepts graphics size overrides.
 A monitor restore without a selection follows the saved configuration. Low-level reset and
-zero initialization retain the V1 contract. See [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md).
+zero initialization retain the V1 contract. See [ADR 0059](../../archive/adr/0059-hardware-canonical-v2.md).
 
 ## Managed TRAM extension
 

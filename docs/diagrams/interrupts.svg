@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1050" viewBox="0 0 1600 1050" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 interrupts: eleven sources, one IRQ line, vector 6</title>
+  <desc id="desc">Each of eleven interrupt sources sets its sticky bit in the PENDING register at F005A000.
+    Each PENDING bit is ANDed with its ENABLE bit at F005A004, and any enabled pending bit raises the CPU's single IRQ line.
+    With IE set, the CPU takes the interrupt at the next native instruction boundary by entering vector 6, which clears IE and saves state;
+    the kernel handler serves each source and writes ones to ACK at F005A008 to clear them, then IRET restores IE.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      .dim { fill: #8597a8 }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .off { fill: #fbfcfe; stroke: #a9b7c4; stroke-dasharray: 6 4 }
+      .link, .data, .signal, .ctl, .wire { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .wire { stroke: #165ba1 }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+  <text x="40" y="56" class="title">ÆVUM 32 interrupts</text>
+  <text x="42" y="88" class="sub">Eleven sources feed one IRQ line. The CPU takes it at an instruction boundary through vector 6.</text>
+  <text x="40" y="132" class="tag">SOURCE</text>
+  <text x="640" y="122" class="tag mid">PENDING</text>
+  <text x="640" y="144" class="sub mid">F005A000 · read</text>
+  <text x="840" y="122" class="tag mid">ENABLE</text>
+  <text x="840" y="144" class="sub mid">F005A004 · read/write</text>
+  <text x="1180" y="132" class="tag">CPU AND KERNEL</text>
+  <rect x="40" y="160" width="430" height="54" rx="10" class="io"/>
+  <text x="66" y="193" class="pin mid">0</text>
+  <text x="96" y="183" class="med">Timer 0</text>
+  <text x="96" y="205" class="sub">Expiry. Kernel scheduling tick, 10 ms</text>
+  <path d="M470 187H556" class="signal"/>
+  <rect x="560" y="165" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="192" class="pin mid">bit 0</text>
+  <text x="740" y="193" class="med mid">&amp;</text>
+  <rect x="760" y="165" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="192" class="pin mid">bit 0</text>
+  <path d="M920 187H960" class="wire"/>
+  <rect x="40" y="224" width="430" height="54" rx="10" class="io"/>
+  <text x="66" y="257" class="pin mid">1</text>
+  <text x="96" y="247" class="med">Timer 1</text>
+  <text x="96" y="269" class="sub">Expiry. Kernel deadlines and alarms</text>
+  <path d="M470 251H556" class="signal"/>
+  <rect x="560" y="229" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="256" class="pin mid">bit 1</text>
+  <text x="740" y="257" class="med mid">&amp;</text>
+  <rect x="760" y="229" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="256" class="pin mid">bit 1</text>
+  <path d="M920 251H960" class="wire"/>
+  <rect x="40" y="288" width="430" height="54" rx="10" class="io"/>
+  <text x="66" y="321" class="pin mid">2</text>
+  <text x="96" y="311" class="med">Input FIFO</text>
+  <text x="96" y="333" class="sub">Level: at least one event queued</text>
+  <path d="M470 315H556" class="signal"/>
+  <rect x="560" y="293" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="320" class="pin mid">bit 2</text>
+  <text x="740" y="321" class="med mid">&amp;</text>
+  <rect x="760" y="293" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="320" class="pin mid">bit 2</text>
+  <path d="M920 315H960" class="wire"/>
+  <rect x="40" y="352" width="430" height="54" rx="10" class="io"/>
+  <text x="66" y="385" class="pin mid">3</text>
+  <text x="96" y="375" class="med">Disk</text>
+  <text x="96" y="397" class="sub">Command finished: done, bad LBA, I/O error</text>
+  <path d="M470 379H556" class="signal"/>
+  <rect x="560" y="357" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="384" class="pin mid">bit 3</text>
+  <text x="740" y="385" class="med mid">&amp;</text>
+  <rect x="760" y="357" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="384" class="pin mid">bit 3</text>
+  <path d="M920 379H960" class="wire"/>
+  <rect x="40" y="416" width="430" height="54" rx="10" class="off"/>
+  <text x="66" y="449" class="pin mid dim">4</text>
+  <text x="96" y="439" class="med dim">Mailbox</text>
+  <text x="96" y="461" class="sub dim">Absent on V2: tied low</text>
+  <rect x="560" y="421" width="160" height="44" rx="8" class="off"/>
+  <text x="640" y="448" class="pin mid dim">bit 4</text>
+  <text x="740" y="449" class="med mid">&amp;</text>
+  <rect x="760" y="421" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="448" class="pin mid">bit 4</text>
+  <path d="M920 443H960" class="wire"/>
+  <rect x="40" y="480" width="430" height="54" rx="10" class="snd"/>
+  <text x="66" y="513" class="pin mid">5</text>
+  <text x="96" y="503" class="med">Sound</text>
+  <text x="96" y="525" class="sub">PCM voice end or volume ramp event</text>
+  <path d="M470 507H556" class="signal"/>
+  <rect x="560" y="485" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="512" class="pin mid">bit 5</text>
+  <text x="740" y="513" class="med mid">&amp;</text>
+  <rect x="760" y="485" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="512" class="pin mid">bit 5</text>
+  <path d="M920 507H960" class="wire"/>
+  <rect x="40" y="544" width="430" height="54" rx="10" class="gfx"/>
+  <text x="66" y="577" class="pin mid">6</text>
+  <text x="96" y="567" class="med">Vertical blank</text>
+  <text x="96" y="589" class="sub">Every 60 Hz display blank</text>
+  <path d="M470 571H556" class="signal"/>
+  <rect x="560" y="549" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="576" class="pin mid">bit 6</text>
+  <text x="740" y="577" class="med mid">&amp;</text>
+  <rect x="760" y="549" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="576" class="pin mid">bit 6</text>
+  <path d="M920 571H960" class="wire"/>
+  <rect x="40" y="608" width="430" height="54" rx="10" class="off"/>
+  <text x="66" y="641" class="pin mid dim">7</text>
+  <text x="96" y="631" class="med dim">Blitter</text>
+  <text x="96" y="653" class="sub dim">Retired: never rises on V2</text>
+  <rect x="560" y="613" width="160" height="44" rx="8" class="off"/>
+  <text x="640" y="640" class="pin mid dim">bit 7</text>
+  <text x="740" y="641" class="med mid">&amp;</text>
+  <rect x="760" y="613" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="640" class="pin mid">bit 7</text>
+  <path d="M920 635H960" class="wire"/>
+  <rect x="40" y="672" width="430" height="54" rx="10" class="mem"/>
+  <text x="66" y="705" class="pin mid">8</text>
+  <text x="96" y="695" class="med">List engines (DMA)</text>
+  <text x="96" y="717" class="sub">Events from either of the two lists</text>
+  <path d="M470 699H556" class="signal"/>
+  <rect x="560" y="677" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="704" class="pin mid">bit 8</text>
+  <text x="740" y="705" class="med mid">&amp;</text>
+  <rect x="760" y="677" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="704" class="pin mid">bit 8</text>
+  <path d="M920 699H960" class="wire"/>
+  <rect x="40" y="736" width="430" height="54" rx="10" class="gfx"/>
+  <text x="66" y="769" class="pin mid">9</text>
+  <text x="96" y="759" class="med">Frame start</text>
+  <text x="96" y="781" class="sub">A graphics list is dispatched</text>
+  <path d="M470 763H556" class="signal"/>
+  <rect x="560" y="741" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="768" class="pin mid">bit 9</text>
+  <text x="740" y="769" class="med mid">&amp;</text>
+  <rect x="760" y="741" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="768" class="pin mid">bit 9</text>
+  <path d="M920 763H960" class="wire"/>
+  <rect x="40" y="800" width="430" height="54" rx="10" class="gfx"/>
+  <text x="66" y="833" class="pin mid">10</text>
+  <text x="96" y="823" class="med">Frame published</text>
+  <text x="96" y="845" class="sub">A finished frame is shown at a blank</text>
+  <path d="M470 827H556" class="signal"/>
+  <rect x="560" y="805" width="160" height="44" rx="8" class="io"/>
+  <text x="640" y="832" class="pin mid">bit 10</text>
+  <text x="740" y="833" class="med mid">&amp;</text>
+  <rect x="760" y="805" width="160" height="44" rx="8" class="io"/>
+  <text x="840" y="832" class="pin mid">bit 10</text>
+  <path d="M920 827H960" class="wire"/>
+  <path d="M960 187V827" class="wire"/>
+  <path d="M960 507H986" class="link"/>
+  <rect x="990" y="457" width="130" height="100" rx="12" class="cpu"/>
+  <text x="1055" y="495" class="head mid">OR</text>
+  <text x="1055" y="521" class="sub mid">any enabled</text>
+  <text x="1055" y="541" class="sub mid">bit set</text>
+  <rect x="1180" y="160" width="380" height="110" rx="12" class="cpu"/>
+  <text x="1200" y="192" class="med">IRQ line and IE</text>
+  <text x="1200" y="220" class="sub">Sampled before every edge.</text>
+  <text x="1200" y="244" class="sub">IE clear masks the line.</text>
+  <rect x="1180" y="300" width="380" height="110" rx="12" class="cpu"/>
+  <text x="1200" y="332" class="med">Instruction boundary</text>
+  <text x="1200" y="360" class="sub">Taken only where the next native</text>
+  <text x="1200" y="384" class="sub">instruction would dispatch.</text>
+  <rect x="1180" y="440" width="380" height="110" rx="12" class="cpu"/>
+  <text x="1200" y="472" class="med">Vector 6</text>
+  <text x="1200" y="500" class="sub">Clears IE, pushes NPC on RSP,</text>
+  <text x="1200" y="524" class="sub">SAVEs the live operand registers.</text>
+  <rect x="1180" y="590" width="380" height="110" rx="12" class="cpu"/>
+  <text x="1200" y="622" class="med">Kernel handler</text>
+  <text x="1200" y="650" class="sub">Reads PENDING, serves each source,</text>
+  <text x="1200" y="674" class="sub">writes ACK, may switch tasks.</text>
+  <rect x="1180" y="740" width="380" height="110" rx="12" class="cpu"/>
+  <text x="1200" y="772" class="med">IRET</text>
+  <text x="1200" y="800" class="sub">RESTOREs the registers, returns</text>
+  <text x="1200" y="824" class="sub">and sets IE again.</text>
+  <path d="M1370 270V296" class="link"/>
+  <path d="M1370 410V436" class="link"/>
+  <path d="M1370 550V586" class="link"/>
+  <path d="M1370 700V736" class="link"/>
+  <path d="M1120 507H1145V215H1176" class="link"/>
+  <text x="1166" y="360" class="pin mid" transform="rotate(-90 1166 360)">IRQ</text>
+  <path d="M1180 670H1162V900H640V853" class="ctl"/>
+  <text x="900" y="926" class="sub mid">ACK at F005A008: each 1 bit written clears that PENDING bit. A new event on the same edge wins.</text>
+  <path d="M40 980H100" class="signal"/><text x="112" y="986" class="sub">event sets its PENDING bit</text>
+  <path d="M380 980H440" class="link"/><text x="452" y="986" class="sub">IRQ path</text>
+  <path d="M600 980H660" class="ctl"/><text x="672" y="986" class="sub">software acknowledge</text>
+  <rect x="900" y="966" width="44" height="28" rx="6" class="off"/><text x="956" y="986" class="sub">source that never rises on V2</text>
+  <text x="40" y="1026" class="sub">Bits 2 and 4 are level sources: they set PENDING again on every tick while true, so a handler empties the FIFO before it acknowledges.</text>
+</svg>

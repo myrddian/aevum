@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 C builtins v1
 
-The kernel is written in C ([ADR 0011](../../docs/adr/0011-phase5c-kernel.md#goals)), and it needs a few machine operations that C cannot express: interrupt control, interrupt handlers, the trap handler and the task switch. `cons32cc` provides them as builtins with names that C reserves for the implementation, `__builtin_…` and `__interrupt`. A call of a builtin is an ordinary C function call and `__interrupt` is a declaration specifier, so C mode gains no new syntax and no HolyC32 construct enters it ([ADR 0010](../../docs/adr/0010-phase5a-platform-and-compiler.md), [HolyC32 C mode](holyc32-v1.md#c-mode)). Every builtin is accepted in both dialects with the same meaning.
+The kernel is written in C ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md#goals)), and it needs a few machine operations that C cannot express: interrupt control, interrupt handlers, the trap handler and the task switch. `cons32cc` provides them as builtins with names that C reserves for the implementation, `__builtin_…` and `__interrupt`. A call of a builtin is an ordinary C function call and `__interrupt` is a declaration specifier, so C mode gains no new syntax and no HolyC32 construct enters it ([ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md), [HolyC32 C mode](holyc32-v1.md#c-mode)). Every builtin is accepted in both dialects with the same meaning.
 
 A builtin name is recognized when it is followed by `(` and no declaration of that name is visible. A visible declaration of the same name wins, as for the [HolyC32 intrinsics](holyc32-v1.md#reserved-words). Arguments are converted to the parameter types as by assignment. No builtin is a constant expression, and none has an address.
 
@@ -78,7 +78,7 @@ trap paths. [Device refusal context](../isa/native-v5.1.md#device-refusal-contex
 
 The three rectangle builtins push their one operand, the address of an 8-word rectangle
 descriptor, and execute `MOVER`, `FILLR` or `MOVEK` ([native v6 rectangle
-operations](../isa/native-v6.md#rectangle-operations), [ADR 0029](../../docs/adr/0029-fast-block-operations.md)).
+operations](../isa/native-v6.md#rectangle-operations), [ADR 0029](../../archive/adr/0029-fast-block-operations.md)).
 The result is 0 when the rectangle is done, or the units outstanding after a flagged refusal.
 The descriptor's validation traps with reason 15, exactly as the instruction does.
 
@@ -126,7 +126,7 @@ Task *__shared running;              /* the pointer itself is written by a task 
 ```
 
 `__shared` and `__device` are type qualifiers, written wherever `volatile` may be
-([ADR 0035](../../docs/adr/0035-value-model.md#2-source-tags)). Both are accepted in HolyC32 as
+([ADR 0035](../../archive/adr/0035-value-model.md#2-source-tags)). Both are accepted in HolyC32 as
 in C ([HolyC32 source tags](holyc32-v1.md#source-tags)). The compiler keeps and reuses the values
 it reads from untagged objects ([value reuse](../abi/c-calling-v1.md#value-reuse)), so data that
 changes behind the code's back must say so:

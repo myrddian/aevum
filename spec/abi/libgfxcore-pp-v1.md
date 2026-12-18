@@ -8,8 +8,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBGFXCORE v1 · Programmable pixel draws
 
 **Guest ABI · 13 December 2026.** This extends the
-[CORE recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
-under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md).
+[CORE recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md).
 A game can run its own [PP v1 program](../graphics/pixel-processor-v1.md)
 in the same frame as a scene, a transfer or text. The command processor
 (CP) selects state and dispatches draws. The pixel processor (PP) executes
@@ -207,7 +207,7 @@ list shortcuts do not survive a job. A failed bank write, a rejected job
 or a lost context invalidates the shadow. Use core_status after start
 to inspect this submission's write counts. See the
 [guest checks](../../tests/graphics/io.c) and the
-[PP64 measurements](../../docs/research/machine-review/pp-io.md).
+[PP64 measurements](../../archive/research/machine-review/pp-io.md).
 
 ### Capture and reuse
 

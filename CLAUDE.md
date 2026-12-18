@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 for Claude Code
+# ÆVUM for Claude Code
 
 The shared agent instructions live in AGENTS.md so every coding agent follows the same rules. Edit them there, not here.
 

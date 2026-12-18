@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 sequencer system services
 
-This extends the approved [ADR 0032 v1 contract](../../docs/adr/0032-sequencer.md).
+This extends the approved [ADR 0032 v1 contract](../../archive/adr/0032-sequencer.md).
 It adds kernel-only disk and console work to [peripherals v12](mmio-v12.md) and
 extends the private driver interface, channel inspection and snapshot layout.
 It takes precedence over the earlier disk deferral and over the application-facing

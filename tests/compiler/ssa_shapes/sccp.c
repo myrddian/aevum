@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Constant propagation and dead code (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md,
+// Constant propagation and dead code (archive/designs/2026-11-30-compiler-ssa-design.md,
 // step 3), checked by run_ssa.sh. `// ssa-asm: FUNC TEXT` needs TEXT in the --ssa -S code of FUNC
 // and `// ssa-asm-not: FUNC TEXT` needs it absent; the dump of FUNC.opt is the SSA after the
 // passes. A constant meets through a join and folds, a branch on it loses its dead arm, a

@@ -8,9 +8,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBG2 guest ABI, version 1
 
 **Status:** Implemented, 2026-12-12 (plan Task 14). The contract of the V2 graphics library of
-[ADR 0038 §10 and §11](../../docs/adr/0038-graphics-v2-contract.md), taken from the API
-sections of [its design](../../docs/superpowers/specs/2026-12-11-v2-library-design.md), which holds the rulings V1 to V16 that the text
-names. The [implementation plan](../../docs/superpowers/plans/2026-12-11-graphics-v2-library.md)
+[ADR 0038 §10 and §11](../../archive/adr/0038-graphics-v2-contract.md), taken from the API
+sections of [its design](../../archive/designs/2026-12-11-v2-library-design.md), which holds the rulings V1 to V16 that the text
+names. The [implementation plan](../../archive/plans/2026-12-11-graphics-v2-library.md)
 builds it task by task: so far `g2_open`, `g2_close` and `g2_caps` (Task 2), and
 `g2_frame_wait`, `g2_frame_status` and the owner part that `g2_submit` will write (Task 3), and
 the palette and display calls (Task 4), the assets (Task 5), raw list mode (Task 6) and the
@@ -26,7 +26,7 @@ V2 has one indexed raster pair and palette Copper. Hardware overlay, glyph,
 scene and region operations are unavailable. Use raster text and PP draws.
 The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies) applies to draw lists.
 Raw commands are explicit. The historical device behavior below applies to
-the compatibility build on `--graphics emulator_2`. See [ADR 0063](../../docs/adr/0063-v2-graphics-sdk.md).
+the compatibility build on `--graphics emulator_2`. See [ADR 0063](../../archive/adr/0063-v2-graphics-sdk.md).
 
 ## Names and build
 
@@ -39,7 +39,7 @@ system image (`build/system-v2.img`) installs them at `/SYS/LIB/LIBG2.O` and
 - The calls are named `g2_`, the types `Cons32G2` and the constants `CONS32_G2_`. The library
   exports the `g2_` calls and nothing else.
 - Use one graphics library per claim. A launcher may link LIBGFX alongside one G2
-  implementation for separate claims under [ADR 0047](../../docs/adr/0047-graphics-sessions.md).
+  implementation for separate claims under [ADR 0047](../../archive/adr/0047-graphics-sessions.md).
   `g2_open` returns `CONS32_DEVICE_BUSY` if the task already owns graphics.
 - LIBG2 is built from `system/libg2/` and a subset of LIBGFX's V2 driver objects
   (`v2_set.o`, `v2_commit.o`, `v2_fence.o`, `v2_upload.o`, `v2_cost.o`, `v2_flight.o`,
@@ -151,7 +151,7 @@ committed frame is unpublished, and closes nothing.
   2. It returns BUSY if a G2 session is open, interrupts are off or the task already owns
      graphics (`GraphicsOwned()` is 1). This includes a claim taken by LIBGFX.
      Otherwise it takes the kernel claim with `GraphicsAcquire`, as LIBGFX v1 does, and declares
-     itself with `GraphicsRestores(1)` ([the kernel](../../docs/superpowers/specs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2)). A hold key
+     itself with `GraphicsRestores(1)` ([the kernel](../../archive/designs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2)). A hold key
      pressed between those two calls ends the program, as it ends any borrower that has not
      declared itself. That window of a few hundred edges is accepted.
   3. It writes GRAPHICS_RELEASE, waits for the frame state IDLE, sets RASTER, turns the
@@ -811,7 +811,7 @@ device does, at COMMIT.
 ## Holds and the epoch
 
 The kernel counts changes of the graphics owner in `GraphicsEpoch` and saves nothing
-([the kernel](../../docs/superpowers/specs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2)). The library tests the epoch and ownership at the
+([the kernel](../../archive/designs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2)). The library tests the epoch and ownership at the
 start of every call that reaches the device, and again in every
 [guarded span](#guarded-spans).
 

@@ -120,7 +120,7 @@ int main(void)
     check((unsigned)sum_twice(src, 7), 2599u);
     check((unsigned)tick, 26u);
     check((unsigned)sum_twice(src, 0), (unsigned)-1);
-    check((unsigned)count_until("cons32"), 7u);
+    check((unsigned)count_until("planet"), 7u);
     check((unsigned)count_until(""), 1u);
     check((unsigned)rotate(1, 2, 3, 4), 40404u);
     check((unsigned)rotate(7, 8, 9, 0), 70809u);

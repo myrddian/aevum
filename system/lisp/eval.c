@@ -154,7 +154,7 @@ static bool plain_tree(LispWorld *world, LispValue value, LispValue declare, uin
     }
 }
 
-/* The REPL policy (docs/research/lisp-repl-latency-2026-11-29.md): a DOTIMES or DOLIST that the
+/* The REPL policy (archive/research/lisp-repl-latency-2026-11-29.md): a DOTIMES or DOLIST that the
  * evaluator meets is interpreted when nothing in it needs the compiler, so a typed loop does not
  * pay for a compile. Anything else, and every DEFUN, LAMBDA and named function, is compiled. */
 static bool stand_in_loop(LispWorld *world, const LispForm *form, LispValue whole)

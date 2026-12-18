@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1010" viewBox="0 0 1640 1010" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 CPU datapath</title>
+  <desc id="desc">The microsequencer chooses the next micro-address from the micro-return stack, the dispatch table or a vector, and the control store loads that 64-bit microword into the microinstruction register (MIR). The MIR's fields drive an ALU fed by the A scratchpad, the M scratchpad and the private 64-entry operand file, and the result goes to one destination. The bus interface carries one own transaction per microword and prefetches native code into a two-word queue, whose opcodes index the dispatch table. On the board an MMU translates user addresses, and the interrupt input is tested only at native admission, where it enters vector 6.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+      .bare { fill: none; stroke: #00766b; stroke-width: 2.5; stroke-linejoin: round }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text class="title" x="40" y="50">ÆVUM 32 CPU datapath</text>
+  <text class="sub" x="40" y="80">One 64-bit microword retires per clock. Microcode defines the native instruction set.</text>
+
+  <!-- Row 1 -->
+  <rect class="cpu" x="40" y="140" width="360" height="130" rx="12"/>
+  <text class="head" x="60" y="174">Microsequencer</text>
+  <text class="sub" x="60" y="204">Next µPC: +1, JUMP, CALL, RET,</text>
+  <text class="sub" x="60" y="228">DISPATCH, NATIVE, vectors 0–7</text>
+  <text class="sub" x="60" y="252">Conditions on flags Z, N, C</text>
+
+  <rect class="cpu" x="480" y="140" width="320" height="130" rx="12"/>
+  <text class="head" x="500" y="174">Control store</text>
+  <text class="sub" x="500" y="204">4,096 × 64-bit microwords</text>
+  <text class="sub" x="500" y="228">Writable, loaded from a</text>
+  <text class="sub" x="500" y="252">C32U image</text>
+
+  <rect class="cpu" x="880" y="140" width="200" height="130" rx="12"/>
+  <text class="head" x="896" y="174">A scratchpad</text>
+  <text class="sub" x="896" y="204">256 × 32 bits</text>
+  <text class="sub" x="896" y="228">L source</text>
+
+  <rect class="cpu" x="1110" y="140" width="200" height="130" rx="12"/>
+  <text class="head" x="1126" y="174">M scratchpad</text>
+  <text class="sub" x="1126" y="204">16 × 32 + fixed</text>
+  <text class="sub" x="1126" y="228">M source: NPC, IR,</text>
+  <text class="sub" x="1126" y="252">RSP, NEXT_WORD…</text>
+
+  <rect class="mem" x="1340" y="140" width="200" height="130" rx="12"/>
+  <text class="head" x="1356" y="174">Operand file</text>
+  <text class="sub" x="1356" y="204">64 × 32, private</text>
+  <text class="sub" x="1356" y="228">Native data stack</text>
+  <text class="sub" x="1356" y="252">SAVE / RESTORE</text>
+
+  <!-- Row 2 -->
+  <rect class="cpu" x="40" y="350" width="150" height="120" rx="12"/>
+  <text class="med" x="56" y="382">µ-return</text>
+  <text class="med" x="56" y="406">stack</text>
+  <text class="sub" x="56" y="434">32 entries</text>
+
+  <rect class="cpu" x="250" y="350" width="150" height="120" rx="12"/>
+  <text class="med" x="266" y="382">Dispatch</text>
+  <text class="med" x="266" y="406">table</text>
+  <text class="sub" x="266" y="434">1,024 entries</text>
+
+  <rect class="cpu" x="480" y="350" width="320" height="120" rx="12"/>
+  <text class="head" x="500" y="382">MIR</text>
+  <text class="sub" x="500" y="408">64-bit microinstruction register</text>
+  <text class="pin" x="500" y="434">SEQ COND TARGET ALU</text>
+  <text class="pin" x="500" y="456">L A M DEST STACK MEM</text>
+
+  <rect class="cpu" x="940" y="350" width="540" height="120" rx="12"/>
+  <text class="head" x="960" y="384">ALU and bit-field unit</text>
+  <text class="sub" x="960" y="414">ADD SUB AND OR XOR NOT, shifts, MUL, MULH, MULQ16,</text>
+  <text class="sub" x="960" y="440">EXTRACT, DEPOSIT. Commits flags Z, N, C on request</text>
+
+  <!-- Row 3 -->
+  <rect class="snd" x="40" y="570" width="360" height="130" rx="12"/>
+  <text class="head" x="60" y="604">Interrupt input</text>
+  <text class="sub" x="60" y="634">IRQ sample and IE bit</text>
+  <text class="sub" x="60" y="658">Tested only at native</text>
+  <text class="sub" x="60" y="682">admission, then vector 6</text>
+
+  <rect class="cpu" x="480" y="570" width="320" height="130" rx="12"/>
+  <text class="head" x="500" y="604">Native fetch queue</text>
+  <text class="sub" x="500" y="632">2 aligned words at NPC</text>
+  <text class="sub" x="500" y="656">Decode, FE long form,</text>
+  <text class="sub" x="500" y="680">operand latch → NEXT_WORD</text>
+
+  <rect class="cpu" x="880" y="570" width="440" height="130" rx="12"/>
+  <text class="head" x="900" y="604">Bus interface</text>
+  <text class="sub" x="900" y="632">One own transaction per microword:</text>
+  <text class="sub" x="900" y="656">LOAD, STORE, LOADB, STOREB, RPUSH, RPOP</text>
+  <text class="sub" x="900" y="680">Prefetch whenever the bus is idle</text>
+
+  <rect class="cpu" x="1350" y="570" width="210" height="130" rx="12"/>
+  <text class="head" x="1366" y="604">MMU</text>
+  <text class="sub" x="1366" y="632">Board, split CPU</text>
+  <text class="sub" x="1366" y="656">2 × 16-entry TLBs</text>
+  <text class="sub" x="1366" y="680">Page walker</text>
+
+  <!-- Row 4 -->
+  <rect class="io" x="40" y="800" width="360" height="90" rx="12"/>
+  <text class="head" x="60" y="834">Interrupt controller</text>
+  <text class="sub" x="60" y="864">Enabled pending sources → IRQ</text>
+
+  <rect class="io" x="880" y="800" width="680" height="90" rx="12"/>
+  <text class="head" x="900" y="834">Central service controller (CSC)</text>
+  <text class="sub" x="900" y="864">RAM cache · SDRAM · ROM · MMIO · return stack and saved frames in RAM</text>
+
+  <!-- Sequencing -->
+  <path class="link" d="M400 190H478"/>
+  <text class="sub mid" x="440" y="180">µPC</text>
+  <path class="link" d="M640 270V348"/>
+  <text class="sub" x="652" y="316">microword</text>
+  <path class="ctl" d="M480 380H440V236H402"/>
+  <path class="link" d="M115 350V272"/>
+  <text class="sub" x="125" y="316">RET</text>
+  <path class="link" d="M325 350V272"/>
+  <text class="sub" x="335" y="316">target</text>
+  <path class="ctl" d="M800 410H938"/>
+  <text class="sub mid" x="869" y="400">fields</text>
+
+  <!-- Operands into the ALU -->
+  <path class="data" d="M980 270V348"/>
+  <text class="sub" x="990" y="316">L</text>
+  <path class="data" d="M1210 270V348"/>
+  <text class="sub" x="1220" y="316">M</text>
+  <path class="data" d="M1440 270V348"/>
+  <text class="sub edge" x="1430" y="316">TOS · NOS · DEEP</text>
+
+  <!-- Result write-back to one destination -->
+  <path class="bare" d="M1480 410H1600V112H960"/>
+  <path class="data" d="M960 112V138"/>
+  <path class="data" d="M1190 112V138"/>
+  <path class="data" d="M1420 112V138"/>
+  <text class="sub mid" x="1300" y="102">result → one destination</text>
+
+  <!-- ALU and bus -->
+  <path class="data" d="M1060 470V568"/>
+  <text class="sub" x="1070" y="524">address, store data</text>
+  <path class="data" d="M1260 570V472"/>
+  <text class="sub" x="1270" y="524">load data</text>
+  <path class="ctl" d="M1350 635H1322"/>
+  <path class="data" d="M880 635H802"/>
+  <text class="sub mid" x="840" y="625">words</text>
+  <path class="link" d="M1100 700V798"/>
+  <path class="link" d="M1140 798V702"/>
+  <text class="sub" x="1152" y="756">registered request and reply</text>
+
+  <!-- Admission into dispatch -->
+  <path class="link" d="M540 570V520H325V472"/>
+  <text class="sub" x="440" y="510">opcode</text>
+
+  <!-- Interrupt -->
+  <path class="signal" d="M220 800V702"/>
+  <text class="sub" x="232" y="756">IRQ</text>
+  <path class="signal" d="M220 570V272"/>
+  <text class="sub edge" x="212" y="530">vector 6</text>
+
+  <!-- Legend -->
+  <path class="link" d="M40 960H90"/>
+  <text class="sub" x="100" y="966">micro-address and sequencing</text>
+  <path class="data" d="M420 960H470"/>
+  <text class="sub" x="480" y="966">data</text>
+  <path class="signal" d="M580 960H630"/>
+  <text class="sub" x="640" y="966">interrupt</text>
+  <path class="ctl" d="M770 960H820"/>
+  <text class="sub" x="830" y="966">control fields</text>
+</svg>

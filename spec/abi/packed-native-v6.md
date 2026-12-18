@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Packed native software contract
 
-**Proposed by [ADR 0024](../../docs/adr/0024-packed-native-instructions.md).** This draft defines
+**Proposed by [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This draft defines
 the ABI and container changes for [native v6](../isa/native-v6.md).
 
 ## Host ABI and control images
@@ -194,7 +194,7 @@ slot. The routine selects the correction before the sample and subtracts 19 or 2
 because the accepting edge also decrements the timer. The near branch gives period
 one and accepts the store after 22 edges from either slot. These counts were
 remeasured when the routine's locals moved onto the data stack
-([ADR 0034](../../docs/adr/0034-stack-resident-locals.md)). They were 33 for the far
+([ADR 0034](../../archive/adr/0034-stack-resident-locals.md)). They were 33 for the far
 store and 29 for the near branch from either slot, and before the peephole bundle
 35 and 37, and 31 and 33, by slot. The locked high/low deadline recheck and
 minimum period carry forward, including across a low-word wrap. Remeasure both

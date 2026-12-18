@@ -12,7 +12,7 @@ A C32N v5.1 header is `43 33 32 4E 05 01 00 00`. The assembler directive is
 `.version 5.1`. The compiler option `--isa=5.1` keeps `__CONS32_ISA__` at 5 and
 sets `__CONS32_PROFILE__` to 1. Earlier targets define the profile as 0. Earlier headers
 select their original microprograms. [Native ISA v5](native-v5.md) ·
-[ADR 0021](../../docs/adr/0021-microcoded-block-operations.md)
+[ADR 0021](../../archive/adr/0021-microcoded-block-operations.md)
 
 | Word | Name | Stack effect | Transfer |
 | --- | --- | --- | --- |

@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Value model shapes in HolyC32 (docs/adr/0035-value-model.md), checked by run_load_reuse.sh as
+// Value model shapes in HolyC32 (archive/adr/0035-value-model.md), checked by run_load_reuse.sh as
 // load_reuse/shapes.c is. The source tags read the same in both dialects, and a device
 // declaration is a __device object.
 // loads: PlainTwice 1 2

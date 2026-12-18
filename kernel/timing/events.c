@@ -11,7 +11,7 @@
 
 /* The ready-queue link is free while a task waits for a frame or the Blitter. The single sound
  * claim has at most one sleeper. All access runs under the scheduler lock, and the interrupt
- * handlers take waiters off, so the lists are __shared (docs/adr/0035-value-model.md#the-audit):
+ * handlers take waiters off, so the lists are __shared (archive/adr/0035-value-model.md#the-audit):
  * a walk's link (TaskLink) is read fresh. */
 typedef Task *__shared TaskLink;
 

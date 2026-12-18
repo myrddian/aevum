@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS BASIC v1
 
-This covers Phases 1 to 3 of the [CONS BASIC design](../../docs/superpowers/specs/2026-12-13-cons-basic-design.md).
+This covers Phases 1 to 3 of the [CONS BASIC design](../../archive/designs/2026-12-13-cons-basic-design.md).
 
 `basic` starts an interactive interpreter on the caller's console. `basic FILE` loads
 and runs a listing once, returning 0 on success or 1 on error. The shell also accepts

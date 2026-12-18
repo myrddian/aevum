@@ -10,7 +10,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 **All 408 external pin checks passed. Whole-board timing still fails.**
 Quartus Prime Lite 23.1std.1 build 993, 5CSEBA6U23I7, physical
 `sys_top`, fast fit, 145 assigned pins and zero virtual pins. The
-[buffered interface](../../docs/adr/0052-sdram-capture.md) runs the
+[buffered interface](../../archive/adr/0052-sdram-capture.md) runs the
 SDRAM pins at 64 MHz CL2, the controller at 128 MHz and the CPU at
 16 MHz. The 8 KiB cache is unchanged. The lower pin rate halves peak
 bus bandwidth. The boot measurements below do not measure sustained
@@ -59,7 +59,7 @@ also passed its fixed-latency regression. No hardware test was performed.
 These runs use the same 16 MHz CPU, 128 MHz memory clock, 64 MHz graphics
 clock and single pixel processor. [38c](compact-fit.md) used a final
 halfword bypass. 39a registers the request, both data beats, response
-and pin outputs. 39b adds the [shared RAM cache](../../docs/adr/0051-compact-sdram.md).
+and pin outputs. 39b adds the [shared RAM cache](../../archive/adr/0051-compact-sdram.md).
 The cache contains 2,048 entries. Each entry has 32 data bits, an
 11-bit tag and a valid bit. Stores go through to SDRAM. There are no
 dirty lines to drain before DMA. This profile uses 16 MiB of main RAM.

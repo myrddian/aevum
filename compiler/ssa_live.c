@@ -9,7 +9,7 @@
 #include <string.h>
 
 /*
- * Liveness of a lifted function (ssa.h, SsaLive) for step 4 of docs/superpowers/specs/
+ * Liveness of a lifted function (ssa.h, SsaLive) for step 4 of archive/designs
  * 2026-11-30-compiler-ssa-design.md: the classic backward data flow over the reachable blocks,
  * iterated in post-order to a fixed point. In SSA form a block's definitions dominate their uses,
  * so a block's live-in set is its live-out set less what it defines, plus what it uses, and its

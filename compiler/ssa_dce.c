@@ -7,7 +7,7 @@
 #include "ssa.h"
 
 /*
- * Dead code elimination by marking (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md,
+ * Dead code elimination by marking (archive/designs/2026-11-30-compiler-ssa-design.md,
  * step 3). Every operation of a reachable block that may do more than make its value is live, and
  * so is each value a live operation or a live parameter uses; a stack parameter uses what each
  * predecessor leaves in its place on the exit stack. The rest goes: pure operations nothing uses,

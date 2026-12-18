@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 native ISA v6
 
-**Proposed by [ADR 0024](../../docs/adr/0024-packed-native-instructions.md).** This draft defines the
+**Proposed by [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This draft defines the
 replacement encoding. CPU and validation fixtures are in [native fetch v6](../microarchitecture/native-fetch-v6.md).
 Object, tool and disk changes are in the [packed software contract](../abi/packed-native-v6.md).
 
@@ -118,7 +118,7 @@ and the operands given by [block progress](#block-progress-and-faults).
 `RDCTX`/`WRCTX` keep their respective v5.1 selector sets, including the pair arena, fault and
 clock behavior. All Lisp tagging, return-stack, task switch, interrupt, trap and accelerated
 media capabilities of v5.1 carry forward. `SWAP` is `XCH 1` in one microword
-([ADR 0033](../../docs/adr/0033-stack-exchange.md)), with identical successful results and trap
+([ADR 0033](../../archive/adr/0033-stack-exchange.md)), with identical successful results and trap
 inputs.
 
 ### Optional protected CPU profile
@@ -132,7 +132,7 @@ Ordinary stack-v6 keeps these selectors reserved.
 
 ## Stack exchange
 
-[ADR 0033](../../docs/adr/0033-stack-exchange.md) makes access below the top of the data stack
+[ADR 0033](../../archive/adr/0033-stack-exchange.md) makes access below the top of the data stack
 as cheap as access to TOS. Depth n counts from TOS, which is depth 0, so `x_n` is the entry n
 below the top before the instruction.
 
@@ -173,7 +173,7 @@ Measured clocks (`make bench-xch`), straight-line from RAM with the entries on c
 
 ## Block progress and faults
 
-[ADR 0029](../../docs/adr/0029-fast-block-operations.md) replaces the per-unit progress rule of
+[ADR 0029](../../archive/adr/0029-fast-block-operations.md) replaces the per-unit progress rule of
 [v5.1](native-v5.1.md#chunks-and-progress). Opcodes, operands, results, checks, chunks of at most
 32 units and backwards residuals are unchanged.
 
@@ -232,7 +232,7 @@ edges, and is given under [rectangle timing](#rectangle-timing).
 
 ## Rectangle operations
 
-[ADR 0029](../../docs/adr/0029-fast-block-operations.md) adds three operations on a rectangle of
+[ADR 0029](../../archive/adr/0029-fast-block-operations.md) adds three operations on a rectangle of
 rows in memory. Each pops the address of a descriptor, works through the rectangle and pushes the
 result. The result is 0 when the rectangle is done. After a flagged refusal it is the positive
 count of units outstanding.

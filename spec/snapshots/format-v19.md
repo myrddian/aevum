@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Machine snapshot format v19
 
 **Status:** Draft. It is the snapshot side of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) and is written ahead of its
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) and is written ahead of its
 implementation. Items marked *ruling* were decided by the writer and are listed under
 [Rulings](#rulings).
 

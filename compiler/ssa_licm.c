@@ -7,7 +7,7 @@
 #include "ssa.h"
 
 /*
- * Loop-invariant code motion (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 3),
+ * Loop-invariant code motion (archive/designs/2026-11-30-compiler-ssa-design.md, step 3),
  * innermost loops first. A value is invariant in a loop when no block of the loop defines it, when
  * it is a constant (written again at each use, so it moves with the operations that use it), or
  * when it has already moved. These move to the loop's preheader (ssa_loop_preheader), in their

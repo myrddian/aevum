@@ -9,7 +9,7 @@ package desktop
 import "cons32:simulator/debugui"
 import sdl "vendor:sdl2"
 
-// The debug window's SDL side (docs/adr/0014-host-debugger.md): the window and its renderer, the
+// The debug window's SDL side (archive/adr/0014-host-debugger.md): the window and its renderer, the
 // 8 x 16 font as a texture and the Draw that debugui renders through. debug_input.odin turns SDL
 // events into the held-state debugui.Input. debugui itself never calls SDL.
 //

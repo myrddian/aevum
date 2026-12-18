@@ -9,7 +9,7 @@ package debugui
 import "cons32:simulator/debugview"
 import mu "vendor:microui"
 
-// The microui context, the monochrome style, and the frame (docs/adr/0014-host-debugger.md).
+// The microui context, the monochrome style, and the frame (archive/adr/0014-host-debugger.md).
 //
 // Layout is this package's own (layout.odin). microui supplies input, focus, scrolling and widget
 // layout inside each pane: every pane body is one borderless, titleless microui window that is

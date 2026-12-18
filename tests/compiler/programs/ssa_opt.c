@@ -5,7 +5,7 @@
  */
 
 // expect: 0xB7E85B40
-// The SSA passes against host cc (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step
+// The SSA passes against host cc (archive/designs/2026-11-30-compiler-ssa-design.md, step
 // 3). Each function meets one constant on both paths of a branch, so under --ssa constant
 // propagation folds it at compile time while the old path computes it at run time; both must give
 // the value host cc gives, which each check's want records (printed by host cc from these

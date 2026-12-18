@@ -31,7 +31,7 @@ physical board pins and no virtual pins.
 - **42b** adds one registered issue word between the walker and the
   PP or blitter, captures input and map TRAM reads after arbitration
   and releases cold reset locally at the CPU loaders. See
-  [ADR 0054](../../docs/adr/0054-compact-graphics-dispatch.md).
+  [ADR 0054](../../archive/adr/0054-compact-graphics-dispatch.md).
 
 ## Timing by destination
 

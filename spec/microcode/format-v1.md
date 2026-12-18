@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Microinstruction encoding v1
 
-This file is normative for microcode v1. It formalizes [ADR 0009](../../docs/adr/0009-cpu-v1.md) and supersedes [format v0](format-v0.md). Execution semantics are in the [processor v1 specification](../microarchitecture/processor-v1.md).
+This file is normative for microcode v1. It formalizes [ADR 0009](../../archive/adr/0009-cpu-v1.md) and supersedes [format v0](format-v0.md). Execution semantics are in the [processor v1 specification](../microarchitecture/processor-v1.md).
 
 Bits are numbered from least significant zero. A microword is a 64-bit little-endian integer. Every bit is defined. Reserved values decode as `Bad_Instruction`.
 
@@ -58,7 +58,7 @@ M source `FAULT_ADDRESS` reads the fault-address latch, the bus address of the a
 
 ## Stack depths (ADR 0033)
 
-[ADR 0033](../../docs/adr/0033-stack-exchange.md) gives a microword one more data-stack access, at a depth d counted from TOS = 0. A_ADDR 0–62 names d directly. A_ADDR 255 names the decoded operand of the current native instruction, read from the operand latch without consuming it. An operand depth with no valid operand, or above 62, faults `Bad_Instruction` at fault point 1. Admission sends a deeper stack-depth operand to a far dispatch entry instead (see the [processor specification](../microarchitecture/processor-v1.md#data-stack)), so stock handlers never fault this way.
+[ADR 0033](../../archive/adr/0033-stack-exchange.md) gives a microword one more data-stack access, at a depth d counted from TOS = 0. A_ADDR 0–62 names d directly. A_ADDR 255 names the decoded operand of the current native instruction, read from the operand latch without consuming it. An operand depth with no valid operand, or above 62, faults `Bad_Instruction` at fault point 1. Admission sends a deeper stack-depth operand to a far dispatch entry instead (see the [processor specification](../microarchitecture/processor-v1.md#data-stack)), so stock handlers never fault this way.
 
 - **L DEEP** reads the entry at depth d before the edge, like TOS and NOS.
 - **DEST DEEP** writes the ALU result to the entry at depth d.

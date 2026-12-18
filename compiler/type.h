@@ -60,7 +60,7 @@ typedef struct Record {
     Type *variants;
 } Record;
 
-/* The kinds of volatile in Type.is_volatile (docs/adr/0035-value-model.md#source-tags). Each
+/* The kinds of volatile in Type.is_volatile (archive/adr/0035-value-model.md#source-tags). Each
  * makes every access a fresh read; they differ in what they document and, for __device, in that
  * accesses are never merged, dropped or reordered relative to each other. */
 #define QUAL_VOLATILE 1u /* volatile */

@@ -8,13 +8,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 ## Read before any RTL work
 
 Before planning, generating or editing RTL, read the
-[whole-machine architecture review](../docs/research/machine-review/README.md)
-and inspect the relevant [block diagrams](../docs/research/machine-review/index.html).
+[whole-machine architecture review](../archive/research/machine-review/README.md)
+and inspect the relevant [block diagrams](../archive/research/machine-review/index.html).
 Identify the target profile, the applicable specification and ADRs, and the owners
 of the signals you will change. For Graphics V2 work, read
 [Intro to V2 and Architecture](graphic/README.md) before defining ports or pipelines.
 For pixel work, also read the
-[PP function and prior-art guide](../docs/research/machine-review/pixel-processor.md).
+[PP function and prior-art guide](../archive/research/machine-review/pixel-processor.md).
 Use the C model to check observable results and ordering. Derive the circuit from
 the interface contract, memory ports, timing and area budget. Keep simulator-only
 traces and predictive cost calculations out of the RTL.
@@ -26,7 +26,7 @@ from installed RAM. `RAM_BITS = 24` describes a 16 MiB RAM region. Only after
 full address decode may a selected endpoint derive a narrower local index.
 
 For bus changes, check the elaborated address port widths and run the
-[address alias check](../docs/research/machine-review/README.md#cpu-address-lines).
+[address alias check](../archive/research/machine-review/README.md#cpu-address-lines).
 On the 16 MiB machine, `0x0005A004` selects RAM, `0xF005A004` selects IRQ ENABLE
 and `0x0105A004` must fault. All three have identical low 24 bits.
 
@@ -44,7 +44,7 @@ RTL, simulation drivers and test programs.
 - For the compact board, run `sh fpga/test/compact/bus.sh` to check
   actual signal sources as well as port widths. Investigate a failed
   isolation check at the offending connection. See
-  [ADR 0053](../docs/adr/0053-compact-isolation.md).
+  [ADR 0053](../archive/adr/0053-compact-isolation.md).
 - For each new or changed production block boundary, write its interface contract first.
   Name the state the block owns, its caller, and the operations that may cross the boundary.
   List the ports by direction and width, their source and consumer, and when each value is valid.
@@ -65,7 +65,7 @@ RTL, simulation drivers and test programs.
   available in a neighbouring block is insufficient reason to import it.
 - Check the elaborated port names, directions and widths against the contract in the block's
   regression. Exercise the handshake and observable effects at the specified edges.
-  The [one-list COPY contract](../docs/adr/0043-copy-only-fpga.md#rtl-interfaces) is a worked example.
+  The [one-list COPY contract](../archive/adr/0043-copy-only-fpga.md#rtl-interfaces) is a worked example.
 
 ## Source layout and notices
 

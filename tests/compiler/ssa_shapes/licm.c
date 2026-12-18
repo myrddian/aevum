@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Loop-invariant code motion (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 3),
+// Loop-invariant code motion (archive/designs/2026-11-30-compiler-ssa-design.md, step 3),
 // checked by run_ssa.sh. `// ssa-report: FUNC TEXT` needs a --ssa-report line of FUNC that ends
 // with TEXT: "hoisted H" counts the operations moved, and "licm OBJECT" names a load moved.
 // A tracked load in a loop's header that nothing in the loop clobbers moves to the preheader, which

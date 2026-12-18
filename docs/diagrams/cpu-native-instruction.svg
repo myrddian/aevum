@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1250" viewBox="0 0 1600 1250" role="img" aria-labelledby="title desc">
+  <title id="title">Life of one ÆVUM 32 native instruction</title>
+  <desc id="desc">Native instructions are 16-bit slots, two per aligned word, and the FE escape adds a 32-bit operand that may cross a word boundary. Each instruction is prefetched, checked for a pending interrupt, decoded, completed with its second word if it is a long form, looked up in the dispatch table, admitted and executed by microcode whose last microword admits the next slot. An interrupt at the admission boundary enters vector 6, an illegal header vector 5, a memory error vector 7 and a stack check vectors 1 to 4; the fault vectors deliver a trap to the handler installed by SETTVEC.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+      .brace { fill: none; stroke: #39546a; stroke-width: 1.6 }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text class="title" x="40" y="50">Life of one native instruction</text>
+  <text class="sub" x="40" y="80">Packed 8+8 slots, admitted one at a time at the NATIVE boundary of the previous instruction.</text>
+
+  <!-- Encoding example -->
+  <text class="tag" x="100" y="118">THREE ALIGNED FETCH WORDS</text>
+  <text class="sub" x="100" y="142">A</text>
+  <text class="sub" x="360" y="142">A + 4</text>
+  <text class="sub" x="620" y="142">A + 8</text>
+  <rect class="cpu" x="100" y="150" width="60" height="40" rx="4"/>
+  <rect class="cpu" x="160" y="150" width="60" height="40" rx="4"/>
+  <rect class="cpu" x="220" y="150" width="60" height="40" rx="4"/>
+  <rect class="cpu" x="280" y="150" width="60" height="40" rx="4"/>
+  <rect class="mem" x="360" y="150" width="60" height="40" rx="4"/>
+  <rect class="mem" x="420" y="150" width="60" height="40" rx="4"/>
+  <rect class="mem" x="480" y="150" width="60" height="40" rx="4"/>
+  <rect class="mem" x="540" y="150" width="60" height="40" rx="4"/>
+  <rect class="mem" x="620" y="150" width="60" height="40" rx="4"/>
+  <rect class="mem" x="680" y="150" width="60" height="40" rx="4"/>
+  <rect class="cpu" x="740" y="150" width="60" height="40" rx="4"/>
+  <rect class="cpu" x="800" y="150" width="60" height="40" rx="4"/>
+  <text class="pin mid" x="130" y="176">05</text>
+  <text class="pin mid" x="190" y="176">00</text>
+  <text class="pin mid" x="250" y="176">01</text>
+  <text class="pin mid" x="310" y="176">FF</text>
+  <text class="pin mid" x="390" y="176">FE</text>
+  <text class="pin mid" x="450" y="176">01</text>
+  <text class="pin mid" x="510" y="176">78</text>
+  <text class="pin mid" x="570" y="176">56</text>
+  <text class="pin mid" x="650" y="176">34</text>
+  <text class="pin mid" x="710" y="176">12</text>
+  <text class="pin mid" x="770" y="176">43</text>
+  <text class="pin mid" x="830" y="176">00</text>
+  <path class="brace" d="M104 198V206H216V198"/>
+  <path class="brace" d="M224 198V206H336V198"/>
+  <path class="brace" d="M364 198V206H736V198"/>
+  <path class="brace" d="M744 198V206H856V198"/>
+  <text class="sub mid" x="160" y="228">ADD</text>
+  <text class="sub mid" x="280" y="228">LIT −1</text>
+  <text class="sub mid" x="550" y="228">LIT 0x12345678: FE long form, 6 bytes</text>
+  <text class="sub mid" x="800" y="228">NOP</text>
+  <text class="sub" x="920" y="150">Each slot is an opcode byte, then an operand byte,</text>
+  <text class="sub" x="920" y="174">at an even byte address. Two slots fill a word.</text>
+  <text class="sub" x="920" y="198">FE names the real opcode and adds a 32-bit operand,</text>
+  <text class="sub" x="920" y="222">which may cross a word. FF FF is always illegal.</text>
+
+  <!-- Steps -->
+  <rect class="cpu" x="100" y="290" width="520" height="90" rx="12"/>
+  <text class="head" x="120" y="320">1  Prefetch</text>
+  <text class="sub" x="120" y="346">The queue reads aligned words at NPC while the</text>
+  <text class="sub" x="120" y="368">bus is idle. A word is usable from the next edge.</text>
+
+  <rect class="cpu" x="100" y="420" width="520" height="90" rx="12"/>
+  <text class="head" x="120" y="450">2  Interrupt check</text>
+  <text class="sub" x="120" y="476">If IE and IRQ are set: clear IE, consume nothing,</text>
+  <text class="sub" x="120" y="498">and enter vector 6 with NPC on this slot.</text>
+
+  <rect class="cpu" x="100" y="550" width="520" height="90" rx="12"/>
+  <text class="head" x="120" y="580">3  Decode the slot</text>
+  <text class="sub" x="120" y="606">Illegal header: vector 5. An odd NPC or a</text>
+  <text class="sub" x="120" y="628">poisoned word: memory error, vector 7.</text>
+
+  <rect class="cpu" x="100" y="680" width="520" height="90" rx="12"/>
+  <text class="head" x="120" y="710">4  FE long form</text>
+  <text class="sub" x="120" y="736">Wait for the second word. Step 2 repeats on</text>
+  <text class="sub" x="120" y="758">every waiting edge, so an IRQ still wins.</text>
+
+  <rect class="cpu" x="100" y="810" width="520" height="90" rx="12"/>
+  <text class="head" x="120" y="840">5  Dispatch</text>
+  <text class="sub" x="120" y="866">The canonical opcode indexes the dispatch table.</text>
+  <text class="sub" x="120" y="888">An unset entry faults with Dispatch_Missing.</text>
+
+  <rect class="cpu" x="100" y="940" width="520" height="90" rx="12"/>
+  <text class="head" x="120" y="970">6  Admit</text>
+  <text class="sub" x="120" y="996">Set IR, IR_ADDRESS and the operand latch, advance</text>
+  <text class="sub" x="120" y="1018">NPC by 2 or 6, load the handler into the MIR.</text>
+
+  <rect class="cpu" x="100" y="1070" width="520" height="90" rx="12"/>
+  <text class="head" x="120" y="1100">7  Execute and retire</text>
+  <text class="sub" x="120" y="1126">Handler microwords run, one per clock. The last</text>
+  <text class="sub" x="120" y="1148">carries NATIVE and admits the next slot.</text>
+
+  <path class="link" d="M360 380V418"/>
+  <path class="link" d="M360 510V548"/>
+  <path class="link" d="M360 640V678"/>
+  <path class="link" d="M360 770V808"/>
+  <path class="link" d="M360 900V938"/>
+  <path class="link" d="M360 1030V1068"/>
+  <!-- Waiting loop and next instruction -->
+  <path class="ctl" d="M100 740H75V465H98"/>
+  <path class="link" d="M100 1115H50V335H98"/>
+
+  <!-- Vectors -->
+  <rect class="snd" x="760" y="420" width="360" height="110" rx="12"/>
+  <text class="head" x="780" y="450">Vector 6: interrupt</text>
+  <text class="sub" x="780" y="476">Push NPC on RSP, SAVE the operands,</text>
+  <text class="sub" x="780" y="498">jump to the handler. IRET restores</text>
+  <text class="sub" x="780" y="520">them and re-admits the same slot.</text>
+
+  <rect class="out" x="760" y="560" width="360" height="80" rx="12"/>
+  <text class="head" x="780" y="590">Vector 5</text>
+  <text class="sub" x="780" y="618">Illegal header, trap reason 8</text>
+
+  <rect class="out" x="760" y="680" width="360" height="120" rx="12"/>
+  <text class="head" x="780" y="710">Vector 7: memory error</text>
+  <text class="sub" x="780" y="736">With FAULT_VECTOR set, latch</text>
+  <text class="sub" x="780" y="758">FAULT_ADDRESS and FAULT_PC, then</text>
+  <text class="sub" x="780" y="780">trap 12 (14 for a device refusal).</text>
+
+  <rect class="out" x="760" y="1070" width="360" height="90" rx="12"/>
+  <text class="head" x="780" y="1100">Vectors 1–4: stacks</text>
+  <text class="sub" x="780" y="1126">Underflow or overflow, checked before</text>
+  <text class="sub" x="780" y="1148">any write, trap reasons 1–4.</text>
+
+  <rect class="io" x="1200" y="820" width="360" height="160" rx="12"/>
+  <text class="head" x="1220" y="850">Trap delivery</text>
+  <text class="sub" x="1220" y="878">Write the trap frame, discard the</text>
+  <text class="sub" x="1220" y="902">failed operands, run the SETTVEC</text>
+  <text class="sub" x="1220" y="926">handler on its trap stack. With no</text>
+  <text class="sub" x="1220" y="950">handler, or a double fault, halt.</text>
+
+  <!-- Exits from the steps -->
+  <path class="signal" d="M620 470H758"/>
+  <text class="sub mid" x="690" y="460">IE ∧ IRQ</text>
+  <path class="signal" d="M940 420V335H622"/>
+  <text class="sub mid" x="780" y="325">IRET</text>
+  <path class="ctl" d="M620 595H758"/>
+  <text class="sub mid" x="690" y="585">illegal</text>
+  <path class="ctl" d="M620 630H700V700H758"/>
+  <text class="sub" x="708" y="668">fetch error</text>
+  <path class="ctl" d="M620 750H758"/>
+  <text class="sub mid" x="690" y="742">poisoned</text>
+  <path class="ctl" d="M620 1115H758"/>
+  <text class="sub mid" x="690" y="1138">stack check</text>
+  <path class="ctl" d="M620 1085H720V830H940V802"/>
+  <text class="sub" x="730" y="960">bus error while executing</text>
+
+  <!-- Into trap delivery -->
+  <path class="ctl" d="M1120 600H1380V818"/>
+  <path class="ctl" d="M1120 740H1300V818"/>
+  <path class="ctl" d="M1120 1115H1380V982"/>
+
+  <!-- Legend -->
+  <path class="link" d="M100 1210H150"/>
+  <text class="sub" x="160" y="1216">instruction flow</text>
+  <path class="signal" d="M360 1210H410"/>
+  <text class="sub" x="420" y="1216">interrupt</text>
+  <path class="ctl" d="M560 1210H610"/>
+  <text class="sub" x="620" y="1216">trap or fault path</text>
+</svg>

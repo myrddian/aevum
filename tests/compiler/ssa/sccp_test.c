@@ -8,7 +8,7 @@
 
 #include <stdio.h>
 
-/* Constant propagation, folding and dead code (docs/superpowers/specs/2026-11-30-compiler-ssa-
+/* Constant propagation, folding and dead code (archive/designs/2026-11-30-compiler-ssa-
  * design.md, step 3): folds follow CONS-32 arithmetic, a constant reaches through a join, a branch
  * on a constant loses its dead arm, and only pure unused values go. */
 

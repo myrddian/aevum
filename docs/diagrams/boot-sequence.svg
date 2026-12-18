@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="830" viewBox="0 0 1700 830" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 boot sequence from power-on to the shell prompt</title>
+  <desc id="desc">After the microcode and the native image are loaded, reset microcode reads the RAM size, sets the default stacks and jumps to address 0. The boot stage validates the embedded kernel object, places and relocates it below the stack slots and calls it. The kernel sets up memory, consoles, tasks, traps and the disk, starts the scheduler and becomes the idle task; task 1 reads /SYS/BOOT.CFG and supervises the session program. Dashed arrows show what happens when the boot stage, the disk mount or the session fails.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+  <text x="40" y="56" class="title">ÆVUM 32 boot: power-on to shell prompt</text>
+  <text x="42" y="88" class="sub">The images are loaded, then four stages run in turn. Each passes control on once and never returns.</text>
+  <rect x="40" y="140" width="300" height="430" rx="14" class="cpu"/>
+  <text x="60" y="174" class="tag">LOAD</text>
+  <text x="60" y="206" class="head">Images in place</text>
+  <text x="60" y="234" class="pin">host or MiSTer menu</text>
+  <text x="60" y="276" class="sub">Microcode: C32U v4,</text>
+  <text x="60" y="306" class="sub">into the control store</text>
+  <text x="60" y="336" class="sub">Native image: kernel.c32n,</text>
+  <text x="60" y="366" class="sub">C32N v7, into RAM at 0</text>
+  <text x="60" y="396" class="sub">Board: the CPU starts when</text>
+  <text x="60" y="426" class="sub">the microcode is accepted</text>
+  <text x="60" y="456" class="sub">The ROM takes no part</text>
+  <path d="M342 355H368" class="link"/>
+  <rect x="370" y="140" width="300" height="430" rx="14" class="cpu"/>
+  <text x="390" y="174" class="tag">STAGE 1</text>
+  <text x="390" y="206" class="head">Reset microcode</text>
+  <text x="390" y="234" class="pin">vector 0</text>
+  <text x="390" y="276" class="sub">Read RAM_SIZE as T</text>
+  <text x="390" y="306" class="sub">Data stack:</text>
+  <text x="390" y="336" class="sub">  T − 2 MiB to T − 1 MiB</text>
+  <text x="390" y="366" class="sub">Return stack:</text>
+  <text x="390" y="396" class="sub">  T − 1 MiB to T</text>
+  <text x="390" y="426" class="sub">Jump to native code</text>
+  <text x="390" y="456" class="sub">at address 0</text>
+  <path d="M672 355H698" class="link"/>
+  <rect x="700" y="140" width="300" height="430" rx="14" class="mem"/>
+  <text x="720" y="174" class="tag">STAGE 2</text>
+  <text x="720" y="206" class="head">Boot stage</text>
+  <text x="720" y="234" class="pin">boot/stage.c</text>
+  <text x="720" y="276" class="sub">Start the text console</text>
+  <text x="720" y="306" class="sub">Validate the kernel ELF</text>
+  <text x="720" y="336" class="sub">Allow only 5 layout imports</text>
+  <text x="720" y="366" class="sub">Place it below the stack</text>
+  <text x="720" y="396" class="sub">slots, with a 1 MiB heap</text>
+  <text x="720" y="426" class="sub">Relocate it in place</text>
+  <text x="720" y="456" class="sub">Call the kernel entry</text>
+  <path d="M1002 355H1028" class="link"/>
+  <rect x="1030" y="140" width="300" height="430" rx="14" class="io"/>
+  <text x="1050" y="174" class="tag">STAGE 3</text>
+  <text x="1050" y="206" class="head">Kernel start</text>
+  <text x="1050" y="234" class="pin">kernel/entry.c</text>
+  <text x="1050" y="276" class="sub">Fill null page, place slots</text>
+  <text x="1050" y="306" class="sub">Become idle task 0</text>
+  <text x="1050" y="336" class="sub">System heap, page pool</text>
+  <text x="1050" y="366" class="sub">Consoles, task table</text>
+  <text x="1050" y="396" class="sub">Symbols, shims, info block</text>
+  <text x="1050" y="426" class="sub">Trap handler</text>
+  <text x="1050" y="456" class="sub">Mount the FAT v3 disk</text>
+  <text x="1050" y="486" class="sub">Timer 0 and IRQs on</text>
+  <text x="1050" y="516" class="sub">Spawn task 1, kernel</text>
+  <text x="1050" y="546" class="sub">Idle: WAITIRQ loop</text>
+  <path d="M1332 355H1358" class="link"/>
+  <rect x="1360" y="140" width="300" height="430" rx="14" class="gfx"/>
+  <text x="1380" y="174" class="tag">STAGE 4</text>
+  <text x="1380" y="206" class="head">Session</text>
+  <text x="1380" y="234" class="pin">kernel/session.c</text>
+  <text x="1380" y="276" class="sub">Read /SYS/BOOT.CFG</text>
+  <text x="1380" y="306" class="sub">SESSION=/BIN/GUI or</text>
+  <text x="1380" y="336" class="sub">SESSION=/BIN/SHELL</text>
+  <text x="1380" y="366" class="sub">TaskRun, interactive</text>
+  <text x="1380" y="396" class="sub">Home task of input</text>
+  <text x="1380" y="426" class="sub">Restart when it ends</text>
+  <text x="1380" y="456" class="sub">Shell prompt or desktop</text>
+  <path d="M850 572V628" class="ctl"/>
+  <rect x="700" y="630" width="300" height="112" rx="12" class="out"/>
+  <text x="720" y="662" class="tag">ON FAILURE</text>
+  <text x="720" y="692" class="sub">Print boot: and the reason</text>
+  <text x="720" y="718" class="sub">Halt, TOS 424F4F54 BOOT</text>
+  <path d="M1180 572V628" class="ctl"/>
+  <rect x="1030" y="630" width="300" height="112" rx="12" class="out"/>
+  <text x="1050" y="662" class="tag">NO VALID DISK</text>
+  <text x="1050" y="692" class="sub">Report the error, boot on</text>
+  <text x="1050" y="718" class="sub">File calls return the error</text>
+  <path d="M1510 572V628" class="ctl"/>
+  <rect x="1360" y="630" width="300" height="112" rx="12" class="out"/>
+  <text x="1380" y="662" class="tag">SESSION FAILS</text>
+  <text x="1380" y="692" class="sub">Run /BIN/SHELL instead;</text>
+  <text x="1380" y="718" class="sub">if it fails, stay idle</text>
+  <path d="M40 789H100" class="link"/>
+  <text x="112" y="795" class="sub">control passes to the next stage</text>
+  <path d="M420 789H480" class="ctl"/>
+  <text x="492" y="795" class="sub">what happens when a stage fails</text>
+</svg>

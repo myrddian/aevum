@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Storage-class and source-tag shapes (docs/adr/0035-value-model.md), checked by
+// Storage-class and source-tag shapes (archive/adr/0035-value-model.md), checked by
 // run_load_reuse.sh with the directives load_reuse/shapes.c describes. A store ends only the
 // values it may overlap, and tagged objects are read at every mention.
 // loads: other_global 1 3

@@ -264,7 +264,7 @@ and the legacy budget. Here "resident" and "loaded" describe that planner's
 bookkeeping and the advisory ranges it emits. A LOAD is a hint. Word 3
 bit 9 of each managed surface selects demand access to its backing store.
 Hardware can ignore every hint. Physical tags, hits and evictions are
-independent of this table. See [ADR 0041](../../docs/adr/0041-managed-tram.md).
+independent of this table. See [ADR 0041](../../archive/adr/0041-managed-tram.md).
 
 The planner keeps a table of what is resident and hints
 only what a scene lacks (*ruling F4*). The table belongs to the session that holds scene
