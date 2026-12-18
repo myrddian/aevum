@@ -9,10 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* The depth charge of the guides (docs/adr/0035-value-model.md#4-the-guides): a temporary that
- * pushes a function past the 64-entry stack buffer must pay for the spill, and VALUE_ENTRY_DEPTH
- * counts the words the callers have in use. */
-
+/* The private v7 file must fit without automatic spilling. */
 static int failures;
 
 #define CHECK(cond)                                                                    \
@@ -27,17 +24,28 @@ static void charge_values(void)
 {
     CHECK(guide_depth_charge(0, 40, 3) == 0);
     CHECK(guide_depth_charge(0, 61, 3) == 0);
-    CHECK(guide_depth_charge(0, 61, 4) == 6); /* one word spilled and refilled, as measured */
-    CHECK(guide_depth_charge(0, 61, 5) > guide_depth_charge(0, 61, 4));
+    CHECK(guide_depth_charge(0, 61, 4) > 0);
+    CHECK(guide_depth_charge(0, 61, 5) == guide_depth_charge(0, 61, 4));
     CHECK(guide_depth_charge(10, 51, 4) > 0);
-    CHECK(guide_depth_charge(10, 51, 4) == guide_depth_charge(0, 61, 4));
     CHECK(guide_depth_charge(VALUE_ENTRY_DEPTH, 10, 1) == 0);
 }
 
-/* A function LIT 1000; LOAD; LIT 1000; LOAD in a loop of weight 4: holding the first load pays
- * 5 clocks for each use, 20 weighted, against a cost of 4. The plan holds it while the function's
- * depth leaves room and not once the charge, 6 clocks a word past the buffer, is as large as the
- * benefit of 16. */
+static void memory_prices(void)
+{
+    static const Op ops[] = {OP_LDL, OP_LOAD, OP_LOADB, OP_LOADBS, OP_LOADH, OP_LOADHS,
+                             OP_STL, OP_STORE, OP_STOREB, OP_STOREH};
+    Insn in = {0};
+    int i;
+
+    for (i = 0; i < (int)(sizeof ops / sizeof ops[0]); i++) {
+        in.op = ops[i];
+        CHECK(guide_clocks(&in) == 20);
+    }
+    in.op = OP_PICK;
+    CHECK(guide_clocks(&in) == 1);
+}
+
+/* The first copy of this repeated load is worth keeping only if it fits. */
 static int held_at(int peak)
 {
     Image im;
@@ -91,14 +99,13 @@ static void plan_charges(void)
     CHECK(held_at(10));
     CHECK(held_at(61 - VALUE_ENTRY_DEPTH));
     CHECK(held_at(62 - VALUE_ENTRY_DEPTH)); /* just fits the buffer */
-    CHECK(held_at(63 - VALUE_ENTRY_DEPTH)); /* one word over, 6 clocks, less than the 16 saved */
-    CHECK(held_at(64 - VALUE_ENTRY_DEPTH)); /* two, 12 */
-    CHECK(!held_at(65 - VALUE_ENTRY_DEPTH)); /* three, 18, no longer worth it */
+    CHECK(!held_at(63 - VALUE_ENTRY_DEPTH));
 }
 
 int guides_test(void)
 {
     charge_values();
+    memory_prices();
     plan_charges();
     return failures;
 }

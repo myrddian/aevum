@@ -79,6 +79,12 @@ static int custom(void)
 
 static int scaling(void)
 {
+    CHECK(math_q15_mac(0, -32768, -32768) == 32767);
+    CHECK(math_q15_mac(-32768, -32768, 32767) == -32768);
+    CHECK(math_q15_mac(32767, 32767, 32767) == 32767);
+    CHECK(math_q15_mac(0, 1, 16384) == 1);
+    CHECK(math_q15_mac(0, -1, 16384) == -1);
+    CHECK(math_q15_mac(-1, 1, 16384) == -1);
     CHECK(math_quantize(-100, 0, 255) == 0);
     CHECK(math_quantize(999, 0, 255) == 255);
     CHECK(math_quantize(0, -1, 1) == 128);

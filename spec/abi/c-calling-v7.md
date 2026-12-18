@@ -31,6 +31,15 @@ A callee starts with only its input words live. The caller saves any surrounding
 values before preparing arguments. Only calls with no surrounding operands can omit the save.
 This rule includes indirect calls, recursive calls, foreign bridges and compiler helpers.
 
+An SSA caller stores only values live across this call in private FP-relative slots.
+One set of slots serves all calls in the function, sized for the largest live set.
+An argument also needed after the call gets one saved copy. Inputs already evaluated
+in registers can move into argument positions without another memory transfer.
+A value already held in a frame slot needs no additional save. Dead register positions
+can be discarded or reopened without a RAM read. The callee never needs a summary
+of its caller or its callers' register use.
+
+The expression backend uses SAVE and RESTORE around argument evaluation.
 SAVE transfers the live count and exactly that many words. Inactive positions in the
 64-register file incur no memory traffic. The compiler omits a save pair when there
 are no surrounding operands to preserve. It can keep initialized, unaliased scalar
@@ -43,7 +52,7 @@ exit. The temporary register allocation ends before a subsequent call.
 3. Execute `CALL`, or push the target address last and execute `CALLI`.
 4. The callee consumes all inputs. On return it leaves zero words for `void`, one canonical
    scalar word for a scalar, or the original result-buffer pointer for a record.
-5. If the caller saved operands, `RESTORE` puts those operands below the result.
+5. Restore the saved words under the result using frame loads or the matching RESTORE.
 
 | Signature | Words after the optional result pointer |
 | --- | --- |

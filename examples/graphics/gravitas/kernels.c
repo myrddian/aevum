@@ -43,7 +43,11 @@ Cons32DeviceStatus project_kernel(CoreProgram *code, bool bins)
     pp_emit_i(&p, 0, PP_AND, 1, 1, 127);
     pp_emit_i(&p, 0, PP_SHL, 1, 1, 2);
     pp_emit_i(&p, 0, PP_ADD, 1, 1, 1);
-    pp_load_le(&p, 3, 0, 1, 2, 4, 16);
+    if (numeric_tex) {
+        pp_emit(&p, pp_numeric(pp_tex_reg(3, 0, 1, 2), PP_TEX16), 0);
+    } else {
+        pp_load_le(&p, 3, 0, 1, 2, 4, 16);
+    }
     pp_emit_i(&p, 0, PP_AND, 3, 3, 1023);
     /* Exact unsigned division by five (force) or three (display). */
     pp_emit_i(&p, 0, PP_MUL16, 3, 3, bins ? 52429 : 43691);
@@ -76,12 +80,20 @@ static void acceleration(PPProgram *p)
     pp_emit_r(p, 0, PP_LDX, 1, 0, 0);
     pp_emit_r(p, 0, PP_LDY, 2, 0, 0);
     pp_emit_i(p, 0, PP_SHL, 7, 1, 2);
-    pp_load_le(p, 3, 0, 7, 2, 8, 32);
+    if (numeric_tex) {
+        pp_emit(p, pp_numeric(pp_tex_reg(3, 0, 7, 2), PP_TEX32), 0);
+    } else {
+        pp_load_le(p, 3, 0, 7, 2, 8, 32);
+    }
     pp_emit_r(p, 0, PP_ADD, 7, 7, 2);
     pp_emit_r(p, 0, PP_ADD, 7, 7, 2);
-    pp_load_le(p, 4, 1, 7, 0, 8, 16);
-    pp_emit_i(p, 0, PP_SHL, 4, 4, 16);
-    pp_emit_i(p, 0, PP_SAR, 4, 4, 16);
+    if (numeric_tex) {
+        pp_emit(p, pp_numeric(pp_tex_reg(4, 1, 7, 0), PP_TEX16S), 0);
+    } else {
+        pp_load_le(p, 4, 1, 7, 0, 8, 16);
+        pp_emit_i(p, 0, PP_SHL, 4, 4, 16);
+        pp_emit_i(p, 0, PP_SAR, 4, 4, 16);
+    }
     pp_emit_i(p, pp_tex_reg(5, 2, 1, 0), PP_SUB, 5, 5, 128);
     pp_emit_i(p, 0, PP_ADD, 1, 1, N);
     pp_emit_i(p, pp_tex_reg(6, 2, 1, 0), PP_SUB, 6, 6, 128);

@@ -154,8 +154,10 @@ def main(mcp, kernel, system):
             check_batch(client, version)
             artifact, stamp = check_program(client)
         with Client(mcp, kernel, "--disk", image) as client:
-            assert read_report(client, "/WORK/PASS.JSON")["sourceVersion"] == version
+            # As on first boot, wait for the shell before reading the mounted disk.
+            # The automatic fs.read boot budget includes a two-second host deadline.
             expect(client, "/>")
+            assert read_report(client, "/WORK/PASS.JSON")["sourceVersion"] == version
             client.type("run /WORK/SHOW.LSP reopen\n")
             expect(client, 'EDITED ("/WORK/SHOW.LSP" "reopen")', "exit 0", "/>")
             assert cache_stamp(client, artifact) == stamp

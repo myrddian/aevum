@@ -27,7 +27,8 @@
 /* The deepest depth that PICK, PUT and XCH reach on chip (ADR 0033). */
 #define STACK_LOCALS_NEAR 62
 /* The most slots one function keeps on the stack. */
-#define STACK_LOCALS_MAX 12
+#define STACK_LOCALS_MAX 32
+#define ABI_WORDS 64
 /* With at least this many slots, the returns of a function share one cleanup. */
 #define STACK_LOCALS_SHARED_CLEANUP 1
 

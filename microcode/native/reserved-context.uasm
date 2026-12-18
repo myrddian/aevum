@@ -1,0 +1,19 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+.dispatch 0x148 trap_11
+.dispatch 0x149 trap_11
+.dispatch 0x14a trap_11
+.dispatch 0x14b trap_11
+.dispatch 0x14c trap_11
+.dispatch 0x14d trap_11
+.dispatch 0x14e trap_11
+.dispatch 0x14f trap_11
+.dispatch 0x168 trap_11
+.dispatch 0x169 trap_11
+.dispatch 0x16a trap_11
+.dispatch 0x16b trap_11
+.dispatch 0x16c trap_11
+.dispatch 0x16d trap_11
+.dispatch 0x16e trap_11
+.dispatch 0x16f trap_11

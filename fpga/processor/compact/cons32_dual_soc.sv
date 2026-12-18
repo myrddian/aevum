@@ -30,11 +30,13 @@ module cons32_dual_soc #(parameter integer RAM_BITS = 24) (
 	                 command == 2 && (address >> RAM_BITS) == 0;
 	wire [1:0] cpu_age = cpu_waited >= 3 ? 2'd3 : cpu_waited[1:0];
 
-	cons32_cpu #(.ARBITRATED_BUS(1)) cpu (.clk, .reset, .host_hold(download || boot_hold), .irq,
+	cons32_cpu #(.ARBITRATED_BUS(1),.RAM_BITS(RAM_BITS)) cpu (.clk, .reset, .host_hold(download || boot_hold), .irq,
 		.control_we, .dispatch_we, .program_addr, .program_data, .program_accepted(accepted),
 		.bus_ready(cpu_ready), .bus_error(cpu_error), .bus_refused(|reason), .refusal_reason({5'd0,reason}),
 		.bus_rdata(cpu_q), .deny_own(hold_cpu), .deny_prefetch(prefetch_hold),
 		.next_edge(), .next_busy, .stopping, .continue_fetch(),
+		.bus_extra(96'd0),.bus_mask(4'd0),.probe(1'b0),.probe_clean(1'b0),.snoop_line(1'b1),.probe_mask(),.probe_data(),
+		.probe_tag(),.probe_dirty(),.cache_dirty(),
 		.external_write(dma_store), .external_addr(address),
 		.external_length(32'd4), .phase, .event_code(),
 		.bus_command(cpu_cmd), .bus_addr(cpu_addr), .bus_wdata(cpu_data), .bus_waited(cpu_waited), .bus_lanes(cpu_lanes));

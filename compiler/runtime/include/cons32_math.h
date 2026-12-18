@@ -46,6 +46,9 @@ typedef int32_t (*MathSample)(uint32_t index, void *context);
 #define MATH_TAN_POLE (-32768)
 #define MATH_I4_BIAS 56
 
+/* Signed Q1.15. Round to nearest, ties away from zero, then saturate. */
+int16_t math_q15_mac(int16_t acc, int16_t a, int16_t b);
+
 Cons32DeviceStatus math_generate(MathTable *out, uint32_t kind);
 Cons32DeviceStatus math_load(MathTable *out, const uint8_t *bytes, uint32_t count);
 Cons32DeviceStatus math_build(MathTable *out, MathSample sample, void *context);

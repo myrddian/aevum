@@ -3,7 +3,7 @@
 module emu (
 	`include "sys/emu_ports.vh"
 );
-	wire gfx_clk, mem_clk, video_clk, cpu_clk, locked, initialized, loaded;
+	wire gfx_clk, mem_clk, clk_pin, video_clk, cpu_clk, locked, initialized, loaded;
 	wire [2:0] phase;
 	wire [1:0] buttons;
 	wire [127:0] status;
@@ -11,12 +11,15 @@ module emu (
 	wire [26:0] file_address;
 	wire downloading, wr, file_wait;
 
-	altera_pll #(.reference_clock_frequency("50.0 MHz"), .number_of_clocks(4),
-		.operation_mode("direct"), .output_clock_frequency0("128.0 MHz"),
+	altera_pll #(.reference_clock_frequency("50.0 MHz"), .number_of_clocks(5),
+		// Fractional mode allows 96 MHz and 25.6 MHz on the same VCO.
+		.fractional_vco_multiplier("true"), .operation_mode("direct"), .output_clock_frequency0("96.0 MHz"),
 		.output_clock_frequency1("25.6 MHz"), .output_clock_frequency2("64.0 MHz"),
-		.output_clock_frequency3("32.0 MHz")) mem_pll (
-		.refclk(CLK_50M), .rst(1'b0), .outclk({cpu_clk,gfx_clk,video_clk,mem_clk}), .locked(locked), .fbclk(1'b0));
-	// Release on a shared rising edge. All four outputs come from the same PLL.
+		.output_clock_frequency3("32.0 MHz"),
+		// Shift only the forwarded clock by eight 1/8-VCO steps.
+		.output_clock_frequency4("96.0 MHz"), .phase_shift4("1302 ps")) mem_pll (
+		.refclk(CLK_50M), .rst(1'b0), .outclk({clk_pin,cpu_clk,gfx_clk,video_clk,mem_clk}), .locked(locked), .fbclk(1'b0));
+	// Release on a shared rising edge. Only the pin clock has a phase offset.
 	logic [2:0] cold_pipe = '1;
 	always_ff @(posedge cpu_clk or negedge locked)
 		if (!locked) cold_pipe <= '1;
@@ -72,7 +75,7 @@ module emu (
 	assign scaler_rev={FB_VBL,FB_LL};
 	assign {FB_EN,FB_FORMAT,FB_WIDTH,FB_HEIGHT,FB_BASE,FB_STRIDE,FB_FORCE_BLANK}=scaler_fwd;
 	cons32_machine machine (.gfx_clk,.video_clk,.hs(VGA_HS),.vs(VGA_VS),.de(VGA_DE),
-		.rgb({VGA_R,VGA_G,VGA_B}),.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev,.clk_mem(mem_clk), .cold(cold_pipe[2]),
+		.rgb({VGA_R,VGA_G,VGA_B}),.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev,.clk_mem(mem_clk), .clk_pin, .cold(cold_pipe[2]),
 		.warm(board_reset || status[0] || buttons[1]), .download(downloading && index == 1),
 		.native_dl(downloading && index == 2), .rom_dl(downloading && index == 3), .file_wait,
 		.input_push(key_valid || mouse_valid || pad_valid),

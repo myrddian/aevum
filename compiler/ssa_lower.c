@@ -91,7 +91,7 @@ static void prologue(SsaEmit *e, int frame)
     int i;
 
     if (frame) {
-        ssa_emit(e, OP_ENTER, e->frame + 4u * (uint32_t)e->a->nframe);
+        ssa_emit(e, OP_ENTER, e->frame + 4u * (uint32_t)(e->a->nframe + e->a->save_words));
     }
     ssa_open_start(e);
     for (i = 0; i < entry->nparams; i++) {
@@ -130,21 +130,29 @@ static void put_return(SsaEmit *e, const SsaStep *s, int frame)
 static void put_op(SsaEmit *e, const SsaStep *s, int stub)
 {
     const SsaOp *op = &e->f->ops[s->op];
-    Insn *in;
 
-    load_uses(e, s);
-    if (s->order == SSA_ORDER_SWAP) {
-        ssa_emit(e, OP_SWAP, 0);
+    if (op->code == OP_CALL || op->code == OP_CALLI) {
+        ssa_emit_call(e, s);
+        if (s->result == SSA_RES_DROP) {
+            return;
+        }
+    } else {
+        Insn *in;
+
+        load_uses(e, s);
+        if (s->order == SSA_ORDER_SWAP) {
+            ssa_emit(e, OP_SWAP, 0);
+        }
+        in = ssa_emit_next(e);
+        *in = ssa_emit_insn(e->f, op);
+        if (s->order == SSA_ORDER_FLIP) {
+            in->op = op->code == OP_LT ? OP_GT : OP_LT;
+        }
+        if (op->code == OP_JZ && stub >= 0) {
+            in->ref = stub;
+        }
+        e->t += op->nres - op->nargs;
     }
-    in = ssa_emit_next(e);
-    *in = ssa_emit_insn(e->f, op);
-    if (s->order == SSA_ORDER_FLIP) {
-        in->op = op->code == OP_LT ? OP_GT : OP_LT;
-    }
-    if (op->code == OP_JZ && stub >= 0) {
-        in->ref = stub;
-    }
-    e->t += op->nres - op->nargs;
     if (op->nres && op->id == e->elide) {
         e->open++;
         e->t--;
@@ -229,7 +237,7 @@ static void emit_stubs(SsaEmit *e, const int *stubs)
 /* 1 when the function keeps its frame: a FRAME value, or an LDL, STL or LEAL that stays memory. */
 static int keeps_frame(const SsaFunc *f)
 {
-    return f->alloc->nframe > 0 || ssa_alloc_frame_ops(f);
+    return f->alloc->save_words > 0 || f->alloc->nframe > 0 || ssa_alloc_frame_ops(f);
 }
 
 /* 1 when every reachable LEAVE comes just before its block's closing RET. */

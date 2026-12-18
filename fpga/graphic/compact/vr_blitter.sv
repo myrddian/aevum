@@ -99,12 +99,12 @@ module vr_blitter (
 
 	`include "blitter_copy.svh"
 
-	assign local_copy_fwd.valid = !reset && (bulk ? source_valid : req && local_ram);
+	assign local_copy_fwd.valid = bulk ? source_valid : req && local_ram;
 	assign local_copy_fwd.space = (bulk ? head[4:3] : space[1:0]) - 2'd1;
 	assign local_copy_fwd.word_index = bulk ? source_word : addr[15:2];
 	assign local_copy_fwd.be = bulk ? 4'd0 : be;
 	assign local_copy_fwd.data = {4{result}};
-	assign transfer_fwd.valid = !reset && (fetch || emit_word || (bulk ? beat_valid : req && !local_ram));
+	assign transfer_fwd.valid = fetch || emit_word || (bulk ? beat_valid : req && !local_ram);
 	assign transfer_fwd.beat_index = fetch ? fetch_index : (bulk || emit_word) ? row_beat : addr[23:3];
 	assign transfer_fwd.be = emit_word ? copy_mask : bulk ? begin_mask & end_mask : pixel_mask;
 	assign transfer_fwd.data = emit_word ? copy_word :
@@ -112,7 +112,9 @@ module vr_blitter (
 
 	// A request stalled at the time of a fault still owns its bus offer.
 	// Keep its payload stable and drain that transaction before failing.
-	always_ff @(posedge clk) begin
+	// Assertion cancels both held offers immediately. No reset gate
+	// between the offer registers and the fabric priority encoder.
+	always_ff @(posedge clk or posedge reset) begin
 		if (reset) begin
 			reading <= 0;
 			writing <= 0;
@@ -185,7 +187,8 @@ module vr_blitter (
 		endcase
 	endtask
 
-	always_ff @(posedge clk) begin
+	// PACK issues no memory requests. Clear it together with held offers.
+	always_ff @(posedge clk or posedge reset) begin
 		if (reset) begin
 			word_no<=0;
 			state<=PACK;

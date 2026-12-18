@@ -160,6 +160,67 @@ static int alternating(CoreContext ctx)
     return 0;
 }
 
+/* A separate benchmark keeps the padded-row and unaligned IO checks small.
+ * Reuse the same 64 KiB result shape for every measured prefix. */
+static uint32_t buffer[16386];
+
+static int timed_download(CoreContext ctx, uint32_t bytes, bool dma)
+{
+    CoreJob job;
+    buffer[0] = 0x12345678;
+    buffer[1 + bytes / 4] = 0x12345678;
+    memset(buffer + 1, 0xa5, bytes);
+    uint32_t start = TimeEdges();
+    EXPECT(submit(ctx, &job));
+    int status;
+    do {
+        status = core_job_poll(ctx, job);
+    } while (status == CONS32_DEVICE_PENDING);
+    EXPECT(status);
+    uint32_t ready = TimeEdges();
+    if (dma) {
+        EXPECT(core_job_dma(ctx, job, 0, bytes, buffer + 1, 0));
+    } else {
+        EXPECT(core_job_finish(ctx, job, 0, bytes, buffer + 1));
+    }
+    uint32_t end = TimeEdges();
+    if (buffer[0] != 0x12345678 || buffer[1 + bytes / 4] != 0x12345678) {
+        return __LINE__;
+    }
+    uint8_t *p = (uint8_t *)(buffer + 1);
+    for (uint32_t i = 0; i < bytes; i++) {
+        if (p[i] != ((i + i / 512) & 255)) {
+            return __LINE__;
+        }
+    }
+    Print("%s %u B finish %u total %u ticks\n", dma ? "DMA" : "CPU", bytes, end - ready, end - start);
+    return 0;
+}
+
+int test_downloads(CoreContext ctx)
+{
+    static const uint32_t sizes[] = {16, 64, 256, 512, 1024, 4096, 16384, 65536};
+    CoreSurface s = {0, 512, 128, 512, 8, CORE_VRAM, 0, 0};
+    PPProgram p;
+    CoreProgram program;
+    EXPECT(core_alloc(ctx, CORE_VRAM, 65536, 0, &memory));
+    EXPECT(core_view(ctx, memory, &s, &result));
+    pp_begin(&p);
+    pp_emit_r(&p, 0, PP_LDX, 1, 0, 0);
+    pp_emit_r(&p, 0, PP_LDY, 2, 0, 0);
+    pp_emit_r(&p, 0, PP_ADD, 1, 1, 2);
+    pp_result(&p, 1);
+    EXPECT(pp_end(&p));
+    EXPECT(core_program(ctx, CORE_PP_V1, p.words, p.pairs, &program));
+    EXPECT(core_bind(ctx, program, &binding));
+    for (uint32_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        EXPECT(timed_download(ctx, sizes[i], false));
+        EXPECT(timed_download(ctx, sizes[i], true));
+    }
+    Print("Downloads verified\n");
+    return 0;
+}
+
 int test_io(CoreContext ctx)
 {
     EXPECT(setup(ctx));

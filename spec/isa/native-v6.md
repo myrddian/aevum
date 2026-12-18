@@ -121,6 +121,15 @@ media capabilities of v5.1 carry forward. `SWAP` is `XCH 1` in one microword
 ([ADR 0033](../../docs/adr/0033-stack-exchange.md)), with identical successful results and trap
 inputs.
 
+### Optional protected CPU profile
+
+The [stack-v6-mmu control ABI](../../fpga/processor/split/mmu.md#cpu-control-abi)
+adds privileged selectors 24–29. ROOT installs a physical page directory.
+CTRL bit 0 arms user entry and bit 1 requests TLB invalidation. WRCTX 25
+enters the 32-bit user address space or takes trap 11 if disarmed.
+Only use this microcode with a split native CPU that implements the MMU.
+Ordinary stack-v6 keeps these selectors reserved.
+
 ## Stack exchange
 
 [ADR 0033](../../docs/adr/0033-stack-exchange.md) makes access below the top of the data stack

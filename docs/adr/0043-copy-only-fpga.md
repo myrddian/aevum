@@ -227,8 +227,13 @@ one register. The list PC, opcode validation and MMIO state stay in the dispatch
 | Output | 19 | `offset` | Descriptor or payload word offset for that adder. |
 | Output | 19 | `progress` | Committed word count for MMIO. |
 | Output | 1 | `read_payload` `write_payload` `last_write` | Qualify the shared word latch, write command and command retirement while dispatched. |
+| Output | 1 | `burst` | The compact CSC may transfer a complete aligned four-word RAM pair on this read. Disabled in the scalar profile. |
+| Output | 32 | `burst_dst` | Physical destination byte address valid with `burst`. |
 
-**74 input bits and 71 output bits.** All these wires terminate inside the sequencer.
+**74 input bits and 104 output bits.** The compact sequencer passes a paired
+request to the CSC. One successful completion advances progress by four
+words after the write and snoop. A failed transfer leaves progress unchanged.
+The scalar sequencer leaves the two burst outputs unused.
 The address equals four times the sum of the selected base and word offset.
 The DMA phase is private and only valid after dispatch.
 

@@ -33,6 +33,7 @@ typedef struct {
 
 struct Gfx2Profile {
     Gfx2BankTrace banks;
+    Gfx2PpStats stats;
     uint32_t fetch[GFX2_PROGRAM_WORDS_MAX];
     uint32_t *trace;
     uint32_t capacity;
@@ -46,6 +47,11 @@ struct Gfx2Profile {
 _Static_assert(GFX2_COMMAND_CAP <= UINT16_MAX, "one nonzero tag per command");
 _Static_assert(sizeof(Record) == CONS32_GFX_PROFILE_WORDS * sizeof(uint32_t), "profile layout");
 
+Gfx2PpStats *gfx2_profile_stats(Gfx2Profile *p)
+{
+    return &p->stats;
+}
+
 uint32_t cons32_gfx_profile_size(void)
 {
     return (uint32_t)sizeof(Gfx2Profile);
@@ -58,6 +64,8 @@ Gfx2BankTrace *gfx2_profile_bank_sink(void *profile)
 
 void gfx2_profile_refill(Gfx2Profile *p, uint32_t space, uint32_t block, bool setup)
 {
+    p->stats.refills++;
+    p->stats.refill_bytes += GFX2_CACHE_LINE;
     bool map = space == GFX2_SPACE_MAP;
     Gfx2Reads *reads = map ? &p->map[p->word] : &p->input[p->word];
     gfx2_bank_fill(&p->banks, reads, block, map, setup);
@@ -156,6 +164,7 @@ void gfx2_profile_begin(const Gfx2Cp *cp, uint32_t cost)
     p->total++;
     p->kept++;
     p->band = 0;
+    p->stats = (Gfx2PpStats){0};
     const uint8_t *s = cp->memory;
     *current(p) = (Frame){
         .first = p->next,
@@ -314,10 +323,24 @@ void gfx2_profile_draw(const Gfx2Cp *cp, const Gfx2Rect *rect, const Gfx2PpWord 
     r->groups = g;
     r->pixels = rows * (uint32_t)(rect->x1 - rect->x0);
     r->issued = g * (cp->expanded ? cp->expanded : cp->program.count);
+    p->stats.pairs += r->issued;
+    p->stats.lanes += (uint64_t)r->pixels * (cp->expanded ? cp->expanded : cp->program.count);
     r->cycles = r->issued * cp->program.charge;
     p->words = cp->program.count;
+    uint32_t repeat[2], depth = 0;
+    uint64_t instances = g;
     for (uint32_t j = 0; j < p->words; j++) {
         uint32_t f = words[j].fetch;
+        uint32_t alu = GFX2_ALU_AOP(words[j].alu);
+        if (alu == GFX2_REPEAT) {
+            repeat[depth] = 1 + (words[j].alu & 255u);
+            instances *= repeat[depth++];
+        } else if (alu == GFX2_ENDREP) {
+            instances /= repeat[--depth];
+        } else {
+            p->stats.remaps += alu == GFX2_AOP_REMAP ? instances : 0;
+            p->stats.fetches += GFX2_FETCH_FOP(f) != GFX2_FOP_NOP ? instances : 0;
+        }
         p->fetch[j] = f;
         uint32_t op = GFX2_FETCH_FOP(f);
         r->alu += GFX2_ALU_AOP(words[j].alu) != GFX2_AOP_NOP ? g : 0;

@@ -75,10 +75,13 @@ def interactive(machine):
         raise RuntimeError(machine.console())
 
 
-def benchmark(machine):
-    machine.line("run gravitas bench")
+def benchmark(machine, mode):
+    print("GRAVITAS", mode)
+    machine.line("run gravitas " + mode)
     machine.await_prompt("/>")
     rows = machine.console()
+    if mode == "wide" and "GRAVITAS native TEX enabled" not in rows:
+        raise RuntimeError(rows)
     if "GRAVITAS 1920 force vectors and states matched" not in rows:
         raise RuntimeError(rows)
     if "GRAVITAS 640 resident states matched" not in rows or "exit 0" not in rows[-3:]:
@@ -92,9 +95,10 @@ def guest(disk):
 
 
 if __name__ == "__main__":
-    with guest("gravitas.img") as m:
-        m.await_prompt("/>")
-        benchmark(m)
+    for mode in ("bench", "wide"):
+        with guest("gravitas.img") as m:
+            m.await_prompt("/>")
+            benchmark(m, mode)
     with guest("shell.img") as m:
         m.await_prompt("/>")
         m.line("help demos")

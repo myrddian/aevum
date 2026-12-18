@@ -30,7 +30,14 @@ module vr_ddr_bridge #(
 		(!backend_fwd.write && |base[3:0]);
 	wire [28:0] physical = area == 0 ? {VRAM_BASE[31:24],base} :
 		{area == 1 ? FB0_BASE[31:22] : FB1_BASE[31:22],base[18:4],beat};
-	wire ready = !ddram_rev.DDRAM_BUSY && !reset;
+	// The bridge has to run the VRAM clear before system startup can
+	// complete. Arm it locally one clock after reset releases. Assertion
+	// cancels the pins immediately, even during a stalled transfer.
+	logic armed;
+	always_ff @(posedge clk or posedge reset)
+		if (reset) armed <= 0;
+		else armed <= 1;
+	wire ready = armed && !ddram_rev.DDRAM_BUSY;
 	wire accept = state == ACCEPT && ready && backend_fwd.send;
 	wire transfer = accept && !malformed && !bad_packet;
 	assign ddram_fwd.DDRAM_CLK = clk;
@@ -40,14 +47,14 @@ module vr_ddr_bridge #(
 	assign ddram_fwd.DDRAM_BE = state == CLEAR || !backend_fwd.write ? 8'hff : mask;
 	assign ddram_fwd.DDRAM_WE = (state == CLEAR && ready) || (transfer && backend_fwd.write);
 	assign ddram_fwd.DDRAM_RD = transfer && !backend_fwd.write;
-	assign startup_fwd.initialized = initialized && !reset;
+	assign startup_fwd.initialized = initialized && armed;
 	assign backend_rev.ready = ready && state == ACCEPT;
 	assign backend_rev.data = ddram_rev.DDRAM_DOUT;
-	assign backend_rev.beat = !reset && state == READING && ddram_rev.DDRAM_DOUT_READY;
+	assign backend_rev.beat = armed && state == READING && ddram_rev.DDRAM_DOUT_READY;
 	// One registered reply per accepted VRAM write or complete XRGB packet.
 	// Only a real line request may turn the port around for a read.
-	assign backend_rev.written = !reset && state == WRITTEN;
-	assign backend_rev.error = !reset && state == REJECT;
+	assign backend_rev.written = armed && state == WRITTEN;
+	assign backend_rev.error = armed && state == REJECT;
 	always_ff @(posedge clk) begin
 		if (reset) begin
 			state <= CLEAR;

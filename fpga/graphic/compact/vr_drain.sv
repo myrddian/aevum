@@ -18,7 +18,7 @@ module vr_drain (
 	assign upload_rev.space = !reset && !fault && remaining < 9'd256;
 	assign upload_rev.empty = remaining == 0;
 	assign upload_rev.fault = fault;
-	assign draining_fwd.valid = loaded && !issued && !failed && !reset;
+	assign draining_fwd.valid = loaded && !issued && !failed;
 	assign draining_fwd.word_index = position;
 	assign draining_fwd.data = head;
 	always_ff @(posedge clk) begin

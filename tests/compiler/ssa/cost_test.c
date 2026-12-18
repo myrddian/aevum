@@ -108,10 +108,7 @@ static void expression(void)
     image_free(&im);
 }
 
-/* LIT g; LOAD; DUP; ADD; RET: the load is used twice in straight code, which the frame would
- * cost 8 clocks more than a slot. Its slot costs nothing while the stack fits over the callers'
- * VALUE_SSA_ENTRY_DEPTH words, then 6 clocks for its one word past the buffer; past PICK's reach it goes to
- * the frame, however shallow the stack. */
+/* Two uses save two loads and one store less five register operations. */
 static void twice(void)
 {
     Image im;
@@ -132,7 +129,8 @@ static void twice(void)
     CHECK(ssa_cost_choose(&f, load, 0, 0, 0, 0, 0) == SSA_HOME_SLOT);
     CHECK(ssa_cost_choose(&f, load, 10, 10, 0, 0, 0) == SSA_HOME_SLOT);
     CHECK(ssa_cost_choose(&f, load, 20, 20, 0, 0, 0) == SSA_HOME_SLOT);
-    CHECK(ssa_cost_choose(&f, load, 62, 62, 0, 0, 0) == SSA_HOME_SLOT);
+    CHECK(ssa_cost_choose(&f, load, 62, 62, 0, 54, 0) == SSA_HOME_SLOT);
+    CHECK(ssa_cost_choose(&f, load, 62, 62, 0, 55, 0) == SSA_HOME_FRAME);
     CHECK(ssa_cost_choose(&f, load, 63, 63, 0, 0, 0) == SSA_HOME_FRAME);
     CHECK(ssa_cost_choose(&f, load, 63, 0, 0, 0, 0) == SSA_HOME_FRAME);
     ssa_func_free(&f);
@@ -141,13 +139,7 @@ static void twice(void)
 
 /* From n:  do { h = 3 * g; } while (n);
  *   STL -4; head: LIT g; LOAD; DUP; DUP; ADD; ADD; LIT h; STORE; LDL -4; JZ head; RET
- * The load is used three times in the loop: a slot, whose word past the buffer costs less than
- * the frame, unless no PICK reaches it. The argument n is used once, by the loop's JZ, and held
- * across the loop: past the buffer there, its spills at the loop's weight outweigh the frame, and
- * so do the spills of a deep callee in the loop, 6 clocks at weight 8 a call. The
- * reach of its PICK decides only near or far; the stack's total depth decides the spills. The
- * function has no frame of its own, so a frame word would also cost ENTER and LEAVE, 22 clocks,
- * which keeps n in its slot against a charge of 30. */
+ * Holding n saves 19 * 8 + 19 - 2 = 169. Avoiding a frame can add 22. */
 static void loop_uses(void)
 {
     Image im;
@@ -185,22 +177,22 @@ static void loop_uses(void)
     n = f.blocks[0].params[0];
     CHECK(f.live->uses[n] == 1 && f.live->weight[n] == 8 && !f.live->temp[n]);
     CHECK(ssa_cost_choose(&f, n, 10, FULL - 2, 1, 0, 0) == SSA_HOME_SLOT);
-    CHECK(ssa_cost_choose(&f, n, 20, FULL, 0, 0, 0) == SSA_HOME_SLOT);
+    CHECK(ssa_cost_choose(&f, n, 20, FULL, 0, 0, 0) == SSA_HOME_FRAME);
     CHECK(ssa_cost_choose(&f, n, 20, FULL, 1, 0, 0) == SSA_HOME_FRAME);
     CHECK(ssa_cost_choose(&f, n, 2, FULL, 1, 0, 0) == SSA_HOME_FRAME);
     CHECK(ssa_cost_choose(&f, n, 40, 2, 1, 0, 0) == SSA_HOME_SLOT);
-    CHECK(ssa_cost_choose(&f, n, 2, 2, 1, 6 * 8, 0) == SSA_HOME_FRAME);
+    CHECK(ssa_cost_choose(&f, n, 2, 2, 1, GUIDE_SAVE_PAIR * 8, 0) == SSA_HOME_FRAME);
     CHECK(ssa_cost_choose(&f, n, 2, 2, 1, 6, 0) == SSA_HOME_SLOT);
     CHECK(ssa_cost_frame_fixed(&f) == 22);
-    CHECK(ssa_cost_choose(&f, n, 2, 2, 1, 30, 0) == SSA_HOME_FRAME);
-    CHECK(ssa_cost_choose(&f, n, 2, 2, 1, 30, ssa_cost_frame_fixed(&f)) == SSA_HOME_SLOT);
+    CHECK(ssa_cost_choose(&f, n, 2, 2, 1, 169, 0) == SSA_HOME_FRAME);
+    CHECK(ssa_cost_choose(&f, n, 2, 2, 1, 169, ssa_cost_frame_fixed(&f)) == SSA_HOME_SLOT);
     ssa_func_free(&f);
     image_free(&im);
 }
 
 /* LEAL -8; DUP; LOAD; SWAP; LIT 4; ADD; LOAD; ADD; RET: the address of a frame word, used twice.
  * It keeps a slot where one fits; where the frame would be its home it is made again at each use,
- * a 2-clock LEAL against an STL and a 4-clock LDL. The function keeps its frame for the address,
+ * a 2-clock LEAL against a store and a load. The function keeps its frame for the address,
  * so a value sent to the frame adds no ENTER and LEAVE. */
 static void address(void)
 {

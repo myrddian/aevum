@@ -146,7 +146,6 @@ static int opening_lost(const StackFunction *f, int source)
  * dearest first copy does, since each path runs only one of them. */
 static void weigh(const StackFunction *f, ValuePlan *p)
 {
-    const Insn *code = f->image->code;
     int *label = label_positions(f);
     int k;
 
@@ -173,7 +172,7 @@ static void weigh(const StackFunction *f, ValuePlan *p)
         if (!use->live) {
             continue;
         }
-        saved = guide_use_saving(code, use->start, use->end, weight_at(f, use->end),
+        saved = guide_use_saving(f, use->start, use->end, weight_at(f, use->end),
                                  branches_between(f, label, source_before(p, use->group, use->start),
                                                   use->start));
         g->benefit = guide_add(g->benefit, saved);

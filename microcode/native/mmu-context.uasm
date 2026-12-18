@@ -1,0 +1,41 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; Supervisor only. CTRL bit 0 arms entry. Bit 1 pulses invalidation.
+rd_mmu_root:
+    PASS_M A24 CTX -> TOS PUSH NATIVE
+rd_mmu_status:
+    PASS_M A25 CTX -> TOS PUSH NATIVE
+rd_mmu_va:
+    PASS_M A26 CTX -> TOS PUSH NATIVE
+rd_mmu_pc:
+    PASS_M A27 CTX -> TOS PUSH NATIVE
+rd_mmu_next:
+    PASS_M A28 CTX -> TOS PUSH NATIVE
+rd_mmu_ctrl:
+    PASS_M A29 CTX -> TOS PUSH NATIVE
+wr_mmu_root:
+    PASS_M A24 TOS -> CTX POP NATIVE
+wr_mmu_enter:
+    PASS_M A29 CTX FLAGS
+    IF Z TRAP 11
+    PASS_M A25 TOS -> CTX POP NATIVE
+wr_mmu_ctrl:
+    PASS_M A29 TOS -> CTX POP NATIVE
+
+.dispatch 0x148 rd_mmu_root
+.dispatch 0x149 rd_mmu_status
+.dispatch 0x14a rd_mmu_va
+.dispatch 0x14b rd_mmu_pc
+.dispatch 0x14c rd_mmu_next
+.dispatch 0x14d rd_mmu_ctrl
+.dispatch 0x14e trap_11
+.dispatch 0x14f trap_11
+.dispatch 0x168 wr_mmu_root
+.dispatch 0x169 wr_mmu_enter
+.dispatch 0x16a trap_11
+.dispatch 0x16b trap_11
+.dispatch 0x16c trap_11
+.dispatch 0x16d wr_mmu_ctrl
+.dispatch 0x16e trap_11
+.dispatch 0x16f trap_11

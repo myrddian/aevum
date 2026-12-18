@@ -53,7 +53,12 @@ static void test_constructors(void)
 
 static void test_bad_operands(void)
 {
-    const uint32_t invalid[] = {pp_tex_lin(16, 0),
+    assert(pp_numeric(pp_tex_reg(1, 0, 0, 3), PP_TEX16) == 0x13041800);
+    assert(pp_numeric(pp_tex_aff(0, 0), PP_TEX32) == 0x10880000);
+    assert(pp_numeric(pp_tex_lin(0, 0), PP_TEX8S) == 0x10020000);
+    const uint32_t invalid[] = {pp_numeric(pp_dst(1), PP_TEX16),
+                                pp_numeric(pp_tex_lin(1, 0), 5),
+                                pp_tex_lin(16, 0),
                                 pp_tex_aff(0, 8),
                                 pp_dst(16),
                                 pp_out(8),

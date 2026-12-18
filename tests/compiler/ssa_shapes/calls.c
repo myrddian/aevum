@@ -6,15 +6,15 @@
 
 // The callee receives only its arguments. Frame locals survive calls without an operand save.
 // A pending addition saves its accumulator explicitly, including on recursive calls.
-// ssa-seq: across_deep LDL -16 | SAVE | LDL -4 | CALL deep_callee | RESTORE | ADD
-// ssa-seq: once_deep LOAD | STL -12 | LDL -4 | CALL deep_callee | DUP | STL -16
+// ssa-seq: across_deep STL -28 | DUP | STL -24 | CALL deep_callee | LDL -28 | LDL -24 | XCH 2
+// ssa-seq: once_deep LOAD | STL -24 | STL -20 | CALL deep_callee | LDL -20 | LDL -24
 // ssa-asm-not: once_deep SAVE
 // ssa-asm-not: once_deep RESTORE
-// ssa-seq: address_deep LEAL -12 | STL -16
-// ssa-seq: address_deep LDL -20 | SAVE | LDL -4 | CALL deep_callee | RESTORE | ADD
-// ssa-seq: self_loop LDL -12 | SAVE | LDL -4 | LIT 2 | SUB | CALL self_loop | RESTORE | ADD
-// ssa-asm-count: self_loop 1 SAVE
-// ssa-asm-count: self_loop 1 RESTORE
+// ssa-seq: address_deep LEAL -12 | LIT 4 | ADD | STL -24
+// ssa-seq: address_deep STL -32 | DUP | STL -28 | CALL deep_callee | LDL -32 | LDL -28 | XCH 2
+// ssa-seq: self_loop STL -20 | PUT 2 | DROP | CALL self_loop | LDL -24 | LDL -20 | XCH 2
+// ssa-asm-count: self_loop 0 SAVE
+// ssa-asm-count: self_loop 0 RESTORE
 
 int g;
 int h;

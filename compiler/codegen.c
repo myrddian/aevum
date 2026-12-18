@@ -133,13 +133,14 @@ static void gen_function(Gen *g, Obj *fn)
     int marker;
     int enter = gen_raw_function(g, fn, &marker);
 
-    if (!gen_ssa_function(g, enter, marker) && !gen_stack_locals(g, enter, marker) &&
-        g->frameless_leaves) {
-        gen_omit_leaf_frame(g, enter);
+    if (!gen_ssa_function(g, enter, marker)) {
+        if (!gen_stack_locals(g, enter, marker) && g->frameless_leaves) {
+            gen_omit_leaf_frame(g, enter);
+        }
+        gen_finish_operands(g, enter);
     }
     /* Loop regions keep label IDs. Finalize their bounds after any save pairs are removed.
      * Loop-local caching rejects regions containing calls or operand saves. */
-    gen_finish_operands(g, enter);
     if (g->loop_stack != NULL) {
         loop_stack_end_function(g->loop_stack, g->im->count);
     }

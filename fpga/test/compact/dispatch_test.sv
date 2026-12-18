@@ -27,16 +27,23 @@ module dispatch_test;
 	upload_rev_t upload_rev;
 	protection_fwd_t protection_fwd;
 	protection_rev_t protection_rev;
+	bit [5:0] done;
+	bit pal_busy, edit_stall;
+	int pal_commits;
 	vr_control control (
 		.download_fwd(),.download_rev('0),.download_busy(),
-		.*, .editing_rev_initialized(1'b1), .editing_rev_ready(1'b1), .editing_rev_data('0),
-		.copper_bus_rev_initialized(1'b1), .copper_bus_rev_locked(1'b0), .copper_bus_rev_data('0),
-		.compose_bus_rev_initialized(1'b1), .compose_bus_rev_data('0), .palette_bus_rev('1),
-		.scrub_fwd('1), .startup_fwd('1)
+		.*, .editing_rev_initialized(done[2]), .editing_rev_ready(!edit_stall), .editing_rev_data('0),
+		.copper_bus_rev_initialized(done[3]), .copper_bus_rev_locked(1'b0), .copper_bus_rev_data('0),
+		.compose_bus_rev_initialized(done[4]), .compose_bus_rev_data('0), .palette_bus_rev({pal_busy,done[5],32'b0}),
+		.scrub_fwd(done[1]), .startup_fwd(done[0])
 	);
 
 	int pushes, disables, cancels, commits, blanks, starts;
 	always @(posedge clk) if (!reset) begin
+		if (palette_bus_fwd.commit_io) begin
+			assert(guest_rev.ready && !guest_rev.error);
+			pal_commits++;
+		end
 		if (upload_fwd.push) begin
 			assert(guest_rev.ready && write_data_fwd.data=='hfeed1234);
 			pushes++;
@@ -76,6 +83,64 @@ module dispatch_test;
 		slot(1);
 		assert(guest_rev.rdata==value);
 		guest_fwd='0;
+	endtask
+
+	task automatic startup_test;
+		// Hold a write during startup. Any one missing completion must
+		// prevent service, then the registered ready edge starts issue.
+		for (int k=0;k<6;k++) begin
+			done=6'h3f ^ (6'b1 << k);
+			guest_fwd={2'd2,32'hf00500ec,4'hf,32'h123456};
+			timebase_fwd=2'b10;
+			reset=0;
+			repeat (4) begin
+				@(negedge clk);
+				assert(guest_rev.selected && !timebase_rev.gfx_ready && !guest_rev.ready);
+				assert(!palette_bus_fwd.request && !palette_bus_fwd.commit_io);
+			end
+			done='1;
+			#1;
+			assert(!timebase_rev.gfx_ready && !palette_bus_fwd.request);
+			@(negedge clk);
+			assert(timebase_rev.gfx_ready && palette_bus_fwd.request && !guest_rev.ready);
+			assert(host_fwd.word_index==59);
+			@(negedge clk);
+			assert(!guest_rev.ready);
+			@(negedge clk);
+			assert(guest_rev.ready && palette_bus_fwd.commit_io);
+			// Reset before the accepting edge. No old completion can
+			// survive a restart, even with guest_due held high.
+			reset=1;
+			#1;
+			assert(!timebase_rev.gfx_ready && !guest_rev.ready && !palette_bus_fwd.commit_io);
+			@(negedge clk);
+			guest_fwd='0;
+			timebase_fwd='0;
+			@(negedge clk);
+		end
+		reset=0;
+		repeat (2) @(negedge clk);
+		assert(timebase_rev.gfx_ready && !guest_rev.ready && !dispatch_fwd.cancel);
+		$display("PASS six startup interlocks, registered RUNNING and reset before palette commit");
+	endtask
+
+	task automatic palette_test;
+		edit_stall=1;
+		upload_rev.space=0;
+		upload_rev.fault=1;
+		for (int k=0;k<3;k++) begin
+			pal_busy=k==0;
+			guest_fwd={2'd2,32'hf00500ec,k==1 ? 4'h5 : 4'hf,32'h123456};
+			slot(0);
+			slot(0);
+			slot(1,0,k==0 ? 4 : k==1 ? 2 : 0);
+			assert(pal_commits==(k==2 ? 1 : 0));
+		end
+		guest_fwd='0;
+		edit_stall=0;
+		upload_rev.space=1;
+		upload_rev.fault=0;
+		$display("PASS palette busy, bad lanes and commit with upload and edit blocked");
 	endtask
 
 	task automatic release_test;
@@ -211,7 +276,8 @@ module dispatch_test;
 		validation_fwd='0;
 		upload_rev={1'b1,1'b1,1'b0};
 		repeat(3) @(negedge clk);
-		reset=0;
+		startup_test();
+		palette_test();
 		release_test();
 		conflict_test();
 		begin_write('hf005e800,1);

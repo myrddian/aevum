@@ -209,6 +209,15 @@ static const char *step(Walk *w, int i)
 
     /* The post-allocation proof counts logical operands across nested save pairs. It never
      * changes frame slots or the order of context instructions. */
+    if (w->operands && in->fixed == FIXED_REPLY) {
+        /* Only the read-only proof may look through a pinned bus reply. */
+        if (in->op == OP_RDCTX && in->imm == 18) {
+            push = 1;
+            flow = FLOW_NEXT;
+        } else if (in->op == OP_LOAD || in->op == OP_STORE) {
+            flow = simple_effect(in, &pop, &push);
+        }
+    }
     if (w->operands && !in->fixed) {
         switch (in->op) {
         case OP_SAVE:
@@ -350,8 +359,12 @@ static int measure_operands(StackFunction *f)
                 f->depth[open] = -2;
                 f->depth[i] = -2;
             }
-        } else if ((in->op == OP_CALL || in->op == OP_CALLI) && depth - base != in->pop) {
-            return 0;
+        } else if (in->op == OP_CALL || in->op == OP_CALLI) {
+            /* The physical file at CALL contains only its inputs and, for
+             * CALLI, the target. No inherited words reach any callee. */
+            if (!in->effect || depth - base != in->pop) {
+                return 0;
+            }
         }
     }
     return level == 0;

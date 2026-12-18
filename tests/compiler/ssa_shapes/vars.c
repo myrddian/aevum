@@ -14,7 +14,7 @@
 // ssa-has: counter = PHI
 // ssa-seq: addr_taken STL -4 | LEAL -4 | CALL take | LDL -4 | LEAVE | RET
 // ssa-asm-not: addr_taken SAVE
-// ssa-refused: addr_taken context
+// ssa-has: addr_taken CALL
 // ssa-refused: vararg_sum variadic
 // ssa-has: ret_record LDL
 

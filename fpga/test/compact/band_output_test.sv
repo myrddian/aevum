@@ -15,7 +15,9 @@ module band_output_test;
 	scaler_fwd_t scaler_fwd;
 	scaler_rev_t scaler_rev;
 	v2_review dut (.*);
-	localparam int BASE='h800005, STRIDE=13, WIDTH=9, HEIGHT=5;
+	bit stream_mode;
+	int BASE, STRIDE, WIDTH, HEIGHT;
+	int groups, last_group;
 	int cycles, uploaded, pixels, writes, words;
 	bit [63:0] seen;
 	bit clear_mode;
@@ -30,6 +32,11 @@ module band_output_test;
 		pos=address-BASE;
 		x=pos%STRIDE;
 		y=pos/STRIDE;
+		if (stream_mode) begin
+			assert(pos==pixels && data==x[7:0]);
+			pixels++;
+			return;
+		end
 		assert(pos>=0 && x<WIDTH && y<HEIGHT && !seen[pos]);
 		expected=clear_mode ? (x==2 ? 'hfe : x>=1 && x<7 ? 'h57 : 'hab) : x+y;
 		assert(data==expected) else $fatal(1,"(%d,%d) expected %d got %d",x,y,expected,data);
@@ -41,6 +48,13 @@ module band_output_test;
 		// Keep the current DDR busy and ready inputs stable through sampling.
 		cycles <= cycles+1;
 		assert(!ddram_fwd.DDRAM_RD);
+		// The CP has eight credits including the port. A successful
+		// retirement can fund another issue without a ninth credit.
+		if (stream_mode && dut.pp_issue.valid && dut.pp_issue.op==1 && dut.pp_shade.ready) begin
+			if (groups%7680 != 0) assert(cycles==last_group+1);
+			last_group=cycles;
+			groups++;
+		end
 		if(clear_mode && !reset) begin
 			assert(!dut.u_pp.engine.launch);
 			if(dut.local_fwd.valid && dut.local_rev.ready) begin
@@ -68,12 +82,20 @@ module band_output_test;
 		end
 		if(dut.local_copy_fwd.valid && dut.local_copy_rev.ready) begin
 			if(clear_mode && words==0) hold_until <= cycles+500;
-			assert(dut.local_copy_fwd.space==(words>=6 && words<12 ? 3 : 2));
-			assert(dut.local_copy_fwd.word_index==words%6);
+			if (stream_mode) begin
+				assert(dut.local_copy_fwd.space==((words/7680)%2 ? 3 : 2));
+				assert(dut.local_copy_fwd.word_index==words%7680);
+			end else begin
+				assert(dut.local_copy_fwd.space==(words>=6 && words<12 ? 3 : 2));
+				assert(dut.local_copy_fwd.word_index==words%6);
+			end
 			words++;
 		end
 		if(dut.dispatch_rev.complete) begin
-			assert(!dut.validation_fwd.data[31] && words==15 && pixels==45 && writes==10);
+			assert(!dut.validation_fwd.data[31]);
+			if (stream_mode) begin
+				assert(words==76800 && pixels==307200 && writes==38400);
+			end else assert(words==15 && pixels==45 && writes==10);
 		end
 	end
 
@@ -106,6 +128,11 @@ module band_output_test;
 
 	task automatic prepare;
 		clear_mode=$test$plusargs("clear");
+		stream_mode=$test$plusargs("stream");
+		BASE=stream_mode ? 'h800000 : 'h800005;
+		STRIDE=stream_mode ? 640 : 13;
+		WIDTH=stream_mode ? 640 : 9;
+		HEIGHT=stream_mode ? 480 : 5;
 		guest_fwd='0;
 		scaler_rev='0;
 		repeat(3) @(negedge clk);
@@ -127,14 +154,14 @@ module band_output_test;
 
 	task automatic gradient_list;
 		put('hf0260804,21<<26);             // LDX R0
-		put('hf026080c,(22<<26)|(1<<23));   // LDY R1
+		put('hf026080c,stream_mode ? 23<<26 : (22<<26)|(1<<23)); // OUT R0 or LDY R1
 		put('hf0260814,(1<<26)|(1<<16));    // ADD R0,R0,R1
 		put('hf026081c,23<<26);             // OUT R0
 		put('hf0264000,'h06000021);         // SKIPZ over the unavailable STORE
 		put('hf0264004,'h31000020);
-		put('hf0264008,'h11000320);         // PROG 32, four instructions
+		put('hf0264008,stream_mode ? 'h11000120 : 'h11000320); // PROG 32, two or four instructions
 		put('hf026400c,'h22010001);         // BANDS A/B/A, last band one row
-		put('hf0264010,2);
+		put('hf0264010,stream_mode ? 48 : 2);
 		put('hf0264014,'h20020000);         // DRAW
 		put('hf026401c,(HEIGHT<<16)|WIDTH);
 		put('hf0264020,'h23000000);         // ENDB
@@ -146,7 +173,13 @@ module band_output_test;
 		put('hf005c30c,1);
 		wait(dut.dispatch_fwd.retire_ready);
 		@(negedge clk);
-		assert(!dut.dispatch_fwd.cancel && pixels==45 && words==15);
+		assert(!dut.dispatch_fwd.cancel);
+		if (stream_mode) begin
+			assert(groups==76800 && pixels==307200 && words==76800 && writes==38400);
+			$display("PASS CP to PP 640x480, ten bands, one group per clock inside each band, %0d clocks",cycles);
+			return;
+		end
+		assert(pixels==45 && words==15);
 		if(clear_mode) begin
 			assert(spans==15 && fills==30 && concurrent>0);
 			$display("PASS clipped hardware spans, A/B/A overlap, no PP launches or destination reads");

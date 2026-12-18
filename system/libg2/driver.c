@@ -11,6 +11,8 @@
 /* These entry points accept resolved arguments. Protect each device write against
  * lending or an epoch change, even when the session was checked at frame begin. */
 #define RUN_WORDS 16u
+#define G2_ALARM_IRQ (1u << 1) /* SleepEdges uses timer 1. */
+#define G2_RECHECK_EDGES 16384u /* 512 microseconds at 32 MHz. */
 
 /* Only this raw session can submit. A free slot stays writable until its
  * next commit or a handoff. The guard on each span checks ownership and
@@ -146,16 +148,39 @@ static Cons32DeviceStatus commit_look(uint32_t flags, bool was_free)
     return status;
 }
 
-/* The PENDING span, finished before the commit returns: yielded through, or with interrupts off
- * polled, since the copy window is BANK_COPY_EDGES long. */
+/* With the inline CP the previous list may still own the walker after
+ * the copy ends. A full pair has to reach blank before it can advance.
+ * Validation itself has no completion IRQ, and a refusal will never
+ * publish. Use a timer alarm in that case and recheck under the guard.
+ * Allow short copies to complete without scheduling a context switch. */
 static Cons32DeviceStatus commit_settle(uint32_t flags, bool was_free, bool sleeps)
 {
-    for (;;) {
+    uint32_t first = *CONS32_VIDEO_FRAME;
+    for (uint32_t checks = 0;; checks++) {
         Cons32DeviceStatus status = commit_look(flags, was_free);
         if (status != CONS32_DEVICE_PENDING) {
             return status;
         }
-        if (sleeps) {
+        if (*CONS32_VIDEO_FRAME - first >= G2_SETTLE_FRAMES) {
+            return CONS32_DEVICE_CONFLICT;
+        }
+        if (!sleeps || checks < 2) {
+            continue;
+        }
+        uint32_t irq = *CONS32_IRQ_ENABLE;
+        uint32_t published = *CONS32_GFX2_FRAME_PUBLISHED;
+        uint32_t started = *CONS32_GFX2_FRAME_STARTED;
+        uint32_t control = *CONS32_GFX2_STATUS;
+        if (CONS32_GFX2_COMMIT_STATE(control) != CONS32_GFX2_COMMIT_VALIDATING) {
+            continue;
+        }
+        if ((control & CONS32_GFX2_INLINE_CP) && started - published == 2u &&
+            (irq & CONS32_IRQ_VBLANK) && *CONS32_GFX2_FRAME_PUBLISHED == published) {
+            WaitFrame();
+        } else if ((control & CONS32_GFX2_INLINE_CP) && g2_state.sleep_edges != NULL &&
+                   (irq & G2_ALARM_IRQ) && g2_state.sleep_edges(G2_RECHECK_EDGES) == 0) {
+            continue;
+        } else {
             gfx_wait(CONS32_GFX_WAIT_NONE);
         }
     }

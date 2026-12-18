@@ -17,7 +17,7 @@ endfunction
 function automatic logic fetch_ok(input logic [31:0] f);
 	case (f[31:28])
 		0: fetch_ok = ~|f[27:0];
-		1: fetch_ok = f[24:23] != 3 && ~|f[19:17] && ~|f[10:0] &&
+		1: fetch_ok = f[24:23] != 3 && f[19:17] <= 4 && ~|f[10:0] &&
 			(f[24:23] == 2 || ~|f[16:11]);
 		2: fetch_ok = !f[24] && ~|f[16:0];
 		3: fetch_ok = !f[24] && ~|f[19:0];

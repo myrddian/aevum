@@ -14,6 +14,9 @@
 int test_core(CoreContext ctx);
 int test_compute(CoreContext ctx);
 int test_io(CoreContext ctx);
+int test_downloads(CoreContext ctx);
+int test_numbers(CoreContext ctx);
+int test_fields(CoreContext ctx);
 int test_draw(CoreContext ctx);
 int test_scene(CoreContext ctx);
 int test_text(CoreContext ctx);
@@ -130,6 +133,21 @@ int main(int argc, char **argv)
     uint32_t mode = argc == 2 && !strcmp(argv[1], "1024") ? CORE_1024 : CORE_640;
     if (check("open", core_open(mode, 0, &ctx))) {
         return 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "downloads")) {
+        int result = check("downloads", test_downloads(ctx));
+        core_close(ctx);
+        return result;
+    }
+    if (argc == 2 && !strcmp(argv[1], "numbers")) {
+        int result = check("numbers", test_numbers(ctx));
+        core_close(ctx);
+        return result;
+    }
+    if (argc == 2 && !strcmp(argv[1], "fields")) {
+        int result = check("fields", test_fields(ctx));
+        core_close(ctx);
+        return result;
     }
     if (argc == 2 && !strcmp(argv[1], "io")) {
         int result = check("io", test_io(ctx));

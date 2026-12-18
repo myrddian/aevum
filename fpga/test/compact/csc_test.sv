@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-module csc_test;
+module csc_test #(parameter bit BLOCK=0, parameter integer RAM_BITS=24);
+	localparam logic [31:0] LIMIT=32'd1<<RAM_BITS;
+	localparam logic [31:0] CLEAN_WORD=RAM_BITS==25 ? 32'h0101000c : 32'h1000c;
+	localparam logic [31:0] OTHER_BANK=RAM_BITS==25 ? 32'h01004014 : 32'h6014;
 	bit clk_c, cold=1, guest_reset=1;
 	always #5 clk_c=!clk_c;
 	bit [1:0] cpu_cmd;
@@ -8,16 +11,24 @@ module csc_test;
 	bit [3:0] cpu_lanes;
 	bit [31:0] cpu_wdata;
 	bit cpu_snoop_ready;
+	wire cpu_probe,cpu_probe_clean,cpu_snoop_line;
+	bit cpu_probe_dirty,cpu_dirty;
+	bit [3:0] cpu_probe_mask;
+	bit [127:0] cpu_probe_data;
+	bit [RAM_BITS-12:0] cpu_probe_tag;
 	bit cpu_run;
 	bit cpu_grant;
 	bit cpu_done;
 	bit [31:0] cpu_rdata;
+	wire [95:0] cpu_extra_rdata;
+	wire [3:0] cpu_line_mask;
 	bit cpu_fault;
 	bit [2:0] cpu_reason;
 	bit cpu_irq;
 	bit cpu_snoop_valid;
 	bit [31:0] cpu_snoop_addr;
-	bit mem_req;
+	bit mem_req, mem_burst;
+	bit [95:0] mem_extra_wdata,mem_extra_rdata;
 	bit mem_write;
 	bit [31:0] mem_addr;
 	bit [3:0] mem_lanes;
@@ -63,14 +74,14 @@ module csc_test;
 	bit sup_quiesce;
 	bit sup_quiesced;
 	bit sup_start_ready;
-	cons32_csc dut(.*);
+	cons32_csc #(.BURSTS(BLOCK),.RAM_BITS(RAM_BITS)) dut(.*);
 	wire [3:0] sel={slot3_sel,slot2_sel,slot1_sel,slot0_sel};
 	int count, completions;
 	always @(posedge clk_c) begin
 		assert($onehot0(sel));
 		assert(!(mem_req && |sel));
 		if (cpu_done) completions<=completions+1;
-		if (cpu_grant && cpu_cmd!=0 && (cpu_addr[31:24]!=0 || cpu_addr[1:0]!=0 ||
+		if (!BLOCK && cpu_grant && cpu_cmd!=0 && (cpu_addr[31:RAM_BITS]!=0 || cpu_addr[1:0]!=0 ||
 				cpu_lanes==0 || cpu_cmd==3)) assert(!mem_req);
 	end
 	task automatic tick;
@@ -86,7 +97,7 @@ module csc_test;
 		cpu_cmd=cmd;
 		cpu_wdata=data;
 		tick();
-		assert(cpu_done ? cmd==1 && (addr>>24)==0 && !mem_req : !cpu_grant);
+		assert(cpu_done ? cmd==1 && (addr>>RAM_BITS)==0 && (!mem_req || (BLOCK && !mem_write)) : !cpu_grant);
 		cpu_cmd=0;
 		cpu_addr=~addr;
 		cpu_wdata=0;
@@ -218,26 +229,28 @@ module csc_test;
 		mem_done=0;
 		mem_fault=0;
 		check_reply(1,0,0);
-		memory(1,'hfffffc,15,0);
-		issue(1,'hfffffc,15);
+		memory(1,LIMIT-4,15,0);
+		issue(1,LIMIT-4,15);
 		check_reply(0,0,'h89abcdef);
 		issue(1,'h100,15);
 		assert(cpu_done && cpu_grant);
 		sup_quiesce=1;
 		#1;
 		check_reply(0,0,'h12345678);
+		assert(!sup_quiesced && !cpu_grant);
+		tick();
 		assert(sup_quiesced && !cpu_grant);
 		sup_quiesce=0;
 		tick();
 		$display("PASS sequential RAM hits, held miss and fault, last RAM word and BOOT exclusion");
 	endtask
-	task automatic list_word(input [31:0] address);
+	task automatic list_word(input [31:0] address, input [31:0] value=0);
 		while (!mem_req) begin
 			assert(!cpu_grant && !cpu_done);
 			tick();
 		end
 		assert(!mem_write && mem_addr==address);
-		mem_rdata=0;
+		mem_rdata=value;
 		mem_done=1;
 		tick();
 		mem_done=0;
@@ -264,7 +277,8 @@ module csc_test;
 		check_reply(0,0,'h12345678,1);
 		$display("PASS pending DMA takes the next turn, CPU hit credit resumes after END");
 	endtask
-	initial begin
+	`include "csc_copy.svh"
+	task automatic dirty_handoff;
 		repeat(3) tick();
 		cold=0;
 		guest_reset=0;
@@ -276,10 +290,64 @@ module csc_test;
 		slot2_rdata='hface0004;
 		slot3_rdata='hface0004;
 		while(!sup_start_ready) tick();
-		issue(1,'hf005d000,15); check_reply(0,0,'h1000000);
+		// A failed clean cannot discard the only current copy of a word.
+		cpu_dirty=1;
+		sup_quiesce=1;
+		tick();
+		for (int k=0;k<3;k++) begin
+			assert(cpu_probe && cpu_snoop_addr==4*k && !mem_req && !sup_quiesced);
+			tick();
+		end
+		cpu_probe_tag=CLEAN_WORD[RAM_BITS-1:11];
+		cpu_probe_data[127:96]=32'hca11face;
+		cpu_probe_dirty=1;
+		repeat (3) begin
+			tick();
+			assert(cpu_probe && !cpu_probe_clean && !cpu_grant && !sup_quiesced);
+			assert(mem_req && mem_write && !mem_burst && mem_addr==CLEAN_WORD);
+			assert(mem_lanes==15 && mem_wdata==32'hca11face);
+		end
+		mem_done=1;
+		mem_fault=1;
+		tick();
+		assert(!cpu_probe_clean && mem_req && mem_addr==CLEAN_WORD && !sup_quiesced);
+		mem_done=0;
+		mem_fault=0;
+		tick();
+		assert(mem_req && mem_addr==CLEAN_WORD && !cpu_probe_clean);
+		mem_done=1;
+		@(negedge clk_c);
+		assert(cpu_probe_clean && !sup_quiesced);
+		tick();
+		mem_done=0;
+		cpu_probe_dirty=0;
+		cpu_dirty=0;
+		tick();
+		assert(!sup_quiesced && !mem_req && !cpu_grant);
+		tick();
+		assert(sup_quiesced && !mem_req && !cpu_grant);
+		sup_quiesce=0;
+		tick();
+		$display("PASS dirty handoff waits for successful full-word write");
+	endtask
+
+	initial begin
+		dirty_handoff();
+		if (BLOCK) begin
+			line_cases();
+			block_cases();
+			$finish;
+		end
+		issue(1,'hf005d000,15); check_reply(0,0,LIMIT);
 		issue(1,'hf005e018,15); check_reply(0,0,8);
 		issue(2,'hfffe0000,15); check_reply(1,0,0);
-		issue(1,'h0105a004,15); check_reply(1,0,0);
+		issue(1,LIMIT+'h5a004,15); check_reply(1,0,0);
+		if (RAM_BITS==25) begin
+			memory(2,'h0105a004,15,0);
+			memory(1,'h0005a004,15,0);
+			memory(1,'h0105a004,15,0);
+			$display("PASS independent bit 24 RAM tags, top word and out-of-range fault");
+		end
 		issue(1,'hf005a002,15); check_reply(1,0,0);
 		issue(1,'hf005b000,0); check_reply(1,0,0);
 		issue(1,'hf005b000,1); check_reply(0,2,255);
@@ -287,6 +355,9 @@ module csc_test;
 		issue(1,'hf005c338,15); check_reply(1,0,0);
 		issue(1,'hf005e800,15); check_reply(0,6,'1);
 		device('hf005c300,'h20c0,0,1);
+		for (int i=0;i<8;i++) device('hf005c370+4*i,'h20dc+i,0,1);
+		issue(1,'hf005c390,15); check_reply(1,0,0);
+		issue(1,'hf105c38c,15); check_reply(1,0,0);
 		device('hf027fffc,'hc000,0,3);
 		device('hf005b620,'h188,1,1);
 		device('hf00541fc,127,2,2);
@@ -304,6 +375,8 @@ module csc_test;
 		ram_latency();
 		stream();
 		arbitration();
+		download(0);
+		download(1);
 		issue(2,'hf0054200,15);
 		sup_quiesce=1;
 		cpu_run=0;
@@ -316,6 +389,8 @@ module csc_test;
 		tick();
 		slot2_status=0;
 		check_reply(0,0,0);
+		assert(!sup_quiesced && !cpu_grant);
+		tick();
 		assert(sup_quiesced && !cpu_grant);
 		boot_req=1;
 		boot_rom_upload=1;
@@ -336,5 +411,5 @@ module csc_test;
 		$display("PASS %0d CSC transactions, all slots, static faults, held replies, cache, drain and boot",count);
 		$finish;
 	end
-	initial #100000 $fatal(1,"CSC timeout");
+	initial #250000 $fatal(1,"CSC timeout");
 endmodule

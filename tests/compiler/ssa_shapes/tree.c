@@ -8,11 +8,13 @@
 // run_ssa.sh. Each function has leaves (an argument's slot or a constant) before a value computed
 // from another argument, in an operation that takes three words or in nested operations whose
 // order matters. The leaves are pushed where the computed value's tree starts, as the tree walker
-// wrote them, so the computed values stay on the stack: no PUT to a slot and PICK back, and no
-// SWAP. The functions return nothing and keep their arguments where the caller pushed them.
-// ssa-asm-not: three_words PUT
+// wrote them. At calls PUT slides the three inputs over two dead slots without a
+// round trip through RAM. Other trees still need no PUT or SWAP.
+// ssa-seq: three_words PUT 5 | PUT 2 | PUT 2 | CALL put3
+// ssa-asm-not: three_words STL
 // ssa-asm-not: three_words SWAP
-// ssa-asm-not: leaf_between PUT
+// ssa-seq: leaf_between PUT 5 | PUT 2 | PUT 2 | CALL put3
+// ssa-asm-not: leaf_between STL
 // ssa-asm-not: leaf_between SWAP
 // ssa-asm-not: nested PUT
 // ssa-asm-not: nested SWAP

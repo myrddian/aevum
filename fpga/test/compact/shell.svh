@@ -14,12 +14,12 @@
 	int visible, reads, cycles, rejects;
 	int ram_reads, ram_hits;
 	always @(posedge cpu_clk) if (machine.cpu_done && !machine.cpu_fault &&
-	                            machine.csc.cmd == 1 && machine.csc.addr[31:24] == 0)
+	                            machine.csc.cmd == 1 && machine.csc.addr[31:RAM_BITS] == 0)
 		ram_reads++;
 	// Count both cache paths. A MEM stream hit is a separate controller event.
 	always @(posedge cpu_clk) begin
 		if (machine.csc.fast_ram && machine.csc.fast_hit) ram_hits++;
-		else if (machine.csc.state==machine.csc.ROUTE && !machine.csc.from_list &&
+		else if (machine.csc.state==2 /* ROUTE */ && !machine.csc.from_list &&
 			machine.csc.cmd==1 && !machine.csc.bad && machine.csc.reject==0 &&
 			machine.csc.target==4 && machine.csc.hit_ram) ram_hits++;
 	end
@@ -42,6 +42,7 @@
 		@(negedge cpu_clk);
 		input_push=0;
 	endtask
+`ifndef TEST_IPC
 	initial begin
 		wait(prompted);
 		$display("PASS shell banner");
@@ -71,6 +72,7 @@
 			end
 		end
 	end
+`endif
 	task automatic screen;
 		for(int r=0;r<30;r++) begin
 			string line;
@@ -86,6 +88,9 @@
 	endtask
 	always @(posedge video_clk) if (de && !scaler_fwd.FB_EN && !scaler_fwd.FB_FORCE_BLANK && rgb!=0 &&
 		characters>=expected.len()) visible++;
+`ifdef TEST_IPC
+	`include "ipc.svh"
+`else
 	always @(posedge cpu_clk) if (!machine.reset && !machine.parked) begin
 		cycles++;
 		if (cycles%1000033==0) begin
@@ -97,6 +102,7 @@
 			$fflush();
 		end
 	end
+`endif
 	initial begin
 		string disk;
 		int df;
@@ -130,8 +136,49 @@
 	int calls, characters;
 	string expected="boot: validating kernel image";
 	always @(posedge cpu_clk) if(!machine.reset) begin
-		if(phase==4 || phase==3) screen();
-		if(phase==4 || phase==3) $fatal(1,"stopped phase=%d pc=%h",phase,machine.soc.cpu.pc);
+`ifdef CPU_PROFILE
+		if (phase==3 && $test$plusargs("profile_halt")) begin
+			int expected_result;
+			if (!$value$plusargs("profile_halt=%d",expected_result)) $fatal(1,"missing C result");
+			assert(machine.soc.cpu.live==1 && machine.soc.cpu.tos==expected_result);
+			profile_report();
+			if ($test$plusargs("wb_flush")) begin
+				int elapsed;
+				assert(machine.cpu_dirty);
+				@(negedge cpu_clk);
+				warm=1;
+				elapsed=0;
+				while (!machine.sup_quiesced && elapsed<20000) begin
+					assert(!machine.guest_reset && !machine.allow_file);
+					@(negedge cpu_clk);
+					elapsed++;
+					// A single stop pulse must persist through the dirty sweep.
+					if (RAM_BITS==24) warm=0;
+				end
+				assert(machine.sup_quiesced && !machine.cpu_dirty && !machine.guest_reset);
+				@(negedge cpu_clk);
+				assert(machine.parked && machine.guest_reset && !machine.cpu_grant);
+				@(negedge cpu_clk);
+				assert(machine.parked && machine.guest_reset==warm);
+				// Account for the final posted store at the physical pins.
+				repeat (64) @(negedge cpu_clk);
+				assert({chip0.memory['hc201],chip0.memory['hc200]}===32'h44556677);
+				assert({chip1.memory['hc3ff],chip1.memory['hc3fe]}===32'h11223344);
+				if (RAM_BITS==25) begin
+					// Byte address 0x01030404 on chip 0, 0x01030fe0 on chip 1.
+					assert({chip0.memory['h40c203],chip0.memory['h40c202]}===32'h77665544);
+					assert({chip1.memory['h40c3f1],chip1.memory['h40c3f0]}===32'h76543210);
+					$display("PASS 32 MiB high code, dirty eviction, DMA and high writes at SDRAM pins");
+				end
+				$display("PASS dirty handoff in %0d clocks",elapsed);
+			end else $display("HALT tos=%x live=%d", machine.soc.cpu.tos,machine.soc.cpu.live);
+			$finish;
+		end else
+`endif
+		if(phase==4 || phase==3) begin
+			screen();
+			$fatal(1,"stopped phase=%d pc=%h",phase,machine.soc.cpu.pc);
+		end
 		if(machine.cpu_done && machine.csc.cmd!=0 && machine.csc.addr[31]) begin
 			if(machine.cpu_reason!=0) rejects++;
 			if(calls<4 || machine.cpu_fault || (machine.cpu_reason!=0 && rejects<20))
@@ -210,6 +257,7 @@
 		end
 		upload(34824);
 		assert(loaded);
+`ifndef TEST_IPC
 		wait(characters==expected.len() && visible>=100 && reads>0);
 		$display("PASS guest kernel, VGA text and mounted disk request");
 		if($test$plusargs("shell")) begin
@@ -225,8 +273,13 @@
 			end
 		end
 		$finish;
+`endif
 	end
 	initial begin
+`ifdef TEST_IPC
+		repeat(160000000) @(posedge cpu_clk);
+`else
 		repeat(120000000) @(posedge cpu_clk);
+`endif
 		$fatal(1,"timeout phase=%d mmio=%d characters=%d",phase,calls,characters);
 	end

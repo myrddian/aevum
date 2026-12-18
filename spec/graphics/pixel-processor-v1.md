@@ -7,8 +7,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Graphics pixel-processor ISA v1
 
-**Status:** Draft. It specifies the pixel processors of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
+This document describes the base ISA of
+[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md). For compact PP64,
+[the compute extension](pp-compute.md) supersedes the base limits with
+16 registers, 256 pairs, two loop levels and capability-selected operations.
 Items marked *ruling* were decided by the writer and are listed under [Rulings](#rulings).
 
 The pixel processors (PP) are four SIMD lanes that share one instruction stream. They are

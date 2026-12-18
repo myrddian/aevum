@@ -120,7 +120,8 @@ static void emit_tail_branch(Image *im, int done, int shape)
 }
 
 /* A common tail can close dead slots before its first call. Its return may use a lower slot.
- * A foreign entry, a value copy, a jump table or a use of the top slot requires the old depth. */
+ * A foreign entry, a value copy or a jump table requires the old depth
+ * after the call. Dead slots are still dropped before it, then reopened. */
 static void close_return_tail(int keep, int shape, int dropped)
 {
     Image im;
@@ -171,11 +172,14 @@ static void close_return_tail(int keep, int shape, int dropped)
 int close_test(void)
 {
     close_return_tail(0, TAIL_DIRECT, 2);
-    close_return_tail(1, TAIL_DIRECT, 1);
-    close_return_tail(2, TAIL_DIRECT, 0);
-    close_return_tail(0, TAIL_BYPASS, 0);
-    close_return_tail(1, TAIL_COPY, 0);
-    close_return_tail(0, TAIL_TABLE, 0);
+    /* A parameter needed after both calls now lives in the frame.
+     * Both original argument registers can be closed before the call. */
+    close_return_tail(1, TAIL_DIRECT, 2);
+    close_return_tail(2, TAIL_DIRECT, 2);
+    close_return_tail(0, TAIL_BYPASS, 2);
+    /* One live word moves to the caller frame, the other dies. */
+    close_return_tail(1, TAIL_COPY, 1);
+    close_return_tail(0, TAIL_TABLE, 2);
     close_return_tail(0, TAIL_INDIRECT, 2);
     return failures;
 }

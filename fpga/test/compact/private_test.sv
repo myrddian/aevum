@@ -17,31 +17,37 @@ module private_test;
 	wire [11:0] index={bus_addr[20],bus_addr[12:2]};
 	wire bus_ready=bus_command!=0 && bus_waited==2;
 	wire [31:0] bus_rdata=bus_addr=='hf005d000 ? 'h1000000 : ram[index];
-	bit fail_store;
-	wire bus_error=fail_store && bus_addr=='heffff8 && bus_command==2;
-	cons32_cpu #(.CSC(1)) cpu (
+	bit fail_store, freeze, external_write, fail_tail, fail_return;
+	bit [31:0] external_addr=16;
+	wire bus_error=(bus_command!=0 && bus_addr[1:0]!=0) || (fail_store && bus_addr=='heffff8 && bus_command==2) ||
+		(fail_tail && bus_addr==4 && bus_command==1) ||
+		(fail_return && bus_addr=='hfffffc && bus_command==1);
+	cons32_cpu #(.CSC(1),.PIPELINE(1)) cpu (
 		.clk,.reset,.control_we,.dispatch_we,.program_addr,.program_data,.program_accepted,
 		.bus_command,.bus_addr,.bus_wdata,.bus_lanes,.bus_waited,.bus_rdata,.bus_ready,.bus_error,
-		.irq,.phase,.host_hold(1'b0),.bus_refused(1'b0),.deny_own(1'b0),.deny_prefetch(1'b0),
-		.refusal_reason(8'b0),.external_write(1'b0),.external_addr(32'b0),.external_length(32'b0),
+		.irq,.phase,.host_hold(freeze),.bus_refused(1'b0),.deny_own(1'b0),.deny_prefetch(1'b0),
+		.bus_extra(96'd0),.bus_mask(4'd0),.probe(1'b0),.probe_clean(1'b0),.snoop_line(1'b1),.probe_mask(),.probe_data(),
+		.probe_tag(),.probe_dirty(),.cache_dirty(),
+		.refusal_reason(8'b0),.external_write,.external_addr,.external_length(32'd16),
 		.next_busy(),.stopping(),.continue_fetch(),.next_edge(),.event_code());
 	int stores, interrupts, slot;
 	always @(posedge clk) if (!reset) begin
 		if (bus_ready && bus_command==2 && !bus_error) begin
-			assert(bus_addr<32'h1000000 && bus_lanes==15 && bus_addr[1:0]==0);
-			ram[index]<=bus_wdata;
+			assert(bus_addr<32'h1000000 && (bus_lanes==15 || $onehot(bus_lanes)) && bus_addr[1:0]==0);
+			for (int lane=0;lane<4;lane++)
+				if (bus_lanes[lane]) ram[index][lane*8+:8]<=bus_wdata[lane*8+:8];
 			stores<=stores+1;
 		end
 		if (cpu.take_irq) begin
-			assert(cpu.live==64);
+			assert(cpu.live==64 || (cpu.live==1 && cpu.tos==33));
 			interrupts<=interrupts+1;
 		end
 	end
 
-	task automatic load;
+	task automatic load(input string path);
 		byte unsigned image[34824];
 		int fd;
-		fd=$fopen("private.uco","rb");
+		fd=$fopen(path,"rb");
 		assert(fd!=0 && $fread(image,fd)==34824);
 		$fclose(fd);
 		assert(image[4]==4);
@@ -242,8 +248,166 @@ module private_test;
 		$display("PASS WRCTX DSP, corrupt frame rejection and faulting save without double pop");
 	endtask
 
+	int overlapping, products, divisions, corrections;
+	always @(posedge clk) if(!reset) begin
+		if (cpu.admitted)
+			assert(cpu.fetch_unit.dispatch_opcode==cpu.fetch_unit.opcode);
+		if (cpu.slow_address && !cpu.address_valid && cpu.executing) begin
+			assert(!cpu.data_access && !cpu.start_own && !cpu.retire);
+		end
+		if (cpu.pipe_issued) begin
+			if (!cpu.integrated.pipe.empty) overlapping++;
+			if (cpu.integrated.pipe.divide) divisions++;
+			if (cpu.integrated.pipe.product) products++;
+		end
+		if (cpu.fetch_unit.resolve && cpu.fetch_unit.correction) corrections++;
+		assert(!(cpu.pipe_pending && (cpu.take_irq || cpu.issue || cpu.bad_slot)));
+		assert(!(cpu.pipe_commit && (cpu.retire || cpu.reg_fault!=0)));
+		assert(!freeze || (!cpu.pipe_issued && !cpu.pipe_commit));
+		if (cpu.fetching) assert(bus_addr[31:24]==0 || bus_addr[31:17]==15'h7fff);
+	end
+	task automatic arithmetic;
+		begin_case();
+		word('h6401);
+		word('h0301);
+		word('h22);                       // 100 / 3
+		word('h0601);
+		word('h0701);
+		word('h21);                       // independent 6 * 7
+		word('h05);                       // 33 + 42
+		lit('h600);
+		word('h0d);                       // store waits for both results
+		execute();
+		assert(cpu.live==0 && ram[384]==75 && stores==1 && overlapping>=3);
+		assert(products==1 && divisions==1);
+		begin_case();
+		lit('h80000000);
+		word('hff01);
+		word('h22);
+		word('hf901);
+		word('h0301);
+		word('h23);
+		execute();
+		assert(cpu.live==2 && cpu.nos=='h80000000 && cpu.tos=='hffffffff);
+		begin_case();
+		lit('hffffffff);
+		lit('h80000000);
+		word('h24);
+		lit('hfffffffe);
+		word('h0501);
+		word('h25);
+		execute();
+		assert(cpu.live==2 && cpu.nos==1 && cpu.tos==4);
+		begin_case();
+		lit('h80000000);
+		word('h0201);
+		word('h4d);
+		lit('hfffe0000);
+		lit('h00018000);
+		word('h4e);
+		execute();
+		assert(cpu.live==2 && cpu.nos=='hffffffff && cpu.tos=='hfffd0000);
+		$display("PASS split DIV/MOD, DIVU/MODU, concurrent MUL and ordered store, MULH and Q16");
+	endtask
+
+	task automatic precise;
+		begin_case();
+		word('h6401);
+		word('h0301);
+		word('h22);
+		word('h0001);
+		word('h24);                       // original zero-divisor trap
+		execute(1);
+		assert(cpu.live==2 && cpu.nos==33 && cpu.tos==0 && cpu.fault==8);
+		begin_case();
+		word('h6401);
+		word('h0301);
+		word('h22);
+		word('hff);                       // bad slot must wait for quotient
+		execute(1);
+		assert(cpu.live==1 && cpu.tos==33);
+		begin_case();
+		word('h6401);
+		word('h0301);
+		word('h22);
+		word('h0201);
+		word('h05);
+		fork
+			begin
+				wait(cpu.pipe_pending);
+				@(negedge clk);
+				freeze=1;
+				repeat(24) @(negedge clk);
+				freeze=0;
+			end
+			begin execute(); end
+		join
+		assert(cpu.live==1 && cpu.tos==35);
+		$display("PASS deferred fault, zero divisors and held divider completion");
+	endtask
+
+	task automatic pending_irq;
+		begin_case();
+		lit(512);
+		word('h38);                       // SETIVEC
+		word('h35);                       // EI
+		word('h6401);
+		word('h0301);
+		word('h22);
+		word('h0001);
+		word('h05);
+		slot=256;
+		word('h37);
+		fork
+			begin
+				wait(cpu.pipe_pending);
+				@(negedge clk);
+				irq=1;
+			end
+			begin execute(); end
+		join
+		assert(interrupts==1 && cpu.ie && cpu.live==1 && cpu.tos==33);
+		$display("PASS IRQ waits for DIV commit and IRET resumes the interrupted instruction");
+	endtask
+
+	task automatic prediction;
+		begin_case();
+		word('h0301);
+		word('h0101);                     // loop decrements until zero
+		word('h06);
+		word('h02);
+		word('h010f);
+		word('hfb0e);
+		word('h2a01);
+		execute();
+		assert(cpu.live==2 && cpu.nos==0 && cpu.tos==42 && corrections!=0);
+		begin_case();
+		word('h0efe);                     // no speculative or demand MMIO fetch
+		word('h4000);
+		word('hf005);
+		execute(1);
+		assert(cpu.fault==7);
+		$display("PASS branch recovery and prohibited device fetch");
+	endtask
+
+	`include "frontend.svh"
+	`include "data_cache.svh"
+
+	`include "dispatch.svh"
+
 	initial begin
-		load();
+		indexed_dispatch();
+		load("private.uco");
+		missing_opcode();
+		load("private.uco");
+		frontend();
+		data_cache();
+		held_return();
+		missed_return();
+		arithmetic();
+		precise();
+		pending_irq();
+		prediction();
 		full_irq();
 		call_result();
 		nested_frames();

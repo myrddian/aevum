@@ -7,28 +7,27 @@
 // Stack allocation and lowering (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step
 // 4), checked by run_ssa.sh, which also refuses a PICK, PUT or XCH past depth 62 in any --ssa code.
 // The arguments stay where the caller pushed them and a frameless function keeps no ENTER. A swap
-// of two loop-carried values at the back edge is one XCH. Twelve values live at once fit the
-// register cap (SSA_REG_CAP); with thirteen one goes to the frame, and with seventy the least used
-// do. Deep right-nested expressions split into explicit saved segments. Calls use the
-// frame path and save any live accumulator. The wide function receives a single pointer
+// of two loop-carried values at the back edge is one XCH. Thirteen values now fit the
+// 32-position cap. With seventy, lower-priority values still use a frame.
+// Deep expressions and calls retain v7 boundaries when needed. The wide function receives a pointer
 // to its 64-word argument block and copies its named parameters to the frame.
 // ssa-asm: swap_loop XCH
 // ssa-asm-not: swap_loop ENTER
 // ssa-asm-not: swap_loop LDL
 // ssa-asm-not: twelve ENTER
 // ssa-asm-not: twelve STL
-// ssa-asm: thirteen ENTER
-// ssa-asm: thirteen STL
+// ssa-asm-not: thirteen ENTER
+// ssa-asm-not: thirteen STL
 // ssa-asm: seventy ENTER
 // ssa-asm: seventy LDL
 // ssa-asm-not: seventy PICK.long
 // ssa-asm: deep_expression LDL
 // ssa-asm-not: deep_expression PICK.long
 // ssa-asm: across_deep LDL
-// ssa-refused: between_calls context
-// ssa-seq: between_calls LDL -8 | SAVE | LDL -4 | CALL deep_callee | RESTORE | ADD | STL -8
-// ssa-asm-count: between_calls 1 SAVE
-// ssa-asm-count: between_calls 1 RESTORE
+// ssa-has: between_calls CALL
+// ssa-seq: between_calls STL -20 | DUP | STL -16 | CALL deep_callee | LDL -20 | LIT 0 | LDL -16 | XCH 3
+// ssa-asm-count: between_calls 0 SAVE
+// ssa-asm-count: between_calls 0 RESTORE
 // ssa-asm-not: opened LIT.short 0
 // ssa-asm-not: top_loop LIT.short 0
 // ssa-asm-not: early LIT.short 0

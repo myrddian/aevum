@@ -9,7 +9,9 @@ module vr_pp (
 		ROW_REQ, ROW_WAIT, SAMPLE, LOCAL_REQ, LOCAL_WAIT, REPLY, MAN_REQ, MAN_WAIT, ABORTED, CLEAR_REQ, VECTOR, TEXTURED
 	} state_t;
 	state_t state;
-	wire [41:0] in = issue_fwd.payload;
+	v2_review_pkg::issue_fwd_t packet;
+	wire [7:0] schedule;
+	wire [41:0] in = packet.payload;
 	wire [8:0] ca = in[40:32];
 	wire [31:0] cd = in[31:0];
 	wire [2:0] cs = ca[4:2];
@@ -19,25 +21,33 @@ module vr_pp (
 	logic [15:0] dst_ops;
 	logic streaming, queued;
 	logic [13:0] next_band;
-	wire [15:0] used = 16'hffff >> ~in[3:0];
-	wire span = in[21:18] == 0 && in[3:0] == 1;
+	// Only the port input decoder sees the offered word. Execution uses
+	// the matching registered schedule, including on a spare promotion.
+	wire [3:0] end_pc = issue_fwd.payload[3:0];
+	wire [15:0] used = 16'hffff >> ~end_pc;
+	wire offer_span = issue_fwd.payload[21:18] == 0 && end_pc == 1;
+	wire span = schedule[7];
+	wire needs_dst = schedule[6];
+	wire arithmetic = schedule[5];
+	wire textured = schedule[4];
+	wire [3:0] vector_pc = schedule[3:0];
 	logic extended_program, extended_dst;
 	logic [1:0] format, result_part;
 	wire [1:0] last_part = format == 3 ? 3 : format == 2 ? 1 : 0;
-	wire needs_dst = extended_program ? extended_dst : |(dst_ops & used);
+	wire offer_dst = extended_program ? extended_dst : |(dst_ops & used);
 	always_ff @(posedge clk) begin
 		if (reset) begin
 			extended_program <= 0;
 			extended_dst <= 0;
 			format <= 0;
-		end else if (take && issue_fwd.op == 0) begin
+		end else if (take && packet.op == 0) begin
 			if (ca == 28) begin
 				extended_program <= |cd[7:4];
 				extended_dst <= 0;
 			end else if (ca == 29)
 				format <= cd[1:0];
 			else if (ca >= 32 && ca < 64) begin
-				if (ca[0] ? cd[31:26] >= 24 : |cd[10:5])
+				if (ca[0] ? cd[31:26] >= 24 : (|cd[10:5] || (cd[31:28] == 1 && |cd[19:17])))
 					extended_program <= 1;
 				if (!ca[0] && cd[31:28] == 4) extended_dst <= 1;
 			end
@@ -48,12 +58,19 @@ module vr_pp (
 	wire ordered, tex_fault;
 	`include "pp_writeback.svh"
 	`include "pp_texture.svh"
+	wire credit, take;
+	wire terminal = error_q || (state == RESULT && failed);
+	pp_issue_port rx (
+		.clk,.reset,.stop(terminal),.config_window(state == FREE),.consume(take),
+		.issue(issue_fwd),.decode({offer_span,offer_dst,offer_alu,offer_tex,offer_pc}),
+		.credit,.head(packet),.decoded(schedule)
+	);
 	wire overlap = streaming && !queued && state != RESULT &&
-		issue_fwd.op == 1 && !needs_dst && !span && !arithmetic && !textured;
+		packet.op == 1 && !needs_dst && !span && !arithmetic && !textured;
 	wire ready = (state == FREE || overlap || (state == VECTOR && arithmetic) ||
 		(state == TEXTURED && textured && !tex_limit && !stopped)) && idle && !reset;
-	wire take = ready && issue_fwd.valid && issue_fwd.op != 3;
-	assign cfg = take && issue_fwd.op == 0;
+	assign take = ready && packet.valid && !terminal;
+	assign cfg = take && packet.op == 0;
 	assign bind_write = cfg && ca >= 64 && ca < 96;
 	wire direct = ca < 30 || (ca >= 32 && ca < 64);
 	wire cfg_we = (cfg && direct) || (bind_write && ca[0]);
@@ -85,7 +102,7 @@ module vr_pp (
 	logic [31:0] out_word;
 	logic [3:0] write_mask, present;
 	logic [63:0] response;
-	wire push = take && issue_fwd.op == 1;
+	wire push = take && packet.op == 1;
 	wire stream_start = push && !needs_dst && !span;
 	assign vector_push = push && (vector_mode || texture_mode);
 	assign vector_result = ordered && ov && !ofault && vector_space;
@@ -104,8 +121,7 @@ module vr_pp (
 		.out_valid(ov),.out_fault(ofault),.out_mask(ow),.out_data,
 		.out_ready(state == EXEC || (ordered && vector_space && !ofault))
 	);
-	assign shade_fwd = {ready,completed || state == RESULT,
-		error_q || (state == RESULT && failed),result};
+	assign shade_fwd = {credit,completed || state == RESULT,terminal,result};
 
 	// The CP admits only surfaces contained in their address space. A lookup
 	// can still fall outside its binding (e.g. a tile index from a map).
@@ -209,7 +225,7 @@ module vr_pp (
 			command <= in;
 			result_part <= 0;
 			result <= 0;
-			case (issue_fwd.op)
+			case (packet.op)
 				0: if (bind_write) case (ca[1:0])
 					0: base_word <= cd[23:0];
 					1: size_word <= cd;

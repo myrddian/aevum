@@ -32,7 +32,9 @@ module cons32_operand_file (
 	wire [31:0] second, deep, popped;
 	assign tos = live == 0 ? 0 : top;
 	assign nos = live < 2 ? 0 : second;
-	assign deep_value = !indexed || invalid ? 0 : depth == 0 ? tos : deep;
+	// Live depth alone controls read visibility. Operation and destination
+	// checks still suppress retirement, independently of the RAM output.
+	assign deep_value = !indexed || depth >= {25'd0,live} ? 0 : depth == 0 ? tos : deep;
 
 	wire write_slot = push || destination == SECOND || destination == DEEP || destination == XCH;
 	wire [5:0] write_addr = push ? head : destination == SECOND ? after_pop + 6'd1 : slot;

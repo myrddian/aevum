@@ -160,7 +160,8 @@ typedef struct SsaAlloc {
     int *where;      /* per value: a SLOT's position or a FRAME value's word below the frame, else -1 */
     int nslots;      /* the positions, at least the argument words, at most budget */
     int budget;      /* the positions the function may use (ssa_alloc_budget) */
-    int need;        /* the most data-stack words a call to the function adds (Symbol.stack_need) */
+    uint32_t *saved; /* per call operation, slots live after consuming the inputs */
+    int save_words;  /* shared caller frame space for the largest live set */
     int nframe;      /* the frame words of the FRAME values, which share them as slots do */
     int *temps;      /* per operation: the temporaries on the stack before its operands load */
     int *exit_temps; /* per block: the temporaries on the stack at its exit copy */
@@ -240,20 +241,13 @@ typedef struct SsaGraph {
 void ssa_interfere(SsaFunc *f, const SsaAlloc *a, SsaGraph *g);
 int ssa_interferes(const SsaGraph *g, int a, int b);
 
-/* ssa_alloc_calls.c: the register budget and the calls. The budget is the positions left of the
- * 64 entries under VALUE_SSA_ENTRY_DEPTH callers' words and the function's peak of temporaries,
- * at most SSA_REG_CAP and SSA_SLOTS_MAX, and at least the argument words.
- * ssa_alloc_call_charges puts in charge, per candidate, the spill clocks its word costs under the
- * calls it is live across with nslots positions, weighted by each call's block: in full where the
- * call is known to pass the buffer (above the callers' words for a known callee, or a call of the
- * function to itself), SSA_CALL_SPILL_EIGHTHS eighths where an unknown callee might.
- * ssa_alloc_need is the function's Symbol.stack_need. */
+/* The private register budget excludes the peak temporaries. Charge the
+ * values live across a call for one explicit save and restore per word. */
 int ssa_alloc_budget(const SsaFunc *f, const SsaAlloc *a, const SsaGraph *g);
 /* 1 when f has an LDL, STL or LEAL that stays memory, so it keeps its frame whatever the homes. */
 int ssa_alloc_frame_ops(const SsaFunc *f);
-void ssa_alloc_call_charges(const SsaFunc *f, const SsaAlloc *a, const SsaGraph *g, int nslots,
-                            int32_t *charge);
-int ssa_alloc_need(const SsaFunc *f, const SsaAlloc *a, const SsaGraph *g);
+void ssa_alloc_call_charges(const SsaFunc *f, const SsaGraph *g, int32_t *charge);
+int ssa_plan_calls(SsaFunc *f, SsaAlloc *a, const SsaGraph *g);
 
 /* ssa_alloc_order.c: renumbers the positions above the arguments in the order their first values
  * are made, so that the entry can open each with its first value (ssa_open.c), unless that would
@@ -305,6 +299,7 @@ Insn ssa_emit_insn(const SsaFunc *f, const SsaOp *op);
  * the word at pos: DUP, OVER or PICK. */
 uint32_t ssa_emit_depth(SsaEmit *e, int pos);
 void ssa_emit_pick(SsaEmit *e, int pos);
+void ssa_emit_call(SsaEmit *e, const SsaStep *s);
 /* Pushes the value v as source src says (SSA_SRC_*, not SSA_SRC_STACK); SSA_SRC_HOME sets far. */
 void ssa_emit_source(SsaEmit *e, int v, int src);
 /* Pushes the value v from its home, a constant's LIT or 0 for no value. */

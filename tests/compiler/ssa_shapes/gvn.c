@@ -19,14 +19,14 @@
 // ssa-count: fresh_twice.opt 2 LOAD.fresh
 // ssa-count: device_twice.opt 2 LOAD.device
 // ssa-asm-count: call_between 2 LOAD
-// ssa-seq: call_between LOAD | STL -4 | CALL bump | LDL -4
+// ssa-seq: call_between LOAD | STL -8 | CALL bump | LDL -8
 // ssa-count: pointer_store_between.opt 2 LOAD.tracked
 // ssa-count: loop_invariant.opt 1 LOAD.tracked
 // ssa-count: loop_clobbered.opt 2 LOAD.tracked
 // ssa-report: loop_invariant gvn-loop g
 // ssa-report: loop_invariant reused 1 forwarded 0 hoisted 0
 // ssa-report: store_then_load reused 0 forwarded 1 hoisted 0
-// ssa-refused: call_between context
+// ssa-has: call_between CALL
 // ssa-asm-count: call_between 2 ; g
 
 int a[8];

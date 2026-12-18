@@ -21,15 +21,20 @@ int32_t guide_clocks(const Insn *in)
     case OP_LIT: return in->kind == OPND_REF || (in->imm > 127u && in->imm < 0xffffff80u) ? 3 : 1;
     case OP_LEAL: return 2;
     case OP_EQ:
-    case OP_ULT:
+    case OP_ULT: return 3;
+    case OP_LDL:
     case OP_LOAD:
-    case OP_LOADB: return 3;
-    case OP_LOADH: return 4;
+    case OP_LOADB:
+    case OP_LOADBS:
+    case OP_LOADH:
+    case OP_LOADHS: return GUIDE_LOAD;
+    case OP_STL:
+    case OP_STORE:
+    case OP_STOREB:
+    case OP_STOREH: return GUIDE_STORE;
     case OP_LT:
     case OP_GT:
     case OP_LE: return 5;
-    case OP_LOADBS: return 6;
-    case OP_LOADHS: return 8;
     case OP_DIV:
     case OP_MOD:
     case OP_DIVU:
@@ -69,7 +74,7 @@ int32_t guide_hold_cost(int weight, int lost)
 /* Beyond this many branches a use is taken to save nothing. */
 #define BRANCHES_COUNTED 8
 
-int32_t guide_use_saving(const Insn *code, int start, int end, int weight, int branches)
+int32_t guide_use_saving(const StackFunction *f, int start, int end, int weight, int branches)
 {
     int32_t saved = -1;
     int i;
@@ -78,7 +83,10 @@ int32_t guide_use_saving(const Insn *code, int start, int end, int weight, int b
         weight = 1;
     }
     for (i = start; i <= end; i++) {
-        saved = guide_add(saved, guide_clocks(&code[i]));
+        /* A promoted local is a PICK. Unpromoted frame reads still pay RAM cost. */
+        const Insn *in = &f->image->code[i];
+
+        saved = guide_add(saved, stack_locals_slot(f, in) ? 1 : guide_clocks(in));
     }
     if (branches >= BRANCHES_COUNTED) {
         return 0;
@@ -87,18 +95,12 @@ int32_t guide_use_saving(const Insn *code, int start, int end, int weight, int b
     return saved >> branches;
 }
 
-/* Clocks to push a word past the buffer's end to memory and bring it back: a spill or a fill is a
- * RAM transaction of 3 edges (spec/microarchitecture/processor-v1.md), and a dispatch that moved
- * one entry took 2.9 to 3.3 clocks more than the same instruction moving none, 2.3 to 3.0 an
- * entry in bursts, on boot, the REPL form, the console bench and the hold save (perf log, "cons32cc
- * phase 2, step 1"). */
-#define SPILL_CLOCKS 6
-
+/* A v7 register beyond the file has no hardware spill path. */
 int32_t guide_depth_charge(int entry, int depth, int held)
 {
     int over = entry + depth + held - VALUE_STACK_ENTRIES;
 
-    return over > 0 ? SPILL_CLOCKS * (int32_t)over : 0;
+    return over > 0 ? BENEFIT_CAP : 0;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -106,6 +106,9 @@ struct StackFunction;
 void gen_set_effect(Gen *g, int index, int pop, int push);
 int gen_stack_locals(Gen *g, int enter, int marker);
 void gen_finish_operands(Gen *g, int enter);
+/* Verify isolated calls and the local physical register limit. */
+int gen_check_operands(Gen *g, int enter, int price);
+void gen_lift_operands(Gen *g, int enter);
 /* The function's own peephole pass over its code from index enter, with the prologue marker of
  * gen_function in place so that no rule reaches into the prologue; with lift, peephole_lift, for
  * the code the SSA path lifts. */

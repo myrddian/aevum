@@ -155,6 +155,18 @@ int ssa_lower_room(const SsaFunc *f, int image_count, int slots)
             n += 2u * (uint32_t)block->nparams;
         }
         for (i = 0; i < block->nops; i++) {
+            const SsaOp *op = &f->ops[block->ops[i]];
+
+            if (slots >= 0 && f->rpo_index[b] >= 0 && (op->code == OP_CALL || op->code == OP_CALLI)) {
+                const SsaStep *step = ssa_sched_find(f, f->alloc, op->id);
+
+                /* Preserve, compact and reopen the positions under the arguments. */
+                if (step == NULL) {
+                    return -1;
+                }
+                n += 5u * ((uint32_t)slots + (uint32_t)ssa_sched_under(f->alloc, step)) +
+                     2u * (uint32_t)op->nargs;
+            }
             n += (uint32_t)f->ops[block->ops[i]].nargs + (slots < 0 ? 2u : (uint32_t)slots + 3u);
             if (n > capacity) {
                 return -1;

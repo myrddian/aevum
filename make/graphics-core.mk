@@ -19,11 +19,20 @@ G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_
 
 # The legacy list submitter and atlas uploader aren't called
 # by the immediate driver. Export controls visibility but retains entire objects.
-G2_DRIVER_OBJECTS = $(filter-out $(addprefix build/libg2-objs/,atlas_upload.o submit.o),$(LIBG2_OBJECTS))
-build/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_SHARED) build/cons32-ld make/graphics-core.mk
+G2_DRIVER_SOURCES = $(filter-out system/libg2/atlas_upload.c system/libg2/submit.c,$(LIBG2_SOURCES)) \
+                    system/libg2/flavour/release.c \
+                    $(patsubst build/libgfx-objs/%.o,system/libgfx/%.c,$(filter-out %/target.o,$(LIBG2_SHARED)))
+G2_DRIVER_HEADERS = $(wildcard system/libg2/*.h system/libgfx/*.h kernel/*.h kernel/include/*.h system/include/*.h)
+
+# Keep the two target policies separate while sharing the same analysed driver.
+build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_RUNTIME) build/cons32cc make/graphics-core.mk
+	$(LIBGFX_CC) --compile-all -c -o $@ $(G2_DRIVER_SOURCES)
+
+build/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/target.o build/cons32-ld make/graphics-core.mk
 	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
-build/compat/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPAT) build/cons32-ld make/graphics-core.mk
+build/compat/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/cons32-ld \
+                            make/graphics-core.mk
 	mkdir -p $(@D)
 	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
@@ -31,7 +40,7 @@ build/compat/libg2-driver.o: $(G2_DRIVER_OBJECTS) $(LIBG2_RELEASE) $(LIBG2_COMPA
 v2-graphics: build/libgfx.o build/libg2.o build/libg2-debug.o build/libg2-driver.o
 compat-graphics: build/compat/libgfx.o build/compat/libg2.o build/compat/libg2-driver.o
 
-libpp_exports = pp_repeat pp_endrep pp_emit_out pp_result pp_emit_i pp_emit_r \
+libpp_exports = pp_repeat pp_endrep pp_emit_out pp_result pp_emit_i pp_emit_r pp_numeric pp_packed \
                 pp_begin pp_emit pp_load_le pp_end pp_nop pp_dst pp_tex_lin pp_tex_aff pp_tex_reg \
                 pp_tile_lin pp_tile_aff pp_spr_lin pp_spr_aff pp_alu_r pp_alu_i pp_key pp_out
 libdraw_exports = draw_fill draw_line draw_copy draw_key draw_expand
@@ -56,13 +65,14 @@ libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_fill core_glyph_move
                      gc_line gc_expand gc_override gc_retain gc_unretain gc_capture gc_uncapture \
                      gc_note_scene gc_begin_opaque gc_layer gc_sprites gc_on_close gc_pin_status
 
-build/managed/%.o: system/%.c $(MANAGED_HEADERS) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
-	mkdir -p $(@D)
-	$(LIBGFX_CC) -o $@ $<
-
 define managed_library
-build/$(1).o: $(patsubst system/%.c,build/managed/%.o,$(wildcard system/$(1)/*.c)) build/cons32-ld make/graphics-core.mk
-	build/cons32-ld --library $(addprefix --export ,$($(1)_exports)) -o $$@ $$(filter %.o,$$^)
+build/managed/$(1).o: $(sort $(wildcard system/$(1)/*.c)) $(MANAGED_HEADERS) $(wildcard kernel/include/*.h) \
+                      $(COMPILER_RUNTIME) build/cons32cc make/graphics-core.mk
+	mkdir -p $$(@D)
+	$(LIBGFX_CC) --compile-all -c -o $$@ $(sort $(wildcard system/$(1)/*.c))
+
+build/$(1).o: build/managed/$(1).o build/cons32-ld make/graphics-core.mk
+	build/cons32-ld --library $(addprefix --export ,$($(1)_exports)) -o $$@ $$<
 endef
 $(foreach lib,$(MANAGED_LIBS),$(eval $(call managed_library,$(lib))))
 
@@ -71,14 +81,20 @@ build/pp-test: tests/graphics/pp_test.c system/libpp/builder.c system/libpp/enco
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
 	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
 
-build/pp-replay: fpga/test/compact/pp_replay.c examples/graphics/afterglow/glow.h \
+PP_GRAVITY := fpga/test/compact/pp_gravitas.c examples/graphics/gravitas/kernels.c
+build/pp-replay: fpga/test/compact/pp_replay.c $(PP_GRAVITY) examples/graphics/gravitas/gravitas.h \
+                 examples/graphics/afterglow/glow.h \
                  examples/graphics/afterglow/optics.h system/libpp/builder.c system/libpp/encoding.h \
                  compiler/runtime/include/cons32_pp.h $(wildcard tests/components/gfx2_*.h) build/libcons32.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
-	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
+	    -idirafter compiler/runtime/include -idirafter kernel/include $< $(PP_GRAVITY) \
+	    system/libpp/builder.c build/libcons32.a -o $@
 
-.PHONY: test-pp-replay
-test-pp-replay: build/pp-replay build/font8x16.bin build/GLOW.DAT
+.PHONY: test-pp-replay test-pp-packed
+test-pp-packed:
+	sh fpga/test/compact/packed.sh
+
+test-pp-replay: build/pp-replay build/font8x16.bin build/GLOW.DAT build/GRAV.DAT
 	sh fpga/test/compact/pp-replay.sh
 
 build/draw-device: tests/graphics/draw_device.c system/libdraw/draw.c system/libgfxcore/transfer.c \

@@ -124,7 +124,8 @@ int main(int argc, char **argv)
     Cons32DeviceStatus status = core_open(CORE_640, 0, &ctx);
     if (!status) {
         ConPointer(1, 1);
-        status = play(argc > 1 && !strcmp(argv[1], "bench"));
+        numeric_tex = argc > 1 && !strcmp(argv[1], "wide");
+        status = play(numeric_tex || (argc > 1 && !strcmp(argv[1], "bench")));
         music_stop();
         ConPointer(1, 0);
         Cons32DeviceStatus closed = core_close(ctx);

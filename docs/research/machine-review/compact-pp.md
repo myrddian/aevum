@@ -25,7 +25,9 @@ distinct fields of one vector. Each sample returns to the lane that requested it
 ## How a program word moves through the engine
 
 The [adapter](../../../fpga/graphic/compact/vr_pp.sv) takes a 45-bit issue word from
-the CP. For a GROUP the 42 payload bits hold group X (8), row Y (12), coverage (4),
+the CP through a [registered receive port](compact-cp.md#registered-pp-receive-port).
+Both the current word and the spare retain their own execution schedule.
+For a GROUP the 42 payload bits hold group X (8), row Y (12), coverage (4),
 band word index (14) and final PC (4). The adapter retains the band address while the
 [engine](../../../fpga/graphic/compact/cons32_pp.sv) works on the pixels. CONFIG loads
 the program, uniforms and bindings separately. ROW returns a 32-bit word to the CP.
