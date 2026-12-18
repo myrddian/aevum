@@ -928,7 +928,7 @@ test-libg2: build/cons32-mcp build/kernel.c32n build/cons32-disk build/system-v2
 	    build/libg2-passes-debug build/libg2-release build/libg2-debug.o build/libg2-text
 
 LIBG2_EPOCH_SOURCES = tests/integration/kernel/libg2/epoch.c tests/integration/kernel/libg2/epoch_race.c \
-                      tests/integration/kernel/libg2/epoch_hold.c
+                      tests/integration/kernel/libg2/epoch_hold.c tests/integration/kernel/libg2/epoch_lost.c
 
 build/libg2-epoch.o: $(LIBG2_EPOCH_SOURCES) tests/integration/kernel/libg2/probe.h \
                      tests/integration/kernel/libg2/epoch.h tests/integration/kernel/libgfx/checkpoint.h \

@@ -23,7 +23,9 @@
  * (spec/abi/kernel-v9.md#exports). Message ports follow at entries 113 to 118,
  * then shared memory at 119 to 121 (kernel v10) and GraphicsReturn at 122 (kernel v11).
  * ConScrollback follows at 123 (kernel v12) and SoundDspVersion at 124 (kernel v13).
- * GraphicsYieldOnAcquire follows at 125 (kernel v14). These indices include profile_exports.h.
+ * GraphicsYieldOnAcquire follows at 125 (kernel v14), and the page tracker's GraphicsCommit,
+ * GraphicsUploadOpen and GraphicsLocks at 126 to 128 (kernel v15, a prototype). These indices
+ * include profile_exports.h.
  * The kernel exports kernel calls only: the string functions,
  * malloc and its friends, abs, exit and abort are the C library's, which ld links into each
  * program (spec/abi/elf-v1.md#the-c-library). */
@@ -154,6 +156,9 @@ const KExport kernel_exports[] = {
     { "ConScrollback", &ConScrollback },
     { "SoundDspVersion", &SoundDspVersion },
     { "GraphicsYieldOnAcquire", &GraphicsYieldOnAcquire },
+    { "GraphicsCommit", &GraphicsCommit },
+    { "GraphicsUploadOpen", &GraphicsUploadOpen },
+    { "GraphicsLocks", &GraphicsLocks },
 };
 
 const uint32_t kernel_export_count = sizeof kernel_exports / sizeof kernel_exports[0];

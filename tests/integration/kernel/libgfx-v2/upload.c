@@ -228,6 +228,37 @@ static int32_t staged_replacement(void)
     return 0;
 }
 
+/* device_lost (kernel v15, a prototype of ADR 0070 decision 3): the emulator's test strobe,
+ * GFX_CONTROL bit 3, raises a device LOST mid-session. The kernel acknowledges it and raises the
+ * epoch, and the driver's next call rebuilds the device from its history, as after a hold, so
+ * the program goes on drawing with nothing to do itself. The emulator keeps its own page locks
+ * through a LOST, which the emptied tracker no longer predicts, so the LOST comes on an idle
+ * device here, and the probe still finds no missed lock. */
+static int32_t device_lost(void)
+{
+    uint32_t bitmap = 0, fence = 0;
+    uint32_t losts = page_stat(GFX2_PAGES_LOSTS, 0);
+
+    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_bitmap_alloc(16, 16, &bitmap));
+    paint(9);
+    OK(gfx_bitmap_upload(bitmap, image, 256, 16));
+    Cons32GfxBlit blit = {bitmap, CONS32_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
+    OK(gfx_blit(&blit));
+    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    uint32_t epoch = GraphicsEpoch();
+    *GFX_CONTROL = (*GFX_CONTROL & 3u) | 8u;
+    OK(gfx_bitmap_upload(bitmap, image + 1, 256, 16));
+    CHECK((*GFX_STATUS & 0x800u) == 0 && GraphicsEpoch() == epoch + 1u);
+    CHECK(page_stat(GFX2_PAGES_LOSTS, 0) == losts + 1u);
+    OK(gfx_blit(&blit));
+    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_close());
+    return 0;
+}
+
 /* One 4-byte OPEN at the last word of every 64 KiB page of the 16 MiB, never waiting. In shadow
  * mode each one reaches the device, which judges the library's prediction. */
 static void sweep(void)
@@ -276,7 +307,8 @@ static int32_t pages_agree(void)
 int32_t main(void)
 {
     static int32_t (*const tests[])(void) = {upload_busy_and_locked, pages_agree, locks_avoided,
-                                             bitmap_free_waits, staged_replacement, upload_chunks};
+                                             bitmap_free_waits, staged_replacement, device_lost,
+                                             upload_chunks};
     uint32_t stats[GFX2_PAGE_STATS];
     int32_t result = 0;
     uint32_t test = 0;

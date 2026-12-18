@@ -6,6 +6,7 @@
 
 #include "graphics_lend.h"
 
+#include "graphics_locks.h"
 #include "timing.h"
 
 /* The epoch and the owner's declarations (spec/abi/kernel-v9.md §The epoch and §Exports, Stage 8
@@ -25,8 +26,10 @@ void graphics_epoch_bump(void)
 #endif
 }
 
+/* A device LOST is looked for first (kernel v15), so the caller sees its epoch change. */
 uint32_t GraphicsEpoch(void)
 {
+    graphics_lost_poll();
     return epoch;
 }
 

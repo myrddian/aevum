@@ -88,6 +88,8 @@ static const KTest tests[] = {
     { "graphics_hold_v2", &test_graphics_hold_v2 },
     { "graphics_hold_v2_killed", &test_graphics_hold_v2_killed },
     { "graphics_resume_v2_killed", &test_graphics_resume_v2_killed },
+    { "graphics_locks_tasks", &test_graphics_locks_tasks },
+    { "graphics_lost_v2", &test_graphics_lost_v2 },
     { "seq_private_abi", &test_seq_private_abi },
     { "lend_borrow", &test_lend_borrow, V1_ONLY },
     { "lend_lender_ends", &test_lend_lender_ends, V1_ONLY },

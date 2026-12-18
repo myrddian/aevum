@@ -7,6 +7,7 @@
 #include "graphics_lend.h"
 
 #include "gfx_device.h"
+#include "graphics_locks.h"
 
 #include <cons32_gfx2.h>
 
@@ -101,7 +102,9 @@ static bool discarded(uint32_t published)
 static bool run_once(void)
 {
     *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
-    *CONS32_GFX2_COMMIT = 1;
+    kernel_lock();
+    (void)graphics_locks_commit(); /* kernel v15: the tracker holds its pages too */
+    kernel_unlock();
     while (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
         TaskYield();
     }

@@ -859,6 +859,22 @@ its first call returns LOST. The glyph plane is off and the region table is rese
 `g2_restore` writes the glyph control word the session kept, and the program sends its regions
 again.
 
+**A device LOST** (prototype, [ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md)
+decision 3; [kernel v15](kernel-v15.md#device-lost)) is a second cause of the epoch change.
+After a severe fault the device resets its engines and sets GFX_STATUS bit 11. The kernel
+acknowledges it, empties its page tracker and raises the epoch, and the session keeps the
+screen: its next call that tests returns `CONS32_DEVICE_LOST`, as above, and a fence from
+before is LOST. What is lost is the same list. The display registers the session set are
+kept, and scanout shows the last published raster. `g2_restore` brings the session back, and
+the program sends its content again, as after a handover. A device LOST queues no type-9
+event: a program learns of it from `CONS32_DEVICE_LOST`.
+
+**The page locks** (prototype, ADR 0070 decisions 4 and 5). Every COMMIT and every upload OPEN
+the library makes goes through the kernel's page tracker
+([kernel v15](kernel-v15.md#the-page-tracker)). An OPEN whose pages a live set holds, the
+library's own or another task's, is not written; the library waits for it as for a refusal
+with result 4, which a device that still tests pages itself may also return.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
