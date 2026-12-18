@@ -179,18 +179,18 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             return 0;
         }
         p->close_asked = false;
-#ifdef GUI_V2
-        // A present over a window drawn on the GPU lands in the GUI's stale copy: redraw it all.
-        if (p->draw_gpu) {
-            DrawExpose(p);
-        }
-#endif
         bytes = p->surface_w * p->surface_h;
         if (range.size != bytes || (range.offset != GUI_HEADER_BYTES &&
             range.offset != GUI_HEADER_BYTES + bytes) ||
             p->surface == p->shared_base + range.offset) {
             return KERR_INVALID;
         }
+#ifdef GUI_V2
+        // A present over a window drawn on the GPU lands in the GUI's stale copy: redraw it all.
+        if (p->draw_gpu) {
+            DrawExpose(p);
+        }
+#endif
         if (msg->type == GUI_PRESENT_RECT) {
             return ClientPatch(p, &patch);
         }

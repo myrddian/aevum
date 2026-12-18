@@ -255,7 +255,7 @@ static Bool Draw(class GuiState *g)
     I32 force = (g->dirty & GUI_DIRTY_DESKTOP) != 0;
     Bool drew;
 #ifdef GUI_V2
-    if (ON_DESK(g)) {
+    if (DrawDesk(g)) {
         return DeskDraw(g);
     }
 #endif

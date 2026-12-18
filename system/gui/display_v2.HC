@@ -219,8 +219,8 @@ static U0 ListWait()
     if (list_fence) {
         I32 status = core_wait(display, list_fence, CORE_PUBLISHED, 1000);
         list_fence = 0;
-        if (status && !failure) {
-            failure = status;
+        if (status) {
+            failure = failure ? failure : status;
             draft_lists = true;
         }
     }
@@ -245,9 +245,10 @@ static U0 ScreenPublish(class GuiState *g)
 static U0 ScreenRecover(class GuiState *g)
 {
     if (failure) {
+        // Lists submitted ahead may still read the ring: let them finish before it is written again.
+        ListWait();
         Bool lists = draft_lists;
         draft_lists = false;
-        list_fence = 0;
         g->presented = false;
         if (recording) {
             core_discard(&draft);

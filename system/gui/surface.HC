@@ -162,7 +162,7 @@ static I32 SurfaceRequest(class GuiState *g, KMessage *msg)
     return msg->type == GUI_OPEN_KIT ? SurfaceOpen(g, msg) : SurfaceReplace(g, msg);
 }
 
-// Posts the resize events that a full queue held back.
+// Posts the resize and expose events that a full queue held back.
 static U0 SurfaceFlush(class GuiState *g)
 {
     I32 i;
@@ -171,6 +171,9 @@ static U0 SurfaceFlush(class GuiState *g)
         class Pane *p = &g->panes[i];
         if (p->used && p->kind == PANE_SHARED && p->size_event && PostInput(p, p->size_event)) {
             p->size_event = 0;
+        }
+        if (p->used && p->kind == PANE_SHARED && p->expose_pending && PostOrdered(p, GUI_EVENT_EXPOSE)) {
+            p->expose_pending = false;
         }
     }
 }

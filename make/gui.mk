@@ -111,6 +111,13 @@ test-drawlist: tests/integration/gui/drawlist_test.c system/drawlist/drawlist.h 
 	build/drawlist-test
 
 # What an input event costs CREATE (tests/gui/create_bench.py): a measurement, not a test.
+# A LIBKIT window whose queue is full when the desktop loses its image still gets the expose event.
+.PHONY: test-expose-backlog
+test: test-expose-backlog
+test-expose-backlog: build/kit-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+                     build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/expose_backlog.py
+
 .PHONY: bench-create
 bench-create: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py

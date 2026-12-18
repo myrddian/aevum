@@ -33,10 +33,12 @@ class GpuRun {
 };
 
 // Tells the client its window must be drawn again, and starts the pane's next list from its copy.
+// An expose a full queue held back is posted again each turn (SurfaceFlush), and until it is the
+// pane stays off the GPU path, whose first list would show the stale copy.
 static U0 DrawExpose(class Pane *p)
 {
     p->draw_gpu = false;
-    PostOrdered(p, GUI_EVENT_EXPOSE);
+    p->expose_pending = !PostOrdered(p, GUI_EVENT_EXPOSE);
 }
 
 // After a loan, or a lost draft that held a list: every window that draws with lists redraws.
@@ -195,7 +197,17 @@ static Bool GpuReady(class GuiState *g, class Pane *p)
 {
     CoreSurface info;
     return !g->lent && !g->reopen && !failure && ON_DESK(g) && p->frame == g->frame && p->texture &&
-           p->image && !p->shared_dirty && !core_view_info(display, p->image, &info);
+           p->image && !p->shared_dirty && !p->expose_pending && !core_view_info(display, p->image, &info);
+}
+
+// Draw's test for the DESKTOP frame. Any other frame's draft must not hold lists, so they are
+// submitted ahead of it.
+static Bool DrawDesk(class GuiState *g)
+{
+    if (!ON_DESK(g) && recording && list_only) {
+        GpuFlush();
+    }
+    return ON_DESK(g);
 }
 
 // The pane's first list on the GPU: its texture gets the GUI's copy once, and the patch still owed

@@ -239,6 +239,9 @@ int main(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "sizing") == 0) {
         return check_sizing();
     }
+    if (argc > 1 && strcmp(argv[1], "expose") == 0) {
+        return check_expose();
+    }
     check_create_unknown();
     check_register_create();
     check_fill_clips();

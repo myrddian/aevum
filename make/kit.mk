@@ -36,7 +36,8 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
                 build/libkit-record.o build/drawlist.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
-KIT_PROBE_PARTS = containers controls views routing window damage scroll record lists dialogs edges resize sizing
+KIT_PROBE_PARTS = containers controls views routing window damage scroll record lists dialogs edges resize sizing \
+                  expose
 KIT_PROBE_OBJS = $(foreach part,$(KIT_PROBE_PARTS),build/kit-probe-$(part).o)
 
 build/kit-probe-%.o: tests/integration/gui/kit_probe_%.c tests/integration/gui/kit_probe.h $(LIBKIT_HEADERS) build/cons32cc
