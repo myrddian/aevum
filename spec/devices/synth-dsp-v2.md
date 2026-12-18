@@ -33,10 +33,11 @@ not completed presents no accept. The parent checks width, alignment and holes a
 | --- | --- | --- |
 | in | clk, reset, tick, accept, writing (1 each) | PLL, synchronous active-high machine reset, one pulse per GUS tick, completion and direction from the local bus |
 | in | offset[11:0], data[31:0] | aligned local byte address and write payload on E−1 |
+| in | shape_word[31:0] | a separately registered copy of data, used only to check the SHAPE word |
 | out | q[31:0], refusal[2:0] | pre-edge read and write refusal to the bus mux. Sample on accept |
 | out | left, right, send (22 signed each) | mixer captures the completed contribution on tick |
 
-49 input and 101 output bits. One standalone clock pin, 149 virtual signal bits,
+81 input and 101 output bits. One standalone clock pin, 181 virtual signal bits,
 zero additional board pins. Reset wins over all operations. PCM registers stay in
 GUS. The parent ORs q into RAMP_STATUS on a read and keeps the original low bits.
 For signature detection the adapter also reports intervening completed PCM words. No endpoint

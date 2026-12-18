@@ -119,7 +119,7 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_split_exec` | output | 48 | `empty[1]`, `in_ready[1]`, `out_dst[6]`, `out_fault[4]`, `out_flags[3]`, `out_valid[1]`, `out_value[32]` |
 | `cons32_split_mul` | input | 71 | `clear[1]`, `clk[1]`, `mode[2]`, `start[1]`, `tag[2]`, `x[32]`, `y[32]` |
 | `cons32_split_mul` | output | 35 | `done[1]`, `result_tag[2]`, `value[32]` |
-| `cons32_synth` | input | 49 | `accept[1]`, `clk[1]`, `data[32]`, `offset[12]`, `reset[1]`, `tick[1]`, `writing[1]` |
+| `cons32_synth` | input | 81 | `accept[1]`, `clk[1]`, `data[32]`, `offset[12]`, `reset[1]`, `shape_word[32]`, `tick[1]`, `writing[1]` |
 | `cons32_synth` | output | 101 | `left[22]`, `q[32]`, `refusal[3]`, `right[22]`, `send[22]` |
 | `cons32_text_rows` | input | 51 | `clk[1]`, `clk_mem[1]`, `data[32]`, `index[11]`, `lanes[4]`, `reset[1]`, `wr[1]` |
 | `cons32_text_rows` | output | 32 | `q[32]` |
