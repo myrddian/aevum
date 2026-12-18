@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Draw lists in tiled frames (ADR 0068). A shared pane of the shown tiled frame that draws lists has
+// Draw lists in tiled frames (ADR 0069). A shared pane of the shown tiled frame that draws lists has
 // a texture of its whole surface, as a desktop window has, and its image views that texture, not the
 // staging allocation (staging.HC). Its lists run into the texture on the GPU path (draw_gpu.HC), and
 // the frame copies the pane's damage from there to the draw page (ScreenCopy). Text and pixel panes,

@@ -5,7 +5,7 @@
  */
 
 // The GPU path for draw lists (draw_service.HC): a window of the shown frame with a texture, on
-// DESKTOP or in a tiled frame (tile_gpu.HC, ADR 0068), has each list recorded into the frame draft,
+// DESKTOP or in a tiled frame (tile_gpu.HC, ADR 0069), has each list recorded into the frame draft,
 // over its image. FILL is a draw_fill and COPY a draw_copy within the image. PIXELS and KEYED go
 // through the staging ring (draw_ring.HC) and are a draw_copy or a draw_key from there. On V2 TEXT
 // is drawn by the tile program, in batches (dl_text.HC). Elsewhere, and for a run the tile program

@@ -11,7 +11,7 @@ that opens no window within 5 s, gives its reserved tile back, and one that ends
 kept runs once and gets no pane.
 
 The probe is started with smooth, so it draws "AAAA" in the smooth font and draws it again a few
-times. Its tile is in MAIN, a tiled frame, whose lists run on the GPU as DESKTOP's do (ADR 0068): the
+times. Its tile is in MAIN, a tiled frame, whose lists run on the GPU as DESKTOP's do (ADR 0069): the
 text shows the pool's shades, where the software path would show fg and bg only. A switch to DESKTOP
 and back shows the tile as it was."""
 

@@ -6,7 +6,7 @@
 """Draw lists (gui.v1 type 17) on the V2 desktop: the probe's window drawn by the desktop running its
 FILL, TEXT, COPY and KEYED lists, and a list of text for the tile program, must equal the same image
 run by the probe and presented. It runs twice: in the tiled MAIN frame and in the DESKTOP frame, whose
-windows both take the GPU path once they have a texture (draw_gpu.HC, ADR 0068); a window's first
+windows both take the GPU path once they have a texture (draw_gpu.HC, ADR 0069); a window's first
 list comes before its texture and takes the software path.
 
 Then a step held open by the continues flag must not show until its last list, though the desktop

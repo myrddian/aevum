@@ -183,7 +183,7 @@ console windows, with the text pane kept as a fallback.
 - Modify: `system/gui/draw_gpu.HC` (`GpuReady`, `DrawDesk`, `DrawHold`), `system/gui/compose.HC`
   (`DeskUpload` texture creation reusable per pane), `system/gui/pixel_pane.HC` (compose a textured pane
   with `draw_copy` from its texture), `system/gui/staging.HC`
-- Create: `docs/adr/0068-draw-lists-in-every-frame.md` (amends ADR 0067)
+- Create: `docs/adr/0069-draw-lists-in-every-frame.md` (amends ADR 0067)
 - Test: `tests/integration/gui/term_tile.py`
 
 **Interfaces:**
@@ -194,7 +194,7 @@ console windows, with the text pane kept as a fallback.
 - [ ] **Step 1: Failing test** `tiled_gpu`: Task 4's Smooth client in a reserved tile on MAIN shows ramp
   indices (the software path would show only fg and bg); `tiled_switch`: switching to DESKTOP and back
   redraws the tile intact.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement; write ADR 0068. **Step 4:** PASS, plus `make test-gui`,
+- [ ] **Step 2:** FAIL. **Step 3:** Implement; write ADR 0069. **Step 4:** PASS, plus `make test-gui`,
   `make test-create`, `make test-create-replay`. **Step 5:** Commit.
 
 ## Part C: TERM

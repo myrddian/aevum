@@ -756,7 +756,7 @@ refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 the window's life. On V2, while the window's frame is shown, DESKTOP or tiled,
 and the display is not lent, the GUI records the list into the window's video
 memory image as part of its next frame and stops keeping its own copy current
-(ADR 0068). A window in a tiled frame gets that image at the first frame after
+(ADR 0069). A window in a tiled frame gets that image at the first frame after
 its first list, and again after each resize, so the list before it takes the
 software path. Elsewhere it runs the list in
 software into its copy of the window and uploads the changed area as a present

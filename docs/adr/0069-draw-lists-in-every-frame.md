@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# 0068. Draw lists run on the GPU in every frame
+# 0069. Draw lists run on the GPU in every frame
 
 Status: accepted, 2026-12-19. Amends [0067](0067-libkit-draw-commands.md), which named a tiled frame
 as a place with no GPU path.
