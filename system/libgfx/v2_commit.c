@@ -83,9 +83,11 @@ Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *sta
         } else {
             *stamp = arm(part, flip);
         }
+        gfx2_pages_measure();
         *CONS32_GFX2_COMMIT = 1;
 
         gfx2_state.commit_seq = *CONS32_GFX2_COMMIT_SEQ;
+        gfx2_pages_note(gfx2_state.commit_seq);
         gfx2_state.part = part;
         gfx2_state.settling = true;
         if (*stamp != gfx2_state.issued && GFX2_REACHED(*stamp, gfx2_state.issued)) {

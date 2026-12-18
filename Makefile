@@ -625,7 +625,7 @@ build/compat/libgfx.o: $(LIBGFX_COMPAT) build/cons32-ld
 LIBGFX_CORE_NAMES = gfx2_set_init gfx2_slot_write gfx2_commit gfx2_commit_start gfx2_commit_settle \
                     gfx2_started gfx2_published gfx2_wait gfx2_idle gfx2_stub_session \
                     gfx2_reserve gfx2_record gfx2_surface gfx2_window gfx2_cost gfx2_flush_full \
-                    gfx2_upload gfx2_upload_step gfx2_uploads_drained gfx2_stage
+                    gfx2_upload gfx2_upload_step gfx2_uploads_drained gfx2_stage gfx2_pages_probe
 
 build/libgfx-objs/stub_session.o: tests/integration/kernel/libgfx-v2/stub_session.c \
                                   $(wildcard system/libgfx/*.h) $(KERNEL_HEADERS) \
@@ -669,7 +669,7 @@ libgfx-unchanged: build/libgfx.o build/cons32cc build/cons32-ld
 LIBG2_SOURCES = $(sort $(wildcard system/libg2/*.c))
 LIBG2_OBJECTS = $(patsubst system/libg2/%.c,build/libg2-objs/%.o,$(LIBG2_SOURCES))
 LIBG2_SHARED = $(addprefix build/libgfx-objs/,v2_set.o v2_commit.o v2_fence.o v2_upload.o v2_cost.o \
-               v2_flight.o v2_copy.o target.o)
+               v2_flight.o v2_copy.o v2_pages.o target.o)
 LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_frame_status \
               g2_palette_set g2_palette_get \
               g2_present g2_region_set g2_glyphs g2_glyph_cells g2_glyph_rows g2_glyph_move \
@@ -682,7 +682,8 @@ LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_f
 LIBG2_CORE_NAMES = g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move \
                    g2_commit g2_slot_wait g2_part_open g2_part_fits g2_part_add g2_part_surface \
                    g2_part_commit g2_probe_fail_from g2_probe_spans g2_probe_settling \
-                   g2_assets_lose g2_probe_on_wait g2_shadow_invalidate g2_probe_before_span
+                   g2_assets_lose g2_probe_on_wait g2_shadow_invalidate g2_probe_before_span \
+                   gfx2_pages_probe
 LIBG2_PROBE_OBJECTS = build/libg2-objs/probe/hook.o
 
 build/libg2-objs/%.o: system/libg2/%.c $(wildcard system/libg2/*.h) $(wildcard system/libgfx/*.h) \

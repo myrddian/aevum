@@ -19,10 +19,7 @@
 /* The caller holds the guard. See spec/devices/mmio-v14-upload.md. */
 static Cons32DeviceStatus push_words(uint32_t vram, const uint8_t *bytes, uint32_t count)
 {
-    *CONS32_GFX2_UPLOAD_DEST = vram;
-    *CONS32_GFX2_UPLOAD_LENGTH = count;
-    *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_OPEN;
-    uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+    uint32_t result = gfx2_upload_open(vram, count);
     if (result) {
         return result == OPEN_RANGE ? CONS32_DEVICE_IO : CONS32_DEVICE_BUSY;
     }
@@ -87,7 +84,7 @@ static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t l
                 g2_guard_end(enabled);
                 break;
             }
-            uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+            uint32_t result = gfx2_upload_result();
             uint32_t control = *CONS32_GFX2_CONTROL;
             g2_guard_end(enabled);
             status = refused_wait(result, control, &frames, &yields);

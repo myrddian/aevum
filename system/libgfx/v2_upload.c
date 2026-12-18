@@ -42,10 +42,7 @@ static uint32_t chunk(uint32_t vram, const uint32_t *words, uint32_t bytes)
         gfx_irq_restore(enabled);
         return SESSION_LOST;
     }
-    *CONS32_GFX2_UPLOAD_DEST = vram;
-    *CONS32_GFX2_UPLOAD_LENGTH = bytes;
-    *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_OPEN;
-    uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+    uint32_t result = gfx2_upload_open(vram, bytes);
     if (result == 0 &&
         __builtin_movew((volatile uint32_t *)CONS32_GFX2_UPLOAD_WINDOW, words, bytes / 4u) != 0) {
         *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_ABORT;

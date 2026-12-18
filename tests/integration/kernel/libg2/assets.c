@@ -26,6 +26,17 @@
 
 /* The library's lost mark, exported for the probes by build/libg2-core.o only. */
 void g2_assets_lose(void);
+/* The library's upload-lock counters (system/libgfx/v2_pages.c), exported likewise: word 1 is
+ * the OPENs it held back as locked, word 2 the refusals with 4 it did not predict. */
+void gfx2_pages_probe(uint32_t shadow, uint32_t *stats);
+
+static uint32_t page_stat(uint32_t which)
+{
+    uint32_t stats[7];
+
+    gfx2_pages_probe(0, stats);
+    return stats[which];
+}
 
 static uint8_t image[CHUNKED_BYTES + 4u];
 
@@ -166,7 +177,7 @@ static int32_t upload_lock(void)
     __builtin_ei();
     CHECK(busy == CONS32_DEVICE_BUSY && done == 0);
     OK(g2_asset_upload(named, 0, image, 2048, &done));
-    CHECK(done == 2048u && *UPLOAD_REFUSALS > 0);
+    CHECK(done == 2048u && *UPLOAD_REFUSALS + page_stat(1) > 0 && page_stat(2) == 0);
     OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 0));
     OK(g2_asset_free(named));
     OK(g2_asset_free(paged));
