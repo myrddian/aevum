@@ -77,7 +77,7 @@ build/%.o: hardware/%.c $(C_HEADERS) | build
 # The boot font is generated from its text art. Only the object that includes it depends on it.
 build/devices/text.o: build/font8x16.h
 
-build/cons32-fontgen: tools/fontgen/main.odin | build
+build/cons32-fontgen: $(wildcard tools/fontgen/*.odin) | build
 	$(ODIN) build tools/fontgen $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
 
 build/font8x16.h: assets/font8x16.txt build/cons32-fontgen

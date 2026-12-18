@@ -13,7 +13,6 @@ version = 1
 [[annotations]]
 path = [
     "assets/font8x16.txt",
-    "assets/font8x16-smooth.txt",
     "docs/research/**/*.jsonl",
     "docs/research/**/*.patch",
     "docs/research/**/*.tsv",

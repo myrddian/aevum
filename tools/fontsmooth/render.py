@@ -6,7 +6,7 @@
 
 """Authoring tool: renders assets/font8x16-smooth.txt from JetBrains Mono 2.242 Regular.
 
-The build never runs this and never needs Pillow or fontTools. Run it by hand and commit the output:
+It needs Pillow and fontTools. The build never runs it and needs neither. Run it by hand and commit the output:
 
     python3 tools/fontsmooth/render.py JetBrainsMono-Regular.ttf assets/font8x16-smooth.txt
 
