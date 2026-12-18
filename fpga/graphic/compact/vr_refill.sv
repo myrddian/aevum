@@ -54,7 +54,7 @@ module vr_refill (
 	assign demand_rev.done = !reset && (fast_done || state == REPLY || state == FAILED);
 	assign demand_rev.fault = !reset && state == FAILED;
 	assign demand_rev.data = fast_done ? fast_data : result;
-	assign fill_fwd = {state == OFFER && !reset,sector};
+	assign fill_fwd = {state == OFFER,sector};
 	wire bad_fill = fill_rev.fault || fill_rev.last != (fill_rev.give && &beat);
 	wire receive = state == FILL && fill_rev.give && !bad_fill;
 	wire publish = receive && &beat && !bypass;

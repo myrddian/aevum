@@ -56,6 +56,14 @@ if {$buffered} {
     # Bound delivery below one destination period and retain hold checks.
     set_max_delay 12.0 -from $host_reset -to $ddr_first
     set_max_delay 12.0 -from $led_src -to $led_first
+    # Give the synth write-address bit extra hold margin into bank A.
+    # Use logical names so the constraint follows the RAM across placements.
+    set synth_dst1 [get_registers {*|machine|sound|audio|synth|dst3[1]}]
+    set synth_bank_a [get_registers {*|machine|sound|audio|synth|regs_a*}]
+    if {[get_collection_size $synth_dst1] < 1 || ![get_collection_size $synth_bank_a]} {
+        error "missing synth write-address endpoints"
+    }
+    set_min_delay -from $synth_dst1 -to $synth_bank_a 0.100
     # READ data launched at pin tick n reaches the input FF at the
     # second controller rise (+14.323 ns). The first rise (+3.906 ns)
     # samples the PREVIOUS beat. Check its hold against this launch.

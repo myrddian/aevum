@@ -19,9 +19,24 @@ module vr_control (
 	wire [11:0] off=a[11:0];
 	wire [14:0] wi={1'b0,a[15:2]};
 	wire [31:0] mask={{8{lanes[3]}},{8{lanes[2]}},{8{lanes[1]}},{8{lanes[0]}}};
-	wire init=!reset && startup_fwd.initialized && scrub_fwd.initialized &&
+	// The local reset pipe asserts reset before any pending beat can commit.
+	// Sample the six completion levels only at startup. The high state bit
+	// is the registered permission for both MMIO and refresh ticks.
+	localparam logic [1:0] RESET=2'b00, INITIALISING=2'b01, RUNNING=2'b10;
+	(* preserve *) logic [1:0] startup_state;
+	wire startup_done=startup_fwd.initialized && scrub_fwd.initialized &&
 		editing_rev_initialized && copper_bus_rev_initialized && compose_bus_rev_initialized &&
 		palette_bus_rev.initialized;
+	always_ff @(posedge clk or posedge reset) begin
+		if (reset) startup_state<=RESET;
+		else case (startup_state)
+			RESET: startup_state<=INITIALISING;
+			INITIALISING: if (startup_done) startup_state<=RUNNING;
+			RUNNING: startup_state<=RUNNING;
+			default: startup_state<=RESET;
+		endcase
+	end
+	wire running=startup_state[1];
 	logic [2:0] target;
 	logic [14:0] idx;
 	logic mem,readonly,writeonly,badvalue;
@@ -144,13 +159,15 @@ module vr_control (
 	wire terminal=sel && issued && wait_edges==0;
 	wire frozen=job_live || cs==1 || cs==2 || dispatch_rev.failed;
 	wire legal_lane=lanes==15 || lanes==3 || lanes==12 || lanes==1 || lanes==2 || lanes==4 || lanes==8;
+	wire word_access=a[1:0]==0 && legal_lane;
+	wire palette_busy=wr && target==PAL && palette_bus_rev.busy;
 	// Keep retired windows decoded so a request cannot spill into system RAM.
 	wire [2:0] job_refusal;
 	wire [2:0] preliminary=(a>=32'hf005e800 && a<32'hf005ed20) ? 3'd6 :
 		target==RETIRED ? 3'd1 :
-		a[1:0]!=0 || !legal_lane || (!mem && lanes!=15) ? 3'd2 :
+		!word_access || (!mem && lanes!=15) ? 3'd2 :
 		beat.command==3 || (wr ? readonly : writeonly) ? 3'd1 :
-		wr && target==PAL && palette_bus_rev.busy ? 3'd4 :
+		palette_busy ? 3'd4 :
 		wr && badvalue ? 3'd3 :
 		target==CTRL && |job_refusal ? job_refusal :
 		wr && (target==EDIT || (target==CTRL && off=='h30c)) && frozen ? 3'd4 :
@@ -158,7 +175,7 @@ module vr_control (
 	wire [2:0] reason=preliminary!=0 ? preliminary :
 		wr && target==COP && mem && copper_bus_rev_locked ? 3'd6 : 3'd0;
 	// A blocked MMIO beat cannot stop the display, retirement or FIFO drain.
-	wire tick=timebase_fwd.guest_due && init;
+	wire tick=timebase_fwd.guest_due && running;
 	wire blank=tick && timebase_fwd.vblank && !picture_fwd.busy && !picture_fwd.fault;
 	wire fifo_wait=target==FIFO && (level>=16 || !upload_rev.space || upload_rev.fault);
 	wire edit_wait=target==EDIT && !editing_rev_ready;
@@ -181,7 +198,7 @@ module vr_control (
 	wire job_start=action && off=='h374 && d==1;
 	wire job_stop=rel || (action && off=='h374 && d==0);
 	wire submit=action && off=='h30c;
-	wire preview=init && sel && preliminary==0 && (issued || timebase_fwd.guest_due);
+	wire preview=running && sel && preliminary==0 && (issued || timebase_fwd.guest_due);
 	wire cop_req=preview && target==COP && (mem ? issued : terminal);
 	assign guest_rev.ready=ack;
 	assign guest_rev.error=ack && reason!=0;
@@ -189,7 +206,9 @@ module vr_control (
 	assign guest_rev.rdata=mask & (target==EDIT ? editing_rev_data : target==COP ? copper_bus_rev_data :
 		target==COMP ? compose_bus_rev_data :
 		target==PAL ? palette_bus_rev.data : rd);
-	assign host_fwd.word_index=rel ? 15'd4096 : idx;
+	// RELEASE is a CTRL write, so idx is already zero. Only Copper's
+	// control-select bit changes. The palette index stays local to decode.
+	assign host_fwd.word_index={idx[14:13],idx[12] | rel,idx[11:0]};
 	assign host_fwd.be=wr ? lanes : 4'd0;
 	assign write_data_fwd.data=rel ? 0 : opening ? dest : d;
 	assign editing_fwd.request=preview && target==EDIT;
@@ -198,11 +217,21 @@ module vr_control (
 	assign copper_bus_fwd_commit_io=(accept && target==COP) || rel;
 	assign compose_bus_fwd.request=preview && target==COMP;
 	assign compose_bus_fwd.commit_io=accept && target==COMP;
-	assign palette_bus_fwd.request=preview && target==PAL;
-	assign palette_bus_fwd.commit_io=accept && target==PAL;
+	// Palette RAM never waits for the upload FIFO or the edit port.
+	// Qualify locally so neither can drive the RAM write enable.
+	wire palette_ok=target==PAL && word_access && beat.command!=3 && !palette_busy;
+	wire palette_commit=tick && terminal && palette_ok;
+	assign palette_bus_fwd.request=running && sel && palette_ok && (issued || timebase_fwd.guest_due);
+	assign palette_bus_fwd.commit_io=palette_commit;
+	`ifndef SYNTHESIS
+	always_ff @(posedge clk) if (!reset) begin
+		assert(palette_bus_fwd.request==(preview && target==PAL));
+		assert(palette_commit==(accept && target==PAL));
+	end
+	`endif
 	assign blank_fwd.vblank=blank;
 	assign timebase_rev.irq6=blank;
-	assign timebase_rev.gfx_ready=init;
+	assign timebase_rev.gfx_ready=running;
 	always_ff @(posedge clk)
 		if(reset) begin issued<=0; wait_edges<=0; end
 		else if(tick) begin

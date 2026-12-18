@@ -67,7 +67,7 @@ module vr_scanout #(
 		if (store_pixel && pixel[0])
 			output_ram[{produced[0],pixel[4:1]}] <= {8'd0,rgb_fwd.rgb,8'd0,first_rgb};
 	end
-	assign video_fwd.valid = (send || state == REQUEST) && !reset;
+	assign video_fwd.valid = send || state == REQUEST;
 	assign video_fwd.area = send ? (front ? 2'd1 : 2'd2) : 2'd0;
 	assign video_fwd.line_addr = send ? {2'b0,consumed} : line_req;
 	assign video_fwd.data = packed_q;

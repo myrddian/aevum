@@ -67,6 +67,9 @@ echo 'PASS compact graphics register replies match build 51'
 verilator --binary --timing --assert --top-module dispatch_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/dispatch" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/vr_control.sv "$tests/dispatch_test.sv"
 "$work/dispatch/Vdispatch_test"
+verilator --binary --timing --assert --top-module palette_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/palette" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/vr_palette.sv "$tests/palette_test.sv"
+"$work/palette/Vpalette_test"
 verilator --binary --timing --assert --top-module pipeline_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/pipeline" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/pipeline_test.sv"
 "$work/pipeline/Vpipeline_test"

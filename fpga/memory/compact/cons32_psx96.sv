@@ -96,16 +96,23 @@ reg [1:0] remaining;
 reg [15:0] dq_out;
 reg drive;
 assign SDRAM_DQ = drive ? dq_out : 16'bz;
-// The forwarded clock rises 6.51 ns after the command register edge.
-// For READ at tick 0, CL2 launches at tick 2 + 6.51 ns. Capture the
-// first halfword at tick 4 and assemble it at tick 5, then one per tick.
+// Keep the I/O capture free running. For READ at tick 0, the CL2 first
+// halfword reaches the input register at tick 3 or 4. Select the beat
+// in the assembly sequencer, without gating or muxing the DQ pins.
 reg [15:0] dq_reg;
 always @(posedge clk) dq_reg <= SDRAM_DQ;
 localparam FIRST_BEAT = CAS_LATENCY + BURST_LENGTH + 1;
 reg [FIRST_BEAT:0] data_ready_delay1;
 reg line_read;
 wire refresh_due = refresh_count >= cycles_per_refresh;
-assign idle = !init && state == STATE_IDLE && !refresh_due;
+// Before the port's mandatory cold clear, write a complementary pair
+// to column zero on each chip. At the normal first beat we see either
+// the low marker or (one tick early) the high marker. Never acknowledge
+// these private transfers on the port. Warm CPU reset leaves RAM alone.
+localparam [31:0] PROBE = 32'h69c3_963c;
+reg [1:0] early;
+reg calibrated = 0, probe_chip = 0, probe_read = 0;
+assign idle = !init && calibrated && state == STATE_IDLE && !refresh_due;
 assign accept = idle && valid;
 
 always @(posedge clk) begin
@@ -118,7 +125,13 @@ always @(posedge clk) begin
    if(data_ready_delay1[2]) result[ 95: 80]  <= dq_reg;
    if(data_ready_delay1[1]) result[111: 96]  <= dq_reg;
    if(data_ready_delay1[0]) result[127:112]  <= dq_reg;
-    read_valid <= line_read ? data_ready_delay1[0] : data_ready_delay1[6];
+    read_valid <= calibrated && (line_read ? data_ready_delay1[0] : data_ready_delay1[6]);
+    if (!calibrated && data_ready_delay1[6]) begin
+        early[probe_chip] <= result[15:0] == PROBE[31:16];
+        calibrated <= probe_chip;
+        probe_chip <= 1;
+        probe_read <= 0;
+    end
     refresh_count <= refresh_count + 1'd1;
     drive <= 0;
     command <= CMD_NOP;
@@ -215,6 +228,16 @@ always @(posedge clk) begin
                 chip <= 0;
                 state <= STATE_RFSH;
                 refresh_count <= 0;
+            end else if (!calibrated) begin
+                chip <= probe_chip;
+                saved_addr <= 0;
+                saved_wr <= !probe_read;
+                saved_be <= 4'hf;
+                saved_data[31:0] <= PROBE;
+                saved_128read <= 0;
+                remaining <= 0;
+                probe_read <= 1;
+                state <= STATE_ACT;
             end else if (valid) begin
                 chip <= address[11];
                 saved_addr <= address;
@@ -260,7 +283,8 @@ always @(posedge clk) begin
                 command <= CMD_READ;
                 state <= STATE_IDLE_9;
                 line_read <= saved_128read;
-                data_ready_delay1[FIRST_BEAT] <= 1;
+                data_ready_delay1[FIRST_BEAT] <= !early[chip];
+                data_ready_delay1[FIRST_BEAT-1] <= early[chip];
             end
         end
         STATE_RW2: begin
@@ -288,6 +312,10 @@ always @(posedge clk) begin
         chip <= 0;
         SDRAM_A <= 13'h1800;
         SDRAM_BA <= 0;
+        calibrated <= 0;
+        probe_chip <= 0;
+        probe_read <= 0;
+        early <= 0;
         data_ready_delay1 <= 0;
         line_read <= 0;
         read_valid <= 0;

@@ -38,7 +38,6 @@ module copy_bus_test;
 	assign video_fwd={request_video,2'd0,17'(VIDEO>>7),64'd0};
 	assign local_copy_rev='0;
 	assign fill_fwd='0;
-	assign draining_fwd='0;
 	assign protection_rev.allow=!stress || cycles%11!=3;
 	assign ddram_rev.DDRAM_BUSY=stress && cycles%7<2;
 	assign ddram_rev.DDRAM_DOUT_READY=pending!=0 && !latency && (!stress || cycles%9!=0);
@@ -112,12 +111,37 @@ module copy_bus_test;
 		$display("PASS DDR copy x=%d clocks=%d competing sectors=%d",x,cycles-start,competing);
 		repeat(3) @(negedge clk);
 	endtask
+	task automatic restart;
+		// Cancel a drain offer after arbitration, before the DDR edge.
+		draining_fwd.valid=1;
+		#1;
+		assert(draining_rev_take && ddram_fwd.DDRAM_WE);
+		reset=1;
+		#1;
+		assert(!draining_rev_take && !backend_fwd.send && !startup_fwd.initialized);
+		assert(!ddram_fwd.DDRAM_RD && !ddram_fwd.DDRAM_WE);
+		@(negedge clk);
+		draining_fwd='0;
+		reset=0;
+		#1;
+		assert(!ddram_fwd.DDRAM_WE);
+		for (int k=0;k<4;k++) begin
+			@(negedge clk);
+			assert(!startup_fwd.initialized && ddram_fwd.DDRAM_WE);
+			assert(ddram_fwd.DDRAM_ADDR==BASE/8+k && ddram_fwd.DDRAM_DIN==0);
+		end
+		@(negedge clk);
+		assert(startup_fwd.initialized && !ddram_fwd.DDRAM_WE && !draining_rev_visible);
+		$display("PASS DDR reset cancels drain offer and restarts clear at word zero");
+	endtask
 	initial begin
+		draining_fwd='0;
 		issue_fwd='0;
 		repeat(3) @(negedge clk);
 		reset=0;
 		wait(startup_fwd.initialized);
 		@(negedge clk);
+		restart();
 		run(80,0);
 		run(81,0);
 		run(83,1);

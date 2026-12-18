@@ -79,14 +79,16 @@ module vr_palette (
 	logic [23:0] qr,qr_old,qr_move,bypass;
 	logic [1:0] pick;
 	logic sending;
-	wire ready=(!sending || rgb_rev.ready) && !flush && initialized;
+	wire advance=(!sending || rgb_rev.ready) && initialized;
+	wire ready=advance && !flush;
 	assign colour_rev.ready=ready;
 	assign rgb_fwd.valid=sending && !flush;
 	assign rgb_fwd.rgb=pick==0 ? qr : pick==1 ? qr_old : pick==2 ? qr_move : bypass;
 	always_ff @(posedge clk) begin
 		if (flush) sending<=0;
 		else if (ready) sending<=colour_fwd.valid;
-		if (ready) begin
+		// Flush kills the valid bit. A coincident RAM result is discarded.
+		if (advance && colour_fwd.valid) begin
 			qr<=live[{selected[px[7:4]],px}][23:0];
 			qr_old<=rsaved[px];
 			qr_move<=rover[px];

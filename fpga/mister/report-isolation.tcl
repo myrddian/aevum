@@ -52,6 +52,9 @@ set regs(host) [get_registers {emu|host|*}]
 # The PSX controller drives SDRAM_nCS from the registered PHY chip bit.
 set regs(chip_select) [get_registers {*|machine|ram|SDRAM_nCS* *|machine|ram|phy|chip}]
 set regs(video_reset) [get_registers {*|machine|gfx|video|pipe*}]
+# Reset may clear the palette's validity bits, but must not drive the
+# saved colour RAM through the controller's MMIO or RELEASE decision.
+set regs(saved_palette) [get_registers {*|machine|gfx|video|graphics|u_palette|rsaved*}]
 set regs(lists) [get_registers {*|machine|csc|*sequencer|*}]
 set regs(config) [get_registers {*|machine|csc|*sequencer|list_base*
     *|machine|csc|*sequencer|list_count* *|machine|csc|*sequencer|desc_base*
@@ -97,7 +100,7 @@ foreach device [array names regs] {
 # memory client. The host can program RAM but must not drive chip select.
 set forbidden(video) {audio sys devices ram soc boot_video native_file rom_file host chip_select}
 set forbidden(sys) {video audio devices ram soc native_file rom_file host chip_select}
-set forbidden(video_reset) [concat $devices host chip_select]
+set forbidden(video_reset) [concat $devices host chip_select saved_palette ddr]
 set forbidden(audio) {video sys devices soc boot_video native_file rom_file host}
 set forbidden(devices) {video sys soc audio ram native_file rom_file chip_select}
 set forbidden(interrupts) {video audio devices ram soc boot_video native_file rom_file}
@@ -127,6 +130,7 @@ foreach_in_collection op [get_available_operating_conditions] {
     set corner [get_operating_conditions_info -display_name $op]
     foreach src [concat $devices host video_reset lists $specific] {
         set targets [concat $devices host chip_select config ddr]
+        if {$src eq "video_reset"} {lappend targets saved_palette}
         if {$src in $specific} {set targets $forbidden($src)}
         foreach dst $targets {
             if {$src eq $dst || ($src eq "video_reset" && $dst eq "video")} {continue}

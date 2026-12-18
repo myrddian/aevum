@@ -41,6 +41,13 @@ and four other isolation pairs still fail. Keep 81 off the board.
 [Build 82](compact-82.md) closes CPU setup and SDRAM hold. The dispatch
 target RAM is isolated from bus and instruction-cache updates. Graphics
 MMIO setup and four isolation pairs still fail. Keep 82 off the board.
+[Build 85d](compact-85d.md) adds draft PR 102 and isolates graphics startup
+from saved palette and DDR operations. Seed 4 passes all timing corners.
+Four device isolation pairs still fail. The [board test](compact-85d.md#physical-boot-test)
+found shifted SDRAM reads and no boot.
+[Build 86](compact-86.md) trains the first read beat on each SDRAM chip
+before clearing RAM. The [delay sweep](../test/compact/phy-delay.sh)
+covers both early and normal responses.
 
 [Build 71b](compact-71b.md) uses the [32 MHz CPU and CSC](../../docs/adr/0066-compact-csc.md),
 the [v7 register ABI](../../spec/abi/c-calling-v7.md) and a four-word SDRAM

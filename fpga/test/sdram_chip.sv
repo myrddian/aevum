@@ -15,7 +15,15 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 	localparam integer ROW_DELAY = PSX96 ? 3 : HALF_RATE ? 2 : 3;
 	localparam integer WRITE_GAP = PSX96 ? 5 : HALF_RATE ? 4 : 6;
 	localparam integer CAS = PSX96 ? 2 : HALF_RATE ? 2 : 3;
-	localparam realtime ACCESS = PSX96 ? 6.0 : HALF_RATE ? 6.0 : 5.4;
+	realtime access_ns;
+	int probe_beats;
+	initial begin
+		access_ns = HALF_RATE || PSX96 ? 6.0 : 5.4;
+		if (PSX96) begin
+			if (!$value$plusargs("access_ns=%f", access_ns)) access_ns = 6.0;
+			if (CHIP == 1) void'($value$plusargs("chip1_ns=%f", access_ns));
+		end
+	end
 	localparam WORDS = 1 << (RAM_BITS-2);
 	logic [15:0] memory [0:WORDS-1];
 	int cycle, init_step, next_active, activated, row, bank, write_index;
@@ -35,7 +43,7 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 	end
 
 	task automatic store_beat(input int index);
-		if (!initialized && {a[12:11],dq} !== 0) $fatal(1, "nonzero cold-clear beat");
+		if (!initialized && (!PSX96 || probe_beats >= 2) && {a[12:11],dq} !== 0) $fatal(1, "nonzero cold-clear beat");
 		if ((^a[12:11]) === 1'bx) $fatal(1, "invalid DQM");
 		if (!a[11]) begin
 			if ((^dq[7:0]) === 1'bx) $fatal(1, "invalid low byte");
@@ -74,11 +82,15 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 			$fatal(1, "invalid BL2 column");
 		opened = !a[10];
 		if (writing) begin
-			if (!initialized) begin
+			if (PSX96 && probe_beats < 2) begin
+				if (index != probe_beats || a[12:11] !== 0 || dq !== (a[0] ? 16'h69c3 : 16'h963c))
+					$fatal(1, "bad PHY training write");
+			end else if (!initialized) begin
 				if (index != cold_words*2 + ((single_word || PSX96) && a[0] ? 1 : 0)) $fatal(1, "cold clear skipped physical address");
 				if ((!single_word && !PSX96) || a[0]) cold_words++;
 			end
 			store_beat(index);
+			if (PSX96 && probe_beats < 2) probe_beats++;
 			if (!single_word && !PSX96) begin
 				write_index = index+1;
 				write_due = cycle+1;
@@ -97,11 +109,11 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 		cycle++;
 		mask_delay <= a[12:11];
 		read_mask <= mask_delay;
-		drive <= #(ACCESS) (read_cycle[cycle%8] == cycle);
+		drive <= #(access_ns) (read_cycle[cycle%8] == cycle);
 		if (read_cycle[cycle%8] == cycle) begin
 			if (PSX96 && cmd==3'b100) $fatal(1,"read/write collision");
 			if (read_mask !== 0) $fatal(1, "masked SDRAM read");
-			read_data <= #(ACCESS) memory[read_word[cycle%8]];
+			read_data <= #(access_ns) memory[read_word[cycle%8]];
 		end
 		if (cycle == write_due) store_beat(write_index);
 		if (cycle <= POWER && (!PSX96 || cycle>1) && (a[12:11] !== 3 || cmd !== 3'b111)) $fatal(1, "cold start");

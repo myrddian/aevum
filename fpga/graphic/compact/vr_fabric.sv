@@ -10,6 +10,13 @@ module vr_fabric (
 	logic [1:0] turn, owner, pick;
 	logic [3:0] count;
 	logic write, local_write;
+	// A single local enable cancels all offers and replies on reset.
+	// The four clients clear their own state on the next clock. Their
+	// request bits can therefore feed the priority encoder directly.
+	logic armed;
+	always_ff @(posedge clk or posedge reset)
+		if (reset) armed <= 0;
+		else armed <= 1;
 	wire [3:0] valid = {draining_fwd.valid, transfer_fwd.valid, fill_fwd.valid, video_fwd.valid};
 	always_comb begin
 		pick = turn;
@@ -26,7 +33,7 @@ module vr_fabric (
 	wire is_write = is_word ? |enables : grant == VIDEO && |video_fwd.area;
 	wire [16:0] line_index = grant == VIDEO ? video_fwd.line_addr :
 							 grant == FILL ? fill_fwd.line_addr : index[20:4];
-	wire request = state != WAIT_REPLY && valid[grant] && !reset;
+	wire request = armed && state != WAIT_REPLY && valid[grant];
 	wire check = request && is_word && is_write;
 	wire blocked = check && !protection_rev.allow;
 	assign protection_fwd.check = check;
@@ -40,7 +47,7 @@ module vr_fabric (
 	assign backend_fwd.mask = is_word && is_write ? enables : 8'hff;
 	wire accepted = backend_fwd.send && backend_rev.ready;
 	wire [3:0] take = accepted ? tag : 4'd0;
-	wire replying = state == WAIT_REPLY && !reset;
+	wire replying = armed && state == WAIT_REPLY;
 	wire error = replying && backend_rev.error;
 	wire beat = replying && !write && backend_rev.beat && !error;
 	wire written = replying && write && backend_rev.written && !error;

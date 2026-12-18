@@ -29,7 +29,8 @@ module cons32_video_port (
 	logic cpu_sample;
 	always_ff @(negedge cpu_clk) marker <= !marker;
 	logic [20:0] refresh;
-	wire due=cpu_sample != marker && !reset;
+	// This is a clock marker only. The controller owns startup and tick acceptance.
+	wire due=cpu_sample != marker;
 	wire blank=refresh>=21'd1599997;
 	guest_fwd_t guest_fwd;
 	guest_rev_t guest_rev,reply;
@@ -37,11 +38,10 @@ module cons32_video_port (
 	timebase_rev_t timebase_rev;
 	assign guest_fwd={reply.ready ? 2'd0 : command,address,lanes,wdata};
 	assign timebase_fwd={due,blank};
-	logic refresh_irq,start_irq,publish_irq,init_q;
+	logic refresh_irq,start_irq,publish_irq;
 	always_ff @(posedge clk) begin
 		cpu_sample<=marker;
-		init_q<=timebase_rev.gfx_ready && !reset;
-		if(reset || !timebase_rev.gfx_ready) begin
+		if(!timebase_rev.gfx_ready) begin
 			refresh<=0; reply<='0;
 			refresh_irq<=0; start_irq<=0; publish_irq<=0;
 		end else if(due) begin
@@ -53,7 +53,7 @@ module cons32_video_port (
 				refresh<=blank ? refresh-21'd1599997 : refresh+21'd3;
 		end
 	end
-	assign initialized=init_q && !reset;
+	assign initialized=timebase_rev.gfx_ready;
 	assign selected=guest_rev.selected;
 	// Only the selected transfer can withhold its acknowledgement.
 	assign ready=reply.ready;

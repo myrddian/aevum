@@ -270,7 +270,7 @@ def graphics(modules):
     # Check the production registers, including vector fields lowered into
     # separate XML assignments. Port widths alone cannot detect a bypass.
     boundaries = {
-        "vr_control": {"beat", "dispatch_fwd"},
+        "vr_control": {"beat", "dispatch_fwd", "startup_state"},
         "vr_cp": {"issue_fwd"},
         "pp_issue_port": {"head", "decoded", "spare", "spare_decode", "ack"},
         "vr_scratch": {"read_input", "read_map", "input_addresses", "map_addresses"},
@@ -288,6 +288,18 @@ def graphics(modules):
     for item in modules["vr_control"].findall("contassign"):
         gates.append(item)
     logic = Wiring(gates)
+    # A reset-qualified clock marker would bypass the registered startup state.
+    check("graphics tick", logic.sources(["tick"]), {"startup_state", "timebase_fwd"})
+    for signal in ("action", "preview", "palette_bus_fwd"):
+        check(signal + " startup bypass", logic.sources([signal]) & {
+            "reset", "startup_fwd", "scrub_fwd", "editing_rev_initialized",
+            "compose_bus_rev_initialized", "copper_bus_rev_initialized"
+        }, set())
+    check("palette commit isolation", logic.sources(["palette_commit"]) & {
+        "reset", "upload_rev", "editing_rev_ready", "dispatch_rev", "validation_fwd", "download_busy"
+    }, set())
+    wrapper = Wiring(modules["cons32_video_port"])
+    check("graphics timebase", wrapper.sources(["timebase_fwd"]), {"@cpu_sample", "@marker", "@refresh"})
     for signal in ("tick", "drop", "submit"):
         sources = logic.sources([signal])
         check(signal + " backpressure", sources & {

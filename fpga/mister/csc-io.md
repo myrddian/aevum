@@ -289,6 +289,30 @@ The CSV enumerates the actual transaction and event ports. Below are the additio
 | Each SEQ | 177 | in clk_c, guest_reset | 179 |
 | Combined loader | 72 + 79 CPU programming | in clk_c, cold, initialized, download, native_dl, rom_dl, wr, file_address[27], file_data[16]. Out stall, hold_cpu, loaded | 204 |
 
+The graphics controller starts in RESET, then waits in INITIALISING until
+DDR startup, scratch, editing, Copper, display and palette report completion.
+These startup indications stay asserted until local reset. Only the rising
+graphics edge that samples all six sets RUNNING. That state bit supplies
+GFX_AUX initialized and authorizes subsequent MMIO and display ticks.
+The address claim remains visible during startup. The bus holds a pending
+request until normal acceptance. Local reset clears RUNNING, cancels a
+partial request and restarts initialization. The CSC already latches the
+first startup completion for each guest boot. A video-only reset therefore
+leaves the rest of the machine running. The GFX port remains 353 bits.
+
+The graphics fabric and DDR bridge arm locally on the first clock after
+reset releases. The bridge must clear VRAM before it can signal startup
+completion. Waiting for RUNNING there would deadlock startup. Reset
+disarms both ports immediately, suppressing acceptance and DDR strobes.
+The four requesters clear their own state. Reset does not participate
+in priority selection. A queued offer cannot survive the restart.
+
+A palette transaction uses its own address, lane, command and busy
+checks. Upload FIFO space and edit stalls cannot gate the RAM write.
+Scanout cancellation clears the pixel valid bit even if the RAM read
+finishes on the same edge. The output holds a stalled pixel until it
+is consumed or cancelled.
+
 GFX_AUX carries the graphics startup indication and IRQ events. SND_AUX and DISK_AUX carry IRQ events. DISK_AUX and SYS_AUX advance are C-domain run enables for disk and SYS. SYS derives the local timer tick from its run enable. CSC collects the six external event bits and forwards them on SYS_AUX. SYS owns the IRQ registers and returns the enabled IRQ level. See [event ordering](csc-map.md#sound-interrupt-and-lists). Internal SYS paths to the five functions are private. The text mirror receives one successful text write and the board mux receives text_selected.
 
 The combined loader's initialized input comes from MEM and the supervisor incorporates hold_cpu into boot_hold. A supervisor port budget for this function is 14 bits. Inputs are clk_c, cold, warm, download, native_dl, rom_dl, hold_cpu, loaded, sup_quiesced and sup_start_ready. Outputs are sup_quiesce, guest_reset, boot_hold and the host wait contribution. The board combines the latter with loader stall. The supervisor keeps this boot status flow separate from guest MMIO. LOADER produces address, data and both programming strobes and consumes program_accepted. For graphics the packed DDR3 and scaler member lists are unchanged in [v2_review_pkg](../graphic/compact/v2_review_pkg.sv#L292-L318). Host SD, keyboard, stereo and video payloads retain the [board protocols](compact/cons32_machine.sv). Input push samples one event at C, disk data uses the SD acknowledgement window, audio publishes stereo on sample ticks and the video mux changes selection in blank. These data paths never enter the physical CPU read mux.

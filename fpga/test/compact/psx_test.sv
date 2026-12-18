@@ -37,6 +37,11 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
         .SDRAM_nWE(we_n),.SDRAM_A(a),.SDRAM_BA(ba),.SDRAM_DQ(dq));
     sdram_chip #(.PSX96(1),.CHIP(0),.RAM_BITS(RAM_BITS+1)) chip0 (.*);
     sdram_chip #(.PSX96(1),.CHIP(1),.RAM_BITS(RAM_BITS+1)) chip1 (.*);
+    // No training traffic may be visible to the CSC or PCM client.
+    always @(posedge clk_mem) if (!power_reset && !initialized) begin
+        assert(!dut.read_valid && !aux_reply && !aux_accept);
+        if (dut.accepted) assert(dut.clearing);
+    end
     int reads,writes,pcm,lost,hits;
     always @(posedge clk_mem) if (dut.hit) hits++;
     always @(posedge clk_mem) if(initialized && aux_valid && dut.accepted) begin
@@ -63,7 +68,12 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
         power_reset=0;
         wait(initialized);
         assert(chip0.cold_words+chip1.cold_words==BYTES/4);
+        assert(chip0.probe_beats==2 && chip1.probe_beats==2);
         access(0,1,0,0);
+        access(0,1,2048,0);
+        // The exact eight beats lost on the 85d board after CPU eviction.
+        access(1,1,0,128'h21072106210521042103210221012100);
+        access(0,1,0,128'h21072106210521042103210221012100);
         for(int i=0;i<16;i++) begin
             access(1,1,i*2048+2032,PAT+i);
             access(0,1,i*2048+2032,PAT+i);
