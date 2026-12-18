@@ -20,12 +20,10 @@ static Bool list_running, list_only, draft_lists;
 static CoreFence list_fence;
 static U0 DrawLost(class GuiState *g);
 static U0 DrawExpose(class Pane *p);
-// The RGB of the palette entries the GUI has loaded for its own colours, the theme's, the sky's and the
-// workstation's, which smooth text shades from (smooth_text.HC). The shadow shades are left out:
-// the shadow pass darkens only those colours. screen_era counts the loads.
+// The RGB of the palette entries the GUI has loaded, which smooth text's shades are made from
+// (smooth_text.HC). Every load makes the live shades again, so a theme change rewrites them.
 static U32 screen_rgb[256];
-static U32 screen_loaded[8];
-static U32 screen_era = 1;
+static U0 SmoothRefresh();
 
 static U0 ScreenColours(U32 first, U32 *rgb, U32 count)
 {
@@ -34,10 +32,7 @@ static U0 ScreenColours(U32 first, U32 *rgb, U32 count)
     }
     if (!failure) {
         memcpy(screen_rgb + first, rgb, count * 4);
-        for (U32 i = first; i < first + count; i++) {
-            screen_loaded[i >> 5] |= 1u << (i & 31);
-        }
-        screen_era++;
+        SmoothRefresh();
     }
 }
 

@@ -12,6 +12,7 @@
 static Bool shadows;
 static CoreProgram shade_program, sampler_program[2];
 static CoreBinding soft_shadow, deep_shadow, right_shadow, bottom_shadow;
+static U8 shadow_soft[256], shadow_deep[256]; // the remaps of soft_shadow and deep_shadow
 
 // Both dimensions are snapped to multiples of eight. Bit 2 of the
 // coordinate across the strip selects the outer four pixels. Subtract
@@ -54,7 +55,8 @@ static I32 ShadowOpen()
     // DST R0 | REMAP R0,R0,T0 then OUT R0. Overlaps take the darker
     // shade only once, independent of the order of the visible strips.
     U32 code[4] = {0x40000000u, 0x48080000u, 0, 0x5c000000u};
-    U8 soft[256], deep[256];
+    U8 *soft = shadow_soft;
+    U8 *deep = shadow_deep;
     for (I32 i = 0; i < 256; i++) {
         soft[i] = i;
         deep[i] = i;
@@ -65,6 +67,7 @@ static I32 ShadowOpen()
         deep[source] = 176 + i;
         deep[96 + i] = 176 + i;
     }
+    SmoothShadowMap(soft, deep);
     I32 status;
     if ((!shade_program && (status = core_program(display, CORE_PP_V1, code, 2, &shade_program))) ||
         (status = core_bind(display, shade_program, &soft_shadow)) ||
@@ -99,7 +102,22 @@ static U0 ShadowPalette(class Theme *t)
         colours[i] = ShadowTint(rgb, 6);
         colours[SHADOW_COLOURS + i] = ShadowTint(rgb, 4);
     }
-    failure = core_palette(display, 0, 96, colours, 2 * SHADOW_COLOURS);
+    ScreenColours(96, colours, 2 * SHADOW_COLOURS);
+}
+
+// After the smooth text pool changes hands: its entries' tints (smooth_text.HC), bound again.
+static U0 ShadowPool()
+{
+    if (!shadows || !soft_shadow) {
+        return;
+    }
+    SmoothShadowMap(shadow_soft, shadow_deep);
+    if (!failure) {
+        failure = core_bind_remap(display, soft_shadow, 0, shadow_soft);
+    }
+    if (!failure) {
+        failure = core_bind_remap(display, deep_shadow, 0, shadow_deep);
+    }
 }
 
 static CoreRect ShadowBounds(CoreRect r)

@@ -5,25 +5,40 @@
  */
 
 // Smooth text on the GPU: the smooth 8 x 16 font as a tile atlas for tile_text.HC's program, and the
-// palette ramps its shades remap through. A glyph's pixel of coverage c (0 to 15) holds shade
-// 1 + c * 14 / 15 in the opaque half of the atlas, and in the transparent half that shade, or 0, which
-// KEY drops, for c = 0. A smooth style's bank remaps shade n to the loaded palette entry nearest in RGB
-// to bg + (fg - bg) * (n - 1) / 14, so shade 1 is bg and shade 15 is fg.
+// palette shades its coverage remaps through (ruling R7b, 2026-12-19).
+//
+// A glyph's pixel of coverage c (0 to 15) holds nibble 1 + c * 14 / 15 in the opaque half of the atlas,
+// and in the transparent half that nibble, or 0, which KEY drops, for c = 0. A smooth style's bank maps
+// the 15 nibbles evenly onto 5 levels: paper, three shades 1/4, 2/4 and 3/4 of the way from paper to
+// ink, and ink.
+//
+// The shades live in a pool of palette entries 16 to 30, which nothing else loads (theme 0-15, sky
+// 32-63, workstation art 64-95, shadow tints 96-255): five (fg, bg) pairs of three entries, entry 31
+// unused. A pair keeps its entries while lists use it; the current list's pairs are pinned, and a new
+// pair takes a free entry set or the least recently used unpinned one. A pair that finds the pool full
+// is drawn thresholded, ink where the coverage is 8 or more and paper elsewhere, as in software. The
+// entries' colours are made again from the loaded RGB whenever the GUI loads palette entries, so a
+// theme change rewrites them. Under a window shadow a pool entry takes the tint of its pair's paper
+// (shades 1/4 and 2/4) or ink (3/4), through the shadow remaps (shadows.HC).
 #include "../../build/font8x16_smooth.h"
 
-#define SMOOTH_RAMPS 16
+#define SMOOTH_POOL 16 // the pool's first palette entry
+#define SMOOTH_PAIRS 5
 
-class SmoothRamp {
-    U32 era;       // screen_era when it was made, 0 for none
+class SmoothPair {
+    Bool live;
     U8 fg, bg;
-    U8 index[16];  // shade n's palette entry; entry 0 is unused
+    U32 used; // smooth_clock when a list last used it
 };
 
 static CoreResource smooth_tiles;
 static CoreView smooth_src;
 static U32 smooth_atlas[2 * TILE_WORDS];
-static class SmoothRamp smooth_ramps[SMOOTH_RAMPS];
-static I32 smooth_next; // the ramp a miss replaces
+static class SmoothPair smooth_pairs[SMOOTH_PAIRS];
+static U32 smooth_pinned; // a bit for each pair the current list uses
+static U32 smooth_clock;
+
+static U0 ShadowPool();
 
 // When the display opens, after TileOpen: the atlas, built once, uploaded and viewed as the font's is.
 static I32 SmoothOpen(Bool boot)
@@ -51,64 +66,120 @@ static I32 SmoothOpen(Bool boot)
     return core_view(display, smooth_tiles, &a, &smooth_src);
 }
 
-static U32 SmoothDistance(U32 a, U32 b)
-{
-    I32 red = (I32)(a >> 16 & 255) - (I32)(b >> 16 & 255);
-    I32 green = (I32)(a >> 8 & 255) - (I32)(b >> 8 & 255);
-    I32 blue = (I32)(a & 255) - (I32)(b & 255);
-    return red * red + green * green + blue * blue;
-}
-
-// The loaded palette entry nearest rgb. A tie goes to bg, then fg, then the lowest entry.
-static U8 SmoothNearest(U32 rgb, U8 fg, U8 bg)
-{
-    U8 best = bg;
-    U32 least = SmoothDistance(rgb, screen_rgb[bg]);
-    U32 d = SmoothDistance(rgb, screen_rgb[fg]);
-
-    if (d < least) {
-        best = fg;
-        least = d;
-    }
-    for (I32 i = 0; i < 256 && least; i++) {
-        if ((screen_loaded[i >> 5] >> (i & 31) & 1) && (d = SmoothDistance(rgb, screen_rgb[i])) < least) {
-            best = i;
-            least = d;
-        }
-    }
-    return best;
-}
-
-// One channel of bg + (fg - bg) * (n - 1) / 14.
-static U32 SmoothMix(U32 fg, U32 bg, I32 shift, I32 n)
+// One channel of bg + (fg - bg) * j / 4.
+static U32 SmoothMix(U32 fg, U32 bg, I32 shift, I32 j)
 {
     I32 low = bg >> shift & 255;
     I32 high = fg >> shift & 255;
-    return (U32)(low + (high - low) * (n - 1) / 14) << shift;
+    return (U32)(low + (high - low) * j / 4) << shift;
 }
 
-// The ramp for fg on bg, made on a miss and kept until the palette changes or it is replaced.
-static U8 *SmoothRampFor(U8 fg, U8 bg)
+// Loads pair p's three shades into the display palette.
+static U0 SmoothShades(I32 p)
 {
-    for (I32 i = 0; i < SMOOTH_RAMPS; i++) {
-        class SmoothRamp *r = &smooth_ramps[i];
-        if (r->era == screen_era && r->fg == fg && r->bg == bg) {
-            return r->index;
+    class SmoothPair *s = &smooth_pairs[p];
+    U32 high = screen_rgb[s->fg];
+    U32 low = screen_rgb[s->bg];
+    U32 rgb[3];
+
+    for (I32 j = 1; j <= 3; j++) {
+        rgb[j - 1] = SmoothMix(high, low, 16, j) | SmoothMix(high, low, 8, j) | SmoothMix(high, low, 0, j);
+    }
+    if (!failure) {
+        failure = core_palette(display, 0, SMOOTH_POOL + 3 * p, rgb, 3);
+    }
+}
+
+// After the GUI loads palette entries: every live pair's shades from the colours now loaded.
+static U0 SmoothRefresh()
+{
+    for (I32 p = 0; p < SMOOTH_PAIRS; p++) {
+        if (smooth_pairs[p].live) {
+            SmoothShades(p);
         }
     }
-    class SmoothRamp *r = &smooth_ramps[smooth_next];
-    smooth_next = (smooth_next + 1) % SMOOTH_RAMPS;
-    U32 high = screen_rgb[fg];
-    U32 low = screen_rgb[bg];
-    r->era = screen_era;
-    r->fg = fg;
-    r->bg = bg;
-    r->index[0] = 0;
-    for (I32 n = 1; n < 16; n++) {
-        U32 rgb = SmoothMix(high, low, 16, n) | SmoothMix(high, low, 8, n) | SmoothMix(high, low, 0, n);
-        r->index[n] = SmoothNearest(rgb, fg, bg);
+}
+
+// The shadow remaps' entries for the pool: each shade takes the tint of its pair's paper or ink.
+static U0 SmoothShadowMap(U8 *soft, U8 *deep)
+{
+    for (I32 p = 0; p < SMOOTH_PAIRS; p++) {
+        class SmoothPair *s = &smooth_pairs[p];
+        for (I32 j = 0; j < 3; j++) {
+            I32 entry = SMOOTH_POOL + 3 * p + j;
+            U8 source = j == 2 ? s->fg : s->bg;
+            soft[entry] = s->live ? soft[source] : entry;
+            deep[entry] = s->live ? deep[source] : entry;
+        }
     }
-    return r->index;
+}
+
+// A list starts with no pair pinned.
+static U0 SmoothBegin()
+{
+    smooth_pinned = 0;
+}
+
+// The unpinned pair a new one replaces: a free one, else the least recently used, or -1.
+static I32 SmoothVictim()
+{
+    I32 found = -1;
+    for (I32 p = 0; p < SMOOTH_PAIRS; p++) {
+        class SmoothPair *s = &smooth_pairs[p];
+        if (smooth_pinned & 1u << p) {
+            continue;
+        }
+        if (!s->live) {
+            return p;
+        }
+        if (found < 0 || s->used < smooth_pairs[found].used) {
+            found = p;
+        }
+    }
+    return found;
+}
+
+// The pool pair for fg on bg, pinned for the current list, or -1 when every pair is pinned.
+static I32 SmoothPairFor(U8 fg, U8 bg)
+{
+    I32 found = -1;
+    for (I32 p = 0; p < SMOOTH_PAIRS && found < 0; p++) {
+        class SmoothPair *s = &smooth_pairs[p];
+        if (s->live && s->fg == fg && s->bg == bg) {
+            found = p;
+        }
+    }
+    if (found < 0) {
+        found = SmoothVictim();
+        if (found < 0) {
+            return -1;
+        }
+        smooth_pairs[found].live = true;
+        smooth_pairs[found].fg = fg;
+        smooth_pairs[found].bg = bg;
+        SmoothShades(found);
+        ShadowPool();
+    }
+    smooth_pairs[found].used = ++smooth_clock;
+    smooth_pinned |= 1u << found;
+    return found;
+}
+
+// A smooth style's bank: nibble n (1 to 15) on level (n - 1) * 4 / 14, rounded, of paper, the pair's
+// three shades and ink, or thresholded when the pool is full.
+static U0 SmoothRamp(U8 *bank, U8 fg, U8 bg)
+{
+    I32 p = fg == bg ? -1 : SmoothPairFor(fg, bg);
+
+    bank[0] = 0;
+    for (I32 n = 1; n < 16; n++) {
+        I32 level = ((n - 1) * 4 + 7) / 14;
+        if (p < 0 || level == 0 || level == 4) {
+            bank[n] = (p < 0 ? n >= 8 : level == 4) ? fg : bg;
+        } else {
+            bank[n] = SMOOTH_POOL + 3 * p + level - 1;
+        }
+    }
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

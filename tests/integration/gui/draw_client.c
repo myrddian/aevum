@@ -28,7 +28,8 @@
  * prints the reply to a first list of the second window that named the first one's command
  * allocation, which another window has bound: KERR_BUSY (-6). A character then sends "AAAA" white
  * on black in a smooth style and, beside it, in a classic one, and prints DRAW FONTS with the reply.
- * A last character closes the window.
+ * A character then sends "AA" in six smooth styles of six (fg, bg) pairs, one more than the desktop's
+ * pool of shades holds, and prints DRAW POOL with the reply. A last character closes the window.
  *
  * The fourth list is text for the desktop's tile program: a row of 17 style pairs, which sets slot 0
  * again mid-row, runs on two places of the 8-pixel grid, glyphs that a clip cuts through, and a FILL
@@ -178,6 +179,21 @@ static int32_t fonts(void)
     return gui_draw(&window, l.words, l.count, false);
 }
 
+/* "AA" at (8 + 16 i, 20) in smooth style 6 + i, colour 15 on 1 + i, for i from 0 to 5. */
+static int32_t pool(void)
+{
+    uint32_t list[64];
+    DlList l = {list, 64, 0};
+    const uint8_t chars[2] = {'A', 'A'};
+    for (int32_t i = 0; i < 6; i++) {
+        const uint8_t styles[2] = {(uint8_t)(6 + i), (uint8_t)(6 + i)};
+        if (!dl_style_font(&l, 6 + i, 15, (uint8_t)(1 + i), true) || !dl_text(&l, 8 + 16 * i, 20, chars, styles, 2)) {
+            return -100;
+        }
+    }
+    return gui_draw(&window, l.words, l.count, false);
+}
+
 static void wait_key(void)
 {
     while (!KeyAvail()) {
@@ -234,6 +250,8 @@ int main(void)
     Print("DRAW CLOSED %d %d %d %d\n", closed[0], closed[1], exposes, closed[2]);
     wait_key();
     Print("DRAW FONTS %d\n", fonts());
+    wait_key();
+    Print("DRAW POOL %d\n", pool());
     wait_key();
     return gui_close(&window);
 }

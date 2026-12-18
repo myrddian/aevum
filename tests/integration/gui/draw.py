@@ -14,8 +14,9 @@ desktop a lost frame, which would log an error and expose every window that draw
 
 Last, "AAAA" white on black in a smooth style and in a classic one. Classic text holds only fg and
 bg. Smooth text in MAIN (software) is fg where the glyph's coverage is 8 or more and bg elsewhere; on
-DESKTOP (the GPU) each of the 15 shades of its coverage is one palette index, bg for the first and fg
-for the last, at least one is neither, and they grow no darker from bg to fg."""
+DESKTOP (the GPU) its 15 shades fall on 5 levels, bg, three of the desktop's pool entries 16 to 30,
+and fg, each pool entry's colour between bg's and fg's. Then six smooth pairs at once, one more than
+the pool holds: the first five take pool entries, the sixth is drawn thresholded."""
 
 from pathlib import Path
 import shutil
@@ -146,31 +147,70 @@ def classic_unchanged(desk, window):
         raise RuntimeError(("classic text holds more than fg and bg", [r.hex() for r in drawn]))
 
 
-def smooth_shades(machine, desk, window, gpu):
+def levels():
+    """The level, 0 (paper) to 4 (ink), of each pixel of "A" in the smooth font."""
+    return [[((n - 1) * 4 + 7) // 14 for n in row] for row in shades()]
+
+
+def pixels(desk, window, at, w):
     x, y, _, _ = window
-    drawn = desk.region(x + SMOOTH[0], y + SMOOTH[1], 32, 16)
+    return desk.region(x + at[0], y + at[1], w, 16)
+
+
+def thresholded(drawn, fg, bg):
     shade = shades()
+    return all(drawn[r][i] == (fg if shade[r][i % 8] >= 8 else bg) for r in range(16) for i in range(len(drawn[0])))
+
+
+def pooled(drawn, fg, bg):
+    """The pool entries the run's levels 1 to 3 show, or None unless each level shows one index:
+    bg, three consecutive pool entries and fg."""
+    level = levels()
     seen = {}
     for r in range(16):
-        for i in range(32):
-            seen.setdefault(shade[r][i % 8], set()).add(drawn[r][i])
+        for i in range(len(drawn[0])):
+            seen.setdefault(level[r][i % 8], set()).add(drawn[r][i])
+    if any(len(found) != 1 for found in seen.values()) or seen[0] != {bg} or seen[4] != {fg}:
+        return None
+    pool = [next(iter(seen[n])) for n in (1, 2, 3)]
+    first = pool[0]
+    return pool if pool == [first, first + 1, first + 2] and 16 <= first and first + 2 <= 30 else None
+
+
+def smooth_shades(machine, desk, window, gpu):
+    drawn = pixels(desk, window, SMOOTH, 32)
     if not gpu:
-        wanted = {n: {FG if n >= 8 else BG} for n in seen}
-        if seen != wanted:
-            raise RuntimeError(("software smooth text is not thresholded at 8", seen))
+        if not thresholded(drawn, FG, BG):
+            raise RuntimeError(("software smooth text is not thresholded at 8", [r.hex() for r in drawn]))
         return
-    ramp = {n: next(iter(found)) for n, found in seen.items() if len(found) == 1}
-    if len(ramp) != len(seen) or ramp.get(1) != BG or ramp.get(15) != FG or set(ramp.values()) <= {FG, BG}:
-        raise RuntimeError(("smooth text is not one index a shade from bg to fg", seen))
+    pool = pooled(drawn, FG, BG)
+    if pool is None:
+        raise RuntimeError(("smooth text is not bg, three pool shades and fg", [r.hex() for r in drawn]))
+    x, y, _, _ = window
     rgb = machine.tool("frame_read", x=x + SMOOTH[0], y=y + SMOOTH[1], w=32, h=16)["rows"]
-    light = {}
+    colour = {}
     for r in range(16):
         for i in range(32):
-            red, green, blue = bytes.fromhex(rgb[r][6 * i:6 * i + 6])
-            light[drawn[r][i]] = 2 * red + 5 * green + blue
-    order = [light[ramp[n]] for n in sorted(ramp)]
-    if order != sorted(order):
-        raise RuntimeError(("smooth shades grow darker toward fg", ramp, order))
+            colour[drawn[r][i]] = bytes.fromhex(rgb[r][6 * i:6 * i + 6])
+    for entry in pool:
+        if not all(min(a, b) <= c <= max(a, b) for a, b, c in zip(colour[BG], colour[FG], colour[entry])):
+            raise RuntimeError(("a pool shade is not between bg and fg", entry, colour))
+
+
+def smooth_pool_full(machine, desk, shell, window, gpu):
+    machine.tool("console_send", id=shell, text="n")
+    done = wait(machine, shell, "DRAW POOL")
+    machine.step(20_000_000)
+    if done != "DRAW POOL 0":
+        raise RuntimeError(("the pool list", done))
+    runs = [pixels(desk, window, (8 + 16 * i, 20), 16) for i in range(6)]
+    if not gpu:
+        if not all(thresholded(run, FG, 1 + i) for i, run in enumerate(runs)):
+            raise RuntimeError(("software smooth text is not thresholded", [[r.hex() for r in run] for run in runs]))
+        return
+    pools = [pooled(run, FG, 1 + i) for i, run in enumerate(runs[:5])]
+    if None in pools or len({p[0] for p in pools}) != 5 or not thresholded(runs[5], FG, 6):
+        raise RuntimeError(("five pairs in the pool and the sixth thresholded", pools, [r.hex() for r in runs[5]]))
 
 
 def fonts(machine, desk, shell, window, gpu):
@@ -181,6 +221,7 @@ def fonts(machine, desk, shell, window, gpu):
         raise RuntimeError(("the fonts list", done))
     classic_unchanged(desk, window)
     smooth_shades(machine, desk, window, gpu)
+    smooth_pool_full(machine, desk, shell, window, gpu)
 
 
 def run(machine, shell, window, gpu):

@@ -725,9 +725,10 @@ smooth 8 x 16 font, where the classic style uses the bitmap font. Every other bi
 of `k` must be zero. A GUI that does not know the bit refuses the list as
 malformed with `KERR_INVALID`, and the client then paints pixels. A style keeps
 its font until the next STYLE for that number. Where the GUI draws a list on the GPU, a smooth glyph
-shows its 15 shades of coverage, each the palette entry the GUI has loaded for its own colours that is
-nearest in RGB to that shade's blend of the style's fg and bg, from bg to fg. In software it draws fg
-where the coverage is 8 or more and bg elsewhere.
+shows its coverage on 5 levels: bg, three blends 1/4, 2/4 and 3/4 of the way from bg to fg, and fg.
+The blends are palette entries 16 to 30, which V2 GUI2 keeps for five (fg, bg) pairs at a time and
+rewrites as pairs come and go; a style whose pair finds them all in use by the same list, and the
+software path, draw fg where the coverage is 8 or more and bg elsewhere.
 A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with

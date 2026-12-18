@@ -125,10 +125,16 @@ pixels holds for Classic only.
   command `DL_FONT`). Each style slot names its font, so one list can mix them.
 - GUI2 holds both tilesets in TRAM. Classic glyphs use two nibble values as today. Smooth glyphs use
   all 16: nibble n is coverage n/15.
-- A style's palette bank maps nibble n to the palette index nearest in colour to
-  `bg + (fg - bg) × n / 15`, computed once when the style is first used. The raster is indexed, so
-  that is how a blend is shown; no palette entries are reserved. Coverage levels whose nearest
-  colours coincide collapse, which only reduces smoothness.
+- **Ruling R7b, 2026-12-19** (replaces the nearest-colour rule): GUI2 reserves palette entries
+  16–30, which nothing else loads (theme 0–15, sky 32–63, workstation art 64–95, shadow tints
+  96–255), as a pool of shades for five (fg, bg) pairs, three entries each at 1/4, 2/4 and 3/4 of
+  the way from bg to fg (integer RGB); entry 31 is unused. A smooth style's bank maps the 15
+  coverage nibbles evenly onto 5 levels: bg, the pair's three shades, fg. A list's pairs are
+  pinned while it runs; a new pair takes a free pool slot or the least recently used unpinned one.
+  A pair that finds the pool full draws thresholded (fg at coverage 8/15 or more, else bg), never a
+  nearest-colour guess. The shades are rewritten from the loaded RGB on every palette load, so a
+  theme change updates them. Under a window shadow a shade takes the tint of its pair's bg (1/4,
+  2/4) or fg (3/4), so shadowed text darkens like the rest of the window, without anti-aliasing.
 - In pixel mode (a canvas with no list) LIBKIT draws Smooth glyphs from the same coverage data,
   thresholded at 8/15, so pixel mode stays exact for Classic and close for Smooth.
 - `spec/abi/libgui-v1.md` (type 17) and `system/drawlist/drawlist.h` document the font bit.
