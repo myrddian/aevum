@@ -72,6 +72,27 @@ def move(machine, desk, window):
     return (x + MOVE, y + MOVE, w, h)
 
 
+def slow(machine, desk, shell, window):
+    """A step whose lists come every 100 ms for 2 s, each in a new colour. Once its hold has run out
+    the desktop must not be held again for the same step: from 0.5 s in, each list shows as it
+    comes, so no colour stays on screen for 200 ms (3.2M cycles), as it would behind another hold."""
+    machine.tool("console_send", id=shell, text="n")
+    machine.step(8_000_000)
+    shown, since, longest = None, 0, 0
+    for n in range(40):
+        machine.step(400_000)
+        now = colours(desk, window)
+        if now != shown:
+            shown, since = now, n
+        longest = max(longest, (n - since + 1) * 400_000)
+    if longest >= 3_200_000:
+        raise RuntimeError(("the desktop was held again by the same step", longest, shown))
+    done = wait(machine, shell, "DRAW SLOW")
+    machine.step(20_000_000)
+    if done != "DRAW SLOW 0" or colours(desk, window) != {60}:
+        raise RuntimeError(("the slow step's last list", done, colours(desk, window)))
+
+
 def held(machine, desk, shell, window, gpu):
     """The step held open, the step's last list, then a list just before the window closes. On
     DESKTOP the window is moved while the step is open, which composes it from its texture."""
@@ -89,6 +110,11 @@ def held(machine, desk, shell, window, gpu):
     machine.step(20_000_000)
     if shut != "DRAW SHUT 0" or colours(desk, moved) != {32}:
         raise RuntimeError(("the step's last list", shut, colours(desk, moved)))
+    if gpu:
+        slow(machine, desk, shell, moved)
+    else:
+        machine.tool("console_send", id=shell, text="n")
+        wait(machine, shell, "DRAW SLOW 0")
     machine.tool("console_send", id=shell, text="n")
     closed = wait(machine, shell, "DRAW CLOSED")
     machine.step(20_000_000)

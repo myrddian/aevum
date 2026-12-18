@@ -716,9 +716,10 @@ the copy. It runs the list before it replies, so the client may reuse the
 range at once. `GUI_DRAW_CONTINUES` (bit 0 of the flags) marks every list of a
 step but the last: the GUI runs each at once but shows the window's changes
 only after the last. While such a step is open on the GPU path the DESKTOP
-frame composes nothing, for at most 250 ms; after that the GUI shows the step
-as far as it has run, so a client that never sends the last list cannot stop
-the desktop. A GUI that knows type 17 accepts lists for every window
+frame composes nothing, for at most 250 ms once per step, and not while the
+window is minimised; after that the GUI shows the step as far as it has run,
+and each later list of the step as it comes, so a client that never sends the
+last list, or sends its lists slowly, cannot stop the desktop. A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 `KERR_INVALID` to the first list, after which the client presents pixels for

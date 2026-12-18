@@ -45,6 +45,8 @@ class GpuRun {
 static U0 DrawExpose(class Pane *p)
 {
     p->draw_gpu = false;
+    p->draw_open = false;
+    p->draw_late = false;
     p->expose_pending = !PostOrdered(p, GUI_EVENT_EXPOSE);
 }
 
@@ -250,16 +252,18 @@ static U0 GpuStart(class Pane *p)
 }
 
 // Holds a list's bounds until its step ends, then has the frame compose them from the texture.
-// Until then the texture is half drawn, and DrawHold keeps the frame from composing at all.
+// Until then the texture is half drawn, and DrawHold keeps the frame from composing at all. A step
+// whose hold ran out (draw_late) has each list shown as it comes, until the step ends.
 static U0 GpuShow(class GuiState *g, class Pane *p, Bool continues, I32 *bounds)
 {
     I32 *b = p->draw_held;
     I32 merged[4];
 
     p->draw_open = continues;
+    p->draw_late = p->draw_late && continues;
     PixelsUnion(bounds, b, merged);
     memcpy(b, merged, sizeof(merged));
-    if (continues) {
+    if (continues && !p->draw_late) {
         return;
     }
     for (I32 z = 0; z < stack_size && b[2] && !p->hidden; z++) {
@@ -275,18 +279,26 @@ static U0 GpuShow(class GuiState *g, class Pane *p, Bool continues, I32 *bounds)
     memset(b, 0, 4 * sizeof(I32));
 }
 
+// Whether pane p holds the frame: a step open on the GPU path, whose hold has not yet run out, in
+// a window that is shown.
+static Bool DrawHolds(class Pane *p)
+{
+    return p->used && p->draw_open && !p->draw_late && !p->hidden;
+}
+
 // Whether the DESKTOP frame waits for a step still open on the GPU path. Any compose of that window,
 // for its own damage or another's, a move or a theme, would read its half-drawn texture, so the frame
 // draws nothing until the step's last list. A hold lasts at most DRAW_HOLD_MS: then the open steps are
-// shown as they are, and the next hold waits for a turn with none open, so a client that never sends
-// its last list cannot stop the desktop.
+// shown as they are and marked late, and a late step holds no frame again until it ends (its last
+// list, the software path, an expose or a close), so a client that never sends its last list, or
+// sends lists slowly, cannot stop the desktop.
 static Bool DrawHold(class GuiState *g)
 {
     I32 none[4] = {0, 0, 0, 0};
     Bool open = false;
 
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
-        open = open || (g->panes[i].used && g->panes[i].draw_open);
+        open = open || DrawHolds(&g->panes[i]);
     }
     if (!open) {
         hold_on = false;
@@ -301,10 +313,12 @@ static Bool DrawHold(class GuiState *g)
     }
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         class Pane *p = &g->panes[i];
-        if (p->used && p->draw_open) {
-            GpuShow(g, p, false, none);
+        if (DrawHolds(p)) {
+            p->draw_late = true;
+            GpuShow(g, p, true, none);
         }
     }
+    hold_on = false;
     return false;
 }
 

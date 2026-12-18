@@ -39,7 +39,8 @@ Rules the protocol keeps:
   lists, all but the last with the continues flag. Each runs at once, but the window is
   composited only after the last, so a step never shows half done. On the GPU path the window's
   texture is half drawn meanwhile, so the desktop composes nothing until the last list, for at
-  most 250 ms; then it shows the step as it is, so a client cannot stop the desktop.
+  most 250 ms once per step; then it shows the step as it is and each later list as it comes, so
+  a client cannot stop the desktop.
 - **Text is batched.** A tile-program draw for each run is too dear: the spike measured 49,000
   to 103,000 cycles for a 100-glyph row, against 13,800 to 14,800 with ten rows in one band. The
   desktop collects runs, grouped by place on the 8-pixel tile grid and clip, and draws a batch as

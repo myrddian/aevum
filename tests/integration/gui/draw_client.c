@@ -19,7 +19,9 @@
  * A character then runs a step held open: a FILL of colour 30 that ends its step, then a FILL of 31
  * over it with continues set, and prints DRAW OPEN. The desktop must not show 31 while the step is
  * open (but, on the GPU path, does once its hold runs out). A character sends the last list, a FILL
- * of 32, and prints DRAW SHUT. A character after that has a task of its own open a second window,
+ * of 32, and prints DRAW SHUT. A character then runs a step of lists sent slower than the desktop's
+ * turns for 2 s (slow), which must hold the desktop once at most, and prints DRAW SLOW. A character
+ * after that has a task of its own open a second window,
  * send it a list and close it at once, which the desktop takes in one turn, and prints DRAW CLOSED
  * with both replies and the exposes the first window got meanwhile: the texture retired just after a
  * list must not cost the desktop a lost frame, which exposes every window that draws lists. It then
@@ -147,6 +149,18 @@ static int32_t close_other(void)
     return exposes;
 }
 
+/* A step that goes on for 2 s: a list of colour 40 + i with continues every 100 ms, slower than
+ * the desktop's turns, then one of 60 that ends it. Returns the first failed reply, or 0. */
+static int32_t slow(void)
+{
+    int32_t status = 0;
+    for (int32_t i = 0; i < 20 && !status; i++) {
+        status = fill(&window, (uint8_t)(40 + i), true);
+        TaskSleep(100);
+    }
+    return status ? status : fill(&window, 60, false);
+}
+
 static void wait_key(void)
 {
     while (!KeyAvail()) {
@@ -196,6 +210,8 @@ int main(void)
     Print("DRAW OPEN %d %d\n", got[0], got[1]);
     wait_key();
     Print("DRAW SHUT %d\n", fill(&window, 32, false));
+    wait_key();
+    Print("DRAW SLOW %d\n", slow());
     wait_key();
     int32_t exposes = close_other();
     Print("DRAW CLOSED %d %d %d %d\n", closed[0], closed[1], exposes, closed[2]);

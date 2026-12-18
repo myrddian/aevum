@@ -113,6 +113,7 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     // A step begun on the GPU goes on in the GUI's copy and no longer holds the frame (DrawHold):
     // the expose has the client draw the whole window again.
     p->draw_open = false;
+    p->draw_late = false;
 #endif
     if (dl_run(&t, draw_words, req->list.size / 4, bounds) != 0) {
         return KERR_INVALID;
