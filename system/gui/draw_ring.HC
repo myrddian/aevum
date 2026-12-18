@@ -7,7 +7,8 @@
 // The staging ring of the GPU path for draw lists (draw_gpu.HC). CORE refuses an upload to a
 // resource the open draft already uses, so a list's commands wait in ring_ops while the pixels they
 // copy are packed into ring_words. RingDrain uploads the packed rows once, into the next of
-// RING_POOL scratch allocations, then records the waiting commands in list order. The ring is
+// RING_POOL scratch allocations, with the staged map of the list's text (dl_text.HC), then records
+// the waiting commands in list order. The ring is
 // packed in shelves: ring_x is the next free column of the shelf of ring_h rows at ring_y. A full
 // draft is submitted ahead of the frame (GpuFlush), and once every allocation of the pool has
 // been written the lists that read them are waited for before the first is written again.
@@ -19,6 +20,7 @@
 #define GPU_FILL 0
 #define GPU_COPY 1
 #define GPU_KEY 2
+#define GPU_TEXT 3
 
 class RingOp {
     I32 op;        // GPU_FILL, GPU_COPY or GPU_KEY
@@ -35,6 +37,11 @@ static I32 ring_next;
 static I32 ring_x, ring_y, ring_h;
 static class RingOp ring_ops[RING_OPS];
 static I32 ring_count;
+
+static Bool TextStaged();
+static U0 TextUpload(I32 slot);
+static U0 TextEmit(class RingOp *o, CoreView image);
+static U0 TextDone();
 
 // Submits the lists recorded so far ahead of the frame, which leaves the draft empty for more.
 // Commits run in order, so the frame's own draft still copies what they drew.
@@ -80,18 +87,22 @@ static U0 GpuEmit(class RingOp *o, CoreView dst, CoreView src)
     failure = failure ? failure : status;
 }
 
-// The next pool allocation with the packed rows in it, or 0. Each is written once until the lists
-// that read it have run.
-static CoreView RingUpload()
+// The next pool allocation. Each is written once until the lists that read it have run.
+static I32 RingSlot()
+{
+    if (ring_next == RING_POOL) {
+        GpuSettle();
+    }
+    return ring_next++;
+}
+
+// Pool allocation i with the packed rows in it, or 0.
+static CoreView RingUpload(I32 i)
 {
     CoreSurface s = {0, RING_W, RING_ROWS, RING_W, 8, CORE_VRAM, 0, 0};
     CoreSurface info;
     U32 bytes = (ring_y + ring_h) * RING_W;
 
-    if (ring_next == RING_POOL) {
-        GpuSettle();
-    }
-    I32 i = ring_next++;
     if (!failure && !ring_buffers[i]) {
         failure = core_alloc(display, CORE_VRAM, RING_W * RING_ROWS, 0, &ring_buffers[i]);
     }
@@ -107,12 +118,25 @@ static CoreView RingUpload()
 // Records the waiting commands into image, after the rows they copy.
 static U0 RingDrain(CoreView image)
 {
-    CoreView view = ring_y + ring_h ? RingUpload() : 0;
+    Bool pixels = ring_y + ring_h != 0;
+    CoreView view = 0;
 
+    if (pixels || TextStaged()) {
+        I32 slot = RingSlot();
+        view = pixels ? RingUpload(slot) : 0;
+        if (TextStaged() && !failure) {
+            TextUpload(slot);
+        }
+    }
     for (I32 i = 0; i < ring_count && !failure; i++) {
         class RingOp *o = &ring_ops[i];
-        GpuEmit(o, image, o->staged ? view : image);
+        if (o->op == GPU_TEXT) {
+            TextEmit(o, image);
+        } else {
+            GpuEmit(o, image, o->staged ? view : image);
+        }
     }
+    TextDone();
     ring_count = 0;
     ring_x = 0;
     ring_y = 0;

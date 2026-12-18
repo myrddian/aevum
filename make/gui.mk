@@ -140,7 +140,7 @@ build/draw-probe: tests/integration/gui/draw_client.c system/drawlist/drawlist.h
 # LIBGUI's calls and checks on both desktops, then draw lists (type 17) on the V2 desktop.
 .PHONY: test-libgui
 test-libgui: build/gui-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
-             build/gui-v2.img
+             build/gui-v2.img build/compat/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/draw.py
 

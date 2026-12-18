@@ -180,6 +180,8 @@ class Pane {
     CoreResource texture;
     CoreView image; // visible area in the compositor's staging allocation
     U32 image_offset;
+    CoreView text_input;     // an input view of texture, a band's backdrop for its lists' text
+    CoreResource text_source; // the texture text_input views
 #endif
     I32 pages;      // a raster pane's raster passes still to draw in full, one a draw page
     I32 last[4];    // a pixel pane's rectangle copied to the other draw page only: x, y, w, h

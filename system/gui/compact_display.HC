@@ -49,6 +49,8 @@ static I32 CompactSurface(Bool boot, CoreResource *resource, CoreView *view)
 #include "tile_fallback.HC"
 #include "tile_text.HC"
 
+static I32 TextOpen();
+
 static I32 CompactOpen(Bool boot)
 {
     I32 status = core_backbuffer(display, CORE_RASTER_BACK, &raster_page);
@@ -64,7 +66,10 @@ static I32 CompactOpen(Bool boot)
     if (!status) {
         status = StartPP();
     }
-    return status ? status : TileOpen(boot);
+    if (!status) {
+        status = TileOpen(boot);
+    }
+    return status ? status : TextOpen();
 }
 
 static U0 CompactSpan(I32 y, I32 left, I32 width)

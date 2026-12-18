@@ -10,7 +10,8 @@ window (palette indices) must be equal at every checkpoint:
 - on create test c: hover, a tooltip, code clicks and the wheel, the tree, the map and tabs;
 - on a seeded 120-line project LONG, whose whole view takes more than one 16 KiB list: the wheel,
   keys, Page Down and the scroll bar, then a tooltip over the code view while it scrolls, Select All
-  and a resize between two wheel notches, with scrolling keys sent alongside the resize.
+  and a resize between two wheel notches, with scrolling keys sent alongside the resize. Last, a
+  Build that fails marks the error's line among lines in syntax colours, under Select All and after.
 
 Two checkpoints follow the desktop through losing what it drew with lists, which it recovers by
 posting the expose event: after the project's game borrowed the display and gave it back (a loan),
@@ -38,6 +39,7 @@ from create_views import VIEW, Map  # noqa: E402
 import create  # noqa: E402
 
 WHEEL_DOWN, WHEEL_UP = 0x03010007, 0x03010006
+BUILD = 31
 DOWN_KEY, PAGE_DOWN, KEY_A = 81, 78, 4
 X, Y, W, H = BODY
 # The toolbar's last button, Split, after ten buttons and three separators: its tooltip shows below
@@ -143,6 +145,7 @@ def scroll_screen(d):
     d.checkpoint("wheel-end")
     covered(d)
     review(d)
+    build_error(d)
 
 
 def width(d, pixels):
@@ -202,6 +205,21 @@ def review(d):
     d.act(0x03000001)
     d.push(motion(X + 500, VIEW_Y + 100), WHEEL_DOWN, WHEEL_DOWN & ~0x10000)
     d.checkpoint("resize-wheel")
+
+
+def build_error(d):
+    """LONG does not compile: Build fills its first error's line, between lines in syntax colours, in
+    the error's own pair. Select All then draws every line in the selection's pair, and a click in the
+    code view clears the selection again."""
+    d.wheel(WHEEL_UP, 45)
+    d.menu(BUILD, 1)
+    d.wait(lambda: "CC" not in d.tasks(), "the compiler to finish", ticks=80)
+    d.checkpoint("build-error")
+    d.act(key(CTRL), *tap(KEY_A), key(CTRL, False), ticks=2)
+    d.checkpoint("select-all-error")
+    x, y = cell(5, 3)
+    d.click(x, y + 6)
+    d.checkpoint("error-syntax")
 
 
 def seed_long(image, folder):

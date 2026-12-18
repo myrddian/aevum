@@ -5005,6 +5005,42 @@ uploaded the patch, and CREATE at 0.91M. The software glyphs are now most of GUI
 submitted ahead of each frame's, cost nothing measurable against sharing the frame's draft once
 the lists use less than half of it, so the simpler rule stays.
 
+## GPU text in draw lists
+
+2026-12-18. GUI2 now draws a LIBKIT list's TEXT on V2 with the tile program
+(`system/gui/dl_text.HC`, `dl_text_band.HC`) instead of software glyphs staged through the ring. Runs
+wait in a batch, grouped by their place on the 8-pixel tile grid and their clip, and a batch is one
+band: a pass that copies the texture's own pixels as the backdrop, since a band's output starts
+undefined and is stored whole, then one tile draw per group. The batch is flushed before a command
+that touches one of its runs, before a STYLE that changes a slot one of them uses, and when full. The
+staged map goes up with the ring's drain, into the same pool slot. A whole code view is one band.
+
+`make bench-create` in `create test`, before and after:
+
+| Case | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 666,666 / 5,500,000 | 750,000 / 4,100,000 |
+| Next button, latency / work | 750,000 / 4,800,000 | 750,000 / 5,100,000 |
+| Code wheel notch, latency / work | 3,666,666 / 3,000,000 | 2,833,333 / 2,100,000 |
+| Tree selection, latency / work | 1,666,666 / 1,500,000 | 1,666,666 / 1,600,000 |
+| Map press, latency / work | 3,500,000 / 2,400,000 | 3,416,666 / 2,500,000 |
+
+Sampled profiles (period 200, four actions of 40M cycles each, less four idle windows of the same
+length), CREATE plus GUI2 cycles per action:
+
+| Action | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Code wheel notch | 0.55M + 1.07M = 1.62M | 0.61M + 0.66M = 1.27M |
+| Whole code view, Page Down or Up | 0.92M + 7.14M = 8.06M | 1.13M + 0.76M = 1.88M |
+| Select All, then a click that clears it | 2.32M + 5.81M = 8.14M | 2.51M + 0.94M = 3.45M |
+
+`glyph_whole` (4.6M of a whole view) is gone. GUI2's share of a whole view is now spread over
+the batch (`TextEntries` 0.09M, `TextAdd`, `TextGroupFor` and `BoxJoin` about 0.06M each), the map
+upload through LIBG2 (`forward`, `can_copy`, `ordinary_range`, copies: about 0.3M) and LIBGFXCORE.
+Select All stays above 3M because of CREATE's side: it redraws the toolbar, whose `kit_icon` writes
+each pixel through `put` and `visible` (about 1.5M together). Tracking the batch's extent per pixel
+row cost 0.31M a whole view; a list of rows sorted by y replaced it.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

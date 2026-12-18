@@ -7,15 +7,17 @@
 // The GPU path for draw lists (draw_service.HC): a window on DESKTOP with a texture has each list
 // recorded into the frame draft, over its image. FILL is a draw_fill and COPY a draw_copy within
 // the image. PIXELS and KEYED go through the staging ring (draw_ring.HC) and are a draw_copy or a
-// draw_key from there. Until the tile program draws it, TEXT runs in software into the GUI's copy
-// of the window, whose glyph cells then go the way of PIXELS: a cell writes every pixel it covers,
-// so the stale copy around it does not matter. Every command is clipped by the list's CLIP, and
-// they run in list order. On this path the GUI's copy is no longer kept, so when the texture is
+// draw_key from there. On V2 TEXT is drawn by the tile program, in batches (dl_text.HC). Elsewhere,
+// and for a run the tile program cannot take, TEXT runs in software into the GUI's copy of the
+// window, whose glyph cells then go the way of PIXELS: a cell writes every pixel it covers, so the
+// stale copy around it does not matter. Every command is clipped by the list's CLIP, and they land
+// in list order. On this path the GUI's copy is no longer kept, so when the texture is
 // lost the client is sent GUI_EVENT_EXPOSE and redraws the whole window.
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
 
 #include "draw_ring.HC"
+#include "dl_text.HC"
 
 #define TEXT_PREFIX (5 + 4 * DL_STYLES)
 
@@ -93,6 +95,15 @@ static U0 GpuText(class GpuRun *r, U32 *c)
     I32 v[4];
     DlTarget t;
 
+    if (CompactDisplay()) {
+        GpuTextFlush(r);
+        if (!GpuVisible(r, c[1], c[2], DL_GLYPH_W * (I32)c[3], DL_GLYPH_H, v) || TextAdd(c, r->clip, v)) {
+            return;
+        }
+        // In software after the batch, which it may cover.
+        TextFlush();
+    }
+
     text_words[0] = DL_CLIP | 5 << 16;
     text_words[1] = r->clip[0];
     text_words[2] = r->clip[1];
@@ -149,17 +160,23 @@ static U0 GpuStep(class GpuRun *r, U32 *c)
         r->fg[c[1]] = c[2];
         r->bg[c[1]] = c[3];
         r->styled |= 1u << c[1];
+        TextStyle(c[1], c[2], c[3]);
     } else if (op == DL_TEXT) {
         GpuText(r, c);
     } else {
         GpuTextFlush(r);
         if (op == DL_COPY && GpuVisible(r, c[5], c[6], c[3], c[4], v)) {
             CoreRect from = {(I32)c[1] + v[0] - (I32)c[5], (I32)c[2] + v[1] - (I32)c[6], v[2] - v[0], v[3] - v[1]};
+            I32 source[4] = {from.x, from.y, from.x + from.w, from.y + from.h};
+            TextTouch(source);
+            TextTouch(v);
             RingCommand(image, GPU_COPY, v[0], v[1], from, 0);
         } else if (op == DL_FILL && GpuVisible(r, c[1], c[2], c[3], c[4], v)) {
             CoreRect rect = {v[0], v[1], v[2] - v[0], v[3] - v[1]};
+            TextTouch(v);
             RingCommand(image, GPU_FILL, 0, 0, rect, c[5]);
         } else if ((op == DL_PIXELS || op == DL_KEYED) && GpuVisible(r, c[1], c[2], c[3], c[4], v)) {
+            TextTouch(v);
             RingStage(r->p, r->page, v, op == DL_KEYED ? GPU_KEY : GPU_COPY, c[5]);
         }
     }
@@ -176,10 +193,12 @@ static U0 GpuList(class Pane *p, U8 *page, U32 *words, I32 count, I32 *bounds)
     r.clip[2] = p->surface_w;
     r.clip[3] = p->surface_h;
     list_running = true;
+    TextBegin(p);
     for (I32 at = 0; at < count && !failure; at += words[at] >> 16) {
         GpuStep(&r, words + at);
     }
     GpuTextFlush(&r);
+    TextFlush();
     RingDrain(p->image);
     list_running = false;
     memset(bounds, 0, 4 * sizeof(I32));

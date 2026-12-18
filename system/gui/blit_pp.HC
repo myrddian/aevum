@@ -15,12 +15,16 @@ static CoreView base_source, done_source, snap_view;
 
 // Each subview lives through publication. Bound the pool independently
 // of the number of lines changed or the number of moves in the session.
+// Draw lists' text (dl_text_band.HC) takes subviews only while BAND_COMPOSE
+// remain for the frame's composition.
+#define BAND_VIEWS 20
+#define BAND_COMPOSE 12
 class BandView {
     CoreView parent, view;
     CoreRect area;
 };
 
-static class BandView parts[12];
+static class BandView parts[BAND_VIEWS];
 static I32 part_count;
 
 static I32 SourcePP(CoreResource res, I32 height, CoreView *view, CoreBinding *input)
@@ -73,21 +77,23 @@ static CoreView BandTarget(CoreView parent, CoreRect area)
     if (area.w == GUI_WIDTH && area.h == GUI_HEIGHT) {
         return parent;
     }
-    if (part_count >= 12) {
+    if (part_count >= BAND_VIEWS) {
         failure = CONS32_DEVICE_NO_SPACE;
         return 0;
     }
     class BandView *slot = &parts[part_count++];
+    CoreSurface info;
     if (slot->view && slot->parent == parent && !memcmp(&slot->area, &area, sizeof(area))) {
         return slot->view;
     }
-    if (slot->view) {
+    // Releasing a window's texture dropped the subviews of its image along with it.
+    if (slot->view && !core_view_info(display, slot->view, &info)) {
         failure = core_drop_view(display, slot->view);
         if (failure) {
             return 0;
         }
-        slot->view = 0;
     }
+    slot->view = 0;
     slot->parent = parent;
     slot->area = area;
     failure = core_subview(display, parent, area, &slot->view);
