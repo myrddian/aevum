@@ -86,6 +86,13 @@ build/font8x16.h: assets/font8x16.txt build/cons32-fontgen
 build/font8x16.bin: assets/font8x16.txt build/cons32-fontgen
 	build/cons32-fontgen --bin $< > $@.tmp && mv $@.tmp $@
 
+# The smooth font is committed output of tools/fontsmooth/render.py. The build never runs that tool.
+build/font8x16_smooth.h: assets/font8x16-smooth.txt build/cons32-fontgen
+	build/cons32-fontgen --smooth $< > $@.tmp && mv $@.tmp $@
+
+build/font8x16_smooth.bin: assets/font8x16-smooth.txt build/cons32-fontgen
+	build/cons32-fontgen --smooth --bin $< > $@.tmp && mv $@.tmp $@
+
 # The source directories are prerequisites so that adding or removing a file regenerates the list.
 # A directory's time also moves when an editor writes a file in it, so the list is replaced only
 # when it differs: an unchanged list must not rebuild the CPU unit or retrain its profile.
@@ -345,9 +352,10 @@ test-memory: build/cons32-monitor build/memory-demo.c32u build/cons32-native bui
 	sh tests/integration/memory.sh build/cons32-monitor build/memory-demo.c32u
 	sh tests/integration/ram_size.sh build/cons32-monitor build/cons32-native build/cons32-mcp
 
-test-native: build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1 build/font8x16.bin
+test-native: build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1 build/font8x16.bin build/font8x16_smooth.bin build/font8x16_smooth.h
 	$(ODIN) test native $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/native-test
-	sh tests/integration/fontbin.sh build/cons32-fontgen assets/font8x16.txt build/font8x16.bin
+	sh tests/integration/fontbin.sh build/cons32-fontgen assets/font8x16.txt build/font8x16.bin \
+		assets/font8x16-smooth.txt build/font8x16_smooth.bin build/font8x16_smooth.h
 	sh tests/integration/native.sh build/cons32-native build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1
 	sh tests/integration/native-pairs.sh build/cons32-native build/cons32-monitor-v1 build/cons32-mcp-v1
 	sh tests/integration/native-blocks.sh build/cons32-native build/cons32-monitor-v1
