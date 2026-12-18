@@ -4918,14 +4918,14 @@ protocol or file format changed.
 
 A throwaway spike for the LIBKIT draw-command plan
 (`docs/superpowers/specs/2026-12-18-libkit-draw-commands-design.md`): can the desktop draw a
-100-glyph text row with the compact display's PP tile program (`tile_text.HC`) into a window's
+100-glyph text row with V2's PP tile program (`tile_text.HC`) into a window's
 texture cheaply? A scratch GUI2, driven from a poked control block, wrote the tile-map entries for
 the row, uploaded them with `core_upload`, loaded the colour pairs with `core_bind_remap` and drew
 the row in a band target over a `core_subview` of CREATE's texture (`p->image`), at texture
 (208, 96), then marked the screen area damaged. The code was not kept.
 
-Two profiles: the compact display is `--graphics v2` (what `make bench-create` and the CREATE tests
-run), full V2 is `--graphics emulator_2`. Desktop cycles are sampled profiles (`profile_start`,
+Two profiles: V2 is `--graphics v2` (what `make bench-create` and the CREATE tests
+run), and `--graphics emulator_2` is obsolete (older entries call it full V2). Desktop cycles are sampled profiles (`profile_start`,
 period 200) of GUI2 over 30 to 60 trigger frames, less the same frames with the same damage but no
 drawing. GPU cost is `core_measure` around the draws; a frame interval is about 266,700 edges.
 
@@ -4943,7 +4943,7 @@ LIBKIT's software glyphs cost about 200,000 cycles for the same row, so every va
 but only the batched one is under the 20,000-cycle go line. A band of its own costs about 35,000
 cycles a draw in LIBGFXCORE: band recording, descriptor flushes and, for each draw, `gc_constant`
 comparing the 64-word remap table with every constant already in the draft (`memcmp`, about
-11,000 by the tenth draw). On full V2 the first tile draw in a frame also adds about 55,000 of
+11,000 by the tenth draw). On `emulator_2` the first tile draw in a frame also adds about 55,000 of
 LIBG2 list and slot writes (`g2_copy_words`, `forward`, `ordinary_range`). Building the entries
 in HolyC costs about 100 cycles a glyph. The GPU side is small: one row is 2 % of a frame, and
 the frames stayed well inside one interval.

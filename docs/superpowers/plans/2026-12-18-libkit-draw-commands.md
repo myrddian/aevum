@@ -80,15 +80,15 @@ window's texture, so text, fills and scrolls cost no CPU work per pixel.
 - [ ] **Step 1:** In a scratch copy of the desktop, on a key or a timer, have GUI2 draw one 100-glyph row of the
   starter `GAME.C` text with the tile program into CREATE's window texture at (208, 96). Use bands over a subview of
   the texture, and mark the screen area damaged.
-- [ ] **Step 2:** On `--graphics v2` and on the compact display, measure:
+- [ ] **Step 2:** On `--graphics v2` and on the obsolete `emulator_2` profile, measure:
   - GUI2's CPU cycles for that row, with a sampled profile (`profile_start`, period 200), the way
     `scratchpad/prof2.py` grouped them;
   - the frame's GPU cost (`core_measure`).
 - [ ] **Step 3:** Compare the row's pixels with LIBKIT's `kit_text` of the same row (a screen dump of both).
 - [ ] **Step 4: Decide.** A profile goes if its row costs under **20K** CPU cycles, the frame still fits and the
   pixels match.
-  - If full V2 fails, stop and report the numbers to the owner.
-  - If only the compact display fails, note that its `TEXT` stays in software (Task 7 skips it).
+  - If V2 fails, stop and report the numbers to the owner.
+  - If only `emulator_2` fails, note that its `TEXT` stays in software (Task 7 skips it).
 - [ ] **Step 5:** Write the numbers and the verdict as a short "Draw-command spike" section at the end of
   `docs/research/perf-log.md`, then commit that file alone.
 

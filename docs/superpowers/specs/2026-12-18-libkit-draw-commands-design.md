@@ -47,7 +47,7 @@ stream of **draw commands**, which the desktop executes on the GPU into the wind
 ## Anti-goals
 
 - Any visible difference from today's rendering, on any display profile.
-- Breaking the V1 desktop, the compact (MiSTer) V2 display, tiled frames, or older clients: every
+- Breaking the V1 desktop, the V2 (MiSTer) display, tiled frames, or older clients: every
   one keeps working, if not faster.
 - A protocol that makes apps rewrite their drawing code.
 
@@ -58,10 +58,10 @@ stream of **draw commands**, which the desktop executes on the GPU into the wind
     equivalence").
   - Transfers include `COPY` within VRAM, overlap-safe like memmove, and `FILL`.
   - The pixel processors (`spec/graphics/pixel-processor-v1.md`) run small programs into band
-    targets. The compact display already draws terminal text with one such program
+    targets. V2 already draws terminal text with one such program
     (`system/gui/tile_text.HC`): an 8 x 16 font in a 4 bpp atlas, a tile map, `KEY` and `REMAP`
     with up to 16 fg/bg colour pairs a draw, placed at any pixel offset.
-- **Text on full V2.** Full V2 draws terminal text with a hardware glyph plane, which is
+- **Text on `emulator_2` (obsolete).** That profile draws terminal text with a hardware glyph plane, which is
   screen-wide, locked to the 8 x 16 screen grid and above everything. App windows will not use it:
   intra-window overlays such as tooltips and dialogs would have to cut holes in it.
 - **Ordering.** `core_upload` writes video memory at once, while frame commands run later. Pixels
@@ -133,7 +133,7 @@ stream of **draw commands**, which the desktop executes on the GPU into the wind
 
 ### Desktop: running a list
 
-- **GPU path.** A window on DESKTOP with a texture, on full V2 and the compact display, runs the
+- **GPU path.** A window on DESKTOP with a texture, on V2 and on the obsolete `emulator_2` profile, runs the
   list into its texture inside the frame draft:
   - `FILL` is a `draw_fill`, clipped.
   - `COPY` is a `draw_copy` within the texture.
@@ -181,13 +181,13 @@ stream of **draw commands**, which the desktop executes on the GPU into the wind
 ## Plan shape
 
 1. **Spike, thrown away afterwards.** In the desktop, draw one 100-glyph `TEXT` row with the tile
-   program into a floating window's texture, on full V2 and on the compact display. Measure the
+   program into a floating window's texture, on V2 and on the obsolete `emulator_2` profile. Measure the
    desktop's CPU cycles and the frame's GPU cost, and compare with LIBKIT's software glyphs (about
    200K cycles a row).
    - Go: under 20K CPU cycles a row and a frame that still fits, judged per profile.
-   - The 3M targets apply to full V2, the profile `make bench-create` runs. If full V2 fails and the
-     compact display passes, stop and come back to the owner with the numbers before going on.
-     If only the compact display fails, it keeps the software executor for `TEXT`.
+   - The 3M targets apply to V2, the profile `make bench-create` runs. If V2 fails and `emulator_2`
+     passes, stop and come back to the owner with the numbers before going on.
+     If only `emulator_2` fails, it keeps the software executor for `TEXT`.
 2. Protocol, the LIBGUI call, the software executor and LIBKIT's recorder. Correct everywhere and
    not yet faster; every probe and replay stays identical.
 3. GPU `FILL`, `COPY` and `PIXELS`, and expose recovery.
@@ -219,11 +219,11 @@ stream of **draw commands**, which the desktop executes on the GPU into the wind
 
 - Commit the staged client-side scroll and damage-merge work first, as its own change: it is
   correct and measured, and `kit_scroll` keeps its meaning here.
-- Full V2's hardware glyph plane is not used for app windows.
+- The `emulator_2` profile's hardware glyph plane is not used for app windows.
 - The desktop drops its RAM copy on the GPU path and relies on expose for recovery.
 - The command buffer is a separate 16 KiB allocation, not part of the image allocation, so that
   `GUI_SURFACE` resizes leave it alone.
-- A spike gates the rest, judged per profile, with the targets on full V2.
+- A spike gates the rest, judged per profile, with the targets on V2.
 - Pixels with gaps use a keyed command rather than an icon atlas; an icon command can come later.
 - Long steps go as several lists with a *continues* flag, so the screen never shows half a step.
 - A desktop that knows draw lists never refuses one mid-life; only older desktops refuse, at the

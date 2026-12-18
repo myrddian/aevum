@@ -74,7 +74,7 @@ Click Swatches and press Q to quit. The shell stays open. Closing a
 LIBGUI pixel pane signals the application so it can clean up and exit.
 Full-screen programs take the display until they exit. Try run afterglow
 in a V2 shell and press Q to return. V2 cannot hold a program.
-On emulator_1 and emulator_2, Ctrl+Alt+F12 holds it. Press e to end
+On obsolete emulator_1 and emulator_2, Ctrl+Alt+F12 holds it. Press e to end
 the program or k to keep it held for resume.
 Ctrl+Alt+F1 shows the GUI's log, Ctrl+Alt+F2 a rescue SHELL, and
 Ctrl+Alt+F12 the GUI again.

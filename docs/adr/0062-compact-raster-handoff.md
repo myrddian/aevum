@@ -5,6 +5,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # 0062. Allow a cooperative raster handoff on compact V2
 
+(Later: V2, the `--graphics v2` profile, became the only graphics hardware. `emulator_1` and `emulator_2` (once
+called full V2) are obsolete simulator profiles, and "compact" in this record means V2. See
+[ADR 0059](0059-hardware-canonical-v2.md).)
+
 ## Context
 
 The compact GUI owns the only raster. A full-screen game launched in

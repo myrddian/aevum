@@ -7,6 +7,10 @@ particular purpose. See LICENSE for the terms governing use, modification, and r
 
 # 0045. Default to Graphics V2 on the host
 
+(Later: V2, the `--graphics v2` profile, became the only graphics hardware. `emulator_1` and `emulator_2` (once
+called full V2) are obsolete simulator profiles, and "compact" in this record means V2. See
+[ADR 0059](0059-hardware-canonical-v2.md).)
+
 13 December 2026. Accepted by the owner.
 
 ## Context
