@@ -58,6 +58,10 @@ keep writing to their console exactly as they do now. TERM is a new view of a co
   reads the kernel grid and is unaffected. Tests that read glyphs off the screen (`glyph_read`, the
   tests' glyph matcher) must keep passing, by using the Classic font where they read glyphs or by
   learning the smooth one.
+- **Orphans on console 1** (ruling R11, 2026-12-19). A TERM that is killed or crashes cannot end its
+  program's tasks, which the kernel moves to console 1; the desktop ends them for every TERM it
+  started (`system/gui/task_tree.HC`), but a TERM started by hand from a SHELL is not covered, and
+  its tasks land on console 1 as any freed console's do (ADR 0027).
 
 ## Constraints
 

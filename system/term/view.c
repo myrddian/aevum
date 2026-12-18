@@ -153,8 +153,8 @@ static void view_draw(KitObject *self, KitCanvas *canvas)
         v->ink_stamp = canvas->theme->stamp;
     }
     draw_frame(v, canvas);
-    if (v->console <= 0) {
-        return;
+    if (v->console <= 0 || v->all) {
+        return; /* cells holds no whole read of the console at its size: the next poll draws it all */
     }
     int32_t first = clamp((clip.y - t.y) / KIT_GLYPH_H, 0, v->rows);
     int32_t last = clamp((clip.y + clip.h - t.y + KIT_GLYPH_H - 1) / KIT_GLYPH_H, 0, v->rows);
@@ -163,8 +163,9 @@ static void view_draw(KitObject *self, KitCanvas *canvas)
     }
 }
 
-/* A new size of the window: the console follows, and is read and drawn again whole. A failed
- * ConResize leaves the console at its size, drawn in the corner of the area. */
+/* A new size of the window: the console follows, and is read again whole at once, so the step that
+ * placed the view draws it at its new size. A failed ConResize leaves the console at its size, drawn
+ * in the corner of the area. */
 static void view_place(KitObject *self, KitRect area)
 {
     TermView *v = (TermView *)self;
@@ -181,6 +182,7 @@ static void view_place(KitObject *self, KitRect area)
         v->cursor_y = -1;
     }
     v->all = true;
+    term_view_poll(v); /* cells now has the old size's stride: read it again before this step draws */
 }
 
 /* Keys and characters go to the console; they change nothing in the window until the console's
@@ -192,7 +194,7 @@ static bool view_event(KitObject *self, const KitEvent *event)
     if (v->console <= 0 || !term_keys_event(&v->keys, v->console, event)) {
         return false;
     }
-    kit_damage((KitRect){0, 0, 0, 0});
+    kit_damage((KitRect){0, 0, 0, 0}); /* an empty mark: nothing changed, so no whole redraw */
     return true;
 }
 

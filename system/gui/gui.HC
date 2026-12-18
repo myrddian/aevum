@@ -35,6 +35,7 @@ static class GuiState gui;
 #include "workstation.HC"
 #endif
 #include "chrome.HC"
+#include "task_tree.HC"
 #include "pane.HC"
 #include "text_pane.HC"
 #include "bench.HC"

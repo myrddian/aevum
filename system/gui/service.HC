@@ -68,6 +68,7 @@ static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *re
     class Pane *p = &g->panes[slot];
 
     p->task = sender;
+    TermTreeAdopt(p, sender);
     p->events = req->events;
     p->shared_id = req->handle;
     p->shared_base = base;
@@ -235,13 +236,15 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
     return KERR_NOT_FOUND;
 }
 
-// Bound work per turn. A one-way post cannot establish a buffer handoff.
+// Bound work per turn, after the TERM task trees (task_tree.HC). A one-way post cannot establish a
+// buffer handoff.
 static U0 ServiceDrain(class GuiState *g)
 {
     KMessage msg;
     I32 i;
     I32 result;
 
+    TermTreeTurn(g);
     if (service_port < 0) {
         return;
     }

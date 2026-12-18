@@ -25,7 +25,7 @@ from term_tile import Tiles  # noqa: E402
 # The right half of the tiled pane area, under its title row: 512 x 688, so 63 x 42 cells.
 LEFT, BODY_TOP, WIDTH, HEIGHT = 512, 32, 512, 688
 MARGIN = 4
-# The colour probe's attributes (tests/integration/gui/term_colours.c), 3 rows under its COLOURS line.
+# The colour probe's attributes (tests/integration/gui/term_colours.c), on console row 3.
 ATTRS = [0x40, 0x71, 0xa2, 0xd3, 0x04, 0x35, 0x66, 0x97, 0xc8, 0xf9, 0x2a, 0x5b, 0x8c, 0xbd, 0xee, 0x1f, 0x90, 0xc1]
 COLOUR_ROW = 3
 
@@ -92,6 +92,10 @@ def term_shell(t, before):
     t.command("term")
     task, console = t.term()
     t.wait(lambda: t.lines(console), "SHELL's prompt in TERM's console")
+    # The console starts at the tile's size, so SHELL's banner is on its first row.
+    size = [(c["w"], c["h"]) for c in t.m.tool("console_list")["consoles"] if c["id"] == console]
+    assert size == [((WIDTH - 2 * MARGIN) // 8, (HEIGHT - 2 * MARGIN) // 16)], size
+    assert t.m.tool("console_cells", id=console)["lines"][0].startswith("CONS-32 shell"), t.lines(console)
     t.type("ver\n")
     t.wait(lambda: any(line.startswith("CONS-32 shell") for line in t.lines(console)), "ver's output in TERM")
     t.step(2)
@@ -106,18 +110,34 @@ def term_shell(t, before):
     return task
 
 
-def term_kill(t, task, before):
-    """TERM killed from the boot SHELL: its SHELL and everything it started end too, so no SHELL is
-    left on console 1, and the task list is what it was before TERM started."""
-    shells = [int(line.split()[3]) for line in t.log() if line.startswith("GUI open") and line.endswith("/BIN/SHELL")]
-    assert len(shells) == 1, t.log()
-    t.m.tool("console_send", id=shells[0], events=chars("kill %d\n" % task))
+def kill(t, task, before):
+    """Kills task from the boot SHELL; within 3 s TERM is gone and the tasks are those before it."""
+    t.m.tool("console_send", id=t.shell, events=chars("kill %d\n" % task))
     try:
-        t.wait(lambda: t.gone(before), "TERM and its SHELL to end", ticks=12)
+        t.wait(lambda: t.gone(before), "TERM and its SHELL to end", ticks=3)
     except AssertionError as failure:
         raise AssertionError((failure, "tasks", t.names(), "before", before)) from None
     t.step(3)
     assert t.names() == before, (t.names(), before)
+
+
+def term_kill(t, task, before):
+    """TERM killed from the boot SHELL: its SHELL and everything it started end too, so no SHELL is
+    left on console 1, and the task list is what it was before TERM started."""
+    kill(t, task, before)
+
+
+def term_kill_desktop(t):
+    """The same for a TERM the desktop starts on DESKTOP, where it opens a floating window. DESKTOP
+    opens a SHELL pane of its own when first shown."""
+    t.command("frame DESKTOP")
+    t.wait(lambda: "GUI frame DESKTOP" in t.log(), "the switch to DESKTOP")
+    t.step(3)
+    before = t.names()
+    t.command("term")
+    task, console = t.term()
+    t.wait(lambda: t.lines(console), "SHELL's prompt in TERM's console")
+    kill(t, task, before)
 
 
 def term_colours(t, before):
@@ -129,9 +149,8 @@ def term_colours(t, before):
     task, console = t.term()
     t.wait(lambda: "COLOURS" in t.lines(console), "the colour probe to print")
     t.step(3)
-    # The probe may print before TERM's console takes its tile's size, which keeps the bottom rows.
-    row = t.m.tool("console_cells", id=console)["lines"].index("COLOURS") + COLOUR_ROW
-    y = BODY_TOP + MARGIN + 16 * row
+    assert t.m.tool("console_cells", id=console)["lines"][0] == "COLOURS", "the probe did not start at the top"
+    y = BODY_TOP + MARGIN + 16 * COLOUR_ROW
     rows = t.region(LEFT + MARGIN, y, 16 * len(ATTRS), 16)
     wrong = []
     for i, attr in enumerate(ATTRS):
@@ -154,12 +173,18 @@ def main():
             t = Term(m)
             t.step(8)
             before = t.names()
+            # The boot SHELL's console, from the GUI's log before it scrolls.
+            shells = [int(line.split()[3]) for line in t.log() if line.startswith("GUI open") and line.endswith("/BIN/SHELL")]
+            assert len(shells) == 1, t.log()
+            t.shell = shells[0]
             task = term_shell(t, before)
             print("PASS term_shell")
             term_kill(t, task, before)
             print("PASS term_kill")
             term_colours(t, before)
             print("PASS term_colours")
+            term_kill_desktop(t)
+            print("PASS term_kill_desktop")
     print("TERM runs a program on its own console, draws its cells and ends its task tree with it")
 
 

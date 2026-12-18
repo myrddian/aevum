@@ -9,8 +9,6 @@
 // that program ends, ending it, and the title strip, which shows done N afterwards. text_pane.HC
 // draws the console's cells.
 
-#define PANE_TASKS 64 // the task table's entries (spec/abi/kernel-v1.md#task-table)
-
 static class Pane *scroll_drag;
 static Bool pane_ended; // PaneCheck saw a program end since the who line last looked
 
@@ -174,37 +172,8 @@ static U0 PaneMove(class Pane *p, I32 number, I32 x, I32 y, I32 w, I32 h)
     PaneConsoleResize(p, number);
 }
 
-// Kills root's descendants in the task table, and root too when with_root is set. The kernel has
-// no call that lists a console's tasks, so they are found through the parent field, which a task
-// keeps after its parent has ended, so an ended root still leads to them.
-static U0 PaneTreeKill(I32 root, Bool with_root)
-{
-    Bool tree[PANE_TASKS];
-    KTaskInfo info;
-    Bool grew = true;
-    I32 id;
-
-    memset(tree, 0, sizeof(tree));
-    tree[root] = true;
-    while (grew) {
-        grew = false;
-        for (id = 2; id < PANE_TASKS; id++) {
-            if (!tree[id] && TaskInfo(id, &info) == 0 && info.state != TASK_FREE &&
-                info.parent >= 0 && info.parent < PANE_TASKS && tree[info.parent]) {
-                tree[id] = true;
-                grew = true;
-            }
-        }
-    }
-    for (id = 2; id < PANE_TASKS; id++) {
-        if (tree[id] && (id != root || with_root)) {
-            TaskKill(id);
-        }
-    }
-}
-
 // Ends the pane's program and every task it started, and theirs (rulings R2 and R2a), so none
-// moves to console 1 when the console is freed, even after the program has ended. If the id names
+// moves to console 1 when the console is freed, even after the program has ended (task_tree.HC). If the id names
 // a live task the GUI did not start, or any live task after PaneCheck saw the program end (another
 // pane's program, say), the id was reused: nothing is killed, and GUI close P orphans is logged.
 static U0 PaneTasksEnd(class Pane *p, I32 number)
@@ -220,25 +189,7 @@ static U0 PaneTasksEnd(class Pane *p, I32 number)
         "GUI close %d orphans\n", number;
         return;
     }
-    PaneTreeKill(p->task, live);
-}
-
-// Ends the tasks of a TERM the GUI started into a tile (PaneReserve) once TERM itself has ended
-// without ending them, killed or crashed: the kernel freed its console with it and moved them to
-// console 1, where a SHELL could take the session's keyboard (ADR 0027's orphan item). A TERM that
-// ends on its own ends them first (system/term/term.c); one still running ends them when its window
-// closes. A TERM's id that now names another task leads nowhere.
-static U0 PaneTreeEnd(class Pane *p)
-{
-    KTaskInfo info;
-
-    if (p->tree_task <= 1 || p->tree_task >= PANE_TASKS) {
-        return;
-    }
-    if (TaskInfo(p->tree_task, &info) == 0 && info.state != TASK_FREE) {
-        return;
-    }
-    PaneTreeKill(p->tree_task, false);
+    TaskTreeKill(p->task, live);
 }
 
 // Ends pane number: its tasks, its console and its shadows. The slot is then free.
@@ -254,7 +205,7 @@ static U0 PaneEnd(class Pane *p, I32 number)
         if (p->draw_handle > 0) {
             ShmClose(p->draw_handle);
         }
-        PaneTreeEnd(p);
+        TermTreeEnd(p, true);
         p->used = false;
         return;
     }

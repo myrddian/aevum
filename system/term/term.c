@@ -20,7 +20,7 @@
  *
  * When TERM ends, it ends its program and every task that program started first, so that none
  * moves to console 1 when TERM's console is freed (ADR 0027's orphan item). A TERM that is killed or
- * crashes cannot: the desktop ends the tree of a TERM it started (system/gui/pane.HC PaneTreeEnd). */
+ * crashes cannot: the desktop ends the tree of a TERM it started (system/gui/task_tree.HC). */
 
 #define TERM_PROGRAM "/BIN/SHELL"
 #define TERM_ARGS_MAX 256
@@ -171,7 +171,10 @@ int main(int argc, char **argv)
     }
     view->smooth = !start.classic;
     kit_window_root(kw, (KitObject *)view);
-    child = start_program(kw, view, &start);
+    /* A tile's body reaches the window as a resize the desktop posts while it answers the open
+     * (system/gui/surface.HC SurfaceTile), so one step places the view at it, and the console and
+     * its program start at the size they are shown at. On DESKTOP no resize comes. */
+    child = kit_window_step(kw) == 0 ? start_program(kw, view, &start) : KERR_NOT_FOUND;
     if (child < 0) {
         Print("TERM: cannot run %s: %d\n", start.program, child);
         kit_window_close(kw);
