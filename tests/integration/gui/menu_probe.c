@@ -18,7 +18,9 @@
  * CLASS, each name, version, where and PASS or FAIL as kit_create makes that class or not, then
  * CLASSES and the count, and q quits. First it sends malformed trees
  * straight to the desktop, and a registry request in a short range, each of which must be refused
- * with KERR_INVALID. */
+ * with KERR_INVALID. Each placement of its root prints PLACE and the window's width and height
+ * (tests/integration/gui/term_tile.py). Started with exit it ends after 0.5 s, and with late after
+ * 8 s, neither opening a window. */
 
 #define CMD_NEW 1
 #define CMD_SAVE 2
@@ -41,7 +43,13 @@ static bool logger_event(KitObject *self, const KitEvent *e)
     return false;
 }
 
-static const KitClassTable logger_class = {KIT_OBJECT_V1, "MenuLogger", sizeof(KitObject), 0, 0, 0, 0, 0,
+static void logger_place(KitObject *self, KitRect area)
+{
+    (void)self;
+    Print("PLACE %d %d\n", area.w, area.h);
+}
+
+static const KitClassTable logger_class = {KIT_OBJECT_V1, "MenuLogger", sizeof(KitObject), 0, 0, 0, logger_place, 0,
                                            logger_event, 0, 0};
 
 /* Tree 1 has New, Save and Quit in File. Tree 2 has Open and Revert where New and Save were. */
@@ -189,10 +197,20 @@ static void check_classes(KitWindow *kw)
     Print("%s classes_short %d\n", short_range == KERR_INVALID ? "PASS" : "FAIL", short_range);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     KitWindow *kw;
     bool running = true;
+
+    if (argc > 1 && strcmp(argv[1], "exit") == 0) {
+        TaskSleep(500);
+        Print("NOWINDOW\n");
+        return 0;
+    }
+    if (argc > 1 && strcmp(argv[1], "late") == 0) {
+        TaskSleep(8000);
+        return 0;
+    }
 
     kit_register(&logger_class);
     kw = kit_window_open("Probe window", 320, 208, 320, 208);

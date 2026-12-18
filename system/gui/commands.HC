@@ -196,17 +196,60 @@ static Bool CommandProgram(class GuiState *g, U8 *name, U8 *path)
     return false;
 }
 
+// Whether path names program, compared without case.
+static Bool CommandIs(U8 *path, U8 *program)
+{
+    return strlen(path) == strlen(program) && CompleteSame(path, program, strlen(path));
+}
+
+// Starts TERM, path, with args, and keeps it the tile a split of the focused pane makes, which gets
+// the focus, for its LIBKIT window (PaneReserve). A TERM that has already ended gets none. On DESKTOP
+// returns COMMAND_NO_PANE without starting it, for CommandOpen to open it as before.
+static I32 CommandTerm(class GuiState *g, U8 *path, U8 *args)
+{
+    KTaskInfo info;
+    I32 task;
+    I32 pane;
+
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        return COMMAND_NO_PANE;
+    }
+#endif
+    task = TaskRunWith(path, *args ? args : NULL, TASK_INTERACTIVE, 0);
+    if (task < 0) {
+        CmdlineMessage(g, "could not start: ", path);
+        return COMMAND_FAILED;
+    }
+    pane = PaneReserve(g, task);
+    if (pane < 0 && TaskInfo(task, &info) == 0 && info.state != TASK_FREE && info.parent == TaskId()) {
+        TaskKill(task);
+        CmdlineMessage(g, "no room for a pane: ", path);
+        return COMMAND_FAILED;
+    }
+    if (pane < 0) {
+        return COMMAND_NO_PANE;
+    }
+    FocusSet(g, pane);
+    return pane;
+}
+
 // Runs path with args in a new pane split from the focused one, which gets the focus. The pane is
 // of the kind g->opening names, or a pixel pane of the listed size when it names a text pane and
-// /SYS/PIXELS.TXT lists path.
+// /SYS/PIXELS.TXT lists path. In a tiled frame TERM gets an empty tile for its window instead
+// (CommandTerm).
 static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
 {
     class Pane *focused = g->focus >= 0 ? &g->panes[g->focus] : NULL;
     I32 pane;
 
     if (g->opening.kind == PANE_TEXT) {
-        if (strlen(path) == strlen(GUI_LOGO) && CompleteSame(path, GUI_LOGO, strlen(path))) {
+        if (CommandIs(path, GUI_LOGO)) {
             return LaunchLogo(g);
+        }
+        pane = CommandIs(path, GUI_TERM) ? CommandTerm(g, path, args) : COMMAND_NO_PANE;
+        if (pane != COMMAND_NO_PANE) {
+            return pane;
         }
         PixelsListed(path, &g->opening);
     }

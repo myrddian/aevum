@@ -313,6 +313,19 @@ another tiled frame is showing, the GUI shows DESKTOP first, as F9 does,
 and F9 returns to that frame. A request the GUI refuses leaves the frame
 shown as it was.
 
+The exception is `/BIN/TERM`. Run from the command line while a tiled frame
+is showing, it gets a reserved tile: the split of the focused pane that
+any program would get, empty under a title of its task name. The first
+`gui_open_kit` from that task, or from a task it started, fills the tile
+in whatever frame holds it, and the frame shown does not change. The GUI
+then posts the resize event below with the tile's body, the tile less its
+16 pixel title, at once when that differs from the opening image, and
+again whenever a split, a close or a divider changes the tile's size. A
+body under the least body is reported at the least body, with the width
+rounded up to a multiple of 4, and is clipped. A tile that no window claims within 5 seconds,
+or whose task ends first, closes. On DESKTOP, `/BIN/TERM` opens as any
+other program does.
+
 A desktop window's body, the part under its 16 pixel title, is at most
 1024 × 688: the zoomed window is 1024 × 704 including the title, between
 the frame bar and the command line. That is the largest image

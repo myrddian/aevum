@@ -213,13 +213,19 @@ run-gui-v2-tiled: build/cons32-desktop build/kernel.c32n build/gui-v2.img
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
-             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame
+             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame test-gui-v2-term-tile
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
 test-gui-v2-menus: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/default.img \
                    build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
+
+# A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
+.PHONY: test-gui-v2-term-tile
+test-gui-v2-term-tile: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img \
+                       build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term_tile.py
 
 # CREATE's chrome, read back from the raster, draws with the theme's 16 roles only, under FRIENDLY and WORK.
 .PHONY: test-gui-v2-frame
