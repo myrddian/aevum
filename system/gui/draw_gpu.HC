@@ -251,10 +251,24 @@ static U0 GpuStart(class Pane *p)
     // Lists still to run may use the texture.
     GpuSettle();
     ScreenUpload(p, 0, 0, p->surface_w, p->surface_h);
+    // The copy has no smooth text shades: the texture no longer shows the pool's pairs.
+    p->smooth_pairs = 0;
     PixelsUnion(p->patch, p->draw_held, merged);
     memcpy(p->draw_held, merged, sizeof(merged));
     memset(p->patch, 0, sizeof(p->patch));
     p->draw_gpu = !failure;
+}
+
+// The smooth text pool pairs an open window's texture may show (smooth_text.HC).
+static U32 SmoothShown()
+{
+    U32 shown = 0;
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        if (gui.panes[i].used) {
+            shown |= gui.panes[i].smooth_pairs;
+        }
+    }
+    return shown;
 }
 
 // Holds a list's bounds until its step ends, then has the frame compose them from the texture.

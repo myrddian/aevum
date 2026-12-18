@@ -141,7 +141,10 @@ the right and below each window, clipped to the desktop and hidden by
 higher windows. The shadow occupies no client cells or hit area. Its
 output colours use session palette indices 96–175 for light shading and
 176–255 for deeper shading, each ordered by the source indices 0–15
-then 32–95. An overlap takes the darker shade once. The GUI reads the
+then 32–95. Indices 16–30 are the desktop's smooth text shades (see
+draw lists, type 17): under a shadow each takes the shade of its pair's
+background (the 1/4 and 2/4 blends) or foreground (the 3/4 blend), so
+shadowed smooth text is not anti-aliased. An overlap takes the darker shade once. The GUI reads the
 first `SHADOWS=` line in `/SYS/BOOT.CFG`. Setting `SHADOWS=OFF` disables
 shadows and the extra palette setup. Tiled panes do not cast shadows.
 
@@ -293,7 +296,8 @@ window or change its fields. Each task can have one pixel window and multiple co
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
 per pixel and exactly `w.width` bytes per row. The first 16 colours follow
-the session theme. On DESKTOP a new window opens in front. In a tiled
+the session theme. On V2, indices 16–30 are reserved by the desktop for smooth text shades: their
+colours change as smooth styles come and go, so a client image should not use them. On DESKTOP a new window opens in front. In a tiled
 frame the GUI splits the focused pane along its longer side or fills an
 empty frame. It clips the fixed image to the body under the title
 and fills any unused area in the theme's body colour. Resizing changes the
@@ -726,9 +730,11 @@ of `k` must be zero. A GUI that does not know the bit refuses the list as
 malformed with `KERR_INVALID`, and the client then paints pixels. A style keeps
 its font until the next STYLE for that number. Where the GUI draws a list on the GPU, a smooth glyph
 shows its coverage on 5 levels: bg, three blends 1/4, 2/4 and 3/4 of the way from bg to fg, and fg.
-The blends are palette entries 16 to 30, which V2 GUI2 keeps for five (fg, bg) pairs at a time and
-rewrites as pairs come and go; a style whose pair finds them all in use by the same list, and the
-software path, draw fg where the coverage is 8 or more and bg elsewhere.
+The blends are palette entries 16 to 30, which V2 GUI2 reserves for five (fg, bg) pairs at a time.
+A pair keeps its entries while any open window may still show it, until that window is drawn again
+whole from the GUI's copy. A style whose pair finds no free entries, a style whose fg or bg is itself
+16 to 30, and the software path draw fg where the coverage is 8 or more and bg elsewhere. A theme
+change rewrites the blends' colours.
 A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with

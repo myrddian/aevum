@@ -85,7 +85,6 @@ static U0 TextBegin(class Pane *p)
     memset(text_fg, 0, sizeof(text_fg));
     memset(text_bg, 0, sizeof(text_bg));
     text_smooth = 0;
-    SmoothBegin();
 }
 
 static Bool BoxesMeet(I32 *a, I32 *b)
@@ -276,7 +275,7 @@ static U0 TextStyle(I32 k, U8 fg, U8 bg, Bool smooth)
     text_bg[k] = bg;
     text_smooth = smooth ? text_smooth | bit : text_smooth & ~bit;
     if (smooth) {
-        SmoothRamp(text_ramp[k], fg, bg);
+        SmoothRamp(text_ramp[k], fg, bg, &text_pane->smooth_pairs);
     }
 }
 

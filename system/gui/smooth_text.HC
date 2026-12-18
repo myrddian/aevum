@@ -14,12 +14,15 @@
 //
 // The shades live in a pool of palette entries 16 to 30, which nothing else loads (theme 0-15, sky
 // 32-63, workstation art 64-95, shadow tints 96-255): five (fg, bg) pairs of three entries, entry 31
-// unused. A pair keeps its entries while lists use it; the current list's pairs are pinned, and a new
-// pair takes a free entry set or the least recently used unpinned one. A pair that finds the pool full
-// is drawn thresholded, ink where the coverage is 8 or more and paper elsewhere, as in software. The
-// entries' colours are made again from the loaded RGB whenever the GUI loads palette entries, so a
-// theme change rewrites them. Under a window shadow a pool entry takes the tint of its pair's paper
-// (shades 1/4 and 2/4) or ink (3/4), through the shadow remaps (shadows.HC).
+// unused (ruling R8, 2026-12-19). A pair is never taken from a window that may still show it: each
+// pane keeps a mask of the pairs its lists drew with, cleared when its texture is drawn again whole
+// from the GUI's copy (GpuStart, after an expose, a resize or a loan) and ignored once it closes. A
+// pair is free only when no open pane's mask holds it. A smooth style whose pair finds no free entries,
+// or whose fg or bg is itself a pool entry, is drawn thresholded, ink where the coverage is 8 or more
+// and paper elsewhere, as in software. The entries' colours are made again from the loaded RGB
+// whenever the GUI loads palette entries, so a theme change and the restore after a loan rewrite them.
+// Under a window shadow, still or moving, a pool entry shades as its pair's paper (shades 1/4 and
+// 2/4) or ink (3/4) does (shadows.HC).
 #include "../../build/font8x16_smooth.h"
 
 #define SMOOTH_POOL 16 // the pool's first palette entry
@@ -28,17 +31,15 @@
 class SmoothPair {
     Bool live;
     U8 fg, bg;
-    U32 used; // smooth_clock when a list last used it
 };
 
 static CoreResource smooth_tiles;
 static CoreView smooth_src;
 static U32 smooth_atlas[2 * TILE_WORDS];
 static class SmoothPair smooth_pairs[SMOOTH_PAIRS];
-static U32 smooth_pinned; // a bit for each pair the current list uses
-static U32 smooth_clock;
 
 static U0 ShadowPool();
+static U32 SmoothShown();
 
 // When the display opens, after TileOpen: the atlas, built once, uploaded and viewed as the font's is.
 static I32 SmoothOpen(Bool boot)
@@ -100,76 +101,59 @@ static U0 SmoothRefresh()
     }
 }
 
-// The shadow remaps' entries for the pool: each shade takes the tint of its pair's paper or ink.
-static U0 SmoothShadowMap(U8 *soft, U8 *deep)
+// The shadow tables' entries for the pool: each shade is shaded as its pair's paper or ink, through
+// the still shadows' soft and deep remaps and the moving shadows' source remap.
+static U0 SmoothShadowMap(U8 *soft, U8 *deep, U8 *source)
 {
     for (I32 p = 0; p < SMOOTH_PAIRS; p++) {
         class SmoothPair *s = &smooth_pairs[p];
         for (I32 j = 0; j < 3; j++) {
             I32 entry = SMOOTH_POOL + 3 * p + j;
-            U8 source = j == 2 ? s->fg : s->bg;
-            soft[entry] = s->live ? soft[source] : entry;
-            deep[entry] = s->live ? deep[source] : entry;
+            U8 from = s->live ? (j == 2 ? s->fg : s->bg) : entry;
+            soft[entry] = soft[from];
+            deep[entry] = deep[from];
+            source[entry] = from;
         }
     }
 }
 
-// A list starts with no pair pinned.
-static U0 SmoothBegin()
+// The pool pair for fg on bg, added to the pairs the list's pane shows, or -1 when every pair is shown.
+static I32 SmoothPairFor(U8 fg, U8 bg, U32 *pairs)
 {
-    smooth_pinned = 0;
-}
-
-// The unpinned pair a new one replaces: a free one, else the least recently used, or -1.
-static I32 SmoothVictim()
-{
+    U32 shown = SmoothShown();
     I32 found = -1;
-    for (I32 p = 0; p < SMOOTH_PAIRS; p++) {
-        class SmoothPair *s = &smooth_pairs[p];
-        if (smooth_pinned & 1u << p) {
-            continue;
-        }
-        if (!s->live) {
-            return p;
-        }
-        if (found < 0 || s->used < smooth_pairs[found].used) {
-            found = p;
-        }
-    }
-    return found;
-}
+    I32 spare = -1;
 
-// The pool pair for fg on bg, pinned for the current list, or -1 when every pair is pinned.
-static I32 SmoothPairFor(U8 fg, U8 bg)
-{
-    I32 found = -1;
     for (I32 p = 0; p < SMOOTH_PAIRS && found < 0; p++) {
         class SmoothPair *s = &smooth_pairs[p];
         if (s->live && s->fg == fg && s->bg == bg) {
             found = p;
+        } else if (!(shown & 1u << p) && (spare < 0 || !s->live)) {
+            spare = p;
         }
     }
     if (found < 0) {
-        found = SmoothVictim();
-        if (found < 0) {
+        if (spare < 0) {
             return -1;
         }
+        found = spare;
         smooth_pairs[found].live = true;
         smooth_pairs[found].fg = fg;
         smooth_pairs[found].bg = bg;
         SmoothShades(found);
         ShadowPool();
     }
-    smooth_pairs[found].used = ++smooth_clock;
-    smooth_pinned |= 1u << found;
+    *pairs |= 1u << found;
     return found;
 }
 
 // A smooth style's bank: nibble n (1 to 15) on level (n - 1) * 4 / 14, rounded, of paper, the pair's
-// three shades and ink, or thresholded when the pool is full.
-static U0 SmoothRamp(U8 *bank, U8 fg, U8 bg)
+// three shades and ink, or thresholded when the pool has no pair for it.
+static U0 SmoothRamp(U8 *bank, U8 fg, U8 bg, U32 *pairs)
 {
-    I32 p = fg == bg ? -1 : SmoothPairFor(fg, bg);
+    Bool pooled = (fg >= SMOOTH_POOL && fg < SMOOTH_POOL + 3 * SMOOTH_PAIRS) ||
+                  (bg >= SMOOTH_POOL && bg < SMOOTH_POOL + 3 * SMOOTH_PAIRS);
+    I32 p = fg == bg || pooled ? -1 : SmoothPairFor(fg, bg, pairs);
 
     bank[0] = 0;
     for (I32 n = 1; n < 16; n++) {

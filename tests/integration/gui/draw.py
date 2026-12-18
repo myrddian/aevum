@@ -16,7 +16,9 @@ Last, "AAAA" white on black in a smooth style and in a classic one. Classic text
 bg. Smooth text in MAIN (software) is fg where the glyph's coverage is 8 or more and bg elsewhere; on
 DESKTOP (the GPU) its 15 shades fall on 5 levels, bg, three of the desktop's pool entries 16 to 30,
 and fg, each pool entry's colour between bg's and fg's. Then six smooth pairs at once, one more than
-the pool holds: the first five take pool entries, the sixth is drawn thresholded."""
+the pool holds: the first five take pool entries, the sixth is drawn thresholded, and a seventh in a
+later list finds every pair still shown by the window, so it is drawn thresholded and the shades the
+window shows keep their colours. On DESKTOP a switch to theme WORK then rewrites the pool's colours."""
 
 from pathlib import Path
 import shutil
@@ -40,6 +42,7 @@ MOVE = 64
 SMOOTH = (8, 40)
 CLASSIC = (88, 40)
 FG, BG = 15, 0
+F10 = 0x01010043
 
 
 def lines(machine, number):
@@ -198,6 +201,7 @@ def smooth_shades(machine, desk, window, gpu):
 
 
 def smooth_pool_full(machine, desk, shell, window, gpu):
+    """Six pairs, the first already in the pool for this window: five in the pool, the sixth not."""
     machine.tool("console_send", id=shell, text="n")
     done = wait(machine, shell, "DRAW POOL")
     machine.step(20_000_000)
@@ -205,12 +209,44 @@ def smooth_pool_full(machine, desk, shell, window, gpu):
         raise RuntimeError(("the pool list", done))
     runs = [pixels(desk, window, (8 + 16 * i, 20), 16) for i in range(6)]
     if not gpu:
-        if not all(thresholded(run, FG, 1 + i) for i, run in enumerate(runs)):
+        if not all(thresholded(run, FG, i) for i, run in enumerate(runs)):
             raise RuntimeError(("software smooth text is not thresholded", [[r.hex() for r in run] for run in runs]))
         return
-    pools = [pooled(run, FG, 1 + i) for i, run in enumerate(runs[:5])]
-    if None in pools or len({p[0] for p in pools}) != 5 or not thresholded(runs[5], FG, 6):
+    pools = [pooled(run, FG, i) for i, run in enumerate(runs[:5])]
+    if None in pools or len({p[0] for p in pools}) != 5 or not thresholded(runs[5], FG, 5):
         raise RuntimeError(("five pairs in the pool and the sixth thresholded", pools, [r.hex() for r in runs[5]]))
+
+
+def smooth_pairs_pinned(machine, desk, shell, window, gpu):
+    """A seventh pair while the window shows five: it is drawn thresholded, and no shade the window
+    shows changes, in index or colour."""
+    x, y, _, _ = window
+    before = pixels(desk, window, (8, 20), 96), machine.tool("frame_read", x=x + 8, y=y + 20, w=64, h=16)
+    machine.tool("console_send", id=shell, text="n")
+    done = wait(machine, shell, "DRAW PINNED")
+    machine.step(20_000_000)
+    after = pixels(desk, window, (8, 20), 96), machine.tool("frame_read", x=x + 8, y=y + 20, w=64, h=16)
+    seventh = pixels(desk, window, (8 + 16 * 6, 20), 16)
+    if done != "DRAW PINNED 0" or not thresholded(seventh, FG, 6) or after != before:
+        raise RuntimeError(("a pair the window shows was taken", done, [r.hex() for r in seventh]))
+
+
+def smooth_theme(machine, desk, window):
+    """A theme switch rewrites the pool: under WORK, 15 white and 1 black, pair (15, 1)'s shades are
+    the greys a quarter, half and three quarters of the way."""
+    pool = pooled(pixels(desk, window, (8 + 16, 20), 16), FG, 1)
+    machine.tool("console_send", id=1, events=[F10] + [0x07000000 | ord(c) for c in "theme WORK\n"])
+    for _ in range(40):
+        machine.step(10_000_000)
+        if any(line.startswith("GUI theme WORK") for line in lines(machine, 1)):
+            break
+    machine.step(20_000_000)
+    drawn = pixels(desk, window, (8 + 16, 20), 16)
+    x, y, _, _ = window
+    rgb = machine.tool("frame_read", x=x + 8 + 16, y=y + 20, w=16, h=16)["rows"]
+    colour = {drawn[r][i]: rgb[r][6 * i:6 * i + 6] for r in range(16) for i in range(16)}
+    if [colour.get(entry) for entry in pool] != ["3f3f3f", "7f7f7f", "bfbfbf"]:
+        raise RuntimeError(("the theme did not rewrite the pool", pool, colour))
 
 
 def fonts(machine, desk, shell, window, gpu):
@@ -222,6 +258,9 @@ def fonts(machine, desk, shell, window, gpu):
     classic_unchanged(desk, window)
     smooth_shades(machine, desk, window, gpu)
     smooth_pool_full(machine, desk, shell, window, gpu)
+    smooth_pairs_pinned(machine, desk, shell, window, gpu)
+    if gpu:
+        smooth_theme(machine, desk, window)
 
 
 def run(machine, shell, window, gpu):

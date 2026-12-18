@@ -184,6 +184,7 @@ class Pane {
     U32 image_offset;
     CoreView text_input;     // an input view of texture, a band's backdrop for its lists' text
     CoreResource text_source; // the texture text_input views
+    U32 smooth_pairs;         // the smooth text pool pairs its texture may show (smooth_text.HC)
 #endif
     I32 pages;      // a raster pane's raster passes still to draw in full, one a draw page
     I32 last[4];    // a pixel pane's rectangle copied to the other draw page only: x, y, w, h
