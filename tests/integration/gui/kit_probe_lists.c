@@ -55,7 +55,7 @@ static int32_t fails, answer, calls, copies, last_count;
 
 static int32_t fake_draw(GuiWindow *w, const uint32_t *words, int32_t count, bool continues)
 {
-    DlTarget t = {target, w->width, w->height, gui_pixels(w), software_font()};
+    DlTarget t = {target, w->width, w->height, gui_pixels(w), software_font(), NULL};
     int32_t bounds[4];
 
     (void)continues;

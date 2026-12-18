@@ -27,7 +27,7 @@ static void expect(bool ok, const char *name)
 
 static DlTarget target(void)
 {
-    return (DlTarget){pixels, W, H, page, font};
+    return (DlTarget){pixels, W, H, page, font, NULL};
 }
 
 static void setup(DlList *l)
@@ -240,7 +240,7 @@ static void changed_after_check(void)
     l.words[4 + 5 + 7 + 5] = 0x1234u;    /* FILL index too wide */
     memcpy(arena + GUARD, pixels, W * H);
     memcpy(pages + GUARD, page, W * H);
-    DlTarget t = {arena + GUARD, W, H, pages + GUARD, font};
+    DlTarget t = {arena + GUARD, W, H, pages + GUARD, font, NULL};
     dl_draw(&t, l.words, l.count, b);
     bool ok = true;
     for (int i = 0; i < GUARD; i++) {
@@ -254,6 +254,90 @@ static void changed_after_check(void)
     expect(b[2] == 0, "list shorter than its header");
 }
 
+/* A small table in the smooth layout: glyph c row r at c * 64 + r * 4, pixel 2i in the low nibble. */
+static uint8_t smooth[256 * 64];
+
+static void smooth_set(int ch, int row, int col, int cover)
+{
+    uint8_t *b = &smooth[ch * 64 + row * 4 + col / 2];
+    *b = (uint8_t)((col & 1) ? (*b & 0x0f) | (cover << 4) : (*b & 0xf0) | cover);
+}
+
+static void style_smooth_encodes(void)
+{
+    DlList l;
+    setup(&l);
+    expect(dl_style_font(&l, 5, 7, 9, true), "style_smooth ok");
+    expect(l.count == 4 && l.words[0] == (3u | 4u << 16) && l.words[1] == (5u | 0x100u) &&
+               l.words[2] == 7 && l.words[3] == 9,
+           "style_smooth_encodes");
+    l.count = 0;
+    dl_style(&l, 5, 7, 9);
+    expect(l.words[1] == 5, "dl_style is classic");
+}
+
+static void check_accepts_smooth(void)
+{
+    DlList l;
+    setup(&l);
+    DlTarget t = target();
+    dl_style_font(&l, 5, 1, 2, true);
+    expect(dl_check(&t, l.words, l.count) == 0, "check_accepts_smooth 0x105");
+    l.words[1] = 0x205;
+    expect(dl_check(&t, l.words, l.count) == DL_INVALID, "check refuses 0x205");
+    l.words[1] = 16;
+    expect(dl_check(&t, l.words, l.count) == DL_INVALID, "check refuses 16");
+    l.words[1] = 0x110;
+    expect(dl_check(&t, l.words, l.count) == DL_INVALID, "check refuses 0x110");
+}
+
+static void run_smooth_threshold(void)
+{
+    DlList l;
+    int32_t b[4];
+    setup(&l);
+    memset(smooth, 0, sizeof smooth);
+    smooth_set('A', 0, 0, 7);
+    smooth_set('A', 0, 1, 8);
+    smooth_set('A', 3, 6, 15);
+    smooth_set('A', 3, 7, 1);
+    const uint8_t chars[1] = {'A'}, styles[1] = {2};
+    dl_style_font(&l, 2, 200, 100, true);
+    dl_text(&l, 4, 6, chars, styles, 1);
+    DlTarget t = target();
+    t.smooth = smooth;
+    expect(dl_run(&t, l.words, l.count, b) == 0, "smooth run");
+    expect(pixels[6 * W + 4] == 100 && pixels[6 * W + 5] == 200, "run_smooth_threshold 7 and 8");
+    expect(pixels[9 * W + 10] == 200 && pixels[9 * W + 11] == 100, "smooth 15 and 1");
+    expect(pixels[10 * W + 4] == 100, "smooth empty is bg");
+    /* The same glyph clipped draws the same pixels. */
+    l.count = 0;
+    dl_clip(&l, 0, 0, 6, 8);
+    dl_style_font(&l, 2, 50, 60, true);
+    dl_text(&l, 4, 6, chars, styles, 1);
+    dl_run(&t, l.words, l.count, b);
+    expect(pixels[6 * W + 4] == 60 && pixels[6 * W + 5] == 50, "smooth clipped");
+}
+
+static void run_smooth_null(void)
+{
+    DlList l;
+    uint8_t want[W * H];
+    int32_t b[4];
+    setup(&l);
+    const uint8_t chars[1] = {'Z'}, styles[1] = {1};
+    dl_style(&l, 1, 30, 40);
+    dl_text(&l, 8, 8, chars, styles, 1);
+    DlTarget t = target();
+    expect(dl_run(&t, l.words, l.count, b) == 0, "smooth_null classic run");
+    memcpy(want, pixels, sizeof pixels);
+    setup(&l);
+    dl_style_font(&l, 1, 30, 40, true);
+    dl_text(&l, 8, 8, chars, styles, 1);
+    expect(dl_run(&t, l.words, l.count, b) == 0, "smooth_null run");
+    expect(memcmp(want, pixels, sizeof pixels) == 0, "run_smooth_null");
+}
+
 int main(void)
 {
     fill_clipped();
@@ -265,6 +349,10 @@ int main(void)
     malformed_rejected();
     encoder_full();
     changed_after_check();
+    style_smooth_encodes();
+    check_accepts_smooth();
+    run_smooth_threshold();
+    run_smooth_null();
     if (failures == 0) {
         printf("drawlist tests passed\n");
     }

@@ -20,7 +20,8 @@
  *
  *   DL_CLIP   x y w h          the clip, until the next CLIP, intersected with the target
  *   DL_FILL   x y w h index    a rectangle of one colour
- *   DL_STYLE  k fg bg          style k (0..15), used by TEXT
+ *   DL_STYLE  k fg bg          style k (0..15), used by TEXT; bit 8 of k (DL_STYLE_SMOOTH) selects the
+ *                              smooth font for that style
  *   DL_TEXT   x y count bytes  count (char, style) byte pairs, packed little-endian, 8 x 16 glyphs
  *   DL_COPY   sx sy w h dx dy  a rectangle of the target moved within it
  *   DL_PIXELS x y w h          the same rectangle of the client's page
@@ -37,6 +38,8 @@ enum {
 };
 
 #define DL_STYLES 16
+/* In STYLE's k word: text in this style is drawn from the smooth 8 x 16 font. */
+#define DL_STYLE_SMOOTH 0x100u
 #define DL_GLYPH_W 8
 #define DL_GLYPH_H 16
 /* The same value as KERR_INVALID in kernel/include/kernel.h. */
@@ -51,6 +54,8 @@ typedef struct DlList {
 bool dl_clip(DlList *l, int32_t x, int32_t y, int32_t w, int32_t h);
 bool dl_fill(DlList *l, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t index);
 bool dl_style(DlList *l, int32_t k, uint8_t fg, uint8_t bg);
+/* dl_style, with the smooth font when smooth is set. */
+bool dl_style_font(DlList *l, int32_t k, uint8_t fg, uint8_t bg, bool smooth);
 bool dl_text(DlList *l, int32_t x, int32_t y, const uint8_t *chars, const uint8_t *styles, int32_t count);
 bool dl_copy(DlList *l, int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy);
 /* PIXELS when key < 0, KEYED otherwise. */
@@ -59,12 +64,16 @@ bool dl_pixels(DlList *l, int32_t x, int32_t y, int32_t w, int32_t h, int32_t ke
 /* pixels and page must each be valid for stride * height bytes. A list in memory its client can still
  * write should be copied first: dl_run validates, then draws, and reads the list twice. */
 /* The target image is stride x height bytes. page is the client's writable image, the same size.
- * font is 256 glyphs of 16 bytes, one byte per row, bit 7 the leftmost pixel. */
+ * font is 256 glyphs of 16 bytes, one byte per row, bit 7 the leftmost pixel. smooth is 16384 bytes, or
+ * null: glyph c row r is the 4 bytes at c * 64 + r * 4, byte i holding pixel 2i in its low nibble and
+ * pixel 2i + 1 in its high nibble, each a coverage 0..15. A smooth style draws fg where coverage is 8
+ * or more and bg elsewhere; with no table it draws the classic glyph. */
 typedef struct {
     uint8_t *pixels;
     int32_t stride, height;
     const uint8_t *page;
     const volatile uint8_t *font;
+    const volatile uint8_t *smooth;
 } DlTarget;
 
 /* Returns 0, or DL_INVALID for a malformed list, which is validated whole before anything is drawn.

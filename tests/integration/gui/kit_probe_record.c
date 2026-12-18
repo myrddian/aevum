@@ -158,7 +158,7 @@ static bool same_under(Record *r, KitRect clip, int32_t capacity, bool *overflow
     DlList list = {r->words, capacity, 0};
     KitCanvas drawn = canvas_on(r->drawn, clip, NULL);
     KitCanvas recorded = canvas_on(r->page, clip, &list);
-    DlTarget t = {r->target, W, H, r->page, software_font()};
+    DlTarget t = {r->target, W, H, r->page, software_font(), NULL};
     int32_t bounds[4];
 
     draw_all(r, &drawn);
@@ -184,7 +184,7 @@ static bool split_rule(Record *r)
 {
     DlList list = {r->words, SMALL_WORDS, 0};
     KitCanvas c = canvas_on(r->page, (KitRect){0, 0, W, H}, &list);
-    DlTarget t = {r->target, W, H, r->page, software_font()};
+    DlTarget t = {r->target, W, H, r->page, software_font(), NULL};
     int32_t bounds[4];
 
     draw_all(r, &c);

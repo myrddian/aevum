@@ -719,7 +719,13 @@ only after the last. While such a step is open on the GPU path the DESKTOP
 frame composes nothing, for at most 250 ms once per step, and not while the
 window is minimised; after that the GUI shows the step as far as it has run,
 and each later list of the step as it comes, so a client that never sends the
-last list, or sends its lists slowly, cannot stop the desktop. A GUI that knows type 17 accepts lists for every window
+last list, or sends its lists slowly, cannot stop the desktop. A STYLE command's `k` word is the style number (0 to 15) and, in bit 8
+(`DL_STYLE_SMOOTH`, 0x100), a font bit: text in that style is drawn from the
+smooth 8 x 16 font, where the classic style uses the bitmap font. Every other bit
+of `k` must be zero. A GUI that does not know the bit refuses the list as
+malformed with `KERR_INVALID`, and the client then paints pixels. A style keeps
+its font until the next STYLE for that number.
+A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 `KERR_INVALID` to the first list, after which the client presents pixels for
