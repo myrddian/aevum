@@ -58,6 +58,10 @@ per read and acknowledges each write on the next edge.
 | Packed | 80 | 2,304 | 30,720 | 167,815 | 2.62 ms |
 | Packed | 81–83 | 2,304 | 30,720 | 168,583 | 2.63 ms |
 
+Through the DDR bridge in the [bus copy test](../test/compact/copy_bus_test.sv),
+the packed copies take 170,119 and 170,887 clocks. The bridge registers each
+command before it reaches the HPS port, adding one clock to each of the 2,304 reads.
+
 The reads transfer 31,457,280 bytes before and 294,912 bytes after.
 The useful source payload is 245,760 bytes. Efficiency rises from 0.78%
 to 83.33% at these four offsets. The extra 768 clocks for unaligned
