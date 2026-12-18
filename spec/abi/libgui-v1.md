@@ -34,7 +34,8 @@ Runs of identical solid rows use a glyph fill with transparent side cells
 where the background matches the pane body.
 
 In tiled frames visible pane bodies share a screen-sized VRAM allocation. Layout changes
-repack them. Pixel consoles upload changed spans rounded out to whole
+repack them. A shared window that has sent a draw list keeps a full image of its own
+instead, as on DESKTOP, which the frame copies from. Pixel consoles upload changed spans rounded out to whole
 words, and a shared window swap uploads its visible image. All uploads
 finish before the first copy pins the allocation. The next raster page
 reuses the same VRAM pixels. The compositor redraws both pages after
@@ -732,8 +733,8 @@ the GUI first copies the list into its own memory, then checks and runs only
 the copy. It runs the list before it replies, so the client may reuse the
 range at once. `GUI_DRAW_CONTINUES` (bit 0 of the flags) marks every list of a
 step but the last: the GUI runs each at once but shows the window's changes
-only after the last. While such a step is open on the GPU path the DESKTOP
-frame composes nothing, for at most 250 ms once per step, and not while the
+only after the last. While such a step is open on the GPU path the shown frame,
+DESKTOP or tiled, composes nothing, for at most 250 ms once per step, and not while the
 window is minimised; after that the GUI shows the step as far as it has run,
 and each later list of the step as it comes, so a client that never sends the
 last list, or sends its lists slowly, cannot stop the desktop. A STYLE command's `k` word is the style number (0 to 15) and, in bit 8
@@ -752,9 +753,12 @@ A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 `KERR_INVALID` to the first list, after which the client presents pixels for
-the window's life. On V2, while the DESKTOP frame is shown and the display is
-not lent, the GUI records the list into the window's video memory image as part
-of its next frame and stops keeping its own copy current. Elsewhere it runs the list in
+the window's life. On V2, while the window's frame is shown, DESKTOP or tiled,
+and the display is not lent, the GUI records the list into the window's video
+memory image as part of its next frame and stops keeping its own copy current
+(ADR 0068). A window in a tiled frame gets that image at the first frame after
+its first list, and again after each resize, so the list before it takes the
+software path. Elsewhere it runs the list in
 software into its copy of the window and uploads the changed area as a present
 rectangle does. When the GUI loses or replaces the image of a window that has
 sent a draw list, after a full-screen program borrowed the display, a frame

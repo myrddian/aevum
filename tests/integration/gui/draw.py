@@ -5,20 +5,21 @@
 
 """Draw lists (gui.v1 type 17) on the V2 desktop: the probe's window drawn by the desktop running its
 FILL, TEXT, COPY and KEYED lists, and a list of text for the tile program, must equal the same image
-run by the probe and presented. It runs twice: in the MAIN frame, whose windows take the software
-path, and in the DESKTOP frame, whose windows take the GPU path (draw_gpu.HC).
+run by the probe and presented. It runs twice: in the tiled MAIN frame and in the DESKTOP frame, whose
+windows both take the GPU path once they have a texture (draw_gpu.HC, ADR 0068); a window's first
+list comes before its texture and takes the software path.
 
-Then a step held open by the continues flag must not show until its last list, though on DESKTOP the
-desktop shows it once its hold runs out, and a list just before the window closes must not cost the
-desktop a lost frame, which would log an error and expose every window that draws lists.
+Then a step held open by the continues flag must not show until its last list, though the desktop
+shows it once its hold runs out (on DESKTOP with the window moved meanwhile), and a list just before
+the window closes must not cost the desktop a lost frame, which would log an error and expose every
+window that draws lists.
 
 Last, "AAAA" white on black in a smooth style and in a classic one. Classic text holds only fg and
-bg. Smooth text in MAIN (software) is fg where the glyph's coverage is 8 or more and bg elsewhere; on
-DESKTOP (the GPU) its 15 shades fall on 5 levels, bg, three of the desktop's pool entries 16 to 30,
-and fg, each pool entry's colour between bg's and fg's. Then six smooth pairs at once, one more than
+bg. Smooth text's 15 shades fall on 5 levels, bg, three of the desktop's pool entries 16 to 30, and
+fg, each pool entry's colour between bg's and fg's. Then six smooth pairs at once, one more than
 the pool holds: the first five take pool entries, the sixth is drawn thresholded, and a seventh in a
 later list finds every pair still shown by the window, so it is drawn thresholded and the shades the
-window shows keep their colours. On DESKTOP a switch to theme WORK then rewrites the pool's colours."""
+window shows keep their colours. A switch to theme WORK then rewrites the pool's colours."""
 
 from pathlib import Path
 import shutil
@@ -106,28 +107,24 @@ def slow(machine, desk, shell, window):
         raise RuntimeError(("the slow step's last list", done, colours(desk, window)))
 
 
-def held(machine, desk, shell, window, gpu):
+def held(machine, desk, shell, window, moves):
     """The step held open, the step's last list, then a list just before the window closes. On
     DESKTOP the window is moved while the step is open, which composes it from its texture."""
     machine.tool("console_send", id=shell, text="n")
     opened = soon(machine, shell, "DRAW OPEN")
-    moved = move(machine, desk, window) if gpu else window
+    moved = move(machine, desk, window) if moves else window
     shown = colours(desk, window) | colours(desk, moved)
     if opened != "DRAW OPEN 0 0" or 31 in shown:
         raise RuntimeError(("an open step was shown", opened, shown))
     machine.step(16_000_000)
-    if gpu and colours(desk, moved) != {31}:
+    if colours(desk, moved) != {31}:
         raise RuntimeError(("a step left open was not shown after the hold", colours(desk, moved)))
     machine.tool("console_send", id=shell, text="n")
     shut = wait(machine, shell, "DRAW SHUT")
     machine.step(20_000_000)
     if shut != "DRAW SHUT 0" or colours(desk, moved) != {32}:
         raise RuntimeError(("the step's last list", shut, colours(desk, moved)))
-    if gpu:
-        slow(machine, desk, shell, moved)
-    else:
-        machine.tool("console_send", id=shell, text="n")
-        wait(machine, shell, "DRAW SLOW 0")
+    slow(machine, desk, shell, moved)
     machine.tool("console_send", id=shell, text="n")
     closed = wait(machine, shell, "DRAW CLOSED")
     machine.step(20_000_000)
@@ -180,12 +177,8 @@ def pooled(drawn, fg, bg):
     return pool if pool == [first, first + 1, first + 2] and 16 <= first and first + 2 <= 30 else None
 
 
-def smooth_shades(machine, desk, window, gpu):
+def smooth_shades(machine, desk, window):
     drawn = pixels(desk, window, SMOOTH, 32)
-    if not gpu:
-        if not thresholded(drawn, FG, BG):
-            raise RuntimeError(("software smooth text is not thresholded at 8", [r.hex() for r in drawn]))
-        return
     pool = pooled(drawn, FG, BG)
     if pool is None:
         raise RuntimeError(("smooth text is not bg, three pool shades and fg", [r.hex() for r in drawn]))
@@ -200,7 +193,7 @@ def smooth_shades(machine, desk, window, gpu):
             raise RuntimeError(("a pool shade is not between bg and fg", entry, colour))
 
 
-def smooth_pool_full(machine, desk, shell, window, gpu):
+def smooth_pool_full(machine, desk, shell, window):
     """Six pairs, the first already in the pool for this window: five in the pool, the sixth not."""
     machine.tool("console_send", id=shell, text="n")
     done = wait(machine, shell, "DRAW POOL")
@@ -208,16 +201,12 @@ def smooth_pool_full(machine, desk, shell, window, gpu):
     if done != "DRAW POOL 0":
         raise RuntimeError(("the pool list", done))
     runs = [pixels(desk, window, (8 + 16 * i, 20), 16) for i in range(6)]
-    if not gpu:
-        if not all(thresholded(run, FG, i) for i, run in enumerate(runs)):
-            raise RuntimeError(("software smooth text is not thresholded", [[r.hex() for r in run] for run in runs]))
-        return
     pools = [pooled(run, FG, i) for i, run in enumerate(runs[:5])]
     if None in pools or len({p[0] for p in pools}) != 5 or not thresholded(runs[5], FG, 5):
         raise RuntimeError(("five pairs in the pool and the sixth thresholded", pools, [r.hex() for r in runs[5]]))
 
 
-def smooth_pairs_pinned(machine, desk, shell, window, gpu):
+def smooth_pairs_pinned(machine, desk, shell, window):
     """A seventh pair while the window shows five: it is drawn thresholded, and no shade the window
     shows changes, in index or colour."""
     x, y, _, _ = window
@@ -249,21 +238,20 @@ def smooth_theme(machine, desk, window):
         raise RuntimeError(("the theme did not rewrite the pool", pool, colour))
 
 
-def fonts(machine, desk, shell, window, gpu):
+def fonts(machine, desk, shell, window):
     machine.tool("console_send", id=shell, text="n")
     done = wait(machine, shell, "DRAW FONTS")
     machine.step(20_000_000)
     if done != "DRAW FONTS 0":
         raise RuntimeError(("the fonts list", done))
     classic_unchanged(desk, window)
-    smooth_shades(machine, desk, window, gpu)
-    smooth_pool_full(machine, desk, shell, window, gpu)
-    smooth_pairs_pinned(machine, desk, shell, window, gpu)
-    if gpu:
-        smooth_theme(machine, desk, window)
+    smooth_shades(machine, desk, window)
+    smooth_pool_full(machine, desk, shell, window)
+    smooth_pairs_pinned(machine, desk, shell, window)
+    smooth_theme(machine, desk, window)
 
 
-def run(machine, shell, window, gpu):
+def run(machine, shell, window, moves):
     desk = Desk(machine)
     for _ in range(3):
         machine.step(50_000_000)
@@ -280,22 +268,27 @@ def run(machine, shell, window, gpu):
     drawn = desk.region(*window)
     if done != "DRAW DONE 0 0 0 0" or drawn != presented:
         raise RuntimeError((done, [r.hex() for r in presented], [r.hex() for r in drawn]))
-    moved = held(machine, desk, shell, window, gpu)
-    fonts(machine, desk, shell, moved, gpu)
+    moved = held(machine, desk, shell, window, moves)
+    fonts(machine, desk, shell, moved)
     machine.tool("console_send", id=shell, text="q")
     machine.step(20_000_000)
     if lines(machine, shell)[-2:] != ["exit 0", "/>"]:
         raise RuntimeError(lines(machine, shell)[-4:])
 
 
-with tempfile.TemporaryDirectory() as directory:
-    for source, shell, window, gpu in (MAIN, DESKTOP):
-        image = str(Path(directory) / "gui.img")
-        shutil.copyfile(source, image)
-        subprocess.run(["build/cons32-disk", image, "put", "build/draw-probe", "/WORK/DRAW"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-volatile") as m:
-            run(m, shell, window, gpu)
-    print("LIBGUI draw lists on V2 passed, in MAIN and on DESKTOP")
+def main():
+    with tempfile.TemporaryDirectory() as directory:
+        for source, shell, window, moves in (MAIN, DESKTOP):
+            image = str(Path(directory) / "gui.img")
+            shutil.copyfile(source, image)
+            subprocess.run(["build/cons32-disk", image, "put", "build/draw-probe", "/WORK/DRAW"], check=True)
+            with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-volatile") as m:
+                run(m, shell, window, moves)
+        print("LIBGUI draw lists on V2 passed, in MAIN and on DESKTOP")
+
+
+if __name__ == "__main__":
+    main()
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

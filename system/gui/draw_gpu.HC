@@ -4,15 +4,16 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// The GPU path for draw lists (draw_service.HC): a window on DESKTOP with a texture has each list
-// recorded into the frame draft, over its image. FILL is a draw_fill and COPY a draw_copy within
-// the image. PIXELS and KEYED go through the staging ring (draw_ring.HC) and are a draw_copy or a
-// draw_key from there. On V2 TEXT is drawn by the tile program, in batches (dl_text.HC). Elsewhere,
-// and for a run the tile program cannot take, TEXT runs in software into the GUI's copy of the
-// window, whose glyph cells then go the way of PIXELS: a cell writes every pixel it covers, so the
-// stale copy around it does not matter. Every command is clipped by the list's CLIP, and they land
-// in list order. On this path the GUI's copy is no longer kept, so when the texture is
-// lost the client is sent GUI_EVENT_EXPOSE and redraws the whole window.
+// The GPU path for draw lists (draw_service.HC): a window of the shown frame with a texture, on
+// DESKTOP or in a tiled frame (tile_gpu.HC, ADR 0068), has each list recorded into the frame draft,
+// over its image. FILL is a draw_fill and COPY a draw_copy within the image. PIXELS and KEYED go
+// through the staging ring (draw_ring.HC) and are a draw_copy or a draw_key from there. On V2 TEXT
+// is drawn by the tile program, in batches (dl_text.HC). Elsewhere, and for a run the tile program
+// cannot take, TEXT runs in software into the GUI's copy of the window, whose glyph cells then go
+// the way of PIXELS: a cell writes every pixel it covers, so the stale copy around it does not
+// matter. Every command is clipped by the list's CLIP, and they land in list order. On this path
+// the GUI's copy is no longer kept, so when the texture is lost the client is sent
+// GUI_EVENT_EXPOSE and redraws the whole window.
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
 
@@ -223,16 +224,16 @@ static U0 GpuList(class Pane *p, U8 *page, U32 *words, I32 count, I32 *bounds)
     }
 }
 
-// Whether the pane's lists can run on the GPU: on DESKTOP, which is shown, with its texture's image
-// current, and the display not lent.
+// Whether the pane's lists can run on the GPU: in the shown frame, DESKTOP or tiled, with its
+// texture's image current, and the display not lent.
 static Bool GpuReady(class GuiState *g, class Pane *p)
 {
     CoreSurface info;
-    return !g->lent && !g->reopen && !failure && ON_DESK(g) && p->frame == g->frame && p->texture &&
+    return !g->lent && !g->reopen && !failure && p->frame == g->frame && p->texture &&
            p->image && !p->shared_dirty && !p->expose_pending && !core_view_info(display, p->image, &info);
 }
 
-// Draw's test for the DESKTOP frame. Any other frame's draft must not hold lists, so they are
+// Draw's test for the DESKTOP frame. A tiled frame's draft must not hold lists, so they are
 // submitted ahead of it.
 static Bool DrawDesk(class GuiState *g)
 {
@@ -271,9 +272,10 @@ static U32 SmoothShown()
     return shown;
 }
 
-// Holds a list's bounds until its step ends, then has the frame compose them from the texture.
-// Until then the texture is half drawn, and DrawHold keeps the frame from composing at all. A step
-// whose hold ran out (draw_late) has each list shown as it comes, until the step ends.
+// Holds a list's bounds until its step ends, then has the frame compose them from the texture: on
+// DESKTOP as damage, in a tiled frame as the pane's patch, which it copies (ScreenCopy). Until then
+// the texture is half drawn, and DrawHold keeps the frame from composing at all. A step whose hold
+// ran out (draw_late) has each list shown as it comes, until the step ends.
 static U0 GpuShow(class GuiState *g, class Pane *p, Bool continues, I32 *bounds)
 {
     I32 *b = p->draw_held;
@@ -285,6 +287,10 @@ static U0 GpuShow(class GuiState *g, class Pane *p, Bool continues, I32 *bounds)
     memcpy(b, merged, sizeof(merged));
     if (continues && !p->draw_late) {
         return;
+    }
+    if (!g->frames[p->frame].desktop) {
+        PixelsUnion(b, p->patch, merged);
+        memcpy(p->patch, merged, sizeof(merged));
     }
     for (I32 z = 0; z < stack_size && b[2] && !p->hidden; z++) {
         if (&g->panes[stack_order[z]] == p) {
@@ -300,25 +306,25 @@ static U0 GpuShow(class GuiState *g, class Pane *p, Bool continues, I32 *bounds)
 }
 
 // Whether pane p holds the frame: a step open on the GPU path, whose hold has not yet run out, in
-// a window that is shown.
-static Bool DrawHolds(class Pane *p)
+// a window of the shown frame that is shown.
+static Bool DrawHolds(class GuiState *g, class Pane *p)
 {
-    return p->used && p->draw_open && !p->draw_late && !p->hidden;
+    return p->used && p->draw_open && !p->draw_late && !p->hidden && p->frame == g->frame;
 }
 
-// Whether the DESKTOP frame waits for a step still open on the GPU path. Any compose of that window,
-// for its own damage or another's, a move or a theme, would read its half-drawn texture, so the frame
-// draws nothing until the step's last list. A hold lasts at most DRAW_HOLD_MS: then the open steps are
-// shown as they are and marked late, and a late step holds no frame again until it ends (its last
-// list, the software path, an expose or a close), so a client that never sends its last list, or
-// sends lists slowly, cannot stop the desktop.
+// Whether the shown frame, DESKTOP or tiled, waits for a step still open on the GPU path. Any compose
+// of that window, for its own damage or another's, a move or a theme, would read its half-drawn
+// texture, so the frame draws nothing until the step's last list. A hold lasts at most DRAW_HOLD_MS:
+// then the open steps are shown as they are and marked late, and a late step holds no frame again
+// until it ends (its last list, the software path, an expose or a close), so a client that never
+// sends its last list, or sends lists slowly, cannot stop the desktop.
 static Bool DrawHold(class GuiState *g)
 {
     I32 none[4] = {0, 0, 0, 0};
     Bool open = false;
 
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
-        open = open || DrawHolds(&g->panes[i]);
+        open = open || DrawHolds(g, &g->panes[i]);
     }
     if (!open) {
         hold_on = false;
@@ -333,7 +339,7 @@ static Bool DrawHold(class GuiState *g)
     }
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         class Pane *p = &g->panes[i];
-        if (DrawHolds(p)) {
+        if (DrawHolds(g, p)) {
             p->draw_late = true;
             GpuShow(g, p, true, none);
         }

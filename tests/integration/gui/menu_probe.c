@@ -20,7 +20,10 @@
  * straight to the desktop, and a registry request in a short range, each of which must be refused
  * with KERR_INVALID. Each placement of its root prints PLACE and the window's width and height
  * (tests/integration/gui/term_tile.py). Started with now it ends at once, with exit after 0.5 s and
- * with late after 30 s, opening no window; now and exit print NOWINDOW and the mode first. */
+ * with late after 30 s, opening no window; now and exit print NOWINDOW and the mode first. Started
+ * with smooth it draws "AAAA" white on black in the smooth font at (8, 40), and draws it again every
+ * 50 turns, 5 times, so that lists come after the desktop has given its window a texture; then it
+ * prints SMOOTH DONE. */
 
 #define CMD_NEW 1
 #define CMD_SAVE 2
@@ -43,14 +46,23 @@ static bool logger_event(KitObject *self, const KitEvent *e)
     return false;
 }
 
+static bool smooth;
+
+static void logger_draw(KitObject *self, KitCanvas *canvas)
+{
+    if (smooth) {
+        kit_text_styled(canvas, self->area.x + 8, self->area.y + 40, "AAAA", 4, 15, 0, true);
+    }
+}
+
 static void logger_place(KitObject *self, KitRect area)
 {
     (void)self;
     Print("PLACE %d %d\n", area.w, area.h);
 }
 
-static const KitClassTable logger_class = {KIT_OBJECT_V1, "MenuLogger", sizeof(KitObject), 0, 0, 0, logger_place, 0,
-                                           logger_event, 0, 0};
+static const KitClassTable logger_class = {KIT_OBJECT_V1, "MenuLogger", sizeof(KitObject), 0, 0, 0, logger_place,
+                                           logger_draw, logger_event, 0, 0};
 
 /* Tree 1 has New, Save and Quit in File. Tree 2 has Open and Revert where New and Save were. */
 static void send_tree(KitWindow *kw, int32_t version)
@@ -214,6 +226,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    smooth = argc > 1 && strcmp(argv[1], "smooth") == 0;
     kit_register(&logger_class);
     kw = kit_window_open("Probe window", 320, 208, 320, 208);
     if (!kw) {
@@ -225,7 +238,13 @@ int main(int argc, char **argv)
     check_classes(kw);
     send_tree(kw, 1);
     Print("READY\n");
-    while (running && kit_window_step(kw) == 0) {
+    for (int32_t turn = 1; running && kit_window_step(kw) == 0; turn++) {
+        if (smooth && turn % 50 == 0 && turn <= 250) {
+            kit_window_damage(kw, (KitRect){8, 40, 32, 16});
+            if (turn == 250) {
+                Print("SMOOTH DONE\n");
+            }
+        }
         while (KeyAvail()) {
             int32_t c = GetChar();
             if (c == 'n') {

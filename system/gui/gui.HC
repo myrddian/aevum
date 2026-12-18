@@ -76,6 +76,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "shadows.HC"
 #include "repair.HC"
 #include "compose.HC"
+#include "tile_gpu.HC"
 #endif
 #include "surface.HC"
 #include "menu_service.HC"
@@ -257,6 +258,9 @@ static Bool Draw(class GuiState *g)
 #ifdef GUI_V2
     if (DrawDesk(g)) {
         return DeskDraw(g);
+    }
+    if (!TileBegin(g)) {
+        return false;
     }
 #endif
     Bool icons = false;

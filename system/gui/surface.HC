@@ -174,7 +174,7 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
     }
 #ifdef GUI_V2
     // A slot retires one texture at a time. Once retired, a window has no live texture until the
-    // next desktop frame has released the old one and allocated anew.
+    // next frame has released the old one and allocated anew.
     if (p->texture && retired[slot]) {
         return KERR_BUSY;
     }

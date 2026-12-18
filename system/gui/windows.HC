@@ -20,11 +20,21 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
-// Window textures to release at the next desktop frame. A slot holds at most one: the compositor
+// Window textures to release at the next frame. A slot holds at most one: the compositor
 // allocates a window's next texture only after releasing all of them, so a pane with a live
 // texture never has one pending as well.
 static CoreResource retired[GUI_PANES_MAX];
 static I32 desk_textures; // window textures allocated and not yet released
+
+// Has the pane's texture released when the next frame starts, DESKTOP or tiled (TexturesRelease).
+// Close may arrive while another program owns the graphics device.
+static U0 TextureRetire(class Pane *p, I32 slot)
+{
+    if (p->texture) {
+        retired[slot] = p->texture;
+        p->texture = 0;
+    }
+}
 
 static I32 DeskClamp(I32 n, I32 low, I32 high)
 {
@@ -140,10 +150,7 @@ static U0 DeskClose(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
     class GuiFrame *f = &g->frames[p->frame];
-    if (p->texture) {
-        // Close may arrive while another program owns the graphics device.
-        retired[slot] = p->texture;
-    }
+    TextureRetire(p, slot);
     if (p->events == capture_port) {
         capture_port = 0;
     }

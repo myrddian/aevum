@@ -275,6 +275,7 @@ class GuiState {
 #define DESK_NAME "DESKTOP"
 #define ON_DESK(g) ((g)->frames[(g)->frame].desktop)
 static U0 ObjectRefresh(class GuiState *g);
+static U0 TextureRetire(class Pane *p, I32 slot);
 static U0 ObjectOpen(class GuiState *g, I32 slot);
 static Bool FolderHint(class GuiState *g);
 static I32 FolderCreate(class GuiState *g, U8 *name);

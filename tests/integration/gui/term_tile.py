@@ -8,7 +8,12 @@ the tiled MAIN frame, the menu probe installed as /BIN/TERM is run from the comm
 stays MAIN, the probe's window fills the right half of the screen under its title strip, a split of
 its tile and the close of the new pane resize it, and it redraws at each size. A TERM that ends, or
 that opens no window within 5 s, gives its reserved tile back, and one that ends before its tile is
-kept runs once and gets no pane."""
+kept runs once and gets no pane.
+
+The probe is started with smooth, so it draws "AAAA" in the smooth font and draws it again a few
+times. Its tile is in MAIN, a tiled frame, whose lists run on the GPU as DESKTOP's do (ADR 0068): the
+text shows the pool's shades, where the software path would show fg and bg only. A switch to DESKTOP
+and back shows the tile as it was."""
 
 import shutil
 import subprocess
@@ -21,11 +26,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lisp_demos import Machine  # noqa: E402
 from create_screen import Desk, key  # noqa: E402
+from draw import pooled  # noqa: E402
 
 F10 = 67
 # The tiled pane area is rows 1 to 44 of 16 pixels; a split of the full MAIN pane gives the probe the
 # right half, 64 columns, and its body is all but the title row.
 LEFT, TOP, WIDTH, HEIGHT = 512, 16, 512, 704
+# The probe's smooth "AAAA", white on black, at (8, 40) in its window's body.
+SMOOTH = (LEFT + 8, TOP + 16 + 40, 32, 16)
 
 
 class Tiles(Desk):
@@ -75,6 +83,35 @@ def fills_tile(t):
     assert t.pixel(LEFT - 4, TOP + HEIGHT - 4) != face
 
 
+def tiled_gpu(t):
+    """The smooth text shows bg, three pool entries and fg: its lists ran on the GPU. The probe draws
+    it again a few times, so lists come after the window has its texture."""
+    t.wait_printed("SMOOTH DONE", "the probe to draw its smooth text again")
+    t.step(2)
+    drawn = t.region(*SMOOTH)
+    assert pooled(drawn, 15, 0) is not None, ("smooth text in MAIN not drawn on the GPU", [r.hex() for r in drawn])
+
+
+def tiled_switch(t):
+    """DESKTOP and back to MAIN: the tile shows what it showed, the pool's shades too, from the
+    texture the pane kept while DESKTOP was shown."""
+    before = t.region(LEFT, TOP + 16, WIDTH, HEIGHT - 16)
+    t.command("frame DESKTOP")
+    t.wait(lambda: "GUI frame DESKTOP" in t.log(), "the switch to DESKTOP")
+    t.step(4)
+    t.command("frame MAIN")
+
+    def back():
+        log = t.log()
+        return "GUI frame MAIN" in log[log.index("GUI frame DESKTOP"):]
+
+    t.wait(back, "the switch back to MAIN")
+    t.step(4)
+    after = t.region(LEFT, TOP + 16, WIDTH, HEIGHT - 16)
+    changed = [y for y in range(len(before)) if before[y] != after[y]]
+    assert not changed, ("the tile did not come back intact", changed[:8])
+
+
 def split_resizes(t):
     face = t.face()
     t.command("split")
@@ -105,7 +142,8 @@ def reservation_ends(t, args, kept, seconds):
     t.step(kept)
     assert not closed(), t.log()[-4:]
     t.wait(closed, "the reserved tile of TERM " + args + " to close", ticks=seconds)
-    assert not any(line == "GUI frame DESKTOP" for line in t.log())
+    log = t.log()
+    assert "GUI frame DESKTOP" not in log[log.index(new[0]):], log
 
 
 def ended_first(t):
@@ -126,9 +164,13 @@ def main():
         with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
             t = Tiles(m)
             t.step(8)
-            t.command("term")
+            t.command("term smooth")
             fills_tile(t)
             print("PASS fills_tile")
+            tiled_gpu(t)
+            print("PASS tiled_gpu")
+            tiled_switch(t)
+            print("PASS tiled_switch")
             split_resizes(t)
             print("PASS split_resizes")
             reservation_ends(t, "exit", 0, 3)

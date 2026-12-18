@@ -317,6 +317,9 @@ static U0 PaneClose(class GuiState *g, I32 pane)
     I32 grand;
     I32 next = -1;
 
+#ifdef GUI_V2
+    TextureRetire(p, pane);
+#endif
     PaneEnd(p, pane);
     NodeFree(g, n);
     g->drag = -1;

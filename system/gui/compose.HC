@@ -136,6 +136,34 @@ static U0 DeskGlyphs(class GuiState *g, Bool repaint)
     glyph_damage.count = 0;
 }
 
+// Gives the pane a texture of its whole surface, unless it has one, and its image a view of that,
+// unless it has a live one. made says whether the view is new, so the texture is to be drawn again
+// whole. Returns 0, or the device's status.
+static I32 PaneTexture(class Pane *p, Bool *made)
+{
+    I32 w = p->surface_w;
+    I32 h = p->surface_h;
+    CoreSurface info;
+    CoreSurface s = {0, w, h, w, 8, CORE_VRAM, 0, 0};
+    Bool fresh = !p->texture;
+    I32 status;
+
+    *made = false;
+    if (fresh) {
+        status = core_alloc(display, CORE_VRAM, w * h, 0, &p->texture);
+        if (status) {
+            return status;
+        }
+        desk_textures++;
+    }
+    // A new texture's image is never an old view, which in a tiled frame views the staging allocation.
+    if (!fresh && p->image && !core_view_info(display, p->image, &info)) {
+        return 0;
+    }
+    *made = true;
+    return core_view(display, p->texture, &s, &p->image);
+}
+
 // A desktop window keeps its full image. Neither moving it nor exposing
 // a previously covered part needs an upload. Upload each image before
 // recording any command that uses it, including a packed patch copy.
@@ -144,8 +172,7 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     I32 dirty[4];
     I32 w = p->surface_w;
     I32 h = p->surface_h;
-    CoreSurface info;
-    CoreSurface s = {0, w, h, w, 8, CORE_VRAM, 0, 0};
+    Bool made;
     Bool damage = p->kind == PANE_PIXELS && ConDamageTake(p->console, dirty) == 1;
     Bool update = p->shared_dirty;
     if (p->kind == PANE_SHARED && p->patch[2]) {
@@ -155,14 +182,8 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     if (p->image && !update && !damage && !(g->dirty & GUI_DIRTY_DESKTOP) && !glyph_damage.count) {
         return;
     }
-    if (!p->texture) {
-        failure = core_alloc(display, CORE_VRAM, w * h, 0, &p->texture);
-        desk_textures += failure == 0;
-    }
-    if (!failure && (!p->image || core_view_info(display, p->image, &info))) {
-        failure = core_view(display, p->texture, &s, &p->image);
-        update = true;
-    }
+    failure = PaneTexture(p, &made);
+    update = update || made;
     // The GUI's copy of a window drawn on the GPU is stale: a lost image is drawn again by its client.
     if (update && p->draw_gpu) {
         DrawExpose(p);
@@ -185,7 +206,8 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     memset(p->patch, 0, sizeof(p->patch));
 }
 
-static U0 DeskImages(class GuiState *g)
+// Releases the textures of windows closed or resized, in any frame, before a frame allocates any.
+static U0 TexturesRelease()
 {
     // A list just submitted ahead of the frame pins the texture it drew into until it has run, and
     // CORE will not release a pinned one: a window closed or resized in the list's turn waits here.
@@ -204,6 +226,11 @@ static U0 DeskImages(class GuiState *g)
             }
         }
     }
+}
+
+static U0 DeskImages(class GuiState *g)
+{
+    TexturesRelease();
     for (I32 z = 0; z < stack_size && !failure; z++) {
         I32 slot = stack_order[z];
         class Pane *p = &g->panes[slot];

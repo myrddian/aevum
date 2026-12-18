@@ -8,8 +8,9 @@
 // handle, its writable image by offset, and a range of drawlist commands in the window's command
 // allocation. The first list binds that allocation to the pane, which maps it until the pane ends.
 // It must be no window, launch record or clipboard item. The client can still write it, so the GUI
-// copies the list into draw_words and reads only the copy. On V2 a window on DESKTOP with a texture
-// runs it on the GPU path (draw_gpu.HC). Elsewhere it takes the software path: the list runs into
+// copies the list into draw_words and reads only the copy. On V2 a window of the shown frame with a
+// texture, on DESKTOP or in a tiled frame (ADR 0068), runs it on the GPU path (draw_gpu.HC).
+// Otherwise it takes the software path: the list runs into
 // the GUI's copy of the window, and its bounds join the patch the next frame uploads. The lists of
 // a step that continues hold their bounds in draw_held until the last one. A window's first list
 // that runs is logged as "GUI lists <slot>".
