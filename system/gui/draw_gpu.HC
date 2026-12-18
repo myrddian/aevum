@@ -131,6 +131,7 @@ static U0 GpuText(class GpuRun *r, U32 *c)
     t.height = p->surface_h;
     t.page = r->page;
     t.font = software_font();
+    t.smooth = NULL;
     dl_draw(&t, text_words, n + words, tb);
     if (!tb[2] || !GpuVisible(r, tb[0], tb[1], tb[2], tb[3], v)) {
         return;
@@ -164,10 +165,11 @@ static U0 GpuStep(class GpuRun *r, U32 *c)
     if (op == DL_CLIP) {
         GpuClip(r, c);
     } else if (op == DL_STYLE) {
-        r->fg[c[1]] = c[2];
-        r->bg[c[1]] = c[3];
-        r->styled |= 1u << c[1];
-        TextStyle(c[1], c[2], c[3]);
+        /* The font bit (DL_STYLE_SMOOTH, 0x100) is ignored until the GPU draws smooth glyphs. */
+        r->fg[c[1] & 15] = c[2];
+        r->bg[c[1] & 15] = c[3];
+        r->styled |= 1u << (c[1] & 15);
+        TextStyle(c[1] & 15, c[2], c[3]);
     } else if (op == DL_TEXT) {
         GpuText(r, c);
     } else {

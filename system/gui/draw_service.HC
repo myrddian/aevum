@@ -97,6 +97,7 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     t.height = p->surface_h;
     t.page = p->shared_base + req->page;
     t.font = software_font();
+    t.smooth = NULL;
 #ifdef GUI_V2
     if (GpuReady(g, p)) {
         if (dl_check(&t, draw_words, req->list.size / 4) != 0) {
