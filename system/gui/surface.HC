@@ -60,6 +60,7 @@ static I32 SurfaceTile(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *
 }
 
 // The reserved tile that task, or the task that started it or one before that, waits for, or -1.
+// A tile whose task has ended, or whose id a later task reuses, or whose time is up, waits for none.
 static I32 SurfaceReserved(class GuiState *g, I32 task)
 {
     KTaskInfo info;
@@ -69,7 +70,7 @@ static I32 SurfaceReserved(class GuiState *g, I32 task)
     for (depth = 0; depth < PANE_TASKS && task > 1; depth++) {
         for (i = 0; i < GUI_PANES_MAX; i++) {
             class Pane *p = &g->panes[i];
-            if (p->used && p->kind == PANE_SHARED && p->reserved_task == task) {
+            if (p->used && p->kind == PANE_SHARED && p->reserved_task == task && !PaneReserveEnded(p)) {
                 return i;
             }
         }

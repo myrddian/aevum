@@ -203,19 +203,14 @@ static Bool CommandIs(U8 *path, U8 *program)
 }
 
 // Starts TERM, path, with args, and keeps it the tile a split of the focused pane makes, which gets
-// the focus, for its LIBKIT window (PaneReserve). A TERM that has already ended gets none. On DESKTOP
-// returns COMMAND_NO_PANE without starting it, for CommandOpen to open it as before.
+// the focus, for its LIBKIT window (PaneReserve). A TERM that has already ended gets none, and
+// COMMAND_NO_PANE. Only for a tiled frame: on DESKTOP TERM opens as any program does.
 static I32 CommandTerm(class GuiState *g, U8 *path, U8 *args)
 {
     KTaskInfo info;
     I32 task;
     I32 pane;
 
-#ifdef GUI_V2
-    if (ON_DESK(g)) {
-        return COMMAND_NO_PANE;
-    }
-#endif
     task = TaskRunWith(path, *args ? args : NULL, TASK_INTERACTIVE, 0);
     if (task < 0) {
         CmdlineMessage(g, "could not start: ", path);
@@ -247,10 +242,11 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
         if (CommandIs(path, GUI_LOGO)) {
             return LaunchLogo(g);
         }
-        pane = CommandIs(path, GUI_TERM) ? CommandTerm(g, path, args) : COMMAND_NO_PANE;
-        if (pane != COMMAND_NO_PANE) {
-            return pane;
+#ifdef GUI_V2
+        if (!ON_DESK(g) && CommandIs(path, GUI_TERM)) {
+            return CommandTerm(g, path, args);
         }
+#endif
         PixelsListed(path, &g->opening);
     }
     pane = PaneSplit(g, focused, path, *args ? args : NULL);

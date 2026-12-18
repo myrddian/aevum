@@ -19,8 +19,8 @@
  * CLASSES and the count, and q quits. First it sends malformed trees
  * straight to the desktop, and a registry request in a short range, each of which must be refused
  * with KERR_INVALID. Each placement of its root prints PLACE and the window's width and height
- * (tests/integration/gui/term_tile.py). Started with exit it ends after 0.5 s, and with late after
- * 8 s, neither opening a window. */
+ * (tests/integration/gui/term_tile.py). Started with now it ends at once, with exit after 0.5 s and
+ * with late after 30 s, opening no window; now and exit print NOWINDOW and the mode first. */
 
 #define CMD_NEW 1
 #define CMD_SAVE 2
@@ -202,13 +202,15 @@ int main(int argc, char **argv)
     KitWindow *kw;
     bool running = true;
 
-    if (argc > 1 && strcmp(argv[1], "exit") == 0) {
-        TaskSleep(500);
-        Print("NOWINDOW\n");
+    if (argc > 1 && (strcmp(argv[1], "now") == 0 || strcmp(argv[1], "exit") == 0)) {
+        Print("NOWINDOW %s\n", argv[1]);
+        if (argv[1][0] == 'e') {
+            TaskSleep(500);
+        }
         return 0;
     }
     if (argc > 1 && strcmp(argv[1], "late") == 0) {
-        TaskSleep(8000);
+        TaskSleep(30000);
         return 0;
     }
 

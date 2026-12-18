@@ -7,7 +7,8 @@
 the tiled MAIN frame, the menu probe installed as /BIN/TERM is run from the command line. The frame
 stays MAIN, the probe's window fills the right half of the screen under its title strip, a split of
 its tile and the close of the new pane resize it, and it redraws at each size. A TERM that ends, or
-that opens no window within 5 s, gives its reserved tile back."""
+that opens no window within 5 s, gives its reserved tile back, and one that ends before its tile is
+kept runs once and gets no pane."""
 
 import shutil
 import subprocess
@@ -107,6 +108,16 @@ def reservation_ends(t, args, kept, seconds):
     assert not any(line == "GUI frame DESKTOP" for line in t.log())
 
 
+def ended_first(t):
+    """TERM now ends before the GUI reserves its tile: it runs once and gets no pane of any kind."""
+    t.command("term now", ticks=3)
+    log = t.log()
+    assert log.count("NOWINDOW now") == 1, log
+    assert not any(line.startswith("GUI open") and "TERM" in line for line in log), log
+    # Only the first TERM, the probe in its tile, is left.
+    assert t.tasks().count("TERM") == 1, t.tasks()
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "term.img"
@@ -121,7 +132,10 @@ def main():
             split_resizes(t)
             print("PASS split_resizes")
             reservation_ends(t, "exit", 0, 3)
+            assert "NOWINDOW exit" in t.log(), t.log()
             print("PASS reservation_task_ended")
+            ended_first(t)
+            print("PASS ended_first")
             reservation_ends(t, "late", 3, 4)
             print("PASS reservation_timeout")
     print("TERM fills a tile in MAIN, follows its tile's size and gives back a tile no window claims")
