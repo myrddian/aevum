@@ -12,7 +12,7 @@ SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT)
 
-LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_poll gui_close \
+LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_draw gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
 
@@ -69,10 +69,11 @@ build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o 
 
 # CREATE runs on the V2 desktop (tests/integration/gui/create.py): its frame, resizing and quit prompt
 # (studio), the desktop icon and the game's loan (desktop), typing, focus, the close box and the
-# project checks (input), and a game in each language.
+# project checks (input), and a game in each language. test-create-replay (tests/gui/create_replay.py),
+# the same screens drawn with lists as with pixels, takes about a minute and is in test-slow.
 CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio test-create-desktop test-create-input \
                test-create-diag
-.PHONY: test-create $(CREATE_TESTS)
+.PHONY: test-create $(CREATE_TESTS) test-create-replay
 test-create: $(CREATE_TESTS)
 
 build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.o build/cons32-disk
@@ -85,12 +86,38 @@ $(filter-out test-create-diag,$(CREATE_TESTS)): test-create-%: build/cons32-mcp 
                                 build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
 
+test-create-replay: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/create_replay.py
+
 # DiagParse, the Output pane's diagnostic parser, runs on the host.
 test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	$(CC) $(C17_FLAGS) -o build/diag-test $<
 	build/diag-test
 
+# The drawlist library: a command format for drawing and its software executor. The test runs on the host.
+DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_text dl_copy dl_pixels dl_run dl_draw dl_check
+DRAWLIST_FILES = system/drawlist/drawlist.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+
+build/drawlist-%.o: system/drawlist/%.c $(DRAWLIST_FILES) build/cons32cc
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
+
+build/drawlist.o: build/drawlist-encode.o build/drawlist-run.o build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(DRAWLIST_NAMES)) -o $@ $(filter %.o,$^)
+
+.PHONY: test-drawlist
+test: test-drawlist
+test-drawlist: tests/integration/gui/drawlist_test.c system/drawlist/drawlist.h system/drawlist/encode.c system/drawlist/run.c
+	$(CC) $(C17_FLAGS) -o build/drawlist-test $< system/drawlist/encode.c system/drawlist/run.c
+	build/drawlist-test
+
 # What an input event costs CREATE (tests/gui/create_bench.py): a measurement, not a test.
+# A LIBKIT window whose queue is full when the desktop loses its image still gets the expose event.
+.PHONY: test-expose-backlog
+test: test-expose-backlog
+test-expose-backlog: build/kit-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+                     build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/expose_backlog.py
+
 .PHONY: bench-create
 bench-create: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
@@ -104,20 +131,29 @@ test-pixel: build/clip-probe build/cons32-mcp build/kernel.c32n build/cons32-dis
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/pixel.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/studio.py
 
-.PHONY: test-libgui
-test-libgui: build/gui-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
+# The draw probe runs its lists itself as the reference, so it links the drawlist library.
+build/draw-probe: tests/integration/gui/draw_client.c system/drawlist/drawlist.h system/libgui/protocol.h $(SOFTWARE_FONT) \
+                  build/drawlist.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -I system/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
 
-GUI_SOURCES = system/libgui/protocol.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
+# LIBGUI's calls and checks on both desktops, then draw lists (type 17) on the V2 desktop.
+.PHONY: test-libgui
+test-libgui: build/gui-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
+             build/gui-v2.img build/compat/default.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/draw.py
+
+GUI_SOURCES = system/libgui/protocol.h system/drawlist/drawlist.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
 GUI_THEMES = $(wildcard system/themes/*.THM)
 
 build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -o $@ system/gui/gui.HC
 
-build/programs/GUI: build/system-objs/GUI.o build/compat/libgfx.o build/libc.o build/cons32-ld
+build/programs/GUI: build/system-objs/GUI.o build/compat/libgfx.o build/drawlist.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/drawlist.o
 
 build/desk_art.h: system/gui/workstation.py
 	mkdir -p $(@D)
@@ -128,7 +164,7 @@ build/system-objs/GUI2.o: $(GUI_SOURCES) build/desk_art.h $(KERNEL_HEADERS) $(CO
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -o $@ system/gui/gui_v2.HC
 
-GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o
+GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o build/drawlist.o
 build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)

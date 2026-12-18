@@ -1,0 +1,163 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+// GUI_DRAW (gui.v1 type 17, spec/abi/libgui-v1.md): a GuiDraw names the sender's window by its image
+// handle, its writable image by offset, and a range of drawlist commands in the window's command
+// allocation. The first list binds that allocation to the pane, which maps it until the pane ends.
+// It must be no window, launch record or clipboard item. The client can still write it, so the GUI
+// copies the list into draw_words and reads only the copy. On V2 a window on DESKTOP with a texture
+// runs it on the GPU path (draw_gpu.HC). Elsewhere it takes the software path: the list runs into
+// the GUI's copy of the window, and its bounds join the patch the next frame uploads. The lists of
+// a step that continues hold their bounds in draw_held until the last one. A window's first list
+// that runs is logged as "GUI lists <slot>".
+#include "../drawlist/drawlist.h"
+#include "../include/software_font.h"
+
+static U32 draw_words[GUI_DRAW_BYTES / 4];
+
+// Binds the window's command allocation at its first list, then accepts only that handle: 0, or
+// KERR_INVALID for a handle that is malformed or not the bound one. A handle another window has
+// bound, or one the GUI cannot map now, is KERR_BUSY: the client keeps its step and tries again.
+static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
+{
+    if (p->draw_handle) {
+        return handle == p->draw_handle ? 0 : KERR_INVALID;
+    }
+    if (handle <= 0 || handle == clipboard.handle) {
+        return KERR_INVALID;
+    }
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *q = &g->panes[i];
+        if (q->used && (q->shared_id == handle || q->control == handle)) {
+            return KERR_INVALID;
+        }
+        if (q->used && q->draw_handle == handle) {
+            return KERR_BUSY;
+        }
+    }
+    p->draw_base = ShmMap(handle, 0, GUI_DRAW_BYTES);
+    if (p->draw_base == NULL) {
+        return KERR_BUSY;
+    }
+    p->draw_handle = handle;
+    return 0;
+}
+
+// Copies the list out of the shared range once: 0, or the refusal (DrawBind) or KERR_INVALID for a
+// range outside it.
+static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
+{
+    I32 bound;
+
+    if (list->offset > GUI_DRAW_BYTES || list->size > GUI_DRAW_BYTES - list->offset || list->size & 3) {
+        return KERR_INVALID;
+    }
+    bound = DrawBind(g, p, list->handle);
+    if (bound != 0) {
+        return bound;
+    }
+    memcpy(draw_words, p->draw_base + list->offset, list->size);
+    return 0;
+}
+
+#ifdef GUI_V2
+// The GPU path: the list goes into the texture, and a list the device lost has the client redraw.
+static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
+{
+    I32 bounds[4];
+
+    if (!p->draw_gpu) {
+        GpuStart(p);
+    }
+    GpuList(p, page, draw_words, req->list.size / 4, bounds);
+    if (failure) {
+        DrawExpose(p);
+    }
+    GpuShow(g, p, (req->flags & GUI_DRAW_CONTINUES) != 0, bounds);
+}
+#endif
+
+// Runs the copied list into the window, with page the client's writable image.
+static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
+{
+    U32 bytes = p->surface_w * p->surface_h;
+    I32 bounds[4];
+    I32 merged[4];
+    DlTarget t;
+
+    if ((req->page != GUI_HEADER_BYTES && req->page != GUI_HEADER_BYTES + bytes) ||
+        p->surface == p->shared_base + req->page) {
+        return KERR_INVALID;
+    }
+    t.pixels = p->surface;
+    t.stride = p->surface_w;
+    t.height = p->surface_h;
+    t.page = p->shared_base + req->page;
+    t.font = software_font();
+#ifdef GUI_V2
+    if (GpuReady(g, p)) {
+        if (dl_check(&t, draw_words, req->list.size / 4) != 0) {
+            return KERR_INVALID;
+        }
+        p->drawn = true;
+        p->close_asked = false;
+        DrawGpu(g, p, req, p->shared_base + req->page);
+        return 0;
+    }
+    if (p->draw_gpu) {
+        DrawExpose(p);
+    }
+    // A step begun on the GPU goes on in the GUI's copy and no longer holds the frame (DrawHold):
+    // the expose has the client draw the whole window again.
+    p->draw_open = false;
+    p->draw_late = false;
+#endif
+    if (dl_run(&t, draw_words, req->list.size / 4, bounds) != 0) {
+        return KERR_INVALID;
+    }
+    PixelsUnion(bounds, p->draw_held, merged);
+    memcpy(p->draw_held, merged, sizeof(merged));
+    if (!(req->flags & GUI_DRAW_CONTINUES)) {
+        PixelsUnion(p->draw_held, p->patch, merged);
+        memcpy(p->patch, merged, sizeof(merged));
+        memset(p->draw_held, 0, sizeof(p->draw_held));
+    }
+    p->drawn = true;
+    p->close_asked = false;
+    return 0;
+}
+
+static I32 DrawRequest(class GuiState *g, KMessage *msg)
+{
+    GuiDraw req;
+    class Pane *p;
+    I32 slot;
+    I32 result;
+    Bool bound;
+
+    if (msg->size != sizeof(req)) {
+        return KERR_INVALID;
+    }
+    memcpy(&req, msg->data, sizeof(req));
+    slot = SurfaceFind(g, req.window);
+    if (slot < 0) {
+        return KERR_NOT_FOUND;
+    }
+    p = &g->panes[slot];
+    if (p->task != msg->sender || ClientPort(p->task) != p->events) {
+        return KERR_INVALID;
+    }
+    bound = p->draw_handle != 0;
+    result = DrawCopy(g, p, &req.list);
+    result = result != 0 ? result : DrawRun(g, p, &req);
+    if (!bound && result == 0) {
+        "GUI lists %d\n", slot;
+    }
+    return result;
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

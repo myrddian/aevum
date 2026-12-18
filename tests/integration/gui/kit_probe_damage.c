@@ -205,6 +205,8 @@ void check_damage(void)
         report("damage_exact", false, "kit_window_open");
         return;
     }
+    /* The checks read the writable page, which holds the image only in pixels. */
+    kit_window_draw_mode(d.kw, KIT_DRAW_PIXELS);
     owner_claims = true;
     kit_window_root(d.kw, layout(&d, kit_create("List", list_note, 0, 0)));
     kit_window_step(d.kw);

@@ -77,6 +77,18 @@ KitRect kit_clip_enter(KitCanvas *canvas, KitRect area);
 /* Calls the object's owner with command in place of the object's own. */
 void kit_notify_as(KitObject *object, uint32_t what, int32_t command);
 
+/* Recording a canvas's calls into its list (record.c). seen is a non-empty part of the canvas inside
+ * its clip; text is count glyphs from x. Each emits the canvas's clip first when it differs from the
+ * last emitted to that list, and sets overflow, recording nothing, when a command does not fit. */
+/* True, and canvas->overflow set, once the canvas's list has overflowed, through any canvas. */
+bool kit_record_full(KitCanvas *canvas);
+void kit_record_fill(KitCanvas *canvas, KitRect seen, uint8_t color);
+void kit_record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg);
+void kit_record_pixels(KitCanvas *canvas, KitRect seen, int32_t key);
+/* Forgets the list being recorded, so that the next command emits its clip and styles afresh: for a
+ * list that starts over, which its count alone may not show. */
+void kit_record_forget(void);
+
 /* Folder listing for the file dialog (folderlist.c). Paths are at most KIT_PATH_MAX bytes. */
 #define KIT_PATH_MAX 127
 #define KIT_NAME_MAX 63
@@ -101,9 +113,10 @@ int32_t kit_dir_read(const char *folder, KitDirEntry *out, int32_t max);
 /* A dialog's content asks for the dialog to close with OK, which it does when OK is enabled. */
 void kit_dialog_accept(KitObject *dialog);
 
-/* A window's damage (damage.c): at most KIT_DAMAGE_MAX rectangles that do not touch. kit_damage_add
- * takes a rectangle within the image and not empty: one that touches others joins them, and one
- * more than fits joins every rectangle into one. */
+/* A window's damage (damage.c): at most KIT_DAMAGE_MAX rectangles. kit_damage_add takes a rectangle
+ * within the image and not empty: one whose bounds with another cover no more pixels than the two
+ * apart, as when one holds the other or they meet along a whole side, joins it; one more than fits
+ * joins every rectangle into one. Others may overlap, and their overlap is drawn twice. */
 #define KIT_DAMAGE_MAX 4
 
 typedef struct {

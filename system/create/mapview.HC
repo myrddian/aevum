@@ -101,6 +101,7 @@ static U0 MapCells(KitCanvas *canvas, I32 x, I32 y, I32 scale)
             }
         }
     }
+    ContentDone(canvas, x, y, MAP_W * cell, MAP_H * cell);
 }
 
 static U0 MapPalette(KitCanvas *canvas, class MapView *m, I32 x, I32 y)

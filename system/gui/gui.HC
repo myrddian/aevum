@@ -80,6 +80,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "surface.HC"
 #include "menu_service.HC"
 #include "registry.HC"
+#include "draw_service.HC"
 #include "launcher.HC"
 
 #define GUI_SECOND_MS 1000
@@ -254,7 +255,7 @@ static Bool Draw(class GuiState *g)
     I32 force = (g->dirty & GUI_DIRTY_DESKTOP) != 0;
     Bool drew;
 #ifdef GUI_V2
-    if (ON_DESK(g)) {
+    if (DrawDesk(g)) {
         return DeskDraw(g);
     }
 #endif

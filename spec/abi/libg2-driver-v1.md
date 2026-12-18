@@ -8,10 +8,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # G2 driver v1 · Trusted V2 writes
 
 The [CORE backend](../../system/libgfxcore/backend.c) calls the immediate
-driver defined in [cons32_g2_driver.h](../../compiler/runtime/include/cons32_g2_driver.h).
-Use `build/libg2-driver.o` or `/SYS/LIB/LIBG2DRV.O` for the driver and its
-session operations. Both require V2. Use `build/compat/libg2-driver.o` for `emulator_2`. Link one G2 implementation per program. Existing
-[LIBG2 v1](libg2-v1.md) builds keep their checked raw entry points.
+driver defined in [cons32_g2_driver.h](../../compiler/runtime/include/cons32_g2_driver.h). Use
+`build/libg2-driver.o` or `/SYS/LIB/LIBG2DRV.O` for the driver and its session operations. Both
+require V2. Use `build/compat/libg2-driver.o` only for the obsolete `emulator_2` profile. Link one
+G2 implementation per program. Existing [LIBG2 v1](libg2-v1.md) builds keep their checked raw entry
+points.
 
 ## Ownership
 

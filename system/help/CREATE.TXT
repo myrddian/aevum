@@ -1,8 +1,9 @@
-usage: CREATE [name [c|hc|lisp]]   Graphics V2 GUI
+usage: CREATE [-pixels] [name [c|hc|lisp]]   Graphics V2 GUI
 
 CREATE   Game studio
 Try create GEMRUN lisp in MAIN. For HolyC32 try create ROBOT hc.
 Use create on its own for C. Reopen with create NAME.
+-pixels draws the window without draw lists, for tests.
 
   F1 CODE   Edit GAME.C, GAME.HC or GAME.LSP. Click to move.
             Ctrl+A selects all. Ctrl+C/X/V copy, cut or paste

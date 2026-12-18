@@ -16,12 +16,12 @@ The kernel sees ordinary messages and memory allocations.
 
 ## Compositor
 
-Both images install the session at `/BIN/GUI` and use the same client
-protocol. The `emulator_1` image links LIBGFX. On V2 the compositor opens a
+V2 is the only graphics hardware. The V2 image installs the session at `/BIN/GUI`. The obsolete `emulator_1`
+image, which the simulator still builds, uses the same client protocol and links LIBGFX. On V2 the compositor opens a
 [CORE](libgfxcore-v1.md) 1024 × 768 session.
 [LIBDRAW](libdraw-v1.md) draws borders, icons and pane images.
 V2 composites text into the raster and draws the pointer last.
-On `emulator_2` the glyph plane draws text and the cursor. Display
+On the obsolete `emulator_2` profile the glyph plane draws text and the cursor. Display
 Copper selects the wide title font. Only the glyph-plane backend can
 publish a text change without a raster submission.
 
@@ -62,7 +62,7 @@ dragging `[#]` changes its size. The controls `[_]`, `[+]`, `[=]` and
 running and its button on row 46 restores it. The compositor consumes
 title controls and the corresponding button releases.
 
-`emulator_2` shows a glyph outline by default. Resize includes the
+The obsolete `emulator_2` profile shows a glyph outline by default. Resize includes the
 proposed pixel dimensions. Release applies the final snapped rectangle once. Escape cancels
 the gesture and consumes the following release. The first matching
 `DRAG=LIVE` or `RESIZE=LIVE` line in `/SYS/BOOT.CFG` independently enables
@@ -112,7 +112,7 @@ while an outline moves and retains pending damage while the window is
 minimised or completely covered. Tasks and IPC continue. Exposing or
 moving a window reuses its texture and applies any pending changes.
 
-`emulator_2` accumulates raster damage independently on each page. V2
+The obsolete `emulator_2` profile accumulates raster damage independently on each page. V2
 repairs one retained background and tracks the pending composite regions
 for each output page. Moving adds the
 destination and the exposed pieces of the old rectangle. The compositor
@@ -131,7 +131,7 @@ processor. Rows that exceed the sixteen style banks use software
 expansion with a per-row transparent key. The cursor and previews are
 applied only to the output page. The workstation artwork uses palette entries
 64–95. FRIENDLY shows graphical buttons and icons, with the same title
-hit regions as `emulator_2`. The V2 session offers a
+hit regions as the obsolete `emulator_2` profile. The V2 session offers a
 [one-shot raster handoff](kernel-v14.md) for full-screen programs.
 Exit or explicit return causes a complete repopulation from RAM.
 V2 does not support hold or resume.
@@ -145,7 +145,7 @@ then 32–95. An overlap takes the darker shade once. The GUI reads the
 first `SHADOWS=` line in `/SYS/BOOT.CFG`. Setting `SHADOWS=OFF` disables
 shadows and the extra palette setup. Tiled panes do not cast shadows.
 
-On `emulator_2` the glyph plane is single-buffered. A lower terminal repaints from its
+On the obsolete `emulator_2` profile the glyph plane is single-buffered. A lower terminal repaints from its
 console shadow with the rectangles of higher windows subtracted from
 each write. Only the front terminal can scroll directly in the glyph map.
 The GUI owns stacking, capture and focus. The IPC messages and shared
@@ -288,6 +288,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
+| `gui_draw(&w, words, count, continues)` | 0 once the GUI has run count words of drawing commands into the window's image |
 
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
@@ -360,7 +361,7 @@ The GUI shows image A of the new range and the client writes image B.
 Reacquire `gui_pixels` and draw a whole image. On failure, including
 `KERR_BUSY` while the compositor still holds the previous image's
 texture, the old images stay in use. A window opened with `gui_open`
-cannot be resized, and on `emulator_1`, which has no DESKTOP,
+cannot be resized, and on the obsolete `emulator_1` profile, which has no DESKTOP,
 `gui_open_kit` opens an ordinary fixed window that `gui_resize` refuses.
 
 ### Global menu bar
@@ -640,6 +641,7 @@ other direction as a one-way post with the event word in `type`.
 | 14, replace images | Current handle, fresh shared handle, width, height |
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
 | 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
+| 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -691,6 +693,48 @@ into each application: `Stack`, `Split`, `Tabs`, `Label`, `Button`,
 `IconBar`, `Tooltip`, `ScrollBar`, `StatusLine`, `Tree`, `List`,
 `TextField`, `Dialog` and `FileDialog`. Later versions may add classes the
 desktop serves from another process, with another `where`.
+
+Draw (type 17, `GuiDraw`) runs a list of drawing commands, the format in
+[drawlist.h](../../system/drawlist/drawlist.h), into the window's image. The
+request names the window by its current handle and gives `page`, the byte
+offset of the client's writable image, the same value present rectangle
+passes; `PIXELS` and `KEYED` read from that image. The list lies in the
+window's command allocation, which `gui_draw` makes on first use: one shared
+range of exactly 16384 bytes (`GUI_DRAW_BYTES`), kept through resizes and
+freed by `gui_close`. The first list binds its handle to the window, and every
+later list must use the same one. The GUI refuses, with `KERR_INVALID`, a
+handle that is a window, launch record or clipboard item, a range that does
+not lie within the 16384 bytes, a size that is not a multiple of 4, a page
+that is not the writable image, another task's window and a malformed list.
+A closed window is `KERR_NOT_FOUND`. A first list whose handle another window
+has already bound, because another task named it first, or whose allocation
+the GUI cannot map at the time, is `KERR_BUSY`: the GUI binds nothing, and the
+client keeps the step and sends it again later. A handle bound by another
+window stays refused until that window closes. The client can still write the range, so
+the GUI first copies the list into its own memory, then checks and runs only
+the copy. It runs the list before it replies, so the client may reuse the
+range at once. `GUI_DRAW_CONTINUES` (bit 0 of the flags) marks every list of a
+step but the last: the GUI runs each at once but shows the window's changes
+only after the last. While such a step is open on the GPU path the DESKTOP
+frame composes nothing, for at most 250 ms once per step, and not while the
+window is minimised; after that the GUI shows the step as far as it has run,
+and each later list of the step as it comes, so a client that never sends the
+last list, or sends its lists slowly, cannot stop the desktop. A GUI that knows type 17 accepts lists for every window
+for the window's whole life, whatever its frame or display path, and never
+refuses a well-formed one later. Only a GUI without type 17 refuses it, with
+`KERR_INVALID` to the first list, after which the client presents pixels for
+the window's life. On V2, while the DESKTOP frame is shown and the display is
+not lent, the GUI records the list into the window's video memory image as part
+of its next frame and stops keeping its own copy current. Elsewhere it runs the list in
+software into its copy of the window and uploads the changed area as a present
+rectangle does. When the GUI loses or replaces the image of a window that has
+sent a draw list, after a full-screen program borrowed the display, a frame
+that failed with lists in it, a new image after a resize, or a list or present
+that the GUI had to run in its stale copy, it posts the event word
+`GUI_EVENT_EXPOSE` (0x0F000000) to the window. The client then redraws the whole
+window. The event can come at any time, and more than once. A full event queue
+does not lose it: the GUI posts it again each turn until it is delivered, and keeps the
+window's lists off the GPU path (running them in its stale copy) until then.
 
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its

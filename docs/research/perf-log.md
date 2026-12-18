@@ -4875,7 +4875,212 @@ one, and a replay of CREATE through hover, tooltip, code, tree, map and tabs dre
 screens before and after. LIBKIT gains `kit_damage`; no ISA, gui.v1 protocol or file format
 changed.
 
+## CREATE code scrolling by moving pixels
+
+2026-12-18. A wheel notch, the code view's scroll bar, or a key that takes the caret out of view
+now moves the rows already drawn with `kit_scroll` (LIBKIT's `kit_window_scroll`): the code view's
+text moves within the writable page, only the rows that come into view and the scroll bar are
+drawn, and the view is presented without drawing the rest. Damage marked before the move moves
+with its pixels; under the modal object or an overlay, or for a move as tall as the view, the
+rows are redrawn instead.
+
+The first measurement showed no gain. The new rows and the scroll bar beside them touched, and
+damage that touched joined into its bounds, which is the whole view, so every glyph was still
+drawn. Rectangles now join only when their bounds cover no more pixels than the two apart (one
+holds the other, or they meet along a whole side), and a step presents what it drew and what moved
+as one set, so no part is copied twice.
+
+Cycles per notch in `create test`, from sampled profiles (`profile_start`, period 1,000) over four
+notches, and `make bench-create`'s latency:
+
+| Per wheel notch | main (99147f69) | After |
+| --- | ---: | ---: |
+| CREATE | 8,800,000 | 4,800,000 |
+| Desktop (GUI2) | 5,200,000 | 5,200,000 |
+| Latency, bench | 15,000,000 | 13,500,000 |
+
+What is left is moving and copying the view, not drawing it. CREATE moves 343 KB of rows (0.8M)
+and draws an 800 x 48 band and the 16 x 477 bar; the desktop copies the presented 816 x 477 into
+its surface (`ClientPatch`, 0.9M) and uploads it to video memory (`push_words`, 1.3M, plus the
+upload's bookkeeping). Moving the pixels on the desktop's side too, with a gui.v1 request and a
+copy in video memory, would leave it only the band to upload. Two tries that did not help: filling
+rows under 24 pixels in place rather than through `memset` was slower, and widening presents to
+whole words changed nothing, as the desktop's copy was already word-aligned.
+
+The `scroll_exact` and `scroll_band` LIBKIT probes check that a scrolled image equals a full redraw,
+with damage marked before the move and under an overlay, and that a plain notch draws only the rows
+it uncovers. A replay of a 120-line file through wheel notches, arrow keys past the foot, Page
+Down and the bar's arrow and track drew the same 13 screens as main, and so did the 13 of the
+earlier partial-redraw replay. LIBKIT gains `kit_window_scroll` and `kit_scroll`; no ISA, gui.v1
+protocol or file format changed.
+
+## Draw-command spike
+
+A throwaway spike for the LIBKIT draw-command plan
+(`docs/superpowers/specs/2026-12-18-libkit-draw-commands-design.md`): can the desktop draw a
+100-glyph text row with V2's PP tile program (`tile_text.HC`) into a window's
+texture cheaply? A scratch GUI2, driven from a poked control block, wrote the tile-map entries for
+the row, uploaded them with `core_upload`, loaded the colour pairs with `core_bind_remap` and drew
+the row in a band target over a `core_subview` of CREATE's texture (`p->image`), at texture
+(208, 96), then marked the screen area damaged. The code was not kept.
+
+Two profiles: V2 is `--graphics v2` (what `make bench-create` and the CREATE tests run), and
+`--graphics emulator_2` is obsolete (older entries call it full V2). Desktop cycles are sampled
+profiles (`profile_start`, period 200) of GUI2 over 30 to 60 trigger frames, less the same frames
+with the same damage but no drawing. GPU cost is `core_measure` around the draws; a frame interval
+is about 266,700 edges.
+
+| Per 100-glyph row | Compact | Full V2 |
+| --- | ---: | ---: |
+| Desktop, one row a frame, its own band | 49,000 | 103,000 |
+| Desktop, 10 rows a frame, a band each | 47,000 | 45,000 |
+| Desktop, 10 rows a frame in one band | 13,800 | 14,800 |
+| of which building the map entries | 9,800 | 9,900 |
+| GPU, the row's draw (edges) | 5,848 | 5,848 |
+| Frame with the one row, without it (edges) | 50,700, 44,900 | 39,000, 33,100 |
+| Pixels against `kit_text`, 28 code lines | identical | identical |
+
+LIBKIT's software glyphs cost about 200,000 cycles for the same row, so every variant is cheaper,
+but only the batched one is under the 20,000-cycle go line. A band of its own costs about 35,000
+cycles a draw in LIBGFXCORE: band recording, descriptor flushes and, for each draw, `gc_constant`
+comparing the 64-word remap table with every constant already in the draft (`memcmp`, about
+11,000 by the tenth draw). On `emulator_2` the first tile draw in a frame also adds about 55,000 of
+LIBG2 list and slot writes (`g2_copy_words`, `forward`, `ordinary_range`). Building the entries
+in HolyC costs about 100 cycles a glyph. The GPU side is small: one row is 2 % of a frame, and
+the frames stayed well inside one interval.
+
+Verdict, per profile, against the 20,000-cycle line:
+
+- **Full V2: no-go as specified** (one row, one draw: 103,000), **go when batched** (14,800 a row
+  with 10 rows in one band). Per the plan this goes back to the owner.
+- **Compact: no-go as specified** (49,000), **go when batched** (13,800).
+
+The pixels matched exactly on both profiles: each of code lines 2 to 29 was read back, redrawn
+with the tile program from the decoded glyphs and colour pairs, and compared, after a draw with
+the pairs swapped had first visibly changed the row.
+
+## LIBKIT windows drawn with draw lists
+
+2026-12-18. LIBKIT windows now record each step as gui.v1 draw lists (type 17) and the desktop
+runs them, still in software (`dl_run` into its copy of the window). A scroll goes as a COPY in
+the list instead of moving the client's page, and nothing is presented. `create -pixels` keeps a
+window in pixels, so the two modes run the same build.
+
+`make bench-create` in `create test`, same build, pixels against lists:
+
+| Case | Pixels | Lists |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 750,000 / 6,200,000 | 500,000 / 7,900,000 |
+| Next button, latency / work | 833,333 / 8,000,000 | 750,000 / 7,100,000 |
+| Code wheel notch, latency / work | 13,416,666 / 13,700,000 | 9,333,333 / 7,600,000 |
+| Tree selection, latency / work | 4,666,666 / 4,600,000 | 1,666,666 / 1,700,000 |
+| Map press, latency / work | 3,416,666 / 2,800,000 | 3,666,666 / 3,100,000 |
+
+No gain was expected yet, as the desktop still draws in software, but a wheel notch and a tree
+selection are already cheaper: the client no longer moves the page's rows or presents, and the
+desktop no longer copies a presented rectangle out of the client's page. Work is good to about 3M.
+`tests/gui/create_replay.py` (`make test-create-replay`, in `make test-slow`) checks that 30 screens
+of two CREATE replays are equal in both modes; a whole view of its 120-line file takes two or three
+16 KiB lists.
+
+## Draw lists on the V2 GPU
+
+2026-12-18. GUI2 now records a LIBKIT window's lists into its texture (`system/gui/draw_gpu.HC`):
+FILL and COPY become `draw_fill` and `draw_copy`, PIXELS and KEYED go through a packed staging ring
+of scratch VRAM, and TEXT still runs in software into the desktop's copy, whose glyph cells then go
+the way of PIXELS until the tile program draws them. A lost texture posts the expose event.
+
+`make bench-create` in `create test`, lists before and after:
+
+| Case | Software lists | GPU lists |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 500,000 / 7,900,000 | 666,666 / 5,500,000 |
+| Next button, latency / work | 750,000 / 7,100,000 | 750,000 / 4,800,000 |
+| Code wheel notch, latency / work | 9,333,333 / 7,600,000 | 3,666,666 / 2,900,000 |
+| Tree selection, latency / work | 1,666,666 / 1,700,000 | 1,666,666 / 1,500,000 |
+| Map press, latency / work | 3,666,666 / 3,100,000 | 3,500,000 / 2,400,000 |
+
+A sampled profile of four notches (period 200, GUI2 at 0x66000 and CREATE at 0x182000 by
+`task_list`) puts GUI2 at 1.83M a notch, against about 5.2M when it ran lists in software and
+uploaded the patch, and CREATE at 0.91M. The software glyphs are now most of GUI2's share
+(`glyph_whole` 0.68M), which is what GPU TEXT is for. Recording the lists in a draft of their own,
+submitted ahead of each frame's, cost nothing measurable against sharing the frame's draft once
+the lists use less than half of it, so the simpler rule stays.
+
+## GPU text in draw lists
+
+2026-12-18. GUI2 now draws a LIBKIT list's TEXT on V2 with the tile program
+(`system/gui/dl_text.HC`, `dl_text_band.HC`) instead of software glyphs staged through the ring. Runs
+wait in a batch, grouped by their place on the 8-pixel tile grid and their clip, and a batch is one
+band: a pass that copies the texture's own pixels as the backdrop, since a band's output starts
+undefined and is stored whole, then one tile draw per group. The batch is flushed before a command
+that touches one of its runs, before a STYLE that changes a slot one of them uses, and when full. The
+staged map goes up with the ring's drain, into the same pool slot. A whole code view is one band.
+
+`make bench-create` in `create test`, before and after:
+
+| Case | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 666,666 / 5,500,000 | 750,000 / 4,100,000 |
+| Next button, latency / work | 750,000 / 4,800,000 | 750,000 / 5,100,000 |
+| Code wheel notch, latency / work | 3,666,666 / 3,000,000 | 2,833,333 / 2,100,000 |
+| Tree selection, latency / work | 1,666,666 / 1,500,000 | 1,666,666 / 1,600,000 |
+| Map press, latency / work | 3,500,000 / 2,400,000 | 3,416,666 / 2,500,000 |
+
+Sampled profiles (period 200, four actions of 40M cycles each, less four idle windows of the same
+length), CREATE plus GUI2 cycles per action:
+
+| Action | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Code wheel notch | 0.55M + 1.07M = 1.62M | 0.61M + 0.66M = 1.27M |
+| Whole code view, Page Down or Up | 0.92M + 7.14M = 8.06M | 1.13M + 0.76M = 1.88M |
+| Select All, then a click that clears it | 2.32M + 5.81M = 8.14M | 2.51M + 0.94M = 3.45M |
+
+`glyph_whole` (4.6M of a whole view) is gone. GUI2's share of a whole view is now spread over
+the batch (`TextEntries` 0.09M, `TextAdd`, `TextGroupFor` and `BoxJoin` about 0.06M each), the map
+upload through LIBG2 (`forward`, `can_copy`, `ordinary_range`, copies: about 0.3M) and LIBGFXCORE.
+Select All stays above 3M because of CREATE's side: it redraws the toolbar, whose `kit_icon` writes
+each pixel through `put` and `visible` (about 1.5M together). Tracking the batch's extent per pixel
+row cost 0.31M a whole view; a list of rows sorted by y replaced it.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
+
+## LIBKIT draw commands
+
+2026-12-18. Summary of the series in the design
+(`docs/superpowers/specs/2026-12-18-libkit-draw-commands-design.md`, decision in
+[ADR 0067](../adr/0067-libkit-draw-commands.md)). LIBKIT records each step as gui.v1 draw lists
+and GUI2 runs them on the V2 GPU: fills and copies as `draw_fill` and `draw_copy`, pixels through a
+staging ring, text as batched tile-program bands. V2 (`--graphics v2`) is the only hardware, and
+every figure here is from it. The per-task sections above give the detail; this one consolidates
+them. Every column but the first is the same `create test` build's `make bench-create`, and the
+last was measured again on the branch head.
+
+| Code wheel notch | main 99147f69 | Pixel scrolling | Lists, software | GPU fills and copies | GPU text | Final |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Latency, bench | 15,000,000 | 13,500,000 | 9,333,333 | 3,666,666 | 2,833,333 | 2,833,333 |
+| Work, bench | | 13,700,000 | 7,600,000 | 2,900,000 | 2,100,000 | 2,100,000 |
+| CREATE, sampled | 8,800,000 | 4,800,000 | | 910,000 | 610,000 | 550,000 |
+| GUI2, sampled | 5,200,000 | 5,200,000 | | 1,830,000 | 660,000 | 530,000 |
+
+The sampled figures are cycles a notch by profile (period 200 over four notches, less four idle
+windows of the same length). The final re-measure came out 0.19M under Task 7's, 1.08M against
+1.27M, which is run-to-run variation in what the idle windows take away, so read the two as one
+result, about 1.1 to 1.3M. The software-lists column was not sampled for CREATE and GUI2 apart.
+
+Whole-view work, CREATE plus GUI2 cycles, from Task 7's profiles (not measured again):
+
+| Action | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Whole code view, Page Down or Up | 8.06M | 1.88M |
+| Select All, then a click that clears it | 8.14M | 3.45M |
+
+Both targets of the design hold: a wheel notch is at most 3M (1.1 to 1.3M by profile, 2.83M by
+bench latency) and a whole code view is at most 3M (1.88M). Select All is above 3M on CREATE's
+side: it redraws the toolbar, and LIBKIT's `kit_icon` writes each icon pixel through `put` and
+`visible` (about 1.5M together). Drawing icons with a keyed pixel run, or a list command, is the
+next free win. The GPU frame cost of a whole code view (`core_measure`) was not measured: it
+needs a hook in GUI2, and the estimate of about one frame interval (266,700 edges) is unchecked.

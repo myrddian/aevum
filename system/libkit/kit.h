@@ -60,17 +60,35 @@ struct KitTheme {
 };
 
 typedef struct KitWindow KitWindow;
+struct DlList;
 
 /* One byte per pixel, stride bytes per row. clip is in canvas pixels and is further limited to the
  * stride by height area. window is the host whose image this is, or null for a canvas of the
- * program's own: an object reaches its window's overlay through it (kit_window_overlay). */
+ * program's own: an object reaches its window's overlay through it (kit_window_overlay).
+ *
+ * With list null the canvas calls draw into pixels. With a list (system/drawlist/drawlist.h) they
+ * record draw commands into it instead, and pixels is the page the list's PIXELS and KEYED read:
+ * kit_fill, kit_bevel and kit_text only record, and kit_icon fills its part of the page with
+ * KIT_CANVAS_KEY, draws its pixels there and records KEYED. Run over a target that held what pixels
+ * would have held, the list draws what pixel mode would have, with one exception: the page is read
+ * when the list runs, not when it is recorded, so where two PIXELS or KEYED regions overlap with
+ * nothing recorded between them to cover the overlap, the earlier one shows the later one's page,
+ * and pixel mode's image is not reproduced there. When a command does not fit, the list overflows:
+ * overflow is set on every canvas recording into it, and nothing more is recorded into it until it
+ * is reset (its count changed by its owner). LIBKIT follows one list at a time: recording into
+ * another list in between forgets that the first was full. */
 typedef struct {
     uint8_t *pixels;
     int32_t stride, height;
     KitRect clip;
     const struct KitTheme *theme;
     KitWindow *window;
+    struct DlList *list;
+    bool overflow;
 } KitCanvas;
+
+/* The page byte a KEYED command leaves out: a palette index no theme role or icon pixel uses. */
+#define KIT_CANVAS_KEY 255u
 
 typedef enum {
     KIT_EV_MOTION,
@@ -252,6 +270,10 @@ void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
 void kit_bevel(KitCanvas *canvas, KitRect area, bool raised);
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role);
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled);
+/* For a class that wrote canvas->pixels in r itself: records r of the page as PIXELS, or as KEYED
+ * when keyed, after the class filled r in the page with KIT_CANVAS_KEY wherever it drew nothing.
+ * It clips to canvas->clip. With a null list it does nothing. */
+void kit_canvas_pixels(KitCanvas *canvas, KitRect r, bool keyed);
 
 /* Theme. kit_theme_load asks the desktop for its roles and stamp over gui.v1 (GUI_THEME_GET),
  * through w's service or, with a null w, the one it finds. The first load also reads the toolbar

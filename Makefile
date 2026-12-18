@@ -2681,7 +2681,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-lisp-media test-lisp-packed-module test-lisp-workbench test-lisp-repl-loops
 
 
-test-slow: test-compact-games test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges
+test-slow: test-create-replay test-compact-games test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges
 
 test-lisp: test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \
           test-lisp-workbench test-lisp-repl-loops

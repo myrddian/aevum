@@ -24,6 +24,8 @@ typedef struct GuiWindow {
     uint32_t server;
     uint8_t *base;
     uint32_t offset;
+    int32_t draw;       /* the command allocation, made by the first gui_draw */
+    uint8_t *draw_base;
 } GuiWindow;
 
 int32_t gui_open(GuiWindow *window, const char *title, int32_t width, int32_t height);
@@ -44,6 +46,11 @@ int32_t gui_open_kit(GuiWindow *window, const char *title, int32_t width, int32_
                      int32_t min_h);
 /* Replaces the images with blank ones of the new size. Reacquire gui_pixels afterwards. */
 int32_t gui_resize(GuiWindow *window, int32_t width, int32_t height);
+
+/* Runs count words of drawlist commands (system/drawlist/drawlist.h) into the window's image. PIXELS
+ * and KEYED read the writable page. count is 0 to 4096. Set continues on every list of a step but
+ * the last: the GUI shows the step after the last. Returns 0, or KERR_INVALID for a malformed list. */
+int32_t gui_draw(GuiWindow *window, const uint32_t *words, int32_t count, bool continues);
 
 /* Launch a normal GUI-owned text pane. A NULL path starts the shell, a NULL out
  * leaves all control with the desktop. The pane survives the launcher's exit.

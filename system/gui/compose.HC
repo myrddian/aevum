@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "draw_gpu.HC"
+
 static Bool covered[GUI_PANES_MAX], patching;
 
 // Subtract higher windows from an upload to the single-buffered map.
@@ -161,6 +163,10 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
         failure = core_view(display, p->texture, &s, &p->image);
         update = true;
     }
+    // The GUI's copy of a window drawn on the GPU is stale: a lost image is drawn again by its client.
+    if (update && p->draw_gpu) {
+        DrawExpose(p);
+    }
     if (!failure && update) {
         dirty[0] = 0;
         dirty[1] = 0;
@@ -181,6 +187,14 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
 
 static U0 DeskImages(class GuiState *g)
 {
+    // A list just submitted ahead of the frame pins the texture it drew into until it has run, and
+    // CORE will not release a pinned one: a window closed or resized in the list's turn waits here.
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        if (retired[i]) {
+            ListWait();
+            break;
+        }
+    }
     for (I32 i = 0; i < GUI_PANES_MAX && !failure; i++) {
         if (retired[i]) {
             failure = core_release(display, retired[i]);
@@ -253,8 +267,25 @@ static U0 DeskRepair(class GuiState *g)
     }
 }
 
+// Starts a frame: false while it is held for a step still open (DrawHold). Otherwise the frame gets
+// a draft of its own, after the lists recorded since the last one.
+static Bool DeskBegin(class GuiState *g)
+{
+    if (DrawHold(g)) {
+        g->presented = false;
+        return false;
+    }
+    if (recording && list_only) {
+        GpuFlush();
+    }
+    return true;
+}
+
 static Bool DeskDraw(class GuiState *g)
 {
+    if (!DeskBegin(g)) {
+        return false;
+    }
     if (glyph_damage.count > DAMAGE_MAX) {
         DeskDirty(g);
     }

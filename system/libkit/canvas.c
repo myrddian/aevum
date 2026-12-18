@@ -5,7 +5,7 @@
  * redistribution.
  */
 
-#include "kit.h"
+#include "kit_internal.h"
 
 #include <string.h>
 
@@ -44,6 +44,12 @@ static uint8_t role_color(const KitCanvas *canvas, uint8_t role)
 static void fill_color(KitCanvas *canvas, KitRect area, uint8_t color)
 {
     KitRect r = visible(canvas, area);
+    if (canvas->list) {
+        if (r.w && r.h) {
+            kit_record_fill(canvas, r, color);
+        }
+        return;
+    }
     for (int32_t y = r.y; y < r.y + r.h; y++) {
         memset(canvas->pixels + y * canvas->stride + r.x, color, (size_t)r.w);
     }
@@ -95,10 +101,27 @@ static void glyph_whole(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uin
     }
 }
 
+/* Records the glyphs of text that are at least partly visible, the clip cutting the rest. */
+static void record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg, uint8_t bg)
+{
+    int32_t count = (int32_t)strlen(text);
+    KitRect seen = visible(canvas, (KitRect){x, y, count * KIT_GLYPH_W, KIT_GLYPH_H});
+    if (!seen.w || !seen.h) {
+        return;
+    }
+    int32_t first = (seen.x - x) / KIT_GLYPH_W;
+    int32_t last = (seen.x + seen.w - 1 - x) / KIT_GLYPH_W;
+    kit_record_text(canvas, x + first * KIT_GLYPH_W, y, text + first, last - first + 1, fg, bg);
+}
+
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role)
 {
     uint8_t fg = role_color(canvas, fg_role);
     uint8_t bg = role_color(canvas, bg_role);
+    if (canvas->list) {
+        record_text(canvas, x, y, text, fg, bg);
+        return;
+    }
     for (; *text; text++, x += KIT_GLYPH_W) {
         KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
         KitRect seen = visible(canvas, cell);
@@ -110,10 +133,24 @@ void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t
     }
 }
 
+/* Recording, an icon is drawn into the page over KIT_CANVAS_KEY and recorded as KEYED. */
+static KitRect icon_page(KitCanvas *canvas, int32_t x, int32_t y)
+{
+    KitRect seen = visible(canvas, (KitRect){x, y, KIT_ICON_SIZE, KIT_ICON_SIZE});
+    for (int32_t row = seen.y; row < seen.y + seen.h; row++) {
+        memset(canvas->pixels + row * canvas->stride + seen.x, KIT_CANVAS_KEY, (size_t)seen.w);
+    }
+    return seen;
+}
+
 /* A disabled icon keeps every second pixel, in the dark role. */
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled)
 {
-    if (!canvas->theme->icons || icon >= canvas->theme->icon_count) {
+    if (!canvas->theme->icons || icon >= canvas->theme->icon_count || (canvas->list && kit_record_full(canvas))) {
+        return;
+    }
+    KitRect seen = canvas->list ? icon_page(canvas, x, y) : (KitRect){0, 0, 0, 0};
+    if (canvas->list && (!seen.w || !seen.h)) {
         return;
     }
     const uint8_t *bitmap = canvas->theme->icons + icon * KIT_ICON_SIZE * KIT_ICON_SIZE;
@@ -125,6 +162,17 @@ void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disab
             }
             put(canvas, x + col, y + row, disabled ? role_color(canvas, KIT_ROLE_DARK) : index);
         }
+    }
+    if (canvas->list) {
+        kit_record_pixels(canvas, seen, KIT_CANVAS_KEY);
+    }
+}
+
+void kit_canvas_pixels(KitCanvas *canvas, KitRect r, bool keyed)
+{
+    KitRect seen = canvas->list ? visible(canvas, r) : (KitRect){0, 0, 0, 0};
+    if (seen.w && seen.h) {
+        kit_record_pixels(canvas, seen, keyed ? (int32_t)KIT_CANVAS_KEY : -1);
     }
 }
 

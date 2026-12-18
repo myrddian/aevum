@@ -254,6 +254,13 @@ def full_backlog(machine):
     expect(machine, lines(machine, 3)[-3:] == ["STALL CLOSE", "exit 0", "/>"])
 
 
+def draw_checks(machine):
+    """Draw lists (type 17): the probe's refusals of foreign ranges, long lists and other windows."""
+    machine.tool("console_send", id=3, text="run /WORK/PROBE draw\n")
+    machine.step(35_000_000)
+    expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])
+
+
 with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
     for graphics in ("v1", "v2"):
@@ -266,6 +273,7 @@ with tempfile.TemporaryDirectory() as directory:
             if graphics == "v2":
                 kit_window(machine)
                 full_backlog(machine)
+                draw_checks(machine)
             print(f"LIBGUI {graphics} shared pages, consoles, resize, input and cleanup passed")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

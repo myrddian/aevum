@@ -277,8 +277,67 @@ static int stalled(void)
     return 51;
 }
 
+static GuiDraw draw;
+
+/* Another task sends a well-formed list for the probe's window. */
+static void draw_stranger(void)
+{
+    if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+        TaskExit(1);
+    }
+}
+
+/* Type 17 refuses a range outside the window's command allocation or its 16 KiB, a list longer
+ * than its range, the front image as the page and another task's window, and finds no closed one. */
+static int draw_checks(void)
+{
+    uint32_t fill[6] = {2u | 6u << 16, 2, 2, 8, 4, 9};
+    int32_t id;
+    if (gui_open(&window, "Draw", 64, 32) || gui_draw(&window, fill, 6, false) ||
+        gui_draw(&window, fill, 4097, false) != KERR_INVALID || gui_draw(&window, NULL, 0, false)) {
+        return 60;
+    }
+    GuiDraw good = {window.handle, window.offset, {window.draw, 0, sizeof fill}, 0};
+    draw = good;
+    draw.list.handle = window.handle;
+    if (!rejected(GUI_DRAW, &good, sizeof good, 0) || !rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+        return 61;
+    }
+    /* A list longer than its range, then ranges past the 16 KiB or not of whole words. */
+    static const uint32_t bad[4][2] = {{0, 16}, {0, GUI_DRAW_BYTES + 4}, {0, 6}, {GUI_DRAW_BYTES - 16, 24}};
+    for (int32_t i = 0; i < 4; i++) {
+        draw = good;
+        draw.list.offset = bad[i][0];
+        draw.list.size = bad[i][1];
+        if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+            return 62 + i;
+        }
+    }
+    draw = good;
+    draw.page = GUI_HEADER_BYTES + (window.offset == GUI_HEADER_BYTES ? 64 * 32 : 0);
+    if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+        return 66;
+    }
+    draw = good;
+    id = TaskSpawnFn(draw_stranger, "foreign", TASK_INTERACTIVE, 1);
+    if (id < 0 || TaskWait(id) != 0) {
+        return 67;
+    }
+    draw.window = window.handle + 1000;
+    /* Closing frees the command allocation on both sides. */
+    if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_NOT_FOUND) || gui_close(&window) ||
+        ShmMap(good.list.handle, 0, 4) || gui_open(&window, "Reopened", 64, 32) ||
+        !rejected(GUI_DRAW, &good, sizeof good, KERR_NOT_FOUND)) {
+        return 68;
+    }
+    return gui_close(&window);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "draw")) {
+        return draw_checks();
+    }
     if (argc > 1 && !strcmp(argv[1], "kit")) {
         return resizable();
     }
