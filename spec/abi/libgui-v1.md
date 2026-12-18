@@ -214,7 +214,9 @@ rename are separate kernel calls. An occupied destination is refused.
 Moving an entry outside the desktop tree breaks references until the ID
 returns. The GUI does not drag ordinary files or directories.
 
-Click to open. Right-click an exposed object to inspect it. The modal
+Click to open. A click within 500 ms of the last click that opened an
+object, or of a click ignored this way, opens nothing, so a double click
+opens once. Right-click an exposed object to inspect it. The modal
 inspector consumes input until an action or Escape. Choose Open (`o` or
 Return), Make shadow (`s`) in the current folder or Lisp Listener (`l`).
 In a subfolder Pin to desktop (`p`) creates a shadow at the root and

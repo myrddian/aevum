@@ -79,6 +79,24 @@ def logo_object():
         d.expect(9, "LOGO")
 
 
+def double_click():
+    # A double click opens an object once; a click after the double-click time opens it again.
+    with boot(IMAGE, "--disk-volatile") as machine:
+        d = Desktop(machine)
+        press = [0x02000000 | (228 << 10) | 60, 0x03010001, 0x03000001]
+        d.send(*press, *press)
+        for _ in range(3):
+            machine.step(50_000_000)
+
+        def pixels():
+            return sum(t["name"] == "PIXEL" for t in machine.tool("task_list")["tasks"])
+        assert pixels() == 1, machine.tool("task_list")
+        d.click(60, 228)
+        for _ in range(3):
+            machine.step(50_000_000)
+        assert pixels() == 2, machine.tool("task_list")
+
+
 def create(image):
     with boot(IMAGE, "--disk-out", image) as machine:
         d = Desktop(machine)
@@ -280,6 +298,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         saved = Path(directory) / "session.img"
         logo_object()
+        double_click()
         create(saved)
         rename(saved)
         invalid(saved)
