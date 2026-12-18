@@ -724,7 +724,9 @@ sent a draw list, after a full-screen program borrowed the display, a frame
 that failed with lists in it, a new image after a resize, or a list or present
 that the GUI had to run in its stale copy, it posts the event word
 `GUI_EVENT_EXPOSE` (0x0F000000) to the window. The client then redraws the whole
-window. The event can come at any time, and more than once.
+window. The event can come at any time, and more than once. A full event queue
+does not lose it: the GUI posts it again each turn until it is delivered, and keeps the
+window's lists off the GPU path (running them in its stale copy) until then.
 
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its

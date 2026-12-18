@@ -5045,3 +5045,40 @@ row cost 0.31M a whole view; a list of rows sorted by y replaced it.
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
+
+## LIBKIT draw commands
+
+2026-12-18. Summary of the series in the design
+(`docs/superpowers/specs/2026-12-18-libkit-draw-commands-design.md`, decision in
+[ADR 0067](../adr/0067-libkit-draw-commands.md)). LIBKIT records each step as gui.v1 draw lists
+and GUI2 runs them on the V2 GPU: fills and copies as `draw_fill` and `draw_copy`, pixels through a
+staging ring, text as batched tile-program bands. V2 (`--graphics v2`) is the only hardware, and
+every figure here is from it. The per-task sections above give the detail; this one consolidates
+them. Every column but the first is the same `create test` build's `make bench-create`, and the
+last was measured again on the branch head.
+
+| Code wheel notch | main 99147f69 | Pixel scrolling | Lists, software | GPU fills and copies | GPU text | Final |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Latency, bench | 15,000,000 | 13,500,000 | 9,333,333 | 3,666,666 | 2,833,333 | 2,833,333 |
+| Work, bench | | 13,700,000 | 7,600,000 | 2,900,000 | 2,100,000 | 2,100,000 |
+| CREATE, sampled | 8,800,000 | 4,800,000 | | 910,000 | 610,000 | 550,000 |
+| GUI2, sampled | 5,200,000 | 5,200,000 | | 1,830,000 | 660,000 | 530,000 |
+
+The sampled figures are cycles a notch by profile (period 200 over four notches, less four idle
+windows of the same length). The final re-measure came out 0.19M under Task 7's, 1.08M against
+1.27M, which is run-to-run variation in what the idle windows take away, so read the two as one
+result, about 1.1 to 1.3M. The software-lists column was not sampled for CREATE and GUI2 apart.
+
+Whole-view work, CREATE plus GUI2 cycles, from Task 7's profiles (not measured again):
+
+| Action | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Whole code view, Page Down or Up | 8.06M | 1.88M |
+| Select All, then a click that clears it | 8.14M | 3.45M |
+
+Both targets of the design hold: a wheel notch is at most 3M (1.1 to 1.3M by profile, 2.83M by
+bench latency) and a whole code view is at most 3M (1.88M). Select All is above 3M on CREATE's
+side: it redraws the toolbar, and LIBKIT's `kit_icon` writes each icon pixel through `put` and
+`visible` (about 1.5M together). Drawing icons with a keyed pixel run, or a list command, is the
+next free win. The GPU frame cost of a whole code view (`core_measure`) was not measured: it
+needs a hook in GUI2, and the estimate of about one frame interval (266,700 edges) is unchecked.
