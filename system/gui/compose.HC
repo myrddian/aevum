@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "draw_gpu.HC"
+
 static Bool covered[GUI_PANES_MAX], patching;
 
 // Subtract higher windows from an upload to the single-buffered map.
@@ -161,6 +163,10 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
         failure = core_view(display, p->texture, &s, &p->image);
         update = true;
     }
+    // The GUI's copy of a window drawn on the GPU is stale: a lost image is drawn again by its client.
+    if (update && p->draw_gpu) {
+        DrawExpose(p);
+    }
     if (!failure && update) {
         dirty[0] = 0;
         dirty[1] = 0;
@@ -255,6 +261,10 @@ static U0 DeskRepair(class GuiState *g)
 
 static Bool DeskDraw(class GuiState *g)
 {
+    // The frame gets a draft of its own, after the lists recorded since the last one.
+    if (recording && list_only) {
+        GpuFlush();
+    }
     if (glyph_damage.count > DAMAGE_MAX) {
         DeskDirty(g);
     }

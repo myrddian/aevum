@@ -12,6 +12,10 @@ window (palette indices) must be equal at every checkpoint:
   keys, Page Down and the scroll bar, then a tooltip over the code view while it scrolls, Select All
   and a resize between two wheel notches, with scrolling keys sent alongside the resize.
 
+Two checkpoints follow the desktop through losing what it drew with lists, which it recovers by
+posting the expose event: after the project's game borrowed the display and gave it back (a loan),
+and after the shell's window covered the code view while it scrolled, then CREATE was raised.
+
 The four runs are independent machines and run side by side. The desktop logs a window's first list
 ("GUI lists <slot>"), which the runs with lists must show and those in pixels must not, so the
 comparison is never between two runs in pixels."""
@@ -41,6 +45,10 @@ X, Y, W, H = BODY
 SPLIT = (X + 2 + 10 * 24 + 3 * 8 + 12, Y + 14)
 # The sizing control on the title row, 84 pixels from the window's right edge.
 SIZER = (X + W - 84, Y - 8)
+# The taskbar's buttons for the shell's window and CREATE's, and a point of the code view right of
+# the shell's window, which spans x 144 to 711 and y 96 to 455 when raised.
+SHELL_TASK, CREATE_TASK = (190, 744), (334, 744)
+UNCOVERED = (850, VIEW_Y + 100)
 
 
 class Replay(Desk):
@@ -77,6 +85,7 @@ def same_screen(d):
     d.push(motion(X + 500, VIEW_Y + 100), WHEEL_DOWN, WHEEL_DOWN & ~0x10000)
     d.push(WHEEL_DOWN, WHEEL_DOWN & ~0x10000)
     d.checkpoint("code-wheel")
+    loan(d)
     found = d.find("Map", X, Y + 28, 120, 16 * 11)
     d.click(found[0] + 4, found[1] + 8)
     d.checkpoint("tree-select")
@@ -132,7 +141,40 @@ def scroll_screen(d):
     d.checkpoint("bar-track")
     d.wheel(WHEEL_DOWN, 45)
     d.checkpoint("wheel-end")
+    covered(d)
     review(d)
+
+
+def width(d, pixels):
+    for _ in range(24):
+        d.m.step(25_000_000)
+        if d.m.tool("video_inspect")["width"] == pixels:
+            return
+    raise AssertionError((pixels, d.lines(1)[-4:]))
+
+
+def loan(d):
+    """Review Focus 2: the MAIN frame's shell runs TUNNEL, which borrows the display over CREATE until
+    q gives it back. The loan overwrites video memory, so the desktop posts the expose event and the
+    window is drawn again from its client."""
+    d.m.tool("console_send", id=3, text="run tunnel\n")
+    width(d, 640)
+    d.push(0x07000071)
+    width(d, 1024)
+    assert any(line.startswith("GUI returned ") for line in d.lines(1)), d.lines(1)[-4:]
+    d.checkpoint("after-loan", ticks=10)
+
+
+def covered(d):
+    """Review Focus 5: the shell's window covers most of the code view, which scrolls under it, and
+    CREATE is raised again."""
+    d.click(*SHELL_TASK, ticks=3)
+    d.push(motion(*UNCOVERED))
+    for word in (WHEEL_UP, WHEEL_UP, WHEEL_UP, WHEEL_DOWN):
+        d.push(word, word & ~0x10000)
+        d.step(1)
+    d.click(*CREATE_TASK, ticks=3)
+    d.checkpoint("uncovered")
 
 
 def review(d):

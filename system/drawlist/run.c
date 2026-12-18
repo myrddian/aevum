@@ -305,6 +305,11 @@ void dl_draw(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bo
     }
 }
 
+int32_t dl_check(const DlTarget *t, const uint32_t *words, int32_t count)
+{
+    return list_ok(t, words, count) ? 0 : DL_INVALID;
+}
+
 int32_t dl_run(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4])
 {
     for (int32_t i = 0; i < 4; i++) {

@@ -71,6 +71,10 @@ typedef struct {
  * bounds is {x, y, w, h}: the union of every rectangle drawn, or all zero when none was. */
 int32_t dl_run(const DlTarget *t, const uint32_t *words, int32_t count, int32_t bounds[4]);
 
+/* dl_run's validation alone, for a desktop that runs a list some other way: 0, or DL_INVALID. Only the
+ * target's stride and height are read. */
+int32_t dl_check(const DlTarget *t, const uint32_t *words, int32_t count);
+
 /* The drawing pass alone, without the validation, for a list that may change under it. It reads each
  * word once and never reads or writes outside the target, the page, the font or the list; a command
  * that is not well formed as read is skipped. dl_run calls it after validating. */

@@ -54,6 +54,7 @@ static void fill_clipped(void)
     dl_clip(&l, 10, 10, 20, 20);
     dl_fill(&l, 0, 0, 20, 20, 200);
     DlTarget t = target();
+    expect(dl_check(&t, l.words, l.count) == 0, "fill check");
     expect(dl_run(&t, l.words, l.count, b) == 0, "fill run");
     bool ok = true;
     for (int y = 0; y < H; y++) {
@@ -171,6 +172,7 @@ static void malformed_one(uint32_t *words, int32_t count, const char *name)
     int32_t b[4];
     memcpy(before, pixels, sizeof pixels);
     DlTarget t = target();
+    expect(dl_check(&t, words, count) == DL_INVALID, name);
     expect(dl_run(&t, words, count, b) == DL_INVALID, name);
     expect(memcmp(before, pixels, sizeof pixels) == 0, name);
 }

@@ -146,6 +146,9 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
         retired[slot] = p->texture;
         p->texture = 0;
     }
+    if (p->draw_gpu) {
+        DrawExpose(p);
+    }
     p->image = 0;
     WindowDamage(g, p);
     // The window textures still held, for tests that look for a leak.

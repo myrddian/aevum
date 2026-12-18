@@ -4981,6 +4981,30 @@ desktop no longer copies a presented rectangle out of the client's page. Work is
 `tests/gui/create_replay.py` (`make test-create`) checks that 30 screens of two CREATE replays
 are equal in both modes; a whole view of its 120-line file takes two or three 16 KiB lists.
 
+## Draw lists on the V2 GPU
+
+2026-12-18. GUI2 now records a LIBKIT window's lists into its texture (`system/gui/draw_gpu.HC`):
+FILL and COPY become `draw_fill` and `draw_copy`, PIXELS and KEYED go through a packed staging ring
+of scratch VRAM, and TEXT still runs in software into the desktop's copy, whose glyph cells then go
+the way of PIXELS until the tile program draws them. A lost texture posts the expose event.
+
+`make bench-create` in `create test`, lists before and after:
+
+| Case | Software lists | GPU lists |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 500,000 / 7,900,000 | 666,666 / 5,500,000 |
+| Next button, latency / work | 750,000 / 7,100,000 | 750,000 / 4,800,000 |
+| Code wheel notch, latency / work | 9,333,333 / 7,600,000 | 3,666,666 / 2,900,000 |
+| Tree selection, latency / work | 1,666,666 / 1,700,000 | 1,666,666 / 1,500,000 |
+| Map press, latency / work | 3,666,666 / 3,100,000 | 3,500,000 / 2,400,000 |
+
+A sampled profile of four notches (period 200, GUI2 at 0x66000 and CREATE at 0x182000 by
+`task_list`) puts GUI2 at 1.83M a notch, against about 5.2M when it ran lists in software and
+uploaded the patch, and CREATE at 0.91M. The software glyphs are now most of GUI2's share
+(`glyph_whole` 0.68M), which is what GPU TEXT is for. Recording the lists in a draft of their own,
+submitted ahead of each frame's, cost nothing measurable against sharing the frame's draft once
+the lists use less than half of it, so the simpler rule stays.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

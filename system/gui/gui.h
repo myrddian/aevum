@@ -165,6 +165,7 @@ class Pane {
     I32 draw_handle;   // its command allocation, bound by the first list, or 0
     U8 *draw_base;
     I32 draw_held[4];  // damage of the lists of a step not yet ended, held back from patch
+    Bool draw_gpu;     // its lists run into its texture, and surface is stale (draw_gpu.HC)
     Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP, whose images GUI_SURFACE replaces (surface.HC)
     I32 least_w, least_h; // a resizable window's least body size
     I32 told_w, told_h;   // the body size its client last heard of

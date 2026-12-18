@@ -715,12 +715,16 @@ only after the last. A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 `KERR_INVALID` to the first list, after which the client presents pixels for
-the window's life. This version runs every list in software into the GUI's
-copy of the window and uploads the changed area as a present rectangle does.
-The event word `GUI_EVENT_EXPOSE` (0x0F000000) is reserved: a later version
-posts it to a window that has sent a draw list when the GUI loses the window's
-image, and the client then redraws the whole window. This version never posts
-it.
+the window's life. On V2, while the DESKTOP frame is shown and the display is
+not lent, the GUI records the list into the window's video memory image as part
+of its next frame and stops keeping its own copy current. Elsewhere it runs the list in
+software into its copy of the window and uploads the changed area as a present
+rectangle does. When the GUI loses or replaces the image of a window that has
+sent a draw list, after a full-screen program borrowed the display, a frame
+that failed with lists in it, a new image after a resize, or a list or present
+that the GUI had to run in its stale copy, it posts the event word
+`GUI_EVENT_EXPOSE` (0x0F000000) to the window. The client then redraws the whole
+window. The event can come at any time, and more than once.
 
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its

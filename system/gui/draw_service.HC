@@ -8,10 +8,11 @@
 // handle, its writable image by offset, and a range of drawlist commands in the window's command
 // allocation. The first list binds that allocation to the pane, which maps it until the pane ends.
 // It must be no window, launch record or clipboard item. The client can still write it, so the GUI
-// copies the list into draw_words and reads only the copy. This is the software path: the list runs
-// into the GUI's copy of the window, and its bounds join the patch the next frame uploads. The
-// lists of a step that continues hold their bounds in draw_held until the last one. A window's first
-// list that runs is logged as "GUI lists <slot>".
+// copies the list into draw_words and reads only the copy. On V2 a window on DESKTOP with a texture
+// runs it on the GPU path (draw_gpu.HC). Elsewhere it takes the software path: the list runs into
+// the GUI's copy of the window, and its bounds join the patch the next frame uploads. The lists of
+// a step that continues hold their bounds in draw_held until the last one. A window's first list
+// that runs is logged as "GUI lists <slot>".
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
 
@@ -45,8 +46,25 @@ static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
     return 0;
 }
 
-// Runs the copied list into the GUI's copy of the window, with page the client's writable image.
-static I32 DrawRun(class Pane *p, GuiDraw *req)
+#ifdef GUI_V2
+// The GPU path: the list goes into the texture, and a list the device lost has the client redraw.
+static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
+{
+    I32 bounds[4];
+
+    if (!p->draw_gpu) {
+        GpuStart(p);
+    }
+    GpuList(p, page, draw_words, req->list.size / 4, bounds);
+    if (failure) {
+        DrawExpose(p);
+    }
+    GpuShow(g, p, (req->flags & GUI_DRAW_CONTINUES) != 0, bounds);
+}
+#endif
+
+// Runs the copied list into the window, with page the client's writable image.
+static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
 {
     U32 bytes = p->surface_w * p->surface_h;
     I32 bounds[4];
@@ -62,6 +80,20 @@ static I32 DrawRun(class Pane *p, GuiDraw *req)
     t.height = p->surface_h;
     t.page = p->shared_base + req->page;
     t.font = software_font();
+#ifdef GUI_V2
+    if (GpuReady(g, p)) {
+        if (dl_check(&t, draw_words, req->list.size / 4) != 0) {
+            return KERR_INVALID;
+        }
+        p->drawn = true;
+        p->close_asked = false;
+        DrawGpu(g, p, req, p->shared_base + req->page);
+        return 0;
+    }
+    if (p->draw_gpu) {
+        DrawExpose(p);
+    }
+#endif
     if (dl_run(&t, draw_words, req->list.size / 4, bounds) != 0) {
         return KERR_INVALID;
     }
@@ -99,7 +131,7 @@ static I32 DrawRequest(class GuiState *g, KMessage *msg)
     }
     bound = p->draw_handle != 0;
     result = DrawCopy(g, p, &req.list);
-    result = result != 0 ? result : DrawRun(p, &req);
+    result = result != 0 ? result : DrawRun(g, p, &req);
     if (!bound && result == 0) {
         "GUI lists %d\n", slot;
     }
