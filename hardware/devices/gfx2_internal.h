@@ -65,6 +65,8 @@ enum gfx2_word {
     GFX2_CHECK_DELAY,
     GFX2_COPY_BACKGROUND,
     GFX2_EXPORT_SERVICE,
+    /* Device LOST (GFX_STATUS bit 11, ADR 0070 prototype). Only the emulator test strobe sets it. */
+    GFX2_LOST,
     GFX2_CP_CONTEXT = 80,
     GFX2_JOB = 168,
     GFX2_JOB_GENERATION,
@@ -91,6 +93,8 @@ enum gfx2_commit_state { GFX2_COMMIT_NONE, GFX2_COMMIT_VALIDATING, GFX2_COMMIT_P
 
 #define GFX2_CONTROL_STOP UINT32_C(1)
 #define GFX2_CONTROL_ONCE UINT32_C(2)
+#define GFX2_CONTROL_LOST_ACK UINT32_C(4)  /* write-one strobes, not kept in GFX_CONTROL */
+#define GFX2_CONTROL_LOST_TEST UINT32_C(8) /* emulator only: raise LOST, for software tests */
 #define GFX2_BANK_COPY_EDGES UINT32_C(5120)
 
 /* Command-list ISA v1: the list bank, the descriptor slots, the bounds and the frame cost. */
