@@ -67,10 +67,10 @@ For persistent work, copy `build/default.img` to a personal disk.
 | `make run-gui-v2-tiled` | V2 tiled MAIN workspace |
 | `make run-gui-v1` | GUI on the obsolete `emulator_1` profile |
 
-V2 is the only graphics hardware. The simulator keeps two obsolete profiles, `emulator_1` and `emulator_2`, which
-are not hardware targets. For an `emulator_1` shell use `build/system-v1.img` and `--graphics emulator_1`. Existing personal images
-keep their installed programs and boot configuration. Back up any work kept on generated
-images before rebuilding.
+V2 is the only graphics hardware. The simulator keeps two obsolete profiles, `emulator_1` and
+`emulator_2`, which are not hardware targets. For an `emulator_1` shell use `build/system-v1.img`
+and `--graphics emulator_1`. Existing personal images keep their installed programs and boot
+configuration. Back up any work kept on generated images before rebuilding.
 
 ### Windows x64
 
@@ -195,8 +195,10 @@ compatibility driver at the [oracle sizes](spec/abi/libgfx-v3.md#residency-and-c
 It counts scene flips separately from total V2 publications and checks the panel's raster flip.
 `make bench-libgfx-scenes` reports device costs for both programs, measures streamed scene
 submission on two TRAM sizes and times bitmap uploads through LIBGFX.
-Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=emulator_1` to measure the obsolete device. This scene benchmark uses
-`emulator_1` or `emulator_2`; V2 refuses scene operations. The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
+Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=emulator_1`
+to measure the obsolete device. This scene benchmark uses `emulator_1` or `emulator_2`; V2 refuses
+scene operations. The
+[graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
 cover both machines and include the guest benchmarks.
 [Proposed reference host and desktop criteria](docs/adr/0025-emulator-realtime.md)
 
@@ -998,7 +1000,8 @@ is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
 The run target
 uses a volatile disk. To keep files between launches, copy `build/default.img`
 once to a personal disk image and run `build/cons32-desktop --disk my.img build/kernel.c32n`
-with that copy. `make test-pixel` checks editing and clipboard transfers on the obsolete `emulator_1` and `emulator_2` profiles.
+with that copy. `make test-pixel` checks editing and clipboard transfers on the obsolete
+`emulator_1` and `emulator_2` profiles.
 
 **[MUSIC piano roll](spec/tools/music-v1.md).** Enter `music` in the MAIN
 shell for a starter tune, or `music /WORK/LEVEL1.MUS` for a new score.
@@ -1170,7 +1173,12 @@ build/cons32-monitor --graphics emulator_2 --clocks 5 --save build/pending.c32s 
 build/cons32-monitor --restore build/pending.c32s
 ```
 
-Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On the obsolete `emulator_1` and `emulator_2` profiles the monitor, the desktop and MCP take `--ram-mib N` for a RAM of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The [memory map](spec/bus/memory-v5.md) defines addresses and wait states. The [snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
+Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On the obsolete
+`emulator_1` and `emulator_2` profiles the monitor, the desktop and MCP take `--ram-mib N` for a RAM
+of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The
+[memory map](spec/bus/memory-v5.md) defines addresses and wait states. The
+[snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A
+snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
 
 ### Graphics profiles
 
@@ -1185,7 +1193,8 @@ desktop and standalone MCP server share the same selection.
 
 V2 has 16 MiB each of RAM and VRAM, 64 KiB input TRAM, 16 KiB map RAM and
 two 32 KiB output banks. The [alignment notes](docs/research/mister-emulator-alignment.md)
-describe timing estimates. V2 is the only hardware. Both other profiles are obsolete software experiments kept in the simulator.
+describe timing estimates. V2 is the only hardware. Both other profiles are obsolete software
+experiments kept in the simulator.
 Only `emulator_2` accepts `--tram-input-kib`, `--tram-map-kib`,
 `--tram-output-kib` and `--vram-mib`.
 

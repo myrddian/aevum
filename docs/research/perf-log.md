@@ -4924,10 +4924,11 @@ the row, uploaded them with `core_upload`, loaded the colour pairs with `core_bi
 the row in a band target over a `core_subview` of CREATE's texture (`p->image`), at texture
 (208, 96), then marked the screen area damaged. The code was not kept.
 
-Two profiles: V2 is `--graphics v2` (what `make bench-create` and the CREATE tests
-run), and `--graphics emulator_2` is obsolete (older entries call it full V2). Desktop cycles are sampled profiles (`profile_start`,
-period 200) of GUI2 over 30 to 60 trigger frames, less the same frames with the same damage but no
-drawing. GPU cost is `core_measure` around the draws; a frame interval is about 266,700 edges.
+Two profiles: V2 is `--graphics v2` (what `make bench-create` and the CREATE tests run), and
+`--graphics emulator_2` is obsolete (older entries call it full V2). Desktop cycles are sampled
+profiles (`profile_start`, period 200) of GUI2 over 30 to 60 trigger frames, less the same frames
+with the same damage but no drawing. GPU cost is `core_measure` around the draws; a frame interval
+is about 266,700 edges.
 
 | Per 100-glyph row | Compact | Full V2 |
 | --- | ---: | ---: |
@@ -4978,8 +4979,9 @@ window in pixels, so the two modes run the same build.
 No gain was expected yet, as the desktop still draws in software, but a wheel notch and a tree
 selection are already cheaper: the client no longer moves the page's rows or presents, and the
 desktop no longer copies a presented rectangle out of the client's page. Work is good to about 3M.
-`tests/gui/create_replay.py` (`make test-create`) checks that 30 screens of two CREATE replays
-are equal in both modes; a whole view of its 120-line file takes two or three 16 KiB lists.
+`tests/gui/create_replay.py` (`make test-create-replay`, in `make test-slow`) checks that 30 screens
+of two CREATE replays are equal in both modes; a whole view of its 120-line file takes two or three
+16 KiB lists.
 
 ## Draw lists on the V2 GPU
 
