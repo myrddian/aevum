@@ -10,7 +10,12 @@ path, and in the DESKTOP frame, whose windows take the GPU path (draw_gpu.HC).
 
 Then a step held open by the continues flag must not show until its last list, though on DESKTOP the
 desktop shows it once its hold runs out, and a list just before the window closes must not cost the
-desktop a lost frame, which would log an error and expose every window that draws lists."""
+desktop a lost frame, which would log an error and expose every window that draws lists.
+
+Last, "AAAA" white on black in a smooth style and in a classic one. Classic text holds only fg and
+bg. Smooth text in MAIN (software) is fg where the glyph's coverage is 8 or more and bg elsewhere; on
+DESKTOP (the GPU) each of the 15 shades of its coverage is one palette index, bg for the first and fg
+for the last, at least one is neither, and they grow no darker from bg to fg."""
 
 from pathlib import Path
 import shutil
@@ -30,6 +35,10 @@ DESKTOP = ("build/compat/default.img", 4, (256, 160, 160, 64), True)
 FILL = (2, 2, 20, 10)
 GUI_CELL_H = 16
 MOVE = 64
+# The probe's "AAAA" in a smooth style and in a classic one, each 32 x 16, white (15) on black (0).
+SMOOTH = (8, 40)
+CLASSIC = (88, 40)
+FG, BG = 15, 0
 
 
 def lines(machine, number):
@@ -121,6 +130,57 @@ def held(machine, desk, shell, window, gpu):
     errors = [line for line in lines(machine, 1) if line.startswith("GUI") and "error" in line]
     if closed != "DRAW CLOSED 0 0 0 -6" or errors:
         raise RuntimeError(("a list then a close", closed, errors))
+    return moved
+
+
+def shades():
+    """The shade, 1 to 15, of each pixel of "A" in the smooth font: 1 + coverage * 14 / 15."""
+    glyph = Path("build/font8x16_smooth.bin").read_bytes()[64 * ord("A"):][:64]
+    return [[1 + ((glyph[4 * r + x // 2] >> 4 * (x & 1)) & 15) * 14 // 15 for x in range(8)] for r in range(16)]
+
+
+def classic_unchanged(desk, window):
+    x, y, _, _ = window
+    drawn = desk.region(x + CLASSIC[0], y + CLASSIC[1], 32, 16)
+    if {c for row in drawn for c in row} != {FG, BG}:
+        raise RuntimeError(("classic text holds more than fg and bg", [r.hex() for r in drawn]))
+
+
+def smooth_shades(machine, desk, window, gpu):
+    x, y, _, _ = window
+    drawn = desk.region(x + SMOOTH[0], y + SMOOTH[1], 32, 16)
+    shade = shades()
+    seen = {}
+    for r in range(16):
+        for i in range(32):
+            seen.setdefault(shade[r][i % 8], set()).add(drawn[r][i])
+    if not gpu:
+        wanted = {n: {FG if n >= 8 else BG} for n in seen}
+        if seen != wanted:
+            raise RuntimeError(("software smooth text is not thresholded at 8", seen))
+        return
+    ramp = {n: next(iter(found)) for n, found in seen.items() if len(found) == 1}
+    if len(ramp) != len(seen) or ramp.get(1) != BG or ramp.get(15) != FG or set(ramp.values()) <= {FG, BG}:
+        raise RuntimeError(("smooth text is not one index a shade from bg to fg", seen))
+    rgb = machine.tool("frame_read", x=x + SMOOTH[0], y=y + SMOOTH[1], w=32, h=16)["rows"]
+    light = {}
+    for r in range(16):
+        for i in range(32):
+            red, green, blue = bytes.fromhex(rgb[r][6 * i:6 * i + 6])
+            light[drawn[r][i]] = 2 * red + 5 * green + blue
+    order = [light[ramp[n]] for n in sorted(ramp)]
+    if order != sorted(order):
+        raise RuntimeError(("smooth shades grow darker toward fg", ramp, order))
+
+
+def fonts(machine, desk, shell, window, gpu):
+    machine.tool("console_send", id=shell, text="n")
+    done = wait(machine, shell, "DRAW FONTS")
+    machine.step(20_000_000)
+    if done != "DRAW FONTS 0":
+        raise RuntimeError(("the fonts list", done))
+    classic_unchanged(desk, window)
+    smooth_shades(machine, desk, window, gpu)
 
 
 def run(machine, shell, window, gpu):
@@ -140,7 +200,8 @@ def run(machine, shell, window, gpu):
     drawn = desk.region(*window)
     if done != "DRAW DONE 0 0 0 0" or drawn != presented:
         raise RuntimeError((done, [r.hex() for r in presented], [r.hex() for r in drawn]))
-    held(machine, desk, shell, window, gpu)
+    moved = held(machine, desk, shell, window, gpu)
+    fonts(machine, desk, shell, moved, gpu)
     machine.tool("console_send", id=shell, text="q")
     machine.step(20_000_000)
     if lines(machine, shell)[-2:] != ["exit 0", "/>"]:

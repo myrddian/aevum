@@ -10,7 +10,7 @@
 # Compact programs use the console's generated rows from guest RAM.
 SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
-build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT)
+build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x16_smooth.h
 
 LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_draw gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \

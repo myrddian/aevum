@@ -19,7 +19,8 @@
 
 static CoreResource text_maps[RING_POOL];
 static CoreView text_map_views[RING_POOL];
-static CoreBinding list_text, list_base; // the tile program, and the pass that copies the backdrop
+// The tile program on the classic and on the smooth atlas, and the pass that copies the backdrop.
+static CoreBinding list_text, list_smooth, list_base;
 static CoreView text_bound_map, text_bound_input;
 static U8 text_bound_remap[256];
 static Bool text_remap_set;
@@ -33,7 +34,10 @@ static I32 TextOpen()
     text_remap_set = false;
     if ((status = core_bind(display, tile_prog, &list_text)) ||
         (status = core_bind_surface(display, list_text, 0, font_src)) ||
-        (status = core_bind_uniform(display, list_text, 17, 0xa0))) {
+        (status = core_bind_uniform(display, list_text, 17, 0xa0)) ||
+        (status = core_bind(display, tile_prog, &list_smooth)) ||
+        (status = core_bind_surface(display, list_smooth, 0, smooth_src)) ||
+        (status = core_bind_uniform(display, list_smooth, 17, 0xa0))) {
         return status;
     }
     return core_bind(display, pass, &list_base);
@@ -93,6 +97,7 @@ static U0 TextFlush()
         U32 blank = TEXT_BLANK | TEXT_BLANK << 16;
         d->area = area;
         d->x = g->x;
+        d->smooth = (g->key & 128) != 0;
         d->y = g->y - 8 * text_rows;
         at[i] = text_rows;
         for (I32 y = 0; y < g->h; y++) {
@@ -106,8 +111,12 @@ static U0 TextFlush()
         TextEntries(r, &text_groups[r->group], at[r->group]);
     }
     for (I32 k = 0; k < DL_STYLES; k++) {
-        text_remaps[b][k * 16 + 1] = text_fg[k];
-        text_remaps[b][k * 16 + 2] = text_bg[k];
+        if (text_smooth & 1u << k) {
+            memcpy(text_remaps[b] + k * 16, text_ramp[k], 16);
+        } else {
+            text_remaps[b][k * 16 + 1] = text_fg[k];
+            text_remaps[b][k * 16 + 2] = text_bg[k];
+        }
     }
     CoreRect area = {band[0], band[1], band[2] - band[0], band[3] - band[1]};
     text_bands[b].area = area;
@@ -145,6 +154,9 @@ static U0 TextUpload(I32 slot)
     }
     if (!failure && text_bound_map != text_map_views[slot]) {
         failure = core_bind_surface(display, list_text, 1, text_map_views[slot]);
+        if (!failure) {
+            failure = core_bind_surface(display, list_smooth, 1, text_map_views[slot]);
+        }
         text_bound_map = failure ? 0 : text_map_views[slot];
     }
 }
@@ -203,8 +215,9 @@ static U0 TextRecord(class TextBand *b, CoreView dest, CoreRect full, I32 x, I32
             class TextDraw *d = &text_draws[at];
             CoreRect area = {d->area.x - x, d->area.y - y, d->area.w, d->area.h};
             U32 scroll = ((x - d->x) & 1023) | ((y - d->y) & 1023) << 16;
-            I32 status = core_bind_uniform(display, list_text, 16, scroll);
-            status = status ? status : core_draw(&draft, list_text, area);
+            CoreBinding tiles = d->smooth ? list_smooth : list_text;
+            I32 status = core_bind_uniform(display, tiles, 16, scroll);
+            status = status ? status : core_draw(&draft, tiles, area);
             if (status == CONS32_DEVICE_NO_SPACE && at > started) {
                 break;
             }
@@ -235,6 +248,9 @@ static U0 TextEmit(class RingOp *o, CoreView image)
     TextBackdrop(text_pane);
     if (!failure && (!text_remap_set || memcmp(text_bound_remap, remap, sizeof(text_bound_remap)))) {
         failure = core_bind_remap(display, list_text, 0, remap);
+        if (!failure) {
+            failure = core_bind_remap(display, list_smooth, 0, remap);
+        }
         memcpy(text_bound_remap, remap, sizeof(text_bound_remap));
         text_remap_set = !failure;
     }

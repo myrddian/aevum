@@ -15,6 +15,7 @@
 // that runs is logged as "GUI lists <slot>".
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
+#include "../../build/font8x16_smooth.h"
 
 static U32 draw_words[GUI_DRAW_BYTES / 4];
 
@@ -97,7 +98,7 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     t.height = p->surface_h;
     t.page = p->shared_base + req->page;
     t.font = software_font();
-    t.smooth = NULL;
+    t.smooth = cons32_smooth_font;
 #ifdef GUI_V2
     if (GpuReady(g, p)) {
         if (dl_check(&t, draw_words, req->list.size / 4) != 0) {

@@ -37,6 +37,7 @@ class GpuRun {
     U8 fg[DL_STYLES];
     U8 bg[DL_STYLES];
     U32 styled;    // a bit for each style the list has set
+    U32 smooth;    // and for each in the smooth font
 };
 
 // Tells the client its window must be drawn again, and starts the pane's next list from its copy.
@@ -119,7 +120,7 @@ static U0 GpuText(class GpuRun *r, U32 *c)
     for (I32 k = 0; k < DL_STYLES; k++) {
         if (r->styled & 1u << k) {
             text_words[n] = DL_STYLE | 4 << 16;
-            text_words[n + 1] = k;
+            text_words[n + 1] = k | (r->smooth & 1u << k ? DL_STYLE_SMOOTH : 0);
             text_words[n + 2] = r->fg[k];
             text_words[n + 3] = r->bg[k];
             n += 4;
@@ -131,7 +132,7 @@ static U0 GpuText(class GpuRun *r, U32 *c)
     t.height = p->surface_h;
     t.page = r->page;
     t.font = software_font();
-    t.smooth = NULL;
+    t.smooth = cons32_smooth_font;
     dl_draw(&t, text_words, n + words, tb);
     if (!tb[2] || !GpuVisible(r, tb[0], tb[1], tb[2], tb[3], v)) {
         return;
@@ -165,11 +166,14 @@ static U0 GpuStep(class GpuRun *r, U32 *c)
     if (op == DL_CLIP) {
         GpuClip(r, c);
     } else if (op == DL_STYLE) {
-        /* The font bit (DL_STYLE_SMOOTH, 0x100) is ignored until the GPU draws smooth glyphs. */
-        r->fg[c[1] & 15] = c[2];
-        r->bg[c[1] & 15] = c[3];
-        r->styled |= 1u << (c[1] & 15);
-        TextStyle(c[1] & 15, c[2], c[3]);
+        // The slot is masked: the list is the client's, and may change under the GUI.
+        U32 k = c[1] & 15;
+        Bool smooth = (c[1] & DL_STYLE_SMOOTH) != 0;
+        r->fg[k] = c[2];
+        r->bg[k] = c[3];
+        r->styled |= 1u << k;
+        r->smooth = smooth ? r->smooth | 1u << k : r->smooth & ~(1u << k);
+        TextStyle(k, c[2], c[3], smooth);
     } else if (op == DL_TEXT) {
         GpuText(r, c);
     } else {

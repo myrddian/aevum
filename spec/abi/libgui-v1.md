@@ -724,7 +724,10 @@ last list, or sends its lists slowly, cannot stop the desktop. A STYLE command's
 smooth 8 x 16 font, where the classic style uses the bitmap font. Every other bit
 of `k` must be zero. A GUI that does not know the bit refuses the list as
 malformed with `KERR_INVALID`, and the client then paints pixels. A style keeps
-its font until the next STYLE for that number.
+its font until the next STYLE for that number. Where the GUI draws a list on the GPU, a smooth glyph
+shows its 15 shades of coverage, each the palette entry the GUI has loaded for its own colours that is
+nearest in RGB to that shade's blend of the style's fg and bg, from bg to fg. In software it draws fg
+where the coverage is 8 or more and bg elsewhere.
 A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with

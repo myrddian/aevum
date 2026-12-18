@@ -38,9 +38,7 @@ static U0 ArtOpen(class Theme *t)
             failure = core_view(display, art_pixels, &s, &art);
         }
     }
-    if (!failure) {
-        failure = core_palette(display, 0, 64, art_colours, 32);
-    }
+    ScreenColours(64, art_colours, 32);
     if (!failure) {
         ShadowPalette(t);
     }
