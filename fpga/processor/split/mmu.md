@@ -8,6 +8,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 The split CPU owns the translations. CPU and CSC retain their existing
 physical interface. The default software boots in privileged identity
 mode. Only the trusted MMU microcode image exposes protected entry.
+[ADR 0069](../../../docs/adr/0069-resumable-protected-entry.md) records the
+planned resumable exits, SYSCALL, TLB retention and trapped devices.
 
 ## Transactions
 

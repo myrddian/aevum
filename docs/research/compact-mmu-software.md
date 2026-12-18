@@ -19,6 +19,9 @@ The [privileged context controls](../../fpga/processor/split/mmu.md#cpu-control-
 are implemented in the CPU and the opt-in stack-v6-mmu microcode.
 The kernel still boots in physical identity mode.
 The software migration below still requires a protected kernel ABI.
+[ADR 0069](../adr/0069-resumable-protected-entry.md) makes user exits
+resumable, adds SYSCALL, keeps translations across traps and defines trapped
+devices. Step 1 below follows it.
 
 ## Hardware contract
 
