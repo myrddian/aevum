@@ -5084,3 +5084,27 @@ side: it redraws the toolbar, and LIBKIT's `kit_icon` writes each icon pixel thr
 `visible` (about 1.5M together). Drawing icons with a keyed pixel run, or a list command, is the
 next free win. The GPU frame cost of a whole code view (`core_measure`) was not measured: it
 needs a hook in GUI2, and the estimate of about one frame interval (266,700 edges) is unchecked.
+
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+## Icons clipped once
+
+2026-12-19. LIBKIT's `kit_icon` wrote each of an icon's 256 pixels through `put`, which clipped
+every pixel with `visible`. It now clips the icon once and writes each visible row of the bitmap
+straight into the canvas, with separate loops for enabled and disabled icons. The image is
+unchanged; probe `icon_clipped` pins icons cut by the clip and the canvas edges.
+
+Sampled profile on V2 in `create test` (period 200), four rounds of Select All by Ctrl+A and a
+click that clears it, 40M cycles each, cycles a round. The idle windows are not taken away, so
+compare the columns with each other, not with the tables above.
+
+| Cycles a round | main 3294c165 | Icons clipped once |
+| --- | ---: | ---: |
+| CREATE | 4.87M | 2.47M |
+| of which `kit_icon`, `put` and `visible` | 2.84M | 0.49M |
+| GUI2 | 1.32M | 1.37M |
+
+`kit_icon` itself is 0.30M; the `visible` left (0.19M) is the other canvas calls' clipping.
