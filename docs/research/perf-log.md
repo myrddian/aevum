@@ -5280,3 +5280,26 @@ Other targets with all of it: one scrolled line 912,500 cycles and 0.56M of work
 13.3%, text panes 8.4%); TERM's main tasks spend 0.22M in 10 s (was 1.60M). The resize case's
 500 ms window sometimes sees a second whole redraw about 4.5M cycles after the first; it happens at
 the previous commit too.
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+## Icons clipped once
+
+2026-12-19. LIBKIT's `kit_icon` wrote each of an icon's 256 pixels through `put`, which clipped
+every pixel with `visible`. It now clips the icon once and writes each visible row of the bitmap
+straight into the canvas, with separate loops for enabled and disabled icons. The image is
+unchanged; probe `icon_clipped` pins icons cut by the clip and the canvas edges.
+
+Sampled profile on V2 in `create test` (period 200), four rounds of Select All by Ctrl+A and a
+click that clears it, 40M cycles each, cycles a round. The idle windows are not taken away, so
+compare the columns with each other, not with the tables above.
+
+| Cycles a round | main 3294c165 | Icons clipped once |
+| --- | ---: | ---: |
+| CREATE | 4.87M | 2.47M |
+| of which `kit_icon`, `put` and `visible` | 2.84M | 0.49M |
+| GUI2 | 1.32M | 1.37M |
+
+`kit_icon` itself is 0.30M; the `visible` left (0.19M) is the other canvas calls' clipping.

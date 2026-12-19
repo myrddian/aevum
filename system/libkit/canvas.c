@@ -157,18 +157,30 @@ void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disab
     if (!canvas->theme->icons || icon >= canvas->theme->icon_count || (canvas->list && kit_record_full(canvas))) {
         return;
     }
-    KitRect seen = canvas->list ? icon_page(canvas, x, y) : (KitRect){0, 0, 0, 0};
-    if (canvas->list && (!seen.w || !seen.h)) {
+    KitRect whole = {x, y, KIT_ICON_SIZE, KIT_ICON_SIZE};
+    KitRect seen = canvas->list ? icon_page(canvas, x, y) : visible(canvas, whole);
+    if (!seen.w || !seen.h) {
         return;
     }
+    // Clipped once: each visible row of the bitmap is written straight into its row of pixels.
     const uint8_t *bitmap = canvas->theme->icons + icon * KIT_ICON_SIZE * KIT_ICON_SIZE;
-    for (int32_t row = 0; row < KIT_ICON_SIZE; row++) {
-        for (int32_t col = 0; col < KIT_ICON_SIZE; col++) {
-            uint8_t index = bitmap[row * KIT_ICON_SIZE + col];
-            if (!index || (disabled && ((row + col) & 1))) {
-                continue;
+    uint8_t dark = role_color(canvas, KIT_ROLE_DARK);
+    for (int32_t row = seen.y - y; row < seen.y + seen.h - y; row++) {
+        const uint8_t *from = bitmap + row * KIT_ICON_SIZE;
+        uint8_t *to = canvas->pixels + (y + row) * canvas->stride + x;
+        int32_t end = seen.x + seen.w - x;
+        if (!disabled) {
+            for (int32_t col = seen.x - x; col < end; col++) {
+                if (from[col]) {
+                    to[col] = from[col];
+                }
             }
-            put(canvas, x + col, y + row, disabled ? role_color(canvas, KIT_ROLE_DARK) : index);
+            continue;
+        }
+        for (int32_t col = seen.x - x; col < end; col++) {
+            if (from[col] && !((row + col) & 1)) {
+                to[col] = dark;
+            }
         }
     }
     if (canvas->list) {
