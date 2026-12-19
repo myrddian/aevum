@@ -18,6 +18,11 @@
 #define G2_PASS_TRANSFERS 223u
 #define G2_PASS_WORDS (G2_PASS_TRANSFERS + GFX2_COPY_VIEWS / 2 * (GFX2_COPY_WORDS - 1))
 #define G2_ASSET_BASE 0x800000u /* the asset heap runs to VRAM_SIZE - 1 */
+/* True-colour raster pages (ADR 0071): 3 MiB each, below the asset heap. g2_tc_reset empties the
+ * batch of truecolour.c (the open). */
+#define G2_TC_PAGE0 0x000000u
+#define G2_TC_PAGE1 0x300000u
+void g2_tc_reset(void);
 #define G2_SETTLE_FRAMES 64u /* the most vertical blanks a wait for one frame takes */
 #define G2_DISPLAY_WORDS 7u
 #define G2_SYSTEM_V2 0x8u /* SYSTEM_FEATURES bit 3: the machine has the V2 device */
@@ -47,6 +52,7 @@ typedef struct {
 typedef struct {
     bool open; /* a session exists, from the claim to the close */
     bool single_raster; /* the single-raster board has no presentation or glyph windows */
+    bool truecolour; /* RASTER bit 1: XRGB raster pages, drawn only in raw mode (truecolour.c) */
     bool opening; /* the open has not yet published its bind frame */
     int32_t owner; /* the task that opened */
     uint32_t mode; /* CONS32_G2_1024 or CONS32_G2_640 */

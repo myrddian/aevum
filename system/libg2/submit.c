@@ -80,6 +80,9 @@ static Cons32DeviceStatus submit(const Cons32G2List *list, uint32_t flags, uint3
     uint32_t stamp = 0;
     G2Plan plan;
 
+    if (status == CONS32_DEVICE_OK && g2_state.truecolour) {
+        status = CONS32_DEVICE_FAULT_UNAVAILABLE; /* draw lists are indexed; see g2_tc_fill */
+    }
     g2_state.task_known = status == CONS32_DEVICE_OK;
     if (status == CONS32_DEVICE_OK && (flags & CONS32_G2_REBUILD) != 0) {
         g2_shadow_invalidate(); /* before the part is built against the shadow */

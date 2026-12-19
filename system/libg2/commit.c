@@ -71,7 +71,8 @@ Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp)
 void g2_bind_frame(void)
 {
     bool high = g2_state.mode == CONS32_G2_1024;
-    uint32_t width = high ? 1024u : 640u;
+    uint32_t bytes = g2_state.truecolour ? 4u : 1u; /* a true-colour row is XRGB words */
+    uint32_t width = (high ? 1024u : 640u) * bytes;
     uint32_t height = high ? 768u : 480u;
     uint32_t surface[CONS32_GFX2_SLOT_WORDS] = {
         0, width | height << 16, width,
@@ -79,7 +80,10 @@ void g2_bind_frame(void)
 
     gfx2_set_init(GFX2_FRAME_RASTER_VALID);
     g2_shadow_invalidate();
-    if (!high) {
+    if (g2_state.truecolour) {
+        CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = G2_TC_PAGE0;
+        CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[1] = G2_TC_PAGE1;
+    } else if (!high) {
         CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[0] = GFX2_RASTER_640_0;
         CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[1] = GFX2_RASTER_640_1;
     }

@@ -78,9 +78,11 @@ second notion of "back page". A raster page in VRAM needs none of it.
    from it in validation, composition and the display mask, accepts the two relaxed numerical
    band rules and reports the capability. The emulator's composed picture is the front page's
    words, which is exactly the buffer the scaler shows.
-9. **Software.** LIBG2 opens a true-colour session with `CONS32_G2_TRUECOLOUR` and records
-   frames of fills, gradients, 32-bit asset blits and atlas text as numerical band programs,
-   one band block per operation clipped to its rectangle. A demo, TRUECOL, shows them.
+9. **Software.** LIBG2 opens a true-colour session with `CONS32_G2_TRUECOLOUR` and draws in raw
+   list mode with `g2_tc_fill` and `g2_tc_blit`, each one word band over its own rectangle so a
+   single `DRAW` covers the band. A gradient is a blit that repeats one row of words, and text
+   is drawn by the program into a 32-bit asset from the console font and blitted. A demo,
+   TRUECOL, shows them.
 
 ## Area and timing expectation
 
@@ -88,6 +90,12 @@ The scanout unit gains a 24-bit shown base, a format bit and a base comparator. 
 unit gains a 24-bit previous base and a second guard size. Two CP refusals are removed. The
 expectation is under 100 ALMs and no new DDR traffic; composition traffic disappears in
 true-colour mode. The seed 6 refit records the measured change.
+
+Measured at seed 6 against the MMU build: 37,788 ALMs against 37,970 and 34,590 registers
+against 34,508, so the change is inside placement noise. Memory and DSP use are unchanged. Every
+CONS-32 clock meets timing, and the device isolation rows are the same 32. Two one-endpoint
+setup paths inside the MiSTer scaler on the HDMI clock miss by 0.062 and 0.022 ns. The MMU
+build met timing at seed 6 but missed the same scaler path by 0.058 ns at seed 5.
 
 ## Deferred
 
@@ -100,14 +108,15 @@ true-colour mode. The seed 6 refit records the measured change.
 - The desktop GUI port to true colour. It should keep each window's last image in a 32-bit
   asset, redraw only damaged rectangles in both pages, and composite with blits.
 - Sprites (`DRAWD`) and blending in numerical bands, the blitter and Copper in true-colour
-  mode, and FB-window buffers for true colour.
+  mode, FB-window buffers for true colour, and text drawn by the PP from the 1 bpp atlas.
 
 ## Consequences
 
 - **Specifications.** [Peripherals v14](../../spec/devices/mmio-v14.md) gains the FORMAT field
   of RASTER and capability bit 5. [Compact V2](../../spec/devices/mister-compact-v2.md)
   describes the true-colour display. [PP compute](../../spec/graphics/pp-compute.md#numerical-bands)
-  drops the single-draw and role rules for numerical bands.
+  drops the single-draw and role rules for numerical bands. [LIBG2](../../spec/abi/libg2-v1.md#true-colour)
+  gains the open flag and the `g2_tc_` calls.
 - **Snapshots.** RASTER is already saved as a word, so no new snapshot payload is needed.
 - **Tests.** An RTL test draws a true-colour frame with overlapping and unaligned draws and
   checks every VRAM byte, the scaler registers, the guard of the previous page and the switch

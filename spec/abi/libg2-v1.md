@@ -79,7 +79,8 @@ N6, the interim rules before these exports, ended with plan Task 14.
 | `Cons32G2List` | 5 | `first` and four library words |
 
 Constants: `CONS32_G2_1024` 0 and `CONS32_G2_640` 1; the display flags `CONS32_G2_TEXT_OVERLAY` 1
-and `CONS32_G2_HIDDEN` 2; the submit flags `FLIP` 1, `WAIT` 2, `NOWAIT` 4 and `REBUILD` 8; the
+and `CONS32_G2_HIDDEN` 2; the open flag `CONS32_G2_TRUECOLOUR` 4; the submit flags `FLIP` 1,
+`WAIT` 2, `NOWAIT` 4 and `REBUILD` 8; the
 events `STARTED` 1 and `PUBLISHED` 2; `CONS32_G2_FRONT` `FFFFFFFF`; the ops `CLIP` 1, `FILL` 2,
 `COPY` 3, `KEY` 4, `EXPAND` 5, `LINE` 6 and `TEXT` 7, with `CONS32_G2_HIDE` `80` in `mode` and
 `CONS32_G2_OPAQUE` `10000` in an expand's colour; `CONS32_G2_ASSET_PAGE` 1; the surface formats
@@ -144,6 +145,8 @@ committed frame is unpublished, and closes nothing.
   flags of LIBGFX v1's `gfx_open`, with the same values, since MODE is a kept register: 0,
   `CONS32_G2_TEXT_OVERLAY` or `CONS32_G2_HIDDEN`, in the 640 mode only. Any other value, both
   flags (3) included, and any flag in the 1024 mode return INVALID, as LIBGFX v1's do.
+  `CONS32_G2_TRUECOLOUR` (4) may be added in either mode for the [true-colour](#true-colour)
+  raster; without PP_CAPS bit 5 on a compact device it returns FAULT_UNAVAILABLE.
   1. The SDK checks IRQ enable bit 8 before reading SYSTEM_FEATURES, then requires
      SYSTEM_FEATURES equal to 8 and STATUS bit 10. Other machines return
      `CONS32_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility
@@ -807,6 +810,36 @@ device does, at COMMIT.
   The accepted lists can share a surface snapshot until slots 1 to 31 are
   written again. A descriptor patch leaves that snapshot intact. Only an accepted
   commit advances the history, even when the working surfaces have changed.
+
+## True colour
+
+A session opened with `CONS32_G2_TRUECOLOUR` shows the true-colour raster of
+[ADR 0071](../../docs/adr/0071-true-colour-desktop.md): RASTER is the mode's value plus 2, and
+the raster pages are the 3 MiB pages at VRAM `000000` and `300000`, whose pixels are
+little-endian `0x00RRGGBB` words with a pitch of 4,096 bytes in the 1024 mode and 2,560 in the
+640 mode. The fixed VRAM map's staging and bitmap areas lie inside the second page, so the
+session draws only through these calls, in raw list mode, and `g2_submit` returns
+FAULT_UNAVAILABLE. Assets, uploads and the raw calls work as usual. The palette, the Copper and
+the presentation registers do not affect the picture.
+
+| Call | Result |
+| --- | --- |
+| `g2_tc_fill(x, y, w, h, rgb)` | Adds a fill of the rectangle with `rgb & 0xFFFFFF` |
+| `g2_tc_blit(x, y, w, h, asset, offset, stride, flags)` | Adds a copy of XRGB words from the asset, `stride` bytes a row from `offset` |
+| `g2_tc_commit(flags, fence)` | Writes the batch's list and commits it as `g2_raw_commit` does |
+
+- The first call enters raw mode with `g2_raw_begin`. `g2_raw_end` leaves it.
+- Rectangles are clipped to the screen; an empty one adds nothing and returns OK. A blit reads
+  the clipped part of the source. With `CONS32_G2_TC_REPEAT_ROW` every row reads the first
+  source row, which makes a horizontal gradient from one row of words. Other flags are INVALID.
+- A batch holds at most `CONS32_G2_TC_OPS` (14) operations; one more returns NO_SPACE. The
+  operations draw in order into the back raster page. Commit with `CONS32_G2_RAW_FLIP_RASTER`
+  to show the page at the next blank. Without it the next batch draws on the same page.
+- Each operation is one word band over its rectangle: slots 3 to 16 hold the targets, slots 17 to
+  30 the blit views and slots 160 and 161 the two programs, written again for every batch. A
+  program using these calls keeps its own raw slots out of those ranges.
+- A full-screen operation takes about 200 decoded commands of the frame's 4,096; the device
+  refuses a commit past that cap as for any list.
 
 ## Holds and the epoch
 
