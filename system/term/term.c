@@ -11,8 +11,11 @@
 #include "term.h"
 
 /* TERM [--classic] [program [args...]]: opens a LIBKIT window, makes a console the size of its
- * body, runs program (/BIN/SHELL by default) on it and shows it until the program ends or the window
- * closes. --classic starts it in the Classic font instead of Smooth.
+ * body, runs program (/BIN/SHELL by default) on it and shows it until the window closes, by its
+ * close box or File's Close. When the program ends, the status line reads done and its exit code,
+ * and the window stays. --classic starts it in the Classic font instead of Smooth, as View's
+ * Classic switches it; View's Smooth switches back. Edit's Copy and Paste are also Ctrl+Shift+C and
+ * Ctrl+Shift+V.
  *
  * TERM is often started by the desktop, and then runs on console 1, the GUI's own: it never reads
  * its own console, takes the foreground or prints there, but for a line on a failure, which lands
@@ -138,14 +141,46 @@ static int32_t start_program(KitWindow *kw, TermView *view, const TermStart *sta
     return child;
 }
 
-/* Reads the console and steps the window until the window closes or the program ends. */
+void term_menu_send(KitWindow *kw, bool smooth)
+{
+    KitMenu *m = kit_menu_begin("Term");
+
+    kit_menu_title(m, "&File");
+    kit_menu_item(m, "Close", "", TERM_CMD_CLOSE, 0);
+    kit_menu_title(m, "&Edit");
+    kit_menu_item(m, "Copy", "Ctrl+Shft+C", TERM_CMD_COPY, KIT_MENU_DISABLED);
+    kit_menu_item(m, "Paste", "Ctrl+Shft+V", TERM_CMD_PASTE, 0);
+    kit_menu_title(m, "&View");
+    kit_menu_item(m, "Smooth", "", TERM_CMD_SMOOTH, smooth ? KIT_MENU_CHECKED : 0);
+    kit_menu_item(m, "Classic", "", TERM_CMD_CLASSIC, smooth ? 0 : KIT_MENU_CHECKED);
+    kit_menu_send(kw, m);
+}
+
+/* The exit code of child, which has ended: its entry keeps it until the id is used again. An id
+ * already used again by a task TERM did not start leaves it unknown, -1. */
+static int32_t exit_code(int32_t child)
+{
+    KTaskInfo info;
+
+    if (TaskInfo(child, &info) == 0 && info.state != TASK_FREE) {
+        return -1;
+    }
+    return TaskWait(child);
+}
+
+/* Reads the console and steps the window until the window closes, by its close box or File's
+ * Close. When the program ends, the status line shows its exit code. */
 static void run(KitWindow *kw, TermView *view, int32_t child)
 {
     KTaskInfo info;
 
     for (;;) {
         term_view_poll(view);
-        if (kit_window_step(kw) != 0 || !live_child(child, &info)) {
+        term_paste_feed(view);
+        if (!view->done && !live_child(child, &info)) {
+            term_view_done(view, exit_code(child));
+        }
+        if (kit_window_step(kw) != 0 || view->closing) {
             return;
         }
         TaskSleep(TERM_TURN_MS);
@@ -166,7 +201,7 @@ int main(int argc, char **argv)
     kw = kit_window_open(name, 80 * KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN, 30 * KIT_GLYPH_H + 2 * TERM_MARGIN,
                          KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN, KIT_GLYPH_H + 2 * TERM_MARGIN);
     view = (TermView *)kit_create(TERM_VIEW_CLASS, 0, 0, 0);
-    if (!kw || !view || !view->bar) {
+    if (!kw || !view || !view->bar || !view->status) {
         Print("TERM: cannot open a window\n");
         kit_destroy((KitObject *)view);
         kit_window_close(kw);
@@ -183,6 +218,7 @@ int main(int argc, char **argv)
         kit_window_close(kw);
         return 1;
     }
+    term_menu_send(kw, view->smooth);
     run(kw, view, child);
     end_tree(child);
     ConFree(view->console);

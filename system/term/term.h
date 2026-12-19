@@ -10,8 +10,8 @@
 /* TERM, the LIBKIT terminal (docs/superpowers/specs/2026-12-19-terminal-app-design.md): it owns a
  * virtual console (ADR 0027), runs a program on it, draws the console's cells as draw lists and
  * pushes the keys its window gets to the console. Its parts share this header:
- * term.c the program, view.c the TermView class, history.c its reads of the console and its
- * scrollback, ink.c colours and keys.c input. */
+ * term.c the program and its menus, view.c the TermView class, history.c its reads of the console
+ * and its scrollback, select.c the selection, copy and paste, ink.c colours and keys.c input. */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -25,6 +25,10 @@
 #define TERM_COLS_MAX 128 /* a console's largest size (spec/abi/kernel-v5.md ConCreate) */
 #define TERM_ROWS_MAX 64
 #define TERM_ATTRS 256
+#define TERM_PASTE_MAX 4096 /* the most bytes of a paste: a longer clipboard text is not pasted */
+
+/* The menus' commands (term.c term_menu_send). */
+enum { TERM_CMD_CLOSE = 1, TERM_CMD_COPY, TERM_CMD_PASTE, TERM_CMD_SMOOTH, TERM_CMD_CLASSIC };
 
 /* A text attribute's palette indices: fg is bits 3:0 through the console colour map, bg bits 7:4.
  * Built from the window's theme (ink.c). */
@@ -36,16 +40,45 @@ typedef struct {
 void term_ink_build(const struct KitTheme *theme, TermInk *ink);
 
 /* The modifier keys held down, tracked from their presses and releases (HID 224 and 228 Ctrl, 225
- * and 229 Shift), as CREATE tracks Ctrl: a bit per key. */
+ * and 229 Shift), as CREATE tracks Ctrl: a bit per key. eaten is the key of a shortcut TERM took,
+ * until its release: its character and release are not pushed either. */
 typedef struct {
     uint32_t held;
+    uint32_t eaten;
 } TermKeys;
 
-/* Pushes a key or character event to console and tracks the modifiers. Returns false for any other
- * event, which it leaves alone. */
-bool term_keys_event(TermKeys *keys, int32_t console, const KitEvent *event);
+/* What term_keys_event did with an event. */
+enum { TERM_KEY_OTHER, TERM_KEY_PUSHED, TERM_KEY_EATEN, TERM_KEY_COPY, TERM_KEY_PASTE };
+
+/* Pushes a key or character event to console and tracks the modifiers, but for Ctrl+Shift+C and
+ * Ctrl+Shift+V, which it returns as TERM_KEY_COPY and TERM_KEY_PASTE and keeps from the console
+ * with their characters and releases (TERM_KEY_EATEN). A focus lost forgets the keys held. Returns
+ * TERM_KEY_OTHER for any other event, which it leaves alone. */
+int32_t term_keys_event(TermKeys *keys, int32_t console, const KitEvent *event);
 bool term_keys_ctrl(const TermKeys *keys);
 bool term_keys_shift(const TermKeys *keys);
+
+/* A cell of the content: line is the history's serial at which the line scrolls out (a history row
+ * is below the serial, live row r at serial + r), so a selection stays with its text as output
+ * scrolls; col is its column. */
+typedef struct {
+    uint32_t line;
+    int32_t col;
+} TermCell;
+
+/* The selection, whole cells from from to to in reading order either way round; shown while on.
+ * dragging: the pointer was pressed in the text and has not been released. */
+typedef struct {
+    bool on;
+    bool dragging;
+    TermCell from, to;
+} TermSelection;
+
+/* A paste still to push: bytes at to size, pushed as the console's queue takes them. */
+typedef struct {
+    uint32_t at, size;
+    uint8_t bytes[TERM_PASTE_MAX];
+} TermPaste;
 
 /* TermView, the one object of TERM's window: the console's cells inside a margin, and a scroll bar
  * over the console's history and its live rows. cells keeps the grid in the ring's order, as ConRows
@@ -73,6 +106,11 @@ typedef struct {
     uint32_t ink_stamp;
     TermInk ink;
     TermKeys keys;
+    TermSelection select;
+    TermPaste paste;
+    bool closing;    /* File's Close was chosen */
+    bool done;       /* the program has ended: the status line shows its exit code */
+    KitObject *status;
     uint8_t cells[TERM_COLS_MAX * TERM_ROWS_MAX * 2];
     uint8_t past[TERM_ROWS_MAX][TERM_COLS_MAX * 2];
 } TermView;
@@ -97,6 +135,27 @@ void term_view_back(TermView *view, int32_t back);
 void term_view_mark(TermView *view, int32_t first, int32_t count);
 /* The text area: the console's cells, inside the margin at the view's top left. */
 KitRect term_view_text(const TermView *view);
+/* Shows the program's exit code in the status line, over the bottom of the view (view.c). */
+void term_view_done(TermView *view, int32_t code);
+
+/* Sends the window's menus, View's Smooth or Classic checked (term.c). */
+void term_menu_send(KitWindow *kw, bool smooth);
+
+/* The selection (select.c). A press of button 1 in the text starts one, motion extends it and the
+ * release ends the drag; a press and release on one cell selects nothing. Each returns whether it
+ * took the event. */
+bool term_select_pointer(TermView *view, const KitEvent *event);
+/* Whether the text row r, column c of the view is selected. */
+bool term_select_has(const TermView *view, int32_t r, int32_t c);
+/* Clears the selection, marking its rows. */
+void term_select_clear(TermView *view);
+/* Puts the selected text on the clipboard: each line's cells with trailing blanks left out, the
+ * lines joined by \n. */
+void term_select_copy(TermView *view);
+/* Reads the clipboard's text, up to TERM_PASTE_MAX bytes, to push to the console as characters. */
+void term_paste(TermView *view);
+/* Pushes what is left of a paste, as far as the console's queue takes it; once a turn. */
+void term_paste_feed(TermView *view);
 
 #endif
 

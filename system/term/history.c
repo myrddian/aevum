@@ -84,6 +84,9 @@ static void show_live(TermView *v, const ConRowsInfo *info, uint32_t s)
         term_view_mark(v, 0, v->rows);
         return;
     }
+    if (moved > 0 && !v->history) {
+        term_select_clear(v); /* its lines are named by history's serial, which this console lacks */
+    }
     if (moved > 0) {
         kit_window_scroll(v->window, term_view_text(v), -moved * KIT_GLYPH_H);
         v->cursor_y -= live ? moved : 0; /* the cursor's cell moved with the text */

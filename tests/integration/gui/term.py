@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lisp_demos import Machine  # noqa: E402
-from create_screen import chars, glyphs, motion  # noqa: E402
+from create_screen import bar_text, chars, glyphs, key, motion  # noqa: E402
 from term_tile import Tiles  # noqa: E402
 
 # The right half of the tiled pane area, under its title row: 512 x 688, so 61 x 42 cells beside the
@@ -31,6 +31,17 @@ WHEEL_UP = [0x03010006, 0x03000006]
 # The colour probe's attributes (tests/integration/gui/term_colours.c), on console row 3.
 ATTRS = [0x40, 0x71, 0xa2, 0xd3, 0x04, 0x35, 0x66, 0x97, 0xc8, 0xf9, 0x2a, 0x5b, 0x8c, 0xbd, 0xee, 0x1f, 0x90, 0xc1]
 COLOUR_ROW = 3
+# HID codes: C, V, left Ctrl and left Shift.
+KEY_C, KEY_V, CTRL, SHIFT = 6, 25, 224, 225
+# TERM's menus in DESKTOP's global bar, which tiled frames do not show: the app name from column 1,
+# then File, Edit and View, each item on its row of the drop-down.
+FILE, EDIT, VIEW = 6, 11, 16
+CLOSE_ROW, COPY_ROW, PASTE_ROW, SMOOTH_ROW, CLASSIC_ROW = 1, 1, 2, 1, 2
+# The status line TERM shows over the bottom of its body when its program has ended.
+STATUS_H = 20
+# The body of TERM's window on DESKTOP: 80 x 30 cells, the bar and the margins, rounded up to whole
+# 8 x 16 cells (kit_window_open).
+DESK_W, DESK_H = 664, 496
 
 
 def friendly():
@@ -62,6 +73,9 @@ def cells(width, height):
 
 
 class Term(Tiles):
+    # Where TERM's body is: its tile in MAIN, or its window on DESKTOP (place).
+    left, top, height = LEFT, BODY_TOP, HEIGHT
+
     def task_ids(self, name):
         return [t["id"] for t in self.m.tool("task_list")["tasks"] if t["name"] == name]
 
@@ -107,6 +121,31 @@ class Term(Tiles):
         self.act(motion(x, y))
         for _ in range(notches):
             self.act(*WHEEL_UP)
+
+    def cell(self, col, row):
+        """The screen position of the middle of TERM's cell col, row."""
+        return (self.left + MARGIN + 8 * col + 4, self.top + MARGIN + 16 * row + 8)
+
+    def place(self, first):
+        """Finds TERM's window on DESKTOP by its first text row, first in Classic: windows sit on whole
+        cells, so the text starts 4 pixels into a cell. Sets left, top and height."""
+        screen = self.region(0, 16, 1024, 704)
+        for y in range(4, 704 - 16, 16):
+            for x in range(4, 1024 - 8 * len(first), 8):
+                if glyphs(screen, x, y, len(first)) == first:
+                    self.left, self.top, self.height = x - MARGIN, 16 + y - MARGIN, DESK_H
+                    return
+        raise AssertionError(("no TERM window shows", first))
+
+    def select(self, start, end):
+        """A drag from cell start to cell end, each a (col, row)."""
+        self.drag(self.cell(*start), self.cell(*end))
+        self.step(2)
+
+    def chord(self, code, char=None):
+        """Ctrl+Shift and the key code, with char after the key's press as the desktop sends Ctrl-C."""
+        events = [key(CTRL), key(SHIFT), key(code)] + ([0x07000000 | char] if char is not None else [])
+        self.act(*events, key(code, False), key(SHIFT, False), key(CTRL, False), ticks=2)
 
     def gone(self, before):
         """TERM has ended and the tasks are those before it started."""
@@ -168,7 +207,7 @@ def term_kill_desktop(t):
 
 def term_colours(t, before):
     """18 attribute pairs, more than LIBKIT's 16 style slots: every block shows its pair's ink and
-    every space its paper. A character ends the probe, which ends TERM and frees its console."""
+    every space its paper. A character ends the probe; File's Close ends TERM and frees its console."""
     pairs = {ink(a) for a in ATTRS}
     assert len(pairs) >= 17, pairs
     t.command("term /BIN/COLOURS")
@@ -186,8 +225,7 @@ def term_colours(t, before):
             wrong.append((hex(attr), got, (fg, bg)))
     assert not wrong, ("cells not in their attribute's colours", wrong)
     t.type("q")
-    t.wait(lambda: t.gone(before), "TERM to end with its program")
-    assert t.console_of(task) is None, t.m.tool("console_list")
+    close(t, task, 0, before)
 
 
 def term_resize(t):
@@ -233,7 +271,7 @@ def term_history(t):
 def term_flood_history(t, task, console, before):
     """200 lines arrive while history is shown: the first shown line is kept until it is the oldest of
     the 128 kept rows, then the view stays at the oldest, L091, every row whole and in order. A key
-    shows the live rows, L219 to L259; q ends the probe and TERM."""
+    shows the live rows, L219 to L259; q ends the probe, and File's Close TERM."""
     t.wheel(3)
     t.step(2)
     assert t.shown(1) == ["L010"], t.shown(1)
@@ -247,7 +285,7 @@ def term_flood_history(t, task, console, before):
     t.step(3)
     assert t.shown(41) == ["L%03d" % n for n in range(219, 260)], t.shown(41)
     t.m.tool("console_send", id=console, events=chars("q"))
-    t.wait(lambda: t.gone(before), "TERM to end with the probe")
+    close(t, task, 0, before)
 
 
 def term_tiny(t):
@@ -268,12 +306,123 @@ def term_tiny(t):
     kill(t, task, before)
 
 
+def wait_line(t, console, line, what):
+    t.wait(lambda: line in t.lines(console), what)
+
+
+def typed(t, console, marker):
+    """The characters the probe reported after its last line marker, as text."""
+    lines = t.lines(console)
+    start = len(lines) - lines[::-1].index(marker)
+    return "".join(chr(int(line[2:])) for line in lines[start:] if line.startswith("C "))
+
+
+def term_menus(t):
+    """TERM --classic /BIN/KEYS on DESKTOP: the probe prints hi and READY. The global bar shows TERM's
+    menus."""
+    t.command("term --classic /BIN/KEYS")
+    task, console = t.term()
+    wait_line(t, console, "READY", "the input probe to start")
+    t.step(3)
+    t.place("hi")
+    assert bar_text(t, 1, 19) == "Term File Edit View", bar_text(t, 1, 19)
+    return task, console
+
+
+def term_copy_paste(t, console):
+    """A drag over hi and Ctrl+Shift+C put hi on the clipboard, as the probe reads it on p, and the
+    C key and its character never reach the probe; Ctrl+Shift+V types hi to it. A drag from hi to
+    READY and Edit's Copy put both lines, trimmed, on the clipboard, and Edit's Paste types them."""
+    t.select((0, 0), (1, 0))
+    paper = t.pixel(*t.cell(5, 0))
+    corners = [t.pixel(x - 4, y - 8) for x, y in (t.cell(0, 0), t.cell(1, 0), t.cell(2, 0))]
+    assert corners[0] != paper and corners[1] != paper and corners[2] == paper, ("hi not shown selected", corners)
+    t.chord(KEY_C, 3)
+    t.type("p")
+    wait_line(t, console, "CLIP 2 hi", "the clipboard to hold hi")
+    t.chord(KEY_V)
+    t.wait(lambda: typed(t, console, "CLIP 2 hi") == "hi", "the paste of hi")
+    eaten = ["K %x" % key(KEY_C), "K %x" % key(KEY_C, False), "C 3", "K %x" % key(KEY_V), "K %x" % key(KEY_V, False)]
+    assert not set(eaten) & set(t.lines(console)), t.lines(console)
+    assert "K %x" % key(CTRL) in t.lines(console), t.lines(console)
+    t.select((0, 0), (4, 1))
+    t.menu(EDIT, COPY_ROW)
+    t.type("p")
+    wait_line(t, console, "CLIP 8 hi", "the clipboard to hold both lines")
+    t.menu(EDIT, PASTE_ROW)
+    t.wait(lambda: typed(t, console, "READY") == "hi\nREADY", "the paste of both lines")
+
+
+def term_select_follows(t, console):
+    """A selection stays with its text: READY selected, then 50 lines of output scroll it into
+    history, and Ctrl+Shift+C still copies READY."""
+    shown = t.m.tool("console_cells", id=console)["lines"]
+    assert shown[1] == "READY", shown
+    t.select((0, 1), (4, 1))
+    t.type("n")
+    wait_line(t, console, "N49", "the probe's 50 lines")
+    t.step(2)
+    t.chord(KEY_C, 3)
+    t.type("p")
+    wait_line(t, console, "CLIP 5 READY", "the clipboard to hold READY")
+
+
+def term_ctrl_c_passes(t, console):
+    """Plain Ctrl+C reaches the probe: the C key's press and its character U+0003 (ruling R3)."""
+    t.act(key(CTRL), key(KEY_C), 0x07000003, key(KEY_C, False), key(CTRL, False), ticks=2)
+    wait_line(t, console, "C 3", "Ctrl+C's character to reach the probe")
+    assert "K %x" % key(KEY_C) in t.lines(console), t.lines(console)
+
+
+def inks(t):
+    """The colours drawn in TERM's first two cells, hi."""
+    return {p for row in t.region(t.left + MARGIN, t.top + MARGIN, 16, 16) for p in row}
+
+
+def term_classic(t):
+    """View's Smooth draws hi with the smooth font's shades and Classic with only ink and paper."""
+    t.click(*t.cell(10, 0), ticks=2)  # a click selects nothing, so no cell is shown swapped
+    t.menu(VIEW, SMOOTH_ROW)
+    t.step(2)
+    assert len(inks(t)) > 2, ("Smooth drew no shades", inks(t))
+    t.menu(VIEW, CLASSIC_ROW)
+    t.step(2)
+    assert len(inks(t)) == 2, ("Classic drew more than ink and paper", inks(t))
+
+
+def close(t, task, code, before, menu=False):
+    """TERM's program has ended with code: the status line reads done and the code, and TERM stays,
+    its console too, until File's Close (menu) or its pane's close ends TERM and frees the console."""
+    console = t.console_of(task)
+    text = "done %d" % code
+
+    def done():
+        return t.find(text, t.left, t.top + t.height - STATUS_H, 16, STATUS_H - 15) is not None
+
+    t.wait(done, "the status line to read " + text)
+    t.step(3)
+    assert t.task_ids("TERM") == [task] and console is not None and t.console_of(task) == console, t.names()
+    if menu:
+        t.menu(FILE, CLOSE_ROW)
+    else:
+        t.command("close")
+    t.wait(lambda: t.gone(before), "the close to end TERM")
+    assert t.console_of(task) is None, t.m.tool("console_list")
+
+
+def term_exit(t, task, before):
+    """q ends the probe with exit code 3: the status line reads done 3 until File's Close."""
+    t.type("q")
+    close(t, task, 3, before, menu=True)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "term.img"
         shutil.copyfile("build/gui-v2.img", disk)
         subprocess.run(["build/cons32-disk", disk, "put", "build/term-colours", "/BIN/COLOURS"], check=True)
         subprocess.run(["build/cons32-disk", disk, "put", "build/term-lines", "/BIN/NUMBERS"], check=True)
+        subprocess.run(["build/cons32-disk", disk, "put", "build/term-input", "/BIN/KEYS"], check=True)
         with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
             t = Term(m)
             t.step(8)
@@ -298,6 +447,19 @@ def main():
             print("PASS term_tiny")
             term_kill_desktop(t)
             print("PASS term_kill_desktop")
+            before = t.names()
+            task, console = term_menus(t)
+            print("PASS term_menus")
+            term_copy_paste(t, console)
+            print("PASS term_copy_paste")
+            term_select_follows(t, console)
+            print("PASS term_select_follows")
+            term_ctrl_c_passes(t, console)
+            print("PASS term_ctrl_c_passes")
+            term_classic(t)
+            print("PASS term_classic")
+            term_exit(t, task, before)
+            print("PASS term_exit")
     print("TERM runs a program on its own console, draws its cells and ends its task tree with it")
 
 

@@ -15,10 +15,13 @@
  * (kit_text_styled), and the cursor as a block: its cell with ink and paper swapped. Whatever the
  * grid and the bar do not cover, the margin and the remainder of a body that is not whole cells or
  * is larger than the largest console, is body colour. The wheel and the bar move through history
- * (term_view_back); a key returns to live output. */
+ * (term_view_back); a key returns to live output. A drag over the text selects (select.c), drawn
+ * with ink and paper swapped as the cursor is. The menus' commands arrive here too. Once the program
+ * has ended, a StatusLine over the bottom of the view shows its exit code. */
 
 #define TERM_WHEEL_LINES 3 /* a wheel notch, as LIBKIT's ScrollBar moves */
 #define TERM_HID_MODIFIERS 224 /* HID 224 to 231: Ctrl, Shift, Alt and GUI, which leave history alone */
+#define TERM_STATUS_H 20 /* LIBKIT's StatusLine */
 
 KitRect term_view_text(const TermView *v)
 {
@@ -98,7 +101,14 @@ static const uint8_t *row_cells(const TermView *v, int32_t r)
     return r < v->back ? v->past[r] : v->cells + ((v->top + r - v->back) % v->rows) * v->cols * 2;
 }
 
-/* Text row r: runs of equal attribute, the cursor's cell on its own with ink and paper swapped. */
+/* Whether text row r's cell c is drawn with ink and paper swapped: the cursor's cell, or a selected
+ * cell, but not both. */
+static bool swapped(const TermView *v, int32_t r, int32_t c, int32_t cursor)
+{
+    return (c == cursor) != term_select_has(v, r, c);
+}
+
+/* Text row r: runs of equal attribute, each drawn swapped or not as a whole. */
 static void draw_row(TermView *v, KitCanvas *canvas, int32_t r)
 {
     KitRect t = term_view_text(v);
@@ -110,26 +120,38 @@ static void draw_row(TermView *v, KitCanvas *canvas, int32_t r)
 
     while (start < v->cols) {
         uint8_t attr = cells[2 * start + 1];
+        bool swap = swapped(v, r, start, cursor);
         int32_t count = 0;
-        if (start == cursor) {
-            run[0] = (char)cells[2 * start];
-            kit_text_styled(canvas, t.x + start * KIT_GLYPH_W, y, run, 1, v->ink.bg[attr], v->ink.fg[attr], v->smooth);
-            start++;
-            continue;
-        }
-        while (start + count < v->cols && start + count != cursor && cells[2 * (start + count) + 1] == attr) {
+        while (start + count < v->cols && cells[2 * (start + count) + 1] == attr &&
+               swapped(v, r, start + count, cursor) == swap) {
             run[count] = (char)cells[2 * (start + count)];
             count++;
         }
-        kit_text_styled(canvas, t.x + start * KIT_GLYPH_W, y, run, count, v->ink.fg[attr], v->ink.bg[attr], v->smooth);
+        uint8_t ink = swap ? v->ink.bg[attr] : v->ink.fg[attr];
+        uint8_t paper = swap ? v->ink.fg[attr] : v->ink.bg[attr];
+        kit_text_styled(canvas, t.x + start * KIT_GLYPH_W, y, run, count, ink, paper, v->smooth);
         start += count;
+    }
+}
+
+/* The text rows the clip meets. */
+static void draw_rows(TermView *v, KitCanvas *canvas)
+{
+    KitRect t = term_view_text(v);
+    KitRect clip = canvas->clip;
+    int32_t first = clamp((clip.y - t.y) / KIT_GLYPH_H, 0, v->rows);
+    int32_t last = clamp((clip.y + clip.h - t.y + KIT_GLYPH_H - 1) / KIT_GLYPH_H, 0, v->rows);
+    if (!v->past_read) {
+        first = first > v->back ? first : clamp(v->back, 0, last); /* history not read whole: left */
+    }
+    for (int32_t r = first; r < last; r++) {
+        draw_row(v, canvas, r);
     }
 }
 
 static void view_draw(KitObject *self, KitCanvas *canvas)
 {
     TermView *v = (TermView *)self;
-    KitRect t = term_view_text(v);
     KitRect clip = canvas->clip;
 
     if (!v->inked || v->ink_stamp != canvas->theme->stamp) {
@@ -141,16 +163,11 @@ static void view_draw(KitObject *self, KitCanvas *canvas)
     if (meets(clip, v->bar->area)) {
         kit_draw(v->bar, canvas);
     }
-    if (v->console <= 0 || v->all) {
-        return; /* cells holds no whole read of the console at its size: the next poll draws it all */
+    if (v->console > 0 && !v->all) {
+        draw_rows(v, canvas); /* else cells holds no whole read at its size: the next poll draws it all */
     }
-    int32_t first = clamp((clip.y - t.y) / KIT_GLYPH_H, 0, v->rows);
-    int32_t last = clamp((clip.y + clip.h - t.y + KIT_GLYPH_H - 1) / KIT_GLYPH_H, 0, v->rows);
-    if (!v->past_read) {
-        first = first > v->back ? first : clamp(v->back, 0, last); /* history not read whole: left */
-    }
-    for (int32_t r = first; r < last; r++) {
-        draw_row(v, canvas, r);
+    if (v->done && meets(clip, v->status->area)) {
+        kit_draw(v->status, canvas);
     }
 }
 
@@ -164,11 +181,13 @@ static void view_place(KitObject *self, KitRect area)
     int32_t rows;
 
     kit_place(v->bar, bar_area(area));
+    kit_place(v->status, (KitRect){area.x, area.y + area.h - TERM_STATUS_H, area.w, TERM_STATUS_H});
     v->bar_range = -1; /* given again at the next poll, which draws the bar at its new size */
     term_view_size(area, &cols, &rows);
     if (v->console <= 0 || (cols == v->cols && rows == v->rows)) {
         return;
     }
+    term_select_clear(v); /* its columns would name other cells */
     if (ConResize(v->console, cols, rows) == 0) {
         v->cols = cols;
         v->rows = rows;
@@ -179,9 +198,13 @@ static void view_place(KitObject *self, KitRect area)
     term_view_poll(v); /* cells now has the old size's stride: read it again before this step draws */
 }
 
-/* The pointer: the wheel over the text moves through history, and the bar takes the rest. */
+/* The pointer: a drag over the text selects, the wheel over the text moves through history, and the
+ * bar takes the rest. */
 static bool pointer_event(TermView *v, const KitEvent *e)
 {
+    if (term_select_pointer(v, e)) {
+        return true;
+    }
     if (e->kind == KIT_EV_WHEEL && !inside(v->bar->area, e->x, e->y)) {
         if (!inside(v->base.area, e->x, e->y)) {
             return false;
@@ -198,29 +221,94 @@ static bool returns(const KitEvent *e)
     return e->kind == KIT_EV_CHAR || (e->kind == KIT_EV_KEY && e->pressed && e->code < TERM_HID_MODIFIERS);
 }
 
+/* A key or character: to the console, where it returns the view to live output, or a shortcut. */
+static bool key_event(TermView *v, const KitEvent *e)
+{
+    int32_t did = term_keys_event(&v->keys, v->console, e);
+
+    if (did == TERM_KEY_PUSHED && returns(e)) {
+        term_view_back(v, 0);
+    } else if (did == TERM_KEY_COPY) {
+        term_select_copy(v);
+    } else if (did == TERM_KEY_PASTE) {
+        term_view_back(v, 0);
+        term_paste(v);
+    }
+    return did != TERM_KEY_OTHER;
+}
+
+/* A menu's command. */
+static void command(TermView *v, uint32_t code)
+{
+    switch (code) {
+    case TERM_CMD_CLOSE:
+        v->closing = true;
+        break;
+    case TERM_CMD_COPY:
+        term_select_copy(v);
+        break;
+    case TERM_CMD_PASTE:
+        term_view_back(v, 0);
+        term_paste(v);
+        break;
+    case TERM_CMD_SMOOTH:
+    case TERM_CMD_CLASSIC:
+        v->smooth = code == TERM_CMD_SMOOTH;
+        term_view_mark(v, 0, v->rows);
+        term_menu_send(v->window, v->smooth);
+        kit_menu_enable(v->window, TERM_CMD_COPY, v->select.on);
+        break;
+    default:
+        break;
+    }
+}
+
 /* Keys and characters go to the console; they change nothing in the window until the console's
  * program writes, which the next poll finds, but for the return to live output. Every change an
  * event makes is marked with kit_window_damage and kit_window_scroll. */
 static bool view_event(KitObject *self, const KitEvent *event)
 {
     TermView *v = (TermView *)self;
-    bool used;
+    bool used = true;
 
     if (v->console <= 0) {
         return false;
     }
     if (event->kind == KIT_EV_WHEEL || event->kind == KIT_EV_BUTTON || event->kind == KIT_EV_MOTION) {
         used = pointer_event(v, event);
+    } else if (event->kind == KIT_EV_MENU) {
+        command(v, event->code);
     } else {
-        if (returns(event)) {
-            term_view_back(v, 0);
-        }
-        used = term_keys_event(&v->keys, v->console, event);
+        used = key_event(v, event);
     }
     if (used) {
         kit_window_scoped(v->window);
     }
     return used;
+}
+
+void term_view_done(TermView *v, int32_t code)
+{
+    char text[16] = "done ";
+    char digits[12];
+    uint32_t n = code < 0 ? 0u - (uint32_t)code : (uint32_t)code;
+    int32_t at = 5;
+    int32_t count = 0;
+
+    do {
+        digits[count++] = (char)('0' + n % 10);
+        n /= 10;
+    } while (n != 0);
+    if (code < 0) {
+        text[at++] = '-';
+    }
+    while (count > 0) {
+        text[at++] = digits[--count];
+    }
+    text[at] = 0;
+    kit_status_text(v->status, text);
+    v->done = true;
+    kit_window_damage(v->window, v->status->area);
 }
 
 /* The bar's pointer moved the first shown line. */
@@ -243,11 +331,13 @@ static void view_init(KitObject *self)
     v->cursor_y = -1;
     v->bar_range = -1;
     v->bar = kit_create("ScrollBar", bar_changed, v, 0);
+    v->status = kit_create("StatusLine", 0, 0, 0);
 }
 
 static void view_destroy(KitObject *self)
 {
     kit_destroy(((TermView *)self)->bar);
+    kit_destroy(((TermView *)self)->status);
 }
 
 const KitClassTable term_view_class = {KIT_OBJECT_V1, TERM_VIEW_CLASS, sizeof(TermView), view_init, view_destroy, 0,

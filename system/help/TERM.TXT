@@ -1,0 +1,23 @@
+usage: term [--classic] [program [args...]]   GUI
+
+TERM   Terminal window
+Runs program, /BIN/SHELL by default, on a console of its own and shows
+it in a GUI window. The console follows the window's size. When the
+program ends, the status line reads done and its exit code, and the
+window stays until you close it. --classic starts in the Classic font.
+
+Menus
+  File  Close        close the window and free its console
+  Edit  Copy         copy the selected text
+        Paste        type the clipboard's text to the program
+  View  Smooth       the smooth font (the default)
+        Classic      the classic 8 x 16 font
+
+Copy and paste
+  Drag over the text to select whole cells, in history too.
+  Ctrl+Shift+C copies, Ctrl+Shift+V pastes. Plain Ctrl+C and Ctrl+V
+  go to the program. Copied lines lose their trailing blanks.
+
+Scrolling and history
+  The wheel or the scroll bar shows the lines that scrolled out, up
+  to 128. A key returns to the live screen.

@@ -6,7 +6,7 @@
 # TERM, the LIBKIT terminal (system/term, docs/superpowers/specs/2026-12-19-terminal-app-design.md): it owns
 # a console, runs a program on it and draws its cells as draw lists. It is /BIN/TERM on system-v2.img.
 
-TERM_PARTS = term view history ink keys
+TERM_PARTS = term view history select ink keys
 TERM_OBJS = $(foreach part,$(TERM_PARTS),build/term-$(part).o)
 
 build/term-%.o: system/term/%.c system/term/term.h $(LIBKIT_HEADERS) build/cons32cc
@@ -28,9 +28,16 @@ build/term-lines: tests/integration/gui/term_lines.c $(KERNEL_HEADERS) $(COMPILE
 	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_lines.c
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
+# TERM's input probe (term.py term_copy_paste, term_ctrl_c_passes, term_exit): reports each key and
+# character, prints the clipboard on p and ends with exit code 3 on q.
+build/term-input: tests/integration/gui/term_input.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/libgui.o build/libc.o \
+                 build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o tests/integration/gui/term_input.c
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
 .PHONY: test-term
 test: test-term
-test-term: build/term-colours build/term-lines build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+test-term: build/term-colours build/term-lines build/term-input build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
