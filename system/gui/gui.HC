@@ -120,6 +120,31 @@ static U0 EventsDrain(class GuiState *g)
     RouteFrame(g);
 }
 
+// Lets the pixel window that got this turn's input run now, while it is ready, and serves its
+// requests while it waits on them, so what it draws in answer, a key's echo in TERM, is shown with
+// this turn's frame rather than the next (docs/research/perf-log.md, "TERM", "Echo"). A client
+// asleep or waiting for input ends it, and so do FOLLOW_TRIES rounds or FOLLOW_EDGES clocks (10 ms,
+// a slice), so a client that keeps running costs the desktop one slice at most.
+#define FOLLOW_TRIES 8
+#define FOLLOW_EDGES 160000
+static U0 InputFollow(class GuiState *g)
+{
+    KTaskInfo info;
+    U32 start = TimeEdges();
+
+    for (I32 tries = 0; follow_task > 0 && tries < FOLLOW_TRIES; tries++) {
+        if (TimeEdges() - start >= FOLLOW_EDGES) {
+            break;
+        }
+        if (TaskInfo(follow_task, &info) == 0 && info.state == TASK_READY) {
+            TaskYield();
+        } else if (!ServiceDrain(g)) {
+            break;
+        }
+    }
+    follow_task = 0;
+}
+
 // Once a second: the frame rate over that second and the free disk, redrawn when they change.
 // Returns whether the second ended.
 static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
@@ -332,6 +357,7 @@ I32 main()
             BenchStart();
         }
         EventsDrain(&gui);
+        InputFollow(&gui);
         ServiceDrain(&gui);
 #ifdef GUI_V2
         DesktopDrain(&gui);

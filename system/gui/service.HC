@@ -252,7 +252,8 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
 
 // Bound work per turn, after the TERM task trees (task_tree.HC). A one-way post cannot establish a
 // buffer handoff.
-static U0 ServiceDrain(class GuiState *g)
+// Serves the requests waiting at the service port. Returns how many.
+static I32 ServiceDrain(class GuiState *g)
 {
     KMessage msg;
     I32 i;
@@ -260,7 +261,7 @@ static U0 ServiceDrain(class GuiState *g)
 
     TermTreeTurn(g);
     if (service_port < 0) {
-        return;
+        return 0;
     }
     for (i = 0; i < PORT_DEPTH; i++) {
         if (MsgReceive(service_port, &msg, MSG_POLL) != 0) {
@@ -296,6 +297,7 @@ static U0 ServiceDrain(class GuiState *g)
         }
     }
     SurfaceFlush(g);
+    return i;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
