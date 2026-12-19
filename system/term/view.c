@@ -233,6 +233,7 @@ static bool key_event(TermView *v, const KitEvent *e)
 {
     int32_t did = term_keys_event(&v->keys, v->console, e);
 
+    v->pushed = v->pushed || did == TERM_KEY_PUSHED;
     if (did == TERM_KEY_PUSHED && returns(e)) {
         term_view_back(v, 0);
     } else if (did == TERM_KEY_COPY) {

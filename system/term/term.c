@@ -241,6 +241,20 @@ static int32_t nap(TermView *view, uint32_t *last, int32_t *quiet, int32_t sleep
     return sleep * 2 > TERM_NAP_MS ? TERM_NAP_MS : sleep * 2;
 }
 
+/* After a step that pushed a key or character, lets the program run (it is ready, at TERM's priority)
+ * and draws what it echoed in this turn, not the next: a key's echo would otherwise wait a whole
+ * turn's sleep. Returns kit_window_step's result, or 0 when nothing was pushed. */
+static int32_t echo(KitWindow *kw, TermView *view)
+{
+    if (!view->pushed) {
+        return 0;
+    }
+    view->pushed = false;
+    TaskYield();
+    term_view_poll(view);
+    return kit_window_step(kw);
+}
+
 /* Reads the console and steps the window until the window closes, by its close box or File's
  * Close. When the program ends, the status line shows its exit code. */
 static void run(KitWindow *kw, TermView *view, int32_t child)
@@ -257,6 +271,9 @@ static void run(KitWindow *kw, TermView *view, int32_t child)
             term_view_done(view, exit_code(child));
         }
         if (kit_window_step(kw) != 0 || view->closing) {
+            return;
+        }
+        if (echo(kw, view) != 0 || view->closing) {
             return;
         }
         sleep = nap(view, &last, &quiet, sleep);

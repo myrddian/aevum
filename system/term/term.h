@@ -110,6 +110,7 @@ typedef struct {
     TermPaste paste;
     bool closing;    /* File's Close was chosen */
     bool input;      /* an event other than the timer came since the main loop last looked */
+    bool pushed;     /* a key or character went to the console since the main loop last looked */
     bool done;       /* the program has ended: the status line shows its exit code */
     KitObject *status;
     uint8_t cells[TERM_COLS_MAX * TERM_ROWS_MAX * 2];
