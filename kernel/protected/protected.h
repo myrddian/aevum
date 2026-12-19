@@ -1,0 +1,149 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+#ifndef CONS32_KERNEL_PROTECTED_H
+#define CONS32_KERNEL_PROTECTED_H
+
+/* Protected programs on the stack-v6-mmu microcode (ADR 0069, spec/abi/kernel-v16.md): the first
+ * release. A protected program runs in user mode in its own address space, every page mapped at
+ * load, and reaches the kernel only by SYSCALL through its stubs. These files are built only
+ * into kernels that ask for them (Makefile KERNEL_PROTECTED_SOURCES): the default kernel boots
+ * in physical mode on the stock microcode, which has none of the selectors used here. */
+
+#include "../kernel.h"
+
+/* Words of the protected profile's 340-byte trap frame (spec/isa/native-v6.md). Words 0 to 19
+ * keep their v5.1 meaning; the live operand count follows, then the operands, oldest first. */
+enum {
+    PFRAME_STATUS,
+    PFRAME_REASON,
+    PFRAME_PC,
+    PFRAME_NPC,
+    PFRAME_DSP,
+    PFRAME_RSP,
+    PFRAME_FP,
+    PFRAME_DS_LIMIT,
+    PFRAME_DS_BASE,
+    PFRAME_RS_LIMIT,
+    PFRAME_RS_BASE,
+    PFRAME_IE,
+    PFRAME_FAULT_ADDRESS,
+    PFRAME_TRAP_DS_LIMIT,
+    PFRAME_TRAP_DS_BASE,
+    PFRAME_TRAP_DSP,
+    PFRAME_TRAP_RS_LIMIT,
+    PFRAME_TRAP_RS_BASE,
+    PFRAME_TRAP_RSP,
+    PFRAME_REFUSAL_CAUSE,
+    PFRAME_COUNT,
+    PFRAME_OPERANDS,
+    PFRAME_WORDS = PFRAME_OPERANDS + 64
+};
+
+/* The CPU control selectors (fpga/processor/split/mmu.md#cpu-control-abi). */
+#define MMU_ROOT 24
+#define MMU_STATUS 25 /* read; a write is ENTER */
+#define MMU_CTRL 29
+#define MMU_RESUME 30
+#define MMU_CTRL_ENABLE 1u
+#define MMU_STATUS_USER 0x80u
+#define MMU_STATUS_KIND 7u
+#define MMU_KIND_TRAP 6u /* a privileged instruction or software trap, SYSCALL among them */
+#define MMU_KIND_IRQ 7u
+#define TRAP_SYSCALL 16u /* the frame's REASON for SYSCALL */
+
+/* Leaf and directory entry bits. */
+#define PTE_V 1u
+#define PTE_U 2u
+#define PTE_W 4u
+#define PTE_X 8u
+#define PTE_FRAME 0xFFFFF000u
+
+/* The address space of a protected program. Everything lies in the first 4 MiB, one leaf table.
+ * Pages 0 and 1 stay unmapped. The slots keep the shim block's addresses (kernel-v2 memory map),
+ * and each jumps to a 16-byte stub in the page after them. */
+#define PVA_SLOTS SHIM_BLOCK_START
+#define PVA_STUBS (SHIM_BLOCK_START + PAGE_SIZE)
+#define PVA_IMAGE 0x00010000u
+#define PVA_PARAMS 0x00300000u
+#define PVA_DS_LIMIT 0x00380000u
+#define PVA_RS_LIMIT 0x003C0000u
+#define PSTACK_PAGES 4u
+#define PVA_DS_BASE (PVA_DS_LIMIT + PSTACK_PAGES * PAGE_SIZE)
+#define PVA_RS_BASE (PVA_RS_LIMIT + PSTACK_PAGES * PAGE_SIZE)
+#define PVA_LEAF_END 0x00400000u
+#define PSERVICES 256u     /* stubs: one per service number below this */
+#define PPARAM_WORDS 16u   /* the words a starter passes in the parameter page */
+
+/* One protected process: a single thread, its tables and its saved user continuation. It lives
+ * in the first page of a run the task owns, so the task's end frees it with its other pages. */
+typedef struct PProcess {
+    uint32_t frame[PFRAME_WORDS]; /* the continuation RESUME enters, kernel memory */
+    uint32_t status;              /* the MMU status of the last user exit */
+    uint32_t root;                /* the physical page directory */
+    uint32_t leaf;                /* the physical leaf table of the first 4 MiB */
+    Task *task;
+} PProcess;
+
+/* The protected subsystem's counters, for tests and the debugger. */
+typedef struct PStats {
+    uint32_t syscalls;
+    uint32_t interrupts; /* user exits for an interrupt, resumed at PC */
+    uint32_t terminated; /* tasks ended by an unrepaired fault or a privileged instruction */
+    uint32_t unknown;    /* calls of a service number that is no export */
+    uint32_t refused;    /* calls of an export that protected programs may not use */
+    uint32_t faults;     /* pointer arguments refused with KERR_FAULT */
+} PStats;
+
+extern PStats protected_stats;
+
+/* One service: the export it serves, its argument words and whether its stub drops the result
+ * word the dispatcher always returns. call reads the arguments oldest first. */
+typedef struct PService {
+    const void *export;
+    uint8_t args;
+    bool is_void;
+    int32_t (*call)(const uint32_t *args);
+} PService;
+
+/* process.c: starts a protected program from an ELF program object in kernel memory. */
+int32_t protected_init(void);
+int32_t protected_run(const uint32_t *object, uint32_t bytes, const char *name,
+                      const uint32_t *params, uint32_t count);
+
+/* image.c: places, links and maps the program, and builds the stub pages. */
+int32_t protected_load(PProcess *process, const uint32_t *object, uint32_t bytes, uint32_t *entry);
+uint32_t protected_slot_of(const void *export);
+void protected_stubs_build(uint32_t *slots, uint32_t *stubs);
+
+/* pagemap.c: the process's tables, walked as the MMU walks them. */
+void protected_map(PProcess *process, uint32_t va, uint32_t pa, uint32_t flags);
+uint32_t protected_translate(const PProcess *process, uint32_t va, uint32_t need);
+
+/* uaccess.c: checked copies through the running process's tables. Each returns KERR_FAULT for an
+ * address range that is not wholly mapped for the user with the access it needs. */
+int32_t user_check(uint32_t va, uint32_t bytes, bool write);
+int32_t user_copy_in(void *dst, uint32_t va, uint32_t bytes);
+int32_t user_copy_out(uint32_t va, const void *src, uint32_t bytes);
+int32_t user_string_in(char *dst, uint32_t va, uint32_t max);
+
+/* exit.c: user entry, the user exit vector and the service of each exit. */
+void protected_exit_init(void);
+void protected_attach(PProcess *process);
+PProcess *protected_current(void);
+void protected_tables_changed(void);
+void protected_enter(PProcess *process);
+void ProtectedExit(void);
+
+/* syscall.c and services.c: the dispatcher and the services. */
+void protected_syscall(PProcess *process);
+void protected_services_init(void);
+const PService *protected_service(uint32_t number);
+
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

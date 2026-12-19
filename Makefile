@@ -1443,6 +1443,23 @@ $(LOADER_BENCH_OBJECTS):
 $(eval $(call kernel_image,kernel-loader-bench,$(KERNEL_CORE_SOURCES) tests/kernel/loader_bench.c \
                             $(LOADER_BENCH_OBJECTS)))
 
+# Protected programs (ADR 0069, spec/abi/kernel-v16.md) are built only into kernels that ask for
+# them, so the default kernel keeps booting physical on the stock microcode. The test kernel runs
+# the embedded ptest program on stack-v6-mmu (fpga/test/compact/test.sh --mmu).
+KERNEL_PROTECTED_SOURCES = $(wildcard kernel/protected/*.c)
+PTEST_SOURCES = tests/kernel/protected/ptest.c tests/kernel/protected/ptest_raw.HC
+$(patsubst %.c,build/kernel-objs/%.o,$(KERNEL_PROTECTED_SOURCES) tests/kernel/protected/main.c): \
+    $(wildcard kernel/protected/*.h) tests/kernel/protected/ptest.h
+build/ptest.o: $(PTEST_SOURCES) tests/kernel/protected/ptest.h $(KERNEL_HEADERS) build/cons32cc \
+               $(COMPILER_RUNTIME)
+	build/cons32cc --compile-all --isa=7 -c -nostart -I kernel/include -o $@ $(PTEST_SOURCES)
+build/protected-test/ptest_object.c: build/ptest.o scripts/words2c.sh
+	mkdir -p $(@D)
+	sh scripts/words2c.sh $< | sed 's/kernel_object_/ptest_object_/g' >$@.tmp
+	mv $@.tmp $@
+$(eval $(call kernel_image,kernel-protected-test,$(KERNEL_CORE_SOURCES) $(KERNEL_PROTECTED_SOURCES) \
+                            tests/kernel/protected/main.c build/protected-test/ptest_object.c))
+
 demo-copper-steps demo-synth: demo-%: build/demo-%.c32n build/demo-%.o build/cons32-desktop build/shell.img
 	build/cons32-desktop --disk build/shell.img --symbols build/demo-$*.o $<
 

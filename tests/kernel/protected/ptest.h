@@ -1,0 +1,52 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+#ifndef CONS32_TESTS_PTEST_H
+#define CONS32_TESTS_PTEST_H
+
+/* What the protected test kernel (main.c) and its protected program (ptest.c) share: the words of
+ * the parameter page, the modes and the exit codes. */
+
+enum {
+    PTEST_MODE,       /* PTEST_FULL or PTEST_FAULT */
+    PTEST_FILE_SIZE,  /* FileSize(PTEST_PATH) as the kernel task sees it */
+    PTEST_POOL_PAGES, /* MemInfo's pool_pages_total */
+    PTEST_UNKNOWN,    /* a service number with a stub that is no export */
+    PTEST_SPIN,       /* the spin result the interrupt test must reproduce */
+    PTEST_PARAMS
+};
+
+#define PTEST_FULL 0u
+#define PTEST_FAULT 1u
+#define PTEST_PASS 0x600D
+#define PTEST_PATH "/BIN/SHELL"
+#define PTEST_SPIN_STEPS 1500u
+#define PTEST_SPIN_MS 40u
+#define PTEST_BURST 8u
+
+/* A register-heavy loop with no calls. An interrupt taken inside it must leave the result as an
+ * uninterrupted run computes it. */
+static uint32_t ptest_spin(uint32_t steps)
+{
+    uint32_t a = 0;
+    uint32_t b = 1;
+    uint32_t c = 2;
+    uint32_t d = 3;
+    uint32_t i;
+
+    for (i = steps; i != 0; i--) {
+        a = a * 5u + i;
+        b ^= a + (b << 3);
+        c += b ^ i;
+        d = d * 3u + (c >> 2);
+    }
+    return a ^ b ^ c ^ d;
+}
+
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

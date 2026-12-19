@@ -27,6 +27,10 @@
 #define KERR_NOT_PROGRAM -9
 #define KERR_UNRESOLVED -10
 #define KERR_BAD_RUN -11 /* the exit code of a task that gave back a run it did not take */
+/* System calls from protected programs (spec/abi/kernel-v16.md#errors). */
+#define KERR_NO_SERVICE -12 /* the service number is no kernel export */
+#define KERR_REFUSED -13    /* the export is not available to protected programs */
+#define KERR_FAULT -14      /* a pointer argument is not mapped user memory with the access needed */
 
 /* Task priorities: a lower number runs first. */
 #define TASK_SYSTEM 0

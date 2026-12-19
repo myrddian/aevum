@@ -40,6 +40,7 @@ typedef struct ElfObject {
     uint32_t length[ELF_SECTIONS];
     uint32_t symbol_count;
     uint32_t first_global;
+    uint32_t text_align; /* where reloc.c starts .data: 0 for the next word, or a power of two */
 } ElfObject;
 
 typedef struct ElfSymbol {

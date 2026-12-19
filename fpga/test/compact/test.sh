@@ -111,6 +111,20 @@ if [ "$boot" = --mmu ]; then
             fi
             echo "PASS MMU RAM_BITS=$bits $guest"
         done
+        # The real kernel with the system call dispatcher runs a protected program (kernel v16).
+        # +shell keeps the bench waiting past boot; the kernel halts with 1 when every check passed.
+        "$work/mmu$bits/Vcompact_test" +shell +trace_entry +profile_halt=1 "+disk=$images/shell.img" \
+            "+micro=$images/native-stack-v6-mmu.c32u" "+kernel=$images/kernel-protected-test.c32n" \
+            >protected.log || { grep -v '^LEAVE\|^ENTER' protected.log | tail -12; exit 1; }
+        grep -q '^HALT tos=00000001' protected.log
+        grep 'TRAP task' protected.log | sed 's/ *$//'
+        # The cheapest user round trip is a warm null system call through the dispatcher.
+        awk -F= '/^LEAVE/ { left = $2 }
+            /^ENTER/ && entered && (!best || $2 - entered < best) { best = $2 - entered; kernel = $2 - left }
+            /^ENTER/ { entered = $2; entries++ }
+            END { print "PROTECTED user entries=" entries " null syscall clocks=" best " kernel=" kernel }' \
+            protected.log
+        echo "PASS MMU RAM_BITS=$bits kernel-protected-test"
     done
     exit 0
 fi

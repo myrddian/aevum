@@ -27,6 +27,10 @@ static const Intrinsic c_builtins[] = {
     {"__builtin_rdctx", ND_NATIVE, OP_RDCTX, 1, ty_uint, {ARG_CONTEXT, ARG_INT}, 2},
     {"__builtin_wrctx", ND_NATIVE, OP_WRCTX, 2, ty_void,
      {ARG_CONTEXT_WRITE, ARG_UINT}, CONS32_ISA_V7},
+    {"__builtin_rdctx_mmu", ND_NATIVE, OP_RDCTX, 1, ty_uint,
+     {ARG_MMU_CONTEXT, ARG_INT}, CONS32_ISA_V7},
+    {"__builtin_wrctx_mmu", ND_NATIVE, OP_WRCTX, 2, ty_void,
+     {ARG_MMU_CONTEXT_WRITE, ARG_UINT}, CONS32_ISA_V7},
     {"__builtin_switch_context", ND_SWITCH_CONTEXT, 8, 2, ty_void,
      {ARG_WORD_PTR, ARG_WORD_PTR}, 2},
     {"__builtin_switch_context_v5", ND_SWITCH_CONTEXT, 11, 2, ty_void,
@@ -70,7 +74,9 @@ static Type *arg_type(Parser *ps, ArgKind kind)
     switch (kind) {
     case ARG_INT:
     case ARG_CONTEXT:
-    case ARG_CONTEXT_WRITE: return ty_int;
+    case ARG_CONTEXT_WRITE:
+    case ARG_MMU_CONTEXT:
+    case ARG_MMU_CONTEXT_WRITE: return ty_int;
     case ARG_UINT: return ty_uint;
     case ARG_WORD_PTR: return type_pointer(ps->arena, ty_uint);
     case ARG_WORD_SRC: return pointer_arg(ps, ty_uint, 1, 1);
@@ -101,8 +107,25 @@ static Node *handler_argument(Parser *ps, const Intrinsic *in, Node *a)
     return sema_rvalue(ps, a);
 }
 
+/* Whether code is a selector of kind: a stock one, or for the _mmu builtins a protected one. */
+static int context_code_valid(int isa, ArgKind kind, uint32_t code)
+{
+    if (kind == ARG_MMU_CONTEXT || kind == ARG_MMU_CONTEXT_WRITE) {
+        return isa_mmu_context_code_valid(isa, kind == ARG_MMU_CONTEXT, code);
+    }
+    return isa_context_code_valid(isa, kind == ARG_CONTEXT, code);
+}
+
+static const char *context_code_range(int isa, ArgKind kind)
+{
+    if (kind == ARG_MMU_CONTEXT || kind == ARG_MMU_CONTEXT_WRITE) {
+        return isa_mmu_context_code_range(isa, kind == ARG_MMU_CONTEXT);
+    }
+    return isa_context_code_range(isa, kind == ARG_CONTEXT);
+}
+
 /* A context register code becomes a plain number node. */
-static Node *context_argument(Parser *ps, const Intrinsic *in, int is_read, Node *a)
+static Node *context_argument(Parser *ps, const Intrinsic *in, ArgKind kind, Node *a)
 {
     int ok;
     long code;
@@ -112,9 +135,9 @@ static Node *context_argument(Parser *ps, const Intrinsic *in, int is_read, Node
         return a;
     }
     code = const_eval(a, &ok);
-    if (!ok || code < 0 || !isa_context_code_valid(isa, is_read, (uint32_t)code)) {
+    if (!ok || code < 0 || !context_code_valid(isa, kind, (uint32_t)code)) {
         ps_error(ps, a->tok, "'%s' needs a context register code from %s", in->name,
-                 isa_context_code_range(isa, is_read));
+                 context_code_range(isa, kind));
         return sema_error_node(ps, a->tok);
     }
     return node_num(ps->arena, (uint32_t)code, ty_int, a->tok);
@@ -126,8 +149,9 @@ static Node *convert_argument(Parser *ps, const Intrinsic *in, int i, Node *a)
         return handler_argument(ps, in, a);
     }
     a = sema_convert_assign(ps, arg_type(ps, in->arg[i]), a, a->tok, "argument");
-    if (in->arg[i] == ARG_CONTEXT || in->arg[i] == ARG_CONTEXT_WRITE) {
-        return context_argument(ps, in, in->arg[i] == ARG_CONTEXT, a);
+    if (in->arg[i] == ARG_CONTEXT || in->arg[i] == ARG_CONTEXT_WRITE ||
+        in->arg[i] == ARG_MMU_CONTEXT || in->arg[i] == ARG_MMU_CONTEXT_WRITE) {
+        return context_argument(ps, in, in->arg[i], a);
     }
     return a;
 }

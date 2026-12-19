@@ -1,0 +1,182 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+#include <cons32.h>
+#include <kernel.h>
+#include <stdint.h>
+
+#include "ptest.h"
+
+/* The protected test program (spec/abi/kernel-v16.md), run in user mode by the protected test
+ * kernel. It has no C library: every kernel call goes through its stub and SYSCALL. In the full
+ * mode each check that fails exits with its own code, and all of them passing exits with
+ * PTEST_PASS. In the fault mode it stores into its own read-only text, which the kernel cannot
+ * repair, so the kernel ends it. */
+
+#define PVA_PARAMS 0x00300000u
+#define PVA_DS_LIMIT 0x00380000u
+#define PAGE 4096u
+
+uint32_t RawUnknown(void); /* ptest_raw.HC: SYSCALL with an unknown number, from asm */
+int _start(const uint32_t *params);
+
+/* Two pages and more, so the checks can place a buffer across a page boundary. */
+static uint8_t area[3u * PAGE];
+
+static uint8_t *straddle(uint32_t before)
+{
+    return (uint8_t *)((((uint32_t)area + PAGE) & ~(PAGE - 1u)) - before);
+}
+
+static int32_t same_text(const char *a, const char *b)
+{
+    while (*a != 0 && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+/* SYSCALL round trips with no pointer: results, scalar arguments and a burst for the clocks. */
+static int32_t check_scalars(void)
+{
+    int32_t id = TaskId();
+    uint32_t i;
+
+    if (id <= 1) {
+        return 10;
+    }
+    for (i = 0; i < PTEST_BURST; i++) {
+        if (TaskId() != id) {
+            return 11;
+        }
+    }
+    ConPutAt(0, 0, 'P', 0x1F);
+    if (TimeMs() > TimeMs()) {
+        return 12;
+    }
+    return 0;
+}
+
+/* Copy-in and copy-out across a page boundary, checked against the kernel task's own answers. */
+static int32_t check_copies(const uint32_t *params)
+{
+    KTaskInfo *info = (KTaskInfo *)(void *)straddle(20);
+    KMemInfo *mem = (KMemInfo *)(void *)straddle(8);
+    char *path = (char *)straddle(5);
+    const char *from = PTEST_PATH;
+    uint32_t i;
+
+    for (i = 0; i < sizeof(KMemInfo); i++) {
+        ((uint8_t *)mem)[i] = 0xA5;
+    }
+    if (MemInfo(mem) != 0 || mem->pool_pages_total != params[PTEST_POOL_PAGES]) {
+        return 20;
+    }
+    if (TaskInfo(TaskId(), info) != 0 || (int32_t)info->id != TaskId() ||
+        !same_text(info->name, "PTEST")) {
+        return 21;
+    }
+    for (i = 0; from[i] != 0; i++) {
+        path[i] = from[i];
+    }
+    path[i] = 0;
+    if (FileSize(path) != (int32_t)params[PTEST_FILE_SIZE]) {
+        return 22;
+    }
+    cons32_puts("protected: copy-in reached the console\n");
+    return 0;
+}
+
+/* Pointers the kernel must refuse without following them. */
+static int32_t check_bad_pointers(void)
+{
+    char *tail = (char *)(PVA_PARAMS + PAGE - 4u);
+    uint32_t i;
+
+    for (i = 0; i < 4u; i++) {
+        tail[i] = 'X';
+    }
+    if (MemInfo((KMemInfo *)0x00500000u) != KERR_FAULT || MemInfo((KMemInfo *)0x1000u) != KERR_FAULT) {
+        return 30;
+    }
+    if (MemInfo((KMemInfo *)(void *)&_start) != KERR_FAULT) {
+        return 31; /* text is mapped, but read-only */
+    }
+    if (MemInfo((KMemInfo *)(PVA_DS_LIMIT - 8u)) != KERR_FAULT) {
+        return 32; /* the second half lies in the mapped stack, the first in the guard hole */
+    }
+    if (FileSize(tail) != KERR_FAULT || FileSize((const char *)0x00004000u) != KERR_FAULT) {
+        return 33; /* the string runs into an unmapped page, or starts in one */
+    }
+    if (TaskInfo(TaskId(), (KTaskInfo *)0) != KERR_FAULT) {
+        return 34;
+    }
+    return 0;
+}
+
+/* Service numbers that are no export, exports that are refused and a wrong argument count. */
+static int32_t check_refusals(const uint32_t *params)
+{
+    int32_t (*unknown)(void) = (int32_t (*)(void))(0x2000u + 8u * params[PTEST_UNKNOWN]);
+    int32_t (*task_id_one)(int32_t) = (int32_t (*)(int32_t))(void *)&TaskId;
+
+    if (unknown() != KERR_NO_SERVICE || (int32_t)RawUnknown() != KERR_NO_SERVICE) {
+        return 40;
+    }
+    if (PagesTake(1) != (uint32_t)KERR_REFUSED || TaskKill(1) != KERR_REFUSED) {
+        return 41;
+    }
+    if (task_id_one(5) != KERR_INVALID) {
+        return 42;
+    }
+    return 0;
+}
+
+/* A computation long enough for timer interrupts to preempt it in user mode. */
+static int32_t check_interrupts(const uint32_t *params)
+{
+    uint32_t start = TimeMs();
+
+    while (TimeMs() - start < PTEST_SPIN_MS) {
+        if (ptest_spin(PTEST_SPIN_STEPS) != params[PTEST_SPIN]) {
+            return 50;
+        }
+    }
+    return 0;
+}
+
+static int32_t run_checks(const uint32_t *params)
+{
+    int32_t result = check_scalars();
+
+    if (result == 0) {
+        result = check_copies(params);
+    }
+    if (result == 0) {
+        result = check_bad_pointers();
+    }
+    if (result == 0) {
+        result = check_refusals(params);
+    }
+    if (result == 0) {
+        result = check_interrupts(params);
+    }
+    return result == 0 ? PTEST_PASS : result;
+}
+
+int _start(const uint32_t *params)
+{
+    if (params[PTEST_MODE] == PTEST_FAULT) {
+        *(volatile uint32_t *)(void *)&_start = 0;
+        TaskExit(2);
+    }
+    TaskExit(run_checks(params));
+    return 0;
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later
