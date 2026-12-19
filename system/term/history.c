@@ -24,6 +24,41 @@
 
 #define TERM_READ_TRIES 4
 
+/* The live cells as last marked, so a row that changed in place marks only its cells that changed: a
+ * key's echo then draws a cell or two, not a row of 80. TERM shows one view. */
+static uint16_t shown[TERM_COLS_MAX * TERM_ROWS_MAX];
+
+/* Marks cells first to last - 1 of view row r, those that exist. */
+static void mark_cells(TermView *v, int32_t r, int32_t first, int32_t last)
+{
+    KitRect t = term_view_text(v);
+
+    if (r >= 0 && r < v->rows && first >= 0 && first < last && last <= v->cols) {
+        kit_window_damage(v->window, (KitRect){t.x + first * KIT_GLYPH_W, t.y + r * KIT_GLYPH_H,
+                                               (last - first) * KIT_GLYPH_W, KIT_GLYPH_H});
+    }
+}
+
+/* Marks the cells of grid row g, shown live at view row r, that differ from shown, and keeps them. */
+static void mark_changed(TermView *v, int32_t g, int32_t r)
+{
+    const uint8_t *now = v->cells + g * v->cols * 2;
+    uint16_t *was = shown + g * v->cols;
+    int32_t first = 0;
+    int32_t last = v->cols;
+
+    while (first < last && (now[2 * first] | now[2 * first + 1] << 8) == was[first]) {
+        first++;
+    }
+    while (last > first && (now[2 * last - 2] | now[2 * last - 1] << 8) == was[last - 1]) {
+        last--;
+    }
+    for (int32_t c = first; c < last; c++) {
+        was[c] = (uint16_t)(now[2 * c] | now[2 * c + 1] << 8);
+    }
+    mark_cells(v, r, first, last);
+}
+
 static int32_t clamp(int32_t value, int32_t least, int32_t most)
 {
     return value < least ? least : value > most ? most : value;
@@ -79,6 +114,11 @@ static void show_live(TermView *v, const ConRowsInfo *info, uint32_t s)
     int32_t moved = follow(v, s, info->top);
 
     v->top = info->top;
+    if (v->all || moved > 0 || !live) {
+        for (int32_t c = 0; c < v->cols * v->rows; c++) { /* every changed row is marked whole */
+            shown[c] = (uint16_t)(v->cells[2 * c] | v->cells[2 * c + 1] << 8);
+        }
+    }
     if (v->all || moved >= v->rows) {
         v->all = false;
         term_view_mark(v, 0, v->rows);
@@ -92,7 +132,9 @@ static void show_live(TermView *v, const ConRowsInfo *info, uint32_t s)
         v->cursor_y -= live ? moved : 0; /* the cursor's cell moved with the text */
     }
     for (int32_t g = 0; g < v->rows; g++) {
-        if (info->rows[g / 32] & (1u << (g % 32))) {
+        if ((info->rows[g / 32] & (1u << (g % 32))) && live && moved == 0) {
+            mark_changed(v, g, (g - v->top + v->rows) % v->rows);
+        } else if (info->rows[g / 32] & (1u << (g % 32))) {
             term_view_mark(v, (g - v->top + v->rows) % v->rows + v->back, 1);
         }
     }
@@ -121,8 +163,8 @@ static void poll_cursor(TermView *v)
         return;
     }
     if (v->back == 0) {
-        term_view_mark(v, v->cursor_y, 1);
-        term_view_mark(v, y, 1);
+        mark_cells(v, v->cursor_y, v->cursor_x, v->cursor_x + 1);
+        mark_cells(v, y, x, x + 1);
     }
     v->cursor_x = x;
     v->cursor_y = y;
