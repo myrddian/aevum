@@ -89,6 +89,8 @@ int32_t gui_clip_copy(const GuiClipPart *parts, uint32_t count);
 int32_t gui_clip_list(GuiClipFormat *formats, uint32_t capacity);
 /* Returns the byte count. Pass NULL for a size query. No partial copies. */
 int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity);
+/* Copies the first min(size, capacity) bytes and returns that count; dst may be NULL only for 0. */
+int32_t gui_clip_read_head(uint32_t type, void *dst, uint32_t capacity);
 int32_t gui_clip_clear(void);
 
 #endif

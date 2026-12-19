@@ -10,7 +10,7 @@ TERM_PARTS = term view history select ink keys
 TERM_OBJS = $(foreach part,$(TERM_PARTS),build/term-$(part).o)
 
 build/term-%.o: system/term/%.c system/term/term.h $(LIBKIT_HEADERS) build/cons32cc
-	build/cons32cc --isa=7 -I kernel/include -I system/libkit -I system/libgui -o $@ $<
+	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o $@ $<
 
 build/programs/TERM: $(TERM_OBJS) build/libkit.o build/libgui.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)

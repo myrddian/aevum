@@ -14,7 +14,7 @@ build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x1
 
 LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_draw gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
-               gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
+               gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
 
 build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -o $@ $<

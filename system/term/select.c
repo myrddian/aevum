@@ -9,7 +9,6 @@
 #include <kernel.h>
 #include <string.h>
 
-#include "protocol.h"
 #include "term.h"
 
 /* TermView's selection, copy and paste. A drag over the text selects whole cells, from the cell
@@ -228,36 +227,9 @@ void term_select_copy(TermView *v)
     }
 }
 
-/* The first capacity bytes, at most, of the clipboard's text, as gui_clip_read reads the whole
- * (system/libgui/clipboard.c), which copies nothing of a text longer than its buffer. Returns the
- * count, or a negative KERR. */
-static int32_t clip_head(uint8_t *dst, uint32_t capacity)
-{
-    KMessage msg = {0};
-    KSharedRange range;
-    uint32_t type = GUI_CLIP_TEXT;
-    int32_t service = PortFind(GUI_SERVICE);
-
-    msg.type = GUI_CLIP_GET;
-    msg.size = sizeof type;
-    memcpy(msg.data, &type, sizeof type);
-    if (service < 0 || MsgSend(service, &msg, &msg) != 0 || msg.type != 0 || msg.size != sizeof range) {
-        return KERR_NOT_FOUND;
-    }
-    memcpy(&range, msg.data, sizeof range);
-    uint32_t n = range.size < capacity ? range.size : capacity;
-    const uint8_t *src = ShmMap(range.handle, range.offset, range.size);
-    if (!src) {
-        return KERR_BUSY; /* replaced meanwhile */
-    }
-    memcpy(dst, src, n);
-    ShmClose(range.handle);
-    return (int32_t)n;
-}
-
 void term_paste(TermView *v)
 {
-    int32_t size = clip_head(v->paste.bytes, TERM_PASTE_MAX);
+    int32_t size = gui_clip_read_head(GUI_CLIP_TEXT, v->paste.bytes, TERM_PASTE_MAX);
 
     v->paste.at = 0;
     v->paste.size = size > 0 ? (uint32_t)size : 0;
