@@ -163,6 +163,11 @@ if [ "$boot" = --profile ] || [ "$boot" = --fixed ] || [ "$boot" = --fixed74 ] |
         "$work/profile/Vcompact_test" "$@" +profile_halt=42 +wb_flush "+kernel=$work/writeback.c32n" >"$work/wb.log" ||
             { tail "$work/wb.log" >&2; exit 1; }
         grep 'PASS dirty handoff' "$work/wb.log" >&2
+        # Context 15 must count the timer's 16 MHz edges, also under DMA snoops.
+        (cd "$root" && "$images/cons32cc" --compile-all -nostart "$tests/timebase.c" -o "$work/timebase.c32n")
+        "$work/profile/Vcompact_test" "$@" +profile_halt=42 "+kernel=$work/timebase.c32n" >"$work/time.log" ||
+            { tail "$work/time.log" >&2; exit 1; }
+        echo 'PASS edge counter follows the timers' >&2
         if [ "$boot" = --ram32 ]; then
             grep 'PASS 32 MiB' "$work/wb.log" >&2
             exit 0

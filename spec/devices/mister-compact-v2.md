@@ -87,6 +87,13 @@ emulator keeps its own bus timing.
 
 The [compact board](../../docs/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
 The size register at `F005C368` reports one bank (32,768 bytes).
+
+Guest time stays at 16 MHz ([ADR 0072](../../docs/adr/0072-machine-timebase.md)). The system
+device keeps one 64-bit timebase that advances on every second CPU clock while the guest
+runs. Both timers step with it. `RDCTX 15` and `16` read it in place of a CPU clock count.
+It keeps advancing while DMA snoops or a stall hold the CPU. It stops while the guest is in
+reset, parked by the supervisor, halted or faulted. One edge therefore lasts two CPU clocks.
+The counter measures time, not CPU work.
 See the [build 51 emulator alignment plan](../../docs/research/mister-emulator-alignment.md)
 for the measured register replies and software compatibility cases.
 

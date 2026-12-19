@@ -30,6 +30,8 @@ module cons32_csc_system (
 	input wire slot3_sel,
 	output logic [31:0] slot3_rdata,
 	output logic [1:0] slot3_status,
+	// The machine timebase: 16 MHz edges while the guest runs, whatever the CPU is doing.
+	output logic [63:0] edge_time,
 	input wire sys_aux_advance,
 	input wire [5:0] sys_aux_events,
 	output logic sys_aux_irq
@@ -60,11 +62,13 @@ module cons32_csc_system (
 		if (guest_reset) begin
 			timer_phase<=0;
 			timer_wait<=0;
+			edge_time<=0;
 			mode<=0;
 			cursor<=0;
 			style<=0;
 		end else begin
 			if (sys_aux_advance) timer_phase<=!timer_phase;
+			if (step) edge_time<=edge_time+1'b1;
 			timer_wait<=(timer_wait || (slot3_sel && timers)) && !step;
 			if (put && console) case (regno)
 				0: mode<=mmio_wdata[1:0];

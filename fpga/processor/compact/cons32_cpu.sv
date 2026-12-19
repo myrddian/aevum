@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 (* altera_attribute = "-name ALLOW_ANY_RAM_SIZE_FOR_RECOGNITION ON" *)
 module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
-        WRITEBACK = 0, parameter integer RAM_BITS=24) (
+        WRITEBACK = 0, TIMEBASE = 0, parameter integer RAM_BITS=24) (
 	input logic clk, reset, host_hold,
 	input logic control_we, dispatch_we,
 	input logic [11:0] program_addr,
-	input logic [63:0] program_data,
+	input logic [63:0] program_data, edge_time,
 	output logic program_accepted,
 	input logic bus_ready, bus_error, bus_refused, irq, deny_own, deny_prefetch,
 	input logic [7:0] refusal_reason,
@@ -33,6 +33,7 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	logic [2:0] flags, native_length;
 	logic [3:0] fault;
 	logic [63:0] clocks, mir;
+	wire [63:0] ctx_clock = TIMEBASE ? edge_time : clocks; // Clock context reads the machine timebase.
 	logic [31:0] npc, ir_address, operand, tos, nos, dsp, rsp, rs_limit, rs_base;
 	logic [31:0] fault_address, fault_pc, fault_count, fault_first, fault_kind, fault_reply, fault_cause;
 	logic [31:0] clock_high_latch;
@@ -327,8 +328,8 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	cons32_context context_unit (
 		.clk, .reset, .retire, .ctx_write(space_write && dest == 29), .read_clock_lo(m_sel == 30 && a_addr == 15),
 		.explicit_reply((explicit_reply && !evicting) || ((data_hit || store_hit) && mem!=0)), .refused, .store(bus_command == 2), .vector_memory, .fetch_memory_fault(fetch_memory_fault || user_fetch),
-		.selector(a_addr), .reason(refusal_reason), .value(writeback), .address(report_addr),
-		.ir_address, .fetch_fault_pc(dispatch_pc), .fetch_fault_address, .clocks, .ctx_value(legacy_ctx), .fault_count,
+		.selector(a_addr), .reason(refusal_reason), .value(writeback), .address(report_addr), .clocks(ctx_clock),
+		.ir_address, .fetch_fault_pc(dispatch_pc), .fetch_fault_address, .ctx_value(legacy_ctx), .fault_count,
 		.fault_first, .fault_kind, .fault_control, .fault_reply, .fault_cause, .fault_address, .fault_pc, .clock_high_latch
 	);
 	wire busy_next;
