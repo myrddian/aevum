@@ -1,0 +1,80 @@
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+
+# Desktop bottom rows: menu items first, then a Run box
+
+## Why
+
+The owner (2026-12-19/20) finds the three text rows at the bottom of the desktop distracting and
+old-style: the command line (row 45), the mouse-documentation line (row 46) and the who line
+(row 47, "USER FRIENDLY TASK - 60 FPS ...K FREE"). They should go. The command line is the
+desktop's launcher, though, as in a tiling window manager, and some of its commands have no other
+way in. The owner's condition: no command may lose its only way in. So the gaps get menu items
+first, then the rows go and F10 opens a Run box that keeps every command.
+
+## Goals
+
+- Stage 1, menu gaps (the Desktop menu, `system/gui/menu_tree.HC`, `menu_input.HC`):
+  - **New Frame**: makes the next free frame named `FRAME2`, `FRAME3`, ... and shows it, as
+    `frame NAME` does. (Owner's call pending a name prompt; the Run box's `frame NAME` still names
+    frames freely.)
+  - **Close Pane**: does what the `close` command does to the focused pane or window. Disabled or
+    absent when nothing is focused.
+  - **Held programs**: while programs are held, the Desktop menu lists `Resume NAME` for each one,
+    as `resume ID` does, and `End NAME`, which ends it as the hold question's `e` does.
+- Stage 2, the rows go:
+  - Rows 45 to 47 are removed in every theme; panes and the V2 desktop area take the screen down to
+    the bottom (GUI_PANE_ROWS and every row constant and geometry that assumes them).
+  - **Run box**: F10, and a new Desktop menu item **Run...**, open a one-line box centred on the
+    screen, drawn in the menus' style (the drop-down look of the theme in use, pixel or cell). It
+    keeps the command line's behaviour: built-ins, saved commands, programs, Tab completion
+    (complete.HC), Up/Down history (history.HC). Return runs the line and closes the box; Escape
+    closes it. The input is GUI2's own, so the desktop's rule that no client supplies a launch
+    path or command line still holds.
+  - **Messages**: everything CmdlineMessage shows today (not found, held lists, "Close a window
+    first", theme errors, folder and object messages, about 57 call sites) shows in the menu bar,
+    right-aligned before the system corner, until the next message or about 5 s. While the Run box
+    is open its message shows in the box instead.
+  - **The hold question** (End or Keep, asked on the command line after Ctrl+Alt+F12) goes: a hold
+    keeps the program, says so as a message, and the Desktop menu's Resume and End items act on it.
+  - The mouse-documentation line and the who line are removed with no replacement. FPS and free
+    disk move to the About/VERSION dialog in the next piece of work, not here.
+
+## Revision after Stage 1 (2026-12-20)
+
+Stage 1 found that the menu bar exists only on the V2 (compact) display, and that display has no
+hold or resume (kernel v14), so the Resume/End items cannot appear there today. The obsolete V1
+and emulator_2 displays have no menu bar, and the hold question is their only way to end a held
+program. So Stage 2 applies to the V2 display only, the only CONS-32 graphics hardware: there the
+rows go and the Run box and menu-bar messages replace them. The V1 and emulator_2 paths keep their
+rows, command line and hold question unchanged. The "hold question goes" goal above is dropped.
+
+## Non-goals
+
+- The VERSION dialog, the Object Inspector on the toolkit and the file explorer (next pieces).
+- A LIBKIT client for the Run box: a client that can send command lines to the desktop would break
+  the desktop protocol's rule that no caller supplies a launch path.
+- Submenus: held items are listed flat in the Desktop menu, as frames are.
+
+## Approaches considered
+
+1. Delete the rows and the command line outright: rejected, it strands `frame`, `held`/`resume`,
+   saved commands, `pixels` and `scene`.
+2. A LIBKIT Run app talking to the desktop over IPC: rejected, see Non-goals.
+3. **Chosen**: menu items for the common gaps, then a GUI2-drawn Run box that keeps every command.
+
+## Constraints
+
+docs/coding-standard.md limits (files warn 400 / fail 450 lines, routines 100, lines 120 columns).
+Update spec text and tests that describe the rows, the command line or the hold question
+(tests/integration/gui/cmdline.sh, layout.sh, fullscreen.sh, menus.py, events.sh, pixels.sh, ...).
+Run `make test` and `make test-desktop`; never `make test-selfhost`.
+
+## Left to the builder
+
+The Run box's exact size and position, how the message strip truncates, and how each existing
+test is rewritten to drive the Run box instead of row 45.
