@@ -304,10 +304,14 @@ test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin build/term-off/default.
 bench-compact-gui: $(COMPACT_GUI_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_bench.py
 
-# Keep the historical glyph-plane checks alongside the raster-only session.
+# Keep the historical glyph-plane checks alongside the raster-only session. Its desktop run boots
+# TERM=OFF (R14): it compares the boot window's titles, console ids and sizes, and pixels, at exact
+# places. The shell image's launch of the desktop runs with TERM=ON.
 .PHONY: test-gui-v2-desktop
-test-gui-v2-desktop: test-compact-gui build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
+test-gui-v2-desktop: test-compact-gui build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img \
+                     build/term-off/default.img
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration \
+	    python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	GRAPHICS_ARGS="--graphics emulator_2" sh tests/integration/gui/$*.sh \
