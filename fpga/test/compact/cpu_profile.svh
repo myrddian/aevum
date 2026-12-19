@@ -48,8 +48,10 @@ task automatic profile_report;
         pt,`U.npc,native_ops,micro_ops,fetch_wait,data_wait,compute_wait,idle_wait,other_wait);
     $display("PIPE fast=%0d mul=%0d div=%0d overlap=%0d blocked=%0d",
         fast_ops,launched_mul,launched_div,concurrent,blocked_pipe);
-    $display("BUS ir=%0d ihit=%0d dr=%0d dhit=%0d wr=%0d bytes=%0d io=%0d stack=%0d discard=%0d dma=%0d local_reads=%0d",
-        ir_req,ir_hit,dr_req,dr_hit,wr_req,wr_bytes,io_req,stack_access,discard,dma_mem,local_reads);
+    $display("BUS ir=%0d ihit=%0d dr=%0d dhit=%0d wr=%0d bytes=%0d ",
+        ir_req,ir_hit,dr_req,dr_hit,wr_req,wr_bytes,
+        "io=%0d stack=%0d discard=%0d dma=%0d local_reads=%0d",
+        io_req,stack_access,discard,dma_mem,local_reads);
     $display("CACHE stores=%0d store_bytes=%0d evictions=%0d forwarded=%0d",
         local_stores,local_bytes,dirty_evictions,dirty_probes);
     $display("PIN read=%0d write=%0d demand=%0d ahead=%0d pcm=%0d posted=%0d",

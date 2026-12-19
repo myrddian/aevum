@@ -108,7 +108,8 @@ module cons32_fetch #(parameter bit PIPELINE=0, parameter integer RAM_BITS=24) (
 	endfunction
 	wire prohibited=!entering && !executable(dispatch_pc);
 	wire has_head = !invalidate && queued != 0;
-	assign take_irq = dispatch && !entering && !defer_event && interrupt_pending && (dispatch_pc[0] || prohibited || has_head);
+	assign take_irq = dispatch && !entering && !defer_event &&
+		interrupt_pending && (dispatch_pc[0] || prohibited || has_head);
 	wire check_head = dispatch && !interrupt_pending && has_head && !dispatch_pc[0];
 	assign bad_slot = !defer_event && check_head && !first_error &&
 		(opcode > 8'hfd || (!has_operand && (wide || immediate != 0)));

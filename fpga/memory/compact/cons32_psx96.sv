@@ -43,9 +43,13 @@ assign SDRAM_nRAS = command[2];
 assign SDRAM_nCAS = command[1];
 assign SDRAM_nWE  = command[0];
 localparam BURST_LENGTH        = 8;
-//(BURST_LENGTH == 8) ? 3'b011 : (BURST_LENGTH == 4) ? 3'b010 : (BURST_LENGTH == 2) ? 3'b001 : 3'b000;  // 000=1, 001=2, 010=4, 011=8
-// we do 4 bursts of 2 words(16bit) for every line read. The reason is that a burst of 8 will wrap inside the page. e.g. reading address 6,7,8,.. is not possible, it will read 6,7,0,.. instead
-// as bursts of 2 can be done back-to-back, this does not have any latency or bandwidth penalty compared to full 8 word burst
+// 000=1, 001=2, 010=4, 011=8
+//(BURST_LENGTH == 8) ? 3'b011 : (BURST_LENGTH == 4) ? 3'b010 : (BURST_LENGTH == 2) ? 3'b001 : 3'b000;
+// we do 4 bursts of 2 words(16bit) for every line read.
+// The reason is that a burst of 8 will wrap inside the page.
+// e.g. reading address 6,7,8,.. is not possible, it will read 6,7,0,.. instead
+// as bursts of 2 can be done back-to-back,
+// this does not have any latency or bandwidth penalty compared to full 8 word burst
 localparam BURST_CODE          = 3'b001;
 localparam ACCESS_TYPE         = 1'b0;     // 0=sequential, 1=interleaved
 localparam CAS_LATENCY         = 3'd2;     // 2 for < 100MHz, 3 for >100MHz
