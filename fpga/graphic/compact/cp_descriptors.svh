@@ -125,7 +125,7 @@ task automatic set_target;
 			refuse(DESC);
 		else if (space_id != 0 || role >= 3)
 			refuse(TRANSFER);
-		else if (imm[6:5] != 0 && (role != 0 || |d0[1:0] || |d2[1:0] ||
+		else if (imm[6:5] != 0 && (|d0[1:0] || |d2[1:0] ||
 			(elements << element_shift) != d1[12:0]))
 			refuse(TRANSFER);
 		else if (elements > 1024)

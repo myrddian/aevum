@@ -17,7 +17,8 @@ across submissions while the owner retains the allocation and its
 contents. A surface descriptor describes a view of those bytes.
 For an offscreen PP pass, use a writable 8 bpp VRAM view with role zero
 and width at most 1,024 pixels. Keep it outside both declared raster
-pages. Each raster page reserves 786,432 bytes even in 640 mode.
+pages. Each raster page reserves 786,432 bytes even in 640 mode, and
+3,145,728 bytes in true colour.
 `BANDS` opens the target and `ENDB` stores the visible rows automatically.
 
 For a second pass use a managed input view of the same allocation,
@@ -168,13 +169,17 @@ On the graphics edge that accepts a blank, the VRAM fabric defers
 checked blitter and upload writes for that edge while the controller
 captures the displayed base. From the next edge through scanout,
 protection checks both enabled 32-bit halves against the registered display range. Reads and the
-publication edge are unchanged.
+publication edge are unchanged. In true colour the registered range is the 3 MiB page the scaler
+shows. Until the scaler takes a newly published page, at its next blank, protection covers the
+page it showed before, so a picture already started cannot tear.
 
 The kernel refuses GraphicsLend(1) and scene leases on this profile. A restoring owner can offer a [one-shot raster handoff](../abi/kernel-v14.md) without HOLD or a saved working bank. LIBG2 and LIBGFX open raster-only sessions. Text overlay, hardware regions, hardware glyphs and scene controls return UNAVAILABLE. Use raster text or blit a font bitmap from VRAM. Copper moves to other targets return INVALID. The reference V2 machine still supports the extended display controls.
 
 ## Display
 
 One packed indexed raster at 640 × 480 or 1024 × 768 feeds a 256-entry palette. There is no separate scene, glyph plane or independent scroll region. The display reads VRAM, applies Copper palette changes and writes XRGB8888 to alternate MiSTer buffers. Physical framebuffer selection changes at scaler blank. Guest blank advances at 60 Hz of running guest time. IRQ bits 6, 9 and 10 report blank, start and publication.
+
+When F005C370 bit 5 is set, RASTER at `F005C010` takes the values 0 to 3. Bit 0 keeps the resolution. Bit 1 selects the [true-colour raster](../graphics/pp-compute.md#true-colour-raster) of [ADR 0071](../../docs/adr/0071-true-colour-desktop.md). Larger values are refused with VALUE. In true colour the display composes nothing: at blank the controller drains, and the scaler reads the front raster page from VRAM `30000000` plus the page address as 32 bpp BGR. The scaler switches at its own blank when the page, size or format changed. Publication, the STARTED and PUBLISHED events and IRQ bits are unchanged. Writing RASTER 0 or 1 returns to the composed indexed display at the next blank.
 
 Copper memory starts at `F0258000`. Each of two 8 KiB banks holds 1,024 pairs. Select enable in bit 0 and the bank in bit 1 of `F005C09C`. Edit the inactive bank. A pair has header `0x80000000 | ((0x100 + palette_index) << 10) | row` and a 24-bit RGB value. Use ascending or equal rows, at most eight moves per row, and terminate with two zero words. The last pair must allow termination. Unsupported moves or malformed ordering stop execution of that bank. Software owns list construction.
 

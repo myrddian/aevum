@@ -248,7 +248,7 @@ module cpu_graphics_test;
 		do @(posedge cpu_clk); while(!machine.cpu_done);
 		assert(!machine.slot0_sel && machine.cpu_fault);
 		assert(architectural_a2==2 && acks==3);
-		assert(machine.soc.cpu.a_regs[4]==31 && machine.soc.cpu.a_regs[6]==0);
+		assert(machine.soc.cpu.a_regs[4]==63 && machine.soc.cpu.a_regs[6]==0); // caps bit 5, ADR 0071
 		$display("PASS CPU read of graphics version, PP caps and FIFO level before unmapped F0 fault");
 		$finish;
 	end

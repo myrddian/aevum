@@ -185,7 +185,7 @@ static uint64_t gfx2_page_access(uint8_t *state, uint32_t offset, bool write, ui
     if (lanes != 15) {
         return BUS_REFUSAL(WIDTH);
     }
-    if (graphics_is_compact(state) && write && offset == 0x010 && data > 1) {
+    if (write && offset == 0x010 && !video_raster_valid(state, data)) {
         return BUS_REFUSAL(VALUE);
     }
     if (write && offset == VIDEO_GRAPHICS_RELEASE_REG) {

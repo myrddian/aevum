@@ -103,7 +103,7 @@ module vr_control (
 		idx=0; mem=0; readonly=0; writeonly=0; badvalue=0; rd=0;
 		case(target)
 			PAL: begin idx=wi; mem=1; end
-			COMP: begin idx=4096; badvalue=d>1; end
+			COMP: begin idx=4096; badvalue=d>3; end
 			COP: begin
 				if(a[31:16]==16'hf025) begin mem=1; idx=wi-8192; end
 				else if(off=='h09c) begin idx=4096; badvalue=d>3; end
@@ -142,7 +142,7 @@ module vr_control (
 					'h364: rd=16384;
 					'h368: rd=32768;
 					'h36c: rd=16777216;
-					'h370: rd=31;
+					'h370: rd=63;
 					'h374: begin rd=job_status; readonly=0; badvalue=d>1; end
 					'h378: rd=job_token;
 					'h37c: begin rd=job_error; readonly=0; end
@@ -412,13 +412,5 @@ module vr_control (
 	end
 	assign view_fwd.valid=view_pending;
 	assign view_fwd.data=shown_r;
-	// Both raster pages are word aligned.
-	// Either 32-bit half may straddle a word-aligned display boundary.
-	wire [21:0] low = {protection_fwd.beat_index,1'b0};
-	wire [21:0] high = {protection_fwd.beat_index,1'b1};
-	wire low_hit = protection_fwd.halves[0] && (low-shown_r[23:2]) < 22'd196608;
-	wire high_hit = protection_fwd.halves[1] && (high-shown_r[23:2]) < 22'd196608;
-	// Defer grants on the blank edge until the new base has been registered.
-	assign protection_rev.allow = !protection_fwd.check || !(|protection_fwd.halves) ||
-		(!blank && (!(picture_fwd.busy || view_pending) || !(low_hit || high_hit)));
+	`include "control_guard.svh"
 endmodule

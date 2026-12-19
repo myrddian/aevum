@@ -197,7 +197,7 @@ uint32_t gfx2_job_read(const uint8_t *state, uint32_t offset)
 {
     switch (offset) {
     case 0x370:
-        return 31u;
+        return 63u; /* Bit 5: the true-colour raster (ADR 0071). */
     case 0x374:
         return gfx2_word(state, GFX2_JOB);
     case 0x378:

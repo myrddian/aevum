@@ -84,6 +84,7 @@ package v2_review_pkg;
 	typedef struct packed {
 		logic busy;
 		logic fault;
+		logic direct;
 	} picture_fwd_t;
 	typedef struct packed {
 		logic commit;
@@ -185,6 +186,7 @@ package v2_review_pkg;
 		logic restart;
 		logic wide;
 		logic cancel;
+		logic direct;
 	} scan_begin_fwd_t;
 	typedef struct packed {
 		logic available;

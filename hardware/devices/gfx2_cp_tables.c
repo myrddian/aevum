@@ -89,7 +89,7 @@ static void stage(uint8_t *state, const uint8_t *src, uint32_t offset, uint32_t 
     gfx2_word_write(state, GFX2_PALETTE_PENDING, 1);
 }
 
-uint32_t gfx2_cp_lookup(Gfx2Cp *cp, uint32_t header)
+uint32_t gfx2_cp_lookup(Gfx2Cp *cp, const uint8_t *state, uint32_t header)
 {
     uint32_t imm = GFX2_IMM(header);
     bool palette = GFX2_OPCODE(header) == GFX2_OP_VPAL;
@@ -111,7 +111,7 @@ uint32_t gfx2_cp_lookup(Gfx2Cp *cp, uint32_t header)
     }
     for (uint32_t i = 0; i < 2 && (gfx2_slot_word(cp->set, 0, 5) & GFX2_RASTER_VALID); i++) {
         uint32_t page = gfx2_slot_word(cp->set, 0, i);
-        if (s.base < page + GFX2_RASTER_PAGE_BYTES && page < s.base + bytes) {
+        if (s.base < page + gfx2_raster_page_bytes(state) && page < s.base + bytes) {
             return GFX2_TRANSFER;
         }
     }

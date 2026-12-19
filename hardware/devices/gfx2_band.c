@@ -40,8 +40,7 @@ static uint32_t target_code(const Gfx2Cp *cp, const uint8_t *state, uint32_t slo
         return GFX2_TRANSFER;
     }
     uint32_t bytes = format ? 1u << (format - 1) : 1;
-    if (format && (target->role || ((target->base | target->stride) & 3u) ||
-                   target->width % bytes)) {
+    if (format && (((target->base | target->stride) & 3u) || target->width % bytes)) {
         return GFX2_TRANSFER;
     }
     if (target->width > BAND_WIDTH_MAX * bytes ||

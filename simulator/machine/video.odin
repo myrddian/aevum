@@ -43,7 +43,7 @@ frame_size :: proc(machine: ^Machine) -> (width, height: int) {
 		return SCREEN_WIDTH, SCREEN_HEIGHT
 	}
 	raster, _ := video_peek(machine, RASTER_OFFSET)
-	if raster == 1 {
+	if (raster & 1) == 1 { // bit 0 is the resolution, bit 1 true colour (ADR 0071)
 		return cpu.HIRES_WIDTH, cpu.HIRES_HEIGHT
 	}
 	return SCREEN_WIDTH, SCREEN_HEIGHT

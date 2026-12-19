@@ -146,7 +146,7 @@ compares these names, directions and widths with the elaborated design.
 | `gus_port` | input | 87 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `reset[1]`, `store[1]`, `valid[1]`, `wdata[32]`, `word_addr[16]` |
 | `gus_port` | output | 83 | `aux_data[32]`, `aux_valid[1]`, `aux_word[16]`, `aux_write[1]`, `done[1]`, `q[32]` |
 | `linear_display` | input | 130 | `apply_fwd[1]`, `blank_fwd[1]`, `clk[1]`, `colour_rev[1]`, `compose_bus_fwd[2]`, `enabled_fwd[1]`, `host_fwd[19]`, `indexed_rev[10]`, `moves_rev[33]`, `reset[1]`, `scan_fwd[3]`, `view_fwd[25]`, `write_data_fwd[32]` |
-| `linear_display` | output | 114 | `colour_fwd[10]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `indexed_fwd[21]`, `moves_fwd[2]`, `picture_fwd[2]`, `scan_begin_fwd[3]`, `state_word_fwd[43]` |
+| `linear_display` | output | 116 | `colour_fwd[10]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `indexed_fwd[21]`, `moves_fwd[2]`, `picture_fwd[3]`, `scan_begin_fwd[4]`, `state_word_fwd[43]` |
 | `pp_banks` | input | 59 | `address[8]`, `clk[1]`, `data[32]`, `read_a[8]`, `read_b[8]`, `read_en[1]`, `write[1]` |
 | `pp_banks` | output | 64 | `qa[32]`, `qb[32]` |
 | `pp_issue_port` | input | 58 | `clk[1]`, `config_window[1]`, `consume[1]`, `decode[8]`, `issue[45]`, `reset[1]`, `stop[1]` |
@@ -161,7 +161,7 @@ compares these names, directions and widths with the elaborated design.
 | `v2_review` | output | 231 | `ddram_fwd[112]`, `guest_rev[38]`, `scaler_fwd[77]`, `timebase_rev[4]` |
 | `vr_blitter` | input | 150 | `clk[1]`, `issue_fwd[45]`, `local_copy_rev[35]`, `read_data_fwd[64]`, `reset[1]`, `transfer_rev[4]` |
 | `vr_blitter` | output | 150 | `copy_fwd[3]`, `local_copy_fwd[53]`, `transfer_fwd[94]` |
-| `vr_control` | input | 312 | `clk[1]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `copper_bus_rev_data[32]`, `copper_bus_rev_initialized[1]`, `copper_bus_rev_locked[1]`, `dispatch_rev[3]`, `download_rev[35]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `guest_fwd[70]`, `palette_bus_rev[34]`, `picture_fwd[2]`, `protection_fwd[24]`, `reset[1]`, `scrub_fwd[1]`, `startup_fwd[1]`, `timebase_fwd[2]`, `upload_rev[3]`, `validation_fwd[34]` |
+| `vr_control` | input | 313 | `clk[1]`, `compose_bus_rev_data[32]`, `compose_bus_rev_initialized[1]`, `copper_bus_rev_data[32]`, `copper_bus_rev_initialized[1]`, `copper_bus_rev_locked[1]`, `dispatch_rev[3]`, `download_rev[35]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `guest_fwd[70]`, `palette_bus_rev[34]`, `picture_fwd[3]`, `protection_fwd[24]`, `reset[1]`, `scrub_fwd[1]`, `startup_fwd[1]`, `timebase_fwd[2]`, `upload_rev[3]`, `validation_fwd[34]` |
 | `vr_control` | output | 246 | `apply_fwd[1]`, `blank_fwd[1]`, `compose_bus_fwd[2]`, `copper_bus_fwd_commit_io[1]`, `copper_bus_fwd_request[1]`, `dispatch_fwd[8]`, `download_busy[1]`, `download_fwd[101]`, `editing_fwd[2]`, `engine_reset[1]`, `guest_rev[38]`, `host_fwd[19]`, `palette_bus_fwd[5]`, `protection_rev[1]`, `scan_reset[1]`, `timebase_rev[4]`, `upload_fwd[2]`, `view_fwd[25]`, `write_data_fwd[32]` |
 | `vr_cp` | input | 101 | `clk[1]`, `copy_fwd[3]`, `dispatch_fwd[8]`, `editing_fwd[2]`, `host_fwd[19]`, `reset[1]`, `shade_fwd[35]`, `write_data_fwd[32]` |
 | `vr_cp` | output | 116 | `dispatch_rev[3]`, `editing_rev_data[32]`, `editing_rev_initialized[1]`, `editing_rev_ready[1]`, `issue_fwd[45]`, `validation_fwd[34]` |
@@ -171,13 +171,13 @@ compares these names, directions and widths with the elaborated design.
 | `vr_drain` | output | 58 | `draining_fwd[55]`, `upload_rev[3]` |
 | `vr_fabric` | input | 322 | `backend_rev[68]`, `clk[1]`, `draining_fwd[55]`, `fill_fwd[18]`, `protection_rev[1]`, `reset[1]`, `transfer_fwd[94]`, `video_fwd[84]` |
 | `vr_fabric` | output | 218 | `backend_fwd[97]`, `cache_fwd[18]`, `draining_rev_fault[1]`, `draining_rev_take[1]`, `draining_rev_visible[1]`, `fill_rev[4]`, `protection_fwd[24]`, `read_data_fwd[64]`, `transfer_rev[4]`, `video_rev[4]` |
-| `vr_palette` | input | 151 | `apply_fwd[1]`, `blank_fwd[1]`, `clk[1]`, `colour_fwd[10]`, `enabled_fwd[1]`, `host_fwd[19]`, `load_data[32]`, `load_valid[1]`, `palette_bus_fwd[5]`, `reset[1]`, `rgb_rev[1]`, `scan_begin_fwd[3]`, `state_word_fwd[43]`, `write_data_fwd[32]` |
+| `vr_palette` | input | 152 | `apply_fwd[1]`, `blank_fwd[1]`, `clk[1]`, `colour_fwd[10]`, `enabled_fwd[1]`, `host_fwd[19]`, `load_data[32]`, `load_valid[1]`, `palette_bus_fwd[5]`, `reset[1]`, `rgb_rev[1]`, `scan_begin_fwd[4]`, `state_word_fwd[43]`, `write_data_fwd[32]` |
 | `vr_palette` | output | 60 | `colour_rev[1]`, `palette_bus_rev[34]`, `rgb_fwd[25]` |
 | `vr_pp` | input | 149 | `clk[1]`, `demand_rev[35]`, `issue_fwd[45]`, `local_rev[67]`, `reset[1]` |
 | `vr_pp` | output | 207 | `demand_fwd[101]`, `local_fwd[71]`, `shade_fwd[35]` |
 | `vr_refill` | input | 343 | `cache_fwd[18]`, `clk[1]`, `demand_fwd[101]`, `fill_rev[4]`, `rd_addr[64]`, `rd_mask[4]`, `rd_valid[1]`, `read_data_fwd[64]`, `reset[1]`, `wr_data[64]`, `wr_mask[8]`, `wr_row[13]` |
 | `vr_refill` | output | 88 | `demand_rev[35]`, `fill_fwd[18]`, `initialized[1]`, `rd_data[32]`, `rd_done[1]`, `rd_ready[1]` |
-| `vr_scanout` | input | 146 | `clk[1]`, `indexed_fwd[21]`, `read_data_fwd[64]`, `reset[1]`, `rgb_fwd[25]`, `scaler_rev[2]`, `scan_begin_fwd[3]`, `video_rev[4]`, `view_fwd[25]` |
+| `vr_scanout` | input | 147 | `clk[1]`, `indexed_fwd[21]`, `read_data_fwd[64]`, `reset[1]`, `rgb_fwd[25]`, `scaler_rev[2]`, `scan_begin_fwd[4]`, `video_rev[4]`, `view_fwd[25]` |
 | `vr_scanout` | output | 175 | `indexed_rev[10]`, `rgb_rev[1]`, `scaler_fwd[77]`, `scan_fwd[3]`, `video_fwd[84]` |
 | `vr_scratch` | input | 313 | `cache_fwd[18]`, `clk[1]`, `demand_fwd[101]`, `fill_rev[4]`, `local_copy_fwd[53]`, `local_fwd[71]`, `read_data_fwd[64]`, `reset[1]` |
 | `vr_scratch` | output | 156 | `demand_rev[35]`, `fill_fwd[18]`, `local_copy_rev[35]`, `local_rev[67]`, `scrub_fwd[1]` |
