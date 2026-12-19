@@ -66,7 +66,6 @@ typedef struct {
     int32_t count;   /* history rows kept at serial */
     int32_t back;
     bool past_read;  /* past holds the rows that back and serial name; history rows are drawn only then */
-    bool past_torn;  /* a poll ended with past unread: its rows are marked once it is read */
     int32_t bar_range, bar_value; /* what the bar was last given */
     int32_t cursor_x, cursor_y;
     bool smooth;     /* the smooth font, or Classic */

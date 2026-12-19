@@ -60,8 +60,12 @@ static int32_t follow(TermView *v, uint32_t s, int32_t top)
     if (out != 0) {
         v->past_read = false;
     }
+    if (was == 0 && !v->history) {
+        return (top - v->top + v->rows) % v->rows; /* a move of rows or more looks like less, but every
+                                                     * row it changed is in ConRows' bits */
+    }
     if (was == 0) {
-        return (top - v->top + v->rows) % v->rows; /* a move of rows or more redraws every row */
+        return out >= (uint32_t)v->rows ? v->rows : (int32_t)out; /* exact: rows or more redraw all */
     }
     v->back = out >= (uint32_t)v->count ? v->count : clamp(was + (int32_t)out, 0, v->count);
     moved = out - (uint32_t)(v->back - was); /* the rows past the oldest kept */
@@ -161,10 +165,9 @@ void term_view_poll(TermView *v)
         }
     }
     if (v->back > 0 && !v->past_read) {
-        v->past_torn = true; /* the step draws no history row: none is drawn torn or stale */
-    } else if (v->past_torn) {
-        v->past_torn = false;
-        term_view_mark(v, 0, v->back); /* the history rows that were left out */
+        /* Output overtook every try: back and serial are older than cells and top, so no row is
+         * drawn this step, and the next read copies and marks every row. */
+        v->all = true;
     }
     poll_cursor(v);
     sync_bar(v);

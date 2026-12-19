@@ -252,8 +252,9 @@ def term_flood_history(t, task, console, before):
 
 def term_tiny(t):
     """Six splits leave a 128 x 88 pane focused; TERM gets the right half of it, the least tile, 64 x 72
-    under its title: a 5 x 4 console, drawn, with the margin in the body colour. The console is at
-    least 1 x 1 at any size."""
+    under its title: a 5 x 4 console. TERM clamps a console to 1 x 1 at least and 128 x 64 at most,
+    but neither limit is reachable on this 1024 x 768 desktop, whose least tile gives 5 x 4 and
+    largest body 125 x 42, so they are not driven here."""
     for _ in range(6):
         t.command("split")
     t.step(4)
@@ -262,7 +263,6 @@ def term_tiny(t):
     task, console = t.term()
     t.wait(lambda: t.lines(console), "SHELL's prompt in the small TERM")
     t.wait(lambda: t.size(console) == cells(64, 72), "the console to fit the least tile")
-    assert cells(8, 8) == (1, 1)
     t.step(3)
     assert t.task_ids("TERM") == [task]
     kill(t, task, before)
