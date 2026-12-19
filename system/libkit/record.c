@@ -25,7 +25,7 @@ static struct {
     int32_t mark;
     bool clipped;
     KitRect clip;
-    uint32_t pair[DL_STYLES]; /* fg | bg << 8 | smooth << 9 | 1 << 16, or 0 for a slot not yet emitted */
+    uint32_t pair[DL_STYLES]; /* fg | bg << 8 | 1 << 16 | smooth << 17, or 0 for a slot not yet emitted */
     int32_t next;             /* the slot to reassign when all are in use */
     bool overflow;
 } rec;
@@ -106,7 +106,7 @@ static bool begin(KitCanvas *canvas)
  * -1 on overflow. */
 static int32_t style(KitCanvas *canvas, uint8_t fg, uint8_t bg, bool smooth)
 {
-    uint32_t pair = fg | (uint32_t)bg << 8 | (smooth ? 1u << 9 : 0u) | 1u << 16;
+    uint32_t pair = fg | (uint32_t)bg << 8 | 1u << 16 | (smooth ? 1u << 17 : 0u);
     int32_t slot = -1;
     for (int32_t i = 0; i < DL_STYLES; i++) {
         if (rec.pair[i] == pair) {

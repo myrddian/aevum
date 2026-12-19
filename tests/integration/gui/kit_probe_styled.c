@@ -98,6 +98,50 @@ static void record_styled_slots(void)
            "a TEXT did not name the slot last set to its pair");
 }
 
+/* The (fg, bg, smooth) that the last STYLE before at set into slot, all ones if none did. */
+static void slot_at(const uint32_t *words, int32_t at, uint32_t slot, uint32_t *fg, uint32_t *bg, uint32_t *smooth)
+{
+    *fg = *bg = *smooth = 0xffffffffu;
+    for (int32_t i = 0; i < at;) {
+        uint32_t head = words[i];
+        if ((head & 0xffffu) == DL_STYLE && (words[i + 1] & 0xffu) == slot) {
+            *fg = words[i + 2];
+            *bg = words[i + 3];
+            *smooth = words[i + 1] & DL_STYLE_SMOOTH;
+        }
+        i += (int32_t)(head >> 16);
+    }
+}
+
+/* The same colours in both fonts, and a classic pair whose bg differs only in bit 1, must each get a
+ * STYLE of their own: (1, 4) smooth against (1, 6) classic is TERM's FRIENDLY cursor case. */
+static void record_styled_fonts(void)
+{
+    static const uint8_t fg[4] = {7, 7, 1, 1};
+    static const uint8_t bg[4] = {9, 9, 4, 6};
+    static const bool smooth[4] = {true, false, true, false};
+    uint32_t words[LIST_WORDS];
+    DlList list = {words, LIST_WORDS, 0};
+    KitCanvas c = {pixels, W, H, {0, 0, W, H}, &theme, 0, &list, false};
+    int32_t texts = 0;
+    bool ok = true;
+
+    for (int32_t i = 0; i < 4; i++) {
+        kit_text_styled(&c, 0, 4, "A", 1, fg[i], bg[i], smooth[i]);
+    }
+    for (int32_t at = 0; at < list.count; at += (int32_t)(words[at] >> 16)) {
+        uint32_t f, b, s;
+        if ((words[at] & 0xffffu) != DL_TEXT || texts >= 4) {
+            continue;
+        }
+        slot_at(words, at, (words[at + 4] >> 8) & 0xffu, &f, &b, &s);
+        ok = ok && f == fg[texts] && b == bg[texts] && (s != 0) == smooth[texts];
+        texts++;
+    }
+    report("record_styled_fonts", ok && texts == 4 && !c.overflow,
+           "a TEXT was drawn with another font's or colour's STYLE");
+}
+
 static void styled_pixel_classic(void)
 {
     static uint8_t other[W * H];
@@ -143,6 +187,7 @@ void check_styled(void)
     }
     record_styled_smooth();
     record_styled_slots();
+    record_styled_fonts();
     styled_pixel_classic();
     theme_text_map();
 }
