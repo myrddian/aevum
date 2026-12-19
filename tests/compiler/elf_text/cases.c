@@ -42,7 +42,7 @@ void check_every_opcode(void)
     uint32_t extension;
 
     for (op = 0; op < 256u; op++) {
-        int stock = op <= 0x51u && op != 0x44u;
+        int stock = op <= 0x52u && op != 0x44u; /* 52 is SYSCALL */
         int transfer = op == 0x0eu || op == 0x0fu || op == 0x10u;
 
         for (extension = 0; extension < 256u; extension++) {

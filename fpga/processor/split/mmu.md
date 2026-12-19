@@ -201,7 +201,12 @@ clocks between user entries for four null system calls: 209 per call once
 warm, 200 of them in supervisor mode, against 216 before TLB retention. The
 retain guest re-enters user mode from its trap handler five times and prints the
 page-table reads of each residency: 6, then 0 after a trap and CTRL=1, then 4
-after each of ROOT, FLUSH and a cleared ENABLE. The bench checks that no user
+after each of ROOT, FLUSH and a cleared ENABLE. Last, the real kernel built with
+its system call dispatcher (`build/kernel-protected-test.c32n`,
+[kernel v16](../../../spec/abi/kernel-v16.md)) boots, ends a protected program that writes its
+own text and runs another through system calls, copy-in and copy-out, refused pointers and
+services, and timer interrupts, then halts with 1. It prints the cheapest user round trip, about
+2,300 clocks for a warm system call through the dispatcher. The bench checks that no user
 transaction can reach physical MMIO. Both RAM configurations run the same
 cases. See [build 77](../../mister/compact-77.md) for fitted
 resources, timing and isolation checks with the RAM-based caches. Run

@@ -145,6 +145,17 @@ table edit, which empties both TLBs. Translations otherwise survive every exit a
 ADR keeps them. A system call can block, sleep or be preempted like any kernel call. No fault is
 repaired and no multiword instruction is retried in this release.
 
+## Tests
+
+`build/kernel-protected-test.c32n` is the real kernel with [a test KernelMain](../../tests/kernel/protected/main.c)
+and an embedded [protected program](../../tests/kernel/protected/ptest.c). It runs the program
+once to store into its own text, which must end it with -1 while the kernel goes on, then again
+for system calls with and without arguments, a burst of null calls, copy-in and copy-out across
+page boundaries, seven refused pointers, unknown, raw and refused services, a wrong argument
+count, and a computation that timer interrupts preempt in user mode. It halts with 1 only if all
+pass. `sh fpga/test/compact/test.sh --mmu` runs it on the RTL at 16 and 32 MiB and
+`make test-mmu-kernel-model` on the C reference model.
+
 ## Not in this release
 
 Trapped and shadowed devices, demand paging, threads, more than one 4 MiB leaf, the C library,

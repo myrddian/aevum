@@ -26,6 +26,9 @@ SYSCALL. The C reference model and the emulator run that image with
 `cons32-monitor --native GUEST --mmu build/native-stack-v6-mmu.c32u`
 ([protected profile v1](../../spec/microarchitecture/protected-profile-v1.md)),
 and `make test-mmu-model` runs the RTL suite's guests on it. Step 1 below follows it.
+[Kernel v16](../../spec/abi/kernel-v16.md) is the first release of step 1 and the start of
+steps 3 to 5: a system call dispatcher, checked copy-in and copy-out, and protected processes
+mapped at load, built only into a test kernel so the default kernel still boots physical.
 
 ## Hardware contract
 
