@@ -8,6 +8,7 @@
 
 #include "bus_idle.h"
 #include "fetch.h"
+#include "mmu.h"
 
 uint32_t cons32_cpu_abi_version(void)
 {
@@ -36,6 +37,7 @@ void cons32_cpu_init(void *state)
     }
     cpu->stack.private_operands = false;
     cpu->bus_contract_9 = false;
+    cpu->mmu = (MmuState){0};
     cons32_cpu_reset(cpu);
 }
 
@@ -69,6 +71,34 @@ void cons32_cpu_reset(void *state)
     cpu->refresh_stall_edges = 0;
     cpu->refresh_forcing = false;
     cpu->refresh_denied = false;
+    mmu_reset(cpu);
+}
+
+/* Every stored word must stay valid under the profile being selected. */
+static bool store_valid(const Cpu *cpu, bool mmu)
+{
+    Microinstruction decoded;
+    for (uint32_t address = 0; address < CONS32_CONTROL_WORDS; address++) {
+        if (!decode_profile(cpu->control[address], &decoded, cpu->stack.private_operands, mmu)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+uint32_t cons32_cpu_configure_mmu(void *state, uint32_t ram_bytes)
+{
+    Cpu *cpu = state;
+    bool present = ram_bytes != 0;
+    if ((present && (ram_bytes % CONS32_RAM_UNIT_BYTES != 0 || ram_bytes < CONS32_RAM_BYTES ||
+                     ram_bytes > CONS32_RAM_MAX_BYTES)) ||
+        (!present && !store_valid(cpu, false))) {
+        return 0;
+    }
+    cpu->mmu.present = present;
+    cpu->mmu.frame_limit = ram_bytes >> MMU_PAGE_SHIFT;
+    mmu_reset(cpu);
+    return 1;
 }
 
 static uint32_t load_control_store(Cpu *cpu, const uint64_t *control,
@@ -76,7 +106,7 @@ static uint32_t load_control_store(Cpu *cpu, const uint64_t *control,
 {
     Microinstruction decoded;
     for (uint32_t address = 0; address < CONS32_CONTROL_WORDS; address++) {
-        if (!decode_control(control[address], &decoded, private_operands)) {
+        if (!decode_profile(control[address], &decoded, private_operands, cpu->mmu.present)) {
             return 0;
         }
     }
@@ -87,7 +117,8 @@ static uint32_t load_control_store(Cpu *cpu, const uint64_t *control,
     }
     for (uint32_t address = 0; address < CONS32_CONTROL_WORDS; address++) {
         cpu->control[address] = control[address];
-        (void)decode_control(control[address], &cpu->decoded_control[address], private_operands);
+        (void)decode_profile(control[address], &cpu->decoded_control[address], private_operands,
+                             cpu->mmu.present);
     }
     for (uint32_t address = 0; address < CONS32_DISPATCH_WORDS; address++) {
         cpu->dispatch[address] = dispatch[address];
@@ -126,7 +157,7 @@ uint32_t cons32_cpu_write_control(void *state, uint32_t address, uint64_t word)
     Cpu *cpu = state;
     Microinstruction decoded;
     if (address >= CONS32_CONTROL_WORDS || !can_write_store(cpu) ||
-        !decode_control(word, &decoded, cpu->stack.private_operands)) {
+        !decode_cpu(cpu, word, &decoded)) {
         return 0;
     }
     cpu->control[address] = word;
@@ -229,7 +260,7 @@ uint64_t cons32_cpu_observe(const void *state, uint32_t signal)
     case CONS32_REFRESH_AGE: return cpu->refresh_age;
     case CONS32_REFRESH_EDGES: return cpu->refresh_edges;
     case CONS32_REFRESH_STALL_EDGES: return cpu->refresh_stall_edges;
-    default: return 0;
+    default: return mmu_observe(cpu, signal);
     }
 }
 

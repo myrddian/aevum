@@ -14,13 +14,15 @@ import cpu "cons32:simulator/bindings"
 
 NATIVE_MICROCODE :: #load("../../build/native-stack-v6.c32u", []byte)
 
-load_native :: proc(machine: ^Machine, image: []byte) -> bool {
+// Loads a C32N v7 image with the native handlers, stack-v6 unless a host passes another C32U
+// image such as stack-v6-mmu.
+load_native :: proc(machine: ^Machine, image: []byte, handlers: []byte = NATIVE_MICROCODE) -> bool {
 	code, version := native.unpack(image)
 	if version != native.VERSION_V7 || native.validate_v6(code, code_limit(machine)) != .Valid {
 		return false
 	}
 
-	program, parsed := microcode.read_image(NATIVE_MICROCODE)
+	program, parsed := microcode.read_image(handlers, protected(machine))
 	if !parsed || !load_program(machine, &program) {
 		return false
 	}

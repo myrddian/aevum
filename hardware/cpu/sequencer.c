@@ -8,6 +8,7 @@
 
 #include "context.h"
 #include "fetch.h"
+#include "mmu.h"
 #include "units.h"
 
 #define LAST_MICRO_ADDRESS (CONS32_CONTROL_WORDS - 1u)
@@ -44,24 +45,29 @@ static uint32_t vector_edge(Cpu *cpu, uint32_t vector)
     return CONS32_ADVANCED;
 }
 
-/* ABI v7: a Memory_Error enters vector 7 in native mode with FAULT_VECTOR set. */
+/* ABI v7: a Memory_Error enters vector 7 in native mode with FAULT_VECTOR set, or in user mode. */
 static bool memory_vectored(const Cpu *cpu, uint32_t fault)
 {
-    return fault == CONS32_MEMORY_ERROR && cpu->fetch.native_mode && cpu->exec.fault_vector;
+    return fault == CONS32_MEMORY_ERROR && cpu->fetch.native_mode && (cpu->exec.fault_vector || mmu_user(cpu));
 }
 
 /*
- * A fault of the microword in the MIR. address is the bus address of the failed access when the
- * fault is Memory_Error. Vector 7 suppresses the microword like vectors 1-4 and latches address.
+ * A fault of the microword in the MIR. ended is the failed access when the fault is Memory_Error.
+ * Vector 7 suppresses the microword like vectors 1-4 and latches its address. In user mode it is
+ * a data exit, which records the virtual address and the translation status instead.
  */
-static uint32_t microword_fault(Cpu *cpu, uint32_t fault, uint32_t address, uint32_t refusal)
+static uint32_t microword_fault(Cpu *cpu, uint32_t fault, BusOutcome ended)
 {
     if (!memory_vectored(cpu, fault)) {
         return fault_edge(cpu, fault);
     }
-    cpu->exec.fault_pc = cpu->fetch.ir_address;
-    cpu->exec.fault_address = address;
-    cpu->exec.fault_cause = refusal;
+    if (mmu_user(cpu)) {
+        mmu_data_exit(cpu, &cpu->exec.decoded, ended.error && ended.purpose == BUS_OWN);
+    } else {
+        cpu->exec.fault_pc = cpu->fetch.ir_address;
+        cpu->exec.fault_address = ended.address;
+        cpu->exec.fault_cause = ended.refusal;
+    }
     unit_abandon(cpu);
     return vector_edge(cpu, MEMORY_ERROR_VECTOR);
 }
@@ -106,11 +112,13 @@ static uint32_t retire_fault(const Cpu *cpu, const Microinstruction *ins, uint32
             return CONS32_DISPATCH_MISSING;
         }
     }
-    return taken && ins->seq == SEQ_TRAP ? CONS32_MICRO_TRAP : CONS32_NO_FAULT;
+    bool trap = (taken && ins->seq == SEQ_TRAP) || mmu_enter_disarmed(cpu, ins);
+    return trap ? CONS32_MICRO_TRAP : CONS32_NO_FAULT;
 }
 
-static void write_destination(ExecutionState *exec, const Microinstruction *ins, uint32_t value)
+static void write_destination(Cpu *cpu, const Microinstruction *ins, uint32_t value)
 {
+    ExecutionState *exec = &cpu->exec;
     if (ins->dest_kind == DEST_A) {
         exec->a[ins->dest] = value;
     } else if (ins->dest_kind == DEST_M_SPACE && ins->dest < CONS32_M_WORDS) {
@@ -119,6 +127,9 @@ static void write_destination(ExecutionState *exec, const Microinstruction *ins,
         exec->ie = value & 1u;
     } else if (ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_FAULT_VECTOR) {
         exec->fault_vector = value & 1u;
+        mmu_fault_vector_written(cpu, ins, value);
+    } else if (ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_CTX && ins->a >= MMU_CTX_ROOT) {
+        mmu_context_write(cpu, ins->a, value);
     } else if (ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_CTX) {
         context_write(exec, ins->a, value);
     }
@@ -191,7 +202,7 @@ static uint32_t retire(Cpu *cpu, const Microinstruction *ins, uint32_t l, uint32
     exec->m_operand = m;
     exec->phase = CONS32_EXECUTE;
     unit_apply(cpu, ins, m, loaded, refused, &result);
-    write_destination(exec, ins, result.value);
+    write_destination(cpu, ins, result.value);
     if (ins->flags) {
         exec->flags = result.flags;
     }
@@ -246,11 +257,14 @@ static uint32_t execute_edge(Cpu *cpu, uint64_t response)
         return fault_edge(cpu, fault);
     }
     if (entry.kind == UNIT_VECTOR) {
+        if (mmu_user(cpu)) {
+            mmu_trap_exit(cpu, ins);
+        }
         return vector_edge(cpu, entry.code);
     }
     UnitStatus poll = unit_poll(cpu, ins, ended);
     if (poll.kind == UNIT_FAULT) {
-        return microword_fault(cpu, poll.code, ended.address, ended.refusal);
+        return microword_fault(cpu, poll.code, ended);
     }
     if (poll.kind == UNIT_STALL) {
         exec->phase = unit_prefetch(cpu) ? CONS32_BUS_WAIT : CONS32_EXECUTE;

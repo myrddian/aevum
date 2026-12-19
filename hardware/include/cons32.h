@@ -10,7 +10,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define CONS32_ABI_VERSION UINT32_C(22)
+#define CONS32_ABI_VERSION UINT32_C(23)
 #define CONS32_CONTROL_WORDS UINT32_C(4096)
 #define CONS32_A_WORDS UINT32_C(256)
 #define CONS32_M_WORDS UINT32_C(16)
@@ -45,9 +45,10 @@ enum cons32_refusal {
     CONS32_REFUSAL_LOCKED,
     CONS32_REFUSAL_SEALED
 };
-/* CPU block v8 of spec/snapshots/format-v19.md: block v7, then the bus contract, REFRESH_AGE and
+/* CPU block v10 of spec/snapshots/format-v21.md: block v9, then 64 words of protected-profile
+ * state (zero without the profile). Block v8 of format v19 added the bus contract, REFRESH_AGE and
  * six reserved words. */
-#define CONS32_CPU_SNAPSHOT_WORDS UINT32_C(6024)
+#define CONS32_CPU_SNAPSHOT_WORDS UINT32_C(6088)
 
 enum cons32_bus_command { CONS32_BUS_IDLE, CONS32_BUS_READ, CONS32_BUS_WRITE };
 
@@ -111,7 +112,19 @@ enum cons32_signal {
     CONS32_BUS_CONTRACT,
     CONS32_REFRESH_AGE,
     CONS32_REFRESH_EDGES,
-    CONS32_REFRESH_STALL_EDGES
+    CONS32_REFRESH_STALL_EDGES,
+    /* ABI v23, the protected profile (spec/abi/c-odin-v23.md). MMU_FRAMES is configuration, zero
+     * without the profile. The next seven are architectural. WALK_READS counts page-table reads
+     * since reset for the host only. */
+    CONS32_MMU_FRAMES,
+    CONS32_USER_MODE,
+    CONS32_MMU_ROOT,
+    CONS32_MMU_CTRL,
+    CONS32_MMU_STATUS,
+    CONS32_MMU_VA,
+    CONS32_MMU_PC,
+    CONS32_MMU_NEXT,
+    CONS32_MMU_WALK_READS
 };
 
 enum cons32_event { CONS32_IDLE, CONS32_ADVANCED, CONS32_RETIRED, CONS32_TRAPPED };
@@ -142,6 +155,12 @@ void cons32_cpu_init(void *state);
  * belongs with a Graphics V2 machine. Returns 1, or 0 for any other value and changes nothing.
  * Reset and program load preserve it. */
 uint32_t cons32_cpu_configure(void *state, uint32_t bus_contract);
+/* ABI v23. Selects the protected profile of the split native CPU for a machine with ram_bytes of
+ * main RAM, or removes it with 0. It accepts the stack-v6-mmu context words and adds privilege,
+ * the TLBs and the page walker (fpga/processor/split/mmu.md). Returns 1, or 0 for an invalid RAM
+ * size or, on removal, a loaded store that needs the profile. Resets the MMU state. Reset and
+ * program load keep the selection. */
+uint32_t cons32_cpu_configure_mmu(void *state, uint32_t ram_bytes);
 /* Warm reset clears execution state and preserves both stores. */
 void cons32_cpu_reset(void *state);
 uint32_t cons32_cpu_tick(void *state);

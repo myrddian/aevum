@@ -71,8 +71,9 @@ encode :: proc(m: Micro) -> u64 {
 	return word
 }
 
-// Unpacks a microword. It accepts exactly the words the C cons32_decode accepts.
-decode :: proc(word: u64) -> (Micro, bool) {
+// Unpacks a microword. It accepts exactly the words the C cons32_decode accepts, and with protected
+// also the context selectors of the protected profile, as a CPU configured with it does.
+decode :: proc(word: u64, protected := false) -> (Micro, bool) {
 	m := Micro {
 		seq       = Seq((word >> 60) & 15),
 		cond      = Cond((word >> 57) & 7),
@@ -89,7 +90,7 @@ decode :: proc(word: u64) -> (Micro, bool) {
 		position  = u8((word >> 5) & 31),
 		width     = u8(word & 31) + 1,
 	}
-	if validate(m) != "" {
+	if validate(m, protected) != "" {
 		return {}, false
 	}
 	return m, true
@@ -97,11 +98,11 @@ decode :: proc(word: u64) -> (Micro, bool) {
 
 // Applies the format-v1 decode validity rules. It returns "" for a valid microword and
 // otherwise a message naming the violation.
-validate :: proc(m: Micro) -> string {
+validate :: proc(m: Micro, protected := false) -> string {
 	if message := validate_sequencing(m); message != "" {
 		return message
 	}
-	return validate_fields(m)
+	return validate_fields(m, protected)
 }
 
 validate_sequencing :: proc(m: Micro) -> string {
@@ -142,16 +143,18 @@ validate_sequencing :: proc(m: Micro) -> string {
 	return ""
 }
 
-indexed_context_valid :: proc(m: Micro, writes: bool) -> bool {
+// The microassembler built with -define:CONS32_MMU=true assembles the protected handlers.
+MMU_ASSEMBLER :: #config(CONS32_MMU, false)
+
+indexed_context_valid :: proc(m: Micro, writes: bool, protected := false) -> bool {
 	if m.alu != .PASS_M || m.l != .A || m.mem != .NONE || m.m == .RPOP ||
 	   (writes && m.m == .CTX) ||
 	   (m.dest_kind == .M_SPACE && Dest_M(m.dest) == .RPUSH) {
 		return false
 	}
-	when #config(CONS32_MMU, false) {
-		if m.a == 24 || m.a == 25 || m.a == 29 || (!writes && 26 <= m.a && m.a <= 28) {
-			return true
-		}
+	protected_selector := m.a == 24 || m.a == 25 || m.a == 29 || (!writes && 26 <= m.a && m.a <= 28)
+	if (protected || MMU_ASSEMBLER) && protected_selector {
+		return true
 	}
 	if writes {
 		return (11 <= m.a && m.a <= 14) || m.a == 17
@@ -159,7 +162,7 @@ indexed_context_valid :: proc(m: Micro, writes: bool) -> bool {
 	return 11 <= m.a && m.a <= 20
 }
 
-validate_fields :: proc(m: Micro) -> string {
+validate_fields :: proc(m: Micro, protected := false) -> string {
 	reserved_m := m.m > .FAULT_PC
 	if m.alu > .MULQ16 || m.l > .DEEP || reserved_m || m.dest_kind > .M_SPACE || m.mem > .STOREB {
 		return "Reserved field value"
@@ -175,7 +178,7 @@ validate_fields :: proc(m: Micro) -> string {
 		return message
 	}
 	writes_context := m.dest_kind == .M_SPACE && Dest_M(m.dest) == .CTX
-	if (m.m == .CTX || writes_context) && !indexed_context_valid(m, writes_context) {
+	if (m.m == .CTX || writes_context) && !indexed_context_valid(m, writes_context, protected) {
 		return "Invalid indexed context operation"
 	}
 	width := effective_width(m)

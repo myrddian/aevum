@@ -345,6 +345,11 @@ test-memory: build/cons32-monitor build/memory-demo.c32u build/cons32-native bui
 	sh tests/integration/memory.sh build/cons32-monitor build/memory-demo.c32u
 	sh tests/integration/ram_size.sh build/cons32-monitor build/cons32-native build/cons32-mcp
 
+# The protected guests of the RTL MMU suite on the reference model (spec/microarchitecture/protected-profile-v1.md).
+.PHONY: test-mmu-model
+test-mmu-model: build/cons32-monitor build/native-stack-v6-mmu.c32u build/shell.img
+	sh tests/integration/mmu-model.sh build/cons32-monitor build/native-stack-v6-mmu.c32u build/shell.img
+
 test-native: build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1 build/font8x16.bin
 	$(ODIN) test native $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/native-test
 	sh tests/integration/fontbin.sh build/cons32-fontgen assets/font8x16.txt build/font8x16.bin
@@ -2689,7 +2694,7 @@ check:
 # make test-slow holds the rest, and make test-all runs test, test-slow and test-desktop before a
 # branch is offered for merge. Every suite is in exactly one of test and test-slow.
 test: check test-core test-mcp test-workspace test-guest-run test-developer-workbench test-shell-workbench \
-      test-microcode test-memory test-native test-disk bench-ipc \
+      test-microcode test-memory test-native test-mmu-model test-disk bench-ipc \
       test-devices test-console test-elf-text \
       test-compiler test-sound test-graphics test-graphics-v2-hosts test-copper-blitter compiler-selfcheck test-runtime test-ld \
       ld-selfcheck test-make make-selfcheck test-kernel test-kernel-v2 test-kernel-checkpoint test-kernel-profile test-kernel-timing \

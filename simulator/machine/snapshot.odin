@@ -13,10 +13,17 @@ import "cons32:native"
 import cpu "cons32:simulator/bindings"
 
 // Snapshot v20 (spec/snapshots/format-v20.md): the header, RAM size, machine configuration, CPU
-// block v9, RAM, ROM and the device payload of the configuration's graphics selection.
+// block v9, RAM, ROM and the device payload of the configuration's graphics selection. A machine
+// with the protected profile writes v21 (spec/snapshots/format-v21.md), whose CPU block v10 adds
+// 64 words.
 SNAPSHOT_HEADER :: "C32S\x14\x00\x00\x00"
 // Byte 4 selects the format. The v20 private CPU block has the same length as v19.
-SNAPSHOT_VERSION :: 20
+SNAPSHOT_VERSION :: 21
+SNAPSHOT_PRIVATE_VERSION :: 20
+SNAPSHOT_MMU_WORD :: 6024
+// The CPU block of v19 and v20, and what v21 adds to it.
+SNAPSHOT_V20_CPU_WORDS :: 6024
+SNAPSHOT_MMU_BYTES :: 8 * (cpu.CPU_SNAPSHOT_WORDS - SNAPSHOT_V20_CPU_WORDS)
 SNAPSHOT_OPERAND_ABI_WORD :: 6018
 @(private)
 SNAPSHOT_CONFIG_VERSION :: 19
@@ -27,7 +34,7 @@ SNAPSHOT_CPU_PROFILE_WORD :: 41
 SNAPSHOT_CPU_CONTRACT_WORD :: 6016
 // R follows the header and the configuration follows R (snapshot_config.odin).
 SNAPSHOT_CPU_START :: 32
-SNAPSHOT_CPU_END :: SNAPSHOT_CPU_START + 8 * cpu.CPU_SNAPSHOT_WORDS
+SNAPSHOT_CPU_END :: SNAPSHOT_CPU_START + 8 * SNAPSHOT_V20_CPU_WORDS
 // The end of RAM, the end of ROM and the size of a snapshot of a V1 machine with the default
 // 16 MiB of RAM. snapshot_size gives the size for any machine.
 SNAPSHOT_RAM_END :: SNAPSHOT_CPU_END + cpu.RAM_BYTES
@@ -50,9 +57,16 @@ Snapshot_Layout :: struct {
 	version:                    u8,
 }
 
-// The snapshot size for this machine's RAM and configuration: 179,296 + R + the device bytes.
+// The snapshot size for this machine's RAM and configuration: 179,296 + R + the device bytes, and
+// 512 bytes more with the protected profile.
 snapshot_size :: proc(machine: ^Machine) -> int {
-	return SNAPSHOT_CPU_END + int(machine.ram_bytes) + cpu.ROM_BYTES + len(machine.devices)
+	return snapshot_cpu_end(machine) + int(machine.ram_bytes) + cpu.ROM_BYTES + len(machine.devices)
+}
+
+@(private = "file")
+snapshot_cpu_end :: proc(machine: ^Machine) -> int {
+	words := cpu.CPU_SNAPSHOT_WORDS if protected(machine) else SNAPSHOT_V20_CPU_WORDS
+	return SNAPSHOT_CPU_START + 8 * words
 }
 
 // V4 microcode requires a v20 snapshot. The existing V2 device exclusion still applies.
@@ -64,23 +78,26 @@ save_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	words: [cpu.CPU_SNAPSHOT_WORDS]u64
 	cpu.cons32_cpu_save(machine.cpu_state, &words[0])
 	copy(data, string(SNAPSHOT_HEADER))
-	if words[SNAPSHOT_OPERAND_ABI_WORD] == 0 {
+	if words[SNAPSHOT_MMU_WORD] != 0 {
+		data[4] = SNAPSHOT_VERSION
+	} else if words[SNAPSHOT_OPERAND_ABI_WORD] == 0 {
 		data[4] = SNAPSHOT_CONFIG_VERSION
 	}
+	cpu_end := snapshot_cpu_end(machine)
 	endian.put_u32(data[len(SNAPSHOT_HEADER):SNAPSHOT_CONFIG_START], .Little, machine.ram_bytes)
 	put_snapshot_config(data, machine.config)
-	for word, index in words {
+	for word, index in words[:(cpu_end - SNAPSHOT_CPU_START) / 8] {
 		offset := SNAPSHOT_CPU_START + index * 8
 		endian.put_u64(data[offset:offset + 8], .Little, word)
 	}
-	ram_end := SNAPSHOT_CPU_END + len(machine.ram)
-	copy(data[SNAPSHOT_CPU_END:ram_end], machine.ram)
+	ram_end := cpu_end + len(machine.ram)
+	copy(data[cpu_end:ram_end], machine.ram)
 	copy(data[ram_end:ram_end + cpu.ROM_BYTES], machine.rom)
 	copy(data[ram_end + cpu.ROM_BYTES:], machine.devices)
 	return true
 }
 
-// Restores a v19 or v20 snapshot with the machine's RAM size and configuration, and on a V1 machine also
+// Restores a v19 to v21 snapshot with the machine's RAM size and configuration, and on a V1 machine also
 // a v12 to v18 snapshot, which is read as the v19 image of the same machine and never rewritten.
 // A V2 machine refuses every file older than v19, since those hold V1 graphics. The order is that
 // of the plan: header and version, a configuration cons32_devices_bytes accepts, equality with
@@ -124,7 +141,7 @@ restore_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 		return false
 	}
 	mem.copy(machine.cpu_state, staged, state_bytes)
-	machine.version = native.VERSION_V7 if layout.version == SNAPSHOT_VERSION else 6
+	machine.version = native.VERSION_V7 if layout.version >= SNAPSHOT_PRIVATE_VERSION else 6
 	copy(machine.ram, data[layout.ram_start:ram_end])
 	copy(machine.rom, data[ram_end:ram_end + cpu.ROM_BYTES])
 	copy(machine.devices, devices)
@@ -147,11 +164,15 @@ snapshot_cpu_words :: proc(
 	for &word, index in stored {
 		word, _ = endian.get_u64(data[layout.cpu_start + index * 8:][:8], .Little)
 	}
-	if layout.version == SNAPSHOT_VERSION {
+	if layout.version >= SNAPSHOT_PRIVATE_VERSION {
 		if words[SNAPSHOT_OPERAND_ABI_WORD] != 4 {
 			return false
 		}
 	} else if words[SNAPSHOT_OPERAND_ABI_WORD] != 0 {
+		return false
+	}
+	// Only v21 holds the protected profile, and it always does.
+	if (layout.version == SNAPSHOT_VERSION) != (words[SNAPSHOT_MMU_WORD] != 0) {
 		return false
 	}
 	if layout.version == SNAPSHOT_OLDEST && !legacy_cpu_block(stored) {

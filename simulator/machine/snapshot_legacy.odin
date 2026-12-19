@@ -88,6 +88,8 @@ snapshot_cpu_word_count :: proc(version: u8) -> int {
 		return V16_CPU_WORDS
 	case 17, 18:
 		return V18_CPU_WORDS
+	case 19, 20:
+		return SNAPSHOT_V20_CPU_WORDS
 	}
 	return cpu.CPU_SNAPSHOT_WORDS
 }

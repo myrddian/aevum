@@ -85,6 +85,26 @@ enum {
     SW_V8_END = SW_V8 + 8
 };
 
+/* CPU block v10 appends the protected-profile words (mmu_snapshot.c, spec/snapshots/format-v21.md). */
+enum {
+    SW_MMU = SW_V8_END,
+    SW_MMU_WORDS = 64,
+    SW_MMU_END = SW_MMU + SW_MMU_WORDS
+};
+
+/* mmu_snapshot.c. save and load take the 64 MMU words. fits checks them without CPU state. load
+ * runs before the stores are decoded, so a protected store is accepted. */
+void mmu_snapshot_save(const Cpu *cpu, uint64_t *words);
+bool mmu_snapshot_fits(const uint64_t *words);
+void mmu_snapshot_load(Cpu *cpu, const uint64_t *words);
+/* The dynamic words are zero, as on a CPU that has made no edge since reset. */
+bool mmu_snapshot_reset(const uint64_t *words);
+/* Checks against the assembled CPU: privilege, the walk and its latched read, and the TLBs. */
+bool mmu_snapshot_consistent(const Cpu *cpu);
+bool mmu_walk_consistent(const Cpu *cpu);
+/* Whether the latched bus address is the translation of va. Supervisor addresses map to themselves. */
+bool mmu_maps(const Cpu *cpu, bool data, uint32_t va, bool write, uint32_t physical);
+
 /* Both take the whole block (snapshot_contract.c). The load runs after the list suffix is
  * loaded, checks the eight words and sets the contract, the age and the list selection. */
 void snapshot_contract_save(const Cpu *cpu, uint64_t *words);
