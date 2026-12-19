@@ -10,8 +10,8 @@
 #include "term.h"
 
 /* TERM's wait between turns (docs/research/perf-log.md, "TERM", "Echo"). The main task blocks on its
- * window's port, so the desktop's post of a key wakes it at once, and the desktop, which then lets it
- * run in the same turn (system/gui/gui.HC InputFollow), draws the echo in that turn. What the desktop
+ * window's port, so the desktop's post of a key wakes it at once; after pushing the key TERM yields
+ * so its program can answer before TERM draws the echo. What the desktop
  * does not post, a console change or the program's end, a watcher thread finds: it polls them each
  * 10 ms, doubling to 40 ms after a quiet second (ruling R19), and wakes the main task with gui_wake.
  * It also wakes it every 250 ms for LIBKIT's timer and theme check. While a paste is typed, a step
