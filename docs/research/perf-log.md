@@ -5118,7 +5118,8 @@ The cases are:
 
 Function-level splits of GUI2 come from a raw-PC build of the emulator, with GUI2's functions
 taken from its ELF symbols at its load base (0x7f000, from `task_list`). That build is a local
-tool, not in the tree, and it reports TERM as one program total.
+tool, not in the tree, and it reports TERM as one program total. Figures from it are marked
+"(raw-PC profiler)" below: they are not reproducible with `make bench-term`.
 
 | Case | Target | Text pane | TERM | Held? |
 | --- | --- | ---: | ---: | --- |
@@ -5128,7 +5129,7 @@ tool, not in the tree, and it reports TERM as one program total.
 | Echo work after idle | no more than a text pane | 0.23M | 0.60M | **Missed** |
 | One scrolled line, history filling: latency / work | work ≤ 1M | 650,000 / 0.20M | 1,325,000 / 0.72M | Held |
 | One scrolled line, history full: latency / work | work ≤ 1M | 1,212,500 / 0.36M | 1,912,500 / 0.65M | Held |
-| Page Up in history: latency / work | work ≤ 3M | 1,850,000 / 1.02M | 5,850,000 / 3.30M | **Missed** |
+| Page Up in history: latency / work | work ≤ 3M | 1,850,000 / 1.02M | 5,000,000 / 2.77M (was 5,850,000 / 3.30M) | Held after the draw_row fix below |
 | Resize by a row: latency / work | work ≤ 3M | 2,950,000 / 1.78M | 3,200,000 / 4.33M | **Missed** |
 | Flood of 2,000 lines: to the last line / work | measured | 118M / 110M | 141M / 115M | Logged |
 | Idle desktop, 10 s, two boot consoles | (R19) | 8.3 % | 13.3 % | Logged |
@@ -5144,7 +5145,8 @@ Work splits, where they matter:
 - **Flood:**
   - TERM: GUI2 18.9M, TERM 24.9M, SHELL 6.1M, kernel 65.2M.
   - Text pane: GUI2 36.8M, SHELL 6.2M, kernel 66.6M.
-  - Kernel time is mostly `cat`'s file and console path, the same in both.
+  - Kernel time is about the same in both, and is likely mostly `cat`'s file and console path; it
+    was not split further.
 - **Idle, 10 s:**
   - TERM: GUI2 9.33M, the two TERMs 1.60M, kernel 10.30M.
   - Text pane: GUI2 7.82M, kernel 5.51M.
@@ -5166,7 +5168,7 @@ Traced at 50K-cycle steps:
     about 0.45M, then the next composed frame.
   - Text pane: about 0.5M.
 
-GUI2's cycles for one echo, by sampled PCs over 16 keys less 16 empty windows:
+GUI2's cycles for one echo, by sampled PCs over 16 keys less 16 empty windows (raw-PC profiler):
 
 | GUI2 per echo | Text pane | TERM |
 | --- | ---: | ---: |
@@ -5178,10 +5180,11 @@ GUI2's cycles for one echo, by sampled PCs over 16 keys less 16 empty windows:
 | List intake and GPU path (`core_drop_view` 0.013M, `styles_ok`, ...) | | 0.024M |
 | Text pane rows (`PaneRows`, `RowPrefix`) | 0.013M | |
 | Compose and present (`CompactCompose`, `DisplayRows`) | 0.017M | about 0 |
+| Other functions, each under 0.005M, and rounding | 0.011M | about 0 (the rows above sum to 0.449M) |
 | **GUI2 in all** | **0.180M** | **0.447M** |
 
 The same overhead comes with every list a TERM step sends. A scrolled line costs GUI2 0.46M to
-0.47M by the same profile, as much as one echoed letter. So the cost is per list, not per glyph.
+0.47M by the same profile (raw-PC profiler), as much as one echoed letter. So the cost is per list, not per glyph.
 
 **What cutting it would buy.** Bring GUI2's share of a TERM list down to the text pane's 0.18M
 and TERM's echo would cost about 0.31M, against the pane's 0.20M, and land about 0.27M (17 ms)
@@ -5204,23 +5207,42 @@ into lists. A resize is mostly the desktop's: a fresh texture and the surface up
 With the whole screen selected, a Page Up costs 6.56M (TERM 6.57M): the selection doubles TERM's
 side; the reason was not traced. Selecting the whole screen by a drag costs 6.08M (TERM 5.94M).
 
+**The selection cost, traced and fixed (final review M6).** `draw_row` (`system/term/view.c`) asked
+`term_select_has` twice for every cell, and each call worked out the selection's ends again, six
+`row_of`s. It now asks once per row for the selected column span (`term_select_span`) and compares
+columns. The redraw cases of `make bench-term` (`tests/gui/term_bench.py redraw`), before and after, TERM
+side:
+
+| Case | Before: TERM / total | After: TERM / total |
+| --- | ---: | ---: |
+| Page Up | 2.42M / 3.28M | 1.85M / 2.77M |
+| Whole screen selected by a drag | 5.71M / 5.94M | 1.32M / 2.46M |
+| Page Up with the whole screen selected | 6.52M / 6.43M | 1.91M / 2.73M |
+| Scrolled line, history filling | 0.14M / 0.67M | 0.12M / 0.74M |
+
+Page Up's latency went from 5,550,000 to 5,000,000 in the same runs. The resize case is unchanged
+(4.66M and 4.38M, within its noise) and still missed: its cost is the desktop's. The drag case's GUI2
+share rose from 0.31M to 1.23M: with TERM's side cheap, more of its lists land inside the 500 ms
+window. The figures are one run each, good to about 0.1M.
+
 **Other items the reviews asked for:**
 
 - **A click in TERM's scroll-bar trough pages through history.** It was checked on screen; the
   bench's Page Up uses it.
 - **One scrolled line costs the same with history filling as with it full.** GUI2 is 0.469M
-  against 0.460M, and TERM 0.131M against 0.132M, by sampled PCs over 8 Returns each. So the extra
+  against 0.460M, and TERM 0.131M against 0.132M, by sampled PCs over 8 Returns each (raw-PC
+  profiler). So the extra
   row and the scroll bar that a line damages until history's 128 rows fill cost nothing
   measurable. Latency after the flood is higher in both kinds of window (TERM 1.91M, the pane
   1.21M) though the work is the same; the reason was not traced.
-- **`TileBegin` in the tiled MAIN frame, by sampled PCs over 2 s.** The tiled pane was getting a
+- **`TileBegin` in the tiled MAIN frame, by sampled PCs over 2 s (raw-PC profiler).** The tiled pane was getting a
   letter or a rub-out every 0.1 s.
   - `core_view_info` costs about 210 cycles per published frame with a TERM tile (0.016M over
     2 s idle) and 160 with a text pane.
   - `TileBegin`, `DrawHold` and `TexturesRelease` run every GUI turn, not every published frame,
     with or without TERM: 0.25M to 0.28M a second in an idle MAIN frame. That cost is the turn's, not
     TERM's.
-- **`TileUpload`'s `ListWait`.** It costs 4 cycles a frame with TERM's tile, where no text rows
+- **`TileUpload`'s `ListWait` (raw-PC profiler).** It costs 4 cycles a frame with TERM's tile, where no text rows
   change, so `TileUpload` does nothing. With a text pane it costs 73 cycles a frame, plus
   `core_wait` at 945: about 1K a published frame.
 
