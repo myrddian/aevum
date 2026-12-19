@@ -11,6 +11,9 @@
 
 static class Pane *scroll_drag;
 static Bool pane_ended; // PaneCheck saw a program end since the who line last looked
+#ifdef GUI_V2
+static Bool draw_hidden[GUI_PANES_MAX]; // a list came while its window's frame was not shown (draw_service.HC)
+#endif
 
 // The cells that fit in pixels, less strip cells for a title, capped at max.
 static I32 PaneCells(I32 pixels, I32 cell, I32 strip, I32 max)
@@ -206,6 +209,9 @@ static U0 PaneEnd(class Pane *p, I32 number)
             ShmClose(p->draw_handle);
         }
         TermTreeEnd(p, true);
+#ifdef GUI_V2
+        draw_hidden[number] = false;
+#endif
         p->used = false;
         return;
     }

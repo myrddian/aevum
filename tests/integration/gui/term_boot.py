@@ -94,7 +94,7 @@ def textures(t):
 def term_flash_textures(t):
     """Five windows each close in the desktop turn of their first draw list, which runs on the GPU
     with a fresh texture, retiring the old one (GpuStart): the desktop holds as many textures after
-    them as before."""
+    them as before, and no frame failed releasing one."""
     terms_with_shells(t, 2, "two boot TERMs with SHELL")
     console = t.console_of(max(t.task_ids("TERM")))
     before = textures(t)
@@ -103,6 +103,9 @@ def term_flash_textures(t):
     assert "FLASH DONE" in t.lines(console), t.lines(console)
     t.step(4)
     assert textures(t) == before, (textures(t), before)
+    # No retired texture was still named by an open draft when it was released (a BUSY release
+    # fails the frame and is logged once as a look error).
+    assert not any(line.startswith("GUI look error") for line in t.log()), t.log()
 
 
 def term_focus_kept(t):

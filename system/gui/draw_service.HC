@@ -23,10 +23,6 @@ static U32 draw_words[GUI_DRAW_BYTES / 4];
 // Binds the window's command allocation at its first list, then accepts only that handle: 0, or
 // KERR_INVALID for a handle that is malformed or not the bound one. A handle another window has
 // bound, or one the GUI cannot map now, is KERR_BUSY: the client keeps its step and tries again.
-#ifdef GUI_V2
-static Bool draw_hidden[GUI_PANES_MAX]; // a list came while its window's frame was not shown
-#endif
-
 static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
 {
     if (p->draw_handle) {
@@ -75,12 +71,13 @@ static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 #ifdef GUI_V2
 
 // The windows of the frame now shown whose lists were skipped while it was hidden draw again whole
-// (DrawExpose), on the GPU path now that their frame shows. FrameSwitch calls it.
+// (DrawExpose), on the GPU path now that their frame shows. A window that has bound no list is not
+// one of them, whatever its slot last held. FrameSwitch calls it.
 static U0 DrawShown(class GuiState *g)
 {
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
         class Pane *p = &g->panes[i];
-        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->frame == g->frame) {
+        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->draw_handle && p->frame == g->frame) {
             draw_hidden[i] = false;
             DrawExpose(p);
         }
@@ -103,14 +100,12 @@ static I32 DrawSkip(class GuiState *g, class Pane *p, DlTarget *t, GuiDraw *req)
     return 0;
 }
 
-// The GPU path: the list goes into the texture, and a list the device lost has the client redraw.
+// The GPU path, begun by GpuStart: the list goes into the texture, and a list the device lost has
+// the client redraw.
 static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
 {
     I32 bounds[4];
 
-    if (!p->draw_gpu) {
-        GpuStart(p);
-    }
     GpuList(p, page, draw_words, req->list.size / 4, bounds);
     if (failure) {
         DrawExpose(p);
@@ -145,10 +140,12 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
         if (dl_check(&t, draw_words, req->list.size / 4) != 0) {
             return KERR_INVALID;
         }
-        p->drawn = true;
-        p->close_asked = false;
-        DrawGpu(g, p, req, p->shared_base + req->page);
-        return 0;
+        if (p->draw_gpu || GpuStart(p)) {
+            p->drawn = true;
+            p->close_asked = false;
+            DrawGpu(g, p, req, p->shared_base + req->page);
+            return 0;
+        }
     }
     if (p->draw_gpu) {
         DrawExpose(p);

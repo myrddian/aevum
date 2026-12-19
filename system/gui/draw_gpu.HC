@@ -167,7 +167,7 @@ static U0 GpuStep(class GpuRun *r, U32 *c)
     if (op == DL_CLIP) {
         GpuClip(r, c);
     } else if (op == DL_STYLE) {
-        // The slot is masked: the list is the client's, and may change under the GUI.
+        // The slot is masked: the word also carries the font bit (DL_STYLE_SMOOTH).
         U32 k = c[1] & 15;
         Bool smooth = (c[1] & DL_STYLE_SMOOTH) != 0;
         r->fg[k] = c[2];
@@ -248,22 +248,23 @@ static I32 PaneTexture(class Pane *p, Bool *made);
 // Gives the pane a fresh texture for GpuStart's copy and retires the old one in retired_start,
 // released once no list or frame reads it (TexturesRelease): the frame shown, and one pending,
 // compose the window from the old one, and the device refuses an upload into a texture they read
-// (ruling R18). When no fresh texture can be had, or one is still pending, the pane keeps its
-// texture, whose upload the driver then holds until the frame that reads it is published.
-static U0 GpuFresh(class Pane *p, I32 slot)
+// (ruling R18). False when no fresh texture can be had, or the last one replaced is not yet
+// released: the pane keeps its texture untouched and this list takes the software path, as a tiled
+// pane does when VRAM is short (TileTexture), so nothing is uploaded into a texture a frame reads.
+static Bool GpuFresh(class Pane *p, I32 slot)
 {
     CoreResource old = p->texture;
     CoreView image = p->image;
     Bool made;
 
     if (!old || retired_start[slot]) {
-        return;
+        return false;
     }
     p->texture = 0;
     p->image = 0;
     if (PaneTexture(p, &made) == 0) {
         retired_start[slot] = old;
-        return;
+        return true;
     }
     // A texture made whose view failed goes back at once: nothing has read it.
     if (p->texture && core_release(display, p->texture) == 0) {
@@ -271,17 +272,21 @@ static U0 GpuFresh(class Pane *p, I32 slot)
     }
     p->texture = old;
     p->image = image;
+    return false;
 }
 
 // The pane's first list on the GPU: its texture gets the GUI's copy once, in a fresh texture
-// (GpuFresh), and the patch still owed is shown with the step.
-static U0 GpuStart(class Pane *p)
+// (GpuFresh), and the patch still owed is shown with the step. False, with nothing changed, when
+// there is no fresh texture: the caller runs the list in software.
+static Bool GpuStart(class Pane *p)
 {
     I32 merged[4];
 
     // Lists still to run may use the texture.
     GpuSettle();
-    GpuFresh(p, p - gui.panes);
+    if (!GpuFresh(p, p - gui.panes)) {
+        return false;
+    }
     ScreenUpload(p, 0, 0, p->surface_w, p->surface_h);
     // The copy has no smooth text shades: the texture no longer shows the pool's pairs.
     p->smooth_pairs = 0;
@@ -289,6 +294,7 @@ static U0 GpuStart(class Pane *p)
     memcpy(p->draw_held, merged, sizeof(merged));
     memset(p->patch, 0, sizeof(p->patch));
     p->draw_gpu = !failure;
+    return true;
 }
 
 // The smooth text pool pairs an open window's texture may show (smooth_text.HC).
