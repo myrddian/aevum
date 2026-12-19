@@ -102,11 +102,15 @@ static const uint8_t *row_cells(const TermView *v, int32_t r)
     return r < v->back ? v->past[r] : v->cells + ((v->top + r - v->back) % v->rows) * v->cols * 2;
 }
 
-/* Whether text row r's cell c is drawn with ink and paper swapped: the cursor's cell, or a selected
- * cell, but not both. */
-static bool swapped(const TermView *v, int32_t r, int32_t c, int32_t cursor)
+/* The columns of a row drawn with ink and paper swapped: the cursor's, and the selected ones
+ * [from, to), but not both. */
+typedef struct {
+    int32_t cursor, from, to;
+} Swap;
+
+static bool swapped(Swap s, int32_t c)
 {
-    return (c == cursor) != term_select_has(v, r, c);
+    return (c == s.cursor) != (c >= s.from && c < s.to);
 }
 
 /* Text row r: runs of equal attribute, each drawn swapped or not as a whole. */
@@ -115,16 +119,17 @@ static void draw_row(TermView *v, KitCanvas *canvas, int32_t r)
     KitRect t = term_view_text(v);
     const uint8_t *cells = row_cells(v, r);
     int32_t y = t.y + r * KIT_GLYPH_H;
-    int32_t cursor = v->back == 0 && r == v->cursor_y ? v->cursor_x : -1;
+    Swap sw = {v->back == 0 && r == v->cursor_y ? v->cursor_x : -1, 0, 0};
     char run[TERM_COLS_MAX];
     int32_t start = 0;
 
+    term_select_span(v, r, &sw.from, &sw.to);
     while (start < v->cols) {
         uint8_t attr = cells[2 * start + 1];
-        bool swap = swapped(v, r, start, cursor);
+        bool swap = swapped(sw, start);
         int32_t count = 0;
         while (start + count < v->cols && cells[2 * (start + count) + 1] == attr &&
-               swapped(v, r, start + count, cursor) == swap) {
+               swapped(sw, start + count) == swap) {
             run[count] = (char)cells[2 * (start + count)];
             count++;
         }

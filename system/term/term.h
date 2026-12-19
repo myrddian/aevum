@@ -146,8 +146,8 @@ void term_menu_send(KitWindow *kw, bool smooth);
  * release ends the drag; a press and release on one cell selects nothing. Each returns whether it
  * took the event. */
 bool term_select_pointer(TermView *view, const KitEvent *event);
-/* Whether the text row r, column c of the view is selected. */
-bool term_select_has(const TermView *view, int32_t r, int32_t c);
+/* The selected columns of text row r of the view, from to before to: none when they are equal. */
+void term_select_span(const TermView *view, int32_t r, int32_t *from, int32_t *to);
 /* Clears the selection, marking its rows. */
 void term_select_clear(TermView *view);
 /* Puts the selected text on the clipboard: each line's cells with trailing blanks left out, the

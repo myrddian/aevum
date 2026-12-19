@@ -76,17 +76,24 @@ static void mark(TermView *v)
     }
 }
 
-bool term_select_has(const TermView *v, int32_t r, int32_t c)
+void term_select_span(const TermView *v, int32_t r, int32_t *from, int32_t *to)
 {
     TermCell first;
     TermCell last;
-    TermCell at = {line_of(v, r), c};
 
+    *from = 0;
+    *to = 0;
     if (!v->select.on) {
-        return false;
+        return;
     }
     ends(v, &first, &last);
-    return !before(v, at, first) && !before(v, last, at);
+    int32_t top = row_of(v, first.line);
+    int32_t bottom = row_of(v, last.line);
+    if (r < top || r > bottom) {
+        return;
+    }
+    *from = r == top ? first.col : 0;
+    *to = r == bottom ? last.col + 1 : v->cols;
 }
 
 void term_select_clear(TermView *v)
