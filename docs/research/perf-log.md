@@ -4840,6 +4840,29 @@ counting menu-bar redraws (fewer than 30 in 11 s, so the bar is not redrawn per 
 not move it, so it is not the menu rebuild; the desktop's frame sits at the edge of a refresh,
 where small timing shifts decide which refreshes it makes. No ISA, image or file format changed.
 
+## Desktop menu items
+
+New Frame, Close Pane and the held programs' Resume and End items made the Desktop menu depend
+on more than the frame count, so `MenuDesktopUpdate` compares a small key (frame count, the held
+list and the program whose End/Keep question waits) every frame and rebuilds only when it changed.
+Measured with `tests/gui/compact_bench.py` on `build/term-off/default.img` against main's GUI
+(97c7255e), rebuilt the same way:
+
+| Case | main | Key built in a local and memcmp'd | Close Pane following the focus | Shipped |
+| --- | ---: | ---: | ---: | ---: |
+| pointer | 60.0 | 60.0 | 60.0 | 60.0 |
+| drag | 44.4 | 29.2 | 44.4 | 44.4 |
+| numbers | 58.0 | 58.0 | 58.0 | 58.0 |
+| dense | 29.4 | 29.4 | 29.4 | 29.4 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 33, 100, 117 | 167, 117, 33, 117, 117 | 167, 117, 33, 117, 117 | 167, 117, 33, 100, 117 |
+
+Building the key in a local (a memset, field copies and a memcmp) every frame halved the drag
+rate with no rebuild at all, which a log line on each rebuild confirmed: the desktop's frame sits
+at the edge of a refresh. Comparing the fields in place restores it. A Close Pane disabled with
+nothing focused rebuilt the menu and redrew the bar whenever the focus came or went, a refresh on
+a minimise, so Close Pane stays enabled and, like `close`, does nothing with nothing focused.
+No ISA, image or file format changed.
+
 ## CREATE partial redraws
 
 2026-12-17. Outside the code view's keystrokes, every event a LIBKIT object consumed redrew and

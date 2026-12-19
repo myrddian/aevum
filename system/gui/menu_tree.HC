@@ -9,8 +9,11 @@
 // Each set takes a new generation from one counter, so a drop-down can tell that its tree was
 // replaced. A window without a tree, and every other pane, shows the desktop's own Desktop menu,
 // rebuilt when what it lists changes (MenuDesktopUpdate): New Frame, disabled once every frame is
-// in use, Close Pane, disabled with nothing focused, a Show item for every frame but DESKTOP, and a
-// Resume and an End item for each held full-screen program (fullscreen.HC). The system corner's
+// in use, Close Pane, a Show item for every frame but DESKTOP, and a Resume and an End item for
+// each held full-screen program (fullscreen.HC). Close Pane stays enabled with nothing focused, when
+// it does nothing, as close does: a menu that followed the focus would be rebuilt, and the bar
+// redrawn, whenever the focus came or went, which cost a minimise a refresh
+// (docs/research/perf-log.md, "Desktop menu items"). The system corner's
 // tree (syscorner.HC) is the drop-down's pane MENU_SYSTEM.
 
 #define MENU_NEW_SHELL 1
@@ -32,7 +35,6 @@ class MenuTree {
 // What the Desktop menu was built for: when none of it changes, neither does the menu.
 class MenuDesktopKey {
     I32 frames;
-    Bool focused;
     I32 asking;
     I32 held_count;
     I32 held[GUI_HELD_MAX];
@@ -101,12 +103,23 @@ static U0 MenuDesktopHeld(class MenuTree *t, I32 task)
     MenuRecord(t, 1, label, MENU_END + task);
 }
 
-// Fills key with what the Desktop menu now depends on.
-static U0 MenuDesktopNow(class GuiState *g, class MenuDesktopKey *key)
+// Whether the Desktop menu was built for what it now depends on, compared field by field, with
+// no copy, as this runs every frame.
+static Bool MenuDesktopSame(class GuiState *g)
 {
-    memset(key, 0, sizeof(*key));
+    class MenuDesktopKey *key = &menu_key;
+
+    return g->frame_count == key->frames && g->asking == key->asking &&
+           g->held_count == key->held_count &&
+           (!g->held_count || !memcmp(g->held, key->held, g->held_count * sizeof(I32)));
+}
+
+// Records what the Desktop menu is now built for.
+static U0 MenuDesktopKeep(class GuiState *g)
+{
+    class MenuDesktopKey *key = &menu_key;
+
     key->frames = g->frame_count;
-    key->focused = g->focus >= 0;
     key->asking = g->asking;
     key->held_count = g->held_count;
     memcpy(key->held, g->held, g->held_count * sizeof(I32));
@@ -121,18 +134,16 @@ static U0 MenuDesktopNow(class GuiState *g, class MenuDesktopKey *key)
 static U0 MenuDesktopUpdate(class GuiState *g)
 {
     class MenuTree *t = &menu_built;
-    class MenuDesktopKey now;
 
-    MenuDesktopNow(g, &now);
-    if (!memcmp(&now, &menu_key, sizeof(now))) {
+    if (MenuDesktopSame(g)) {
         return;
     }
-    memcpy(&menu_key, &now, sizeof(now));
+    MenuDesktopKeep(g);
     t->count = 0;
     MenuRecord(t, 0, "&Desktop", 0);
     MenuRecord(t, 1, "New Shell", MENU_NEW_SHELL);
     MenuItem(t, "New Frame", MENU_NEW_FRAME, g->frame_count >= GUI_FRAMES_MAX);
-    MenuItem(t, "Close Pane", MENU_CLOSE, g->focus < 0);
+    MenuRecord(t, 1, "Close Pane", MENU_CLOSE);
     MenuRecord(t, 1, "Arrange Windows", MENU_ARRANGE);
     MenuDesktopFrames(g, t);
     for (I32 i = 0; i < g->held_count; i++) {
