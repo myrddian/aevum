@@ -70,13 +70,14 @@ static U0 TermTreeAdopt(class Pane *p, I32 task)
     p->tree_child = 0;
 }
 
-// Records TERM's program, the first live task whose parent is TERM, while TERM is live.
+// Records TERM's program, the first live task whose parent is TERM, while TERM is live and its
+// mailbox is still this window's, so a TERM that took an ended one's id is never taken for it.
 static U0 TermTreeNote(class Pane *p)
 {
     KTaskInfo info;
     I32 id;
 
-    if (!p->tree_task || p->tree_child || !TermLive(p->tree_task)) {
+    if (!p->tree_task || p->tree_child || !TermLive(p->tree_task) || ClientPort(p->tree_task) != p->events) {
         return;
     }
     for (id = 2; id < PANE_TASKS; id++) {
@@ -88,20 +89,26 @@ static U0 TermTreeNote(class Pane *p)
     }
 }
 
-// Ends the recorded program's tree once its TERM has ended, and forgets it. full also asks TERM's
-// mailbox, so that an id a new TERM took at once is not taken for the old one.
+// Ends the recorded program's tree once its TERM has ended, and forgets both, so that a later TERM
+// with the same id is never recorded for this window. full also asks TERM's mailbox, so that an id
+// a new TERM took at once is not taken for the old one.
 static U0 TermTreeEnd(class Pane *p, Bool full)
 {
     KTaskInfo info;
     I32 child = p->tree_child;
+    I32 term = p->tree_task;
 
-    if (!child || (TermLive(p->tree_task) && (!full || ClientPort(p->tree_task) == p->events))) {
+    if (!term || (TermLive(term) && (!full || ClientPort(term) == p->events))) {
         return;
     }
+    p->tree_task = 0;
     p->tree_child = 0;
+    if (!child) {
+        return;
+    }
     if (TaskInfo(child, &info) != 0 || info.state == TASK_FREE) {
         TaskTreeKill(child, false);
-    } else if (info.parent == p->tree_task && memcmp(info.name, p->tree_name, TASK_NAME_SIZE) == 0) {
+    } else if (info.parent == term && memcmp(info.name, p->tree_name, TASK_NAME_SIZE) == 0) {
         TaskTreeKill(child, true);
     }
 }

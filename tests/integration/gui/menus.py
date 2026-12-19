@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
 
-from compact_bench import CLOCK, DOWN, UP, guest, motion, pixels, send, settle  # noqa: E402
+from compact_bench import CLOCK, DOWN, IMAGE, UP, guest, motion, pixels, send, settle  # noqa: E402
 
 BUILD = Path("build")
 FONT = (BUILD / "font8x16.bin").read_bytes()
@@ -329,7 +329,7 @@ def about_pane(m):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "menus.img"
-        shutil.copyfile(BUILD / "default.img", disk)
+        shutil.copyfile(IMAGE, disk)
         subprocess.run([BUILD / "cons32-disk", disk, "put", BUILD / "menu-probe", "/BIN/TST/MENUPROBE"], check=True)
         with guest(BUILD, disk) as m:
             settle(m, 8)

@@ -139,10 +139,13 @@ build/draw-probe: tests/integration/gui/draw_client.c system/drawlist/drawlist.h
 
 # LIBGUI's calls and checks on both desktops, then draw lists (type 17) on the V2 desktop.
 .PHONY: test-libgui
+# draw.py boots TERM=OFF (R14): its smooth-pool tests need all five shade pairs free, and the boot
+# TERMs hold one.
 test-libgui: build/gui-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
-             build/gui-v2.img build/compat/default.img
+             build/gui-v2.img build/term-off/compat/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/draw.py
+	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \
+	    python3 -B tests/integration/gui/draw.py
 
 GUI_SOURCES = system/libgui/protocol.h system/drawlist/drawlist.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
 GUI_THEMES = $(wildcard system/themes/*.THM)
@@ -178,7 +181,7 @@ build/TOOLBAR.ICN: system/libkit/icons.py
 
 build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLBAR.ICN build/cons32-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nTERM=OFF\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	build/cons32-disk $@.tmp mkdir /SYS/ICONS
@@ -187,9 +190,21 @@ build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLB
 
 build/desktop-v2.img: build/gui-v2.img build/cons32-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\nTERM=ON\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
+	mv $@.tmp $@
+
+# A copy of a desktop image with TERM=OFF (ruling R14), whose console windows are text panes. Only
+# the suites that compare the desktop's exact geometry, pixels or rates, or that need GPU resources
+# the boot TERMs hold, boot it; each says why beside its rule. The defaults stay TERM=ON.
+build/term-off/%.img: build/%.img build/cons32-disk
+	mkdir -p $(@D)
+	cp $< $@.tmp
+	build/cons32-disk $@.tmp get /SYS/BOOT.CFG $@.cfg
+	sed 's/^TERM=ON$$/TERM=OFF/' $@.cfg > $@.off
+	build/cons32-disk $@.tmp write $@.off /SYS/BOOT.CFG
+	rm -f $@.cfg $@.off
 	mv $@.tmp $@
 
 .PHONY: run-gui-v1 run-gui-v2 run-gui-v2-tiled run-shell
@@ -217,9 +232,11 @@ test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
-test-gui-v2-menus: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/default.img \
+# TERM=OFF (R14): it asserts that no GPU upload is ever refused, and a TERM window's first list on
+# DESKTOP is refused once today (GpuStart uploads into a texture the frame shown reads).
+test-gui-v2-menus: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/term-off/default.img \
                    build/font8x16.bin
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
 
 # A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
 .PHONY: test-gui-v2-term-tile
@@ -234,8 +251,11 @@ test-gui-v2-frame: build/cons32-mcp build/kernel.c32n build/cons32-disk build/co
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_frame.py
 
 .PHONY: test-gui-demo-rates
-test-gui-demo-rates: build/cons32-mcp build/kernel.c32n build/default.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demo_rates.py
+# TERM=OFF (R14): it compares exact pictures and flip counts of full-screen demos, which the idle
+# boot TERMs' polling slows by a few percent (Robo Maze 73 decisions in 600 refreshes, 75 needed).
+test-gui-demo-rates: build/cons32-mcp build/kernel.c32n build/term-off/default.img
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration \
+	    python3 -B tests/integration/gui/demo_rates.py
 
 .PHONY: test-gui-demos
 test-gui-demos: build/cons32-mcp build/kernel.c32n build/default.img
@@ -254,10 +274,12 @@ DRAG_DEPS = build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 bench-gui-drag: $(DRAG_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py $(DRAG_ARGS)
 
-test-gui-drag: $(DRAG_DEPS) build/gui-probe
+# damage.py boots TERM=OFF (R14): it compares the boot window's exact geometry, console size and the
+# damage it leaves. drag.py writes its own BOOT.CFG, with no TERM= line, so it has text panes too.
+test-gui-drag: $(DRAG_DEPS) build/gui-probe build/term-off/gui.img
 	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --check
 	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --live --check
-	PYTHONPATH=tests/integration python3 -B tests/gui/damage.py
+	GUI_DESKTOP_IMAGE=build/term-off/gui.img PYTHONPATH=tests/integration python3 -B tests/gui/damage.py
 
 test-gui-v2: test-gui-drag
 
@@ -269,7 +291,11 @@ build/gui-console-load: build/gui-console-load.o build/libc.o build/cons32-ld
 
 COMPACT_GUI_DEPS = build/cons32-mcp build/kernel.c32n build/default.img build/cons32-disk build/gui-console-load
 .PHONY: test-compact-gui bench-compact-gui
-test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin
+# TERM=OFF (R14): compact.py compares the boot window's geometry, console size and raster,
+# scrollback.py drives the text pane's own scrollback, and all four assert that no GPU upload is ever
+# refused (see test-gui-v2-menus).
+test-compact-gui: export GUI_DESKTOP_IMAGE = build/term-off/default.img
+test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin build/term-off/default.img
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/shadows.py

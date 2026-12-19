@@ -348,7 +348,7 @@ static U0 FullscreenEvent(class GuiState *g, U32 event);
 
 // layout.HC
 static I32 PaneSplit(class GuiState *g, class Pane *p, U8 *path, U8 *args);
-static I32 PaneReserve(class GuiState *g, I32 task);
+static I32 PaneReserve(class GuiState *g, class Pane *p, I32 task);
 static U0 PaneClose(class GuiState *g, I32 pane);
 static U0 PaneResize(class GuiState *g, I32 divider, I32 pixels);
 

@@ -26,11 +26,29 @@ class Logo:
             self.x, self.y = 256, 160
         for _ in range(3 if self.window else 2):
             machine.step(50_000_000)
+        if mode == "desktop":
+            self.shells(3)
         if mode != "logo":
             self.send("LOGO\n", clocks=50_000_000)
         if fresh:
-            self.expect(240, 192, 11)
+            # Logo starts from the shell, which on DESKTOP gets the typed line through TERM.
+            self.expect(240, 192, 11, tries=60)
             self.expect(240, 162, 7)
+
+    def shells(self, count):
+        """Waits for count consoles at SHELL's prompt: the rescue console and the boot shells. On
+        DESKTOP the boot shell is a TERM window, which takes the typing once TERM has started it."""
+        def prompts():
+            found = 0
+            for console in self.m.tool("console_list")["consoles"]:
+                lines = [s for s in self.m.tool("console_cells", id=console["id"])["lines"] if s]
+                found += lines[-1:] == ["/>"]
+            return found
+        for _ in range(20):
+            if prompts() >= count:
+                return
+            self.m.step(25_000_000)
+        raise AssertionError(("boot shells", prompts(), self.m.console()[-3:]))
 
     def send(self, text="", events=(), clocks=8_000_000):
         data = list(events) + [0x07000000 | ord(c) for c in text]
@@ -48,8 +66,8 @@ class Logo:
         part = self.m.tool("frame_read", layer="raster", x=self.x+x, y=self.y+y, w=1, h=1)
         return int(part["rows"][0], 16)
 
-    def expect(self, x, y, value):
-        for _ in range(12):
+    def expect(self, x, y, value, tries=12):
+        for _ in range(tries):
             if self.pixel(x, y) == value:
                 return
             self.m.step(5_000_000)

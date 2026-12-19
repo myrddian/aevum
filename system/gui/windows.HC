@@ -116,12 +116,31 @@ static U0 DeskRaise(class GuiState *g, I32 slot)
     }
 }
 
+// Puts window slot just below window under in the stack, or at the bottom when under is in none.
+static U0 DeskBelow(class GuiState *g, I32 slot, I32 under)
+{
+    I32 at = 0;
+
+    DeskRemove(slot);
+    for (I32 z = 0; z < stack_size; z++) {
+        if (stack_order[z] == under) {
+            at = z;
+        }
+    }
+    for (I32 z = stack_size; z > at; z--) {
+        stack_order[z] = stack_order[z - 1];
+    }
+    stack_order[at] = slot;
+    stack_size++;
+    WindowDamage(g, &g->panes[slot]);
+}
+
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
 {
     I32 slot = PaneSlot(g);
     // Keep 68 x 20 client cells inside the compact desktop frame.
-    I32 w = CompactDisplay() ? 560 : 544;
-    I32 h = CompactDisplay() ? 352 : 336;
+    I32 w = DESK_TEXT_W;
+    I32 h = DESK_TEXT_H;
     if (slot < 0 || stack_size >= DESK_LIMIT) {
         CmdlineMessage(g, "Close a window first", "");
         return -1;

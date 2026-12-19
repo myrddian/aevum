@@ -131,6 +131,33 @@ def errors(c):
     c.wait_for_prompt()
 
 
+def shell_lines(c, console):
+    return [line for line in c.tool("console_cells", id=console)["lines"] if line]
+
+
+def boot_shell(c):
+    """DESKTOP's boot shell, once at its prompt: the console of the later of the two boot TERMs
+    (TERM=ON), which takes the typing once it has started SHELL, or else the text pane's, 4."""
+    for _ in range(40):
+        terms = sorted(t["id"] for t in c.tool("task_list")["tasks"] if t["name"] == "TERM")
+        owned = [x["id"] for x in c.tool("console_list")["consoles"] if terms and x["owner"] == terms[-1]]
+        console = owned[0] if owned else 4 if not terms else None
+        if console and len(terms) != 1 and shell_lines(c, console)[-1:] == ["/>"]:
+            return console
+        step(c, 25_000_000)
+    raise AssertionError("no boot shell at its prompt")
+
+
+def until(c, check, what):
+    """Steps until check() holds: the typing reaches TERM's shell through the GUI, which this profile
+    slows while it draws TERM's window in software."""
+    for _ in range(40):
+        if check():
+            return
+        step(c, 8_000_000)
+    raise AssertionError(what)
+
+
 def desktop(c):
     def send(text):
         c.tool("console_send", id=1, text=text + "\n")
@@ -138,21 +165,23 @@ def desktop(c):
 
     for _ in range(3):
         step(c, 50_000_000)
+    shell = boot_shell(c)
     send("basic")
+    until(c, lambda: shell_lines(c, shell)[-1:] == ["BASIC>"], "BASIC's prompt")
     send('load "/demo/flight.bas"')
     send("run")
-    assert pixel(c, 318, 368) == "29adff"
+    until(c, lambda: pixel(c, 318, 368) == "29adff", "the flight's sprite")
     push(c, 0x01010029, 0x01000029)
     step(c, 32_000_000)
-    assert c.tool("video_inspect")["width"] == 1024
-    assert any("Break in" in line for line in c.tool("console_cells", id=4)["lines"])
+    until(c, lambda: c.tool("video_inspect")["width"] == 1024, "the desktop back on Break")
+    until(c, lambda: any("Break in" in line for line in shell_lines(c, shell)), "Break in")
     send("cont")
-    assert pixel(c, 318, 368) == "29adff"
+    until(c, lambda: pixel(c, 318, 368) == "29adff", "the flight resumed")
     assert c.tool("sound_measure", clocks=500_000)["nonsilent_frames"] > 0
     push(c, 0x01010028, 0x01000028)
     step(c, 32_000_000)
-    assert "Landed at 304,360" in c.tool("console_cells", id=4)["lines"]
-    assert c.tool("video_inspect")["width"] == 1024
+    until(c, lambda: "Landed at 304,360" in shell_lines(c, shell), "the landing")
+    until(c, lambda: c.tool("video_inspect")["width"] == 1024, "the desktop after the landing")
     send("quit")
 
 

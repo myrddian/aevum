@@ -314,8 +314,8 @@ another tiled frame is showing, the GUI shows DESKTOP first, as F9 does,
 and F9 returns to that frame. A request the GUI refuses leaves the frame
 shown as it was.
 
-The exception is `/BIN/TERM`. Run from the command line while a tiled frame
-is showing, it gets a reserved tile: the split of the focused pane that
+The exception is `/BIN/TERM`. Started by the desktop while a tiled frame
+is showing, from the command line or as a console window (below), it gets a reserved tile: the split of the focused pane that
 any program would get, empty under a title of its task name. The first
 `gui_open_kit` from that task, or from a task it started, fills the tile
 in whatever frame holds it, and the frame shown does not change. The GUI
@@ -325,7 +325,17 @@ again whenever a split, a close or a divider changes the tile's size. A
 body under the least body is reported at the least body, with the width
 rounded up to a multiple of 4, and is clipped. A tile that no window claims within 5 seconds,
 or whose task ends first, closes. On DESKTOP, `/BIN/TERM` opens as any
-other program does.
+other program does, as a floating window and with no text pane of its own.
+
+With `TERM=ON` in `/SYS/BOOT.CFG` (and no `BENCH=`), console windows are
+TERM windows: the boot shell of each new frame, `split`'s SHELL, and a
+program run from the command line or a desktop object that would get a
+text pane run as `/BIN/TERM [--type TEXT] program args...`, the arguments
+packed so that each keeps its spaces. A Listener object's form reaches
+Lisp as `--type`, which TERM types to its program once it runs. Logo, the
+programs `/SYS/PIXELS.TXT` lists, `gui_console_open` and the rescue
+console keep their own panes, and when `/BIN/TERM` does not start, the
+text pane opens instead. `TERM=OFF`, or no `TERM=` line, keeps text panes.
 
 A desktop window's body, the part under its 16 pixel title, is at most
 1024 × 688: the zoomed window is 1024 × 704 including the title, between

@@ -7,6 +7,9 @@
 // LIBGUI v1. A shared pane holds the front image through repaints and frame changes.
 // Only the client writes the other image. The GUI alone changes which one it displays.
 static I32 service_port;
+#ifdef GUI_V2
+static U0 DeskBelow(class GuiState *g, I32 slot, I32 under); // windows.HC
+#endif
 
 static U0 ServiceStart()
 {
@@ -31,6 +34,9 @@ static U0 ClientCheck(class GuiState *g, I32 i)
     class Pane *p = &g->panes[i];
 
     if (p->reserved_task ? PaneReserveEnded(p) : ClientPort(p->task) != p->events) {
+        if (p->reserved_task && TermTileShell(g, i)) {
+            return;
+        }
         PaneClose(g, i);
     }
 }
@@ -62,8 +68,8 @@ static U8 *ClientMap(GuiOpenRequest *req)
 }
 
 // Gives shared pane slot the request's images, mapped at base, and focuses it when its frame is
-// shown.
-static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req, U8 *base)
+// shown and focus is set.
+static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req, U8 *base, Bool focus)
 {
     class Pane *p = &g->panes[slot];
 
@@ -75,7 +81,7 @@ static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *re
     p->surface = base + GUI_HEADER_BYTES;
     p->surface_w = req->width;
     p->surface_h = req->height;
-    if (p->frame == g->frame) {
+    if (p->frame == g->frame && focus) {
         FocusSet(g, slot);
         CmdlineFocus(g, false);
     }
@@ -92,15 +98,17 @@ static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *
         return KERR_INVALID;
     }
     p->reserved_task = 0;
+    term_tile_shell[slot] = false;
     strncpy(p->title, req->title, GUI_PATH_MAX - 1);
     p->title_dirty = true;
     p->pages = GUI_RASTER_PAGES;
-    ClientBind(g, slot, sender, req, base);
+    ClientBind(g, slot, sender, req, base, true);
     return slot;
 }
 
-// Validates and maps an open request from sender and places its pane, in front and focused.
-// Returns the pane's slot or a negative KERR.
+// Validates and maps an open request from sender and places its pane, in front and focused, unless
+// it is an awaited TERM's since whose start the focus moved (term_wait.HC): then just below the
+// focused window, unfocused. Returns the pane's slot or a negative KERR.
 static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
 {
     class Pane *p;
@@ -128,7 +136,13 @@ static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
         ShmClose(req->handle);
         return KERR_NO_SPACE;
     }
-    ClientBind(g, slot, sender, req, base);
+    Bool focus = TermWaitTakes(sender);
+    ClientBind(g, slot, sender, req, base, focus);
+#ifdef GUI_V2
+    if (!focus && ON_DESK(g)) {
+        DeskBelow(g, slot, g->focus);
+    }
+#endif
     return slot;
 }
 

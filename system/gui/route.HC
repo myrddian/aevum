@@ -46,6 +46,10 @@ static U0 FocusSet(class GuiState *g, I32 pane)
 {
     Bool moved = pane != g->focus;
 
+    if (moved && pane >= 0) {
+        TermFocusMoved();
+    }
+
     if (moved && !g->cmdline_focus) {
         FocusPost(g, g->focus, false);
         FocusPost(g, pane, true);

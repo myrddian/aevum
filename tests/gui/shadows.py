@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from compact import ESC
-from compact_bench import DOWN, UP, guest, motion, pixels, send, settle
+from compact_bench import DOWN, IMAGE, UP, guest, motion, pixels, send, settle
 
 
 def act(m, x, y, *buttons):
@@ -109,7 +109,7 @@ def stack(m):
 def disabled(build, directory):
     disk = directory / "plain.img"
     cfg = directory / "BOOT.CFG"
-    shutil.copyfile(build / "default.img", disk)
+    shutil.copyfile(IMAGE, disk)
     cfg.write_text("SESSION=/BIN/GUI\nTHEME=FRIENDLY\nDESKTOP=ON\nSHADOWS=OFF\n")
     subprocess.run([build / "cons32-disk", disk, "write", cfg, "/SYS/BOOT.CFG"], check=True)
     with guest(build, disk) as m:

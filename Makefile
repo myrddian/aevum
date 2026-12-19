@@ -873,7 +873,7 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
 	cp $< $@.tmp
 	cp system/BOOT.CFG $@.cfg
-	printf 'DESKTOP=ON\nTHEME=FRIENDLY\n' >> $@.cfg
+	printf 'DESKTOP=ON\nTHEME=FRIENDLY\nTERM=ON\n' >> $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	build/cons32-disk $@.tmp write build/programs/GUI2 /BIN/GUI

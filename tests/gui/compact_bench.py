@@ -6,6 +6,7 @@
 """Count visible changes on compact V2, independently of the GUI's FPS display."""
 
 import argparse
+import os
 import shutil
 import subprocess
 import tempfile
@@ -18,14 +19,18 @@ HZ = 60
 SECONDS = 5
 
 
+# The desktop image: default.img, or the TERM=OFF copy a make rule names (ruling R14, make/gui.mk).
+IMAGE = os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img")
+
+
 def guest(build, disk=None):
-    return Machine(build / "cons32-mcp", build / "kernel.c32n", disk or build / "default.img",
+    return Machine(build / "cons32-mcp", build / "kernel.c32n", disk or Path(IMAGE),
                    "--disk-volatile", "--graphics", "v2")
 
 
 def load_disk(build, tmp):
     disk = Path(tmp) / "console.img"
-    shutil.copyfile(build / "default.img", disk)
+    shutil.copyfile(IMAGE, disk)
     subprocess.run([build / "cons32-disk", disk, "put", "build/gui-console-load",
                     "/BIN/TST/LOAD"], check=True)
     return disk

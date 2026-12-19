@@ -6,10 +6,12 @@
 
 """Measure visible flips at 60 Hz on the minimum V2 configuration."""
 
+import os
 from contextlib import contextmanager
 from hashlib import sha256
 
-from demos import Machine, command, desktop, lines
+import demos
+from demos import Machine, boot_shell, command, desktop, lines, until
 from robo_maze import MODE, NOTICE, PICKER, SEED, TICKS, expect, glyphs
 
 
@@ -24,13 +26,25 @@ def seconds(m, count):
 
 @contextmanager
 def launch(name):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
+    with Machine("build/cons32-mcp", "build/kernel.c32n", os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"),
                  "--disk-volatile", "--graphics", "emulator_2", "--tram-input-kib", "64") as m:
         for _ in range(3):
             m.step(50_000_000)
+        demos.SHELL = boot_shell(m)
         desktop(m)
         command(m, "run " + name)
         yield m
+
+
+def shell(m):
+    """The boot shell's lines: DESKTOP's TERM console (demos.boot_shell)."""
+    return lines(m, demos.SHELL)
+
+
+def menu(m):
+    """Waits for the Lisp demos' menu, which the typed run command reaches through the GUI."""
+    until(m, lambda: "Native Lisp demos" in shell(m), tries=20)
+    assert "Native Lisp demos" in shell(m), shell(m)
 
 
 def flips(m, count):
@@ -63,17 +77,19 @@ def check_picture(m, expected):
 def winner():
     with launch("maze") as m:
         m.step(50_000_000)
+        menu(m)
         key(m, "2")
         seconds(m, 9)
         for moves, limit in ((32, 140), (4, 24)):
             if moves == 4:
                 # Reclaim the display from the same listener, with the original stride.
                 command(m, "(mz3-winner 8)")
+                until(m, lambda: m.tool("video_inspect")["width"] == 640, tries=20)
                 seconds(m, 6)
             check_picture(m, "e65f01420a4c092fd44f01020833ee242ee91f672ba9359113cde7d41a061a2d")
             key(m, " ")
             changes = flips(m, limit)
-            assert len(changes) == moves, (changes, lines(m, 4))
+            assert len(changes) == moves, (changes, shell(m))
             print("Maze 3D", moves, "moves in", changes[-1], "refreshes")
             # The sampled route leaves different markers on the double-buffered map.
             if moves == 32:
@@ -85,12 +101,10 @@ def winner():
             desktop(m)
             # The first exit also loads COMP.B2 after releasing the display.
             # Keep the display deadline independent of the listener startup.
-            if moves == 32:
-                for _ in range(4):
-                    if lines(m, 4)[-1:] == ["LISP>"]:
-                        break
-                    m.step(4_000_000)
-            assert lines(m, 4)[-1] == "LISP>", lines(m, 4)
+            # The prompt reaches TERM's console as it would a text pane's, but the typed keys pass
+            # through the GUI, which redraws the TERM window in software on this profile.
+            until(m, lambda: shell(m)[-1:] == ["LISP>"], tries=20)
+            assert shell(m)[-1] == "LISP>", shell(m)
 
 
 def ticks(m):
@@ -100,6 +114,7 @@ def ticks(m):
 def factory():
     with launch("robomaze") as m:
         seconds(m, 5)
+        expect(m, PICKER, "MAIN MENU")  # the typed run command reaches TERM's shell through the GUI
         key(m, "n")
         expect(m, PICKER, "NEW GAME")
         key(m, "1")
@@ -131,6 +146,7 @@ def tunnel():
 def workers():
     with launch("maze") as m:
         m.step(50_000_000)
+        menu(m)
         key(m, "4")
         seconds(m, 9)
         m.step(4_000_000)
@@ -140,7 +156,7 @@ def workers():
         assert m.tool("sound_measure", clocks=1_600_000)["nonsilent_frames"] > 0
         command(m, "(av-stop)")
         seconds(m, 4)
-        assert "(:GRAPHICS-CLOSED :SOUND-CLOSED)" in lines(m, 4), lines(m, 4)
+        assert "(:GRAPHICS-CLOSED :SOUND-CLOSED)" in shell(m), shell(m)
         desktop(m)
 
 

@@ -192,16 +192,27 @@ def term_kill(t, task, before):
     kill(t, task, before)
 
 
+def gui_consoles(t):
+    """The consoles the GUI owns: the rescue console and one for each text pane."""
+    gui = t.task_ids("GUI")[0]
+    return [c["id"] for c in t.m.tool("console_list")["consoles"] if c["owner"] == gui]
+
+
 def term_kill_desktop(t):
-    """The same for a TERM the desktop starts on DESKTOP, where it opens a floating window. DESKTOP
-    opens a SHELL pane of its own when first shown."""
+    """The same for a TERM the desktop starts on DESKTOP, where it opens one floating window and no
+    text pane of its own (no console of the GUI's, no GUI open line). DESKTOP opens a SHELL pane of
+    its own when first shown."""
     t.command("frame DESKTOP")
     t.wait(lambda: "GUI frame DESKTOP" in t.log(), "the switch to DESKTOP")
     t.step(3)
     before = t.names()
+    consoles = gui_consoles(t)
     t.command("term")
     task, console = t.term()
     t.wait(lambda: t.lines(console), "SHELL's prompt in TERM's console")
+    t.step(2)
+    assert gui_consoles(t) == consoles, ("TERM opened in a text pane", gui_consoles(t), consoles)
+    assert not [line for line in t.log() if line.startswith("GUI open") and line.endswith("/BIN/TERM")], t.log()
     kill(t, task, before)
 
 

@@ -225,15 +225,14 @@ static I32 PaneSplit(class GuiState *g, class Pane *p, U8 *path, U8 *args)
     return PaneSplitAt(g, p, kind, size / 2, path, args);
 }
 
-// Keeps the tile PaneSplit would make from the focused pane for task's LIBKIT window: an empty
-// shared pane titled with the task's name, which SurfaceOpen gives the first GUI_OPEN_KIT window
-// of task or of a task it started, at the tile's size. SecondChecks closes it when task ends or
-// no window claims it within 5 s (PaneReserveEnded). On DESKTOP there are no tiles: returns -1,
-// and the caller opens the program as before. Logs GUI reserve P TASK. Returns the pane's number,
+// Keeps the tile PaneSplit would make from pane p (a new frame's whole area for NULL) for task's
+// LIBKIT window: an empty shared pane titled with the task's name, which SurfaceOpen gives the
+// first GUI_OPEN_KIT window of task or of a task it started, at the tile's size. SecondChecks
+// closes it when task ends or no window claims it within 5 s (PaneReserveEnded). On DESKTOP there
+// are no tiles: returns -1. Logs GUI reserve P TASK. Returns the pane's number,
 // or -1.
-static I32 PaneReserve(class GuiState *g, I32 task)
+static I32 PaneReserve(class GuiState *g, class Pane *p, I32 task)
 {
-    class Pane *focused = g->focus >= 0 ? &g->panes[g->focus] : NULL;
     KTaskInfo info;
     I32 slot;
 
@@ -246,7 +245,7 @@ static I32 PaneReserve(class GuiState *g, I32 task)
         return -1;
     }
     g->opening.kind = PANE_SHARED;
-    slot = PaneSplit(g, focused, info.name, NULL);
+    slot = PaneSplit(g, p, info.name, NULL);
     g->opening.kind = PANE_TEXT;
     if (slot < 0) {
         return -1;

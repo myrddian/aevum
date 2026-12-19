@@ -36,8 +36,11 @@ class GuiCommand {
 
 static I32 CommandSplit(class GuiState *g, U8 *args)
 {
-    I32 pane = PaneSplit(g, g->focus >= 0 ? &g->panes[g->focus] : NULL, GUI_SHELL, NULL);
+    I32 pane = TermShell(g, g->focus >= 0 ? &g->panes[g->focus] : NULL, false);
 
+    if (pane == COMMAND_NO_PANE) {
+        return pane;
+    }
     if (pane < 0) {
         return COMMAND_FAILED;
     }
@@ -202,37 +205,30 @@ static Bool CommandIs(U8 *path, U8 *program)
     return strlen(path) == strlen(program) && CompleteSame(path, program, strlen(path));
 }
 
-// Starts TERM, path, with args, and keeps it the tile a split of the focused pane makes, which gets
-// the focus, for its LIBKIT window (PaneReserve). A TERM that has already ended gets none, and
-// COMMAND_NO_PANE. Only for a tiled frame: on DESKTOP TERM opens as any program does.
-static I32 CommandTerm(class GuiState *g, U8 *path, U8 *args)
+// Starts TERM with args, its own arguments, in the tile a split of the focused pane makes, or as a
+// floating window on DESKTOP (TermStart), whether or not console windows open as TERM.
+static I32 CommandTerm(class GuiState *g, class Pane *focused, U8 *args)
 {
-    KTaskInfo info;
-    I32 task;
+    I32 used = 0;
     I32 pane;
 
-    task = TaskRunWith(path, *args ? args : NULL, TASK_INTERACTIVE, 0);
-    if (task < 0) {
-        CmdlineMessage(g, "could not start: ", path);
+    if (!TermWords(&used, args, 0)) {
+        CmdlineMessage(g, "too long: ", GUI_TERM);
         return COMMAND_FAILED;
     }
-    pane = PaneReserve(g, task);
-    if (pane < 0 && TaskInfo(task, &info) == 0 && info.state != TASK_FREE && info.parent == TaskId()) {
-        TaskKill(task);
-        CmdlineMessage(g, "no room for a pane: ", path);
+    pane = TermStart(g, focused, used, false);
+    if (pane == TERM_NOT_STARTED) {
+        CmdlineMessage(g, "could not start: ", GUI_TERM);
         return COMMAND_FAILED;
     }
-    if (pane < 0) {
-        return COMMAND_NO_PANE;
-    }
-    FocusSet(g, pane);
     return pane;
 }
 
 // Runs path with args in a new pane split from the focused one, which gets the focus. The pane is
 // of the kind g->opening names, or a pixel pane of the listed size when it names a text pane and
-// /SYS/PIXELS.TXT lists path. In a tiled frame TERM gets an empty tile for its window instead
-// (CommandTerm).
+// /SYS/PIXELS.TXT lists path. TERM itself, and a program for a text pane when console windows open
+// as TERM, runs in TERM's window instead (term_open.HC), which has no pane yet on DESKTOP:
+// COMMAND_NO_PANE.
 static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
 {
     class Pane *focused = g->focus >= 0 ? &g->panes[g->focus] : NULL;
@@ -242,12 +238,15 @@ static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
         if (CommandIs(path, GUI_LOGO)) {
             return LaunchLogo(g);
         }
-#ifdef GUI_V2
-        if (!ON_DESK(g) && CommandIs(path, GUI_TERM)) {
-            return CommandTerm(g, path, args);
+        if (CommandIs(path, GUI_TERM)) {
+            return CommandTerm(g, focused, args);
         }
-#endif
-        PixelsListed(path, &g->opening);
+        if (!PixelsListed(path, &g->opening) && !g->opening.spawn) {
+            pane = TermOpen(g, focused, path, args, g->opening.arg_bytes);
+            if (pane != TERM_NOT_STARTED) {
+                return pane;
+            }
+        }
     }
     pane = PaneSplit(g, focused, path, *args ? args : NULL);
     g->opening.kind = PANE_TEXT;

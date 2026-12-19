@@ -35,7 +35,8 @@ def step(app):
 
 
 def debug(app, base):
-    app.expect(240, 192, base + 11)
+    # On V2 the desktop's shell is a TERM window, which passes the typed LOGO on once it has started.
+    app.expect(240, 192, base + 11, tries=200)
     app.send(events=key(65))
     app.send(events=key(59))
     app.send('MAKE "SIDE 20\nREPEAT 4 [\nFD :SIDE\nRT 90\nMAKE "SIDE :SIDE + 10\n]\n')
