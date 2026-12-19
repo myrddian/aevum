@@ -21,8 +21,12 @@ run and an upload. The owner decided on 2026-12-19 that the GPU path runs in eve
 
 - **Ready in the shown frame.** A pane's lists run on the GPU when it is in the shown frame, DESKTOP
   or tiled, and has a live texture; the other conditions of `GpuReady` (no loan, no failure, no
-  image awaiting its first copy, no expose still to post) stay. A pane whose frame is not shown
-  takes the software path, which posts an expose to a pane that was drawing on the GPU, as before.
+  image awaiting its first copy, no expose still to post) stay.
+- **Hidden frames skip their lists.** A list for a pane whose frame is not shown, or any list while
+  the display is lent or being opened again after a loan, is checked and dropped (`DrawSkip`,
+  `system/gui/draw_service.HC`): neither the screen nor the GUI's copy changes, and no software run
+  is spent on a window nobody sees. When its frame is shown again (`DrawShown`), or the display
+  comes back (`DrawLost`), the pane is exposed and its client draws it whole, on the GPU path.
 - **A texture for a tiled pane that draws lists.** At the start of a tiled frame (`TileBegin`,
   `system/gui/tile_gpu.HC`), each shared pane of that frame that has bound a command allocation
   gets a texture of its whole surface, as a desktop window does (`PaneTexture`,
@@ -61,6 +65,8 @@ is thresholded on the software path. The first list of a tiled pane, and the fir
 resize, still runs in software, because its texture is made at the next frame start: its smooth text
 is thresholded until the client draws it again. Each list-drawing tiled pane holds a texture of its
 surface's size while the GUI runs, also while another frame is shown, so VRAM use grows with such
-panes across frames. `tests/integration/gui/draw.py` now expects the GPU path in MAIN as well, and
+panes across frames. No cap bounds that use yet: with many such frames VRAM can run out, and a
+DESKTOP texture that then fails to allocate fails every DESKTOP frame; this is tracked, not fixed
+here (final review I3). `tests/integration/gui/draw.py` now expects the GPU path in MAIN as well, and
 `tests/integration/gui/term_tile.py` checks smooth shades in a tile and a frame switch that keeps
 the tile's texture.
