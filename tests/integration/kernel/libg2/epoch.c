@@ -16,7 +16,8 @@
  * call that tests the epoch is LOST, a fence from before is LOST, the calls that do not test it
  * work, and after g2_restore a frame draws and publishes again. A finite timeout ends after its
  * blanks while a long frame runs, and a raw list running freely when the screen goes and comes
- * back is LOST until g2_restore and g2_raw_begin, after which it runs again. Other arguments run
+ * back is LOST until g2_restore and g2_raw_begin, after which it runs again. A device LOST is
+ * LOST until g2_restore too (epoch_lost.c). Other arguments run
  * the handover sweep (epoch_race.c) and the hold (epoch_hold.c). */
 
 #define PROGRAM EPOCH_PROGRAM
@@ -205,6 +206,9 @@ static int32_t lender(void)
         result = lost_then_restored(fence, asset);
     }
     CHECK(TaskWait(child) == 0);
+    if (result == 0) {
+        result = epoch_device_lost(asset);
+    }
     return result != 0 ? result : raw_lost(asset);
 }
 

@@ -20,8 +20,24 @@
 #define HEAP 0x500000u
 #define STAGING 0x400000u
 #define CHUNKED_BYTES 4100u /* 100 x 41: four chunks of 1,024 bytes and one of 4 */
+#define VRAM_PAGES 256u
 
 static uint8_t image[CHUNKED_BYTES];
+
+/* The library's upload-lock counters (system/libgfx/v2_pages.c), and shadow mode. */
+static uint32_t page_stat(uint32_t which, uint32_t shadow)
+{
+    uint32_t stats[GFX2_PAGE_STATS];
+
+    gfx2_pages_probe(shadow, stats);
+    return stats[which];
+}
+
+/* Locked OPENs: refused by the device, or held back by the library, which predicted 4. */
+static uint32_t locks(void)
+{
+    return *UPLOAD_REFUSALS + page_stat(GFX2_PAGES_SKIPPED, 0);
+}
 
 static void paint(uint32_t seed)
 {
@@ -66,15 +82,15 @@ static int32_t upload_busy_and_locked(void)
     OK(gfx_blit(&blit));
     seq = *COMMIT_SEQ;
     OK(gfx_bitmap_upload(bitmap, image + 2, 256, 16));
-    CHECK(*COMMIT_SEQ == seq + 1u && *UPLOAD_REFUSALS > 1u);
+    CHECK(*COMMIT_SEQ == seq + 1u && locks() > 1u);
     CHECK(gfx_frame_wait(seq + 1u, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_OK);
 
     OK(gfx_blit(&blit));
     OK(gfx_flush(CONS32_GFX_FLIP, &fence));
-    uint32_t refusals = *UPLOAD_REFUSALS;
+    uint32_t refusals = locks();
     CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
     OK(gfx_bitmap_upload(bitmap, image + 3, 256, 16));
-    CHECK(*UPLOAD_REFUSALS > refusals);
+    CHECK(locks() > refusals);
     CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_OK);
     OK(gfx_close());
     return 0;
@@ -99,17 +115,17 @@ static int32_t locks_avoided(void)
     OK(gfx_bitmap_upload(bitmap, image, 256, 16));
     CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
     OK(gfx_present(NULL));
-    uint32_t refusals = *UPLOAD_REFUSALS;
+    uint32_t refusals = locks();
 
     OK(gfx_raster_copy(0, 0, image, 64, 64, 32));
     CHECK(*UPLOAD_DEST == STAGING + 1024u && *UPLOAD_LENGTH == 1024u);
     OK(gfx_flush(0, &fence));
     OK(gfx_raster_copy(64, 0, image + 64, 64, 64, 32));
-    CHECK(*UPLOAD_DEST == STAGING + 0x10000u + 1024u && *UPLOAD_REFUSALS == refusals);
+    CHECK(*UPLOAD_DEST == STAGING + 0x10000u + 1024u && locks() == refusals);
     CHECK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
     OK(gfx_present(NULL));
     OK(gfx_raster_copy(0, 64, image, 64, 64, 32));
-    CHECK(*UPLOAD_DEST == STAGING + 1024u && *UPLOAD_REFUSALS == refusals);
+    CHECK(*UPLOAD_DEST == STAGING + 1024u && locks() == refusals);
     OK(gfx_close());
     return 0;
 }
@@ -168,7 +184,7 @@ static int32_t upload_chunks(void)
                                      0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE,
                                      0xEE, 0xEE, 0xEE, 0xEE};
     uint32_t chunked = 0, wide = 0, padded = 0, stepped = 0;
-    uint32_t refusals = *UPLOAD_REFUSALS;
+    uint32_t refusals = locks();
 
     OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
     paint(3);
@@ -186,7 +202,7 @@ static int32_t upload_chunks(void)
     OK(gfx_bitmap_alloc(40, 30, &stepped));
     CHECK(stepped_upload(stepped, image + 5) == 0);
     CHECK(*UPLOAD_DEST == HEAP + CHUNKED_BYTES + 24u + 992u && *UPLOAD_LENGTH == 208u);
-    CHECK(*UPLOAD_REFUSALS == refusals);
+    CHECK(locks() == refusals);
     OK(gfx_close());
     return 0;
 }
@@ -212,22 +228,104 @@ static int32_t staged_replacement(void)
     return 0;
 }
 
+/* device_lost (kernel v15, a prototype of ADR 0070 decision 3): the emulator's test strobe,
+ * GFX_CONTROL bit 3, raises a device LOST mid-session. The kernel acknowledges it and raises the
+ * epoch, and the driver's next call rebuilds the device from its history, as after a hold, so
+ * the program goes on drawing with nothing to do itself. The emulator keeps its own page locks
+ * through a LOST, which the emptied tracker no longer predicts, so the LOST comes on an idle
+ * device here, and the probe still finds no missed lock. */
+static int32_t device_lost(void)
+{
+    uint32_t bitmap = 0, fence = 0;
+    uint32_t losts = page_stat(GFX2_PAGES_LOSTS, 0);
+
+    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_bitmap_alloc(16, 16, &bitmap));
+    paint(9);
+    OK(gfx_bitmap_upload(bitmap, image, 256, 16));
+    Cons32GfxBlit blit = {bitmap, CONS32_GFX_RASTER, 0, 0, 8, 8, 16, 16, 0};
+    OK(gfx_blit(&blit));
+    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    uint32_t epoch = GraphicsEpoch();
+    *GFX_CONTROL = (*GFX_CONTROL & 3u) | 8u;
+    OK(gfx_bitmap_upload(bitmap, image + 1, 256, 16));
+    CHECK((*GFX_STATUS & 0x800u) == 0 && GraphicsEpoch() == epoch + 1u);
+    CHECK(page_stat(GFX2_PAGES_LOSTS, 0) == losts + 1u);
+    OK(gfx_blit(&blit));
+    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_close());
+    return 0;
+}
+
+/* One 4-byte OPEN at the last word of every 64 KiB page of the 16 MiB, never waiting. In shadow
+ * mode each one reaches the device, which judges the library's prediction. */
+static void sweep(void)
+{
+    static const uint32_t zero = 0;
+
+    for (uint32_t page = 0; page < VRAM_PAGES; page++) {
+        (void)gfx2_upload_step((page << 16) | 0xFFFCu, (const uint8_t *)&zero, 4);
+    }
+}
+
+/* pages_agree: the library's lock prediction against the device's result 4, swept over every
+ * page with a frame in flight, a frame queued behind one in flight, and an idle device. Every
+ * refusal with 4 was predicted, and no predicted lock was accepted. */
+static int32_t pages_agree(void)
+{
+    uint32_t a = 0, b = 0, fence = 0, second = 0;
+
+    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_bitmap_alloc(64, 64, &a));
+    OK(gfx_bitmap_alloc(300, 300, &b));
+    (void)page_stat(GFX2_PAGES_CHECKS, 1);
+    Cons32GfxBlit blit = {a, CONS32_GFX_RASTER, 0, 0, 8, 8, 64, 64, 0};
+    OK(gfx_blit(&blit));
+    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    sweep();
+    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    sweep();
+    Cons32GfxBlit wide = {b, CONS32_GFX_RASTER, 0, 0, 100, 100, 300, 300, 0};
+    OK(gfx_blit(&wide));
+    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
+    OK(gfx_fill(0, 0, 32, 32, 3));
+    OK(gfx_flush(0, &second));
+    sweep();
+    OK(gfx_frame_wait(second, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    sweep();
+    uint32_t confirmed = page_stat(GFX2_PAGES_CONFIRMED, 0);
+    CHECK(confirmed > 0);
+    CHECK(page_stat(GFX2_PAGES_MISSED, 0) == 0 && page_stat(GFX2_PAGES_FALSE_BLOCKS, 0) == 0);
+    OK(gfx_close());
+    return 0;
+}
+
 /* The boot session is started again when it ends, and a second run would overwrite the bitmaps,
  * so the probe parks once it has printed its result. */
 int32_t main(void)
 {
-    static int32_t (*const tests[])(void) = {upload_busy_and_locked, locks_avoided,
-                                             bitmap_free_waits, staged_replacement, upload_chunks};
+    static int32_t (*const tests[])(void) = {upload_busy_and_locked, pages_agree, locks_avoided,
+                                             bitmap_free_waits, staged_replacement, device_lost,
+                                             upload_chunks};
+    uint32_t stats[GFX2_PAGE_STATS];
     int32_t result = 0;
     uint32_t test = 0;
 
     for (; result == 0 && test < sizeof(tests) / sizeof(tests[0]); test++) {
         result = tests[test]();
     }
+    gfx2_pages_probe(0, stats);
+    if (result == 0 && stats[GFX2_PAGES_MISSED] != 0) {
+        result = __LINE__;
+    }
     if (result != 0) {
         Print("LIBGFX V2 upload test %u check %d\n", test - 1u, result);
     } else {
         Print("LIBGFX V2 upload checks passed\n");
+        Print("pages: %u opens %u held %u confirmed\n", stats[0], stats[1], stats[3]);
+        Print("pages: %u missed %u false %u unknown\n", stats[2], stats[4], stats[5]);
     }
     for (;;) {
         WaitFrame();

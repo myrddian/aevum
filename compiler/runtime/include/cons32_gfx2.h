@@ -58,6 +58,10 @@
 /* Optional inline CP. A failed FRAME_COMMIT started but will never publish. */
 #define CONS32_GFX2_LIST_ERROR 0x200u
 #define CONS32_GFX2_INLINE_CP 0x400u
+/* Device LOST (prototype, ADR 0070): a severe fault reset the engines. Sticky until software
+ * writes GFX_CONTROL with LOST_ACK, a write-one strobe that GFX_CONTROL does not keep. */
+#define CONS32_GFX2_LOST 0x800u
+#define CONS32_GFX2_LOST_ACK 4u
 #define CONS32_GFX2_RASTER_FRONT(status) (((status) >> 12) & 1u)
 #define CONS32_GFX2_SCENE_FRONT(status) (((status) >> 13) & 1u)
 #define CONS32_GFX2_FRAME_IDLE 0u

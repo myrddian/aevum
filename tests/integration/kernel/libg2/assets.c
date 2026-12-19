@@ -26,6 +26,18 @@
 
 /* The library's lost mark, exported for the probes by build/libg2-core.o only. */
 void g2_assets_lose(void);
+/* The page tracker's counters (kernel v15, through system/libgfx/v2_pages.c), exported likewise:
+ * CONS32_LOCKS_SKIPPED counts the OPENs held back as locked, CONS32_LOCKS_MISSED the refusals
+ * with 4 the tracker did not predict. */
+void gfx2_pages_probe(uint32_t shadow, uint32_t *stats);
+
+static uint32_t page_stat(uint32_t which)
+{
+    uint32_t stats[CONS32_LOCKS_STATS];
+
+    gfx2_pages_probe(0, stats);
+    return stats[which];
+}
 
 static uint8_t image[CHUNKED_BYTES + 4u];
 
@@ -166,7 +178,8 @@ static int32_t upload_lock(void)
     __builtin_ei();
     CHECK(busy == CONS32_DEVICE_BUSY && done == 0);
     OK(g2_asset_upload(named, 0, image, 2048, &done));
-    CHECK(done == 2048u && *UPLOAD_REFUSALS > 0);
+    CHECK(done == 2048u && *UPLOAD_REFUSALS + page_stat(CONS32_LOCKS_SKIPPED) > 0 &&
+          page_stat(CONS32_LOCKS_MISSED) == 0);
     OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 0));
     OK(g2_asset_free(named));
     OK(g2_asset_free(paged));

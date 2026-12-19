@@ -379,6 +379,27 @@ const ConHistory *ConScrollback(int32_t id);
 /* Compact raster only. Yield the next claim and rebuild on return (kernel v14). */
 int32_t GraphicsYieldOnAcquire(int32_t on);
 
+/* Kernel v15, a prototype (spec/abi/kernel-v15.md, ADR 0070): the graphics page tracker, which
+ * every task's COMMITs and upload OPENs go through, with interrupts off. GraphicsCommit writes
+ * COMMIT, records the working set's pages under the new COMMIT_SEQ and returns it.
+ * GraphicsUploadOpen writes one OPEN and returns its result, or 4 with no OPEN when a live set
+ * holds a page of the range. GraphicsLocks copies the CONS32_LOCKS_STATS counters to stats and
+ * sets shadow mode, in which every OPEN reaches the device (probes only); it returns 0. */
+enum {
+    CONS32_LOCKS_CHECKS,       /* OPENs made or predicted */
+    CONS32_LOCKS_SKIPPED,      /* predicted locked, so not written */
+    CONS32_LOCKS_MISSED,       /* predicted free, refused by the device with 4 */
+    CONS32_LOCKS_CONFIRMED,    /* shadow mode: predicted locked, refused with 4 */
+    CONS32_LOCKS_FALSE_BLOCKS, /* shadow mode: predicted locked, accepted */
+    CONS32_LOCKS_UNKNOWN,      /* a set committed around the tracker was live: the device decides */
+    CONS32_LOCKS_COMMITS,      /* sets recorded */
+    CONS32_LOCKS_LOSTS,        /* device LOSTs acknowledged */
+    CONS32_LOCKS_STATS
+};
+uint32_t GraphicsCommit(void);
+uint32_t GraphicsUploadOpen(uint32_t vram, uint32_t bytes);
+int32_t GraphicsLocks(uint32_t shadow, uint32_t *stats);
+
 /* The session program that /SYS/BOOT.CFG names (spec/abi/kernel-v1.md#session). */
 const char *SessionPath(void);
 

@@ -301,6 +301,24 @@ uint32_t gfx2_pack_room(void);
 void gfx2_pack_add(const uint8_t *bytes, uint32_t count, uint32_t zeros);
 Cons32DeviceStatus gfx2_pack_send(bool sleeps);
 
+/* v2_pages.c: the upload locks, through the kernel's page tracker (kernel v15, a prototype).
+ * gfx2_commit_write is every COMMIT the library makes, in its commit span after the last
+ * working-set write, and returns COMMIT_SEQ. gfx2_upload_open is every OPEN, with interrupts off:
+ * the device's result, or 4 with no OPEN for a range a live set holds. gfx2_upload_result is
+ * that result again. gfx2_pages_probe is for probes only; its counters are kernel v15's. */
+#define GFX2_PAGES_CHECKS CONS32_LOCKS_CHECKS
+#define GFX2_PAGES_SKIPPED CONS32_LOCKS_SKIPPED
+#define GFX2_PAGES_MISSED CONS32_LOCKS_MISSED
+#define GFX2_PAGES_CONFIRMED CONS32_LOCKS_CONFIRMED
+#define GFX2_PAGES_FALSE_BLOCKS CONS32_LOCKS_FALSE_BLOCKS
+#define GFX2_PAGES_UNKNOWN CONS32_LOCKS_UNKNOWN
+#define GFX2_PAGES_LOSTS CONS32_LOCKS_LOSTS
+#define GFX2_PAGE_STATS CONS32_LOCKS_STATS
+uint32_t gfx2_commit_write(void);
+uint32_t gfx2_upload_open(uint32_t vram, uint32_t bytes);
+uint32_t gfx2_upload_result(void);
+void gfx2_pages_probe(uint32_t shadow, uint32_t *stats);
+
 /* v2_queue_entry.c: an entry of the queue, as the transfer it will be and the surfaces it names,
  * in 52 bytes: no bitmap or page is wider or taller than 65,535. gfx2_queue_entry makes
  * gfx_queue_add's checks and clipping, and gfx2_queue_record appends the entry to the batch. */

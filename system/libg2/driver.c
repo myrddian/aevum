@@ -109,9 +109,8 @@ static Cons32DeviceStatus commit_start(uint32_t flags, bool *was_free, const Con
         frame[GFX2_FRAME_FLAGS] = word;
         *was_free = g2_state.free_running;
         *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
-        *CONS32_GFX2_COMMIT = 1;
+        gfx2_state.commit_seq = gfx2_commit_write();
         g2_state.free_running = false;
-        gfx2_state.commit_seq = *CONS32_GFX2_COMMIT_SEQ;
     }
     g2_guard_end(enabled);
     return status;

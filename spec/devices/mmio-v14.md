@@ -146,7 +146,7 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | Offset | Register | Access | Reset | Meaning |
 | --- | --- | --- | --- | --- |
 | `300` | GFX_VERSION | R | 2 | Graphics contract version |
-| `304` | GFX_CONTROL | R/W | 1 | Bit 0 STOP. Bit 1 ONCE. Bit 2 ACK_LOST on the [compact prototype](#compact-prototype-device-lost), otherwise reserved. Bits 31:3 reserved, written as zero |
+| `304` | GFX_CONTROL | R/W | 1 | Bit 0 STOP. Bit 1 ONCE. Bit 2 LOST_ACK and, in the emulator, bit 3 LOST_TEST: write-one strobes, read zero ([prototype](#device-lost-prototype)). Bits 31:4 reserved, written as zero |
 | `308` | GFX_STATUS | R | 0 | See [Status](#status) |
 | `30C` | COMMIT | W | — | Write 1 to commit the working banks |
 | `310` | COMMIT_SEQ | R | 0 | Accepted commits since reset, modulo 2^32 |
@@ -175,12 +175,23 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | 1:0 | Frame state: 0 IDLE, 1 RUNNING, 2 COMPLETE |
 | 5:4 | Commit state: 0 NONE, 1 VALIDATING, 2 PENDING, 3 REFUSED |
 | 8 | DEFERRED: the last eligible dispatch was blocked by an unfinished upload |
-| 11 | LOST on the [compact prototype](#compact-prototype-device-lost), otherwise reserved |
+| 11 | LOST: the device lost its state ([prototype](#device-lost-prototype)) |
 | 12 | Raster front index, 0 or 1 |
 | 13 | Scene front index, 0 or 1 |
 | Others | Reserved, read zero |
 
 The machine is *stopped* when STOP is set and the frame state is IDLE.
+
+### Device LOST (prototype)
+
+A prototype of [ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md) decision 3. After
+a severe fault the device resets its engines and sets LOST, bit 11, which stays set until a
+write of GFX_CONTROL with bit 2, LOST_ACK, set. The strobes are not kept: GFX_CONTROL takes STOP
+and ONCE from the same write. The C model has no severe fault of its own, so it never sets LOST
+by itself; a write with bit 3, LOST_TEST, sets it, for software tests, and an acknowledgement in
+the same write wins. In the model LOST changes nothing else. Software handles it as in
+[kernel v15](../abi/kernel-v15.md#device-lost). On the compact profile bit 9 keeps its meaning,
+LIST_ERROR.
 
 ### Refusals
 
@@ -191,7 +202,7 @@ profile observes ERROR on each.
 | --- | --- |
 | Any register in the page accessed with a proper partial lane mask | Width |
 | A write to a read-only register, or a read of COMMIT | Direction |
-| GFX_CONTROL write with any of bits 31:2 set | Value |
+| GFX_CONTROL write with any of bits 31:4 set | Value |
 | COMMIT write of a value other than 1 | Value |
 | COMMIT or working-bank write while VALIDATING or PENDING | Busy |
 | COMMIT while LOST, on the compact prototype | Busy |
@@ -214,7 +225,8 @@ are refused while LOST. Scanout keeps the shown raster after an engine fault, an
 VRAM 0 after a scanout fault. Entering LOST raises interrupt source 10 once, without a
 publication. Software rebuilds its surfaces, writes GFX_CONTROL with bit 2 set to clear LOST,
 and commits again without a machine reset. Bit 2 is a strobe that is not stored and does
-nothing while LOST is clear. The C reference model does not implement this yet.
+nothing while LOST is clear. The C model implements only the status bit and its strobes, as
+above, and the RTL refuses bit 3, LOST_TEST, with Value.
 
 ## Bank rotation and commit
 

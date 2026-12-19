@@ -85,6 +85,9 @@ bool test_graphics_owner_end_mid_frame(void);
 bool test_graphics_hold_v2(void);
 bool test_graphics_hold_v2_killed(void);
 bool test_graphics_resume_v2_killed(void);
+/* graphics_locks_test.c: the page tracker across tasks and a device LOST (kernel v15). */
+bool test_graphics_locks_tasks(void);
+bool test_graphics_lost_v2(void);
 bool test_seq_private_abi(void);
 bool test_lend_borrow(void);
 bool test_lend_lender_ends(void);
