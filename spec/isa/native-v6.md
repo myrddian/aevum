@@ -124,11 +124,63 @@ inputs.
 ### Optional protected CPU profile
 
 The [stack-v6-mmu control ABI](../../fpga/processor/split/mmu.md#cpu-control-abi)
-adds privileged selectors 24–29. ROOT installs a physical page directory.
+adds privileged selectors 24–30. ROOT installs a physical page directory.
 CTRL bit 0 arms user entry and bit 1 requests TLB invalidation. WRCTX 25
-enters the 32-bit user address space or takes trap 11 if disarmed.
-Only use this microcode with a split native CPU that implements the MMU.
-Ordinary stack-v6 keeps these selectors reserved.
+enters the 32-bit user address space or takes trap 11 if disarmed. WRCTX 30
+is RESUME, below. Only use this microcode with a split native CPU that
+implements the MMU. Ordinary stack-v6 keeps selectors 24–30 reserved and
+leaves opcode `52` unset, so it gives `Dispatch_Missing`.
+
+[ADR 0069](../../docs/adr/0069-resumable-protected-entry.md) makes every exit
+from user mode resumable. A user exit is any trap delivered while user mode
+is active: a fault, a privileged or illegal instruction, an interrupt, a stack
+trap or SYSCALL. Delivery follows the [v3 rules](native-v3.md#trap-delivery)
+with these differences, and a supervisor trap is unchanged.
+
+- The frame is 340 bytes. Offsets 0–76 keep their v5.1 meaning. Delivery
+  writes the live operand count n, 0–64, at offset 80, then the operands in
+  the [SAVE](../microcode/format-v4.md#explicit-frames) order: the oldest
+  at offset 84 and TOS at 80 + 4n. Words above 80 + 4n are unchanged. The
+  operand file is then empty and the handler runs on the trap stack.
+- Offset 44 holds the user's IE. Leaving user mode clears IE, so this is
+  the IE value that the last ENTER or RESUME established.
+- PC is the instruction to retry for a faulting access, the restricted
+  instruction for a privilege trap and the pending instruction for an
+  interrupt. The [MMU status](../../fpga/processor/split/mmu.md#cpu-control-abi)
+  distinguishes them. A user interrupt is reason 12 with status 0x97.
+- All frame accesses keep `FAULT_VECTOR` clear, so a bus error on the frame
+  stops the machine. A trap while the frame is busy halts as a double fault.
+
+| Hex opcode | Name | Behaviour |
+|---|---|---|
+| 52 | SYSCALL | No operand. In user mode, deliver reason 16 with PC and NPC both the following instruction. In supervisor mode, trap with reason 11 at the SYSCALL itself. |
+
+SYSCALL leaves user mode through the trap path. The MMU status reports 6,
+so only the frame's REASON identifies a system call. The live operands are
+the call's arguments and service number. Reason 16 with no handler set
+halts with `TRAP 16`.
+
+`WRCTX 30` (RESUME) consumes a frame address. If CTRL ENABLE is clear it
+takes trap 11 before popping, as ENTER does. Otherwise it discards any
+other live operands, then reloads the count and operands from offsets
+80–339, RS_LIMIT, RS_BASE, RSP, FP, DS_LIMIT, DS_BASE and DSP from offsets
+36, 40, 20, 24, 28, 32 and 16, and IE from bit 0 of offset 44. It writes 0
+to STATUS and enters user mode at the PC word. A count above 64 traps with
+reason 2 before any operand is pushed. `FAULT_VECTOR` is clear from the
+pop until STATUS is written, so a bus error while RESUME reads or frees the
+frame stops the machine. Interrupts are first sampled at the user PC.
+
+| PC word on RESUME | Continuation |
+|---|---|
+| As delivered | Retry the faulting instruction once the kernel has repaired the mapping |
+| Copied from NPC | Continue after the kernel performed or emulated the instruction |
+| Another user address | Start a handler such as a signal or task exit path |
+
+The kernel edits the count and operands to return results. Retry is safe
+only for an instruction with a single memory access, such as LOAD, STORE,
+the byte loads and stores and the halfword loads. Earlier effects of a
+multiword instruction, such as SAVE, RESTORE, CONS or a block move, stay
+committed, so the kernel terminates such a continuation instead.
 
 ## Stack exchange
 

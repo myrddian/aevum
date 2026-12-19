@@ -1,0 +1,83 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; RESUME, WRCTX 30 (ADR 0069). Consume a frame address and discard any other supervisor
+; operands. Reload the saved operands, DSP, RSP, FP, bounds and IE, free the frame and enter
+; user mode at its PC word. FAULT_VECTOR stays clear until the frame is free, so a bus error
+; on the frame stops the machine. A count above 64 traps with reason 2.
+.traps trap_
+wr_mmu_resume:
+    PASS_M A29 CTX FLAGS
+    IF Z TRAP 11                        ; disarmed: trap before popping, as ENTER does
+    PASS_L TOS ZERO -> A10 POP
+    PASS_M A0 ZERO -> FAULT_VECTOR
+resume_drop:
+    PASS_M A20 CTX FLAGS
+    IF Z JMP resume_count
+    PASS_M A0 ZERO POP JMP resume_drop
+resume_count:
+    DEPOSIT A0 ONE 6 1 -> M4            ; 64
+    ADD A10 M4 -> A6
+    ADD A6 M12 -> A6                    ; 80 COUNT
+    PASS_L A6 ZERO -> A5 LOAD
+    PASS_L A5 ZERO -> M5
+    DEPOSIT A0 ONE 6 1 -> A8
+    SUB A8 M5 FLAGS                     ; borrow when the count exceeds 64
+    PASS_L A5 ZERO FLAGS IF NC TRAP 2
+    IF Z JMP resume_fields
+resume_word:
+    ADD A6 FOUR -> A6
+    PASS_L A6 ZERO -> TOS PUSH LOAD
+    SUB A5 ONE -> A5 FLAGS
+    IF NZ JMP resume_word
+; Load the stacks in the order trap_switch uses, then the PC word.
+resume_fields:
+    ADD A10 M12 -> A6
+    ADD A6 M12 -> A6
+    ADD A6 FOUR -> A6                   ; 36 RS_LIMIT
+    PASS_L A6 ZERO -> A16 LOAD
+    PASS_L A16 ZERO -> RS_LIMIT
+    ADD A6 FOUR -> A6                   ; 40 RS_BASE
+    PASS_L A6 ZERO -> A17 LOAD
+    PASS_L A17 ZERO -> RS_BASE
+    ADD A6 FOUR -> A6                   ; 44 IE
+    PASS_L A6 ZERO -> M7 LOAD
+    SUB A6 M12 -> A6
+    SUB A6 FOUR -> A6                   ; 24 FP
+    PASS_L A6 ZERO -> A12 LOAD
+    SUB A6 FOUR -> A6                   ; 20 RSP
+    PASS_L A6 ZERO -> RSP LOAD
+    ADD A6 M13 -> A6                    ; 28 DS_LIMIT, M13 = 8
+    PASS_L A6 ZERO -> A14 LOAD
+    PASS_L A14 ZERO -> DS_LIMIT
+    ADD A6 FOUR -> A6                   ; 32 DS_BASE
+    PASS_L A6 ZERO -> A15 LOAD
+    PASS_L A15 ZERO -> DS_BASE
+    SUB A6 M12 -> A6                    ; 16 DSP
+    PASS_L A6 ZERO -> DSP LOAD
+    ADD A10 M13 -> A6                   ; 8 PC
+    PASS_L A6 ZERO -> M6 LOAD
+    PASS_L A10 ZERO STORE               ; 0 STATUS = 0, free
+    DEPOSIT A0 M7 0 1 -> A53
+    DEPOSIT A53 ONE 1 1 -> A53          ; user active, bit 0 is its IE
+    PASS_M A0 ONE -> FAULT_VECTOR
+    PASS_M A0 M7 -> IE                  ; no admission precedes the user PC
+    PASS_M A25 M6 -> CTX NATIVE         ; enter at the PC word
+
+; SYSCALL, opcode 52. From user mode it delivers reason 16 with PC = NPC. The FAULT_VECTOR
+; write in trap_check leaves user mode with MMU status 6. Supervisor mode takes reason 11.
+op_syscall:
+    PASS_L A53 ZERO FLAGS
+    IF Z TRAP 11
+    DEPOSIT A0 ONE 4 1 -> M3            ; reason 16
+    PASS_M A0 ZERO -> M7
+    PASS_M A0 NPC -> M6 JMP trap_check
+
+; trap_halt dispatches on the low four bits of the reason.
+.traps
+trap_halt_16:
+    TRAP 16
+.traps trap_
+
+.dispatch 0x52 op_syscall
+.dispatch 0x110 trap_halt_16

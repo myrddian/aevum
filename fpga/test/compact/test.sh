@@ -57,12 +57,12 @@ simulate() {
 if [ "$boot" = --ipc ] || [ "$boot" = --ipc74 ] || [ "$boot" = --fixed ] ||
    [ "$boot" = --fixed74 ] || [ "$boot" = --contention ]; then
     micro="$images/native-stack-v6.c32u"
-    # The MMU variant appends eleven words and overrides only reserved CTX slots.
+    # The MMU variant adds the protected entry handlers after the trap fields and in reserved slots.
     # The build 74 and generic CPU simulations cannot decode these words.
     case $(sha256sum "$micro" | cut -d' ' -f1) in
         1ecdc3cf8ebca52283c44e39172ec100699c476f2c7f30255fdf97b8f51ef87a|\
         4c349d86d023db88b7284c728dbc2cc6f70d112719b46a12bbf23acf90d4aa8b) ;;
-        a28983d680b67da934e0fd4d79e97202001f389b07f58d96eb55fb4fb9c67fca)
+        fb50fd048408401ce692a96da6b6afb264ef7e90a93fb5ee5f24eddc0487b1ce)
             case "$boot" in
                 --ipc|--fixed|--contention) ;;
                 *) echo "Protected microcode requires the split CPU" >&2; exit 1 ;;
@@ -78,12 +78,27 @@ if [ "$boot" = --mmu ]; then
         "$work/unit$bits/Vmmu_test"
         simulate "mmu$bits" -DCPU_PROFILE -DTEST_PROTECTION -DCONS32_SPLIT_NATIVE -GRAM_BITS="$bits"
         python3 -B "$tests/mmu_guest.py" "$bits"
+        python3 -B "$tests/mmu_resume.py"
         for guest in *.c32n; do
             set --
-            if [ "$guest" = disabled.c32n ]; then set -- +disabled_entry; fi
+            case "$guest" in
+                disabled.c32n|supervisor-syscall.c32n) set -- +disabled_entry ;;
+                stop-*) set -- +expect_stop ;;
+                null.c32n) set -- +trace_entry ;;
+            esac
             "$work/mmu$bits/Vcompact_test" "$@" +profile_halt=1 "+disk=$images/shell.img" \
                 "+micro=$images/native-stack-v6-mmu.c32u" "+kernel=$guest" >protected.log || { tail -12 protected.log; exit 1; }
-            grep -q '^HALT tos=00000001' protected.log
+            # ADR 0069: a fault on the RESUME frame stops with Memory_Error, a nested fault with TRAP 12.
+            case "$guest" in
+                stop-resume.c32n) grep -q '^STOP fault=7$' protected.log ;;
+                stop-nested.c32n) grep -q '^STOP fault=8$' protected.log ;;
+                *) grep -q '^HALT tos=00000001' protected.log ;;
+            esac
+            if [ "$guest" = null.c32n ]; then
+                awk -F= '/^LEAVE/ { left = $2 }
+                    /^ENTER/ && entered { print "NULL SYSCALL clocks=" $2 - entered " kernel=" $2 - left }
+                    /^ENTER/ { entered = $2 }' protected.log
+            fi
             echo "PASS MMU RAM_BITS=$bits $guest"
         done
     done

@@ -8,8 +8,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 The split CPU owns the translations. CPU and CSC retain their existing
 physical interface. The default software boots in privileged identity
 mode. Only the trusted MMU microcode image exposes protected entry.
-[ADR 0069](../../../docs/adr/0069-resumable-protected-entry.md) records the
-planned resumable exits, SYSCALL, TLB retention and trapped devices.
+[ADR 0069](../../../docs/adr/0069-resumable-protected-entry.md) records
+resumable exits, SYSCALL, TLB retention and trapped devices. The microcode
+implements the first two without an RTL change.
 
 ## Transactions
 
@@ -74,7 +75,8 @@ The user address space covers 4 GiB regardless of physical RAM size.
 | 27 | Instruction PC or interrupted dispatch PC | Reserved |
 | 28 | Sequential NPC or dispatch PC for a failed fetch | Reserved |
 | 29 | CTRL | Set ENABLE and optionally invalidate both TLBs |
-| 30–31 | Reserved | Reserved |
+| 30 | Reserved | RESUME a saved user continuation from a frame address. If disabled, take native trap 11 before popping. |
+| 31 | Reserved | Reserved |
 
 | CTRL bit | Name | Access | Meaning |
 |---|---|---|---|
@@ -103,7 +105,14 @@ the frame on a software trap. Kernel code must install SETTVEC with a
 protected frame, trusted handler and recovery stacks before entering
 user mode. Entry preserves the current register file after popping the
 target. The kernel must stage only intended operands and virtual stack
-state. The trap handler in the test checks the record and terminates.
+state. Every user exit saves the live operands and the user's IE in an
+extended 340-byte trap frame. RESUME restores them, the stacks and bounds,
+frees the frame and enters user mode at the frame's PC word. SYSCALL
+(opcode 52) delivers reason 16 with the frame PC at the next instruction.
+The [protected profile](../../../spec/isa/native-v6.md#optional-protected-cpu-profile)
+defines the frame and both instructions. The microcode keeps the user
+state flag in scratchpad A53: bit 1 while a user continuation is active,
+bit 0 its IE. ENTER and RESUME set it and the user exit clears it.
 There is no process scheduler, automatic page-in or restart of partially
 completed block operations here. Trusted software must never map kernel,
 table or reserved frames into an untrusted address space. The hardware
@@ -159,9 +168,18 @@ the CPU, real CSC, graphics and audio endpoints and SDRAM pin models
 with the shortened power-on clear. They validate supervisor recovery,
 CTRL readback, trap 11 on disabled entry, high virtual PCs, RAM aliases,
 cross-page instructions, the return stack, dirty updates, rejected and mapped device-numbered VAs,
-permission faults and invalid frames. The bench checks that no user
-transaction can reach physical MMIO. Both RAM configurations run the
-same cases. See [build 77](../../mister/compact-77.md) for fitted
+permission faults and invalid frames. The resumable guests from
+`mmu_resume.py` make system calls at live depths 0, 1, 63 and 64 and check
+the result, stacks, bounds and IE after RESUME. Two timer interrupts preempt
+a user loop that must still reach the uninterrupted result. A handler
+emulates trapped word, byte and halfword loads and stores on shadow RAM and
+resumes at NPC. A bus error while RESUME reads its frame stops the machine
+with Memory_Error, and a fault while the frame is busy stops it with TRAP 12.
+SYSCALL in supervisor mode takes reason 11. The null guest prints the
+clocks between user entries for four null system calls: 216 per call once
+warm, 200 of them in supervisor mode, with both TLBs flushed at each
+privilege change. The bench checks that no user transaction can reach
+physical MMIO. Both RAM configurations run the same cases. See [build 77](../../mister/compact-77.md) for fitted
 resources, timing and isolation checks with the RAM-based caches. Run
 `sh fpga/test/compact/bank.sh /path/to/quartus/eda/sim_lib/altera_mf.v`
 to check cache word timing against the Intel simulation library.

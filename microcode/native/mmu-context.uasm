@@ -1,7 +1,7 @@
 ; SPDX-FileCopyrightText: 2026 Enzo Reyes
 ; SPDX-License-Identifier: GPL-3.0-or-later
 
-; Supervisor only. CTRL bit 0 arms entry. Bit 1 pulses invalidation.
+; Supervisor only. CTRL bit 0 arms entry. Bit 1 pulses invalidation. WRCTX 30 is RESUME.
 rd_mmu_root:
     PASS_M A24 CTX -> TOS PUSH NATIVE
 rd_mmu_status:
@@ -19,6 +19,8 @@ wr_mmu_root:
 wr_mmu_enter:
     PASS_M A29 CTX FLAGS
     IF Z TRAP 11
+    PASS_M A0 IE -> A53
+    DEPOSIT A53 ONE 1 1 -> A53          ; user active, bit 0 is its IE (mmu-exit.uasm)
     PASS_M A25 TOS -> CTX POP NATIVE
 wr_mmu_ctrl:
     PASS_M A29 TOS -> CTX POP NATIVE
@@ -37,5 +39,5 @@ wr_mmu_ctrl:
 .dispatch 0x16b trap_11
 .dispatch 0x16c trap_11
 .dispatch 0x16d wr_mmu_ctrl
-.dispatch 0x16e trap_11
+.dispatch 0x16e wr_mmu_resume
 .dispatch 0x16f trap_11

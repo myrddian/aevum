@@ -137,7 +137,11 @@
 	string expected="boot: validating kernel image";
 	always @(posedge cpu_clk) if(!machine.reset) begin
 `ifdef CPU_PROFILE
-		if (phase==3 && $test$plusargs("profile_halt")) begin
+		// A guest that must stop the machine reports the CPU fault code instead of a result.
+		if (phase==4 && $test$plusargs("expect_stop")) begin
+			$display("STOP fault=%0d", machine.soc.cpu.fault);
+			$finish;
+		end else if (phase==3 && $test$plusargs("profile_halt")) begin
 			int expected_result;
 			if (!$value$plusargs("profile_halt=%d",expected_result)) $fatal(1,"missing C result");
 			assert(machine.soc.cpu.live==1 && machine.soc.cpu.tos==expected_result);

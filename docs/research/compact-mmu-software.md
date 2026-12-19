@@ -21,7 +21,8 @@ The kernel still boots in physical identity mode.
 The software migration below still requires a protected kernel ABI.
 [ADR 0069](../adr/0069-resumable-protected-entry.md) makes user exits
 resumable, adds SYSCALL, keeps translations across traps and defines trapped
-devices. Step 1 below follows it.
+devices. The stack-v6-mmu microcode implements resumable exits, RESUME and
+SYSCALL. The emulator cannot load that image yet. Step 1 below follows it.
 
 ## Hardware contract
 

@@ -33,7 +33,7 @@ DSP is a separate software-managed RAM pointer. WRCTX 0 consumes its pointer ope
 | 50 | RESTORE | Restore a saved file below zero or one return word. The total must fit in 64 positions. |
 | 51 | EI_RET | Return via RSP and enable interrupts for a fresh continuation without an interrupt save frame. |
 
-These operations each occupy a single short slot with a zero high byte. The previous SPILL opcode has a different meaning. CALL and RET retain their encoding. Surround calls with SAVE and RESTORE when values must survive. Use IRET only with a matching interrupt frame. See the [microcode rules](../microcode/format-v4.md) for partial faults, stack limits and interrupt handling, and the [C and HolyC32 ABI](../abi/c-calling-v7.md) for fixed, variadic, indirect and record calls.
+These operations each occupy a single short slot with a zero high byte. The protected stack-v6-mmu image also assigns `52` to SYSCALL, as the [protected profile](native-v6.md#optional-protected-cpu-profile) defines. The previous SPILL opcode has a different meaning. CALL and RET retain their encoding. Surround calls with SAVE and RESTORE when values must survive. Use IRET only with a matching interrupt frame. See the [microcode rules](../microcode/format-v4.md) for partial faults, stack limits and interrupt handling, and the [C and HolyC32 ABI](../abi/c-calling-v7.md) for fixed, variadic, indirect and record calls.
 
 ## Instruction timing
 

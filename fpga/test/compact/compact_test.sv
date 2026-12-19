@@ -124,6 +124,11 @@ module compact_test #(parameter integer RAM_BITS=24);
 				assert(!machine.soc.cpu.start_own && !machine.soc.cpu.retire);
 			end
 		end
+		// Clocks of each privilege change, for the null system call round trip.
+		if ($test$plusargs("trace_entry") && machine.soc.cpu.leave)
+			$display("LEAVE clock=%0d", machine.soc.cpu.clocks);
+		if ($test$plusargs("trace_entry") && machine.soc.cpu.entering)
+			$display("ENTER clock=%0d", machine.soc.cpu.clocks);
 		if ($test$plusargs("disabled_entry")) begin
 			assert(!machine.soc.cpu.user_mode && !machine.soc.cpu.walk_request);
 		end else if (phase==3) assert(observed_user && observed_trap && observed_walk && !machine.soc.cpu.user_mode);
