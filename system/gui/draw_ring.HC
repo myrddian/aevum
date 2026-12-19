@@ -34,6 +34,9 @@ static U32 ring_words[RING_W * RING_ROWS / 4];
 static CoreResource ring_buffers[RING_POOL];
 static CoreView ring_views[RING_POOL];
 static I32 ring_next;
+static CoreFence ring_fences[RING_POOL]; // the list draft that last read each allocation
+static U32 ring_waits[RING_POOL];        // list_waits when that draft was submitted
+static U32 ring_open;                    // the allocations the open draft reads
 static I32 ring_x, ring_y, ring_h;
 static class RingOp ring_ops[RING_OPS];
 static I32 ring_count;
@@ -50,6 +53,13 @@ static U0 GpuFlush()
     if (recording && !failure) {
         failure = core_submit(&draft, &list_fence);
         recording = failure != 0;
+        for (I32 i = 0; i < RING_POOL && !failure; i++) {
+            if (ring_open & 1u << i) {
+                ring_fences[i] = list_fence;
+                ring_waits[i] = list_waits;
+            }
+        }
+        ring_open = failure ? ring_open : 0;
     }
 }
 
@@ -59,6 +69,7 @@ static U0 GpuSettle()
     GpuFlush();
     ListWait();
     ring_next = 0;
+    ring_open = 0;
 }
 
 // One command into dst: 0, or the device's status.
@@ -87,13 +98,25 @@ static U0 GpuEmit(class RingOp *o, CoreView dst, CoreView src)
     failure = failure ? failure : status;
 }
 
-// The next pool allocation. Each is written once until the lists that read it have run.
+// The next pool allocation. Each is written once until the lists that read it have run: one the
+// open draft reads has the draft submitted and every list waited for (GpuSettle), and one a draft
+// submitted since the last such wait read has that draft waited for alone, which a list submitted
+// a few turns ago has long run. That wait's status is not the lists': for a fence too old for CORE
+// to track it reports the device's current frame, and a lost device is found by the frame's waits.
 static I32 RingSlot()
 {
-    if (ring_next == RING_POOL) {
+    I32 i = ring_next == RING_POOL ? 0 : ring_next;
+
+    if (ring_open & 1u << i) {
         GpuSettle();
+        i = 0;
+    } else if (ring_fences[i] && ring_waits[i] == list_waits) {
+        core_wait(display, ring_fences[i], CORE_PUBLISHED, 1000);
     }
-    return ring_next++;
+    ring_fences[i] = 0;
+    ring_open |= 1u << i;
+    ring_next = i + 1;
+    return i;
 }
 
 // Pool allocation i with the packed rows in it, or 0.
