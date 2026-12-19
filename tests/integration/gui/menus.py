@@ -231,7 +231,8 @@ def taskbar_switch(m):
     assert m.console() == log, m.console()[-4:]
 
 
-# The Desktop menu's rows: New Shell, New Frame, Close Pane, Arrange Windows, then a Show item a frame.
+# The Desktop menu's rows: New Shell, New Frame, Close Pane, Arrange Windows, then a Show item a
+# frame.
 NEW_FRAME_ROW, CLOSE_ROW, SHOW_ROW = 2, 3, 5
 
 
@@ -239,25 +240,75 @@ def desktop_menu(m):
     act(m, key(ALT, True), key(KEY_D, True), char("d"), key(KEY_D, False), key(ALT, False))
 
 
-def desktop_items(m):
-    """New Frame makes and shows FRAME2, which the Desktop menu then lists after OTHER, and Close
-    Pane closes the focused window, the About pane, as the close command does."""
-    click(m, 200, 104)
-    about_open(m)
+def consoles(m):
+    return {c["id"] for c in m.tool("console_list")["consoles"]}
+
+
+def closes(m):
+    return len([line for line in m.console() if line.startswith("GUI close")])
+
+
+def new_frame(m, name):
+    """Chooses New Frame, which must make and show name, then goes back to DESKTOP. Returns the
+    console of the new frame's shell."""
+    before = consoles(m)
     desktop_menu(m)
-    labels = [text(m, 2, row, 15).rstrip() for row in range(1, 5)]
-    assert labels == ["New Shell", "New Frame", "Close Pane", "Arrange Windows"], labels
     click(m, 40, 16 * NEW_FRAME_ROW + 8)
-    assert "GUI frame FRAME2" in m.console()[-6:], m.console()[-6:]
+    assert "GUI frame %s" % name in m.console()[-6:], m.console()[-6:]
+    settle(m, 1)
+    shell = max(consoles(m) - before)
     act(m, *tap(F9))
     assert "GUI frame DESKTOP" in m.console()[-6:], m.console()[-6:]
     settle(m, 1)
+    return shell
+
+
+def desktop_items(m):
+    """New Frame makes and shows FRAME2, then FRAME3 while FRAME2 exists, which the Desktop menu then
+    lists after OTHER. Close Pane closes the focused About pane, a text pane, at once, and on a LIBKIT
+    window whose client takes the close request it asks the client, as the close box does: the menu
+    probe started with bare keeps its window. Its window closes when it quits."""
+    click(m, 200, 104)
+    about = consoles(m)
+    about_open(m)
+    about = consoles(m) - about
+    assert len(about) == 1, about
+    desktop_menu(m)
+    labels = [text(m, 2, row, 15).rstrip() for row in range(1, 5)]
+    assert labels == ["New Shell", "New Frame", "Close Pane", "Arrange Windows"], labels
+    act(m, *tap(ESCAPE))
+    shell = new_frame(m, "FRAME2")
+    new_frame(m, "FRAME3")
     # DESKTOP gives the focus back to the About pane, so the bar shows the Desktop menu again.
     desktop_menu(m)
-    assert text(m, 2, SHOW_ROW + 2, 11) == "Show FRAME2", text(m, 1, SHOW_ROW + 2, 16)
-    focused = [line for line in m.console() if line.startswith("GUI focus ")][-1].split()[-1]
+    shows = [text(m, 2, SHOW_ROW + i, 11).rstrip() for i in range(4)]
+    assert shows == ["Show MAIN", "Show OTHER", "Show FRAME2", "Show FRAME3"], shows
     click(m, 40, 16 * CLOSE_ROW + 8)
-    assert "GUI close %s" % focused in m.console()[-4:], (focused, m.console()[-4:])
+    settle(m, 1)
+    assert not about & consoles(m), (about, consoles(m))
+    # The bare probe, run from FRAME2's shell, opens a window on DESKTOP with no menus of its own.
+    m.tool("console_send", id=shell, text="/BIN/TST/MENUPROBE bare\n")
+    probe = [line for line in m.tool("console_cells", id=shell)["lines"] if line]
+    for _ in range(60):
+        settle(m, 1)
+        probe = [line for line in m.tool("console_cells", id=shell)["lines"] if line]
+        if "READY" in probe:
+            break
+    assert "READY" in probe, probe
+    settle(m, 1)
+    assert text(m, 2, 0, 7) == "Desktop", text(m, 1, 0, 12)
+    before = closes(m)
+    desktop_menu(m)
+    click(m, 40, 16 * CLOSE_ROW + 8)
+    settle(m, 1)
+    probe = [line for line in m.tool("console_cells", id=shell)["lines"] if line]
+    assert "CLOSE ASKED" in probe and closes(m) == before, (probe, m.console()[-4:])
+    m.tool("console_send", id=shell, text="q")
+    for _ in range(20):
+        settle(m, 1)
+        if closes(m) == before + 1:
+            break
+    assert closes(m) == before + 1, m.console()[-4:]
     click(m, 200, 104)
 
 
@@ -401,8 +452,9 @@ def main():
                           gear_menu):
                 check(m)
                 print("PASS", check.__name__)
-    print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, F10, the Desktop menu,"
-          " the class registry, the taskbar switch, the frame list, New Frame, Close Pane, Alt under a loan and the System corner")
+    print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, F10, the Desktop"
+          " menu, the class registry, the taskbar switch, the frame list, New Frame, Close Pane, Alt under"
+          " a loan and the System corner")
 
 
 if __name__ == "__main__":
