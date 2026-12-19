@@ -16,7 +16,7 @@ On the V2 desktop a small symbol beside the pointer shows what a
 title control does. FRIENDLY marks the active task in mint and minimised
 tasks in amber.
 Live resizing can discard text when the console shrinks.
-Themes: WORK, black and white, and FRIENDLY, the PICO-8 colours. A theme
+Themes: WORK, black and white, and FRIENDLY, bright colours. A theme
 file holds key=value lines and # comments: name, palette (16 RRGGBB
 words), the colour roles and textmap (palette indices), border=line or
 round, labels=upper or as-is, font=large or normal (large: the frame bar

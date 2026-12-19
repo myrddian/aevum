@@ -199,7 +199,7 @@ The screen has 48 rows of 8 × 16 cells. Row 0 is the frame bar, or the menu bar
 
 ### Themes
 
-A theme is a text file of `key=value` lines in `/SYS/THEMES`: a 16-colour palette, colour roles, a text map, border style, label case, title font, 8 × 8 icons, and the `role.NAME` indices that LIBKIT draws with. `WORK` is black and white. `FRIENDLY` uses the PICO-8 colours, graphical buttons and icons, and marks the active task in mint and minimised tasks in amber. `THEME=` in `BOOT.CFG` or `theme NAME` chooses one. A file that does not load falls back to WORK's built-in colours and logs the bad line. Clients read the first 16 palette entries, so a pixel window follows the theme.
+A theme is a text file of `key=value` lines in `/SYS/THEMES`: a 16-colour palette, colour roles, a text map, border style, label case, title font, 8 × 8 icons, and the `role.NAME` indices that LIBKIT draws with. `WORK` is black and white. `FRIENDLY` uses a bright 16-colour palette, graphical buttons and icons, and marks the active task in mint and minimised tasks in amber. `THEME=` in `BOOT.CFG` or `theme NAME` chooses one. A file that does not load falls back to WORK's built-in colours and logs the bad line. Clients read the first 16 palette entries, so a pixel window follows the theme.
 
 ### Writing a GUI program
 
