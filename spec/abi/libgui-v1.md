@@ -315,14 +315,7 @@ such as a change in a console the program shows, can still end that wait: anothe
 program (`TaskSpawnFn`) calls `gui_wake`, which posts an empty message to the port. `gui_receive`
 returns 0 for that wake, where `gui_poll` returns `KERR_INVALID` for any message the GUI did not
 send. A program that wakes itself so must take every wake with `gui_receive` before it polls with
-`gui_poll` again; `/BIN/TERM` does so (`system/term/wait.c`). After it posts input to a window,
-the GUI may let that window's task run in the same turn and serve its requests meanwhile, so a
-window that waits this way has its answer to a key drawn in the turn that took the key rather than
-the next. It starts only when the window's task is the one other task ready at the GUI's priority
-or above, yields only while exactly one other task is ready and the next tick falls within 10 ms of
-the input, and waits at most 0.5 ms more for a task to become ready: a yielded task runs at most
-until that tick, so the turn waits at most 10 ms for the window, however busy it or any other task
-is.
+`gui_poll` again; `/BIN/TERM` does so (`system/term/wait.c`).
 
 ### Resizable windows
 
@@ -664,10 +657,8 @@ caller can retry. Allocation and transport errors propagate.
   A task slot alone cannot identify a window after task ID reuse.
 - Open, present and close are synchronous and can wait for the next session
   turn. An unresponsive GUI can stall the caller. The GUI polls up to one
-  inbox depth per frame, and more in a turn in which it follows the input
-  it posted to a window (above), and continues serving requests while the
-  screen is on loan. Its input posts never wait on a client; following
-  one waits at most 10 ms.
+  inbox depth per frame and continues serving requests while the screen
+  is on loan. Its input posts never wait on a client.
 
 ## Protocol
 

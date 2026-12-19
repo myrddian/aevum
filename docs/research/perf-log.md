@@ -5277,9 +5277,31 @@ draft uses are refused (ruling R18); that is left for a decision.
 
 Other targets with all of it: one scrolled line 912,500 cycles and 0.56M of work (was 1,325,000 and
 0.72M), Page Up 2.48M of work (was 2.77M). The idle desktop with two boot TERMs is 12.8% busy (was
-13.3%, text panes 8.4%); TERM's main tasks spend 0.22M in 10 s (was 1.60M). The resize case's
-500 ms window sometimes sees a second whole redraw about 4.5M cycles after the first; it happens at
-the previous commit too.
+13.3%, text panes 8.4%); TERM's main tasks spend 0.22M in 10 s (was 1.60M), not counting their
+watcher threads. The resize case's 500 ms window sometimes sees a second whole redraw about 4.5M
+cycles after the first; it happens at the previous commit too.
+
+**Fix round (review).** `InputFollow` is dropped. Its 10 ms bound cannot be kept by yielding: a
+yield lets every ready task at the GUI's priority run first, each up to a slice. A version that
+yielded only with one other task ready, before the next tick, read the ready count from the task
+table, and the GUI trapped on that read after a full-screen loan (`compact_handoff.py`). Counting
+with `TaskInfo` instead costs about as much as the follow saved. TERM yields for its program's echo
+again. TERM no longer stays awake for a console change since its last read: its watcher wakes it at
+its next poll, so output that changes no cell cannot make it spin. Final figures, same method:
+
+| Case | Text pane | TERM before this work | TERM now |
+| --- | ---: | ---: | ---: |
+| Echo busy, mean (worst) | 703,125 (800,000) | 1,453,125 (1,600,000) | 1,015,625 (1,600,000) |
+| Echo after idle, mean (worst) | 693,750 (800,000) | 1,765,625 (2,150,000) | 1,115,625 (1,500,000) |
+| Echo work | 0.18M to 0.23M | 0.64M | 0.51M (GUI2 0.37M to 0.39M) |
+| One scrolled line: latency / work | 650,000 / 0.20M | 1,325,000 / 0.72M | 1,250,000 / 0.55M |
+| Page Up work | 1.02M | 2.77M | 2.44M |
+| Idle desktop, 10 s | 8.4 % | 13.3 % | 12.5 % |
+
+The scrolled line and Page Up were measured with the bounded follow in place; neither depends on it.
+In the idle case the two watcher threads spend 0.42M in 10 s and TERM's main tasks 0.26M, 0.68M
+together against the 1.60M the polling main tasks spent. TERM's echo is still about 0.3M, one
+frame, behind a text pane's.
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later

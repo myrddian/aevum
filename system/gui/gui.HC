@@ -60,7 +60,6 @@ static U0 ResetCapture(class GuiState *g);
 #include "clipboard.HC"
 #include "console_service.HC"
 #include "service.HC"
-#include "follow.HC"
 #include "menu_tree.HC"
 #ifdef GUI_V2
 #include "damage.HC"
@@ -333,7 +332,6 @@ I32 main()
             BenchStart();
         }
         EventsDrain(&gui);
-        InputFollow(&gui);
         ServiceDrain(&gui);
 #ifdef GUI_V2
         DesktopDrain(&gui);
