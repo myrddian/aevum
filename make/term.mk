@@ -6,7 +6,7 @@
 # TERM, the LIBKIT terminal (system/term, docs/superpowers/specs/2026-12-19-terminal-app-design.md): it owns
 # a console, runs a program on it and draws its cells as draw lists. It is /BIN/TERM on system-v2.img.
 
-TERM_PARTS = term view ink keys
+TERM_PARTS = term view history ink keys
 TERM_OBJS = $(foreach part,$(TERM_PARTS),build/term-$(part).o)
 
 build/term-%.o: system/term/%.c system/term/term.h $(LIBKIT_HEADERS) build/cons32cc
@@ -22,9 +22,15 @@ build/term-colours: tests/integration/gui/term_colours.c $(KERNEL_HEADERS) $(COM
 	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_colours.c
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
+# TERM's history probe (term.py term_history, term_flood_history): numbered lines, more on f.
+build/term-lines: tests/integration/gui/term_lines.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/libc.o \
+                  build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_lines.c
+	build/cons32-ld --libc build/libc.o -o $@ $@.o
+
 .PHONY: test-term
 test: test-term
-test-term: build/term-colours build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
+test-term: build/term-colours build/term-lines build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -19,12 +19,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lisp_demos import Machine  # noqa: E402
-from create_screen import chars  # noqa: E402
+from create_screen import chars, glyphs, motion  # noqa: E402
 from term_tile import Tiles  # noqa: E402
 
-# The right half of the tiled pane area, under its title row: 512 x 688, so 63 x 42 cells.
+# The right half of the tiled pane area, under its title row: 512 x 688, so 61 x 42 cells beside the
+# scroll bar, which is 16 pixels wide at the right edge inside the margin.
 LEFT, BODY_TOP, WIDTH, HEIGHT = 512, 32, 512, 688
-MARGIN = 4
+MARGIN, BAR = 4, 16
+# The wheel: a press and a release of button 6 for each notch up (spec/devices/mmio-v1.md).
+WHEEL_UP = [0x03010006, 0x03000006]
 # The colour probe's attributes (tests/integration/gui/term_colours.c), on console row 3.
 ATTRS = [0x40, 0x71, 0xa2, 0xd3, 0x04, 0x35, 0x66, 0x97, 0xc8, 0xf9, 0x2a, 0x5b, 0x8c, 0xbd, 0xee, 0x1f, 0x90, 0xc1]
 COLOUR_ROW = 3
@@ -48,6 +51,14 @@ def ink(attr):
         fg = next((c for c in (textmap[7], textmap[0], pane_ink, pane) if c != bg), None)
         fg = fg if fg is not None else next(i for i in range(16) if i != bg)
     return fg, bg
+
+
+def cells(width, height):
+    """The console TERM makes for a body of width by height pixels: whole cells inside the margin and
+    beside the scroll bar, at least 1 x 1 and at most 128 x 64."""
+    cols = (width - 2 * MARGIN - BAR) // 8
+    rows = (height - 2 * MARGIN) // 16
+    return max(1, min(128, cols)), max(1, min(64, rows))
 
 
 class Term(Tiles):
@@ -81,6 +92,22 @@ class Term(Tiles):
         for i in range(0, len(text), 5):
             self.act(*chars(text[i:i + 5]), ticks=1)
 
+    def size(self, console):
+        """console's columns and rows, from console_list."""
+        found = [(c["w"], c["h"]) for c in self.m.tool("console_list")["consoles"] if c["id"] == console]
+        return found[0] if found else None
+
+    def shown(self, count, left=LEFT, top=BODY_TOP):
+        """The first four characters of TERM's first count text rows, read off the raster in the
+        Classic font, as console_cells shows only the live grid."""
+        rows = self.region(left + MARGIN, top + MARGIN, 32, 16 * count)
+        return [glyphs(rows, 0, 16 * r, 4) for r in range(count)]
+
+    def wheel(self, notches, x=LEFT + 200, y=BODY_TOP + 300):
+        self.act(motion(x, y))
+        for _ in range(notches):
+            self.act(*WHEEL_UP)
+
     def gone(self, before):
         """TERM has ended and the tasks are those before it started."""
         return not self.task_ids("TERM") and self.names() == before
@@ -93,8 +120,7 @@ def term_shell(t, before):
     task, console = t.term()
     t.wait(lambda: t.lines(console), "SHELL's prompt in TERM's console")
     # The console starts at the tile's size, so SHELL's banner is on its first row.
-    size = [(c["w"], c["h"]) for c in t.m.tool("console_list")["consoles"] if c["id"] == console]
-    assert size == [((WIDTH - 2 * MARGIN) // 8, (HEIGHT - 2 * MARGIN) // 16)], size
+    assert t.size(console) == cells(WIDTH, HEIGHT), t.size(console)
     assert t.m.tool("console_cells", id=console)["lines"][0].startswith("CONS-32 shell"), t.lines(console)
     t.type("ver\n")
     t.wait(lambda: any(line.startswith("CONS-32 shell") for line in t.lines(console)), "ver's output in TERM")
@@ -164,11 +190,90 @@ def term_colours(t, before):
     assert t.console_of(task) is None, t.m.tool("console_list")
 
 
+def term_resize(t):
+    """A split of TERM's tile gives it the upper half, 512 x 336, and the console follows; the close
+    of the new pane gives the whole tile back. The console is never larger than 128 x 64, which this
+    1024 x 768 screen cannot reach."""
+    task, console = t.term()
+    t.command("split")
+    t.wait(lambda: t.size(console) == cells(WIDTH, 336), "the console to follow the split")
+    t.command("close")
+    t.wait(lambda: t.size(console) == cells(WIDTH, HEIGHT), "the console to follow the close")
+    t.step(2)
+    assert t.task_ids("TERM") == [task]
+    _, pane, _ = friendly()
+    bar = t.region(LEFT + WIDTH - MARGIN - BAR, BODY_TOP + 200, BAR, 1)[0]
+    assert set(bar) != {pane}, ("no scroll bar at the right edge", bar.hex())
+
+
+def term_history(t):
+    """TERM --classic /BIN/NUMBERS prints L000 to L059 on a 42 row console, so L000 to L018 scroll into
+    history. The live rows, drawn as the console scrolled, show L019 to L059. Three wheel notches show 9
+    lines of history, L010 first, with the live rows below; a key returns to live output, L019 first.
+    The bar's up arrow shows one line of history, L018, and a key returns again."""
+    t.command("term --classic /BIN/NUMBERS")
+    task, console = t.term()
+    t.wait(lambda: "L059" in t.lines(console), "the probe's lines")
+    t.step(3)
+    assert t.shown(41) == ["L%03d" % n for n in range(19, 60)], t.shown(41)
+    t.wheel(3)
+    t.step(2)
+    assert t.shown(12) == ["L%03d" % n for n in range(10, 22)], t.shown(12)
+    t.type("x")
+    t.step(3)
+    assert t.shown(1) == ["L019"], t.shown(1)
+    t.click(LEFT + WIDTH - MARGIN - BAR // 2, BODY_TOP + MARGIN + 8, ticks=3)
+    assert t.shown(2) == ["L018", "L019"], t.shown(2)
+    t.type("x")
+    t.step(3)
+    assert t.shown(1) == ["L019"], t.shown(1)
+    return task, console
+
+
+def term_flood_history(t, task, console, before):
+    """200 lines arrive while history is shown: the first shown line is kept until it is the oldest of
+    the 128 kept rows, then the view stays at the oldest, L091, every row whole and in order. A key
+    shows the live rows, L219 to L259; q ends the probe and TERM."""
+    t.wheel(3)
+    t.step(2)
+    assert t.shown(1) == ["L010"], t.shown(1)
+    t.m.tool("console_send", id=console, events=chars("f"))
+    t.wait(lambda: "L259" in t.lines(console), "the flood of 200 lines")
+    t.step(3)
+    rows = len(t.m.tool("console_cells", id=console)["lines"])
+    assert t.shown(rows) == ["L%03d" % n for n in range(91, 91 + rows)], t.shown(rows)
+    assert t.task_ids("TERM") == [task]
+    t.type("x")
+    t.step(3)
+    assert t.shown(41) == ["L%03d" % n for n in range(219, 260)], t.shown(41)
+    t.m.tool("console_send", id=console, events=chars("q"))
+    t.wait(lambda: t.gone(before), "TERM to end with the probe")
+
+
+def term_tiny(t):
+    """Six splits leave a 128 x 88 pane focused; TERM gets the right half of it, the least tile, 64 x 72
+    under its title: a 5 x 4 console, drawn, with the margin in the body colour. The console is at
+    least 1 x 1 at any size."""
+    for _ in range(6):
+        t.command("split")
+    t.step(4)
+    before = t.names()
+    t.command("term")
+    task, console = t.term()
+    t.wait(lambda: t.lines(console), "SHELL's prompt in the small TERM")
+    t.wait(lambda: t.size(console) == cells(64, 72), "the console to fit the least tile")
+    assert cells(8, 8) == (1, 1)
+    t.step(3)
+    assert t.task_ids("TERM") == [task]
+    kill(t, task, before)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "term.img"
         shutil.copyfile("build/gui-v2.img", disk)
         subprocess.run(["build/cons32-disk", disk, "put", "build/term-colours", "/BIN/COLOURS"], check=True)
+        subprocess.run(["build/cons32-disk", disk, "put", "build/term-lines", "/BIN/NUMBERS"], check=True)
         with Machine("build/cons32-mcp", "build/kernel.c32n", disk, "--graphics", "v2") as m:
             t = Term(m)
             t.step(8)
@@ -179,10 +284,18 @@ def main():
             t.shell = shells[0]
             task = term_shell(t, before)
             print("PASS term_shell")
+            term_resize(t)
+            print("PASS term_resize")
             term_kill(t, task, before)
             print("PASS term_kill")
             term_colours(t, before)
             print("PASS term_colours")
+            task, console = term_history(t)
+            print("PASS term_history")
+            term_flood_history(t, task, console, before)
+            print("PASS term_flood_history")
+            term_tiny(t)
+            print("PASS term_tiny")
             term_kill_desktop(t)
             print("PASS term_kill_desktop")
     print("TERM runs a program on its own console, draws its cells and ends its task tree with it")

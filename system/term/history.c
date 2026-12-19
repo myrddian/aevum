@@ -1,0 +1,192 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a
+ * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+#include <cons32.h>
+#include <kernel.h>
+#include <string.h>
+
+#include "term.h"
+
+/* TermView's reads: the live rows (ConRows), the history above them (ConScrollback) and the cursor,
+ * once a step, whatever arrived since the last read. A row that only moved is not drawn again: its
+ * pixels move (kit_window_scroll), so a line of output that scrolls the console costs one scroll
+ * and one row of text.
+ *
+ * Live, the view shows the console's rows; when the ring's top moved by k, the text moved up k rows.
+ * In history it shows back rows of history above them, and output that scrolls the console out
+ * adds to back, so the first shown line stays, until back reaches the rows kept: then the view
+ * stays at the oldest, and the text moves up. History is read as kept at one serial with the live
+ * rows; a serial that moved during the read means the kernel overwrote rows, so all are read again
+ * (spec/abi/kernel-v12.md). */
+
+#define TERM_READ_TRIES 4
+
+static int32_t clamp(int32_t value, int32_t least, int32_t most)
+{
+    return value < least ? least : value > most ? most : value;
+}
+
+/* Copies the live rows written since the last read, or all. False when the console's size changed
+ * during the copy, or it is gone: the next poll reads it all again. */
+static bool read_live(TermView *v, ConRowsInfo *info)
+{
+    int32_t size = v->cols * v->rows * 2;
+
+    info->since = v->since;
+    info->all = v->all ? 1u : 0u;
+    if (ConRows(v->console, v->cells, (uint32_t)size, info) != size) {
+        v->all = true;
+        return false;
+    }
+    v->since = info->since;
+    return true;
+}
+
+/* Brings back to history's serial s: the rows scrolled out since the last read are added, up to the
+ * rows kept. Returns how many rows the shown text moved up, at most the view's rows. */
+static int32_t follow(TermView *v, uint32_t s, int32_t top)
+{
+    uint32_t out = s - v->serial;
+    int32_t was = v->back;
+    uint32_t moved;
+
+    if (v->history) {
+        v->count = (int32_t)v->history->count;
+        v->serial = s;
+    }
+    if (out != 0) {
+        v->past_read = false;
+    }
+    if (was == 0) {
+        return (top - v->top + v->rows) % v->rows; /* a move of rows or more redraws every row */
+    }
+    v->back = out >= (uint32_t)v->count ? v->count : clamp(was + (int32_t)out, 0, v->count);
+    moved = out - (uint32_t)(v->back - was); /* the rows past the oldest kept */
+    return moved >= (uint32_t)v->rows ? v->rows : (int32_t)moved;
+}
+
+/* Moves the text that moved up and marks the rows that changed, where they show. */
+static void show_live(TermView *v, const ConRowsInfo *info, uint32_t s)
+{
+    bool live = v->back == 0;
+    int32_t moved = follow(v, s, info->top);
+
+    v->top = info->top;
+    if (v->all || moved >= v->rows) {
+        v->all = false;
+        term_view_mark(v, 0, v->rows);
+        return;
+    }
+    if (moved > 0) {
+        kit_window_scroll(v->window, term_view_text(v), -moved * KIT_GLYPH_H);
+        v->cursor_y -= live ? moved : 0; /* the cursor's cell moved with the text */
+    }
+    for (int32_t g = 0; g < v->rows; g++) {
+        if (info->rows[g / 32] & (1u << (g % 32))) {
+            term_view_mark(v, (g - v->top + v->rows) % v->rows + v->back, 1);
+        }
+    }
+}
+
+/* Copies the history rows shown, as kept at v->serial. False when output overtook the copy. */
+static bool read_past(TermView *v)
+{
+    int32_t shown = v->back < v->rows ? v->back : v->rows;
+
+    for (int32_t r = 0; r < shown; r++) {
+        uint32_t slot = (v->serial - (uint32_t)(v->back - r)) % CON_HISTORY_ROWS;
+        memcpy(v->past[r], v->history->rows[slot], (size_t)(v->cols * 2));
+    }
+    return v->history->serial == v->serial;
+}
+
+/* The cursor is shown live only; in history it is followed and drawn when the view returns. */
+static void poll_cursor(TermView *v)
+{
+    int32_t x = -1;
+    int32_t y = -1;
+
+    ConCursor(v->console, &x, &y);
+    if (x == v->cursor_x && y == v->cursor_y) {
+        return;
+    }
+    if (v->back == 0) {
+        term_view_mark(v, v->cursor_y, 1);
+        term_view_mark(v, y, 1);
+    }
+    v->cursor_x = x;
+    v->cursor_y = y;
+}
+
+/* The bar spans history and the live rows, and shows the first shown line. */
+static void sync_bar(TermView *v)
+{
+    int32_t range = (v->count + v->rows) << 16 | v->rows;
+    int32_t value = v->count - v->back;
+    KitValue k = {KIT_VALUE_INT, range, 0, 0};
+
+    if (range == v->bar_range && value == v->bar_value) {
+        return;
+    }
+    kit_set(v->bar, KIT_PROP_RANGE, &k);
+    k.number = value;
+    kit_set(v->bar, KIT_PROP_VALUE, &k);
+    v->bar_range = range;
+    v->bar_value = value;
+    kit_window_damage(v->window, v->bar->area);
+}
+
+void term_view_poll(TermView *v)
+{
+    ConRowsInfo info;
+
+    if (v->console <= 0) {
+        return;
+    }
+    for (int32_t tries = 0; tries < TERM_READ_TRIES; tries++) {
+        uint32_t s = v->history ? v->history->serial : 0;
+        if (!read_live(v, &info)) {
+            break;
+        }
+        show_live(v, &info, s);
+        if (v->back == 0 || v->past_read) {
+            break;
+        }
+        v->past_read = read_past(v);
+        if (v->past_read) {
+            break;
+        }
+    }
+    if (v->back > 0 && !v->past_read) {
+        v->past_torn = true; /* the step draws no history row: none is drawn torn or stale */
+    } else if (v->past_torn) {
+        v->past_torn = false;
+        term_view_mark(v, 0, v->back); /* the history rows that were left out */
+    }
+    poll_cursor(v);
+    sync_bar(v);
+}
+
+void term_view_back(TermView *v, int32_t back)
+{
+    back = clamp(back, 0, v->count);
+    if (v->console <= 0 || back == v->back) {
+        return;
+    }
+    if (v->back == 0) {
+        term_view_mark(v, v->cursor_y, 1); /* drawn again without the cursor where it moves to */
+    }
+    kit_window_scroll(v->window, term_view_text(v), (back - v->back) * KIT_GLYPH_H);
+    v->back = back;
+    v->past_read = false;
+    if (back == 0) {
+        term_view_mark(v, v->cursor_y, 1);
+    }
+    term_view_poll(v);
+}
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: GPL-3.0-or-later

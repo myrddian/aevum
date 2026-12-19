@@ -110,20 +110,23 @@ static void title(const char *program, char out[TERM_TITLE_MAX + 1])
     out[TERM_TITLE_MAX] = 0;
 }
 
-/* Makes the console for the view's size and starts the program on it. Returns the child's task id,
- * or a negative KERR with nothing left made. */
+/* Makes the console for the view's size, turns its history on before anything can scroll out, and
+ * starts the program on it. Returns the child's task id, or a negative KERR with nothing left made.
+ * A console with no history (ConScrollback's null) is shown live only. */
 static int32_t start_program(KitWindow *kw, TermView *view, const TermStart *start)
 {
     int32_t cols;
     int32_t rows;
     int32_t console;
     int32_t child;
+    const ConHistory *history;
 
     term_view_size(view->base.area, &cols, &rows);
     console = ConCreate(cols, rows);
     if (console < 0) {
         return console;
     }
+    history = ConScrollback(console);
     ConChildren(console);
     child = TaskRunWith(start->program, start->args[0] ? start->args : NULL, TASK_INTERACTIVE, 0);
     ConChildren(0);
@@ -131,7 +134,7 @@ static int32_t start_program(KitWindow *kw, TermView *view, const TermStart *sta
         ConFree(console);
         return child;
     }
-    term_view_attach(view, kw, console, cols, rows);
+    term_view_attach(view, kw, console, cols, rows, history);
     return child;
 }
 
@@ -160,10 +163,10 @@ int main(int argc, char **argv)
     parse(argc, argv, &start);
     title(start.program, name);
     kit_register(&term_view_class);
-    kw = kit_window_open(name, 80 * KIT_GLYPH_W + 2 * TERM_MARGIN, 30 * KIT_GLYPH_H + 2 * TERM_MARGIN,
-                         KIT_GLYPH_W + 2 * TERM_MARGIN, KIT_GLYPH_H + 2 * TERM_MARGIN);
+    kw = kit_window_open(name, 80 * KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN, 30 * KIT_GLYPH_H + 2 * TERM_MARGIN,
+                         KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN, KIT_GLYPH_H + 2 * TERM_MARGIN);
     view = (TermView *)kit_create(TERM_VIEW_CLASS, 0, 0, 0);
-    if (!kw || !view) {
+    if (!kw || !view || !view->bar) {
         Print("TERM: cannot open a window\n");
         kit_destroy((KitObject *)view);
         kit_window_close(kw);
