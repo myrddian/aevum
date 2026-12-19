@@ -68,8 +68,8 @@ These exports are services. Every other export is refused.
 | 7 | `TaskExit` | |
 | 9 | `TaskYield` | |
 | 10 | `TaskSleep` | |
-| 12 | `TaskId` | |
-| 13 | `TimeMs` | |
+| 12 | `TaskId` | None; [fast](#entry-and-exits) |
+| 13 | `TimeMs` | None; fast |
 | 18 | `FileSize` | Path copied in, at most 255 bytes, else `KERR_INVALID` |
 | 24 | `TaskInfo` | Record copied out after the call, destination checked before it |
 | 27 | `KeyAvail` | |
@@ -129,14 +129,17 @@ the parameter page. A protected task exits with `TaskExit`; a return from `__cc_
 
 ## Entry and exits
 
-User mode is entered only by `RESUME` (`WRCTX 30`) of the task's saved continuation, also for the
-first entry. Every exit from user mode is delivered to the kernel's user exit vector, which saves
-the continuation with its live operands in the process and restarts the task's kernel side on its
-own stack slot with interrupts enabled:
+User mode is entered only by `RESUME` (`WRCTX 30`) of the process's frame, also for the first
+entry. The kernel makes that frame the trap frame just before, so every exit from user mode is
+delivered, with its live operands, into the process's own frame and to the kernel's user exit
+vector, on exit stacks the processes share, with interrupts off. The vector answers some system
+calls itself; for every other exit it restarts the task's kernel side on its own stack slot with
+interrupts enabled:
 
 | Exit | MMU status | Kernel action |
 | --- | --- | --- |
-| `SYSCALL`, frame REASON 16 | `86` | Dispatch, write the result, resume at NPC |
+| `SYSCALL` of a fast service, or one answered with an error | `86` | In the vector: write the result, RESUME the frame at NPC |
+| Any other `SYSCALL`, frame REASON 16 | `86` | The task performs the call, then resumes at NPC |
 | Interrupt | `97` | The interrupt is served by the ordinary handler, which may switch tasks; resume at PC |
 | Any fault, privileged or illegal instruction | Other | `TRAP task` line, the task ends with -1 |
 
@@ -144,6 +147,17 @@ The kernel writes ROOT when it enters a process other than the one last loaded, 
 table edit, which empties both TLBs. Translations otherwise survive every exit and entry, as the
 ADR keeps them. A system call can block, sleep or be preempted like any kernel call. No fault is
 repaired and no multiword instruction is retried in this release.
+
+The fast services, `TaskId` and `TimeMs`, never block, open no interrupt window and take no
+fault, so the vector runs them on the exit stacks with interrupts off. An unknown or refused
+service number and a wrong argument count are answered there too. The fast path leaves the
+vector, ROOT and both TLBs as they are. An interrupt that arrives meanwhile is taken at the user
+PC as a new exit, so it still preempts the program.
+
+A null system call, `TaskId` through its stub, costs 481 clocks from one user entry to the next on
+the compact RTL, 446 of them outside user mode, and 559 on the C reference model. The same call
+performed by the task, as every other service is, costs about 1,700 clocks outside user mode. The
+bare microcode round trip, a guest that only RESUMEs, is 209.
 
 ## Tests
 

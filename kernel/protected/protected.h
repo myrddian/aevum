@@ -14,6 +14,7 @@
  * in physical mode on the stock microcode, which has none of the selectors used here. */
 
 #include "../kernel.h"
+#include "probe.h"
 
 /* Words of the protected profile's 340-byte trap frame (spec/isa/native-v6.md). Words 0 to 19
  * keep their v5.1 meaning; the live operand count follows, then the operands, oldest first. */
@@ -54,6 +55,7 @@ enum {
 #define MMU_KIND_TRAP 6u /* a privileged instruction or software trap, SYSCALL among them */
 #define MMU_KIND_IRQ 7u
 #define TRAP_SYSCALL 16u /* the frame's REASON for SYSCALL */
+#define MMU_STATUS_SYSCALL (MMU_STATUS_USER | MMU_KIND_TRAP) /* SYSCALL, or another user trap */
 
 /* Leaf and directory entry bits. */
 #define PTE_V 1u
@@ -101,11 +103,14 @@ typedef struct PStats {
 extern PStats protected_stats;
 
 /* One service: the export it serves, its argument words and whether its stub drops the result
- * word the dispatcher always returns. call reads the arguments oldest first. */
+ * word the dispatcher always returns. call reads the arguments oldest first. A fast service
+ * never blocks, opens no interrupt window, takes no fault and is short, so the user exit vector
+ * may run it on the exit frame's stacks with interrupts off (exit.c). */
 typedef struct PService {
     const void *export;
     uint8_t args;
     bool is_void;
+    bool fast;
     int32_t (*call)(const uint32_t *args);
 } PService;
 
@@ -131,7 +136,7 @@ int32_t user_copy_out(uint32_t va, const void *src, uint32_t bytes);
 int32_t user_string_in(char *dst, uint32_t va, uint32_t max);
 
 /* exit.c: user entry, the user exit vector and the service of each exit. */
-void protected_exit_init(void);
+void protected_frame_init(uint32_t *frame);
 void protected_attach(PProcess *process);
 PProcess *protected_current(void);
 void protected_tables_changed(void);
@@ -140,8 +145,11 @@ void ProtectedExit(void);
 
 /* syscall.c and services.c: the dispatcher and the services. */
 void protected_syscall(PProcess *process);
+bool protected_fast_syscall(uint32_t *frame);
 void protected_services_init(void);
 const PService *protected_service(uint32_t number);
+extern const PService *protected_services[PSERVICES];
+int32_t protected_service_error(uint32_t number);
 
 #endif
 

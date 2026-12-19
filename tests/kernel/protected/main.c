@@ -32,6 +32,20 @@ static int32_t run(const char *name, const uint32_t *params)
     return id < 0 ? id : TaskWait(id);
 }
 
+/* With PPROBE_ENABLED, the stages of the cheapest TaskId call, in edges from the user exit vector.
+ * The pause lets the RTL bench, which prints the screen every million clocks, show them. */
+static void report_probes(void)
+{
+    const uint32_t *b = pprobe_best;
+
+    if (b[PPROBE_RESUME] == 0) {
+        return;
+    }
+    Print("probe: vector %u serve %u call %u\n", b[PPROBE_VECTOR], b[PPROBE_SERVE], b[PPROBE_CALL]);
+    Print("probe: returned %u enter %u resume %u\n", b[PPROBE_RETURNED], b[PPROBE_ENTER], b[PPROBE_RESUME]);
+    TaskSleep(150);
+}
+
 static bool check_counters(void)
 {
     const PStats *stats = &protected_stats;
@@ -53,6 +67,12 @@ void KernelMain(void)
     int32_t code;
     bool ok = expect(protected_init() == 0, "protected_init");
 
+    for (code = 0; code < (int32_t)kernel_export_count; code++) {
+        if (kernel_exports[code].target == (const void *)&TaskId) {
+            pprobe_service = (uint32_t)code;
+        }
+    }
+
     MemInfo(&memory);
     params[PTEST_MODE] = PTEST_FAULT;
     params[PTEST_FILE_SIZE] = (uint32_t)FileSize(PTEST_PATH);
@@ -66,6 +86,7 @@ void KernelMain(void)
     Print("protected test: PTEST exit code %d\n", code);
     ok = expect(code == PTEST_PASS, "the full program passes") && ok;
     ok = check_counters() && ok;
+    report_probes();
     Print("protected test: %s\n", ok ? "PASS" : "FAIL");
     kernel_halt(ok ? 1u : 0u);
 }

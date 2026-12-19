@@ -6,47 +6,46 @@
 
 #include "protected.h"
 
-#include <string.h>
-
 /* User entry and the user exit (spec/abi/kernel-v16.md#entry-and-exits, ADR 0069).
  *
- * A protected task enters user mode only through protected_enter, which installs the user exit
- * vector, writes ROOT if another address space was loaded and RESUMEs the task's saved
- * continuation. Every exit from user mode, SYSCALL, an interrupt or a fault, is delivered to
- * ProtectedExit on the exit frame's stacks with interrupts off. It copies the frame into the
- * process, frees the frame, reinstalls the kernel's own trap vector (trap.c) and restarts the
- * task on its own stack slot in protected_serve, with interrupts on and no lock level, as a trap
- * recovery restarts a task. So a service runs as its task: it may block, be preempted and take
- * an ordinary kernel trap. An interrupt still pending at the exit is served there, as soon as the
- * restarted context enables interrupts, by the ordinary interrupt handler, which may switch
- * tasks. The continuation then resumes at PC, or after a system call at NPC with the result in
- * its operands. A fault the kernel cannot repair ends the task; the first release repairs none. */
+ * A protected task enters user mode only through protected_enter, which makes the process's own
+ * frame the trap frame with the user exit vector, writes ROOT if another address space was loaded
+ * and RESUMEs that frame. So every exit from user mode, SYSCALL, an interrupt or a fault, is
+ * delivered straight into the process's frame and to ProtectedExit, on the shared exit stacks with
+ * interrupts off: only one exit is served there at a time. A system call that needs no task
+ * context, a fast service or an error, is answered there and the frame RESUMEd in place, which is
+ * the fast path. For any other exit ProtectedExit reinstalls the kernel's own trap vector
+ * (trap.c) and restarts the task on its own stack slot in protected_serve, with interrupts on and
+ * no lock level, as a trap recovery restarts a task. So a service runs as its task: it may block,
+ * be preempted and take an ordinary kernel trap. An interrupt still pending at the exit is served
+ * there, as soon as the restarted context enables interrupts, by the ordinary interrupt handler,
+ * which may switch tasks. The continuation then resumes at PC, or after a system call at NPC with
+ * the result in its operands. A fault the kernel cannot repair ends the task; the first release
+ * repairs none. */
 
 #define EXIT_DATA_WORDS 256u
 #define EXIT_RETURN_WORDS 256u
 
 PStats protected_stats;
 
-static uint32_t exit_frame[PFRAME_WORDS];
 static uint32_t exit_data_stack[EXIT_DATA_WORDS];
 static uint32_t exit_return_stack[EXIT_RETURN_WORDS];
 static PProcess *processes[TASK_CAPACITY]; /* a task's process, or a stale or NULL pointer */
 static uint32_t loaded_root;               /* the ROOT last written, 0 after any table edit */
-static bool user_active;                   /* set from just before RESUME to the next exit */
+static PProcess *user_process;             /* whose frame is the trap frame, until its next exit */
 
-/* Fills the exit frame's trap stacks. */
-void protected_exit_init(void)
+/* Points frame's trap stacks at the exit stacks, once for each process. */
+void protected_frame_init(uint32_t *frame)
 {
     uint32_t ds_base = (uint32_t)&exit_data_stack[EXIT_DATA_WORDS];
     uint32_t rs_base = (uint32_t)&exit_return_stack[EXIT_RETURN_WORDS];
 
-    exit_frame[PFRAME_STATUS] = 0;
-    exit_frame[PFRAME_TRAP_DS_LIMIT] = (uint32_t)exit_data_stack;
-    exit_frame[PFRAME_TRAP_DS_BASE] = ds_base;
-    exit_frame[PFRAME_TRAP_DSP] = ds_base;
-    exit_frame[PFRAME_TRAP_RS_LIMIT] = (uint32_t)exit_return_stack;
-    exit_frame[PFRAME_TRAP_RS_BASE] = rs_base;
-    exit_frame[PFRAME_TRAP_RSP] = rs_base;
+    frame[PFRAME_TRAP_DS_LIMIT] = (uint32_t)exit_data_stack;
+    frame[PFRAME_TRAP_DS_BASE] = ds_base;
+    frame[PFRAME_TRAP_DSP] = ds_base;
+    frame[PFRAME_TRAP_RS_LIMIT] = (uint32_t)exit_return_stack;
+    frame[PFRAME_TRAP_RS_BASE] = rs_base;
+    frame[PFRAME_TRAP_RSP] = rs_base;
 }
 
 /* Makes process the running task's. The entry of an ended task is never read: only a task
@@ -77,14 +76,17 @@ void protected_tables_changed(void)
  * takes stays until the next exit, where sched_restart drops it: no kernel code runs meanwhile. */
 void protected_enter(PProcess *process)
 {
+    PPROBE(PPROBE_ENTER);
     kernel_lock();
-    exit_frame[PFRAME_STATUS] = 0;
-    __builtin_settvec(exit_frame, &ProtectedExit);
+    process->frame[PFRAME_STATUS] = 0;
+    __builtin_settvec(process->frame, &ProtectedExit);
     if (loaded_root != process->root) {
         __builtin_wrctx_mmu(MMU_ROOT, process->root);
         loaded_root = process->root;
     }
-    user_active = true;
+    user_process = process;
+    PPROBE(PPROBE_RESUME);
+    pprobe_finish();
     __builtin_wrctx_mmu(MMU_RESUME, (uint32_t)process->frame);
     Panic("protected_enter: RESUME returned");
 }
@@ -109,8 +111,8 @@ static void protected_serve(void)
     PProcess *process = protected_current();
     uint32_t kind = process->status & MMU_STATUS_KIND;
 
+    PPROBE(PPROBE_SERVE);
     if (kind == MMU_KIND_TRAP && process->frame[PFRAME_REASON] == TRAP_SYSCALL) {
-        protected_stats.syscalls++;
         protected_syscall(process);
     } else if (kind == MMU_KIND_IRQ) {
         protected_stats.interrupts++; /* served when this context enabled interrupts */
@@ -120,24 +122,39 @@ static void protected_serve(void)
     protected_enter(process);
 }
 
-/* The user exit vector, entered by trap delivery on the exit frame's stacks with interrupts off.
- * Only words up to the live operands are copied. A supervisor trap cannot arrive here unless the
- * kernel faults between installing this vector and RESUME, which is a kernel bug. */
+/* The exit the kernel cannot answer on the frame: frees the trap vector for the kernel's own
+ * (trap.c) and restarts the task in protected_serve, the continuation left in its frame. A
+ * supervisor trap cannot arrive here unless the kernel faults between installing the user exit
+ * vector and RESUME, which is a kernel bug. */
+static void exit_to_task(PProcess *process, uint32_t status)
+{
+    if (process == NULL || (status & MMU_STATUS_USER) == 0 || process->task != sched_current()) {
+        Panic("ProtectedExit: a trap outside user mode");
+    }
+    user_process = NULL;
+    process->status = status;
+    trap_init();
+    PPROBE(PPROBE_VECTOR);
+    sched_restart(process->task, &protected_serve);
+}
+
+/* The user exit vector, entered by trap delivery into the user process's frame, on the exit
+ * stacks with interrupts off and the lock level protected_enter took. A system call that needs
+ * no task context is answered in the frame, which RESUME then frees: the vector, ROOT and both
+ * TLBs stay as they are, and an interrupt that arrived meanwhile is taken at the user PC as a
+ * fresh exit. Every other exit is served by the task. */
 void ProtectedExit(void)
 {
     uint32_t status = __builtin_rdctx_mmu(MMU_STATUS);
-    PProcess *process = protected_current();
-    uint32_t count = exit_frame[PFRAME_COUNT];
+    PProcess *process = user_process;
 
-    if (!user_active || (status & MMU_STATUS_USER) == 0 || process == NULL || count > 64u) {
-        Panic("ProtectedExit: a trap outside user mode");
+    PPROBE(PPROBE_EXIT);
+    if (status == MMU_STATUS_SYSCALL && process != NULL && protected_fast_syscall(process->frame)) {
+        PPROBE(PPROBE_RESUME);
+        pprobe_finish();
+        __builtin_wrctx_mmu(MMU_RESUME, (uint32_t)process->frame);
     }
-    user_active = false;
-    memcpy(process->frame, exit_frame, (PFRAME_OPERANDS + count) * 4u);
-    process->status = status;
-    exit_frame[PFRAME_STATUS] = 0;
-    trap_init();
-    sched_restart(process->task, &protected_serve);
+    exit_to_task(process, status);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -12,45 +12,73 @@
  * and the stub pushes the number. Service n is kernel export n. The dispatcher consumes every
  * live word and leaves exactly one, the result, then the continuation resumes at NPC. A service
  * number that is no export, an export protected programs may not call and a call with the wrong
- * number of argument words each return an error word. None ends the caller. */
+ * number of argument words each return an error word. None ends the caller.
+ *
+ * The user exit vector first offers every system call to protected_fast_syscall, on the exit
+ * frame itself. A fast service, or any error, is answered there and the frame RESUMEd in place.
+ * Every other call is performed by protected_syscall in the restarted task (exit.c). */
 
-/* The result of service number with argc argument words at args. */
-static int32_t dispatch(uint32_t number, const uint32_t *args, uint32_t argc)
+/* The service number of a call that pushed none: no export has it. */
+#define NO_NUMBER 0xFFFFFFFFu
+
+/* The number on top of frame's count live operands: the call's service number. */
+#define NUMBER_OF(frame, count) ((count) != 0 ? (frame)[PFRAME_OPERANDS - 1u + (count)] : NO_NUMBER)
+
+/* The service of number, or NULL, read once from the table. */
+#define SERVICE_OF(number) ((number) < PSERVICES ? protected_services[number] : NULL)
+
+/* Makes the continuation in frame return result after the SYSCALL. The arguments are read where
+ * RESUME will find the result, which nothing else writes before the next exit. A macro, so the
+ * fast path makes no call for it. */
+#define FINISH(frame, result)                                                                     \
+    (protected_stats.syscalls++, (frame)[PFRAME_COUNT] = 1,                                       \
+     (frame)[PFRAME_OPERANDS] = (uint32_t)(result), (frame)[PFRAME_PC] = (frame)[PFRAME_NPC])
+
+/* Answers the system call in frame if it needs no task context: an error, or a fast service.
+ * Returns false, with frame unchanged, for a call protected_syscall must perform. This is the
+ * fast path: the table is read once and only the service, or the error lookup, is called. */
+bool protected_fast_syscall(uint32_t *frame)
 {
-    const PService *service;
+    uint32_t count = frame[PFRAME_COUNT];
+    uint32_t number = NUMBER_OF(frame, count);
+    const PService *service = SERVICE_OF(number);
+    int32_t result;
 
-    if (number >= kernel_export_count) {
-        protected_stats.unknown++;
-        return KERR_NO_SERVICE;
+    if (frame[PFRAME_REASON] != TRAP_SYSCALL) {
+        return false;
     }
-    service = protected_service(number);
-    if (service == NULL) {
-        protected_stats.refused++;
-        return KERR_REFUSED;
+    PPROBE_SERVICE(number);
+    if (service == NULL || service->args != count - 1u) {
+        result = protected_service_error(number);
+    } else if (!service->fast) {
+        return false;
+    } else {
+        PPROBE(PPROBE_CALL);
+        result = service->call(&frame[PFRAME_OPERANDS]);
+        PPROBE(PPROBE_RETURNED);
     }
-    if (argc != service->args) {
-        return KERR_INVALID;
-    }
-    return service->call(args);
+    FINISH(frame, result);
+    return true;
 }
 
-/* Performs the system call saved in process's frame and makes its continuation return the result
- * after the SYSCALL. The arguments are read where RESUME will find the result, which nothing
- * else writes before the next exit. */
+/* Performs the system call saved in process's frame as the running task, which may block. */
 void protected_syscall(PProcess *process)
 {
     uint32_t *frame = process->frame;
     uint32_t count = frame[PFRAME_COUNT];
-    int32_t result = KERR_NO_SERVICE;
+    uint32_t number = NUMBER_OF(frame, count);
+    const PService *service = SERVICE_OF(number);
+    int32_t result;
 
-    if (count != 0) {
-        result = dispatch(frame[PFRAME_OPERANDS + count - 1u], &frame[PFRAME_OPERANDS], count - 1u);
+    PPROBE_SERVICE(number);
+    if (service == NULL || service->args != count - 1u) {
+        result = protected_service_error(number);
     } else {
-        protected_stats.unknown++;
+        PPROBE(PPROBE_CALL);
+        result = service->call(&frame[PFRAME_OPERANDS]);
+        PPROBE(PPROBE_RETURNED);
     }
-    frame[PFRAME_COUNT] = 1;
-    frame[PFRAME_OPERANDS] = (uint32_t)result;
-    frame[PFRAME_PC] = frame[PFRAME_NPC];
+    FINISH(frame, result);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

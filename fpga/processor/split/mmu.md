@@ -205,8 +205,9 @@ after each of ROOT, FLUSH and a cleared ENABLE. Last, the real kernel built with
 its system call dispatcher (`build/kernel-protected-test.c32n`,
 [kernel v16](../../../spec/abi/kernel-v16.md)) boots, ends a protected program that writes its
 own text and runs another through system calls, copy-in and copy-out, refused pointers and
-services, and timer interrupts, then halts with 1. It prints the cheapest user round trip, about
-2,300 clocks for a warm system call through the dispatcher. The bench checks that no user
+services, and timer interrupts, then halts with 1. It prints the cheapest user round trip, a
+warm `TaskId` call answered in the user exit vector: 481 clocks, 446 of them outside user mode
+(2,340 before the fast path; the bare RESUME round trip is 209). The bench checks that no user
 transaction can reach physical MMIO. Both RAM configurations run the same
 cases. See [build 77](../../mister/compact-77.md) for fitted
 resources, timing and isolation checks with the RAM-based caches. Run

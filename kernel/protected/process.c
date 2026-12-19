@@ -51,7 +51,6 @@ int32_t protected_init(void)
         return KERR_NO_SPACE;
     }
     protected_stubs_build((uint32_t *)slot_page, (uint32_t *)(slot_page + PAGE_SIZE));
-    protected_exit_init();
     __builtin_wrctx_mmu(MMU_CTRL, MMU_CTRL_ENABLE);
     return 0;
 }
@@ -116,6 +115,7 @@ static void first_frame(PProcess *process, uint32_t entry)
     frame[PFRAME_IE] = 1;
     frame[PFRAME_COUNT] = 1;
     frame[PFRAME_OPERANDS] = PVA_PARAMS;
+    protected_frame_init(frame);
 }
 
 /* Every protected task starts here, on its own stack slot. A process it cannot build ends it

@@ -64,10 +64,11 @@ static int32_t call_sleep(const uint32_t *a)
     return 0;
 }
 
+/* TaskId's own body, one call shorter on the fast path. */
 static int32_t call_id(const uint32_t *a)
 {
     (void)a;
-    return TaskId();
+    return (int32_t)sched_current()->entry->id;
 }
 
 static int32_t call_time(const uint32_t *a)
@@ -188,29 +189,30 @@ static int32_t call_where(const uint32_t *a)
 }
 
 static const PService services[] = {
-    { &cons32_putc, 1, true, &call_putc },
-    { &cons32_puts, 1, true, &call_puts },
-    { &cons32_set_attr, 1, true, &call_set_attr },
-    { &TaskExit, 1, true, &call_exit },
-    { &TaskYield, 0, true, &call_yield },
-    { &TaskSleep, 1, true, &call_sleep },
-    { &TaskId, 0, false, &call_id },
-    { &TimeMs, 0, false, &call_time },
-    { &TaskInfo, 2, false, &call_task_info },
-    { &FileSize, 1, false, &call_file_size },
-    { &KeyAvail, 0, false, &call_key_avail },
-    { &EventAvail, 0, false, &call_event_avail },
-    { &ConGoto, 2, true, &call_goto },
-    { &ConClear, 0, true, &call_clear },
-    { &ConPutAt, 4, true, &call_put_at },
-    { &ConSize, 2, true, &call_size },
-    { &ConWhere, 2, false, &call_where },
-    { &MemInfo, 1, false, &call_mem_info },
-    { &DiskFree, 0, false, &call_disk_free },
+    { &cons32_putc, 1, true, false, &call_putc },
+    { &cons32_puts, 1, true, false, &call_puts },
+    { &cons32_set_attr, 1, true, false, &call_set_attr },
+    { &TaskExit, 1, true, false, &call_exit },
+    { &TaskYield, 0, true, false, &call_yield },
+    { &TaskSleep, 1, true, false, &call_sleep },
+    { &TaskId, 0, false, true, &call_id },
+    { &TimeMs, 0, false, true, &call_time },
+    { &TaskInfo, 2, false, false, &call_task_info },
+    { &FileSize, 1, false, false, &call_file_size },
+    { &KeyAvail, 0, false, false, &call_key_avail },
+    { &EventAvail, 0, false, false, &call_event_avail },
+    { &ConGoto, 2, true, false, &call_goto },
+    { &ConClear, 0, true, false, &call_clear },
+    { &ConPutAt, 4, true, false, &call_put_at },
+    { &ConSize, 2, true, false, &call_size },
+    { &ConWhere, 2, false, false, &call_where },
+    { &MemInfo, 1, false, false, &call_mem_info },
+    { &DiskFree, 0, false, false, &call_disk_free },
 };
 
-/* Each export's service, NULL for a refused one, filled once by protected_services_init. */
-static const PService *by_export[PSERVICES];
+/* Each export's service, NULL for a refused one, filled once by protected_services_init. It is
+ * static storage, so it is NULL past the last export too. */
+const PService *protected_services[PSERVICES];
 
 void protected_services_init(void)
 {
@@ -218,10 +220,10 @@ void protected_services_init(void)
     uint32_t j;
 
     for (i = 0; i < kernel_export_count && i < PSERVICES; i++) {
-        by_export[i] = NULL;
+        protected_services[i] = NULL;
         for (j = 0; j < sizeof services / sizeof services[0]; j++) {
             if (services[j].export == kernel_exports[i].target) {
-                by_export[i] = &services[j];
+                protected_services[i] = &services[j];
             }
         }
     }
@@ -230,7 +232,22 @@ void protected_services_init(void)
 /* The service of export number, or NULL when protected programs may not call it. */
 const PService *protected_service(uint32_t number)
 {
-    return number < kernel_export_count && number < PSERVICES ? by_export[number] : NULL;
+    return number < kernel_export_count && number < PSERVICES ? protected_services[number] : NULL;
+}
+
+/* The error result of a system call of number that names no service, or KERR_INVALID for one
+ * whose service takes another number of argument words. */
+int32_t protected_service_error(uint32_t number)
+{
+    if (number < PSERVICES && protected_services[number] != NULL) {
+        return KERR_INVALID;
+    }
+    if (number < kernel_export_count) {
+        protected_stats.refused++;
+        return KERR_REFUSED;
+    }
+    protected_stats.unknown++;
+    return KERR_NO_SERVICE;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
