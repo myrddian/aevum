@@ -11,7 +11,7 @@
 
 #include "../drawlist/drawlist.h"
 
-/* What the list being recorded holds: the last clip emitted, the (fg, bg) pair in each style slot, and
+/* What the list being recorded holds: the last clip emitted, the (fg, bg, font) triple in each style slot, and
  * whether a command has failed to fit. It belongs to the list, whichever canvas records into it, and
  * to one list at a time. When the list is another, or its count is not what the last command left,
  * something else wrote or reset it, and nothing is assumed: the clip and the styles are emitted
@@ -25,7 +25,7 @@ static struct {
     int32_t mark;
     bool clipped;
     KitRect clip;
-    uint32_t pair[DL_STYLES]; /* fg | bg << 8 | 1 << 16, or 0 for a slot not yet emitted */
+    uint32_t pair[DL_STYLES]; /* fg | bg << 8 | 1 << 16 | smooth << 17, or 0 for a slot not yet emitted */
     int32_t next;             /* the slot to reassign when all are in use */
     bool overflow;
 } rec;
@@ -102,11 +102,11 @@ static bool begin(KitCanvas *canvas)
     return true;
 }
 
-/* The slot holding (fg, bg), emitting STYLE into a free one, or else into the next in turn: -1 on
- * overflow. */
-static int32_t style(KitCanvas *canvas, uint8_t fg, uint8_t bg)
+/* The slot holding (fg, bg, smooth), emitting STYLE into a free one, or else into the next in turn:
+ * -1 on overflow. */
+static int32_t style(KitCanvas *canvas, uint8_t fg, uint8_t bg, bool smooth)
 {
-    uint32_t pair = fg | (uint32_t)bg << 8 | 1u << 16;
+    uint32_t pair = fg | (uint32_t)bg << 8 | 1u << 16 | (smooth ? 1u << 17 : 0u);
     int32_t slot = -1;
     for (int32_t i = 0; i < DL_STYLES; i++) {
         if (rec.pair[i] == pair) {
@@ -120,7 +120,7 @@ static int32_t style(KitCanvas *canvas, uint8_t fg, uint8_t bg)
         slot = rec.next;
         rec.next = (rec.next + 1) % DL_STYLES;
     }
-    if (!wrote(canvas, dl_style(canvas->list, slot, fg, bg))) {
+    if (!wrote(canvas, dl_style_font(canvas->list, slot, fg, bg, smooth))) {
         return -1;
     }
     rec.pair[slot] = pair;
@@ -134,13 +134,14 @@ void kit_record_fill(KitCanvas *canvas, KitRect seen, uint8_t color)
     }
 }
 
-void kit_record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg)
+void kit_record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
+                     bool smooth)
 {
     uint8_t styles[TEXT_CHUNK];
     if (!begin(canvas)) {
         return;
     }
-    int32_t slot = style(canvas, fg, bg);
+    int32_t slot = style(canvas, fg, bg, smooth);
     if (slot < 0) {
         return;
     }

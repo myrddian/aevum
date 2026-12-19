@@ -26,7 +26,12 @@
  * with both replies and the exposes the first window got meanwhile: the texture retired just after a
  * list must not cost the desktop a lost frame, which exposes every window that draws lists. It then
  * prints the reply to a first list of the second window that named the first one's command
- * allocation, which another window has bound: KERR_BUSY (-6). A last character closes the window.
+ * allocation, which another window has bound: KERR_BUSY (-6). A character then sends "AAAA" white
+ * on black in a smooth style and, beside it, in a classic one, and prints DRAW FONTS with the reply.
+ * A character then sends "AA" in six smooth styles of six (fg, bg) pairs, the first the same as
+ * before, one more than the desktop's pool of shades holds, and prints DRAW POOL with the reply. A
+ * character then sends "AA" in a seventh pair, which finds every pool pair shown by this window, and
+ * prints DRAW PINNED. A last character closes the window.
  *
  * The fourth list is text for the desktop's tile program: a row of 17 style pairs, which sets slot 0
  * again mid-row, runs on two places of the 8-pixel grid, glyphs that a clip cuts through, and a FILL
@@ -161,6 +166,36 @@ static int32_t slow(void)
     return status ? status : fill(&window, 60, false);
 }
 
+/* "AAAA" in style 4, smooth, at (8, 40) and in style 5, classic, at (88, 40), both 15 on 0. */
+static int32_t fonts(void)
+{
+    uint32_t list[24];
+    DlList l = {list, 24, 0};
+    const uint8_t chars[4] = {'A', 'A', 'A', 'A'};
+    const uint8_t smooth[4] = {4, 4, 4, 4};
+    const uint8_t classic[4] = {5, 5, 5, 5};
+    if (!dl_style_font(&l, 4, 15, 0, true) || !dl_style(&l, 5, 15, 0) || !dl_text(&l, 8, 40, chars, smooth, 4) ||
+        !dl_text(&l, 88, 40, chars, classic, 4)) {
+        return -100;
+    }
+    return gui_draw(&window, l.words, l.count, false);
+}
+
+/* "AA" at (8 + 16 i, 20) in smooth style 6 + i, colour 15 on i, for i from first to first + count - 1. */
+static int32_t pool(int32_t first, int32_t count)
+{
+    uint32_t list[64];
+    DlList l = {list, 64, 0};
+    const uint8_t chars[2] = {'A', 'A'};
+    for (int32_t i = first; i < first + count; i++) {
+        const uint8_t styles[2] = {(uint8_t)(6 + i), (uint8_t)(6 + i)};
+        if (!dl_style_font(&l, 6 + i, 15, (uint8_t)i, true) || !dl_text(&l, 8 + 16 * i, 20, chars, styles, 2)) {
+            return -100;
+        }
+    }
+    return gui_draw(&window, l.words, l.count, false);
+}
+
 static void wait_key(void)
 {
     while (!KeyAvail()) {
@@ -177,7 +212,7 @@ static bool show(const uint8_t *image)
 
 int main(void)
 {
-    DlTarget target = {expected, W, H, source, software_font()};
+    DlTarget target = {expected, W, H, source, software_font(), NULL};
     int32_t bounds[4];
     int32_t got[LISTS];
 
@@ -215,6 +250,12 @@ int main(void)
     wait_key();
     int32_t exposes = close_other();
     Print("DRAW CLOSED %d %d %d %d\n", closed[0], closed[1], exposes, closed[2]);
+    wait_key();
+    Print("DRAW FONTS %d\n", fonts());
+    wait_key();
+    Print("DRAW POOL %d\n", pool(0, 6));
+    wait_key();
+    Print("DRAW PINNED %d\n", pool(6, 1));
     wait_key();
     return gui_close(&window);
 }

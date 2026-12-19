@@ -6,7 +6,10 @@
 
 // Resizable pixel windows (gui.v1 types 13 and 14). GUI_OPEN_KIT opens a shared window on DESKTOP,
 // showing DESKTOP first when a tiled frame is shown, and records the client's least body size. A
-// request it refuses leaves the frame shown as it was.
+// request it refuses leaves the frame shown as it was. A request from a task that a reserved tile
+// waits for (PaneReserve), or from a task it started, fills that tile instead, in whatever frame
+// it is, and the client is told the tile's body as a resize at once; a layout change that moves
+// the tile tells it again (layout.HC). The body it is told is never under the least size.
 // The sizing control stops at that size, rounded up to whole cells. When a release of [#], a zoom
 // or a restore changes the body, the client gets GUI_EVENT_RESIZE with the new body size, posted
 // again each turn while its queue is full. The window keeps showing the old image, clipped, until
@@ -35,6 +38,50 @@ static Bool SurfaceSize(I32 w, I32 h)
     return PixelsSize(w, h) && h <= GUI_KIT_H_MAX;
 }
 
+// Fills reserved tile slot with a valid GUI_OPEN_KIT window from sender (SurfaceOpen) and tells
+// its client the tile's body when that differs from the images it opened with.
+static I32 SurfaceTile(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req, GuiOpenKit *kit)
+{
+    I32 result = ClientClaim(g, slot, sender, req);
+    class Pane *p = &g->panes[slot];
+
+    if (result < 0) {
+        return result;
+    }
+    p->least_w = kit->min_w;
+    p->least_h = kit->min_h;
+    p->told_w = kit->width;
+    p->told_h = kit->height;
+#ifdef GUI_V2
+    p->resizable = true;
+    SurfaceResized(p);
+#endif
+    return 0;
+}
+
+// The reserved tile that task, or the task that started it or one before that, waits for, or -1.
+// A tile whose task has ended, or whose id a later task reuses, or whose time is up, waits for none.
+static I32 SurfaceReserved(class GuiState *g, I32 task)
+{
+    KTaskInfo info;
+    I32 depth;
+    I32 i;
+
+    for (depth = 0; depth < PANE_TASKS && task > 1; depth++) {
+        for (i = 0; i < GUI_PANES_MAX; i++) {
+            class Pane *p = &g->panes[i];
+            if (p->used && p->kind == PANE_SHARED && p->reserved_task == task && !PaneReserveEnded(p)) {
+                return i;
+            }
+        }
+        if (TaskInfo(task, &info) != 0) {
+            return -1;
+        }
+        task = info.parent;
+    }
+    return -1;
+}
+
 static I32 SurfaceOpen(class GuiState *g, KMessage *msg)
 {
     GuiOpenKit kit;
@@ -57,6 +104,10 @@ static I32 SurfaceOpen(class GuiState *g, KMessage *msg)
     slot = ClientValid(g, msg->sender, &req);
     if (slot < 0) {
         return slot;
+    }
+    I32 reserved = SurfaceReserved(g, msg->sender);
+    if (reserved >= 0) {
+        return SurfaceTile(g, reserved, msg->sender, &req, &kit);
     }
 #ifdef GUI_V2
     Bool shown = !ON_DESK(g);
@@ -97,6 +148,20 @@ static I32 SurfaceFind(class GuiState *g, I32 handle)
     return -1;
 }
 
+#ifdef GUI_V2
+// The window's new image is drawn whole. In a tiled frame it is packed with the others in the
+// screen-sized staging allocation (staging.HC), whose space the old one keeps until the next layout:
+// a tile that grows, as TERM's first window does to fill its tile, would not fit. So the frame is
+// laid out again.
+static U0 SurfaceRedraw(class GuiState *g, class Pane *p)
+{
+    WindowDamage(g, p);
+    if (p->frame == g->frame && !ON_DESK(g)) {
+        g->dirty |= GUI_DIRTY_DESKTOP;
+    }
+}
+#endif
+
 // Moves a resizable window to the client's new range. The GUI shows image A of it next, in full.
 static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
 {
@@ -123,7 +188,7 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
     }
 #ifdef GUI_V2
     // A slot retires one texture at a time. Once retired, a window has no live texture until the
-    // next desktop frame has released the old one and allocated anew.
+    // next frame has released the old one and allocated anew.
     if (p->texture && retired[slot]) {
         return KERR_BUSY;
     }
@@ -150,7 +215,7 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
         DrawExpose(p);
     }
     p->image = 0;
-    WindowDamage(g, p);
+    SurfaceRedraw(g, p);
     // The window textures still held, for tests that look for a leak.
     "GUI surface %d %d\n", slot, desk_textures;
 #endif
@@ -194,11 +259,13 @@ static I32 SurfaceLeastH(class Pane *p)
     return p->resizable && h > DESK_MIN_H ? h : DESK_MIN_H;
 }
 
-// After a sizing release, a zoom or a restore: tells a resizable window's client of a new body.
+// After a sizing release, a zoom, a restore or a layout change: tells a resizable window's client
+// of a new body, never under its least size, in a width of whole words as images take.
 static U0 SurfaceResized(class Pane *p)
 {
-    I32 w = p->w;
-    I32 h = p->h - GUI_CELL_H;
+    I32 least_w = (p->least_w + 3) & ~3;
+    I32 w = p->w > least_w ? p->w : least_w;
+    I32 h = p->h - GUI_CELL_H > p->least_h ? p->h - GUI_CELL_H : p->least_h;
 
     if (!p->resizable || (w == p->told_w && h == p->told_h)) {
         return;

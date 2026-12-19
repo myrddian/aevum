@@ -55,6 +55,8 @@ enum {
 struct KitTheme {
     uint8_t role[KIT_ROLES];
     uint32_t stamp;
+    uint8_t text[16]; /* console colour i (a text attribute's nibble) to its palette index */
+    bool has_text;    /* text is filled: the desktop's reply carried it */
     const uint8_t *icons;
     uint32_t icon_count;
 };
@@ -269,6 +271,11 @@ int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon);
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
 void kit_bevel(KitCanvas *canvas, KitRect area, bool raised);
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role);
+/* count glyphs of text at x, y in palette indices fg and bg, not roles, so a terminal can draw any
+ * console colour. Recording, smooth selects the smooth font; in pixel mode it draws Classic. It clips
+ * as kit_text does. */
+void kit_text_styled(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
+                     bool smooth);
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled);
 /* For a class that wrote canvas->pixels in r itself: records r of the page as PIXELS, or as KEYED
  * when keyed, after the class filled r in the page with KIT_CANVAS_KEY wherever it drew nothing.
@@ -307,6 +314,11 @@ enum {
 };
 
 int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out);
+
+/* Decodes a GUI_THEME_GET reply of size bytes into out: the roles and stamp, and when size covers
+ * it the console colour map, which sets has_text (otherwise it is cleared). Leaves the icons alone.
+ * KERR_INVALID for a short reply. */
+int32_t kit_theme_parse(const uint8_t *data, int32_t size, struct KitTheme *out);
 
 /* Decode a console event word. Buttons 6 and 7 are the wheel, a press and a release for each notch:
  * the press decodes to KIT_EV_WHEEL with code +1 (6, up) or -1 (7, down) and the release to

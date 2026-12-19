@@ -12,6 +12,9 @@
 #include <string.h>
 
 #define GUI_SERVICE "gui.v1"
+/* The task name of /BIN/TERM's watcher thread (system/term/wait.c), which the desktop does not take
+ * for TERM's program (system/gui/task_tree.HC). */
+#define GUI_TERM_WATCHER "TERMWAKE"
 #define GUI_OPEN 1u
 #define GUI_PRESENT 2u
 #define GUI_CLOSE 3u
@@ -24,10 +27,14 @@
 #define GUI_CLIP_CLEAR 10u
 #define GUI_PRESENT_RECT 11u
 /* No payload. The reply carries GUI_THEME_ROLES role bytes, each a palette index, then the theme's
- * 32-bit stamp, which changes at each theme switch. */
+ * 32-bit stamp, which changes at each theme switch, then GUI_THEME_TEXT bytes: the console colour
+ * map, attribute colour i to its palette index. A client that reads only the first
+ * GUI_THEME_REPLY_BYTES bytes sees the older reply. */
 #define GUI_THEME_GET 12u
 #define GUI_THEME_ROLES 16u
 #define GUI_THEME_REPLY_BYTES (GUI_THEME_ROLES + 4u)
+#define GUI_THEME_TEXT 16u
+#define GUI_THEME_REPLY_TEXT_BYTES (GUI_THEME_REPLY_BYTES + GUI_THEME_TEXT)
 /* The one-way event word posted to every pixel window's events port after a theme switch. */
 #define GUI_EVENT_THEME 0x0C000000u
 /* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */

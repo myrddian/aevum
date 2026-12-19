@@ -48,6 +48,7 @@ static I32 CompactSurface(Bool boot, CoreResource *resource, CoreView *view)
 #include "blit_pp.HC"
 #include "tile_fallback.HC"
 #include "tile_text.HC"
+#include "smooth_text.HC"
 
 static I32 TextOpen();
 
@@ -68,6 +69,9 @@ static I32 CompactOpen(Bool boot)
     }
     if (!status) {
         status = TileOpen(boot);
+    }
+    if (!status) {
+        status = SmoothOpen(boot);
     }
     return status ? status : TextOpen();
 }

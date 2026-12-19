@@ -43,7 +43,9 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
     } else {
         result = CommandOpen(g, o->target, !strcmp(o->kind, "listener") ? "--desktop" : "");
     }
-    if (result < 0) {
+    // A TERM window on DESKTOP comes once TERM runs: no pane yet (CommandOpen). In a tiled frame
+    // no pane means TERM ended before its tile was kept.
+    if (result < 0 && !(result == COMMAND_NO_PANE && ON_DESK(g))) {
         CmdlineMessage(g, "Cannot launch ", o->label);
         return result;
     }
@@ -178,8 +180,11 @@ static U0 ObjectListen(class GuiState *g, I32 slot)
         CmdlineMessage(g, "Object exceeds Listener queue", "");
         return;
     }
+    // A Listener in TERM gets the form as TERM's --type text; one in a text pane gets it pushed here.
+    term_type = form;
     I32 pane = CommandOpen(g, OBJECT_LISP, "--desktop");
-    if (pane >= 0) {
+    term_type = NULL;
+    if (pane >= 0 && g->panes[pane].kind == PANE_TEXT) {
         for (I32 i = 0; form[i]; i++) {
             if (ConPush(g->panes[pane].console, (ROUTE_CHAR << 24) | form[i])) {
                 CmdlineMessage(g, "Listener input failed", "");

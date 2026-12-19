@@ -5,6 +5,8 @@
 
 """Exercise the compact desktop via the hardware mouse and indexed scanout."""
 
+import os
+
 from lisp_demos import Machine
 
 DOWN, UP, ESC = 0x03010001, 0x03000001, 0x0700001B
@@ -77,7 +79,7 @@ def run(m):
 
 
 if __name__ == "__main__":
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
+    with Machine("build/cons32-mcp", "build/kernel.c32n", os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"),
                  "--disk-volatile", "--graphics", "v2") as guest:
         run(guest)
 

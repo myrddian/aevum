@@ -6,26 +6,32 @@
 """Count visible changes on compact V2, independently of the GUI's FPS display."""
 
 import argparse
+import os
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 from compact import DOWN, UP, Machine, motion
+from desk_shell import desk_console
 
 CLOCK = 16_000_000
 HZ = 60
 SECONDS = 5
 
 
+# The desktop image: default.img, or the TERM=OFF copy a make rule names (ruling R14, make/gui.mk).
+IMAGE = os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img")
+
+
 def guest(build, disk=None):
-    return Machine(build / "cons32-mcp", build / "kernel.c32n", disk or build / "default.img",
+    return Machine(build / "cons32-mcp", build / "kernel.c32n", disk or Path(IMAGE),
                    "--disk-volatile", "--graphics", "v2")
 
 
 def load_disk(build, tmp):
     disk = Path(tmp) / "console.img"
-    shutil.copyfile(build / "default.img", disk)
+    shutil.copyfile(IMAGE, disk)
     subprocess.run([build / "cons32-disk", disk, "put", "build/gui-console-load",
                     "/BIN/TST/LOAD"], check=True)
     return disk
@@ -51,6 +57,11 @@ def video(m):
     assert state["width"] == 1024 and v["inline_cp"] and v["frame_published"], state
     assert not (v["list_error"] or v["commit_refusals"] or v["upload_refusals"]), v
     return state
+
+
+def desk_shell(m):
+    """DESKTOP's boot shell console (desk_shell.py), 4 with TERM=OFF."""
+    return desk_console(m.tool) or 4
 
 
 def settle(m, seconds=2):

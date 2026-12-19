@@ -15,11 +15,28 @@ static I32 failure;
 static Bool CompactDisplay();
 // Draw lists record into the draft between frames (draw_gpu.HC). list_only says the open draft
 // holds nothing but list commands, and draft_lists that it holds some, so a lost one posts expose.
-// list_fence is the newest list draft submitted ahead of its frame, which waits for it.
+// list_fence is the newest list draft submitted ahead of its frame, which waits for it, and
+// list_waits counts those waits: a list draft submitted before the last one has run.
 static Bool list_running, list_only, draft_lists;
 static CoreFence list_fence;
+static U32 list_waits;
 static U0 DrawLost(class GuiState *g);
 static U0 DrawExpose(class Pane *p);
+// The RGB of the palette entries the GUI has loaded, which smooth text's shades are made from
+// (smooth_text.HC). Every load makes the live shades again, so a theme change rewrites them.
+static U32 screen_rgb[256];
+static U0 SmoothRefresh();
+
+static U0 ScreenColours(U32 first, U32 *rgb, U32 count)
+{
+    if (!failure) {
+        failure = core_palette(display, 0, first, rgb, count);
+    }
+    if (!failure) {
+        memcpy(screen_rgb + first, rgb, count * 4);
+        SmoothRefresh();
+    }
+}
 
 #include "staging.HC"
 #include "../include/software_font.h"
@@ -81,8 +98,8 @@ static U0 ScreenPalette(class Theme *t)
         if (compact_display) {
             CompactInvalidate();
         }
-        failure = core_palette(display, 0, 0, t->palette, THEME_COLOURS);
     }
+    ScreenColours(0, t->palette, THEME_COLOURS);
 }
 
 // Only obscured text panes need clipping. Their backing rows supply
@@ -219,6 +236,7 @@ static U0 ListWait()
     if (list_fence) {
         I32 status = core_wait(display, list_fence, CORE_PUBLISHED, 1000);
         list_fence = 0;
+        list_waits++;
         if (status) {
             failure = failure ? failure : status;
             draft_lists = true;

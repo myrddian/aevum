@@ -101,36 +101,44 @@ static void glyph_whole(KitCanvas *canvas, int32_t x, int32_t y, uint8_t ch, uin
     }
 }
 
-/* Records the glyphs of text that are at least partly visible, the clip cutting the rest. */
-static void record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg, uint8_t bg)
+/* Records the glyphs of count that are at least partly visible, the clip cutting the rest. */
+static void record_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg,
+                        uint8_t bg, bool smooth)
 {
-    int32_t count = (int32_t)strlen(text);
     KitRect seen = visible(canvas, (KitRect){x, y, count * KIT_GLYPH_W, KIT_GLYPH_H});
     if (!seen.w || !seen.h) {
         return;
     }
     int32_t first = (seen.x - x) / KIT_GLYPH_W;
     int32_t last = (seen.x + seen.w - 1 - x) / KIT_GLYPH_W;
-    kit_record_text(canvas, x + first * KIT_GLYPH_W, y, text + first, last - first + 1, fg, bg);
+    kit_record_text(canvas, x + first * KIT_GLYPH_W, y, text + first, last - first + 1, fg, bg, smooth);
+}
+
+void kit_text_styled(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
+                     bool smooth)
+{
+    if (count <= 0) {
+        return;
+    }
+    if (canvas->list) {
+        record_text(canvas, x, y, text, count, fg, bg, smooth);
+        return;
+    }
+    for (int32_t i = 0; i < count; i++, x += KIT_GLYPH_W) {
+        KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
+        KitRect seen = visible(canvas, cell);
+        if (seen.w == KIT_GLYPH_W && seen.h == KIT_GLYPH_H) {
+            glyph_whole(canvas, x, y, (uint8_t)text[i], fg, bg);
+        } else if (seen.w && seen.h) {
+            glyph(canvas, x, y, (uint8_t)text[i], fg, bg);
+        }
+    }
 }
 
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role)
 {
-    uint8_t fg = role_color(canvas, fg_role);
-    uint8_t bg = role_color(canvas, bg_role);
-    if (canvas->list) {
-        record_text(canvas, x, y, text, fg, bg);
-        return;
-    }
-    for (; *text; text++, x += KIT_GLYPH_W) {
-        KitRect cell = {x, y, KIT_GLYPH_W, KIT_GLYPH_H};
-        KitRect seen = visible(canvas, cell);
-        if (seen.w == KIT_GLYPH_W && seen.h == KIT_GLYPH_H) {
-            glyph_whole(canvas, x, y, (uint8_t)*text, fg, bg);
-        } else if (seen.w && seen.h) {
-            glyph(canvas, x, y, (uint8_t)*text, fg, bg);
-        }
-    }
+    kit_text_styled(canvas, x, y, text, (int32_t)strlen(text), role_color(canvas, fg_role),
+                    role_color(canvas, bg_role), false);
 }
 
 /* Recording, an icon is drawn into the page over KIT_CANVAS_KEY and recorded as KEYED. */
@@ -149,18 +157,30 @@ void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disab
     if (!canvas->theme->icons || icon >= canvas->theme->icon_count || (canvas->list && kit_record_full(canvas))) {
         return;
     }
-    KitRect seen = canvas->list ? icon_page(canvas, x, y) : (KitRect){0, 0, 0, 0};
-    if (canvas->list && (!seen.w || !seen.h)) {
+    KitRect whole = {x, y, KIT_ICON_SIZE, KIT_ICON_SIZE};
+    KitRect seen = canvas->list ? icon_page(canvas, x, y) : visible(canvas, whole);
+    if (!seen.w || !seen.h) {
         return;
     }
+    // Clipped once: each visible row of the bitmap is written straight into its row of pixels.
     const uint8_t *bitmap = canvas->theme->icons + icon * KIT_ICON_SIZE * KIT_ICON_SIZE;
-    for (int32_t row = 0; row < KIT_ICON_SIZE; row++) {
-        for (int32_t col = 0; col < KIT_ICON_SIZE; col++) {
-            uint8_t index = bitmap[row * KIT_ICON_SIZE + col];
-            if (!index || (disabled && ((row + col) & 1))) {
-                continue;
+    uint8_t dark = role_color(canvas, KIT_ROLE_DARK);
+    for (int32_t row = seen.y - y; row < seen.y + seen.h - y; row++) {
+        const uint8_t *from = bitmap + row * KIT_ICON_SIZE;
+        uint8_t *to = canvas->pixels + (y + row) * canvas->stride + x;
+        int32_t end = seen.x + seen.w - x;
+        if (!disabled) {
+            for (int32_t col = seen.x - x; col < end; col++) {
+                if (from[col]) {
+                    to[col] = from[col];
+                }
             }
-            put(canvas, x + col, y + row, disabled ? role_color(canvas, KIT_ROLE_DARK) : index);
+            continue;
+        }
+        for (int32_t col = seen.x - x; col < end; col++) {
+            if (from[col] && !((row + col) & 1)) {
+                to[col] = dark;
+            }
         }
     }
     if (canvas->list) {

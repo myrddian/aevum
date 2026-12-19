@@ -37,6 +37,11 @@ int32_t gui_present_rect(GuiWindow *window, int32_t x, int32_t y, int32_t width,
 /* Returns 1 for an event, 0 for empty, or a negative KERR, including KERR_NOT_FOUND
  * when the session or window closed. Motion coordinates are local to the pane body. */
 int32_t gui_poll(GuiWindow *window, uint32_t *event);
+/* As gui_poll; with wait it blocks until a message arrives. An empty post from any task but the GUI,
+ * such as the wake gui_wake sends from another thread of the program, returns 0. */
+int32_t gui_receive(GuiWindow *window, uint32_t *event, bool wait);
+/* Posts that wake to the window's port, from another thread of the program that owns it. */
+int32_t gui_wake(GuiWindow *window);
 int32_t gui_close(GuiWindow *window);
 
 /* A resizable window on DESKTOP, which the GUI shows first if MAIN is showing. The body is at
@@ -89,6 +94,8 @@ int32_t gui_clip_copy(const GuiClipPart *parts, uint32_t count);
 int32_t gui_clip_list(GuiClipFormat *formats, uint32_t capacity);
 /* Returns the byte count. Pass NULL for a size query. No partial copies. */
 int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity);
+/* Copies the first min(size, capacity) bytes and returns that count; dst may be NULL only for 0. */
+int32_t gui_clip_read_head(uint32_t type, void *dst, uint32_t capacity);
 int32_t gui_clip_clear(void);
 
 #endif

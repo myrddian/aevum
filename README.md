@@ -874,7 +874,9 @@ the GUI command line, **F11** cycles windows and **F12** cycles workspaces.
 Run `make run-gui-v2-tiled` to start on MAIN. In an existing V2 session
 use F9 or enter `desktop` on the GUI command line. To start there on your
 own disk, set `SESSION=/BIN/GUI`, `DESKTOP=ON` and `THEME=FRIENDLY` on separate
-lines in `/SYS/BOOT.CFG`.
+lines in `/SYS/BOOT.CFG`. `TERM=ON`, as the default images set it, opens
+shells and other console programs in TERM windows; `TERM=OFF` keeps the
+older text panes.
 All GUI run targets use volatile copies of the disk.
 
 **Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.

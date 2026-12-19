@@ -38,6 +38,9 @@ void check_scroll(void);
 /* Canvas calls recorded as draw commands, on an in-memory canvas (kit_probe_record.c). */
 void check_record(void);
 
+/* kit_text_styled and the console colour map, on an in-memory canvas (kit_probe_styled.c). */
+void check_styled(void);
+
 /* A window drawing with lists through a fake desktop, against one in pixels (kit_probe_lists.c). */
 void check_lists(void);
 

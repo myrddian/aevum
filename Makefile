@@ -77,7 +77,7 @@ build/%.o: hardware/%.c $(C_HEADERS) | build
 # The boot font is generated from its text art. Only the object that includes it depends on it.
 build/devices/text.o: build/font8x16.h
 
-build/cons32-fontgen: tools/fontgen/main.odin | build
+build/cons32-fontgen: $(wildcard tools/fontgen/*.odin) | build
 	$(ODIN) build tools/fontgen $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
 
 build/font8x16.h: assets/font8x16.txt build/cons32-fontgen
@@ -85,6 +85,13 @@ build/font8x16.h: assets/font8x16.txt build/cons32-fontgen
 
 build/font8x16.bin: assets/font8x16.txt build/cons32-fontgen
 	build/cons32-fontgen --bin $< > $@.tmp && mv $@.tmp $@
+
+# The smooth font is committed output of tools/fontsmooth/render.py. The build never runs that tool.
+build/font8x16_smooth.h: assets/font8x16-smooth.txt build/cons32-fontgen
+	build/cons32-fontgen --smooth $< > $@.tmp && mv $@.tmp $@
+
+build/font8x16_smooth.bin: assets/font8x16-smooth.txt build/cons32-fontgen
+	build/cons32-fontgen --smooth --bin $< > $@.tmp && mv $@.tmp $@
 
 # The source directories are prerequisites so that adding or removing a file regenerates the list.
 # A directory's time also moves when an editor writes a file in it, so the list is replaced only
@@ -345,9 +352,10 @@ test-memory: build/cons32-monitor build/memory-demo.c32u build/cons32-native bui
 	sh tests/integration/memory.sh build/cons32-monitor build/memory-demo.c32u
 	sh tests/integration/ram_size.sh build/cons32-monitor build/cons32-native build/cons32-mcp
 
-test-native: build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1 build/font8x16.bin
+test-native: build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1 build/font8x16.bin build/font8x16_smooth.bin build/font8x16_smooth.h
 	$(ODIN) test native $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/native-test
-	sh tests/integration/fontbin.sh build/cons32-fontgen assets/font8x16.txt build/font8x16.bin
+	sh tests/integration/fontbin.sh build/cons32-fontgen assets/font8x16.txt build/font8x16.bin \
+		assets/font8x16-smooth.txt build/font8x16_smooth.bin build/font8x16_smooth.h
 	sh tests/integration/native.sh build/cons32-native build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1
 	sh tests/integration/native-pairs.sh build/cons32-native build/cons32-monitor-v1 build/cons32-mcp-v1
 	sh tests/integration/native-blocks.sh build/cons32-native build/cons32-monitor-v1
@@ -856,7 +864,7 @@ DESKTOP_LISP = system/lisp/desktop/DESKTOP.LSP
 build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) examples/gui/HERO.PX \
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
-                     build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/programs/ROBO2 build/programs/TERM build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
                      build/gravitas build/GRAV.DAT \
                      build/patchbay build/BAY.DAT \
                      build/overtone build/OVER.DSP build/PANEL.DAT \
@@ -865,13 +873,14 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
 	cp $< $@.tmp
 	cp system/BOOT.CFG $@.cfg
-	printf 'DESKTOP=ON\nTHEME=FRIENDLY\n' >> $@.cfg
+	printf 'DESKTOP=ON\nTHEME=FRIENDLY\nTERM=ON\n' >> $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	build/cons32-disk $@.tmp write build/programs/GUI2 /BIN/GUI
 	build/cons32-disk $@.tmp put $(DESKTOP_LISP) /LISP/DESKTOP.LSP
 	build/cons32-disk $@.tmp put examples/gui/HERO.PX /DEMO/HERO.PX
 	build/cons32-disk $@.tmp put build/programs/CREATE /BIN/CREATE
+	build/cons32-disk $@.tmp put build/programs/TERM /BIN/TERM
 	build/cons32-disk $@.tmp put system/create/start.c /DEMO/START.C
 	build/cons32-disk $@.tmp put system/create/start.lsp /DEMO/START.LSP
 	build/cons32-disk $@.tmp put build/cart-main.o /SYS/LIB/CARTMAIN.O
@@ -1449,6 +1458,7 @@ demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o 
 
 include make/gui.mk
 include make/kit.mk
+include make/term.mk
 include make/logo.mk
 include make/dsp.mk
 

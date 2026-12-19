@@ -33,7 +33,9 @@ def boot(image, *options):
 class Desktop:
     def __init__(self, machine):
         self.m = machine
-        for _ in range(3):
+        # The boot shells are TERM windows (TERM=ON), which this obsolete emulator_2 profile draws in
+        # software: the GUI is busy with their first frames for about 300M clocks.
+        for _ in range(7):
             machine.step(50_000_000)
 
     def send(self, *events, text="", clocks=16_000_000):
@@ -54,6 +56,15 @@ class Desktop:
 
     def lines(self, number):
         return [s for s in self.m.tool("console_cells", id=number)["lines"] if s]
+
+    def until(self, number, text, tries=12):
+        """Steps until console number shows a line with text in it: a Listener or other console
+        window starts in a TERM, which loads its program and types the Listener's form to it."""
+        for _ in range(tries):
+            if any(text in line for line in self.lines(number)):
+                return
+            self.m.step(50_000_000)
+        raise AssertionError((text, self.lines(number)))
 
     def inspect(self, index, kind):
         self.click(60, 68 + 80 * index, 3)
@@ -79,6 +90,24 @@ def logo_object():
         d.expect(9, "LOGO")
 
 
+def double_click():
+    # A double click opens an object once; a click after the double-click time opens it again.
+    with boot(IMAGE, "--disk-volatile") as machine:
+        d = Desktop(machine)
+        press = [0x02000000 | (228 << 10) | 60, 0x03010001, 0x03000001]
+        d.send(*press, *press)
+        for _ in range(3):
+            machine.step(50_000_000)
+
+        def pixels():
+            return sum(t["name"] == "PIXEL" for t in machine.tool("task_list")["tasks"])
+        assert pixels() == 1, machine.tool("task_list")
+        d.click(60, 228)
+        for _ in range(3):
+            machine.step(50_000_000)
+        assert pixels() == 2, machine.tool("task_list")
+
+
 def create(image):
     with boot(IMAGE, "--disk-out", image) as machine:
         d = Desktop(machine)
@@ -93,8 +122,8 @@ def create(image):
         d.click(464, 440)
         for _ in range(3):
             machine.step(50_000_000)
+        d.until(5, '("LINK1" "shadow" "/HOME/USER/DESKTOP/LINK1.OBJ")')
         d.expect(9, "LISP LISTENER")
-        assert '("LINK1" "shadow" "/HOME/USER/DESKTOP/LINK1.OBJ")' in d.lines(5), d.lines(5)
         d.send(text="(read-text-file (car (cdr (cdr *object*))))\n", clocks=40_000_000)
         assert "TARGET=pixel" in d.lines(5), d.lines(5)
         d.send(text='(write-text-file "/HOME/USER/DESKTOP/TEST FILE.TXT" "hello from Lisp")\n', clocks=40_000_000)
@@ -103,9 +132,7 @@ def create(image):
         d.inspect(0, "document")
         d.expect(18, "@TEST FILE.TXT")
         d.send(text="o")
-        for _ in range(5):
-            machine.step(50_000_000)
-        assert "hello from Lisp" in d.lines(6), d.lines(6)
+        d.until(6, "hello from Lisp")
 
 
 def rename(image):
@@ -164,10 +191,9 @@ def users(image):
         d.expect(20, "PIXEL.OBJ")
         d.dismiss()
         d.click(60, 468)
-        for _ in range(3):
-            machine.step(50_000_000)
+        d.until(5, "Starting native Lisp")  # the Listener's TERM window has the focus
         d.send(text="(+ 20 22)\n")
-        assert "42" in d.lines(5), d.lines(5)
+        d.until(5, "42")
         d.click(60, 148)
         machine.step(40_000_000)
         assert "PIXEL" in d.lines(6), d.lines(6)
@@ -235,10 +261,9 @@ def folders(image):
         # Lisp changes a descriptor while the GUI still holds its old revision.
         d.send(0x01010043, text="desktop\n")
         d.click(60, 468)
-        for _ in range(3):
-            machine.step(50_000_000)
+        d.until(5, "Starting native Lisp")
         d.send(text='(write-text-file "/HOME/USER/DESKTOP/MUSIC.OBJ" "changed")\n', clocks=40_000_000)
-        assert "0" in d.lines(5), d.lines(5)
+        d.until(5, "0")
         d.drag(308, 628)
         d.expect(45, "Desktop changed")
         d.send(0x01010043, text="desktop\n")
@@ -280,6 +305,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         saved = Path(directory) / "session.img"
         logo_object()
+        double_click()
         create(saved)
         rename(saved)
         invalid(saved)

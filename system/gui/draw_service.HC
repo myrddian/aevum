@@ -8,13 +8,15 @@
 // handle, its writable image by offset, and a range of drawlist commands in the window's command
 // allocation. The first list binds that allocation to the pane, which maps it until the pane ends.
 // It must be no window, launch record or clipboard item. The client can still write it, so the GUI
-// copies the list into draw_words and reads only the copy. On V2 a window on DESKTOP with a texture
-// runs it on the GPU path (draw_gpu.HC). Elsewhere it takes the software path: the list runs into
+// copies the list into draw_words and reads only the copy. On V2 a window of the shown frame with a
+// texture, on DESKTOP or in a tiled frame (ADR 0069), runs it on the GPU path (draw_gpu.HC).
+// Otherwise it takes the software path: the list runs into
 // the GUI's copy of the window, and its bounds join the patch the next frame uploads. The lists of
 // a step that continues hold their bounds in draw_held until the last one. A window's first list
 // that runs is logged as "GUI lists <slot>".
 #include "../drawlist/drawlist.h"
 #include "../include/software_font.h"
+#include "../../build/font8x16_smooth.h"
 
 static U32 draw_words[GUI_DRAW_BYTES / 4];
 
@@ -43,6 +45,9 @@ static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
         return KERR_BUSY;
     }
     p->draw_handle = handle;
+#ifdef GUI_V2
+    draw_hidden[p - g->panes] = false; // the slot's last window may have left it set
+#endif
     return 0;
 }
 
@@ -64,14 +69,43 @@ static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 }
 
 #ifdef GUI_V2
-// The GPU path: the list goes into the texture, and a list the device lost has the client redraw.
+
+// The windows of the frame now shown whose lists were skipped while it was hidden draw again whole
+// (DrawExpose), on the GPU path now that their frame shows. A window that has bound no list is not
+// one of them, whatever its slot last held. FrameSwitch calls it.
+static U0 DrawShown(class GuiState *g)
+{
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->draw_handle && p->frame == g->frame) {
+            draw_hidden[i] = false;
+            DrawExpose(p);
+        }
+    }
+}
+
+// A window in a hidden frame, or any while the screen is lent, skips its lists, which the GUI's copy
+// would otherwise draw in software, smooth text a pixel at a time, often whole windows after a loan
+// or at boot, and while a full-screen program wants the CPU: its frame's return (DrawShown), or the
+// screen's (DrawLost), has it draw again. Returns 0, or KERR_INVALID for a list that fails its check.
+static I32 DrawSkip(class GuiState *g, class Pane *p, DlTarget *t, GuiDraw *req)
+{
+    if (dl_check(t, draw_words, req->list.size / 4) != 0) {
+        return KERR_INVALID;
+    }
+    draw_hidden[p - g->panes] = p->frame != g->frame;
+    p->draw_gpu = false;
+    p->drawn = true;
+    p->close_asked = false;
+    return 0;
+}
+
+// The GPU path, begun by GpuStart: the list goes into the texture, and a list the device lost has
+// the client redraw.
 static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
 {
     I32 bounds[4];
 
-    if (!p->draw_gpu) {
-        GpuStart(p);
-    }
     GpuList(p, page, draw_words, req->list.size / 4, bounds);
     if (failure) {
         DrawExpose(p);
@@ -97,15 +131,21 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     t.height = p->surface_h;
     t.page = p->shared_base + req->page;
     t.font = software_font();
+    t.smooth = cons32_smooth_font;
 #ifdef GUI_V2
+    if (p->frame != g->frame || g->lent || g->reopen) {
+        return DrawSkip(g, p, &t, req);
+    }
     if (GpuReady(g, p)) {
         if (dl_check(&t, draw_words, req->list.size / 4) != 0) {
             return KERR_INVALID;
         }
-        p->drawn = true;
-        p->close_asked = false;
-        DrawGpu(g, p, req, p->shared_base + req->page);
-        return 0;
+        if (p->draw_gpu || GpuStart(p)) {
+            p->drawn = true;
+            p->close_asked = false;
+            DrawGpu(g, p, req, p->shared_base + req->page);
+            return 0;
+        }
     }
     if (p->draw_gpu) {
         DrawExpose(p);

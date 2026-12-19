@@ -83,9 +83,7 @@ static U0 SkyPrepare()
     CoreSurface s = {0, GUI_WIDTH, SKY_ROWS, GUI_WIDTH, 8, CORE_VRAM, 0, 0};
     I32 far[17] = {83, 66, 72, 58, 76, 87, 80, 72, 91, 77, 94, 99, 108, 104, 90, 77, 84};
     I32 near[17] = {74, 87, 94, 90, 93, 103, 91, 97, 100, 105, 110, 117, 128, 123, 108, 100, 91};
-    if (!failure) {
-        failure = core_palette(display, 0, SKY_FIRST, sky_colours, 32);
-    }
+    ScreenColours(SKY_FIRST, sky_colours, 32);
     if (failure || (landscape && !core_view_info(display, landscape, &s))) {
         return;
     }

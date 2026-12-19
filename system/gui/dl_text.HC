@@ -10,6 +10,7 @@
 // flush lays each group out in rows of its own in the staging map, two entries a glyph as TileUpdate
 // writes them, and queues the batch in the ring (draw_ring.HC) as one band: the texture's pixels as
 // its backdrop, then a tile draw for each group (dl_text_band.HC). Style slot k is palette bank k.
+// A smooth style's runs are drawn from the smooth atlas (smooth_text.HC) in groups of their own.
 // The batch is flushed before a command that touches one of its runs, before a STYLE that changes a
 // slot one of its runs uses, and when it is full, so every command still lands in list order.
 
@@ -29,7 +30,7 @@ class TextRun {
 };
 
 class TextGroup {
-    I32 key;       // the grid, x & 7 | (y & 7) << 3, and 64 when its glyphs are clipped
+    I32 key;       // the grid, x & 7 | (y & 7) << 3, 64 when its glyphs are clipped, 128 when smooth
     I32 clip[4];   // a clipped group's clip
     I32 box[4];    // the union of its runs' parts
     I32 x, y;      // the image point of its first map entry
@@ -44,6 +45,7 @@ class TextLine {
 class TextDraw {
     CoreRect area; // within the image
     I32 x, y;      // the image point that map row 0, column 0 would be at
+    Bool smooth;   // drawn from the smooth atlas
 };
 
 class TextBand {
@@ -59,6 +61,8 @@ static I32 text_line_count;
 static I32 text_box[4]; // and their union
 static U32 text_used;   // the style slots they use
 static U8 text_fg[DL_STYLES], text_bg[DL_STYLES];
+static U32 text_smooth;                  // the style slots in the smooth font
+static U8 text_ramp[DL_STYLES][16];      // and their shades' palette entries
 static class Pane *text_pane;
 
 // What the flushes left for the ring's next drain.
@@ -80,6 +84,7 @@ static U0 TextBegin(class Pane *p)
     text_pane = p;
     memset(text_fg, 0, sizeof(text_fg));
     memset(text_bg, 0, sizeof(text_bg));
+    text_smooth = 0;
 }
 
 static Bool BoxesMeet(I32 *a, I32 *b)
@@ -153,7 +158,7 @@ static I32 TextGroupFor(I32 key, I32 *clip, I32 *v)
     I32 found = -1;
     for (I32 i = 0; i < text_group_count; i++) {
         class TextGroup *g = &text_groups[i];
-        if (g->key == key && (key < 64 || !memcmp(g->clip, clip, sizeof(g->clip)))) {
+        if (g->key == key && (!(key & 64) || !memcmp(g->clip, clip, sizeof(g->clip)))) {
             found = i;
         }
     }
@@ -213,13 +218,18 @@ static U0 TextExtent(I32 *v)
 }
 
 // Adds the TEXT command c, whose part inside clip is v, to the batch. False when the tile program
-// cannot draw it, which leaves it to the caller.
+// cannot draw it, as for a run with styles in both fonts, which leaves it to the caller.
 static Bool TextAdd(U32 *c, I32 *clip, I32 *v)
 {
     I32 x = c[1];
     I32 y = c[2];
+    U32 slots = TextSlots(c);
+    U32 smooth = slots & text_smooth;
+    if (smooth && smooth != slots) {
+        return false;
+    }
     Bool whole = v[0] == x && v[1] == y && v[2] == x + 8 * (I32)c[3] && v[3] == y + DL_GLYPH_H;
-    I32 key = (x & 7) | (y & 7) << 3 | (whole ? 0 : 64);
+    I32 key = (x & 7) | (y & 7) << 3 | (whole ? 0 : 64) | (smooth ? 128 : 0);
     Bool room = text_run_count < TEXT_RUNS && text_line_count < TEXT_LINES;
     I32 g = room ? TextGroupFor(key, clip, v) : -1;
     if (g < 0) {
@@ -233,7 +243,7 @@ static Bool TextAdd(U32 *c, I32 *clip, I32 *v)
     r->c = c;
     r->group = g;
     memcpy(r->v, v, sizeof(r->v));
-    text_used |= TextSlots(c);
+    text_used |= slots;
     TextExtent(v);
     return true;
 }
@@ -254,14 +264,19 @@ static U0 TextTouch(I32 *v)
     }
 }
 
-// STYLE k fg bg: a run in the batch keeps the colours it was given.
-static U0 TextStyle(I32 k, U8 fg, U8 bg)
+// STYLE k fg bg: a run in the batch keeps the colours and the font it was given.
+static U0 TextStyle(I32 k, U8 fg, U8 bg, Bool smooth)
 {
-    if ((text_used & 1u << k) && (text_fg[k] != fg || text_bg[k] != bg)) {
+    U32 bit = 1u << k;
+    if ((text_used & bit) && (text_fg[k] != fg || text_bg[k] != bg || ((text_smooth & bit) != 0) != smooth)) {
         TextFlush();
     }
     text_fg[k] = fg;
     text_bg[k] = bg;
+    text_smooth = smooth ? text_smooth | bit : text_smooth & ~bit;
+    if (smooth) {
+        SmoothRamp(text_ramp[k], fg, bg, &text_pane->smooth_pairs);
+    }
 }
 
 #include "dl_text_band.HC"

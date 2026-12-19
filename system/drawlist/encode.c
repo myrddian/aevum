@@ -49,11 +49,16 @@ bool dl_fill(DlList *l, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t inde
 
 bool dl_style(DlList *l, int32_t k, uint8_t fg, uint8_t bg)
 {
+    return dl_style_font(l, k, fg, bg, false);
+}
+
+bool dl_style_font(DlList *l, int32_t k, uint8_t fg, uint8_t bg, bool smooth)
+{
     uint32_t *c = begin(l, DL_STYLE, 4);
     if (!c) {
         return false;
     }
-    c[1] = (uint32_t)k;
+    c[1] = (uint32_t)k | (smooth ? DL_STYLE_SMOOTH : 0u);
     c[2] = fg;
     c[3] = bg;
     return true;

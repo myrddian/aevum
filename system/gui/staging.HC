@@ -109,7 +109,7 @@ static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
         return;
     }
     U8 *src = p->surface + y * p->surface_w + x;
-    U32 offset = p->image_offset + y * stride + x;
+    U32 offset = (p->texture ? 0 : p->image_offset) + y * stride + x;
     if (w == p->surface_w) {
         failure = core_upload(display, target, offset, src, w * h, NULL);
         return;
@@ -128,7 +128,13 @@ static Bool ScreenCopy(class Pane *p, I32 x, I32 y, I32 w, I32 h, I32 *now)
     if (failure) {
         return false;
     }
-    if (p->pages == GUI_RASTER_PAGES - 1) {
+    if (p->texture) {
+        // A tiled pane with a texture (tile_gpu.HC) holds its whole surface there already. On the GPU
+        // path the texture is current and the GUI's copy stale, so nothing is uploaded.
+        if (!p->draw_gpu && now[2] && now[3]) {
+            ScreenUpload(p, now[0], now[1], now[2], now[3]);
+        }
+    } else if (p->pages == GUI_RASTER_PAGES - 1) {
         ScreenImage(p, w, h);
         ScreenUpload(p, x, y, w, h);
     } else if (now[2] && now[3]) {

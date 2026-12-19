@@ -36,7 +36,7 @@ int main(int argc, char **argv)
     if (result == 0) {
         result = (int32_t)msg.type;
     }
-    if (result == 0 && msg.size != THEME_ROLES + sizeof stamp) {
+    if (result == 0 && msg.size < THEME_ROLES + sizeof stamp) {
         result = KERR_INVALID;
     }
     if (result != 0) {

@@ -34,7 +34,8 @@ Runs of identical solid rows use a glyph fill with transparent side cells
 where the background matches the pane body.
 
 In tiled frames visible pane bodies share a screen-sized VRAM allocation. Layout changes
-repack them. Pixel consoles upload changed spans rounded out to whole
+repack them. A shared window that has sent a draw list keeps a full image of its own
+instead, as on DESKTOP, which the frame copies from. Pixel consoles upload changed spans rounded out to whole
 words, and a shared window swap uploads its visible image. All uploads
 finish before the first copy pins the allocation. The next raster page
 reuses the same VRAM pixels. The compositor redraws both pages after
@@ -141,7 +142,10 @@ the right and below each window, clipped to the desktop and hidden by
 higher windows. The shadow occupies no client cells or hit area. Its
 output colours use session palette indices 96–175 for light shading and
 176–255 for deeper shading, each ordered by the source indices 0–15
-then 32–95. An overlap takes the darker shade once. The GUI reads the
+then 32–95. Indices 16–30 are the desktop's smooth text shades (see
+draw lists, type 17): under a shadow each takes the shade of its pair's
+background (the 1/4 and 2/4 blends) or foreground (the 3/4 blend), so
+shadowed smooth text is not anti-aliased. An overlap takes the darker shade once. The GUI reads the
 first `SHADOWS=` line in `/SYS/BOOT.CFG`. Setting `SHADOWS=OFF` disables
 shadows and the extra palette setup. Tiled panes do not cast shadows.
 
@@ -214,7 +218,9 @@ rename are separate kernel calls. An occupied destination is refused.
 Moving an entry outside the desktop tree breaks references until the ID
 returns. The GUI does not drag ordinary files or directories.
 
-Click to open. Right-click an exposed object to inspect it. The modal
+Click to open. A click within 500 ms of the last click that opened an
+object, or of a click ignored this way, opens nothing, so a double click
+opens once. Right-click an exposed object to inspect it. The modal
 inspector consumes input until an action or Escape. Choose Open (`o` or
 Return), Make shadow (`s`) in the current folder or Lisp Listener (`l`).
 In a subfolder Pin to desktop (`p`) creates a shadow at the root and
@@ -275,7 +281,8 @@ do not authenticate tasks.
 
 Include [cons32_gui.h](../../compiler/runtime/include/cons32_gui.h) and link
 `/SYS/LIB/LIBGUI.O` with libc. Start with a zero-initialised `GuiWindow` in
-the task that will own it. The same task makes all calls. Do not copy a live
+the task that will own it. The same task makes all calls, but for `gui_wake`, which another thread
+of the program makes (below). Do not copy a live
 window or change its fields. Each task can have one pixel window and multiple console panes.
 
 | Call | Result |
@@ -285,6 +292,8 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
 | `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
+| `gui_receive(&w, &event, wait)` | As `gui_poll`; with `wait`, after blocking until a message arrives, and 0 for a wake |
+| `gui_wake(&w)` | 0 once a wake is posted to the window's port, or the port's error |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
@@ -293,11 +302,20 @@ window or change its fields. Each task can have one pixel window and multiple co
 The nonempty title is at most 31 bytes. Width is a multiple of four from
 4 to 1024. Height is 1 to 768. Images are rows of palette indices, one byte
 per pixel and exactly `w.width` bytes per row. The first 16 colours follow
-the session theme. On DESKTOP a new window opens in front. In a tiled
+the session theme. On V2, indices 16–30 are reserved by the desktop for smooth text shades: their
+colours change as smooth styles come and go, so a client image should not use them. On DESKTOP a new window opens in front. In a tiled
 frame the GUI splits the focused pane along its longer side or fills an
 empty frame. It clips the fixed image to the body under the title
 and fills any unused area in the theme's body colour. Resizing changes the
 viewport. It preserves the image dimensions.
+
+A program can wait for its window's input instead of polling for it. `gui_receive` with `wait`
+blocks the owning task until a message reaches the window's port. Something the GUI does not post,
+such as a change in a console the program shows, can still end that wait: another thread of the
+program (`TaskSpawnFn`) calls `gui_wake`, which posts an empty message to the port. `gui_receive`
+returns 0 for that wake, where `gui_poll` returns `KERR_INVALID` for any message the GUI did not
+send. A program that wakes itself so must take every wake with `gui_receive` before it polls with
+`gui_poll` again; `/BIN/TERM` does so (`system/term/wait.c`).
 
 ### Resizable windows
 
@@ -308,6 +326,29 @@ and `min_h` from 1 to the height. The window opens on DESKTOP. When MAIN or
 another tiled frame is showing, the GUI shows DESKTOP first, as F9 does,
 and F9 returns to that frame. A request the GUI refuses leaves the frame
 shown as it was.
+
+The exception is `/BIN/TERM`. Started by the desktop while a tiled frame
+is showing, from the command line or as a console window (below), it gets a reserved tile: the split of the focused pane that
+any program would get, empty under a title of its task name. The first
+`gui_open_kit` from that task, or from a task it started, fills the tile
+in whatever frame holds it, and the frame shown does not change. The GUI
+then posts the resize event below with the tile's body, the tile less its
+16 pixel title, at once when that differs from the opening image, and
+again whenever a split, a close or a divider changes the tile's size. A
+body under the least body is reported at the least body, with the width
+rounded up to a multiple of 4, and is clipped. A tile that no window claims within 5 seconds,
+or whose task ends first, closes. On DESKTOP, `/BIN/TERM` opens as any
+other program does, as a floating window and with no text pane of its own.
+
+With `TERM=ON` in `/SYS/BOOT.CFG` (and no `BENCH=`), console windows are
+TERM windows: the boot shell of each new frame, `split`'s SHELL, and a
+program run from the command line or a desktop object that would get a
+text pane run as `/BIN/TERM [--type TEXT] program args...`, the arguments
+packed so that each keeps its spaces. A Listener object's form reaches
+Lisp as `--type`, which TERM types to its program once it runs. Logo, the
+programs `/SYS/PIXELS.TXT` lists, `gui_console_open` and the rescue
+console keep their own panes, and when `/BIN/TERM` does not start, the
+text pane opens instead. `TERM=OFF`, or no `TERM=` line, keeps text panes.
 
 A desktop window's body, the part under its 16 pixel title, is at most
 1024 × 688: the zoomed window is 1024 × 704 including the title, between
@@ -560,6 +601,7 @@ can agree on new types without changing the GUI or kernel.
 | `gui_clip_copy(parts, count)` | 0 after replacing the entire item |
 | `gui_clip_list(formats, capacity)` | Number of formats in publication order, zero if empty |
 | `gui_clip_read(type, dst, capacity)` | Byte count of the requested representation |
+| `gui_clip_read_head(type, dst, capacity)` | Byte count copied: the representation's first `capacity` bytes at most |
 | `gui_clip_clear()` | 0 after releasing the current item |
 
 Each `GuiClipPart` gives the type, size in bytes and source address.
@@ -575,6 +617,10 @@ the item. It expires when the GUI exits and stays local to the guest.
 List capacity counts `GuiClipFormat` entries (type and byte size). Read
 capacity counts bytes. Pass NULL as the output to query the required
 count. An undersized buffer returns `KERR_NO_SPACE` without partial output.
+`gui_clip_read_head` is the one call that copies part of a representation: it
+copies the first `min(size, capacity)` bytes and returns that count. Its
+output may be NULL only with a capacity of 0, which returns 0 when the format
+is present; otherwise NULL returns `KERR_INVALID`.
 An absent format or service returns `KERR_NOT_FOUND`. Malformed offers
 return `KERR_INVALID`. Each call sees the current item independently.
 If the item disappears before mapping, read returns `KERR_BUSY` and the
@@ -715,24 +761,44 @@ the GUI first copies the list into its own memory, then checks and runs only
 the copy. It runs the list before it replies, so the client may reuse the
 range at once. `GUI_DRAW_CONTINUES` (bit 0 of the flags) marks every list of a
 step but the last: the GUI runs each at once but shows the window's changes
-only after the last. While such a step is open on the GPU path the DESKTOP
-frame composes nothing, for at most 250 ms once per step, and not while the
+only after the last. While such a step is open on the GPU path the shown frame,
+DESKTOP or tiled, composes nothing, for at most 250 ms once per step, and not while the
 window is minimised; after that the GUI shows the step as far as it has run,
 and each later list of the step as it comes, so a client that never sends the
-last list, or sends its lists slowly, cannot stop the desktop. A GUI that knows type 17 accepts lists for every window
+last list, or sends its lists slowly, cannot stop the desktop. A STYLE command's `k` word is the style number (0 to 15) and, in bit 8
+(`DL_STYLE_SMOOTH`, 0x100), a font bit: text in that style is drawn from the
+smooth 8 x 16 font, where the classic style uses the bitmap font. Every other bit
+of `k` must be zero. A GUI that does not know the bit refuses the list as
+malformed with `KERR_INVALID`, and the client then paints pixels. A style keeps
+its font until the next STYLE for that number. Where the GUI draws a list on the GPU, a smooth glyph
+shows its coverage on 5 levels: bg, three blends 1/4, 2/4 and 3/4 of the way from bg to fg, and fg.
+The blends are palette entries 16 to 30, which V2 GUI2 reserves for five (fg, bg) pairs at a time.
+A pair keeps its entries while any open window may still show it, until that window is drawn again
+whole from the GUI's copy. A style whose pair finds no free entries, a style whose fg or bg is itself
+16 to 30, and the software path draw fg where the coverage is 8 or more and bg elsewhere. A theme
+change rewrites the blends' colours.
+A GUI that knows type 17 accepts lists for every window
 for the window's whole life, whatever its frame or display path, and never
 refuses a well-formed one later. Only a GUI without type 17 refuses it, with
 `KERR_INVALID` to the first list, after which the client presents pixels for
-the window's life. On V2, while the DESKTOP frame is shown and the display is
-not lent, the GUI records the list into the window's video memory image as part
-of its next frame and stops keeping its own copy current. Elsewhere it runs the list in
-software into its copy of the window and uploads the changed area as a present
-rectangle does. When the GUI loses or replaces the image of a window that has
-sent a draw list, after a full-screen program borrowed the display, a frame
-that failed with lists in it, a new image after a resize, or a list or present
-that the GUI had to run in its stale copy, it posts the event word
-`GUI_EVENT_EXPOSE` (0x0F000000) to the window. The client then redraws the whole
-window. The event can come at any time, and more than once. A full event queue
+the window's life. On V2, while the window's frame is shown, DESKTOP or tiled,
+and the display is not lent, the GUI records the list into the window's video
+memory image as part of its next frame and stops keeping its own copy current
+(ADR 0069). A window in a tiled frame gets that image at the first frame after
+its first list, and again after each resize, so the list before it takes the
+software path, which runs the list in software into the GUI's copy of the
+window and uploads the changed area as a present rectangle does. A list for a
+window whose frame is not shown, or any list while the display is lent, is
+checked and then dropped: it changes nothing on the screen and nothing in the
+GUI's copy. So is a list that comes while the GUI is opening the display again
+after a loan. Such a window gets `GUI_EVENT_EXPOSE` when its frame is shown
+again, or when the display comes back after the loan. When the GUI loses or
+replaces the image of a window that has sent a draw list, after a full-screen
+program borrowed the display, a frame that failed with lists in it, a new image
+after a resize, or a list or present that the GUI had to run in its stale copy,
+it also posts the event word `GUI_EVENT_EXPOSE` (0x0F000000) to the window. A
+client that draws with lists must redraw the whole window on every expose. The
+event can come at any time, and more than once. A full event queue
 does not lose it: the GUI posts it again each turn until it is delivered, and keeps the
 window's lists off the GPU path (running them in its stale copy) until then.
 
@@ -743,8 +809,13 @@ per-window pixel console, device lease or graphics call in the client.
 
 ### Theme roles and toolbar icons
 
-Theme get (type 12) needs no window. Its reply is 20 bytes: 16 role bytes, then
-the theme's 32-bit stamp. Each role byte is the palette index that a LIBKIT
+Theme get (type 12) needs no window. Its reply is 36 bytes: 16 role bytes, the
+theme's 32-bit stamp, then 16 console colour bytes. A client that reads only the
+first 20 bytes sees the earlier reply, and LIBKIT treats a 20-byte reply as one
+without the console colours (`has_text` false). The console colour byte `i` is
+the palette index, in the same ranges as a role byte, that the theme's `textmap`
+gives text attribute colour `i` (0 to 15), so a terminal can draw any
+attribute with the desktop's own colours. Each role byte is the palette index that a LIBKIT
 role draws with, in `KIT_ROLE_*` order: ink, face, light, dark, bar, chip,
 pane, pane_ink, select, select_ink, status, status_ink, error, go, stop and
 accent. An index is 0 to 15, a theme colour, or 64 to 95, a workstation colour

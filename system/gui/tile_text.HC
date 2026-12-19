@@ -117,9 +117,14 @@ static U0 TileUpdate(I32 y)
     recent_style = k;
 }
 
-// Upload consecutive rows as one block before the first draw pins the map.
+static U0 ListWait(); // display_v2.HC
+
+// Upload consecutive rows as one block before the first draw pins the map. Lists submitted ahead of
+// the frame may name the map through the text programs' bindings, and the device refuses an upload
+// into it until they have run (ruling R18): they are waited for first.
 static U0 TileUpload()
 {
+    ListWait();
     for (I32 y = 0; y < COMPACT_ROWS && !failure;) {
         if (!compact_row[y].right) {
             y++;

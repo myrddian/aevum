@@ -166,13 +166,25 @@ static U0 ObjectTag(class GuiState *g)
     visible = true;
 }
 
+// A click opens an object. Further clicks within OPEN_REPEAT_MS of the last, the rest of a double
+// or triple click, open nothing, whichever object they land on: a folder that opened may have put
+// another object under the pointer. Each such click restarts the wait.
+#define OPEN_REPEAT_MS 500
+static U32 opened_at;
+static Bool opened_once;
+
 static U0 FolderRelease(class GuiState *g)
 {
     I32 dest = FolderDestination(g);
     if (dest != NO_FOLDER && dest != held_object) {
         FolderMove(g, held_object, dest);
     } else if (DeskHit(g) < 0 && ObjectHit(g) == held_object) {
-        ObjectOpen(g, held_object);
+        U32 now = TimeMs();
+        if (!opened_once || now - opened_at >= OPEN_REPEAT_MS) {
+            ObjectOpen(g, held_object);
+        }
+        opened_at = now;
+        opened_once = true;
     }
 }
 

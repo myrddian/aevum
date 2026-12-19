@@ -20,6 +20,7 @@ typedef struct {
     Box clip;
     Box touched;
     uint8_t fg[DL_STYLES], bg[DL_STYLES];
+    bool smooth[DL_STYLES];
 } Run;
 
 /* The list may be in memory its client can still write, so each word is read once, through this. */
@@ -76,7 +77,8 @@ static bool shape_ok(const DlTarget *t, const uint32_t *c)
     case DL_FILL:
         return words == 6 && rect_ok(c) && c[5] < 256;
     case DL_STYLE:
-        return words == 4 && c[1] < DL_STYLES && c[2] < 256 && c[3] < 256;
+        return words == 4 && (c[1] & ~(DL_STYLES - 1u | DL_STYLE_SMOOTH)) == 0 && c[2] < 256 &&
+               c[3] < 256;
     case DL_TEXT:
         return words >= 4 && text_ok(c, words);
     case DL_COPY:
@@ -189,6 +191,23 @@ static void glyph_whole(Run *r, int32_t x, int32_t y, uint8_t ch, uint8_t fg, ui
     }
 }
 
+/* A smooth glyph, clipped per pixel: coverage of 8 or more is fg. */
+static void glyph_smooth(Run *r, int32_t x, int32_t y, uint8_t ch, uint8_t fg, uint8_t bg)
+{
+    const volatile uint8_t *rows = r->t->smooth + (uint32_t)ch * 64;
+    for (int32_t row = 0; row < DL_GLYPH_H; row++) {
+        int32_t py = y + row;
+        for (int32_t col = 0; col < DL_GLYPH_W; col++) {
+            int32_t px = x + col;
+            if (px >= r->clip.x0 && px < r->clip.x1 && py >= r->clip.y0 && py < r->clip.y1) {
+                uint32_t pair = rows[row * 4 + col / 2];
+                uint32_t cover = (col & 1) ? pair >> 4 : pair & 0xfu;
+                r->t->pixels[py * r->t->stride + px] = cover >= 8 ? fg : bg;
+            }
+        }
+    }
+}
+
 static void text(Run *r, const uint32_t *c, const uint32_t *list)
 {
     int32_t x = (int32_t)c[1], y = (int32_t)c[2], count = (int32_t)c[3];
@@ -197,7 +216,11 @@ static void text(Run *r, const uint32_t *c, const uint32_t *list)
         uint8_t ch = (uint8_t)pair, style = (uint8_t)(pair >> 8) & (DL_STYLES - 1);
         Box cell = {x, y, x + DL_GLYPH_W, y + DL_GLYPH_H};
         Box v = visible(r, cell);
-        if (v.x1 - v.x0 == DL_GLYPH_W && v.y1 - v.y0 == DL_GLYPH_H) {
+        if (r->smooth[style] && r->t->smooth) {
+            if (!empty(v)) {
+                glyph_smooth(r, x, y, ch, r->fg[style], r->bg[style]);
+            }
+        } else if (v.x1 - v.x0 == DL_GLYPH_W && v.y1 - v.y0 == DL_GLYPH_H) {
             glyph_whole(r, x, y, ch, r->fg[style], r->bg[style]);
         } else if (!empty(v)) {
             glyph_clipped(r, x, y, ch, r->fg[style], r->bg[style]);
@@ -252,6 +275,7 @@ static void step(Run *r, const uint32_t *c, const uint32_t *list)
     case DL_STYLE:
         r->fg[c[1] & (DL_STYLES - 1)] = (uint8_t)c[2];
         r->bg[c[1] & (DL_STYLES - 1)] = (uint8_t)c[3];
+        r->smooth[c[1] & (DL_STYLES - 1)] = (c[1] & DL_STYLE_SMOOTH) != 0;
         break;
     case DL_TEXT:
         text(r, c, list);

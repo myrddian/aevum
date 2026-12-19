@@ -254,6 +254,16 @@ def full_backlog(machine):
     expect(machine, lines(machine, 3)[-3:] == ["STALL CLOSE", "exit 0", "/>"])
 
 
+def wake_checks(machine):
+    """gui_receive and gui_wake: a thread's wake, a waiting wake, then a key ends the wait."""
+    machine.tool("console_send", id=3, text="run /WORK/WAKE\n")
+    machine.step(30_000_000)
+    expect(machine, "WAKE KEY" in lines(machine, 3))
+    machine.tool("console_send", id=1, events=[0x01010004, 0x01000004])
+    machine.step(15_000_000)
+    expect(machine, lines(machine, 3)[-2:] == ["exit 0", "/>"])
+
+
 def draw_checks(machine):
     """Draw lists (type 17): the probe's refusals of foreign ranges, long lists and other windows."""
     machine.tool("console_send", id=3, text="run /WORK/PROBE draw\n")
@@ -266,10 +276,12 @@ with tempfile.TemporaryDirectory() as directory:
     for graphics in ("v1", "v2"):
         shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img", image)
         subprocess.run(["build/cons32-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
+        subprocess.run(["build/cons32-disk", image, "put", "build/wake-probe", "/WORK/WAKE"], check=True)
         with Machine("build/cons32-mcp", "build/kernel.c32n", image,
                      "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-volatile") as machine:
             run(machine)
             backlog(machine)
+            wake_checks(machine)
             if graphics == "v2":
                 kit_window(machine)
                 full_backlog(machine)

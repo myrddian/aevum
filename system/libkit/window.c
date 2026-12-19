@@ -309,6 +309,11 @@ int32_t kit_window_step(KitWindow *kw)
     return kw->closing ? KERR_NOT_FOUND : 0;
 }
 
+bool kit_window_owed(const KitWindow *kw)
+{
+    return kw && (kw->want_w || kw->damage.count || kw->shown.count || kw->scrolls);
+}
+
 KitMenu *kit_window_menu(KitWindow *kw)
 {
     return kw ? kw->menu : NULL;

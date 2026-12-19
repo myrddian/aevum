@@ -7,6 +7,9 @@
 // LIBGUI v1. A shared pane holds the front image through repaints and frame changes.
 // Only the client writes the other image. The GUI alone changes which one it displays.
 static I32 service_port;
+#ifdef GUI_V2
+static U0 DeskBelow(class GuiState *g, I32 slot, I32 under); // windows.HC
+#endif
 
 static U0 ServiceStart()
 {
@@ -24,12 +27,16 @@ static I32 ClientPort(U32 task)
     return PortFind(name);
 }
 
-// A reused task slot or a second instance has a different mailbox handle.
+// A reused task slot or a second instance has a different mailbox handle. A reserved tile has no
+// client yet, and closes when PaneReserveEnded says.
 static U0 ClientCheck(class GuiState *g, I32 i)
 {
     class Pane *p = &g->panes[i];
 
-    if (ClientPort(p->task) != p->events) {
+    if (p->reserved_task ? PaneReserveEnded(p) : ClientPort(p->task) != p->events) {
+        if (p->reserved_task && TermTileShell(g, i)) {
+            return;
+        }
         PaneClose(g, i);
     }
 }
@@ -54,20 +61,64 @@ static I32 ClientValid(class GuiState *g, U32 sender, GuiOpenRequest *req)
     return 0;
 }
 
-// Validates and maps an open request from sender and places its pane, in front and focused.
-// Returns the pane's slot or a negative KERR.
+// Maps the images of an open request: their base, or NULL.
+static U8 *ClientMap(GuiOpenRequest *req)
+{
+    return ShmMap(req->handle, 0, GUI_HEADER_BYTES + 2 * req->width * req->height);
+}
+
+// Gives shared pane slot the request's images, mapped at base, and focuses it when its frame is
+// shown and focus is set.
+static U0 ClientBind(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req, U8 *base, Bool focus)
+{
+    class Pane *p = &g->panes[slot];
+
+    p->task = sender;
+    TermTreeAdopt(p, sender);
+    p->events = req->events;
+    p->shared_id = req->handle;
+    p->shared_base = base;
+    p->surface = base + GUI_HEADER_BYTES;
+    p->surface_w = req->width;
+    p->surface_h = req->height;
+    if (p->frame == g->frame && focus) {
+        FocusSet(g, slot);
+        CmdlineFocus(g, false);
+    }
+}
+
+// Gives a reserved tile (PaneReserve) the window of a valid open request from sender, under the
+// window's title. Returns the pane's slot or a negative KERR.
+static I32 ClientClaim(class GuiState *g, I32 slot, U32 sender, GuiOpenRequest *req)
+{
+    class Pane *p = &g->panes[slot];
+    U8 *base = ClientMap(req);
+
+    if (base == NULL) {
+        return KERR_INVALID;
+    }
+    p->reserved_task = 0;
+    term_tile_shell[slot] = false;
+    strncpy(p->title, req->title, GUI_PATH_MAX - 1);
+    p->title_dirty = true;
+    p->pages = GUI_RASTER_PAGES;
+    ClientBind(g, slot, sender, req, base, true);
+    return slot;
+}
+
+// Validates and maps an open request from sender and places its pane, in front and focused, unless
+// it is an awaited TERM's since whose start the focus moved (term_wait.HC): then just below the
+// focused window, unfocused. Returns the pane's slot or a negative KERR.
 static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
 {
     class Pane *p;
     I32 slot = ClientValid(g, sender, req);
-    U32 bytes;
     U8 *base;
 
     if (slot < 0) {
         return slot;
     }
-    bytes = GUI_HEADER_BYTES + 2 * req->width * req->height;
-    base = ShmMap(req->handle, 0, bytes);
+    base = ClientMap(req);
     if (base == NULL) {
         return KERR_INVALID;
     }
@@ -85,16 +136,13 @@ static I32 ClientAttach(class GuiState *g, U32 sender, GuiOpenRequest *req)
         ShmClose(req->handle);
         return KERR_NO_SPACE;
     }
-    p = &g->panes[slot];
-    p->task = sender;
-    p->events = req->events;
-    p->shared_id = req->handle;
-    p->shared_base = base;
-    p->surface = base + GUI_HEADER_BYTES;
-    p->surface_w = req->width;
-    p->surface_h = req->height;
-    FocusSet(g, slot);
-    CmdlineFocus(g, false);
+    Bool focus = TermWaitTakes(sender);
+    ClientBind(g, slot, sender, req, base, focus);
+#ifdef GUI_V2
+    if (!focus && ON_DESK(g)) {
+        DeskBelow(g, slot, g->focus);
+    }
+#endif
     return slot;
 }
 
@@ -202,15 +250,18 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
     return KERR_NOT_FOUND;
 }
 
-// Bound work per turn. A one-way post cannot establish a buffer handoff.
-static U0 ServiceDrain(class GuiState *g)
+// Bound work per turn, after the TERM task trees (task_tree.HC). A one-way post cannot establish a
+// buffer handoff.
+// Serves the requests waiting at the service port. Returns how many.
+static I32 ServiceDrain(class GuiState *g)
 {
     KMessage msg;
     I32 i;
     I32 result;
 
+    TermTreeTurn(g);
     if (service_port < 0) {
-        return;
+        return 0;
     }
     for (i = 0; i < PORT_DEPTH; i++) {
         if (MsgReceive(service_port, &msg, MSG_POLL) != 0) {
@@ -246,6 +297,7 @@ static U0 ServiceDrain(class GuiState *g)
         }
     }
     SurfaceFlush(g);
+    return i;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

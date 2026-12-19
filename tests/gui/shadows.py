@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from compact import ESC
-from compact_bench import DOWN, UP, guest, motion, pixels, send, settle
+from compact_bench import DOWN, IMAGE, UP, guest, motion, pixels, send, settle
 
 
 def act(m, x, y, *buttons):
@@ -103,13 +103,18 @@ def stack(m):
     # Exercise the maximum stack and the clipper with overlapping shadows.
     for _ in range(4):
         act(m, 50, 65, DOWN, UP)
+    # The shells are TERM windows (TERM=ON), whose consoles TERM makes once its window is open.
+    for _ in range(8):
+        if len(m.tool("console_list")["consoles"]) == 9:
+            break
+        settle(m, 1)
     assert len(m.tool("console_list")["consoles"]) == 9
 
 
 def disabled(build, directory):
     disk = directory / "plain.img"
     cfg = directory / "BOOT.CFG"
-    shutil.copyfile(build / "default.img", disk)
+    shutil.copyfile(IMAGE, disk)
     cfg.write_text("SESSION=/BIN/GUI\nTHEME=FRIENDLY\nDESKTOP=ON\nSHADOWS=OFF\n")
     subprocess.run([build / "cons32-disk", disk, "write", cfg, "/SYS/BOOT.CFG"], check=True)
     with guest(build, disk) as m:

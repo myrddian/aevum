@@ -22,7 +22,8 @@ EXPECTED = ["create_unknown", "register_create", "fill_clips", "bevel_edges", "t
             "status_fields", "button_click", "tree_expand", "tree_activate_double",
             "tree_single_no_activate", "list_scroll", "text_edit", "text_overflow",
             "text_set_before_place", "empty_keys", "pointer_leave", "press_after_relayout", "decode_wheel",
-            "split_replace_hover", "focus_set", "tiny_place"]
+            "split_replace_hover", "focus_set", "tiny_place", "record_styled_smooth",
+            "record_styled_slots", "record_styled_fonts", "styled_pixel_classic", "theme_text_map"]
 THEME_EXPECTED = ["theme_load", "theme_event"]
 WINDOW_EXPECTED = ["window_relayout", "window_overlay", "window_leave", "window_timer", "window_wheel",
                    "window_scoped", "window_close", "window_expose", "damage_exact", "damage_contained", "damage_owner",

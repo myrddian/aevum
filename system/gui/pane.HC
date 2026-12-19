@@ -9,10 +9,11 @@
 // that program ends, ending it, and the title strip, which shows done N afterwards. text_pane.HC
 // draws the console's cells.
 
-#define PANE_TASKS 64 // the task table's entries (spec/abi/kernel-v1.md#task-table)
-
 static class Pane *scroll_drag;
 static Bool pane_ended; // PaneCheck saw a program end since the who line last looked
+#ifdef GUI_V2
+static Bool draw_hidden[GUI_PANES_MAX]; // a list came while its window's frame was not shown (draw_service.HC)
+#endif
 
 // The cells that fit in pixels, less strip cells for a title, capped at max.
 static I32 PaneCells(I32 pixels, I32 cell, I32 strip, I32 max)
@@ -175,18 +176,13 @@ static U0 PaneMove(class Pane *p, I32 number, I32 x, I32 y, I32 w, I32 h)
 }
 
 // Ends the pane's program and every task it started, and theirs (rulings R2 and R2a), so none
-// moves to console 1 when the console is freed. The kernel has no call that lists a console's
-// tasks, so they are found as descendants of the program's task id in the task table, even after
-// the program has ended. Its children keep that id as their parent. If the id names a live task
-// the GUI did not start, or any live task after PaneCheck saw the program end (another pane's
-// program, say), the id was reused: nothing is killed, and GUI close P orphans is logged.
+// moves to console 1 when the console is freed, even after the program has ended (task_tree.HC). If the id names
+// a live task the GUI did not start, or any live task after PaneCheck saw the program end (another
+// pane's program, say), the id was reused: nothing is killed, and GUI close P orphans is logged.
 static U0 PaneTasksEnd(class Pane *p, I32 number)
 {
-    Bool tree[PANE_TASKS];
     KTaskInfo info;
     Bool live;
-    Bool grew = true;
-    I32 id;
 
     if (p->task <= 1 || p->task >= PANE_TASKS) {
         return;
@@ -196,23 +192,7 @@ static U0 PaneTasksEnd(class Pane *p, I32 number)
         "GUI close %d orphans\n", number;
         return;
     }
-    memset(tree, 0, sizeof(tree));
-    tree[p->task] = true;
-    while (grew) {
-        grew = false;
-        for (id = 2; id < PANE_TASKS; id++) {
-            if (!tree[id] && TaskInfo(id, &info) == 0 && info.state != TASK_FREE &&
-                info.parent >= 0 && info.parent < PANE_TASKS && tree[info.parent]) {
-                tree[id] = true;
-                grew = true;
-            }
-        }
-    }
-    for (id = 2; id < PANE_TASKS; id++) {
-        if (tree[id] && (id != p->task || live)) {
-            TaskKill(id);
-        }
-    }
+    TaskTreeKill(p->task, live);
 }
 
 // Ends pane number: its tasks, its console and its shadows. The slot is then free.
@@ -220,11 +200,18 @@ static U0 PaneEnd(class Pane *p, I32 number)
 {
     if (p->kind == PANE_SHARED) {
         // The application owns its lifetime. Leave it a close indication even with a full inbox.
-        *(volatile U32 *)p->shared_base = 1;
-        ShmClose(p->shared_id);
+        // A reserved tile that no window claimed has no images.
+        if (p->shared_base) {
+            *(volatile U32 *)p->shared_base = 1;
+            ShmClose(p->shared_id);
+        }
         if (p->draw_handle > 0) {
             ShmClose(p->draw_handle);
         }
+        TermTreeEnd(p, true);
+#ifdef GUI_V2
+        draw_hidden[number] = false;
+#endif
         p->used = false;
         return;
     }
@@ -262,6 +249,20 @@ static U0 PaneCheck(class Pane *p, I32 number)
         p->title_dirty = true;
         pane_ended = true;
     }
+}
+
+#define PANE_RESERVE_MS 5000 // how long a reserved tile waits for its window
+
+// Whether a reserved tile (PaneReserve) is to close: its task has ended, or its entry now holds
+// another task, or 5 s have passed and no window claimed it.
+static Bool PaneReserveEnded(class Pane *p)
+{
+    KTaskInfo info;
+
+    if (TaskInfo(p->reserved_task, &info) != 0 || info.state == TASK_FREE || info.parent != TaskId()) {
+        return true;
+    }
+    return TimeMs() - p->reserved_at >= PANE_RESERVE_MS;
 }
 
 // The title strip: the program's path, then done N once it has ended, in inverse video while the

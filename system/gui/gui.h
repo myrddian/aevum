@@ -48,6 +48,7 @@
 
 #define GUI_SHELL "/BIN/SHELL" // what a new pane runs
 #define GUI_LOGO "/BIN/LOGO"
+#define GUI_TERM "/BIN/TERM" // a LIBKIT program whose window fills a tile (PaneReserve)
 #define GUI_NAME_MAX 40  // a user, theme or frame name, as a FAT name's 40 bytes
 #define GUI_PATH_MAX 128
 #define GUI_FRAMES_MAX 16
@@ -169,7 +170,13 @@ class Pane {
     Bool draw_late;    // its open step outlived its hold: shown list by list, holding no frame
     Bool draw_gpu;     // its lists run into its texture, and surface is stale (draw_gpu.HC)
     Bool expose_pending; // GUI_EVENT_EXPOSE is still to post, as a full queue held it back
-    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP, whose images GUI_SURFACE replaces (surface.HC)
+    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP or in a reserved tile, whose images GUI_SURFACE
+                       // replaces (surface.HC)
+    I32 reserved_task; // a tile kept empty for this task's first GUI_OPEN_KIT window (PaneReserve), or 0
+    U32 reserved_at;   // TimeMs when it was kept
+    I32 tree_task;     // the desktop-started TERM whose window this is, or 0 (task_tree.HC)
+    I32 tree_child;    // that TERM's program, recorded while TERM runs, or 0
+    U8 tree_name[TASK_NAME_SIZE]; // the program's task name, to tell a reused id
     I32 least_w, least_h; // a resizable window's least body size
     I32 told_w, told_h;   // the body size its client last heard of
     U32 size_event;       // a resize event word still to post, or 0
@@ -184,6 +191,7 @@ class Pane {
     U32 image_offset;
     CoreView text_input;     // an input view of texture, a band's backdrop for its lists' text
     CoreResource text_source; // the texture text_input views
+    U32 smooth_pairs;         // the smooth text pool pairs its texture may show (smooth_text.HC)
 #endif
     I32 pages;      // a raster pane's raster passes still to draw in full, one a draw page
     I32 last[4];    // a pixel pane's rectangle copied to the other draw page only: x, y, w, h
@@ -270,6 +278,7 @@ class GuiState {
 #define DESK_NAME "DESKTOP"
 #define ON_DESK(g) ((g)->frames[(g)->frame].desktop)
 static U0 ObjectRefresh(class GuiState *g);
+static U0 TextureRetire(class Pane *p, I32 slot);
 static U0 ObjectOpen(class GuiState *g, I32 slot);
 static Bool FolderHint(class GuiState *g);
 static I32 FolderCreate(class GuiState *g, U8 *name);
@@ -327,6 +336,7 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
                     class PaneKind *kind);
 static U0 PaneMove(class Pane *p, I32 number, I32 x, I32 y, I32 w, I32 h);
 static U0 PaneEnd(class Pane *p, I32 number);
+static Bool PaneReserveEnded(class Pane *p);
 static U0 PaneCheck(class Pane *p, I32 number);
 
 // text_pane.HC
@@ -338,6 +348,7 @@ static U0 FullscreenEvent(class GuiState *g, U32 event);
 
 // layout.HC
 static I32 PaneSplit(class GuiState *g, class Pane *p, U8 *path, U8 *args);
+static I32 PaneReserve(class GuiState *g, class Pane *p, I32 task);
 static U0 PaneClose(class GuiState *g, I32 pane);
 static U0 PaneResize(class GuiState *g, I32 divider, I32 pixels);
 
