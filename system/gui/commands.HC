@@ -51,6 +51,7 @@ static I32 CommandSplit(class GuiState *g, U8 *args)
 static I32 CommandClose(class GuiState *g, U8 *args)
 {
     if (g->focus >= 0) {
+        TermTileClosed(g, g->focus);
         PaneClose(g, g->focus);
     }
     return COMMAND_NO_PANE;

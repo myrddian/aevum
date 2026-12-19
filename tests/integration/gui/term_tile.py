@@ -7,8 +7,8 @@
 the tiled MAIN frame, the menu probe installed as /BIN/TERM is run from the command line. The frame
 stays MAIN, the probe's window fills the right half of the screen under its title strip, a split of
 its tile and the close of the new pane resize it, and it redraws at each size. A TERM that ends, or
-that opens no window within 5 s, gives its reserved tile back, and one that ends before its tile is
-kept runs once and gets no pane.
+that opens no window within 5 s, gives its reserved tile back, one that ends before its tile is
+kept runs once and gets no pane, and closing a tile before its window comes ends its TERM.
 
 The probe is started with smooth, so it draws "AAAA" in the smooth font and draws it again a few
 times. Its tile is in MAIN, a tiled frame, whose lists run on the GPU as DESKTOP's do (ADR 0069): the
@@ -156,6 +156,18 @@ def ended_first(t):
     assert t.tasks().count("TERM") == 1, t.tasks()
 
 
+def reserved_close(t):
+    """A reserved tile closed by hand before its window comes ends its TERM, which would otherwise
+    open its window later on DESKTOP."""
+    old = [line for line in t.log() if line.startswith("GUI reserve")]
+    t.command("term late", ticks=1)
+    new = [line for line in t.log() if line.startswith("GUI reserve") and line not in old]
+    assert len(new) == 1, t.log()
+    assert t.tasks().count("TERM") == 2, t.tasks()
+    t.command("close", ticks=1)
+    t.wait(lambda: t.tasks().count("TERM") == 1, "the close to end the reserved tile's TERM", ticks=4)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "term.img"
@@ -178,6 +190,8 @@ def main():
             print("PASS reservation_task_ended")
             ended_first(t)
             print("PASS ended_first")
+            reserved_close(t)
+            print("PASS reserved_close")
             reservation_ends(t, "late", 3, 4)
             print("PASS reservation_timeout")
     print("TERM fills a tile in MAIN, follows its tile's size and gives back a tile no window claims")

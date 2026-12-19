@@ -83,6 +83,21 @@ static U0 TermWaitCheck(class GuiState *g)
 }
 #endif
 
+// Ends the TERM that reserved tile i waits for, with its tree, when the tile is closed by hand
+// before its window comes: the window would otherwise open later and switch to DESKTOP to show
+// itself (SurfaceOpen), which the user who closed the tile does not expect.
+static U0 TermTileClosed(class GuiState *g, I32 i)
+{
+    class Pane *p = &g->panes[i];
+
+    if (p->used && p->kind == PANE_SHARED && p->reserved_task) {
+        term_tile_shell[i] = false;
+        if (TermLive(p->reserved_task)) {
+            TaskTreeKill(p->reserved_task, true);
+        }
+    }
+}
+
 // Makes reserved tile i, which closes unclaimed, a text pane SHELL in place when it was kept for a
 // frame's shell TERM. A TERM still running when its 5 s ran out is ended with its tree first, so its
 // window cannot come later as a second shell. Returns whether it did; otherwise the tile is to close.

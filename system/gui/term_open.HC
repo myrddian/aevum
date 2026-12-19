@@ -108,7 +108,7 @@ static I32 TermPack(class GuiState *g, U8 *path, U8 *args, U32 arg_bytes)
 // makes (a new frame's whole area when p is NULL), focused, for its window. On DESKTOP its window
 // opens floating when it comes. shell marks a frame's shell (term_wait.HC). Returns the tile's
 // pane, COMMAND_NO_PANE when no tile is kept for it (DESKTOP, or TERM ended first), COMMAND_FAILED
-// when no tile is free (TERM is then ended), or TERM_NOT_STARTED.
+// when no tile is free (TERM is then ended with any program it has started), or TERM_NOT_STARTED.
 static I32 TermStart(class GuiState *g, class Pane *p, I32 bytes, Bool shell)
 {
     KTaskInfo info;
@@ -127,7 +127,7 @@ static I32 TermStart(class GuiState *g, class Pane *p, I32 bytes, Bool shell)
 #endif
     pane = PaneReserve(g, p, task);
     if (pane < 0 && TaskInfo(task, &info) == 0 && info.state != TASK_FREE && info.parent == TaskId()) {
-        TaskKill(task);
+        TaskTreeKill(task, true);
         CmdlineMessage(g, "no room for a pane: ", GUI_TERM);
         return COMMAND_FAILED;
     }
