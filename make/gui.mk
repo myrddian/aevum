@@ -66,6 +66,10 @@ build/gui-probe: tests/integration/gui/client.c build/libgui.o build/libc.o buil
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
+build/wake-probe: tests/integration/gui/wake.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
 build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
@@ -150,7 +154,7 @@ build/draw-probe: tests/integration/gui/draw_client.c system/drawlist/drawlist.h
 .PHONY: test-libgui
 # draw.py boots TERM=OFF (R14): its smooth-pool tests need all five shade pairs free, and the boot
 # TERMs hold one.
-test-libgui: build/gui-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
+test-libgui: build/gui-probe build/wake-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
              build/gui-v2.img build/term-off/compat/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
 	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \

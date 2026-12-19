@@ -227,8 +227,9 @@ static void check_resize_retry(void)
     resizes = 0;
     busy_left = 1;
     bool ok = kit_window_input(kw, resize_word(480, 320)) == KERR_BUSY && g->width == 400 && resizes == 1;
+    ok = ok && kit_window_owed(kw); /* the refused resize is owed to the next step */
     kit_window_step(kw);
-    ok = ok && resizes == 2 && g->width == 480 && g->height == 320 && draws >= 1;
+    ok = ok && resizes == 2 && g->width == 480 && g->height == 320 && draws >= 1 && !kit_window_owed(kw);
     kit_window_step(kw);
     ok = ok && resizes == 2;
     busy_left = 3;
@@ -239,7 +240,11 @@ static void check_resize_retry(void)
     busy_left = 0;
     kit_window_step(kw);
     ok = ok && resizes == 3 && g->width == 560 && g->height == 336;
-    report("resize_retry", ok, "BUSY did not keep the resize pending or it was tried twice");
+    kit_window_damage(kw, (KitRect){0, 0, 8, 8});
+    ok = ok && kit_window_owed(kw); /* damage is owed until a step draws it */
+    kit_window_step(kw);
+    ok = ok && !kit_window_owed(kw);
+    report("resize_retry", ok, "BUSY did not keep the resize pending, owed, or it was tried twice");
     ok = kit_window_input(kw, resize_word(1028, 320)) == KERR_INVALID;
     kit_window_resizer(kw, 0);
     kit_window_step(kw);
