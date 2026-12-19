@@ -122,6 +122,12 @@ test-expose-backlog: build/kit-probe build/cons32-mcp build/kernel.c32n build/co
 bench-create: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
 
+# TERM against a text pane (tests/gui/term_bench.py): a measurement, in no test target.
+.PHONY: bench-term
+bench-term: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+            build/term-off/compat/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/term_bench.py
+
 .PHONY: test-music
 test-music: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/music.py

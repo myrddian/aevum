@@ -5084,3 +5084,145 @@ side: it redraws the toolbar, and LIBKIT's `kit_icon` writes each icon pixel thr
 `visible` (about 1.5M together). Drawing icons with a keyed pixel run, or a list command, is the
 next free win. The GPU frame cost of a whole code view (`core_measure`) was not measured: it
 needs a hook in GUI2, and the estimate of about one frame interval (266,700 edges) is unchecked.
+
+## TERM
+
+2026-12-19. TERM (`system/term/`, the LIBKIT terminal) against the text pane it replaces for
+console windows. Every figure is from V2 (`--graphics v2`). The window is DESKTOP's boot console
+window, dragged to (160, 16) and sized to a full-height 80 x 42 cells. It is a TERM on
+`build/compat/default.img` (TERM=ON) and a text pane on its TERM=OFF copy
+(`build/term-off/compat/default.img`), in the same place and with the same console size.
+
+**Method.** `make bench-term` (`tests/gui/term_bench.py`, in no test target) measures two things:
+
+- **Latency:** the cycles from pushing the input to the window's region last changing to the
+  image it settles at, in 50K-cycle steps (about 3 ms).
+- **Work:** sampled profiles (period 200) of a window after each input, less the same window with
+  no input, after the input's undo has settled. Work is split by program symbol into GUI2, TERM,
+  SHELL and kernel. It is good to about 0.1M a window.
+
+The cases are:
+
+- **Echo:** a key press, its character and the release at the prompt, rubbed out again. 16 runs
+  for latency (mean and worst) and 8 for work. A busy run waits 0.2 s before the key, which
+  keeps TERM at its 10 ms turn. An after-idle run waits 1.2 s, past TERM's back-off to 40 ms
+  (ruling R19). Both waits get a 0 to 40 ms jitter so the key lands at different phases.
+- **Scrolled line:** Return at the bottom prompt, with `ls` output on screen.
+- **Whole redraw:** Page Up and Page Down through history (Shift+Page Up in the text pane, a
+  click in TERM's scroll-bar trough, which pages as it should), and a resize by one row and back.
+- **Flood:** `cat` of a 2,000-line file holding `ls /BIN`'s 80-column output, repeated. Its time
+  is to the window's bottom four rows settling, read every 1M cycles. Its work is a profile of a
+  second flood over the same length.
+- **Idle:** 10 s with no input on the boot desktop, with two boot TERMs (MAIN's tile and
+  DESKTOP's window) against two text panes.
+
+Function-level splits of GUI2 come from a raw-PC build of the emulator, with GUI2's functions
+taken from its ELF symbols at its load base (0x7f000, from `task_list`). That build is a local
+tool, not in the tree, and it reports TERM as one program total.
+
+| Case | Target | Text pane | TERM | Held? |
+| --- | --- | ---: | ---: | --- |
+| Echo latency, busy, mean (worst) | no later than a text pane | 703,125 (800,000) | 1,503,125 (2,000,000) | **Missed** |
+| Echo latency after 1.2 s idle, mean (worst) | no later than a text pane | 693,750 (800,000) | 1,700,000 (2,150,000) | **Missed** |
+| Echo work, busy | no more than a text pane | 0.20M | 0.61M | **Missed** |
+| Echo work after idle | no more than a text pane | 0.23M | 0.60M | **Missed** |
+| One scrolled line, history filling: latency / work | work ≤ 1M | 650,000 / 0.20M | 1,325,000 / 0.72M | Held |
+| One scrolled line, history full: latency / work | work ≤ 1M | 1,212,500 / 0.36M | 1,912,500 / 0.65M | Held |
+| Page Up in history: latency / work | work ≤ 3M | 1,850,000 / 1.02M | 5,850,000 / 3.30M | **Missed** |
+| Resize by a row: latency / work | work ≤ 3M | 2,950,000 / 1.78M | 3,200,000 / 4.33M | **Missed** |
+| Flood of 2,000 lines: to the last line / work | measured | 118M / 110M | 141M / 115M | Logged |
+| Idle desktop, 10 s, two boot consoles | (R19) | 8.3 % | 13.3 % | Logged |
+
+Work splits, where they matter:
+
+- **Echo, busy:** GUI2 0.48M, TERM 0.08M, kernel 0.05M. The text pane is GUI2 0.17M and kernel
+  0.03M.
+- **Scrolled line, filling:** GUI2 0.51M, TERM 0.13M.
+- **Page Up:** GUI2 0.96M, TERM 2.41M. The text pane's is all GUI2.
+- **Resize:** GUI2 3.27M, kernel 1.17M. TERM's own share came out at zero within noise in the
+  500 ms window, so the GUI side dominates: a new texture and the whole surface uploaded again.
+- **Flood:**
+  - TERM: GUI2 18.9M, TERM 24.9M, SHELL 6.1M, kernel 65.2M.
+  - Text pane: GUI2 36.8M, SHELL 6.2M, kernel 66.6M.
+  - Kernel time is mostly `cat`'s file and console path, the same in both.
+- **Idle, 10 s:**
+  - TERM: GUI2 9.33M, the two TERMs 1.60M, kernel 10.30M.
+  - Text pane: GUI2 7.82M, kernel 5.51M.
+  - Most of the difference is in the kernel. It was not split further; TERM's timed sleeps and
+    `ConChanged` polls are the likely part.
+
+**Echo is the plain miss.** A key's echo in TERM reaches the screen about twice as late as in a
+text pane and costs about three times the cycles, busy or idle. The back-off of ruling R19 is not
+the cause: it adds about 0.2M to the mean. Lowering its ceiling cannot close a gap that is already
+0.8M with TERM at its 10 ms turn, so the back-off stays at 10 to 40 ms (ruling R21).
+
+Traced at 50K-cycle steps:
+
+- **Key to console:**
+  - TERM: 0.2M to 0.6M. TERM must wake from its turn's sleep, read the event and call `ConPush`.
+  - Text pane: 0.05M to 0.3M. The text pane's GUI pushes the key itself.
+- **Console to screen:**
+  - TERM: 1.0M to 1.3M. TERM's next poll, its step, then GUI2 running the list with no break for
+    about 0.45M, then the next composed frame.
+  - Text pane: about 0.5M.
+
+GUI2's cycles for one echo, by sampled PCs over 16 keys less 16 empty windows:
+
+| GUI2 per echo | Text pane | TERM |
+| --- | ---: | ---: |
+| LIBGFXCORE list recording and submit (`gc_words`, `dispatch_cost`, `gc_charge`, `flush_descriptor`, ...) | 0.083M | 0.165M |
+| Memory copies and fills (`cons32_scalar_copy`, `forward`, `memset`, `memcpy`, ...) | 0.024M | 0.089M |
+| LIBG2 driver (`g2_copy_words` 0.038M, `check_owner`, `g2_raw_named_write`, ...) | 0.015M | 0.084M |
+| `memcmp`: `gc_constant`'s constant search and the text band's remap check | 0.009M | 0.050M |
+| Text batching and tile drawing (`TextEntries`, `TextFlush`, `SmoothRamp`, `TileUpload`, ...) | 0.008M | 0.037M |
+| List intake and GPU path (`core_drop_view` 0.013M, `styles_ok`, ...) | | 0.024M |
+| Text pane rows (`PaneRows`, `RowPrefix`) | 0.013M | |
+| Compose and present (`CompactCompose`, `DisplayRows`) | 0.017M | about 0 |
+| **GUI2 in all** | **0.180M** | **0.447M** |
+
+The same overhead comes with every list a TERM step sends. A scrolled line costs GUI2 0.46M to
+0.47M by the same profile, as much as one echoed letter. So the cost is per list, not per glyph.
+
+**What cutting it would buy.** Bring GUI2's share of a TERM list down to the text pane's 0.18M
+and TERM's echo would cost about 0.31M, against the pane's 0.20M, and land about 0.27M (17 ms)
+sooner. That is a third of the 0.8M gap. The rest is TERM's key path: a timed sleep before it
+reads the key, and a 10 ms poll before it sees the echo. Waking TERM on its event port and its
+console's change, instead of on a timer, would need a kernel wait with a timeout or a console
+event, which `MsgReceive` does not give today. The candidates, largest first:
+
+1. LIBGFXCORE's fixed recording and submit per list (0.165M): a draft, a band and its descriptors
+   for a few glyphs.
+2. Block copies and fills (0.089M). Their callers were not traced; `dl_text.HC` clears its colour
+   arrays with `memset` for each batch.
+3. LIBG2's `g2_copy_words` (0.038M) and its guards.
+4. `memcmp` in `gc_constant`, which compares the 64-word remap with every constant in the draft
+   (0.050M). An earlier entry, the draw-command spike, saw the same.
+5. `core_drop_view` (0.013M): a staging view dropped and made again per list.
+
+**Whole redraws miss as well.** Page Up costs TERM itself 2.41M: LIBKIT recording 42 rows of runs
+into lists. A resize is mostly the desktop's: a fresh texture and the surface uploaded again.
+With the whole screen selected, a Page Up costs 6.56M (TERM 6.57M): the selection doubles TERM's
+side; the reason was not traced. Selecting the whole screen by a drag costs 6.08M (TERM 5.94M).
+
+**Other items the reviews asked for:**
+
+- **A click in TERM's scroll-bar trough pages through history.** It was checked on screen; the
+  bench's Page Up uses it.
+- **One scrolled line costs the same with history filling as with it full.** GUI2 is 0.469M
+  against 0.460M, and TERM 0.131M against 0.132M, by sampled PCs over 8 Returns each. So the extra
+  row and the scroll bar that a line damages until history's 128 rows fill cost nothing
+  measurable. Latency after the flood is higher in both kinds of window (TERM 1.91M, the pane
+  1.21M) though the work is the same; the reason was not traced.
+- **`TileBegin` in the tiled MAIN frame, by sampled PCs over 2 s.** The tiled pane was getting a
+  letter or a rub-out every 0.1 s.
+  - `core_view_info` costs about 210 cycles per published frame with a TERM tile (0.016M over
+    2 s idle) and 160 with a text pane.
+  - `TileBegin`, `DrawHold` and `TexturesRelease` run every GUI turn, not every published frame,
+    with or without TERM: 0.25M to 0.28M a second in an idle MAIN frame. That cost is the turn's, not
+    TERM's.
+- **`TileUpload`'s `ListWait`.** It costs 4 cycles a frame with TERM's tile, where no text rows
+  change, so `TileUpload` does nothing. With a text pane it costs 73 cycles a frame, plus
+  `core_wait` at 945: about 1K a published frame.
+
+No ISA, gui.v1 protocol or file format changed with this bench, so `spec/abi/libgui-v1.md` is
+unchanged.
