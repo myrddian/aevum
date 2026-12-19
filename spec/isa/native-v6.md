@@ -177,10 +177,21 @@ frame stops the machine. Interrupts are first sampled at the user PC.
 | Another user address | Start a handler such as a signal or task exit path |
 
 The kernel edits the count and operands to return results. Retry is safe
-only for an instruction with a single memory access, such as LOAD, STORE,
-the byte loads and stores and the halfword loads. Earlier effects of a
-multiword instruction, such as SAVE, RESTORE, CONS or a block move, stay
-committed, so the kernel terminates such a continuation instead.
+for an instruction with a single memory access, such as LOAD, STORE, the
+byte loads and stores and the halfword loads, and for CONS, STOREH, ENTER,
+LEAVE, CALL, CALLI and RET, whose accesses cannot fault after a first one
+succeeded. SAVE and RESTORE touch both ends of their frame before any
+operand moves, as the [explicit frame rules](../microcode/format-v4.md#explicit-frames)
+describe, so a retry is also exact for them. Block and rectangle
+operations are restartable as the [progress rules](#stack-exchange) below
+describe. Every user instruction can therefore be retried at PC once the
+kernel has repaired the mapping
+([ADR 0073](../../docs/adr/0073-user-mode-default-and-restartable-instructions.md)).
+
+User addresses are not bounded by the installed RAM size. In user mode the
+checks that compare an address with the RAM end, in SAVE, RESTORE, OUTW
+and the rectangle blocks, compare with 4 GiB instead, and the page
+tables alone limit the address. Supervisor checks are unchanged.
 
 ## Stack exchange
 
@@ -235,8 +246,11 @@ Measured clocks (`make bench-xch`), straight-line from RAM with the entries on c
   chunk replays it exactly.
 - **Faults.** A conventional bus error (reason 12) or a strict refusal (reason 14) inside a chunk
   leaves the operands as they were at that chunk's start. The units before the failing access are
-  stored, the failing unit is not, and the fault address latch names the failing access. Faulting
-  tasks are killed, so nothing resumes from the exact unit.
+  stored, the failing unit is not, and the fault address latch names the failing access. In user
+  mode of the stack-v6-mmu image a data fault inside a MOVEW or MOVEB chunk instead commits the
+  units before the failing one, exactly as a chunk end would: the operands then address the
+  failing unit and a retry at PC continues from it. A fill replays its chunk, which stores the
+  same values again, and OUTW never reaches a mapped port in user mode.
 - **Flagged refusals** still consume the three operands and return the exact number of units
   outstanding, as in v5.1.
 
@@ -364,7 +378,10 @@ next chunk end overwrites words 0, 1, 5 and 6.
 
 **Faults and refusals.** A bus error or strict refusal inside a chunk leaves the descriptor as
 the chunk started, and the fault address latch names the failing access, as for the block
-operations. A flagged refusal ends the instruction with the exact count of units outstanding,
+operations. A retry replays the chunk, which is exact because no source row may share a byte
+with a destination row.
+When the descriptor crosses a page, the entry first stores words 6 and 0 back unchanged, so a
+chunk end's progress stores cannot fault after one of them succeeded. A flagged refusal ends the instruction with the exact count of units outstanding,
 the refused unit included. The descriptor keeps the chunk start, and the latest own reply still
 names the refusal. Counting units from the descriptor's next unit, the refused unit is the one
 at index `total − result`, where `total` is the units the descriptor describes.

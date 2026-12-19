@@ -82,6 +82,8 @@ if [ "$boot" = --mmu ]; then
         simulate "mmu$bits" -DCPU_PROFILE -DTEST_PROTECTION -DCONS32_SPLIT_NATIVE -GRAM_BITS="$bits"
         python3 -B "$tests/mmu_guest.py" "$bits"
         python3 -B "$tests/mmu_resume.py"
+        python3 -B "$tests/mmu_restart.py"
+        python3 -B "$tests/mmu_blocks.py"
         python3 -B "$tests/mmu_retain.py" "$bits"
         for guest in *.c32n; do
             set --

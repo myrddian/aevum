@@ -50,7 +50,7 @@ block_fill_range:
 
 block_word_address_error:
     EXTRACT A0 M3 0 2 FLAGS
-    IF Z JMP block_source_address_error
+    PASS_M A0 ZERO -> M6 IF Z JMP block_source_address_error   ; not a move loop (block-fault.uasm)
     PASS_M A0 M3 LOAD                           ; report the failing unaligned byte address
     HALT                                        ; the bus rejects the access before it retires
 block_source_address_error:

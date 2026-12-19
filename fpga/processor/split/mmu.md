@@ -76,7 +76,8 @@ stack-v6-mmu context instructions below. Use `make build/native-stack-v6-mmu.c32
 The standard stack-v6 image keeps the reserved slots trapped. The CPU
 owns these registers. No bus address, CSC command or device link is added.
 Reset selects supervisor physical addressing with translation disarmed.
-The user address space covers 4 GiB regardless of physical RAM size.
+The user address space covers 4 GiB regardless of physical RAM size. While
+user mode is active the microcode's RAM-end checks use 4 GiB (ADR 0073).
 
 | Selector | RDCTX (push) | WRCTX (consume TOS) |
 |---|---|---|

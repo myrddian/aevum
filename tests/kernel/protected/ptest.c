@@ -61,6 +61,28 @@ static int32_t check_scalars(void)
     return 0;
 }
 
+/* Locals across the lower stack pages, which the kernel maps on first touch: a block fill and move
+ * fault there part way and must retry exactly (ADR 0073), and a system call must write into an
+ * untouched one. */
+static int32_t check_stack(void)
+{
+    uint32_t deep[PTEST_DEEP_WORDS];
+    KMemInfo *mem = (KMemInfo *)(void *)deep; /* the lowest word, on an untouched page */
+    uint32_t i;
+
+    if (MemInfo(mem) != 0 || mem->pool_pages_total == 0) {
+        return 60;
+    }
+    __builtin_fillw(deep, 0x5A5A5A5Au, PTEST_DEEP_WORDS / 2u);
+    __builtin_movew(&deep[PTEST_DEEP_WORDS / 2u], deep, PTEST_DEEP_WORDS / 2u);
+    for (i = 0; i < PTEST_DEEP_WORDS; i++) {
+        if (deep[i] != 0x5A5A5A5Au) {
+            return 61;
+        }
+    }
+    return 0;
+}
+
 /* Copy-in and copy-out across a page boundary, checked against the kernel task's own answers. */
 static int32_t check_copies(const uint32_t *params)
 {
@@ -153,6 +175,9 @@ static int32_t run_checks(const uint32_t *params)
 {
     int32_t result = check_scalars();
 
+    if (result == 0) {
+        result = check_stack();
+    }
     if (result == 0) {
         result = check_copies(params);
     }

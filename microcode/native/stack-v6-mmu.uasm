@@ -8,3 +8,4 @@
 .include "stack-v6-tail.uasm"
 .include "mmu-context.uasm"
 .include "mmu-entry.uasm"
+.include "block-fault.uasm"

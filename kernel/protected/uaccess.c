@@ -11,7 +11,8 @@
 /* Copy-in and copy-out for the services (spec/abi/kernel-v16.md#pointers). The kernel never
  * follows a user pointer physically: each page of a range is translated through the calling
  * process's tables and must be mapped for the user, and writable for a copy-out, before any byte
- * moves. A range that wraps past FFFFFFFF is refused. The first release maps every page at load
+ * moves. An untouched stack page is mapped here, as the access itself would map it (repair.c).
+ * A range that wraps past FFFFFFFF is refused. Pages are only ever added while a process lives,
  * and a process has one thread, so nothing can unmap a checked page while a service runs. */
 
 static uint32_t need_for(bool write)
@@ -19,10 +20,11 @@ static uint32_t need_for(bool write)
     return write ? PTE_V | PTE_U | PTE_W : PTE_V | PTE_U;
 }
 
-/* Whether the bytes bytes at va are mapped for the running process with the access asked. */
+/* Whether the bytes bytes at va are mapped, or now mapped, for the running process with the access
+ * asked. */
 int32_t user_check(uint32_t va, uint32_t bytes, bool write)
 {
-    const PProcess *process = protected_current();
+    PProcess *process = protected_current();
     uint32_t pages;
     uint32_t i;
 
@@ -37,7 +39,7 @@ int32_t user_check(uint32_t va, uint32_t bytes, bool write)
     for (i = 0; i < pages; i++) {
         uint32_t page = (va & PTE_FRAME) + i * PAGE_SIZE;
 
-        if (protected_translate(process, page, need_for(write)) == 0) {
+        if (protected_translate(process, page, need_for(write)) == 0 && !protected_grow(process, page)) {
             protected_stats.faults++;
             return KERR_FAULT;
         }

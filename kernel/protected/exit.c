@@ -20,8 +20,8 @@
  * be preempted and take an ordinary kernel trap. An interrupt still pending at the exit is served
  * there, as soon as the restarted context enables interrupts, by the ordinary interrupt handler,
  * which may switch tasks. The continuation then resumes at PC, or after a system call at NPC with
- * the result in its operands. A fault the kernel cannot repair ends the task; the first release
- * repairs none. */
+ * the result in its operands. A fault on a stack page is repaired and the instruction retried at
+ * PC (repair.c); any other fault ends the task. */
 
 #define EXIT_DATA_WORDS 256u
 #define EXIT_RETURN_WORDS 256u
@@ -116,7 +116,7 @@ static void protected_serve(void)
         protected_syscall(process);
     } else if (kind == MMU_KIND_IRQ) {
         protected_stats.interrupts++; /* served when this context enabled interrupts */
-    } else {
+    } else if (!protected_repair(process)) {
         terminate(process);
     }
     protected_enter(process);

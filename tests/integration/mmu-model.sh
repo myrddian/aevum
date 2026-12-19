@@ -72,6 +72,8 @@ for bits in 24 25; do
     cd "$work/$bits"
     python3 -B "$guests/mmu_guest.py" "$bits"
     python3 -B "$guests/mmu_resume.py"
+    python3 -B "$guests/mmu_restart.py"
+    python3 -B "$guests/mmu_blocks.py"
     python3 -B "$guests/mmu_retain.py" "$bits"
     graphics=
     [ "$bits" -eq 24 ] || graphics='--graphics emulator_1'

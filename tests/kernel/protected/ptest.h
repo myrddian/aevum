@@ -26,6 +26,7 @@ enum {
 #define PTEST_SPIN_STEPS 1500u
 #define PTEST_SPIN_MS 40u
 #define PTEST_BURST 8u
+#define PTEST_DEEP_WORDS 2048u /* 8 KiB of locals, below the stack's top page */
 
 /* A register-heavy loop with no calls. An interrupt taken inside it must leave the result as an
  * uninterrupted run computes it. */

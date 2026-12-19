@@ -54,9 +54,10 @@ static bool check_counters(void)
     ok = expect(stats->interrupts > 0, "a user interrupt resumed") && ok;
     ok = expect(stats->unknown == 2 && stats->refused == 2, "unknown and refused counts") && ok;
     ok = expect(stats->faults >= 7, "refused pointers") && ok;
+    ok = expect(stats->repaired >= 2, "stack pages mapped on first touch") && ok;
     Print("protected test: %u system calls, %u interrupts, %u terminated, %u unknown, "
-          "%u refused, %u pointer faults\n", stats->syscalls, stats->interrupts, stats->terminated,
-          stats->unknown, stats->refused, stats->faults);
+          "%u refused, %u pointer faults, %u repaired\n", stats->syscalls, stats->interrupts,
+          stats->terminated, stats->unknown, stats->refused, stats->faults, stats->repaired);
     return ok;
 }
 

@@ -6,7 +6,11 @@
 ; corresponds to a live register. CTX 20 reads count even when full.
 ; A14, A15 and A20 hold DS_LIMIT, DS_BASE and the upper RAM bound.
 ; All address and depth checks precede the first pop. A failed bus word
-; leaves its operand uncommitted. The trap path abandons a partial save.
+; leaves its operand uncommitted. Each frame spans at most two pages, so the
+; first access to each end proves the whole frame before anything moves:
+; SAVE writes the count, then the top word, and RESTORE reads the count, then
+; the top word, before its first pop. A fault before that leaves the file and
+; DSP unchanged, so a retry at PC repeats the whole instruction (ADR 0073).
 
 save_operands:
     PASS_M A20 CTX -> A5
@@ -21,6 +25,7 @@ save_operands:
     PASS_L A14 ZERO -> M5 IF NC TRAP 2
     SUB A10 M5 FLAGS                     ; lowest word >= DS_LIMIT
     PASS_L A5 ZERO FLAGS IF NC TRAP 2
+    PASS_L A10 M6 STORE                  ; the count first, at the lowest word
     IF Z JMP save_count
 save_word:
     PASS_L A6 TOS POP STORE
@@ -28,7 +33,6 @@ save_word:
     SUB A5 ONE -> A5 FLAGS
     IF NZ JMP save_word
 save_count:
-    PASS_L A6 M6 STORE
     PASS_L A6 ZERO -> DSP RET
 
 ; Preserve at most one result above the restored operands. Refuse a corrupt
@@ -53,6 +57,7 @@ restore_operands:
     DEPOSIT A0 M6 2 7 -> M4 IF NC TRAP 2
     SUB A8 M4 FLAGS                     ; payload fits below DS_BASE
     PASS_L A5 ZERO FLAGS IF NC TRAP 1
+    ADD A6 M4 -> M5 LOAD                 ; the top word, before the pop
     IF Z JMP restore_count
     PASS_L TOS ZERO -> M7 POP
 restore_count:

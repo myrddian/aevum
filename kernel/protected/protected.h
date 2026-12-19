@@ -52,6 +52,8 @@ enum {
 #define MMU_CTRL_ENABLE 1u
 #define MMU_STATUS_USER 0x80u
 #define MMU_STATUS_KIND 7u
+#define MMU_STATUS_WRITE 0x08u
+#define MMU_KIND_ABSENT 2u
 #define MMU_KIND_TRAP 6u /* a privileged instruction or software trap, SYSCALL among them */
 #define MMU_KIND_IRQ 7u
 #define TRAP_SYSCALL 16u /* the frame's REASON for SYSCALL */
@@ -98,6 +100,7 @@ typedef struct PStats {
     uint32_t unknown;    /* calls of a service number that is no export */
     uint32_t refused;    /* calls of an export that protected programs may not use */
     uint32_t faults;     /* pointer arguments refused with KERR_FAULT */
+    uint32_t repaired;   /* faults on a stack page, mapped and retried (repair.c) */
 } PStats;
 
 extern PStats protected_stats;
@@ -145,6 +148,8 @@ void ProtectedExit(void);
 
 /* syscall.c and services.c: the dispatcher and the services. */
 void protected_syscall(PProcess *process);
+bool protected_grow(PProcess *process, uint32_t va);
+bool protected_repair(PProcess *process);
 bool protected_fast_syscall(uint32_t *frame);
 void protected_services_init(void);
 const PService *protected_service(uint32_t number);

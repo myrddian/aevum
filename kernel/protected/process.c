@@ -14,13 +14,15 @@
  *
  * - a control run: the process record, the page directory and the one leaf table;
  * - the image run: .text, then .data and .bss from the next page (image.c);
- * - a stack run: the data stack, the return stack and the parameter page, all writable.
+ * - a stack run: the top page of the data stack and of the return stack, and the parameter
+ *   page, all writable. A stack's lower pages are mapped when first touched (repair.c), each a
+ *   run the task owns.
  *
  * The slot and stub pages are shared, read-only and executable, and made once at
  * protected_init. Nothing else is mapped: no kernel page, no device and no other process. */
 
 #define CONTROL_PAGES 3u
-#define STACK_RUN_PAGES (2u * PSTACK_PAGES + 1u)
+#define STACK_RUN_PAGES 3u
 
 /* What a starter asked of a protected task, read once by the task as it starts. */
 typedef struct PRequest {
@@ -73,24 +75,21 @@ static PProcess *make_control(void)
     return process;
 }
 
-/* The stack run: data stack, return stack and parameters, mapped with guard holes around each
- * stack. The return stack starts with the TaskExit slot, so a return from the entry exits with
- * the result. */
+/* The stack run: the top page of each stack and the parameter page, with guard holes around each
+ * stack's range. The return stack starts with the TaskExit slot, so a return from the entry exits
+ * with the result. */
 static int32_t make_stacks(PProcess *process, const PRequest *request)
 {
     uint32_t base = PagesTake(STACK_RUN_PAGES);
-    uint32_t returns = base + PSTACK_PAGES * PAGE_SIZE;
-    uint32_t params = returns + PSTACK_PAGES * PAGE_SIZE;
-    uint32_t i;
+    uint32_t returns = base + PAGE_SIZE;
+    uint32_t params = returns + PAGE_SIZE;
 
     if (base == 0) {
         return KERR_NO_SPACE;
     }
     memset((void *)base, 0, STACK_RUN_PAGES * PAGE_SIZE);
-    for (i = 0; i < PSTACK_PAGES; i++) {
-        protected_map(process, PVA_DS_LIMIT + i * PAGE_SIZE, base + i * PAGE_SIZE, PTE_W);
-        protected_map(process, PVA_RS_LIMIT + i * PAGE_SIZE, returns + i * PAGE_SIZE, PTE_W);
-    }
+    protected_map(process, PVA_DS_BASE - PAGE_SIZE, base, PTE_W);
+    protected_map(process, PVA_RS_BASE - PAGE_SIZE, returns, PTE_W);
     protected_map(process, PVA_PARAMS, params, PTE_W);
     memcpy((void *)params, request->params, request->count * 4u);
     *(uint32_t *)(params - 4u) = protected_slot_of(&TaskExit);

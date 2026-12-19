@@ -60,11 +60,11 @@ class Asm:
     def resume(self):
         return self.lit(FRAME).arg(WRCTX, 30)
 
-    def finish(self, halt, operand=1, extra=()):
+    def finish(self, halt, operand=1, extra=(), user=USER):
         """Check the final privileged exit at user label halt and halt with the flag."""
         self.lit(1).expect_ctx(25, 0x96).expect(FRAME + 4, 12).expect(FRAME + 8, halt)
         self.expect(FRAME + 80, 1).expect(FRAME + 84, operand).expect(FRAME + 44, 1)
-        for _, offset, value in USER:
+        for _, offset, value in user:
             self.expect(FRAME + offset, value)
         self.expect(OK, 1)
         for addr, value in extra:
@@ -89,9 +89,10 @@ def boot(setup=b''):
     return bytes(code) + setup + op(EI) + lit(ENTRY) + op(WRCTX, 25) + op(HALT)
 
 
-def image(name, supervisor, user, handler):
-    raw = bytearray(0xb000)
+def image(name, supervisor, user, handler, data=b''):
+    raw = bytearray(0xb000) + data  # data fills physical memory from 0xb000
     raw[:len(supervisor)] = supervisor
+    assert len(user) <= STACK - CODE, f"{name}: user code past its page"
     raw[CODE:CODE + len(user)] = user
     raw[HANDLER:HANDLER + len(handler)] = handler
     # Recovery stacks at offsets 52-72, then the scratch flag the handlers accumulate.

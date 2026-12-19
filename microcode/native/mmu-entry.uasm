@@ -60,6 +60,9 @@ resume_fields:
     PASS_L A10 ZERO STORE               ; 0 STATUS = 0, free
     DEPOSIT A0 M7 0 1 -> A53
     DEPOSIT A53 ONE 1 1 -> A53          ; user active, bit 0 is its IE
+    PASS_L A20 ZERO -> A54              ; the RAM size, until the user exits
+    SUB A0 ONE -> A20                   ; user addresses span 4 GiB, so pages decide
+    PASS_M A0 ZERO -> A37               ; no user line operation has run (block-fault.uasm)
     PASS_M A0 ONE -> FAULT_VECTOR
     PASS_M A0 M7 -> IE                  ; no admission precedes the user PC
     PASS_M A25 M6 -> CTX NATIVE         ; enter at the PC word

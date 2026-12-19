@@ -7,6 +7,8 @@
 ; Leaving user mode cleared IE, so offset 44 receives the saved user IE instead. The live
 ; operands then form a SAVE image at offsets 80-339: the count at 80, the oldest word at 84
 ; and TOS at 80 + 4n. Supervisor traps find A53 zero and discard their operands as before.
+; In user mode A20, the RAM bound of the native checks, is all ones and A54 keeps the RAM
+; size: user addresses span 4 GiB and only the page tables limit them.
 .traps trap_
     PASS_L A53 ZERO FLAGS
     IF Z JMP trap_discard
@@ -14,6 +16,7 @@
     SUB A10 FOUR -> A10
     PASS_L A10 M4 STORE                 ; 44 IE of the user continuation
     PASS_M A0 ZERO -> A53
+    PASS_L A54 ZERO -> A20              ; the RAM size again for supervisor checks
     PASS_M A20 CTX -> M6
     ADD A10 M12 -> A10                  ; 60, M12 = 16
     ADD A10 M12 -> A10                  ; 76

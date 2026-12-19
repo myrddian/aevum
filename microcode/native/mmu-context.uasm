@@ -21,6 +21,9 @@ wr_mmu_enter:
     IF Z TRAP 11
     PASS_M A0 IE -> A53
     DEPOSIT A53 ONE 1 1 -> A53          ; user active, bit 0 is its IE (mmu-exit.uasm)
+    PASS_L A20 ZERO -> A54              ; the RAM size, until the user exits
+    SUB A0 ONE -> A20                   ; user addresses span 4 GiB, so pages decide
+    PASS_M A0 ZERO -> A37               ; no user line operation has run (block-fault.uasm)
     PASS_M A25 TOS -> CTX POP NATIVE
 wr_mmu_ctrl:
     PASS_M A29 TOS -> CTX POP NATIVE
