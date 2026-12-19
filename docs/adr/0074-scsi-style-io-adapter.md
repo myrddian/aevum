@@ -34,6 +34,14 @@ running machine.
   single `img_size` and `img_readonly` are valid only with the active mount bit
   (`hps_io.sv:157–159`), so the core latches them per disk. One request may cover up to
   16 KiB, 32 sectors (`hps_io.sv:163`).
+- **The kernel is not on the disk.** The host loads `kernel.c32n` at 0. It is the boot stage
+  (`boot/stage.c`, [ELF v1](../../spec/abi/elf-v1.md#the-kernel-object)), which embeds the
+  kernel as one relocatable object, places it below the stack slots at the top of RAM, relocates
+  it and calls its entry. The kernel then mounts the disk. On MiSTer the owner loads three files
+  by hand from the OSD: the disk, the native image, then the microcode, which starts the CPU.
+  Main_MiSTer can do this alone: at core start `user_io_init()` sends `boot0.rom`–`boot3.rom`
+  from the core's folder with index `i << 6`, then mounts `boot0.vhd`–`boot3.vhd` into slots
+  0–3. Our core does not decode those indices yet.
 - **No data path on MiSTer.** Files reach the board only inside a disk image prepared before
   boot. The emulator has two host-only paths: the one-word mailbox at `F0055000` with IRQ
   source 4 (`hardware/devices/bus.c:18`, [peripherals v1](../../spec/devices/mmio-v1.md)), and
@@ -104,8 +112,12 @@ in byte 0).
   a 512-byte FIFO each way. SEND MESSAGE ends with BUSY when the transmit FIFO lacks room for
   all its bytes. GET MESSAGE returns what the receive FIFO holds, up to the length, and reports
   the shortfall in RESIDUE. It ends with BUSY when the FIFO is empty. Neither waits for the
-  line, so the link never holds the adapter while a disk command waits. It is a pipe, not a
-  network stack. SCSI-2 also makes SEND DIAGNOSTIC mandatory for this type. It is left out.
+  line, so the link never holds the adapter while a disk command waits. It is a byte pipe, not
+  a network stack. SCSI-2 also makes SEND DIAGNOSTIC mandatory for this type. It is left out.
+
+The network runs over this pipe as PPP: on MiSTer the line is set to the PPP mode, where
+`pppd` on the Linux side gives the machine an IP link. PPP framing, IP and TCP are guest
+software, added later. The hardware only moves bytes.
 
 Errors use SCSI-2 sense keys and codes:
 
@@ -148,16 +160,52 @@ list. Nothing divides at run time. Disk images live on the SD card, which MiSTer
 shares over the network. That is the first way files get in and out without rebuilding an
 image, before any software uses the link.
 
+### The boot disk
+
+Target 0 is the boot disk. It is the disk the emulator mounts today, so existing images and
+scripts keep their meaning. The kernel moves onto it, as the file `/BOOT/KERNEL`: the same
+relocatable kernel object the boot stage embeds now. FAT v3 already has subdirectories and
+40-byte names.
+
+The boot stage becomes a loader. It keeps its placement and relocation, and drops the embedded
+kernel. It waits for target 0 to be ready, polling TEST UNIT READY through UNIT ATTENTION and
+NOT READY, because on MiSTer the disk mounts after the ROM files are sent. It then reads the
+boot block, walks the root and `BOOT` directories and the cluster chain of `KERNEL` with a
+read-only FAT v3 reader, loads the object, relocates it and calls its entry as today. Any
+failure prints `boot: ` and the reason and halts with `BOOT`, as today. It never writes.
+
+| Machine | Loader | Microcode | Boot disk |
+|---|---|---|---|
+| Emulator | `--native`, as the boot stage today | As today | `--disk FILE` |
+| MiSTer | `boot0.rom`, index `00` | `boot1.rom`, index `40`, sent second, so it starts the CPU | `boot0.vhd`, slot 0 |
+
+The core maps index `00` to the native loader and `40` to the microcode loader. The OSD entries
+F1–F3 and S0 stay for manual loading and override the files. Main_MiSTer sends the `.rom` files
+before it mounts the `.vhd` files, and the loader waits for the disk. On the board this
+replaces the three manual steps with a folder of three files.
+
+The kernel mounts target 0 at `/`. It mounts each other ready disk target at a mount point under
+`/`, named in the kernel ABI that adds the driver (step 6). A `/dev` tree for devices is later
+work and not part of this decision.
+
+### Snapshots
+
+A machine snapshot never carries a disk. It holds the adapter state, the link FIFOs and, for each
+mounted target, an identity: the image path, its size and a write generation that the host
+increments whenever it writes the image. Disks are saved separately, when the user chooses, by
+copying the image. The host may offer to bundle the boot disk into a snapshot on request, as a
+separate file beside it.
+
+A restore checks each identity. When an image differs, the host warns and raises UNIT ATTENTION
+on that target, so the kernel drops its cached table and remounts instead of writing through
+stale state. This drops the 32 MiB medium from the device payload, makes snapshot size
+independent of disk size, and needs new snapshot and C–Odin ABI versions.
+
 ### Compatibility
 
-The v9 registers at `F0054200–F005420C` stay as an alias for target 0 until the kernel uses
-the adapter, then go. SECTORS then reads target 0's real capacity. No boot code reads the disk:
-the host loads the boot stage, which carries the kernel (`boot/stage.c`), and the kernel
-mounts the disk. The COPY channel's SYSTEM_TARGET stays an LBA on target 0.
-
-Snapshots carry the adapter state, the link FIFOs and each mounted target's identity, not the
-media. This drops the 32 MiB medium from the device payload and needs new snapshot and C–Odin
-ABI versions.
+The v9 registers at `F0054200–F005420C` stay as an alias for target 0 until the kernel and the
+loader use the adapter, then go. SECTORS then reads target 0's real capacity. The COPY channel's
+SYSTEM_TARGET stays an LBA on target 0. A disk without `/BOOT/KERNEL` still mounts as data.
 
 ### The file system
 
@@ -170,10 +218,12 @@ disks and for the data link. Until then FAT v3 works on any disk of up to 65,536
 
 Each step lands with its tests and leaves `make test` passing.
 
-1. **Media out of device state.** The C model drops the resident image. The Odin host owns
-   each image and answers requests. The disk session replaces its whole-image baseline with a
-   record of written sectors. No guest-visible change. Test: the existing disk, session and
-   snapshot tests pass, with a smaller snapshot.
+1. **Media out of device state and out of snapshots.** The C model drops the resident image.
+   The Odin host owns each image and answers requests. The disk session replaces its
+   whole-image baseline with a record of written sectors. Snapshots record each target's
+   identity instead of its medium. No guest-visible change. Test: the existing disk and session
+   tests pass, a snapshot no longer grows with the disk, and a restore against a changed image
+   warns and raises UNIT ATTENTION once the adapter exists.
 2. **Size per image.** SECTORS reports the mounted size, and an LBA at or past it is refused.
    The RTL drops the bit-16 check and widens the latched size. `cons32-disk format` takes a
    size. Test: a 16 MiB and a 32 MiB image both mount and pass `fsck`; LBA SECTORS − 1 reads and
@@ -181,18 +231,24 @@ Each step lands with its tests and leaves `make test` passing.
 3. **The adapter in the specification and the C model**, with targets 0–3 and the v9 alias.
    Test: a table-driven component test of every command, every sense row above and the
    selection timeout. The alias tests stay unchanged.
-4. **Several disks in the emulator.** `--disk N=FILE` and a `--disk-out` per target. Test: an
+4. **The boot disk.** `cons32-disk` writes `/BOOT/KERNEL`, every built image gets it, and the
+   boot stage becomes the loader. Test: the emulator boots each image from target 0 with the
+   loader alone; a disk without the file halts with `BOOT` and the reason.
+5. **Several disks in the emulator.** `--disk N=FILE` and a `--disk-out` per target. Test: an
    integration test that copies a file between two mounted disks.
-5. **The kernel driver.** The kernel uses the adapter, handles UNIT ATTENTION and gives
-   `DiskRead` a target, in a new kernel ABI version. Test: the kernel FAT tests on targets 0 and
-   1, and `fsck` on both.
-6. **The RTL.** `cons32_disk.sv` becomes the adapter. Both `emu.sv` files use `VDNUM` 4 and
-   slots `S0`–`S3`. Test: `io_test.sv` replays a C-model trace for each command, the compact
-   tests pass, and a fit reports the cost. Then the v9 alias goes.
-7. **The data link.** C-model FIFOs and ABI calls, an Odin TCP pump, a kernel driver and a small
+6. **The kernel driver.** The kernel uses the adapter, handles UNIT ATTENTION, mounts each
+   ready target at its mount point and gives `DiskRead` a target, in a new kernel ABI version.
+   Test: the kernel FAT tests on targets 0 and 1, and `fsck` on both.
+7. **The RTL.** `cons32_disk.sv` becomes the adapter. Both `emu.sv` files use `VDNUM` 4 and
+   slots `S0`–`S3`, and decode the `boot0.rom` and `boot1.rom` indices. Test: `io_test.sv`
+   replays a C-model trace for each command, the compact tests pass, a fit reports the cost,
+   and the board boots from a folder holding only the three boot files. Then the v9 alias
+   goes.
+8. **The data link.** C-model FIFOs and ABI calls, an Odin TCP pump, a kernel driver and a small
    transfer program, then the RTL UART and the configuration string. Test: a C-model loopback
    test, an integration test that sends a file over a local socket, an RTL loopback testbench,
-   and on the board a Modem-mode `ATDT` to a host.
+   and on the board the Linux login prompt in Console mode, which proves both directions before
+   any guest PPP exists.
 
 ## Consequences
 
@@ -203,8 +259,11 @@ Each step lands with its tests and leaves `make test` passing.
 - The hardware cost is a CDB register file, a decoder for nine opcodes, a target multiplexer,
   a size and read-only latch per slot, and a UART with two 512-byte FIFOs of one block RAM each.
   A fit measures it before acceptance.
-- Snapshots no longer hold the media. A restore needs the same images, which the host checks
-  against their recorded identity.
+- Snapshots no longer hold the media, so their size no longer depends on the disks. Saving a
+  disk is the user's own step. A restore against a changed image warns and forces a remount.
+- The kernel lives on the boot disk and the board boots unattended from three files. A new
+  kernel is installed by copying one file onto the disk, from the host tool or, later, from
+  the machine itself.
 - About 80 scripts and make files pass `--disk FILE`. They keep working because that form
   still names target 0.
 - The work touches these files, each change made against the new peripherals specification:
@@ -225,6 +284,8 @@ Each step lands with its tests and leaves `make test` passing.
     `fpga/mister/emu.sv`, `fpga/mister/compact/emu.sv` and both `cons32_machine.sv`.
   - **Kernel:** `kernel/disk.c`, `diskread.c`, `disk_file.c`, `geometry.c`, `seq_open.c`,
     `fs.h`; `compiler/runtime/include/cons32.h` (register addresses).
+  - **Boot:** `boot/stage.c` and its build rules in the `Makefile`, which stop embedding the
+    kernel object and install it on each disk image instead.
   - **Tools:** `toolchain/disk/image.odin`, `geometry.odin`, `main.odin`, `upgrade.odin`;
     `system/tools/fsck.HC`, `fsck_geometry.HC`.
   - **Tests:** `tests/components/test_devices_disk.c`, `cpu_list_disk_test.c`, `device_test.h`;
@@ -253,14 +314,18 @@ Each step lands with its tests and leaves `make test` passing.
    target ID or stay on target 0?
 2. How many disk targets on MiSTer? Each adds an OSD slot and an `hps_io` port. `hps_io` allows
    ten.
-3. Which MiSTer UART mode is the target: Modem (TCP through MidiLink, no guest network stack),
-   PPP (full IP, needs a guest TCP/IP stack) or Console? Which speeds go in the configuration
-   string, given about 11 KB/s at 115200 baud?
+3. Which UART speeds go in the configuration string? PPP at 115200 baud moves about 11 KB/s.
 4. Keep the v9 registers as an alias, or remove them in the same change, since old formats need
    not be kept?
-5. What is a mounted target's identity in a snapshot: path and size, or also a content hash?
-   Hashing a large image is slow.
-6. How does a second disk appear to programs: a drive prefix in paths, a mount point under `/`,
-   or raw `DiskRead` only at first?
-7. Should the link's "data arrived" event use IRQ source 3 with a STATE bit, or take source 4,
+5. What are the mount point names for disks 1–3, for example `/DISK1`?
+6. Should the link's "data arrived" event use IRQ source 3 with a STATE bit, or take source 4,
    which the emulator's mailbox holds today?
+7. Should the kernel file name carry a version, for example `/BOOT/KERNEL` with a fallback
+   `/BOOT/KERNEL.OLD`, so a bad kernel can be recovered without the host tool?
+
+Decided by the owner on 2026-12-20: target 0 is the boot disk holding the kernel in `/BOOT`;
+other disks are mount points, with `/dev` later; machine snapshots leave disks out and the user
+saves disks separately; the network is PPP with TCP/IP in guest software, later.
+
+Not yet confirmed on the board: how `user_io_file_tx` turns `i << 6` into the `ioctl_index` the
+core sees, and that the `.vhd` mount always follows the `.rom` loads.
