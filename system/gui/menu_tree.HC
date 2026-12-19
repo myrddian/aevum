@@ -8,12 +8,18 @@
 // GUI_MENU_SET, kept with the window's event port, so it lapses when the slot holds another window.
 // Each set takes a new generation from one counter, so a drop-down can tell that its tree was
 // replaced. A window without a tree, and every other pane, shows the desktop's own Desktop menu,
-// whose Show items list every frame but DESKTOP, rebuilt when the frames change (MenuDesktopUpdate).
-// The system corner's tree (syscorner.HC) is the drop-down's pane MENU_SYSTEM.
+// rebuilt when what it lists changes (MenuDesktopUpdate): New Frame, disabled once every frame is
+// in use, Close Pane, disabled with nothing focused, a Show item for every frame but DESKTOP, and a
+// Resume and an End item for each held full-screen program (fullscreen.HC). The system corner's
+// tree (syscorner.HC) is the drop-down's pane MENU_SYSTEM.
 
 #define MENU_NEW_SHELL 1
 #define MENU_ARRANGE 2
-#define MENU_FRAME 16 // Show the frame numbered command - MENU_FRAME
+#define MENU_NEW_FRAME 3
+#define MENU_CLOSE 4
+#define MENU_FRAME 16   // Show the frame numbered command - MENU_FRAME
+#define MENU_RESUME 256 // Resume the held program whose task id is command - MENU_RESUME
+#define MENU_END 512    // End the held program whose task id is command - MENU_END
 #define MENU_SYSTEM -2
 
 class MenuTree {
@@ -23,13 +29,22 @@ class MenuTree {
     GuiMenuItem items[GUI_MENU_MAX];
 };
 
+// What the Desktop menu was built for: when none of it changes, neither does the menu.
+class MenuDesktopKey {
+    I32 frames;
+    Bool focused;
+    I32 asking;
+    I32 held_count;
+    I32 held[GUI_HELD_MAX];
+};
+
 static class MenuTree menu_trees[GUI_PANES_MAX];
 static class MenuTree menu_desktop;
 static class MenuTree menu_scratch; // a request's copy, checked before it replaces a tree
 static class MenuTree menu_system;  // the system corner's, built as it opens
-static class MenuTree menu_built;   // the Desktop menu as the frames now are
+static class MenuTree menu_built;   // the Desktop menu as it would be now
 static U32 menu_serial;
-static I32 menu_frames = -1;        // the frame count menu_desktop was built for
+static class MenuDesktopKey menu_key = {-1}; // what menu_desktop was built for
 
 static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
 {
@@ -41,24 +56,18 @@ static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
     strcpy(item->label, label);
 }
 
-// Builds the Desktop menu for the frames there are, and replaces the shown one, with a new
-// generation, only when it differs, so that an open Desktop menu closes when a frame comes or goes.
-// MenuCheck calls this every frame. Frames are only ever added, never renamed or removed, so an
-// unchanged count means an unchanged menu: rebuilding it every frame cost enough to halve the
-// desktop's console refresh rate (docs/research/perf-log.md, "Desktop menu rebuild").
-static U0 MenuDesktopUpdate(class GuiState *g)
+// Records an item, disabled when off is set.
+static U0 MenuItem(class MenuTree *t, U8 *label, I32 command, Bool off)
 {
-    class MenuTree *t = &menu_built;
+    MenuRecord(t, 1, label, command);
+    t->items[t->count - 1].flags = off ? GUI_MENU_DISABLED : 0;
+}
+
+// Records a Show item for each frame but DESKTOP. Frame names are cut to fit a label.
+static U0 MenuDesktopFrames(class GuiState *g, class MenuTree *t)
+{
     U8 label[GUI_MENU_LABEL];
 
-    if (g->frame_count == menu_frames) {
-        return;
-    }
-    menu_frames = g->frame_count;
-    t->count = 0;
-    MenuRecord(t, 0, "&Desktop", 0);
-    MenuRecord(t, 1, "New Shell", MENU_NEW_SHELL);
-    MenuRecord(t, 1, "Arrange Windows", MENU_ARRANGE);
     for (I32 i = 0; i < g->frame_count && t->count < GUI_MENU_MAX; i++) {
 #ifdef GUI_V2
         if (g->frames[i].desktop) {
@@ -69,6 +78,68 @@ static U0 MenuDesktopUpdate(class GuiState *g)
         strncpy(label + 5, g->frames[i].name, GUI_MENU_LABEL - 6);
         label[GUI_MENU_LABEL - 1] = 0;
         MenuRecord(t, 1, label, MENU_FRAME + i);
+    }
+}
+
+// Records Resume NAME and End NAME for held program task. "Resume " and a 16-byte task name fill a
+// label exactly.
+static U0 MenuDesktopHeld(class MenuTree *t, I32 task)
+{
+    U8 label[GUI_MENU_LABEL];
+    KTaskInfo info;
+
+    if (task <= 0 || t->count + 2 > GUI_MENU_MAX || TaskInfo(task, &info) != 0) {
+        return;
+    }
+    strcpy(label, "Resume ");
+    memcpy(label + 7, info.name, TASK_NAME_SIZE);
+    label[7 + TASK_NAME_SIZE] = 0;
+    MenuRecord(t, 1, label, MENU_RESUME + task);
+    strcpy(label, "End ");
+    memcpy(label + 4, info.name, TASK_NAME_SIZE);
+    label[4 + TASK_NAME_SIZE] = 0;
+    MenuRecord(t, 1, label, MENU_END + task);
+}
+
+// Fills key with what the Desktop menu now depends on.
+static U0 MenuDesktopNow(class GuiState *g, class MenuDesktopKey *key)
+{
+    memset(key, 0, sizeof(*key));
+    key->frames = g->frame_count;
+    key->focused = g->focus >= 0;
+    key->asking = g->asking;
+    key->held_count = g->held_count;
+    memcpy(key->held, g->held, g->held_count * sizeof(I32));
+}
+
+// Builds the Desktop menu, and replaces the shown one, with a new generation, only when it differs,
+// so that an open Desktop menu closes when an item comes, goes or changes. MenuCheck calls this
+// every frame, so it first compares the few values the menu depends on and rebuilds only when one
+// changed: rebuilding every frame cost enough to halve the desktop's console refresh rate
+// (docs/research/perf-log.md, "Desktop menu rebuild"). Frames are only ever added, never renamed
+// or removed, so the frame count stands for the frames.
+static U0 MenuDesktopUpdate(class GuiState *g)
+{
+    class MenuTree *t = &menu_built;
+    class MenuDesktopKey now;
+
+    MenuDesktopNow(g, &now);
+    if (!memcmp(&now, &menu_key, sizeof(now))) {
+        return;
+    }
+    memcpy(&menu_key, &now, sizeof(now));
+    t->count = 0;
+    MenuRecord(t, 0, "&Desktop", 0);
+    MenuRecord(t, 1, "New Shell", MENU_NEW_SHELL);
+    MenuItem(t, "New Frame", MENU_NEW_FRAME, g->frame_count >= GUI_FRAMES_MAX);
+    MenuItem(t, "Close Pane", MENU_CLOSE, g->focus < 0);
+    MenuRecord(t, 1, "Arrange Windows", MENU_ARRANGE);
+    MenuDesktopFrames(g, t);
+    for (I32 i = 0; i < g->held_count; i++) {
+        MenuDesktopHeld(t, g->held[i]);
+    }
+    if (g->asking > 0) {
+        MenuDesktopHeld(t, g->asking);
     }
     if (t->count != menu_desktop.count ||
         memcmp(t->items, menu_desktop.items, t->count * sizeof(GuiMenuItem))) {

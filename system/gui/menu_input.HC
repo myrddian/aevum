@@ -105,6 +105,26 @@ static U0 MenuArrange(class GuiState *g)
     }
 }
 
+// Acts on command, an item of the Desktop menu (menu_tree.HC), reusing the command line's code.
+static U0 MenuDesktopChoose(class GuiState *g, I32 command)
+{
+    if (command == MENU_NEW_SHELL) {
+        CommandSplit(g, "");
+    } else if (command == MENU_NEW_FRAME) {
+        FrameNew(g);
+    } else if (command == MENU_CLOSE) {
+        CommandClose(g, "");
+    } else if (command == MENU_ARRANGE) {
+        MenuArrange(g);
+    } else if (command >= MENU_FRAME && command - MENU_FRAME < g->frame_count) {
+        FrameSwitch(g, g->frames[command - MENU_FRAME].name);
+    } else if (command >= MENU_RESUME && command < MENU_RESUME + 256) {
+        FullChoose(g, command - MENU_RESUME, false);
+    } else if (command >= MENU_END && command < MENU_END + 256) {
+        FullChoose(g, command - MENU_END, true);
+    }
+}
+
 // Chooses item i of the open menu, which closes it.
 static U0 MenuChoose(class GuiState *g, I32 i)
 {
@@ -120,12 +140,8 @@ static U0 MenuChoose(class GuiState *g, I32 i)
         PostOrdered(p, GUI_EVENT_MENU | (command & 0xFFFFFF));
     } else if (pane == MENU_SYSTEM) {
         SysChoose(g, item);
-    } else if (pane < 0 && command == MENU_NEW_SHELL) {
-        CommandSplit(g, "");
-    } else if (pane < 0 && command == MENU_ARRANGE) {
-        MenuArrange(g);
-    } else if (pane < 0 && command >= MENU_FRAME && command - MENU_FRAME < g->frame_count) {
-        FrameSwitch(g, g->frames[command - MENU_FRAME].name);
+    } else if (pane < 0) {
+        MenuDesktopChoose(g, command);
     }
 }
 

@@ -447,10 +447,21 @@ The bar shows, from column 1, the application name in bold, then each title
 after a blank with its Alt letter underlined. Titles that would reach cell
 123, next to the gear, are left out. A window without a tree, and every text
 pane, shows the desktop's own `Desktop` menu, with no application name: `New
-Shell` opens a shell window, `Arrange Windows` cascades the visible
-unzoomed windows from the top left, and a `Show NAME` item for each frame
-other than DESKTOP, in frame order, shows that frame. The menu is rebuilt
-when the frames change, which closes it if it is open.
+Shell` opens a shell window; `New Frame` makes and shows the first of
+`FRAME2`, `FRAME3`, ... that no frame is called, as `frame NAME` does, and
+is disabled once all 16 frames exist; `Close Pane` closes the focused pane
+or window, as `close` does, and is disabled when nothing has the focus;
+`Arrange Windows` cascades the visible unzoomed windows from the top left;
+a `Show NAME` item for each frame other than DESKTOP, in frame order, shows
+that frame; and for each held full-screen program, kept ones first and
+then the one whose End or Keep question waits, `Resume NAME` gives it the
+screen again, as `resume ID` does, and `End NAME` ends it, as the
+question's `e` does. NAME is the program's task name. The compact
+display, the only one with the menu bar, has no hold today (kernel v14), so
+these two items appear only on a display that can hold. The menu is rebuilt
+when the frames, whether anything has the focus or the held programs
+change, which closes it if it is open. At most 16 frames and 4 held
+programs exist, so the menu stays well inside 128 records.
 
 A left press on a title opens its drop-down under it, and a press on the
 open title closes it. The drop-down is a bevelled card in the theme's
@@ -871,7 +882,8 @@ Its [probe](../../tests/integration/gui/menu_probe.c) first sends malformed tree
 then the test reads the bar's text from the raster, chooses items by click and by Alt with a letter,
 and checks that a stale tree, a disabled item and Alt's letter send nothing, that F10 still reaches the
 command line and that a shell shows the Desktop menu. It also checks the class registry's list, the
-taskbar's MAIN and DESKTOP switch, a frame shown from the Desktop menu, that Alt with a letter no title
+taskbar's MAIN and DESKTOP switch, a frame shown from the Desktop menu, its New Frame and Close Pane
+items, that Alt with a letter no title
 uses reaches the window, that an Alt release lost under a full-screen program leaves no Alt held, that
 the bar has no Logo button, and the System corner's About pane and theme choice.
 

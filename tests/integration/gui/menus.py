@@ -7,8 +7,8 @@
 shows the focused window's tree, a click or Alt and a letter opens a menu, a choice reaches the probe,
 a stale or disabled item sends nothing, F10 keeps the command line and a window without menus shows
 the Desktop menu. It also asks the class registry, follows the taskbar's MAIN and DESKTOP switch and
-the Desktop menu's frame list, checks that a lost Alt release under a full-screen program leaves no
-Alt behind, and uses the System Settings corner that replaced the Logo button."""
+the Desktop menu's frame list, New Frame and Close Pane, checks that a lost Alt release under a
+full-screen program leaves no Alt behind, and uses the System Settings corner that replaced the Logo button."""
 
 import shutil
 import subprocess
@@ -231,6 +231,36 @@ def taskbar_switch(m):
     assert m.console() == log, m.console()[-4:]
 
 
+# The Desktop menu's rows: New Shell, New Frame, Close Pane, Arrange Windows, then a Show item a frame.
+NEW_FRAME_ROW, CLOSE_ROW, SHOW_ROW = 2, 3, 5
+
+
+def desktop_menu(m):
+    act(m, key(ALT, True), key(KEY_D, True), char("d"), key(KEY_D, False), key(ALT, False))
+
+
+def desktop_items(m):
+    """New Frame makes and shows FRAME2, which the Desktop menu then lists after OTHER, and Close
+    Pane closes the focused window, the About pane, as the close command does."""
+    click(m, 200, 104)
+    about_open(m)
+    desktop_menu(m)
+    labels = [text(m, 2, row, 15).rstrip() for row in range(1, 5)]
+    assert labels == ["New Shell", "New Frame", "Close Pane", "Arrange Windows"], labels
+    click(m, 40, 16 * NEW_FRAME_ROW + 8)
+    assert "GUI frame FRAME2" in m.console()[-6:], m.console()[-6:]
+    act(m, *tap(F9))
+    assert "GUI frame DESKTOP" in m.console()[-6:], m.console()[-6:]
+    settle(m, 1)
+    # DESKTOP gives the focus back to the About pane, so the bar shows the Desktop menu again.
+    desktop_menu(m)
+    assert text(m, 2, SHOW_ROW + 2, 11) == "Show FRAME2", text(m, 1, SHOW_ROW + 2, 16)
+    focused = [line for line in m.console() if line.startswith("GUI focus ")][-1].split()[-1]
+    click(m, 40, 16 * CLOSE_ROW + 8)
+    assert "GUI close %s" % focused in m.console()[-4:], (focused, m.console()[-4:])
+    click(m, 200, 104)
+
+
 def frame_list(m):
     # A new frame's shell is a TERM in a tile, which logs its reserve, focus and window after the frame.
     command(m, "frame OTHER")
@@ -242,10 +272,10 @@ def frame_list(m):
     # shell window is a TERM, whose own menus the bar would show. Focus it first, as before.
     click(m, 200, 104)
     about_open(m)
-    act(m, key(ALT, True), key(KEY_D, True), char("d"), key(KEY_D, False), key(ALT, False))
-    assert text(m, 2, 3, 9) == "Show MAIN", text(m, 1, 3, 16)
-    assert text(m, 2, 4, 10) == "Show OTHER", text(m, 1, 4, 16)
-    click(m, 40, 16 * 4 + 8)
+    desktop_menu(m)
+    assert text(m, 2, SHOW_ROW, 9) == "Show MAIN", text(m, 1, SHOW_ROW, 16)
+    assert text(m, 2, SHOW_ROW + 1, 10) == "Show OTHER", text(m, 1, SHOW_ROW + 1, 16)
+    click(m, 40, 16 * (SHOW_ROW + 1) + 8)
     assert "GUI frame OTHER" in m.console()[-3:], m.console()[-4:]
     act(m, *tap(F9))
     assert "GUI frame DESKTOP" in m.console()[-3:], m.console()[-4:]
@@ -367,12 +397,12 @@ def main():
             print("PASS f10_cmdline")
             no_menu_pane(m)
             print("PASS no_menu_pane")
-            for check in (taskbar_switch, frame_list, alt_passes, stuck_alt, no_logo_button, about_pane,
+            for check in (taskbar_switch, frame_list, desktop_items, alt_passes, stuck_alt, no_logo_button, about_pane,
                           gear_menu):
                 check(m)
                 print("PASS", check.__name__)
     print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, F10, the Desktop menu,"
-          " the class registry, the taskbar switch, the frame list, Alt under a loan and the System corner")
+          " the class registry, the taskbar switch, the frame list, New Frame, Close Pane, Alt under a loan and the System corner")
 
 
 if __name__ == "__main__":
