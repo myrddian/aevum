@@ -18,8 +18,8 @@ posting the expose event: after the project's game borrowed the display and gave
 and after the shell's window covered the code view while it scrolled, then CREATE was raised.
 
 The four runs are independent machines and run side by side. The desktop logs a window's first list
-("GUI lists <slot>"), which the runs with lists must show and those in pixels must not, so the
-comparison is never between two runs in pixels."""
+("GUI lists <slot>"), which the runs with lists must show for CREATE and those in pixels must not,
+so the comparison is never between two runs in pixels. The boot TERMs' own lines are left out."""
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -240,6 +240,16 @@ def seed_long(image, folder):
                        check=True)
 
 
+def boot_lists(d):
+    """The "GUI lists <slot>" lines of the boot console windows, which are TERMs (TERM=ON) that draw
+    with lists whatever CREATE does: waits until each TERM has sent its first list."""
+    def lines():
+        return {line for line in d.lines(1) if line.startswith("GUI lists ")}
+
+    d.wait(lambda: len(lines()) >= d.tasks().count("TERM"), "the boot TERMs' first lists")
+    return lines()
+
+
 def run(tmp, replay, command):
     folder = Path(tmp) / command.replace(" ", "_")
     folder.mkdir()
@@ -250,10 +260,11 @@ def run(tmp, replay, command):
     with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
         d = Replay(m)
         d.step(8)
+        boot = boot_lists(d)
         create.launch(d, command)
         park(d)
         replay(d)
-        lists = any(line.startswith("GUI lists ") for line in d.lines(1))
+        lists = any(line.startswith("GUI lists ") and line not in boot for line in d.lines(1))
         assert lists == ("-pixels" not in command), (command, d.lines(1)[-6:])
         return d.screens
 
