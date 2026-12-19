@@ -32,9 +32,6 @@
 #define TERM_ARGS_MAX 256
 #define TERM_TITLE_MAX 31 /* GUI_TITLE_BYTES less its NUL */
 #define TERM_TASKS 64     /* the task table's entries (spec/abi/kernel-v1.md#task-table) */
-#define TERM_TURN_MS 10
-#define TERM_QUIET_MS 1000 /* with no console change or input for this long ... */
-#define TERM_NAP_MS 40     /* ... a turn's sleep doubles up to this (ruling R19) */
 #define TERM_END_TURNS 100 /* at most 1 s spent waiting for killed tasks to end */
 #define TERM_WIDTH (80 * KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN) /* the body of 80 x 30 cells */
 #define TERM_HEIGHT (30 * KIT_GLYPH_H + 2 * TERM_MARGIN)
@@ -224,23 +221,6 @@ static int32_t exit_code(int32_t child)
     return TaskWait(child);
 }
 
-/* The next turn's sleep: 10 ms while anything happens; after a second with no console change, no
- * event but the timer and no paste to type, doubling to 40 ms, so an idle TERM costs a full-screen
- * program little. Any change or input brings it back to 10 ms at once. */
-static int32_t nap(TermView *view, uint32_t *last, int32_t *quiet, int32_t sleep)
-{
-    uint32_t now = ConChanged(view->console);
-    bool busy = now != *last || view->input || view->paste.at < view->paste.size;
-
-    view->input = false;
-    *last = now;
-    *quiet = busy ? 0 : *quiet + sleep;
-    if (busy || *quiet < TERM_QUIET_MS) {
-        return TERM_TURN_MS;
-    }
-    return sleep * 2 > TERM_NAP_MS ? TERM_NAP_MS : sleep * 2;
-}
-
 /* After a step that pushed a key or character, lets the program run (it is ready, at TERM's priority)
  * and draws what it echoed in this turn, not the next: a key's echo would otherwise wait a whole
  * turn's sleep. Returns kit_window_step's result, or 0 when nothing was pushed. */
@@ -260,24 +240,21 @@ static int32_t echo(KitWindow *kw, TermView *view)
 static void run(KitWindow *kw, TermView *view, int32_t child)
 {
     KTaskInfo info;
-    uint32_t last = 0;
     int32_t quiet = 0;
     int32_t sleep = TERM_TURN_MS;
 
+    term_wait_start(kw, view->console, child);
     for (;;) {
         term_view_poll(view);
         term_paste_feed(view);
         if (!view->done && !live_child(child, &info)) {
             term_view_done(view, exit_code(child));
         }
-        if (kit_window_step(kw) != 0 || view->closing) {
+        if (kit_window_step(kw) != 0 || view->closing || echo(kw, view) != 0 || view->closing) {
+            term_wait_stop();
             return;
         }
-        if (echo(kw, view) != 0 || view->closing) {
-            return;
-        }
-        sleep = nap(view, &last, &quiet, sleep);
-        TaskSleep(sleep);
+        term_wait(kw, view, &sleep, &quiet);
     }
 }
 

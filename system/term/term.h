@@ -11,7 +11,8 @@
  * virtual console (ADR 0027), runs a program on it, draws the console's cells as draw lists and
  * pushes the keys its window gets to the console. Its parts share this header:
  * term.c the program and its menus, view.c the TermView class, history.c its reads of the console
- * and its scrollback, select.c the selection, copy and paste, ink.c colours and keys.c input. */
+ * and its scrollback, select.c the selection, copy and paste, ink.c colours, keys.c input and
+ * wait.c the wait between turns. */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -25,6 +26,8 @@
 #define TERM_COLS_MAX 128 /* a console's largest size (spec/abi/kernel-v5.md ConCreate) */
 #define TERM_ROWS_MAX 64
 #define TERM_ATTRS 256
+#define TERM_TURN_MS 10    /* a turn's sleep while anything happens */
+#define TERM_WATCHER "TERMWAKE" /* the watcher thread's task name (wait.c) */
 #define TERM_PASTE_MAX 4096 /* the most bytes of a paste: a longer clipboard text pastes this much */
 
 /* The menus' commands (term.c term_menu_send). */
@@ -139,6 +142,14 @@ void term_view_mark(TermView *view, int32_t first, int32_t count);
 KitRect term_view_text(const TermView *view);
 /* Shows the program's exit code in the status line, over the bottom of the view (view.c). */
 void term_view_done(TermView *view, int32_t code);
+
+/* The wait between turns (wait.c). term_wait_start starts the watcher thread for the window, its
+ * console and the program, child; term_wait_stop ends it. term_wait returns after the window's next
+ * input, which it hands to the window, a console change, the program's end or 250 ms, or after a
+ * turn's sleep, sleep, kept with quiet for the back-off, while a paste is typed or with no watcher. */
+void term_wait_start(KitWindow *kw, int32_t console, int32_t child);
+void term_wait_stop(void);
+void term_wait(KitWindow *kw, TermView *view, int32_t *sleep, int32_t *quiet);
 
 /* Sends the window's menus, View's Smooth or Classic checked (term.c). */
 void term_menu_send(KitWindow *kw, bool smooth);

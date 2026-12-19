@@ -96,6 +96,9 @@ void kit_window_drawer(KitWindow *kw, KitDrawer drawer);
 KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_w, int32_t min_h);
 void kit_window_root(KitWindow *kw, KitObject *root);
 int32_t kit_window_step(KitWindow *kw);
+/* Whether a step is owed: a resize to make again, damage, scrolls or presents the last step left, which
+ * the next kit_window_step tries again. A program that blocks for its input steps again soon instead. */
+bool kit_window_owed(const KitWindow *kw);
 int32_t kit_window_input(KitWindow *kw, uint32_t word);
 int32_t kit_window_inputs(KitWindow *kw, const uint32_t *words, int32_t count);
 void kit_window_damage(KitWindow *kw, KitRect r);

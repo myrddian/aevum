@@ -21,6 +21,7 @@
 
 #define PANE_TASKS 64 // the task table's entries (spec/abi/kernel-v1.md#task-table)
 #define TERM_NAME "TERM"
+#define TERM_WATCHER "TERMWAKE" // TERM's watcher thread (system/term/wait.c), which is no program
 
 static I32 ClientPort(U32 task);
 
@@ -70,7 +71,7 @@ static U0 TermTreeAdopt(class Pane *p, I32 task)
     p->tree_child = 0;
 }
 
-// Records TERM's program, the first live task whose parent is TERM, while TERM is live and its
+// Records TERM's program, the first live task whose parent is TERM but its watcher thread, while TERM is live and its
 // mailbox is still this window's, so a TERM that took an ended one's id is never taken for it.
 static U0 TermTreeNote(class Pane *p)
 {
@@ -81,7 +82,8 @@ static U0 TermTreeNote(class Pane *p)
         return;
     }
     for (id = 2; id < PANE_TASKS; id++) {
-        if (TaskInfo(id, &info) == 0 && info.state != TASK_FREE && info.parent == p->tree_task) {
+        if (TaskInfo(id, &info) == 0 && info.state != TASK_FREE && info.parent == p->tree_task &&
+            strncmp(info.name, TERM_WATCHER, TASK_NAME_SIZE) != 0) {
             p->tree_child = id;
             memcpy(p->tree_name, info.name, TASK_NAME_SIZE);
             return;

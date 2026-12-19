@@ -289,6 +289,8 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
 | `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
+| `gui_receive(&w, &event, wait)` | As `gui_poll`; with `wait`, after blocking until a message arrives, and 0 for a wake |
+| `gui_wake(&w)` | 0 once a wake is posted to the window's port, or the port's error |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 | `gui_open_kit(&w, title, width, height, min_w, min_h)` | As `gui_open`, for a resizable window on DESKTOP |
 | `gui_resize(&w, width, height)` | 0 once the GUI shows blank images of the new size and the old ones are freed |
@@ -303,6 +305,17 @@ frame the GUI splits the focused pane along its longer side or fills an
 empty frame. It clips the fixed image to the body under the title
 and fills any unused area in the theme's body colour. Resizing changes the
 viewport. It preserves the image dimensions.
+
+A program can wait for its window's input instead of polling for it. `gui_receive` with `wait`
+blocks the owning task until a message reaches the window's port. Something the GUI does not post,
+such as a change in a console the program shows, can still end that wait: another thread of the
+program (`TaskSpawnFn`) calls `gui_wake`, which posts an empty message to the port. `gui_receive`
+returns 0 for that wake, where `gui_poll` returns `KERR_INVALID` for any message the GUI did not
+send. A program that wakes itself so must take every wake with `gui_receive` before it polls with
+`gui_poll` again; `/BIN/TERM` does so (`system/term/wait.c`). After it posts input to a window,
+the GUI lets that window's task run in the same turn for up to 10 ms, while it is ready, and
+serves its requests meanwhile, so a window that waits this way has its answer to a key drawn in
+the turn that took the key rather than the next.
 
 ### Resizable windows
 
