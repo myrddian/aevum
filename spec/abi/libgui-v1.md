@@ -281,7 +281,8 @@ do not authenticate tasks.
 
 Include [cons32_gui.h](../../compiler/runtime/include/cons32_gui.h) and link
 `/SYS/LIB/LIBGUI.O` with libc. Start with a zero-initialised `GuiWindow` in
-the task that will own it. The same task makes all calls. Do not copy a live
+the task that will own it. The same task makes all calls, but for `gui_wake`, which another thread
+of the program makes (below). Do not copy a live
 window or change its fields. Each task can have one pixel window and multiple console panes.
 
 | Call | Result |
@@ -315,9 +316,13 @@ program (`TaskSpawnFn`) calls `gui_wake`, which posts an empty message to the po
 returns 0 for that wake, where `gui_poll` returns `KERR_INVALID` for any message the GUI did not
 send. A program that wakes itself so must take every wake with `gui_receive` before it polls with
 `gui_poll` again; `/BIN/TERM` does so (`system/term/wait.c`). After it posts input to a window,
-the GUI lets that window's task run in the same turn for up to 10 ms, while it is ready, and
-serves its requests meanwhile, so a window that waits this way has its answer to a key drawn in
-the turn that took the key rather than the next.
+the GUI may let that window's task run in the same turn and serve its requests meanwhile, so a
+window that waits this way has its answer to a key drawn in the turn that took the key rather than
+the next. It starts only when the window's task is the one other task ready at the GUI's priority
+or above, yields only while exactly one other task is ready and the next tick falls within 10 ms of
+the input, and waits at most 0.5 ms more for a task to become ready: a yielded task runs at most
+until that tick, so the turn waits at most 10 ms for the window, however busy it or any other task
+is.
 
 ### Resizable windows
 
@@ -659,8 +664,10 @@ caller can retry. Allocation and transport errors propagate.
   A task slot alone cannot identify a window after task ID reuse.
 - Open, present and close are synchronous and can wait for the next session
   turn. An unresponsive GUI can stall the caller. The GUI polls up to one
-  inbox depth per frame and continues serving requests while the screen
-  is on loan. Its input posts never wait on a client.
+  inbox depth per frame, and more in a turn in which it follows the input
+  it posted to a window (above), and continues serving requests while the
+  screen is on loan. Its input posts never wait on a client; following
+  one waits at most 10 ms.
 
 ## Protocol
 

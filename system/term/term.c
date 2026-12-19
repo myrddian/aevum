@@ -32,6 +32,8 @@
 #define TERM_ARGS_MAX 256
 #define TERM_TITLE_MAX 31 /* GUI_TITLE_BYTES less its NUL */
 #define TERM_TASKS 64     /* the task table's entries (spec/abi/kernel-v1.md#task-table) */
+#define TERM_ECHO_NAPS 4       /* at most 4 naps of 0.25 ms for the program's echo */
+#define TERM_ECHO_EDGES 4000
 #define TERM_END_TURNS 100 /* at most 1 s spent waiting for killed tasks to end */
 #define TERM_WIDTH (80 * KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN) /* the body of 80 x 30 cells */
 #define TERM_HEIGHT (30 * KIT_GLYPH_H + 2 * TERM_MARGIN)
@@ -221,16 +223,20 @@ static int32_t exit_code(int32_t child)
     return TaskWait(child);
 }
 
-/* After a step that pushed a key or character, lets the program run (it is ready, at TERM's priority)
- * and draws what it echoed in this turn, not the next: a key's echo would otherwise wait a whole
- * turn's sleep. Returns kit_window_step's result, or 0 when nothing was pushed. */
+/* After a step that pushed a key or character, naps briefly, up to TERM_ECHO_NAPS times, until the
+ * program (ready, at TERM's priority) has written, and draws what it echoed in this turn, not the
+ * next. A nap, not a yield, so TERM is not ready meanwhile: the desktop, which follows the input it
+ * posted with at most one other task ready (system/gui/follow.HC), lets the program run. Returns
+ * kit_window_step's result, or 0 when nothing was pushed. */
 static int32_t echo(KitWindow *kw, TermView *view)
 {
     if (!view->pushed) {
         return 0;
     }
     view->pushed = false;
-    TaskYield();
+    for (int32_t n = 0; n < TERM_ECHO_NAPS && ConChanged(view->console) == view->since; n++) {
+        SleepEdges(TERM_ECHO_EDGES);
+    }
     term_view_poll(view);
     return kit_window_step(kw);
 }

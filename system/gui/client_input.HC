@@ -15,7 +15,8 @@
 // Keep only the latest motion between buttons or keys. A full client queue
 // must not leave a pen down, even if the pointer leaves the window.
 static I32 capture_port;
-// The task of the pixel window that got this turn's last word but motion, for InputFollow (gui.HC).
+// The task of the pixel window whose port got this turn's last word but motion, for InputFollow
+// (follow.HC).
 static I32 follow_task;
 
 static Bool PostInput(class Pane *p, U32 event)
@@ -82,9 +83,11 @@ static U0 PaneInput(class Pane *p, U32 event)
         }
     } else {
         FlushPointer(p);
-        follow_task = p->task;
-        if (PointerQueued(p) && PostOrdered(p, event) && event >> 24 == ROUTE_BUTTON &&
-            (event & 255) == ROUTE_LEFT && (event & ROUTE_PRESSED)) {
+        Bool posted = PointerQueued(p) && PostOrdered(p, event);
+        if (posted && !p->backlog_count) {
+            follow_task = p->task; // the word reached the port, not the backlog
+        }
+        if (posted && event >> 24 == ROUTE_BUTTON && (event & 255) == ROUTE_LEFT && (event & ROUTE_PRESSED)) {
             capture_port = p->events;
         }
     }
