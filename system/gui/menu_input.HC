@@ -106,22 +106,22 @@ static U0 MenuArrange(class GuiState *g)
 }
 
 // Acts on command, an item of the Desktop menu (menu_tree.HC), reusing the command line's code.
+// Close Pane on a window goes through its close box (DeskCloseBox), which asks a client that takes
+// the close request first, so that unsaved work is not lost; otherwise it is close.
 static U0 MenuDesktopChoose(class GuiState *g, I32 command)
 {
     if (command == MENU_NEW_SHELL) {
         CommandSplit(g, "");
     } else if (command == MENU_NEW_FRAME) {
         FrameNew(g);
+    } else if (command == MENU_CLOSE && g->focus >= 0 && ON_DESK(g)) {
+        DeskCloseBox(g, g->focus);
     } else if (command == MENU_CLOSE) {
         CommandClose(g, "");
     } else if (command == MENU_ARRANGE) {
         MenuArrange(g);
     } else if (command >= MENU_FRAME && command - MENU_FRAME < g->frame_count) {
         FrameSwitch(g, g->frames[command - MENU_FRAME].name);
-    } else if (command >= MENU_RESUME && command < MENU_RESUME + 256) {
-        FullChoose(g, command - MENU_RESUME, false);
-    } else if (command >= MENU_END && command < MENU_END + 256) {
-        FullChoose(g, command - MENU_END, true);
     }
 }
 

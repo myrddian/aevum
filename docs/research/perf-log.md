@@ -4842,11 +4842,11 @@ where small timing shifts decide which refreshes it makes. No ISA, image or file
 
 ## Desktop menu items
 
-New Frame, Close Pane and the held programs' Resume and End items made the Desktop menu depend
-on more than the frame count, so `MenuDesktopUpdate` compares a small key (frame count, the held
-list and the program whose End/Keep question waits) every frame and rebuilds only when it changed.
-Measured with `tests/gui/compact_bench.py` on `build/term-off/default.img` against main's GUI
-(97c7255e), rebuilt the same way:
+Stage 1 of the desktop's bottom-rows work (docs/superpowers/specs/2026-12-20-desktop-bottom-rows-design.md)
+added New Frame and Close Pane to the Desktop menu, and for a while Resume and End items for held
+programs, which made the menu depend on more than the frame count. Measured with
+`tests/gui/compact_bench.py` on `build/term-off/default.img` against main's GUI (97c7255e), rebuilt
+the same way:
 
 | Case | main | Key built in a local and memcmp'd | Close Pane following the focus | Shipped |
 | --- | ---: | ---: | ---: | ---: |
@@ -4856,12 +4856,14 @@ Measured with `tests/gui/compact_bench.py` on `build/term-off/default.img` again
 | dense | 29.4 | 29.4 | 29.4 | 29.4 |
 | ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 33, 100, 117 | 167, 117, 33, 117, 117 | 167, 117, 33, 117, 117 | 167, 117, 33, 100, 117 |
 
-Building the key in a local (a memset, field copies and a memcmp) every frame halved the drag
-rate with no rebuild at all, which a log line on each rebuild confirmed: the desktop's frame sits
-at the edge of a refresh. Comparing the fields in place restores it. A Close Pane disabled with
-nothing focused rebuilt the menu and redrew the bar whenever the focus came or went, a refresh on
-a minimise, so Close Pane stays enabled and, like `close`, does nothing with nothing focused.
-No ISA, image or file format changed.
+Building a rebuild key (frame count, held list, waiting End/Keep question) in a local, a memset,
+field copies and a memcmp, every frame halved the drag rate with no rebuild at all, which a log
+line on each rebuild confirmed: the desktop's frame sits at the edge of a refresh. Comparing the
+fields in place restored it. A Close Pane disabled with nothing focused rebuilt the menu and redrew
+the bar whenever the focus came or went, a refresh on a minimise, so Close Pane stays enabled and,
+like `close`, does nothing with nothing focused. The held items were then dropped (no display both
+holds and has a menu bar), so the menu is again rebuilt only when the frame count changes, as
+before. No ISA, image or file format changed.
 
 ## CREATE partial redraws
 
