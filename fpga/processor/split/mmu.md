@@ -10,7 +10,8 @@ physical interface. The default software boots in privileged identity
 mode. Only the trusted MMU microcode image exposes protected entry.
 [ADR 0069](../../../docs/adr/0069-resumable-protected-entry.md) records
 resumable exits, SYSCALL, TLB retention and trapped devices. The microcode
-implements the first two without an RTL change.
+implements the first two without an RTL change, and the TLB retention below is
+the RTL part.
 
 ## Transactions
 
@@ -41,6 +42,16 @@ change of privilege or map. Explicit data has priority at walk selection.
 Only trusted software may edit tables. Keep them pinned, exclude DMA,
 and flush both TLBs after edits, including permission changes.
 
+Only a user lookup can miss, so only user mode starts a walk and every
+entry holds a user translation. Supervisor lookups bypass both TLBs and
+never install an entry. Write permission is checked on every lookup. The
+U, X and frame results recorded at installation depend only on the leaf
+word and on which TLB requested it. Translations therefore survive `leave`
+and ENTER. Only reset, a ROOT write, a CTRL write with FLUSH set and a CTRL
+write that clears ENABLE invalidate both TLBs. `leave` and ENTER still
+cancel an outstanding walk, so a reply requested under the old privilege
+never installs an entry.
+
 ## Internal signals
 
 | Owner | Signal group | Meaning |
@@ -69,7 +80,7 @@ The user address space covers 4 GiB regardless of physical RAM size.
 
 | Selector | RDCTX (push) | WRCTX (consume TOS) |
 |---|---|---|
-| 24 | ROOT, physical page directory base | Replace ROOT and invalidate both TLBs. Alignment and range checked on translation. |
+| 24 | ROOT, physical page directory base | Replace ROOT, invalidate both TLBs and clear branch history. Alignment and range checked on translation. |
 | 25 | Last user exception status | ENTER at a virtual PC. If disabled, take native trap 11 before popping or jumping. |
 | 26 | Faulting virtual byte address including a failing continuation word | Reserved |
 | 27 | Instruction PC or interrupted dispatch PC | Reserved |
@@ -85,8 +96,8 @@ The user address space covers 4 GiB regardless of physical RAM size.
 | 31–2 | Reserved | read zero, writes ignored | Software writes zero. |
 
 Write ROOT, install a trusted trap frame, set CTRL to 1, then write the
-user PC to ENTER. Both entry to user mode and a trap back to supervisor discard
-translations. The enable latch survives a trap. User code cannot access
+user PC to ENTER. Entry to user mode and a trap back to supervisor keep
+translations and branch history. Switch processes by writing ROOT. The enable latch survives a trap. User code cannot access
 context registers. The zero-page guard and W^X are unconditional.
 An invalidation discards pending fills and drains any accepted walk.
 It does not evict the physically tagged data or instruction caches.
@@ -124,8 +135,10 @@ enforces permissions and installed bounds, not ownership.
   addresses into the cache preserves arbitrary page crossings at 0xFFE.
   Read indices still use only page offsets. A missing permission or TLB
   entry overrides cached instruction data. A physical write snoops both
-  physical words. The context boundary clears the predictor and return
-  history. The sequential CSC continuation stays disabled in user mode.
+  physical words. Only reset and a ROOT write clear the predictor and
+  return history. Prediction is advisory: resolution compares each
+  predicted head with the dispatch PC, and `leave` and ENTER still drop
+  the tracked prediction and flush the fetch queue. The sequential CSC continuation stays disabled in user mode.
 * The [data path](../compact/cons32_data_path.sv) owns the existing
   physical data cache, probe forwarding and word selection. Only a
   permitted translation can enable an operand hit or a dirty store.
@@ -136,9 +149,10 @@ enforces permissions and installed bounds, not ownership.
   takes a directory read and a leaf read unless the first stage faults.
   Backpressure holds the registered address. A redirect drops a speculative
   walk and drains any already accepted read. No exception is delivered
-  from a discarded reply. Both TLBs clear on privilege or root changes.
+  from a discarded reply. Privilege changes cancel the walk and keep both
+  TLBs. Root and CTRL invalidations clear them.
 * At 16 MiB the internal physical data path has 351 input and 410 output
-  bits. The CPU bus unit adds two outputs, the fetch unit adds 73 inputs
+  bits. The CPU bus unit adds two outputs, the fetch unit adds 74 inputs
   and 37 outputs, and the I-cache accepts the 32-bit successor address.
   These wires remain inside the existing CPU boundary. The 32 MiB data
   path adds one dirty tag bit. See the [generated inventory](../../mister/compact-ports.md).
@@ -163,7 +177,10 @@ Run `sh fpga/test/compact/test.sh --mmu` with the same GUEST_BUILD directory
 as the split CPU fixed tests. It needs the native-stack-v6-mmu microcode and
 shell disk. The guest fixtures are temporary. The unit test
 drives stalls, redirects, root replacement during an outstanding read,
-permission checks on hits and physical errors. The integrated runs use
+permission checks on hits and physical errors. A second unit test keeps
+entries through `leave` and ENTER with no walk, denies a user store on a
+kept read-only entry, drains a leaf read across a privilege change and
+refills after ROOT, FLUSH and a cleared ENABLE. The integrated runs use
 the CPU, real CSC, graphics and audio endpoints and SDRAM pin models
 with the shortened power-on clear. They validate supervisor recovery,
 CTRL readback, trap 11 on disabled entry, high virtual PCs, RAM aliases,
@@ -176,10 +193,13 @@ emulates trapped word, byte and halfword loads and stores on shadow RAM and
 resumes at NPC. A bus error while RESUME reads its frame stops the machine
 with Memory_Error, and a fault while the frame is busy stops it with TRAP 12.
 SYSCALL in supervisor mode takes reason 11. The null guest prints the
-clocks between user entries for four null system calls: 216 per call once
-warm, 200 of them in supervisor mode, with both TLBs flushed at each
-privilege change. The bench checks that no user transaction can reach
-physical MMIO. Both RAM configurations run the same cases. See [build 77](../../mister/compact-77.md) for fitted
+clocks between user entries for four null system calls: 209 per call once
+warm, 200 of them in supervisor mode, against 216 before TLB retention. The
+retain guest re-enters user mode from its trap handler five times and prints the
+page-table reads of each residency: 6, then 0 after a trap and CTRL=1, then 4
+after each of ROOT, FLUSH and a cleared ENABLE. The bench checks that no user
+transaction can reach physical MMIO. Both RAM configurations run the same
+cases. See [build 77](../../mister/compact-77.md) for fitted
 resources, timing and isolation checks with the RAM-based caches. Run
 `sh fpga/test/compact/bank.sh /path/to/quartus/eda/sim_lib/altera_mf.v`
 to check cache word timing against the Intel simulation library.

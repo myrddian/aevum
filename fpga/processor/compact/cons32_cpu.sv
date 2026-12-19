@@ -199,9 +199,10 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	wire ctx_wr=retire && space_write && dest==29 && !user_mode;
 	wire enter_op=PROTECTED && space_write && dest==29 && a_addr==25;
 	wire entering=ctx_wr && enter_op && enabled;
+	wire root_write=PROTECTED && ctx_wr && a_addr==24;
 	generate if (PROTECTED) begin : protected_cpu
 		cons32_mmu #(.RAM_BITS(RAM_BITS)) mmu (
-			.clk,.reset,.root_write(ctx_wr && a_addr==24),.ctrl_write(ctx_wr && a_addr==29),
+			.clk,.reset,.root_write,.ctrl_write(ctx_wr && a_addr==29),
 			.enabled,.enter(entering),.leave,.control_value(writeback),
 			.front,.data_va,.need_head,.need_tail,.redirect(flush),.data_access,.storing,
 			.walk_accept,.walk_done,.walk_error(bus_error || bus_refused),.walk_data(fetch_data),
@@ -312,7 +313,7 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	cons32_fetch #(.PIPELINE(PIPELINE),.RAM_BITS(RAM_BITS)) fetch_unit (
 		.user_mode,.entering,.leave,.head_pa,.tail_pa,.head_status,.tail_status,.front,.need_head,.need_tail,.fetch_reason,
 		.defer_event(pipe_pending), .abort_native(vector_memory || vector_stack || wake),
-		.clk, .reset, .set_npc(entering || (retire && (writes_npc || branch_zero))),
+		.clk, .reset, .root_write, .set_npc(entering || (retire && (writes_npc || branch_zero))),
 		.new_npc(fast_jz ? operand : direct_return ? read_data : writeback), .dispatch(native_step && !entering),
 		.discard_operand(vector_memory || vector_stack || wake || fatal || sleep_irq || (retire && (m_sel == 21 || halt))),
 		.sleep(sleep_irq), .interrupt_pending(ie_after && irq), .snoop(cpu_snoop), .snoop_addr(response_valid ? local_addr : bus_addr),

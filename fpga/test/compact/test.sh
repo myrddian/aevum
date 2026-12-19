@@ -76,9 +76,13 @@ if [ "$boot" = --mmu ]; then
         verilator --binary --timing --assert --top-module mmu_test -GRAM_BITS="$bits" -j 2 -Werror-UNOPTFLAT \
             --Mdir "$work/unit$bits" core/processor/cons32_mmu.sv "$tests/mmu_test.sv"
         "$work/unit$bits/Vmmu_test"
+        verilator --binary --timing --assert --top-module mmu_retain_test -GRAM_BITS="$bits" -j 2 \
+            -Werror-UNOPTFLAT --Mdir "$work/retain$bits" core/processor/cons32_mmu.sv "$tests/mmu_retain_test.sv"
+        "$work/retain$bits/Vmmu_retain_test"
         simulate "mmu$bits" -DCPU_PROFILE -DTEST_PROTECTION -DCONS32_SPLIT_NATIVE -GRAM_BITS="$bits"
         python3 -B "$tests/mmu_guest.py" "$bits"
         python3 -B "$tests/mmu_resume.py"
+        python3 -B "$tests/mmu_retain.py" "$bits"
         for guest in *.c32n; do
             set --
             case "$guest" in
@@ -98,6 +102,12 @@ if [ "$boot" = --mmu ]; then
                 awk -F= '/^LEAVE/ { left = $2 }
                     /^ENTER/ && entered { print "NULL SYSCALL clocks=" $2 - entered " kernel=" $2 - left }
                     /^ENTER/ { entered = $2 }' protected.log
+            fi
+            if [ "$guest" = retain.c32n ]; then
+                walks=$(sed -n 's/^MMU walks //p' protected.log | tr '\n' ' ')
+                [ "$walks" = "$(python3 -B "$tests/mmu_retain.py" --walks) " ] ||
+                    { echo "retain walks: $walks" >&2; exit 1; }
+                echo "MMU walks per residency: $walks"
             fi
             echo "PASS MMU RAM_BITS=$bits $guest"
         done
