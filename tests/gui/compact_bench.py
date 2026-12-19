@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from compact import DOWN, UP, Machine, motion
+from desk_shell import desk_console
 
 CLOCK = 16_000_000
 HZ = 60
@@ -56,6 +57,11 @@ def video(m):
     assert state["width"] == 1024 and v["inline_cp"] and v["frame_published"], state
     assert not (v["list_error"] or v["commit_refusals"] or v["upload_refusals"]), v
     return state
+
+
+def desk_shell(m):
+    """DESKTOP's boot shell console (desk_shell.py), 4 with TERM=OFF."""
+    return desk_console(m.tool) or 4
 
 
 def settle(m, seconds=2):

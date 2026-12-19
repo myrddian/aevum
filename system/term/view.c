@@ -276,6 +276,7 @@ static bool view_event(KitObject *self, const KitEvent *event)
     if (v->console <= 0) {
         return false;
     }
+    v->input = v->input || event->kind != KIT_EV_TIMER;
     if (event->kind == KIT_EV_WHEEL || event->kind == KIT_EV_BUTTON || event->kind == KIT_EV_MOTION) {
         used = pointer_event(v, event);
     } else if (event->kind == KIT_EV_MENU) {

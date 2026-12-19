@@ -66,6 +66,37 @@ static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 }
 
 #ifdef GUI_V2
+static Bool draw_hidden[GUI_PANES_MAX]; // a list came while its window's frame was not shown
+
+// The windows of the frame now shown whose lists were skipped while it was hidden draw again whole
+// (DrawExpose), on the GPU path now that their frame shows. FrameSwitch calls it.
+static U0 DrawShown(class GuiState *g)
+{
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (draw_hidden[i] && p->used && p->kind == PANE_SHARED && p->frame == g->frame) {
+            draw_hidden[i] = false;
+            DrawExpose(p);
+        }
+    }
+}
+
+// A window in a hidden frame, or any while the screen is lent, skips its lists, which the GUI's copy
+// would otherwise draw in software, smooth text a pixel at a time, often whole windows after a loan
+// or at boot, and while a full-screen program wants the CPU: its frame's return (DrawShown), or the
+// screen's (DrawLost), has it draw again. Returns 0, or KERR_INVALID for a list that fails its check.
+static I32 DrawSkip(class GuiState *g, class Pane *p, DlTarget *t, GuiDraw *req)
+{
+    if (dl_check(t, draw_words, req->list.size / 4) != 0) {
+        return KERR_INVALID;
+    }
+    draw_hidden[p - g->panes] = p->frame != g->frame;
+    p->draw_gpu = false;
+    p->drawn = true;
+    p->close_asked = false;
+    return 0;
+}
+
 // The GPU path: the list goes into the texture, and a list the device lost has the client redraw.
 static U0 DrawGpu(class GuiState *g, class Pane *p, GuiDraw *req, U8 *page)
 {
@@ -101,6 +132,9 @@ static I32 DrawRun(class GuiState *g, class Pane *p, GuiDraw *req)
     t.font = software_font();
     t.smooth = cons32_smooth_font;
 #ifdef GUI_V2
+    if (p->frame != g->frame || g->lent || g->reopen) {
+        return DrawSkip(g, p, &t, req);
+    }
     if (GpuReady(g, p)) {
         if (dl_check(&t, draw_words, req->list.size / 4) != 0) {
             return KERR_INVALID;

@@ -22,9 +22,15 @@ static Bool term_tile_shell[GUI_PANES_MAX]; // a reserved tile kept for a frame'
 static class Pane term_tile_keep;
 
 // Notes task, a TERM just started on DESKTOP, whose window is still to come; shell for DESKTOP's
-// shell. With every entry taken it is not noted: its window then takes the focus.
+// shell. With every entry taken it is not noted: its window then takes the focus. An entry that
+// still names task's id is an ended TERM's, whose id the new one took: it is forgotten.
 static U0 TermWaitAdd(I32 task, Bool shell)
 {
+    for (I32 i = 0; i < TERM_WAITS; i++) {
+        if (term_wait_task[i] == task) {
+            term_wait_task[i] = 0;
+        }
+    }
     for (I32 i = 0; i < TERM_WAITS; i++) {
         if (!term_wait_task[i]) {
             term_wait_task[i] = task;
@@ -78,7 +84,8 @@ static U0 TermWaitCheck(class GuiState *g)
 #endif
 
 // Makes reserved tile i, which closes unclaimed, a text pane SHELL in place when it was kept for a
-// frame's shell TERM. Returns whether it did; otherwise the tile is to close.
+// frame's shell TERM. A TERM still running when its 5 s ran out is ended with its tree first, so its
+// window cannot come later as a second shell. Returns whether it did; otherwise the tile is to close.
 static Bool TermTileShell(class GuiState *g, I32 i)
 {
     class Pane *p = &g->panes[i];
@@ -88,6 +95,9 @@ static Bool TermTileShell(class GuiState *g, I32 i)
         return false;
     }
     term_tile_shell[i] = false;
+    if (TermLive(p->reserved_task)) {
+        TaskTreeKill(p->reserved_task, true);
+    }
     memcpy(&term_tile_keep, p, sizeof(*p));
     memset(&kind, 0, sizeof(kind));
     kind.kind = PANE_TEXT;

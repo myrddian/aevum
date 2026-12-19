@@ -62,6 +62,9 @@ def term_default(t):
     assert any(line.startswith("GUI reserve ") and not line.startswith("GUI reserve 0 ") for line in t.log()), t.log()
     assert gui_consoles(t) == [2], gui_consoles(t)
     assert not opened(t), opened(t)
+    # No upload was refused: the GUI never writes what a list or frame in flight reads (ruling R18).
+    v2 = t.m.tool("video_inspect")["v2"]
+    assert not (v2["upload_refusals"] or v2["commit_refusals"]), v2
 
 
 def term_fallback(t):
@@ -103,15 +106,28 @@ def term_lost_shell(t):
     assert len(gui_consoles(t)) == 4, gui_consoles(t)
 
 
+def term_slow_tile(t):
+    """A /BIN/TERM that opens no window for 9 s: MAIN's tile runs out at 5 s and becomes a text pane
+    SHELL, and that TERM is ended with it, so it cannot open a second shell later; DESKTOP's, still
+    awaited, runs on. Once it ends with no window, DESKTOP gets a text pane SHELL too."""
+    assert len(t.task_ids("TERM")) == 2, t.names()
+    main_term, desk_term = sorted(t.task_ids("TERM"))
+    t.wait(lambda: len(lost(t)) >= 1, "MAIN's tile to run out", ticks=200)
+    assert lost(t) == ["GUI term shell lost"] and t.task_ids("TERM") == [desk_term], (t.names(), lost(t))
+    t.wait(lambda: len(lost(t)) == 2, "DESKTOP's TERM to end with no window", ticks=200)
+    assert not t.task_ids("TERM"), t.names()
+    assert len([line for line in opened(t) if line.endswith("/BIN/SHELL")]) == 2, opened(t)
+
+
 def lost(t):
     return [line for line in t.log() if line == "GUI term shell lost"]
 
 
 @contextmanager
-def boot(image):
+def boot(image, seconds=8):
     with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
         t = Term(m)
-        t.step(8)
+        t.step(seconds)
         yield t
 
 
@@ -133,6 +149,10 @@ def main():
         with boot(disk) as t:
             term_lost_shell(t)
         print("PASS term_lost_shell")
+        subprocess.run(["build/cons32-disk", disk, "write", "build/term-slow", "/BIN/TERM"], check=True)
+        with boot(disk, 3) as t:
+            term_slow_tile(t)
+        print("PASS term_slow_tile")
     print("The desktop opens console windows in TERM, and text panes when TERM is missing")
 
 

@@ -103,6 +103,11 @@ def stack(m):
     # Exercise the maximum stack and the clipper with overlapping shadows.
     for _ in range(4):
         act(m, 50, 65, DOWN, UP)
+    # The shells are TERM windows (TERM=ON), whose consoles TERM makes once its window is open.
+    for _ in range(8):
+        if len(m.tool("console_list")["consoles"]) == 9:
+            break
+        settle(m, 1)
     assert len(m.tool("console_list")["consoles"]) == 9
 
 

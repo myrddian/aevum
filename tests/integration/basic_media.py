@@ -7,6 +7,7 @@
 
 import sys
 
+from desk_shell import boot_shell
 from workspace import Client
 
 
@@ -135,19 +136,6 @@ def shell_lines(c, console):
     return [line for line in c.tool("console_cells", id=console)["lines"] if line]
 
 
-def boot_shell(c):
-    """DESKTOP's boot shell, once at its prompt: the console of the later of the two boot TERMs
-    (TERM=ON), which takes the typing once it has started SHELL, or else the text pane's, 4."""
-    for _ in range(40):
-        terms = sorted(t["id"] for t in c.tool("task_list")["tasks"] if t["name"] == "TERM")
-        owned = [x["id"] for x in c.tool("console_list")["consoles"] if terms and x["owner"] == terms[-1]]
-        console = owned[0] if owned else 4 if not terms else None
-        if console and len(terms) != 1 and shell_lines(c, console)[-1:] == ["/>"]:
-            return console
-        step(c, 25_000_000)
-    raise AssertionError("no boot shell at its prompt")
-
-
 def until(c, check, what):
     """Steps until check() holds: the typing reaches TERM's shell through the GUI, which this profile
     slows while it draws TERM's window in software."""
@@ -165,7 +153,7 @@ def desktop(c):
 
     for _ in range(3):
         step(c, 50_000_000)
-    shell = boot_shell(c)
+    shell = boot_shell(c.tool, lambda: step(c, 25_000_000))
     send("basic")
     until(c, lambda: shell_lines(c, shell)[-1:] == ["BASIC>"], "BASIC's prompt")
     send('load "/demo/flight.bas"')

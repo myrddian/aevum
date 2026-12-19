@@ -41,9 +41,15 @@ build/term-quits: tests/integration/gui/term_quits.c $(KERNEL_HEADERS) $(COMPILE
 	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_quits.c
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
+# A /BIN/TERM that opens no window for 9 s, then ends (term_boot.py term_slow_tile).
+build/term-slow: tests/integration/gui/term_slow.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/libc.o \
+                 build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_slow.c
+	build/cons32-ld --libc build/libc.o -o $@ $@.o
+
 .PHONY: test-term
 test: test-term
-test-term: build/term-colours build/term-lines build/term-input build/term-quits build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img \
+test-term: build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img \
            build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term_boot.py

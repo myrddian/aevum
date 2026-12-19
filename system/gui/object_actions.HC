@@ -43,8 +43,9 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
     } else {
         result = CommandOpen(g, o->target, !strcmp(o->kind, "listener") ? "--desktop" : "");
     }
-    // A TERM window on DESKTOP comes once TERM runs: no pane yet (CommandOpen).
-    if (result < 0 && result != COMMAND_NO_PANE) {
+    // A TERM window on DESKTOP comes once TERM runs: no pane yet (CommandOpen). In a tiled frame
+    // no pane means TERM ended before its tile was kept.
+    if (result < 0 && !(result == COMMAND_NO_PANE && ON_DESK(g))) {
         CmdlineMessage(g, "Cannot launch ", o->label);
         return result;
     }

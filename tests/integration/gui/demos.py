@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import desk_shell
 from lisp_demos import Machine
 
 
@@ -17,16 +18,8 @@ SHELL = 4  # DESKTOP's shell console, found at boot (boot_shell)
 
 
 def boot_shell(machine):
-    """DESKTOP's shell, once it shows SHELL's prompt: the console of the later of the two boot TERMs
-    (MAIN's TERM, started first, owns the other), or with TERM=OFF the text pane's, 4."""
-    for _ in range(20):
-        tasks = sorted(t["id"] for t in machine.tool("task_list")["tasks"] if t["name"] == "TERM")
-        owned = [c["id"] for c in machine.tool("console_list")["consoles"] if tasks and c["owner"] == tasks[-1]]
-        console = owned[0] if owned else None if tasks else 4
-        if len(tasks) != 1 and console and lines(machine, console)[-1:] == ["/>"]:
-            return console
-        machine.step(25_000_000)
-    raise AssertionError(("no boot TERM shell", lines(machine, 1)))
+    """DESKTOP's shell console, once it shows SHELL's prompt (desk_shell.py)."""
+    return desk_shell.boot_shell(machine.tool, lambda: machine.step(25_000_000))
 
 
 def until(machine, check, tries=12):

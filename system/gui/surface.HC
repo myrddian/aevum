@@ -148,6 +148,20 @@ static I32 SurfaceFind(class GuiState *g, I32 handle)
     return -1;
 }
 
+#ifdef GUI_V2
+// The window's new image is drawn whole. In a tiled frame it is packed with the others in the
+// screen-sized staging allocation (staging.HC), whose space the old one keeps until the next layout:
+// a tile that grows, as TERM's first window does to fill its tile, would not fit. So the frame is
+// laid out again.
+static U0 SurfaceRedraw(class GuiState *g, class Pane *p)
+{
+    WindowDamage(g, p);
+    if (p->frame == g->frame && !ON_DESK(g)) {
+        g->dirty |= GUI_DIRTY_DESKTOP;
+    }
+}
+#endif
+
 // Moves a resizable window to the client's new range. The GUI shows image A of it next, in full.
 static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
 {
@@ -201,7 +215,7 @@ static I32 SurfaceReplace(class GuiState *g, KMessage *msg)
         DrawExpose(p);
     }
     p->image = 0;
-    WindowDamage(g, p);
+    SurfaceRedraw(g, p);
     // The window textures still held, for tests that look for a leak.
     "GUI surface %d %d\n", slot, desk_textures;
 #endif

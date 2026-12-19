@@ -232,11 +232,9 @@ test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
-# TERM=OFF (R14): it asserts that no GPU upload is ever refused, and a TERM window's first list on
-# DESKTOP is refused once today (GpuStart uploads into a texture the frame shown reads).
-test-gui-v2-menus: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/term-off/default.img \
+test-gui-v2-menus: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/default.img \
                    build/font8x16.bin
-	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
 
 # A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
 .PHONY: test-gui-v2-term-tile
@@ -251,11 +249,8 @@ test-gui-v2-frame: build/cons32-mcp build/kernel.c32n build/cons32-disk build/co
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_frame.py
 
 .PHONY: test-gui-demo-rates
-# TERM=OFF (R14): it compares exact pictures and flip counts of full-screen demos, which the idle
-# boot TERMs' polling slows by a few percent (Robo Maze 73 decisions in 600 refreshes, 75 needed).
-test-gui-demo-rates: build/cons32-mcp build/kernel.c32n build/term-off/default.img
-	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration \
-	    python3 -B tests/integration/gui/demo_rates.py
+test-gui-demo-rates: build/cons32-mcp build/kernel.c32n build/default.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/demo_rates.py
 
 .PHONY: test-gui-demos
 test-gui-demos: build/cons32-mcp build/kernel.c32n build/default.img
@@ -291,13 +286,12 @@ build/gui-console-load: build/gui-console-load.o build/libc.o build/cons32-ld
 
 COMPACT_GUI_DEPS = build/cons32-mcp build/kernel.c32n build/default.img build/cons32-disk build/gui-console-load
 .PHONY: test-compact-gui bench-compact-gui
-# TERM=OFF (R14): compact.py compares the boot window's geometry, console size and raster,
-# scrollback.py drives the text pane's own scrollback, and all four assert that no GPU upload is ever
-# refused (see test-gui-v2-menus).
-test-compact-gui: export GUI_DESKTOP_IMAGE = build/term-off/default.img
+# compact.py and scrollback.py boot TERM=OFF (R14): compact.py compares the boot window's geometry,
+# console size and raster, and scrollback.py drives the text pane's own scrollback. shadows.py and
+# compact_handoff.py run on default.img, TERM=ON, and assert that no GPU upload is refused.
 test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin build/term-off/default.img
-	PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
-	PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/shadows.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_handoff.py
 

@@ -21,6 +21,10 @@ static I32 FrameFind(class GuiState *g, U8 *name)
     return g->frame_count;
 }
 
+#ifdef GUI_V2
+static U0 DrawShown(class GuiState *g); // draw_service.HC
+#endif
+
 // Shows the frame called name, making it, with one SHELL pane or TERM window (TermShell), when
 // there is none, and gives the typing to its focused pane rather than the command line. Logs GUI
 // frame NAME, and refuses a seventeenth frame or a name over 40 characters with GUI frame refused.
@@ -63,6 +67,9 @@ static U0 FrameSwitch(class GuiState *g, U8 *name)
         g->frames[i].focus = shell >= 0 ? shell : -1;
     }
     FocusSet(g, g->frames[i].focus);
+#ifdef GUI_V2
+    DrawShown(g);
+#endif
 }
 
 // F12: the frame after the shown one, round to the first.

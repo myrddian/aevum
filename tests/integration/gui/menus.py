@@ -162,13 +162,26 @@ def disabled_item(m):
 
 
 def no_menu_pane(m):
+    """The boot shell is a TERM window, whose own menus the bar shows. A window with no menus, the
+    About pane (a text pane), shows the Desktop menu instead. The shell has the focus again after."""
     # The shell's title, left of where the probe's window opened.
     click(m, 200, 104)
+    assert text(m, 1, 0, 4) == "Term", text(m, 1, 0, 12)
+    about_open(m)
     assert text(m, 2, 0, 7) == "Desktop", text(m, 1, 0, 12)
     act(m, key(ALT, True), key(KEY_D, True), char("d"), key(KEY_D, False), key(ALT, False))
     assert text(m, 2, 1, 9) == "New Shell", text(m, 2, 1, 12)
     act(m, *tap(ESCAPE))
     assert text(m, 2, 1, 9) != "New Shell"
+    command(m, "close")
+    click(m, 200, 104)
+
+
+def about_open(m):
+    """Opens the About pane from the System corner: a text pane, which has no menus of its own."""
+    open_menu(m, GEAR_X)
+    click(m, 8 * CARD + 24, 16 * 4 + 8)
+    settle(m, 2)
 
 
 def f10_cmdline(m):
@@ -219,13 +232,16 @@ def taskbar_switch(m):
 
 
 def frame_list(m):
+    # A new frame's shell is a TERM in a tile, which logs its reserve, focus and window after the frame.
     command(m, "frame OTHER")
-    assert "GUI frame OTHER" in m.console()[-3:], m.console()[-4:]
+    assert "GUI frame OTHER" in m.console()[-6:], m.console()[-6:]
     act(m, *tap(F9))
     assert "GUI frame DESKTOP" in m.console()[-3:], m.console()[-4:]
     settle(m, 1)
-    # The shell window has no menus, so the bar shows the Desktop menu, which lists the frames.
+    # The About pane has no menus, so the bar shows the Desktop menu, which lists the frames. The
+    # shell window is a TERM, whose own menus the bar would show. Focus it first, as before.
     click(m, 200, 104)
+    about_open(m)
     act(m, key(ALT, True), key(KEY_D, True), char("d"), key(KEY_D, False), key(ALT, False))
     assert text(m, 2, 3, 9) == "Show MAIN", text(m, 1, 3, 16)
     assert text(m, 2, 4, 10) == "Show OTHER", text(m, 1, 4, 16)
@@ -234,6 +250,8 @@ def frame_list(m):
     act(m, *tap(F9))
     assert "GUI frame DESKTOP" in m.console()[-3:], m.console()[-4:]
     settle(m, 1)
+    command(m, "close")
+    click(m, 200, 104)
 
 
 def focus_probe(m):

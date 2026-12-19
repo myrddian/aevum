@@ -243,14 +243,28 @@ static Bool DrawDesk(class GuiState *g)
     return ON_DESK(g);
 }
 
+static I32 PaneTexture(class Pane *p, Bool *made);
+
 // The pane's first list on the GPU: its texture gets the GUI's copy once, and the patch still owed
-// is shown with the step.
+// is shown with the step. The copy goes into a fresh texture, and the old one is retired, released
+// once no list or frame reads it (TexturesRelease, TileBegin): the frame shown, and one pending,
+// compose the window from the old one, and the device refuses an upload into a texture they read
+// (ruling R18). A slot whose last texture is not released yet keeps its texture, whose upload then
+// waits a frame in the driver.
 static U0 GpuStart(class Pane *p)
 {
+    I32 slot = p - gui.panes;
     I32 merged[4];
+    Bool made;
 
     // Lists still to run may use the texture.
     GpuSettle();
+    if (p->texture && !retired[slot]) {
+        retired[slot] = p->texture;
+        p->texture = 0;
+        p->image = 0;
+        failure = PaneTexture(p, &made);
+    }
     ScreenUpload(p, 0, 0, p->surface_w, p->surface_h);
     // The copy has no smooth text shades: the texture no longer shows the pool's pairs.
     p->smooth_pairs = 0;
