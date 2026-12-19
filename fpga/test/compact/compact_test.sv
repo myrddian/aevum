@@ -112,6 +112,7 @@ module compact_test #(parameter integer RAM_BITS=24);
 	`undef LOCAL_CACHE
 `endif
 `ifdef TEST_PROTECTION
+	`include "mmu_walks.svh"
 	bit observed_user, observed_trap, observed_walk;
 	always @(posedge cpu_clk) if (!machine.reset) begin
 		if (machine.soc.cpu.user_mode) begin

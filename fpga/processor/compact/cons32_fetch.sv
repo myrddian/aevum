@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 module cons32_fetch #(parameter bit PIPELINE=0, parameter integer RAM_BITS=24) (
-	input logic defer_event, abort_native, user_mode, entering, leave,
+	input logic defer_event, abort_native, user_mode, entering, leave, root_write,
 	input wire [31:0] head_pa, tail_pa,
 	input wire [2:0] head_status, tail_status,
 	output wire [31:0] front,
@@ -77,9 +77,11 @@ module cons32_fetch #(parameter bit PIPELINE=0, parameter integer RAM_BITS=24) (
 	wire [31:0] guess;
 	wire resolve=tracking && (set_npc || dispatch) && !abort_native;
 	wire [31:0] sequential=front+(wide ? 6 : 2);
+	// History survives privilege changes and clears with the address space. It
+	// stays advisory: resolution compares every predicted head with dispatch_pc.
 	generate if (PIPELINE) begin : prediction
 		cons32_predict predictor (
-			.clk,.reset(reset || entering || leave),.pc(front),.opcode,.wide,.target(decoded_operand),.resolve,
+			.clk,.reset(reset || root_write),.pc(front),.opcode,.wide,.target(decoded_operand),.resolve,
 			.resolved_pc(ir_address),.resolved_opcode(ir),.resolved_wide(native_length==6),
 			.taken(set_npc),.clear_stack(abort_native || take_irq || sleep || bad_slot),.next_pc(guess));
 	end else assign guess=sequential; endgenerate
