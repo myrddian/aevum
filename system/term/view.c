@@ -12,7 +12,8 @@
 /* TermView: the console's cells drawn inside a margin of the body colour (the pane role), with no
  * bevel, and a scroll bar at the right edge inside the margin. Each poll reads what changed since the
  * last (history.c) and marks it, so a step records only those rows, each as runs of equal attribute
- * (kit_text_styled), and the cursor as a block: its cell with ink and paper swapped. Whatever the
+ * (kit_text_styled), and the cursor as a block: its cell with ink and paper swapped, in Classic
+ * so that it holds no smooth shade pair of its own. Whatever the
  * grid and the bar do not cover, the margin and the remainder of a body that is not whole cells or
  * is larger than the largest console, is body colour. The wheel and the bar move through history
  * (term_view_back); a key returns to live output. A drag over the text selects (select.c), drawn
@@ -129,7 +130,8 @@ static void draw_row(TermView *v, KitCanvas *canvas, int32_t r)
         }
         uint8_t ink = swap ? v->ink.bg[attr] : v->ink.fg[attr];
         uint8_t paper = swap ? v->ink.fg[attr] : v->ink.bg[attr];
-        kit_text_styled(canvas, t.x + start * KIT_GLYPH_W, y, run, count, ink, paper, v->smooth);
+        /* Swapped cells are drawn Classic, so the cursor and a selection take no smooth shade pair. */
+        kit_text_styled(canvas, t.x + start * KIT_GLYPH_W, y, run, count, ink, paper, v->smooth && !swap);
         start += count;
     }
 }

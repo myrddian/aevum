@@ -1,10 +1,13 @@
-usage: term [--classic] [program [args...]]   GUI
+usage: term [--classic] [--size WxH] [--type TEXT] [program [args...]]   GUI
 
 TERM   Terminal window
 Runs program, /BIN/SHELL by default, on a console of its own and shows
 it in a GUI window. The console follows the window's size. When the
 program ends, the status line reads done and its exit code, and the
 window stays until you close it. --classic starts in the Classic font.
+--size opens a body of W x H pixels. --type types TEXT to the program
+once it runs, as a paste does.
+With TERM=ON in /SYS/BOOT.CFG the desktop opens its consoles in TERM.
 
 Menus
   File  Close        close the window and free its console

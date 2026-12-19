@@ -146,11 +146,24 @@ static void sync_bar(TermView *v)
     kit_window_damage(v->window, v->bar->area);
 }
 
+/* Whether nothing has changed since the last read: no row, cursor move or history row, and no read
+ * pending. Then a poll costs one kernel call, which matters when TERM idles under a full-screen
+ * program, whose frame rate TERM's polling would otherwise share. */
+static bool unchanged(const TermView *v)
+{
+    return !v->all && (v->back == 0 || v->past_read) && ConChanged(v->console) == v->since &&
+           (!v->history || v->history->serial == v->serial);
+}
+
 void term_view_poll(TermView *v)
 {
     ConRowsInfo info;
 
     if (v->console <= 0) {
+        return;
+    }
+    if (unchanged(v)) {
+        sync_bar(v);
         return;
     }
     for (int32_t tries = 0; tries < TERM_READ_TRIES; tries++) {

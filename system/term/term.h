@@ -154,6 +154,8 @@ void term_select_clear(TermView *view);
 void term_select_copy(TermView *view);
 /* Reads the clipboard's text, its first TERM_PASTE_MAX bytes at most, to push to the console as characters. */
 void term_paste(TermView *view);
+/* Types text, its first TERM_PASTE_MAX bytes, to the program as a paste is typed (--type). */
+void term_type(TermView *view, const char *text);
 /* Pushes what is left of a paste, as far as the console's queue takes it; once a turn. */
 void term_paste_feed(TermView *view);
 

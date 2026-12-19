@@ -264,6 +264,16 @@ void term_paste(TermView *v)
     term_paste_feed(v);
 }
 
+void term_type(TermView *v, const char *text)
+{
+    size_t size = strlen(text);
+
+    v->paste.size = size < TERM_PASTE_MAX ? (uint32_t)size : TERM_PASTE_MAX;
+    v->paste.at = 0;
+    memcpy(v->paste.bytes, text, v->paste.size);
+    term_paste_feed(v);
+}
+
 void term_paste_feed(TermView *v)
 {
     while (v->paste.at < v->paste.size) {

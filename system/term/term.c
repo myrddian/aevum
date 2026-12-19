@@ -10,11 +10,14 @@
 
 #include "term.h"
 
-/* TERM [--classic] [program [args...]]: opens a LIBKIT window, makes a console the size of its
- * body, runs program (/BIN/SHELL by default) on it and shows it until the window closes, by its
- * close box or File's Close. When the program ends, the status line reads done and its exit code,
- * and the window stays. --classic starts it in the Classic font instead of Smooth, as View's
- * Classic switches it; View's Smooth switches back. Edit's Copy and Paste are also Ctrl+Shift+C and
+/* TERM [--classic] [--size WxH] [--type TEXT] [program [args...]]: opens a LIBKIT window, its body
+ * W x H pixels with --size (the desktop gives the size of the text pane TERM replaces) or else 80 x
+ * 30 cells, makes a console the size of its body, runs program (/BIN/SHELL by default) on it, with
+ * its arguments as they came, and shows it until the window closes, by its close box or File's
+ * Close. --type types TEXT to the program once it runs, as a paste is typed (the desktop gives a
+ * Listener its form so). When the program ends, the status line reads done and its exit code, and
+ * the window stays. --classic starts it in the Classic font instead of Smooth, as View's Classic
+ * switches it; View's Smooth switches back. Edit's Copy and Paste are also Ctrl+Shift+C and
  * Ctrl+Shift+V.
  *
  * TERM is often started by the desktop, and then runs on console 1, the GUI's own: it never reads
@@ -31,32 +34,79 @@
 #define TERM_TASKS 64     /* the task table's entries (spec/abi/kernel-v1.md#task-table) */
 #define TERM_TURN_MS 10
 #define TERM_END_TURNS 100 /* at most 1 s spent waiting for killed tasks to end */
+#define TERM_WIDTH (80 * KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN) /* the body of 80 x 30 cells */
+#define TERM_HEIGHT (30 * KIT_GLYPH_H + 2 * TERM_MARGIN)
+#define TERM_LEAST_W (KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN) /* one cell */
+#define TERM_LEAST_H (KIT_GLYPH_H + 2 * TERM_MARGIN)
+#define TERM_MOST_W 1024 /* the largest body (spec/abi/libgui-v1.md) */
+#define TERM_MOST_H 688
 
 typedef struct {
     bool classic;
+    const char *type; /* --type's text, or null */
+    int32_t width, height; /* --size's body, or 0 for 80 x 30 cells */
     const char *program;
     char args[TERM_ARGS_MAX];
+    uint32_t args_size; /* the program's arguments packed in args, each with its NUL */
 } TermStart;
 
-/* The arguments after --classic and the program, joined by spaces, as TaskRunWith takes them. */
+/* The decimal number at *text, up to a byte that is no digit, which *text is left at; -1 for none
+ * or one over 4 digits. */
+static int32_t number(const char **text)
+{
+    int32_t n = 0;
+    int32_t digits = 0;
+
+    while (**text >= '0' && **text <= '9' && digits < 5) {
+        n = 10 * n + (**text - '0');
+        (*text)++;
+        digits++;
+    }
+    return digits && digits < 5 ? n : -1;
+}
+
+/* --size's WxH into start's width and height; a malformed size leaves them 0. */
+static void size(const char *text, TermStart *start)
+{
+    int32_t w = number(&text);
+    int32_t h = *text == 'x' ? (text++, number(&text)) : -1;
+
+    if (w > 0 && h > 0 && *text == 0) {
+        start->width = w < TERM_LEAST_W ? TERM_LEAST_W : w > TERM_MOST_W ? TERM_MOST_W : w & ~3;
+        start->height = h < TERM_LEAST_H ? TERM_LEAST_H : h > TERM_MOST_H ? TERM_MOST_H : h;
+    }
+}
+
+/* The options, the program and its arguments, packed as TaskRunArgs takes them so that each keeps
+ * its spaces. Arguments that do not fit in TERM_ARGS_MAX are left out from the first that does not. */
 static void parse(int argc, char **argv, TermStart *start)
 {
     int i = 1;
 
-    start->classic = argc > i && strcmp(argv[i], "--classic") == 0;
-    i += start->classic ? 1 : 0;
-    start->program = argc > i ? argv[i++] : TERM_PROGRAM;
-    start->args[0] = 0;
+    start->classic = false;
+    start->type = 0;
+    start->width = 0;
+    start->height = 0;
     for (; i < argc; i++) {
-        size_t used = strlen(start->args);
-        if (used + 1 + strlen(argv[i]) >= TERM_ARGS_MAX) {
+        if (strcmp(argv[i], "--classic") == 0) {
+            start->classic = true;
+        } else if (strcmp(argv[i], "--size") == 0 && i + 1 < argc) {
+            size(argv[++i], start);
+        } else if (strcmp(argv[i], "--type") == 0 && i + 1 < argc) {
+            start->type = argv[++i];
+        } else {
             break;
         }
-        if (used) {
-            start->args[used++] = ' ';
-            start->args[used] = 0;
+    }
+    start->program = argc > i ? argv[i++] : TERM_PROGRAM;
+    start->args_size = 0;
+    for (; i < argc; i++) {
+        size_t size = strlen(argv[i]) + 1;
+        if (start->args_size + size > TERM_ARGS_MAX) {
+            break;
         }
-        strcpy(start->args + used, argv[i]);
+        memcpy(start->args + start->args_size, argv[i], size);
+        start->args_size += size;
     }
 }
 
@@ -131,13 +181,16 @@ static int32_t start_program(KitWindow *kw, TermView *view, const TermStart *sta
     }
     history = ConScrollback(console);
     ConChildren(console);
-    child = TaskRunWith(start->program, start->args[0] ? start->args : NULL, TASK_INTERACTIVE, 0);
+    child = TaskRunArgs(start->program, start->args, start->args_size, TASK_INTERACTIVE, 0, 0);
     ConChildren(0);
     if (child < 0) {
         ConFree(console);
         return child;
     }
     term_view_attach(view, kw, console, cols, rows, history);
+    if (start->type) {
+        term_type(view, start->type);
+    }
     return child;
 }
 
@@ -198,8 +251,8 @@ int main(int argc, char **argv)
     parse(argc, argv, &start);
     title(start.program, name);
     kit_register(&term_view_class);
-    kw = kit_window_open(name, 80 * KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN, 30 * KIT_GLYPH_H + 2 * TERM_MARGIN,
-                         KIT_GLYPH_W + TERM_BAR + 2 * TERM_MARGIN, KIT_GLYPH_H + 2 * TERM_MARGIN);
+    kw = kit_window_open(name, start.width ? start.width : TERM_WIDTH, start.height ? start.height : TERM_HEIGHT,
+                         TERM_LEAST_W, TERM_LEAST_H);
     view = (TermView *)kit_create(TERM_VIEW_CLASS, 0, 0, 0);
     if (!kw || !view || !view->bar || !view->status) {
         Print("TERM: cannot open a window\n");
