@@ -857,7 +857,7 @@ DESKTOP_LISP = system/lisp/desktop/DESKTOP.LSP
 build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) examples/gui/HERO.PX \
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
-                     build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/programs/LOSTTEST build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
                      build/gravitas build/GRAV.DAT \
                      build/patchbay build/BAY.DAT \
                      build/overtone build/OVER.DSP build/PANEL.DAT \
@@ -890,6 +890,7 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
 	build/cons32-disk $@.tmp put build/libmath.o /SYS/LIB/LIBMATH.O
 	build/cons32-disk $@.tmp put build/libgfxcore.o /SYS/LIB/LIBGFXCORE.O
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
+	build/cons32-disk $@.tmp put build/programs/LOSTTEST /DEMO/LOSTTEST
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	build/cons32-disk $@.tmp put $(DUEL)/DUEL2 /DEMO/DUEL
 	build/cons32-disk $@.tmp put build/gravitas /DEMO/GRAVITAS
@@ -1731,6 +1732,15 @@ build/system-objs/COPBLIT2.o: $(COPBLIT2_SOURCES) $(wildcard system/graphics/*.h
 	build/cons32cc --compile-all -c -I kernel/include -o $@ $(COPBLIT2_SOURCES)
 
 build/programs/COPBLIT2: build/system-objs/COPBLIT2.o build/compat/libg2.o build/libc.o build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
+
+# LOSTTEST loses the graphics device on purpose and checks recovery (ADR 0070 prototype).
+build/system-objs/LOSTTEST.o: system/diag/losttest.c $(KERNEL_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
+	mkdir -p $(@D)
+	build/cons32cc --compile-all -c -I kernel/include -o $@ system/diag/losttest.c
+
+build/programs/LOSTTEST: build/system-objs/LOSTTEST.o build/compat/libg2.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
 
