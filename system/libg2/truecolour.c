@@ -113,7 +113,8 @@ static Cons32DeviceStatus tc_emit(const int32_t *r, uint32_t program, uint32_t v
     return CONS32_DEVICE_OK;
 }
 
-/* The programs go first in each batch: the device keeps no slot across a dispatch. */
+/* The programs go first in each batch. The device keeps slots across commits (ADR 0038), but raw
+ * mode and another screen owner may change them, and two slots cost little to write again. */
 static Cons32DeviceStatus tc_begin_op(void)
 {
     Cons32DeviceStatus status = tc_access();

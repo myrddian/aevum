@@ -125,6 +125,36 @@ static void tc_frame(void)
     free(state);
 }
 
+/* A second commit rewrites only the display pair. The released bank inherited the list, program
+ * and target (ADR 0038 section 13, item 2), so the frame draws the same picture into page 0, as
+ * the inherited-commit phase of truecolour_test.sv does. */
+static void tc_inherit(void)
+{
+    uint8_t *state = tc_machine();
+    assert(gfx2_write(state, RASTER, 3) == CONS32_BUS_READY);
+    DrawSet set;
+    tc_set(&set);
+    draw_set_put(&set, state);
+    assert(gfx2_commit(state) == 0);
+    gfx2_run_frame(state);
+    gfx2_ticks(state, 200000);
+    gfx2_ticks(state, gfx2_edges_to_vblank(state));
+    gfx2_put_slot(state, 0, 0, 0);
+    gfx2_put_slot(state, 0, 1, TC_PAGE1);
+    gfx2_put_slot(state, 0, 5, 0x11);
+    assert(gfx2_commit(state) == 0);
+    gfx2_run_frame(state);
+    gfx2_ticks(state, 200000);
+    assert(gfx2_frame_state(state) == GFX2_FRAME_COMPLETE && !gfx2_reg(state, 0x314));
+    const uint8_t *page = gfx2_vram(state);
+    for (uint32_t y = 0; y < TC_H; y++) {
+        for (uint32_t x = 0; x < TC_W; x++) {
+            uint32_t word = gfx2_le(page + (TC_Y0 + y) * TC_PITCH + 4 * (TC_X0 + x));
+            assert(word == tc_expected(x, y));
+        }
+    }
+    free(state);
+}
 
 /* The list g2_tc_fill and g2_tc_blit build (system/libg2/truecolour.c): a fill, a blit of a 16 x 8
  * XRGB asset and a repeated-row blit, each SURF, PROG and UNI before a band of its own target. */
@@ -187,6 +217,7 @@ void test_gfx2_truecolour(void)
     tc_register();
     tc_pages();
     tc_frame();
+    tc_inherit();
     tc_library();
 }
 

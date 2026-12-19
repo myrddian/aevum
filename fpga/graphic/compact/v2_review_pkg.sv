@@ -39,6 +39,7 @@ package v2_review_pkg;
 	typedef struct packed {
 		logic initialized;
 		logic ready;
+		logic copying;
 		logic [31:0] data;
 	} editing_rev_t;
 	typedef struct packed {

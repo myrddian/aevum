@@ -9,7 +9,7 @@ module cons32_cp (
 	wire fatal;
 	wire [12:0] va,ea;
 	wire [31:0] vq,eq;
-	wire copying, accepted_host;
+	wire accepted_host;
 	wire walk_done;
 	wire [3:0] walk_code;
 	wire [9:0] walk_pc;

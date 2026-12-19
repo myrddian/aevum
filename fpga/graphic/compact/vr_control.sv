@@ -323,9 +323,11 @@ module vr_control (
 	wire free_engine=!run || finish;
 	wire [1:0] control_now=rel ? 2'd1 : action && off=='h304 ? d[1:0] : ctl;
 	wire queued=cs==2;
+	// A queued commit swaps banks, so it waits for the inheritance copy (ADR 0038 section 13).
+	// Replay runs the active bank and does not wait.
 	wire replay=blank && !queued && have_active && !keep_result && !submit;
 	wire eligible=tick && !job_live && !job_start && !dispatch_rev.failed && !lost && !fault_now &&
-		!control_now[0] && free_engine && (queued || replay);
+		!control_now[0] && free_engine && ((queued && !editing_rev_copying) || replay);
 	wire launch=eligible;
 	// A simultaneous finish and launch uses the live pair. The CP holds a
 	// frame that draws a raster until the prior flip publishes.

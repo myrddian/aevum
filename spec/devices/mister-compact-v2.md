@@ -100,7 +100,7 @@ Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEAT
 
 ## Graphics submission and errors
 
-The producer fills the physical descriptor and list window at `F0260000` and `F0264000`. Set only RASTER_VALID and, on a flip, FLIP_RASTER. Reserved layout addresses for scene pages are inert. Scene-valid flags, scene roles and scene flips are unavailable. Write 1 to COMMIT at `F005C30C`. Keep the submitted bank unchanged while owned by hardware. Retain the existing two-slot ordering and separate STARTED and PUBLISHED events.
+The producer fills the physical descriptor and list window at `F0260000` and `F0264000`. Set only RASTER_VALID and, on a flip, FLIP_RASTER. Reserved layout addresses for scene pages are inert. Scene-valid flags, scene roles and scene flips are unavailable. Write 1 to COMMIT at `F005C30C`. Keep the submitted bank unchanged while owned by hardware. After each start the device copies the running bank into the released one, 5,120 words at two graphics clocks each, so the next commit inherits every word it does not rewrite ([ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) §13). Writes during the copy are kept. A queued commit starts only when the copy has ended, up to 10,240 graphics clocks (160 µs) after the previous start, as the C model holds it in VALIDATING until then. Retain the existing two-slot ordering and separate STARTED and PUBLISHED events.
 
 | STATUS at F005C308 | Meaning |
 |---|---|

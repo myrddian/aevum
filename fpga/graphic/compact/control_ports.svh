@@ -14,6 +14,7 @@
 	output v2_review_pkg::editing_fwd_t editing_fwd,
 	input wire editing_rev_initialized,
 	input wire editing_rev_ready,
+	input wire editing_rev_copying,
 	input wire [31:0] editing_rev_data,
 	output wire copper_bus_fwd_request,
 	output wire copper_bus_fwd_commit_io,

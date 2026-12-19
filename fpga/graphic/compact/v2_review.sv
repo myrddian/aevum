@@ -17,6 +17,7 @@ module v2_review (
 	v2_review_pkg::editing_fwd_t editing_fwd;
 	wire editing_rev_initialized;
 	wire editing_rev_ready;
+	wire editing_rev_copying;
 	wire [31:0] editing_rev_data;
 	wire copper_bus_fwd_request;
 	wire copper_bus_fwd_commit_io;
@@ -127,6 +128,7 @@ module v2_review (
 		.editing_fwd(editing_fwd),
 		.editing_rev_initialized(editing_rev_initialized),
 		.editing_rev_ready(editing_rev_ready),
+		.editing_rev_copying(editing_rev_copying),
 		.editing_rev_data(editing_rev_data),
 		.copper_bus_fwd_request(copper_bus_fwd_request),
 		.copper_bus_fwd_commit_io(copper_bus_fwd_commit_io),
@@ -175,6 +177,7 @@ module v2_review (
 		.editing_fwd(editing_fwd),
 		.editing_rev_initialized(editing_rev_initialized),
 		.editing_rev_ready(editing_rev_ready),
+		.editing_rev_copying(editing_rev_copying),
 		.editing_rev_data(editing_rev_data),
 		.dispatch_fwd(dispatch_fwd),
 		.dispatch_rev(dispatch_rev),

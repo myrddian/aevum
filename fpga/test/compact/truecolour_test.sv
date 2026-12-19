@@ -5,7 +5,9 @@
 // numerical word DRAWs into the raster back page. Every byte must land once
 // in VRAM, the scaler must read the page from VRAM after its blank, a frame
 // that starts at publication must not write the page still on screen, and a
-// page at the top of VRAM wraps inside VRAM. Then the indexed raster returns.
+// page at the top of VRAM wraps inside VRAM. A commit made while the bank copy
+// runs and rewrites only the display pair waits for the copy and draws from the
+// inherited list and descriptors. Then the indexed raster returns.
 module truecolour_test;
 	import v2_review_pkg::*;
 	bit clk, reset=1, blank, vbl;
@@ -53,6 +55,8 @@ module truecolour_test;
 	always @(posedge clk) begin
 		cycles <= cycles+1;
 		assert(!dut.scan_fwd.fault && !dut.u_control.lost);
+		// ADR 0038 section 13: a swap never overtakes the copy into the released bank.
+		assert(!(dut.u_cp.cp.swap && dut.u_cp.cp.slots.copying));
 		if(dut.u_cp.cp.executor.state==dut.u_cp.cp.executor.FINISH && dut.u_cp.cp.executor.reason!=0)
 			$display("refuse %0d op=%h imm=%h d0=%h d1=%h d2=%h d3=%h",dut.u_cp.cp.executor.reason,
 				dut.u_cp.cp.executor.op,dut.u_cp.cp.executor.imm,dut.u_cp.cp.executor.d0,
@@ -136,6 +140,19 @@ module truecolour_test;
 		access('hf026404c,0);
 	endtask
 
+	// Only the display pair and the commit: the list and the other descriptors
+	// are the words the last commit left (ADR 0038 section 13, item 2).
+	task automatic frame_inherited(input int page0, page1, back);
+		foreach(seen[y,x]) seen[y][x]=0;
+		written=0;
+		page=back;
+		access('hf0260000,page0);
+		access('hf0260004,page1);
+		access('hf0260014,'h11);
+		access('hf005c304,2);
+		access('hf005c30c,1);
+	endtask
+
 	task automatic frame(input int page0, page1, back);
 		foreach(seen[y,x]) seen[y][x]=0;
 		written=0;
@@ -158,6 +175,33 @@ module truecolour_test;
 		assert(scaler_fwd.FB_EN && scaler_fwd.FB_BASE==base && scaler_fwd.FB_FORMAT==5'b10110)
 			else $fatal(1,"scaler base %h, expected %h",scaler_fwd.FB_BASE,base);
 		assert(scaler_fwd.FB_WIDTH==1024 && scaler_fwd.FB_HEIGHT==768 && scaler_fwd.FB_STRIDE==4096);
+	endtask
+
+	// A short frame leaves its bank copy running. A commit that rewrites only the
+	// display pair is queued behind the copy and draws from the inherited words.
+	task automatic inherited_commit;
+		assert(dut.u_cp.cp.slots.copying);
+		frame_inherited(0,'h300000,0);
+		finish();
+		pulse_blank();
+		scaler_blank();
+		shown('h30000000);
+		$display("PASS commit queued behind the bank copy drew from the inherited list and descriptors");
+	endtask
+
+	// Back to the indexed 640 x 480 raster: composition resumes.
+	task automatic indexed_return;
+		access('hf005c304,1);
+		access('hf005c010,0);
+		composing=1;
+		pulse_blank();
+		wait(dut.scan_fwd.done);
+		repeat(20) @(negedge clk);
+		assert(fb_writes==153600 && raster_reads==2400);
+		scaler_blank();
+		assert(scaler_fwd.FB_EN && scaler_fwd.FB_WIDTH==640 && scaler_fwd.FB_STRIDE==2560);
+		assert(scaler_fwd.FB_BASE=='h31000000 || scaler_fwd.FB_BASE=='h31400000);
+		$display("PASS indexed raster composed again after true colour");
 	endtask
 
 	initial begin
@@ -206,18 +250,8 @@ module truecolour_test;
 		pulse_blank();
 		scaler_blank();
 		shown('h30300000);
-		// Back to the indexed 640 x 480 raster: composition resumes.
-		access('hf005c304,1);
-		access('hf005c010,0);
-		composing=1;
-		pulse_blank();
-		wait(dut.scan_fwd.done);
-		repeat(20) @(negedge clk);
-		assert(fb_writes==153600 && raster_reads==2400);
-		scaler_blank();
-		assert(scaler_fwd.FB_EN && scaler_fwd.FB_WIDTH==640 && scaler_fwd.FB_STRIDE==2560);
-		assert(scaler_fwd.FB_BASE=='h31000000 || scaler_fwd.FB_BASE=='h31400000);
-		$display("PASS indexed raster composed again after true colour");
+		inherited_commit();
+		indexed_return();
 		$finish;
 	end
 	initial begin

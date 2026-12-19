@@ -33,7 +33,8 @@ module dispatch_test;
 	int pal_commits;
 	vr_control control (
 		.download_fwd(),.download_rev('0),.download_busy(),
-		.*, .editing_rev_initialized(done[2]), .editing_rev_ready(!edit_stall), .editing_rev_data('0),
+		.*, .editing_rev_initialized(done[2]), .editing_rev_ready(!edit_stall), .editing_rev_copying(1'b0),
+		.editing_rev_data('0),
 		.copper_bus_rev_initialized(done[3]), .copper_bus_rev_locked(1'b0), .copper_bus_rev_data('0),
 		.compose_bus_rev_initialized(done[4]), .compose_bus_rev_data('0), .palette_bus_rev({pal_busy,done[5],32'b0}),
 		.scrub_fwd(done[1]), .startup_fwd(done[0])

@@ -8,6 +8,7 @@
 	input v2_review_pkg::editing_fwd_t editing_fwd,
 	output wire editing_rev_initialized,
 	output wire editing_rev_ready,
+	output wire editing_rev_copying,
 	output wire [31:0] editing_rev_data,
 	input v2_review_pkg::dispatch_fwd_t dispatch_fwd,
 	output v2_review_pkg::dispatch_rev_t dispatch_rev,

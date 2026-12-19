@@ -250,7 +250,9 @@ bytes. A frozen write or another COMMIT receives Busy and changes no byte or sta
    preserves incremental descriptor edits, gate records and LIBG2 shadows. The simulator
    stores slots by role and copies the image at handoff. RTL can forward unchanged words
    or synchronise the released storage. Preserve the observable bytes and the handoff
-   edge without inferring a 20 KiB combinational copy.
+   edge without inferring a 20 KiB combinational copy. The compact RTL synchronises the
+   released bank in the background, and a queued commit starts only after that copy ends
+   ([compact V2](mister-compact-v2.md#graphics-submission-and-errors)).
 
 ## Frame model
 

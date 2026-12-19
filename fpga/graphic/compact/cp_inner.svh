@@ -26,6 +26,7 @@
 	input logic blit_done,
 	input logic blit_error,
 	output logic initialized,
+	output logic copying,
 	output logic host_ready,
 	output logic [31:0] host_q,
 	output logic running,
