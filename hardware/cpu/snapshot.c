@@ -10,7 +10,7 @@
 #include "snapshot_list_check.h"
 #include <stddef.h>
 
-_Static_assert(SW_V8_END == CONS32_CPU_SNAPSHOT_WORDS, "snapshot layout fills the block");
+_Static_assert(SW_MMU_END == CONS32_CPU_SNAPSHOT_WORDS, "snapshot layout fills the block");
 _Static_assert(SW_SCALARS_END <= SW_STACK, "scalars precede the stack buffer");
 
 #define NOT_U32 SIZE_MAX
@@ -137,6 +137,7 @@ void cons32_cpu_save(const void *state, uint64_t *words)
     }
     snapshot_list_save(cpu, words + SW_END);
     snapshot_contract_save(cpu, words);
+    mmu_snapshot_save(cpu, words + SW_MMU);
 }
 
 static bool fits_32(const uint64_t *words, uint32_t first, uint32_t count)
@@ -180,7 +181,8 @@ static bool reset_state(const uint64_t *words)
             any |= words[i];
         }
     }
-    return any == 0 && words[SW_FAULT_CONTROL] == words[SW_PROFILE] && words[SW_REFRESH_AGE] == 0;
+    return any == 0 && words[SW_FAULT_CONTROL] == words[SW_PROFILE] && words[SW_REFRESH_AGE] == 0 &&
+           mmu_snapshot_reset(words + SW_MMU);
 }
 
 static bool reserved_zero(const uint64_t *words)
@@ -212,7 +214,7 @@ static bool assemble_stores(Cpu *cpu, const uint64_t *words)
 {
     for (uint32_t i = 0; i < CONS32_CONTROL_WORDS; i++) {
         uint64_t word = words[SW_CONTROL + i];
-        if (!decode_control(word, &cpu->decoded_control[i], cpu->stack.private_operands)) {
+        if (!decode_profile(word, &cpu->decoded_control[i], cpu->stack.private_operands, cpu->mmu.present)) {
             return false;
         }
         cpu->control[i] = word;
@@ -235,9 +237,10 @@ static void assemble(Cpu *cpu, const uint64_t *words)
         }
     }
     cpu->stack.private_operands = words[SW_OPERAND_ABI] == 4;
+    mmu_snapshot_load(cpu, words + SW_MMU);
     cpu->exec.mir = words[SW_MIR];
-    cpu->exec.mir_valid = words[SW_MIR_VALID] &&
-                         decode_control(cpu->exec.mir, &cpu->exec.decoded, cpu->stack.private_operands);
+    cpu->exec.mir_valid = words[SW_MIR_VALID] && decode_profile(cpu->exec.mir, &cpu->exec.decoded,
+                                                                 cpu->stack.private_operands, cpu->mmu.present);
     cpu->exec.clocks = words[SW_CLOCKS];
     cpu->fetch.native_count = words[SW_NATIVE_COUNT];
     load_stack(&cpu->stack, words + SW_STACK);
@@ -261,7 +264,8 @@ static void assemble(Cpu *cpu, const uint64_t *words)
 uint32_t cons32_cpu_restore(void *state, const uint64_t *words)
 {
     Cpu candidate;
-    if (!fields_fit(words) || !profile_fields_valid(words) || !reserved_zero(words)) {
+    if (!fields_fit(words) || !profile_fields_valid(words) || !reserved_zero(words) ||
+        !mmu_snapshot_fits(words + SW_MMU)) {
         return 0;
     }
     bool reset = words[SW_PHASE] == CONS32_FETCH && words[SW_WAITING] == 0;

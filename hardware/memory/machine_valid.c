@@ -45,12 +45,14 @@ uint32_t cons32_machine_state_valid(const void *state, const uint8_t *devices, u
     const Cpu *cpu = state;
     uint32_t pending = reg_read(devices, IRQ_PENDING);
     bool event_reasserted = !list_irq_pending(&cpu->list) || (pending & (1u << IRQ_SEQUENCER)) != 0;
-    /* Agreement: contract 8 goes with Graphics V1 and contract 9 with V2. */
+    /* Agreement: contract 8 goes with Graphics V1 and contract 9 with V2. The protected profile
+     * translates for the RAM size the machine has. */
     bool agree = cpu->bus_contract_9 == graphics_is_v2(devices);
     return agree && ram_size_valid(ram_bytes) && reg_read(devices, RAM_SIZE) == ram_bytes &&
            cons32_devices_valid(devices) && devices_between_edges_valid(devices) &&
            unused_device_words_clear(devices) && event_reasserted &&
-           snapshot_list_devices_valid(cpu, devices, ram_bytes) && long_access_valid(cpu, devices);
+           snapshot_list_devices_valid(cpu, devices, ram_bytes) && long_access_valid(cpu, devices) &&
+           (!cpu->mmu.present || cpu->mmu.frame_limit == ram_bytes >> 12);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -8,6 +8,7 @@
 #include "refresh.h"
 #include "bus_unit.h"
 #include "native_decode.h"
+#include "mmu.h"
 
 #define WORD_BYTES UINT32_C(4)
 #define FULL_LANES UINT32_C(0xf)
@@ -69,13 +70,12 @@ uint32_t fetch_read_m(const Cpu *cpu, const Microinstruction *ins)
     }
 }
 
-void fetch_latch_return(Cpu *cpu, const Microinstruction *ins, uint32_t value)
+void fetch_latch_return(Cpu *cpu, const Microinstruction *ins, uint32_t address, uint32_t value)
 {
-    uint32_t rsp = cpu->stack.rsp;
     if (ins->m == M_RPOP) {
-        bus_latch(cpu, BUS_OWN, CONS32_BUS_READ, rsp, 0, FULL_LANES);
+        bus_latch(cpu, BUS_OWN, CONS32_BUS_READ, address, 0, FULL_LANES);
     } else {
-        bus_latch(cpu, BUS_OWN, CONS32_BUS_WRITE, rsp - WORD_BYTES, value, FULL_LANES);
+        bus_latch(cpu, BUS_OWN, CONS32_BUS_WRITE, address, value, FULL_LANES);
     }
 }
 
@@ -102,6 +102,7 @@ void fetch_flush(Cpu *cpu)
     if (prefetch_latched(cpu)) {
         cpu->bus = (BusState){0}; /* The bus is free for steps 4 and 5 of this edge. */
     }
+    mmu_walk_cancel_code(cpu); /* A redirect drops a code walk (cons32_mmu.sv cancel_code). */
     for (uint32_t index = 0; index < CONS32_PREFETCH_WORDS; index++) {
         fetch->words[index] = 0;
         fetch->poisoned[index] = 0;
@@ -164,12 +165,22 @@ uint32_t fetch_word_address(const FetchState *fetch, uint32_t index)
     return (fetch->npc & ~(WORD_BYTES - 1u)) + WORD_BYTES * index;
 }
 
+/* A queued user word compares by its translation. A rejected word holds no data. */
+static uint64_t snoop_word_address(const Cpu *cpu, uint32_t index)
+{
+    uint32_t address = fetch_word_address(&cpu->fetch, index);
+    if (mmu_user(cpu) && mmu_translate(cpu, false, address, false, &address) != MMU_OK) {
+        return UINT64_MAX - WORD_BYTES;
+    }
+    return address;
+}
+
 void fetch_snoop_write(Cpu *cpu, uint32_t address, uint32_t length)
 {
     const FetchState *fetch = &cpu->fetch;
     uint32_t words = fetch->queued + (prefetch_latched(cpu) ? 1u : 0u);
     for (uint32_t i = 0; length != 0 && i < words; i++) {
-        uint64_t start = fetch_word_address(fetch, i);
+        uint64_t start = snoop_word_address(cpu, i);
         if ((uint64_t)address < start + WORD_BYTES && start < (uint64_t)address + length) {
             fetch_flush(cpu);
             return;
@@ -177,8 +188,16 @@ void fetch_snoop_write(Cpu *cpu, uint32_t address, uint32_t length)
     }
 }
 
-static FetchKind fetch_error(Cpu *cpu, uint32_t address, uint32_t *result)
+/*
+ * A rejected fetch at address. In user mode it leaves through vector 7 with the reason
+ * (cons32_fetch.sv fetch_reason). Otherwise it is a Memory_Error, which may vector.
+ */
+static FetchKind fetch_error(Cpu *cpu, uint32_t address, uint32_t reason, uint32_t *result)
 {
+    if (mmu_user(cpu)) {
+        *result = mmu_fetch_exit(cpu, reason, address);
+        return FETCH_VECTOR;
+    }
     cpu->exec.fault_pc = cpu->fetch.npc;
     cpu->exec.fault_address = address;
     cpu->exec.fault_cause = 0;
@@ -199,12 +218,25 @@ static uint32_t long_operand(const FetchState *fetch)
     return (fetch->words[0] >> 16) | (fetch->words[1] << 16);
 }
 
+/* User mode replaces vectors 5 and 6 and Dispatch_Missing by a vector 7 exit. */
+static FetchKind user_event(Cpu *cpu, uint32_t reason, uint32_t *result)
+{
+    *result = mmu_fetch_exit(cpu, reason, cpu->fetch.npc);
+    return FETCH_VECTOR;
+}
+
 static FetchKind admit(Cpu *cpu, NativeInstruction instruction, uint32_t *result)
 {
     FetchState *fetch = &cpu->fetch;
     uint32_t index = cpu->stack.private_operands ? instruction.opcode : native_dispatch_index(&instruction);
     uint32_t target = cpu->dispatch[index];
+    if (mmu_user(cpu) && mmu_restricted(instruction.opcode)) {
+        return user_event(cpu, MMU_REASON_PRIVILEGE, result);
+    }
     if (target == CONS32_DISPATCH_UNSET) {
+        if (mmu_user(cpu)) {
+            return user_event(cpu, MMU_DENIED, result);
+        }
         *result = CONS32_DISPATCH_MISSING;
         return FETCH_FAULT;
     }
@@ -219,6 +251,16 @@ static FetchKind admit(Cpu *cpu, NativeInstruction instruction, uint32_t *result
     return FETCH_DISPATCHED;
 }
 
+static FetchKind interrupt(Cpu *cpu, uint32_t *result)
+{
+    if (mmu_user(cpu)) {
+        return user_event(cpu, MMU_REASON_INTERRUPT, result);
+    }
+    cpu->exec.ie = 0;
+    *result = NATIVE_INTERRUPT_VECTOR;
+    return FETCH_VECTOR;
+}
+
 FetchKind fetch_dispatch(Cpu *cpu, uint32_t *next_or_fault)
 {
     FetchState *fetch = &cpu->fetch;
@@ -228,18 +270,19 @@ FetchKind fetch_dispatch(Cpu *cpu, uint32_t *next_or_fault)
         return FETCH_WAIT;
     }
     if (cpu->exec.ie && cpu->exec.irq) {
-        cpu->exec.ie = 0;
-        *next_or_fault = NATIVE_INTERRUPT_VECTOR;
-        return FETCH_VECTOR;
+        return interrupt(cpu, next_or_fault);
     }
     if (odd || fetch->poisoned[0]) {
-        return fetch_error(cpu, fetch->npc, next_or_fault);
+        return fetch_error(cpu, fetch->npc, mmu_head_reason(cpu), next_or_fault);
     }
 
     uint32_t head = fetch->words[0];
     uint32_t slot = upper_slot(fetch) ? head >> 16 : head & HALF_MASK;
     NativeInstruction instruction;
     if (!native_decode_header(slot, fetch->npc, &instruction)) {
+        if (mmu_user(cpu)) {
+            return user_event(cpu, mmu_slot_reason(slot), next_or_fault);
+        }
         *next_or_fault = BAD_OPCODE_VECTOR;
         return FETCH_VECTOR;
     }
@@ -248,7 +291,8 @@ FetchKind fetch_dispatch(Cpu *cpu, uint32_t *next_or_fault)
             return FETCH_WAIT;
         }
         if (fetch->poisoned[1]) {
-            return fetch_error(cpu, fetch_word_address(fetch, 1), next_or_fault);
+            uint32_t tail = fetch_word_address(fetch, 1);
+            return fetch_error(cpu, tail, mmu_poison_reason(fetch->poisoned[1]), next_or_fault);
         }
         instruction.operand = long_operand(fetch);
     }
@@ -258,7 +302,7 @@ FetchKind fetch_dispatch(Cpu *cpu, uint32_t *next_or_fault)
 void fetch_prefetch(Cpu *cpu)
 {
     const FetchState *fetch = &cpu->fetch;
-    if (!fetch->native_mode || (fetch->npc & 1u) != 0 || !bus_free(cpu) ||
+    if (mmu_walk_latch(cpu) || !fetch->native_mode || (fetch->npc & 1u) != 0 || !bus_free(cpu) ||
         fetch->queued >= CONS32_PREFETCH_WORDS) {
         return;
     }
@@ -266,8 +310,11 @@ void fetch_prefetch(Cpu *cpu)
         refresh_note_ready(cpu);
         return;
     }
-    bus_latch(cpu, BUS_PREFETCH, CONS32_BUS_READ, fetch_word_address(fetch, fetch->queued), 0,
-              FULL_LANES);
+    uint32_t address = fetch_word_address(fetch, fetch->queued);
+    if (cpu->mmu.present && !mmu_prefetch_translate(cpu, &address)) {
+        return;
+    }
+    bus_latch(cpu, BUS_PREFETCH, CONS32_BUS_READ, address, 0, FULL_LANES);
 }
 
 void fetch_cancel(Cpu *cpu)

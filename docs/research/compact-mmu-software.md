@@ -22,7 +22,10 @@ The software migration below still requires a protected kernel ABI.
 [ADR 0069](../adr/0069-resumable-protected-entry.md) makes user exits
 resumable, adds SYSCALL, keeps translations across traps and defines trapped
 devices. The stack-v6-mmu microcode implements resumable exits, RESUME and
-SYSCALL. The emulator cannot load that image yet. Step 1 below follows it.
+SYSCALL. The C reference model and the emulator run that image with
+`cons32-monitor --native GUEST --mmu build/native-stack-v6-mmu.c32u`
+([protected profile v1](../../spec/microarchitecture/protected-profile-v1.md)),
+and `make test-mmu-model` runs the RTL suite's guests on it. Step 1 below follows it.
 
 ## Hardware contract
 

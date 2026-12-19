@@ -173,6 +173,10 @@ lanes and ownership decisions stay in the parent cache.
 
 ## Verification
 
+`make test-mmu-model` runs the same guests on the C reference model through the emulator, with
+the same pass conditions and the retain read counts
+([protected profile v1](../../../spec/microarchitecture/protected-profile-v1.md)).
+
 Run `sh fpga/test/compact/test.sh --mmu` with the same GUEST_BUILD directory
 as the split CPU fixed tests. It needs the native-stack-v6-mmu microcode and
 shell disk. The guest fixtures are temporary. The unit test

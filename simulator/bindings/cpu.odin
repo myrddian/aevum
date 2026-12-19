@@ -12,7 +12,7 @@ when #config(CONS32_PGO_TRAIN, false) {
 	foreign import cons32 "../../build/libcons32.a"
 }
 
-ABI_VERSION :: 22
+ABI_VERSION :: 23
 SCRATCH_WORDS :: 16
 A_WORDS :: 256
 M_WORDS :: 16
@@ -21,8 +21,9 @@ RAM_BYTES :: 0x01000000
 RAM_MAX_BYTES :: 0x10000000
 RAM_UNIT_BYTES :: 0x00100000
 ROM_BYTES :: 0x00020000
-// CPU block v9 of spec/snapshots/format-v20.md, for both graphics selections.
-CPU_SNAPSHOT_WORDS :: 6024
+// CPU block v10 of spec/snapshots/format-v21.md, for both graphics selections. Its last 64 words
+// hold the protected profile and are zero without it.
+CPU_SNAPSHOT_WORDS :: 6088
 MMIO_BASE :: 0xf0000000
 MMIO_END :: 0xf0060000
 GFX_BASE :: 0xf0100000
@@ -111,6 +112,8 @@ Signal :: enum u32 {
 	Idle_Edges, Idle_Prefetch_Edges, Idle_Empty_Edges,
 	// ABI v22. The first two are architectural; the counts are host-only and zeroed by reset.
 	Bus_Contract, Refresh_Age, Refresh_Edges, Refresh_Stall_Edges,
+	// ABI v23, the protected profile. MMU_Frames is zero without it. MMU_Walk_Reads is host-only.
+	MMU_Frames, User_Mode, MMU_Root, MMU_Ctrl, MMU_Status, MMU_VA, MMU_PC, MMU_Next, MMU_Walk_Reads,
 }
 Event :: enum u32 {Idle, Advanced, Retired, Trapped}
 // Eight u32 words in the order specified by cons32_machine_step.
@@ -138,6 +141,8 @@ foreign cons32 {
 	cons32_cpu_reset         :: proc "c" (state: rawptr) ---
 	// The bus contract, 8 or 9. Returns 0 for any other value and changes nothing.
 	cons32_cpu_configure     :: proc "c" (state: rawptr, bus_contract: u32) -> u32 ---
+	// ABI v23. Selects the protected profile for ram_bytes of RAM, or removes it with 0.
+	cons32_cpu_configure_mmu :: proc "c" (state: rawptr, ram_bytes: u32) -> u32 ---
 	cons32_cpu_tick_bus      :: proc "c" (state: rawptr, response: u64) -> Event ---
 	cons32_cpu_set_irq       :: proc "c" (state: rawptr, level: u32) ---
 	cons32_machine_run      :: proc "c" (

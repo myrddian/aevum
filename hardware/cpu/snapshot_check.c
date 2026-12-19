@@ -7,6 +7,7 @@
 #include "snapshot.h"
 
 #include "fetch.h"
+#include "mmu.h"
 #include "native_decode.h"
 
 #define WORD_BYTES UINT32_C(4)
@@ -84,7 +85,8 @@ static bool stack_consistent(const StackState *stack)
     return stack->write_back != WRITE_BACK_ACTIVE || stack->write_back_floor < stack->count;
 }
 
-static bool queue_consistent(const FetchState *fetch)
+/* A poisoned word holds 1 for a bus ERROR, or a translation status 2-5 with the protected profile. */
+static bool queue_consistent(const FetchState *fetch, uint32_t poison_limit)
 {
     if (fetch->queued > CONS32_PREFETCH_WORDS || fetch->native_mode > 1 || fetch->waiting > 1 ||
         !zero_tail(fetch->words, fetch->queued, CONS32_PREFETCH_WORDS) ||
@@ -92,7 +94,7 @@ static bool queue_consistent(const FetchState *fetch)
         return false;
     }
     for (uint32_t i = 0; i < fetch->queued; i++) {
-        if (fetch->poisoned[i] > 1 || (fetch->poisoned[i] && fetch->words[i] != 0)) {
+        if (fetch->poisoned[i] > poison_limit || (fetch->poisoned[i] && fetch->words[i] != 0)) {
             return false;
         }
     }
@@ -149,9 +151,11 @@ static bool own_consistent(const Cpu *cpu)
         return lanes_match(ins, bus);
     }
     if (ins->m == M_RPOP) {
-        return bus->command == CONS32_BUS_READ && bus->address == cpu->stack.rsp && bus->data == 0;
+        return bus->command == CONS32_BUS_READ && mmu_maps(cpu, true, cpu->stack.rsp, false, bus->address) &&
+               bus->data == 0;
     }
-    return bus->command == CONS32_BUS_WRITE && bus->address == cpu->stack.rsp - WORD_BYTES;
+    return bus->command == CONS32_BUS_WRITE &&
+           mmu_maps(cpu, true, cpu->stack.rsp - WORD_BYTES, true, bus->address);
 }
 
 static bool stack_transfer_consistent(const Cpu *cpu)
@@ -176,7 +180,7 @@ static bool prefetch_consistent(const Cpu *cpu)
     const FetchState *fetch = &cpu->fetch;
     return fetch->native_mode && (fetch->npc & 1u) == 0 && fetch->queued < CONS32_PREFETCH_WORDS &&
            cpu->bus.command == CONS32_BUS_READ &&
-           cpu->bus.address == fetch_word_address(fetch, fetch->queued);
+           mmu_maps(cpu, false, fetch_word_address(fetch, fetch->queued), false, cpu->bus.address);
 }
 
 static bool bus_consistent(const Cpu *cpu)
@@ -197,15 +201,16 @@ static bool bus_consistent(const Cpu *cpu)
     case BUS_FILL:
     case BUS_SPILL: return !cpu->stack.private_operands && stack_transfer_consistent(cpu);
     case BUS_PREFETCH: return bus->lanes == FULL_LANES && prefetch_consistent(cpu);
+    case BUS_WALK: return mmu_walk_consistent(cpu);
     default: return false;
     }
 }
 
 bool snapshot_consistent(const Cpu *cpu)
 {
-    /* ABI v7: with native mode and FAULT_VECTOR set, a Memory_Error enters vector 7 instead. */
+    /* ABI v7: with native mode and FAULT_VECTOR set or user mode, a Memory_Error enters vector 7. */
     if (cpu->exec.phase == CONS32_FAULTED && cpu->exec.fault == CONS32_MEMORY_ERROR &&
-        cpu->fetch.native_mode && cpu->exec.fault_vector) {
+        cpu->fetch.native_mode && (cpu->exec.fault_vector || mmu_user(cpu))) {
         return false;
     }
     /* NATIVE only waits in Fetch, at an even NPC. */
@@ -213,14 +218,14 @@ bool snapshot_consistent(const Cpu *cpu)
                               (cpu->fetch.npc & 1u) != 0)) {
         return false;
     }
-    /* Fetch has no stack transaction in flight, and only a prefetch can be latched there. */
+    /* Fetch has no stack transaction in flight, and only a prefetch or table read is latched. */
     if (cpu->exec.phase == CONS32_FETCH && cpu->bus.command != CONS32_BUS_IDLE &&
-        cpu->bus.purpose != BUS_PREFETCH) {
+        cpu->bus.purpose != BUS_PREFETCH && cpu->bus.purpose != BUS_WALK) {
         return false;
     }
     return execution_consistent(cpu) && interrupt_wait_consistent(cpu) &&
-           stack_consistent(&cpu->stack) && queue_consistent(&cpu->fetch) &&
-           admission_consistent(cpu) && bus_consistent(cpu);
+           stack_consistent(&cpu->stack) && queue_consistent(&cpu->fetch, cpu->mmu.present ? MMU_BUS : 1) &&
+           admission_consistent(cpu) && bus_consistent(cpu) && mmu_snapshot_consistent(cpu);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
