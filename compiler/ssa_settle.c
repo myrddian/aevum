@@ -39,9 +39,12 @@ static int matched(const char *temp, const int *stack, const SsaOp *op, int dept
     return 0;
 }
 
+/* Calls are excluded: ssa_emit_call takes a call's inputs in order and never exchanges them, so a
+ * reversed CALLI with one argument would jump to its argument. */
 int ssa_lower_reversible(const SsaOp *op)
 {
-    return op->code < SSA_PARAM && op->code != OP_RET && op->nargs == 2;
+    return op->code < SSA_PARAM && op->code != OP_RET && op->code != OP_CALL &&
+           op->code != OP_CALLI && op->nargs == 2;
 }
 
 int ssa_lower_order(int code)
