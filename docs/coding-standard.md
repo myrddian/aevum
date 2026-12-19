@@ -30,6 +30,13 @@ Each file owns one responsibility and is named for it, for example `snapshot.c` 
 | --- | --- | --- | --- |
 | `fpga/memory/compact/cons32_psx96.sv` | The SDRAM controller's `always` | 208 | Derived from Sorgelig's MiSTer SDRAM controller; it sets the fitted SDRAM timing |
 | `fpga/processor/compact/cons32_csc.sv` | The shared bus's `always_ff` | 147 | Arbitrates CPU and DMA requests on the compact shared bus, a fitted critical path |
+
+The same applies to the file limit for the file below. It is exempt until a refit splits it into
+modules. `make check` reports it as a warning.
+
+| Exempt HDL file | Lines | Why |
+| --- | --- | --- |
+| `fpga/processor/compact/cons32_cpu.sv` | 455 | The compact CPU module; its instance connections need the room once wrapped to 120 columns |
 - Search for existing code before adding a helper, and reuse it rather than duplicating logic. Keep each change scoped to its task, with no drive-by rewrites of unrelated code.
 - Keep large data out of source. Tables, images and fixtures belong in their own files, loaded at build time as the native microcode image is.
 - Commit sources only. Build output, generated images, binaries and vendored code stay out of the repository.
