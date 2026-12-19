@@ -24,6 +24,12 @@ Each file owns one responsibility and is named for it, for example `snapshot.c` 
 - Split a file at its responsibility boundaries before it reaches the error limit, not after. Move whole cohesive groups, such as a subsystem's state, transfer or validation. When a split needs private types, share them through an internal header or package-private declarations rather than widening the public ABI.
 - Split a long routine into named steps that each do one thing. A large dispatch `switch` over a fixed encoding may approach the warning limit when every case is short.
 - Do not pass the check by joining statements, packing literals or other tricks that hurt reading. Changing a limit or adding an exemption requires a change to this standard in its own commit.
+- Splitting a timing-critical HDL block changes the netlist and needs a refit to prove timing still closes. The blocks below are exempt from the procedural-block error limit until such a refit splits them. `make check` reports them as warnings, and the line and file limits still apply to them. Add to this list only a block whose split would change the fitted structure, and remove its entry when it is split.
+
+| Exempt HDL file | Block | Lines | Why |
+| --- | --- | --- | --- |
+| `fpga/memory/compact/cons32_psx96.sv` | The SDRAM controller's `always` | 208 | Derived from Sorgelig's MiSTer SDRAM controller; it sets the fitted SDRAM timing |
+| `fpga/processor/compact/cons32_csc.sv` | The shared bus's `always_ff` | 147 | Arbitrates CPU and DMA requests on the compact shared bus, a fitted critical path |
 - Search for existing code before adding a helper, and reuse it rather than duplicating logic. Keep each change scoped to its task, with no drive-by rewrites of unrelated code.
 - Keep large data out of source. Tables, images and fixtures belong in their own files, loaded at build time as the native microcode image is.
 - Commit sources only. Build output, generated images, binaries and vendored code stay out of the repository.
