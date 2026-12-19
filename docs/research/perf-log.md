@@ -5248,3 +5248,35 @@ window. The figures are one run each, good to about 0.1M.
 
 No ISA, gui.v1 protocol or file format changed with this bench, so `spec/abi/libgui-v1.md` is
 unchanged.
+
+### Echo
+
+2026-12-19. Work to bring TERM's echo to a text pane's latency. Same method: `make bench-term echo`
+(16 runs, mean and worst cycles), and GUI2's turn timed with `TimeEdges` stamps in a local build.
+Each row is measured on top of the one before it.
+
+| Change | Busy, mean (worst) | After idle, mean (worst) | GUI2 echo work |
+| --- | ---: | ---: | ---: |
+| Before | 1,453,125 (1,600,000) | 1,765,625 (2,150,000) | 0.51M |
+| TERM yields to SHELL after pushing a key and draws the echo in that turn | 1,381,250 (1,600,000) | 1,643,750 (2,100,000) | 0.49M |
+| `memcmp` compares aligned words a word at a time (`gc_constant`) | 1,278,125 (1,500,000) | 1,465,625 (1,950,000) | 0.45M |
+| TERM blocks on its window's port; a watcher thread wakes it for console output (`gui_receive`, `gui_wake`) | 1,231,250 (1,350,000) | 1,462,500 (1,850,000) | 0.46M |
+| The staging ring waits only for the draft that last read a slot, not a frame every fourth list | 1,231,250 (1,350,000) | 1,400,000 (1,600,000) | 0.38M |
+| GUI2 lets the window it posted input to run in the same turn (`InputFollow`, at most 10 ms) | 965,625 (1,100,000) | 962,500 (1,050,000) | 0.39M |
+| TERM marks only the cells that changed in a row | 965,625 (1,100,000) | 981,250 (1,250,000) | 0.35M |
+| Text pane | 703,125 (800,000) | 693,750 (800,000) | 0.15M to 0.20M |
+
+Still one frame behind. The echo is now drawn in the turn that takes the key: TERM about 124K
+(SHELL's echo 15K, `ConRows` 24K, LIBKIT recording 61K), GUI2's list about 118K, the list's submit
+about 78K, compose about 75K and the frame's submit about 92K. Over 16 echoes the frame's submit
+lands 6K to 99K after the frame boundary, so it publishes a frame after a text pane's. A text pane's
+frame submit costs 20K to 40K: TERM's costs more because the list draft submitted ahead of the
+frame (`DeskBegin`) and the frame's draft rewrite each other's descriptors. One draft for both on
+DESKTOP would save about 130K and close the gap, but compose-time uploads into resources an open
+draft uses are refused (ruling R18); that is left for a decision.
+
+Other targets with all of it: one scrolled line 912,500 cycles and 0.56M of work (was 1,325,000 and
+0.72M), Page Up 2.48M of work (was 2.77M). The idle desktop with two boot TERMs is 12.8% busy (was
+13.3%, text panes 8.4%); TERM's main tasks spend 0.22M in 10 s (was 1.60M). The resize case's
+500 ms window sometimes sees a second whole redraw about 4.5M cycles after the first; it happens at
+the previous commit too.
