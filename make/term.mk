@@ -35,6 +35,12 @@ build/term-input: tests/integration/gui/term_input.c $(KERNEL_HEADERS) $(COMPILE
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o tests/integration/gui/term_input.c
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
+# TERM's no-spin probe (term_wait.py term_no_spin): rewrites one cell until q.
+build/term-same: tests/integration/gui/term_same.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/libc.o \
+                 build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_same.c
+	build/cons32-ld --libc build/libc.o -o $@ $@.o
+
 # A /BIN/TERM that ends at once (term_boot.py term_lost_shell).
 build/term-quits: tests/integration/gui/term_quits.c $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/libc.o \
                   build/cons32cc build/cons32-ld
@@ -55,10 +61,11 @@ build/term-flash: tests/integration/gui/term_flash.c system/drawlist/drawlist.h 
 
 .PHONY: test-term
 test: test-term
-test-term: build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/term-flash \
+test-term: build/term-same build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/term-flash \
            build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term_boot.py
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term_wait.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

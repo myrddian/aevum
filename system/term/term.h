@@ -20,6 +20,7 @@
 #include <kernel.h>
 
 #include "kit.h"
+#include "../libgui/protocol.h"
 
 #define TERM_MARGIN 4    /* pixels of body colour on every side of the text */
 #define TERM_BAR 16       /* the scroll bar's width, at the right edge inside the margin */
@@ -27,7 +28,6 @@
 #define TERM_ROWS_MAX 64
 #define TERM_ATTRS 256
 #define TERM_TURN_MS 10    /* a turn's sleep while anything happens */
-#define TERM_WATCHER "TERMWAKE" /* the watcher thread's task name (wait.c) */
 #define TERM_PASTE_MAX 4096 /* the most bytes of a paste: a longer clipboard text pastes this much */
 
 /* The menus' commands (term.c term_menu_send). */

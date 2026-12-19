@@ -21,7 +21,9 @@
 
 #define PANE_TASKS 64 // the task table's entries (spec/abi/kernel-v1.md#task-table)
 #define TERM_NAME "TERM"
-#define TERM_WATCHER "TERMWAKE" // TERM's watcher thread (system/term/wait.c), which is no program
+// Past a TERM's entry, the start of its code block: TERM's code, where its watcher starts, is under
+// 128 KiB, and its code block (code, data and bss) is longer, so no other program starts this close.
+#define TERM_THREAD_SPAN 0x20000
 
 static I32 ClientPort(U32 task);
 
@@ -71,19 +73,30 @@ static U0 TermTreeAdopt(class Pane *p, I32 task)
     p->tree_child = 0;
 }
 
-// Records TERM's program, the first live task whose parent is TERM but its watcher thread, while TERM is live and its
-// mailbox is still this window's, so a TERM that took an ended one's id is never taken for it.
+// Whether child, a task TERM started, is TERM's watcher thread: so named, and starting inside TERM's own
+// code block, where no program TERM runs can start (a program starts at its own block's first byte).
+static Bool TermThread(KTaskInfo *child, U32 term_entry)
+{
+    return strncmp(child->name, GUI_TERM_WATCHER, TASK_NAME_SIZE) == 0 && child->entry > term_entry &&
+           child->entry - term_entry < TERM_THREAD_SPAN;
+}
+
+// Records TERM's program, the first live task whose parent is TERM but its watcher thread, while TERM
+// is live and its mailbox is still this window's, so a TERM that took an ended one's id is never taken
+// for it.
 static U0 TermTreeNote(class Pane *p)
 {
     KTaskInfo info;
+    KTaskInfo term;
     I32 id;
 
-    if (!p->tree_task || p->tree_child || !TermLive(p->tree_task) || ClientPort(p->tree_task) != p->events) {
+    if (!p->tree_task || p->tree_child || !TermLive(p->tree_task) || ClientPort(p->tree_task) != p->events ||
+        TaskInfo(p->tree_task, &term) != 0) {
         return;
     }
     for (id = 2; id < PANE_TASKS; id++) {
         if (TaskInfo(id, &info) == 0 && info.state != TASK_FREE && info.parent == p->tree_task &&
-            strncmp(info.name, TERM_WATCHER, TASK_NAME_SIZE) != 0) {
+            !TermThread(&info, term.entry)) {
             p->tree_child = id;
             memcpy(p->tree_name, info.name, TASK_NAME_SIZE);
             return;

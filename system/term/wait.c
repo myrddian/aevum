@@ -92,7 +92,7 @@ void term_wait_start(KitWindow *kw, int32_t console, int32_t child)
     wake.main = TaskId();
     wake.awake = true;
     wake.ran = TimeMs();
-    int32_t id = TaskSpawnFn(watch, TERM_WATCHER, TASK_INTERACTIVE, 1);
+    int32_t id = TaskSpawnFn(watch, GUI_TERM_WATCHER, TASK_INTERACTIVE, 1);
     wake.watcher = id > 0 ? id : 0;
 }
 
@@ -125,10 +125,13 @@ static void drain(KitWindow *kw, uint32_t first, bool have)
     kit_window_inputs(kw, words, count);
 }
 
-/* Whether the main task may block: nothing arrived since its last read, and no step is owed. */
+/* Whether the main task may block: no program's end to show and no step owed. A console change that
+ * arrived since the last read does not keep it awake: the watcher wakes it for that at its next poll,
+ * so output that changes no cell, which draws nothing and so does not pace TERM through the desktop,
+ * costs one turn a poll, not a spin. */
 static bool idle(const KitWindow *kw, const TermView *view)
 {
-    return ConChanged(view->console) == view->since && (view->done || alive()) && !kit_window_owed(kw);
+    return (view->done || alive()) && !kit_window_owed(kw);
 }
 
 void term_wait(KitWindow *kw, TermView *view, int32_t *sleep, int32_t *quiet)

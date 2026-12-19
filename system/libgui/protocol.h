@@ -12,6 +12,9 @@
 #include <string.h>
 
 #define GUI_SERVICE "gui.v1"
+/* The task name of /BIN/TERM's watcher thread (system/term/wait.c), which the desktop does not take
+ * for TERM's program (system/gui/task_tree.HC). */
+#define GUI_TERM_WATCHER "TERMWAKE"
 #define GUI_OPEN 1u
 #define GUI_PRESENT 2u
 #define GUI_CLOSE 3u
