@@ -45,7 +45,8 @@ image() {
 "$disk_tool" "$system_img" get /SYS/BOOT.CFG "$scratch/system.cfg"
 [ "$(cat "$scratch/system.cfg")" = "SESSION=/BIN/SHELL
 DESKTOP=ON
-THEME=FRIENDLY" ] ||
+THEME=FRIENDLY
+TERM=ON" ] ||
     fail "unexpected system disk boot configuration: $(cat "$scratch/system.cfg")"
 start shell
 screen
