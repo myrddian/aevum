@@ -21,8 +21,8 @@ int32_t gui_wake(GuiWindow *w)
     return MsgSend(w->events, &msg, NULL);
 }
 
-/* As gui_poll, but wait blocks until a message arrives, and an empty post from a task that is not the
- * GUI, as gui_wake sends, is 0 rather than KERR_INVALID. */
+/* As gui_poll, but wait blocks until a message arrives, and an empty post from any task that is not
+ * the GUI, as gui_wake sends, is 0 rather than KERR_INVALID. Ports do not authenticate senders. */
 int32_t gui_receive(GuiWindow *w, uint32_t *event, bool wait)
 {
     KMessage msg;

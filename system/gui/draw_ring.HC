@@ -101,8 +101,8 @@ static U0 GpuEmit(class RingOp *o, CoreView dst, CoreView src)
 // The next pool allocation. Each is written once until the lists that read it have run: one the
 // open draft reads has the draft submitted and every list waited for (GpuSettle), and one a draft
 // submitted since the last such wait read has that draft waited for alone, which a list submitted
-// a few turns ago has long run. That wait's status is not the lists': for a fence too old for CORE
-// to track it reports the device's current frame, and a lost device is found by the frame's waits.
+// a few turns ago has long run. A failed wait marks the lists lost, as ListWait does, so their windows
+// are exposed; a still-pending report, as for a fence too old for CORE to track, is not a failure.
 static I32 RingSlot()
 {
     I32 i = ring_next == RING_POOL ? 0 : ring_next;
@@ -111,7 +111,11 @@ static I32 RingSlot()
         GpuSettle();
         i = 0;
     } else if (ring_fences[i] && ring_waits[i] == list_waits) {
-        core_wait(display, ring_fences[i], CORE_PUBLISHED, 1000);
+        I32 status = core_wait(display, ring_fences[i], CORE_PUBLISHED, 1000);
+        if (status < 0) {
+            failure = failure ? failure : status;
+            draft_lists = true;
+        }
     }
     ring_fences[i] = 0;
     ring_open |= 1u << i;

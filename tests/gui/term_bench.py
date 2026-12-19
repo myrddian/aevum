@@ -277,7 +277,8 @@ def run(image, kind, tmp, flood_path, only):
         b.step(8)
         if "idle" in only:
             share, parts = idle_cpu(machine)
-            print(f"{kind} idle desktop: {100 * share:.1f}% busy, " + fmt(parts, ("GUI2", "TERM", "SHELL", "kernel")))
+            print(f"{kind} idle desktop: {100 * share:.1f}% busy, " +
+                  fmt(parts, ("GUI2", "TERM", "TERMWAKE", "SHELL", "kernel")))
         b.place()
         b.step(2)
         if "echo" in only:
