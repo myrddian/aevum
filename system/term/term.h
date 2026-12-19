@@ -25,7 +25,7 @@
 #define TERM_COLS_MAX 128 /* a console's largest size (spec/abi/kernel-v5.md ConCreate) */
 #define TERM_ROWS_MAX 64
 #define TERM_ATTRS 256
-#define TERM_PASTE_MAX 4096 /* the most bytes of a paste: a longer clipboard text is not pasted */
+#define TERM_PASTE_MAX 4096 /* the most bytes of a paste: a longer clipboard text pastes this much */
 
 /* The menus' commands (term.c term_menu_send). */
 enum { TERM_CMD_CLOSE = 1, TERM_CMD_COPY, TERM_CMD_PASTE, TERM_CMD_SMOOTH, TERM_CMD_CLASSIC };
@@ -152,7 +152,7 @@ void term_select_clear(TermView *view);
 /* Puts the selected text on the clipboard: each line's cells with trailing blanks left out, the
  * lines joined by \n. */
 void term_select_copy(TermView *view);
-/* Reads the clipboard's text, up to TERM_PASTE_MAX bytes, to push to the console as characters. */
+/* Reads the clipboard's text, its first TERM_PASTE_MAX bytes at most, to push to the console as characters. */
 void term_paste(TermView *view);
 /* Pushes what is left of a paste, as far as the console's queue takes it; once a turn. */
 void term_paste_feed(TermView *view);

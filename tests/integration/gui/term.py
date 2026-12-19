@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lisp_demos import Machine  # noqa: E402
-from create_screen import bar_text, chars, glyphs, key, motion  # noqa: E402
+from create_screen import DOWN, UP, bar_text, chars, glyphs, key, motion  # noqa: E402
 from term_tile import Tiles  # noqa: E402
 
 # The right half of the tiled pane area, under its title row: 512 x 688, so 61 x 42 cells beside the
@@ -367,6 +367,26 @@ def term_select_follows(t, console):
     wait_line(t, console, "CLIP 5 READY", "the clipboard to hold READY")
 
 
+def term_copy_flood(t, console):
+    """A selection held while 200 lines scroll its first line out of history copies only what is
+    kept: the 128 history rows and the live rows down to the release, first line N.., never more
+    than history and the screen hold."""
+    t.act(motion(*t.cell(0, 2)), DOWN)
+    t.m.tool("console_send", id=console, events=chars("nnnnx"))
+    t.wait(lambda: t.lines(console)[-1] == "C 120", "the probe's 200 lines")
+    t.step(2)
+    t.act(motion(*t.cell(3, 5)))
+    t.act(UP, ticks=2)
+    t.chord(KEY_C, 3)
+    t.type("p")
+    t.wait(lambda: any(line.startswith("HEAD ") for line in t.lines(console)), "the long clipboard's report")
+    lines = t.lines(console)
+    size = int(next(line for line in lines[::-1] if line.startswith("CLIP "))[5:])
+    head = next(line for line in lines[::-1] if line.startswith("HEAD "))[5:]
+    assert 128 * 4 <= size <= (128 + 30) * 81, size
+    assert len(head) == 3 and head[0] == "N", head
+
+
 def term_ctrl_c_passes(t, console):
     """Plain Ctrl+C reaches the probe: the C key's press and its character U+0003 (ruling R3)."""
     t.act(key(CTRL), key(KEY_C), 0x07000003, key(KEY_C, False), key(CTRL, False), ticks=2)
@@ -454,6 +474,8 @@ def main():
             print("PASS term_copy_paste")
             term_select_follows(t, console)
             print("PASS term_select_follows")
+            term_copy_flood(t, console)
+            print("PASS term_copy_flood")
             term_ctrl_c_passes(t, console)
             print("PASS term_ctrl_c_passes")
             term_classic(t)

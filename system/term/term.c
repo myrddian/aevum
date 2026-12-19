@@ -148,8 +148,8 @@ void term_menu_send(KitWindow *kw, bool smooth)
     kit_menu_title(m, "&File");
     kit_menu_item(m, "Close", "", TERM_CMD_CLOSE, 0);
     kit_menu_title(m, "&Edit");
-    kit_menu_item(m, "Copy", "Ctrl+Shft+C", TERM_CMD_COPY, KIT_MENU_DISABLED);
-    kit_menu_item(m, "Paste", "Ctrl+Shft+V", TERM_CMD_PASTE, 0);
+    kit_menu_item(m, "Copy", "Ctl+Shift+C", TERM_CMD_COPY, KIT_MENU_DISABLED);
+    kit_menu_item(m, "Paste", "Ctl+Shift+V", TERM_CMD_PASTE, 0);
     kit_menu_title(m, "&View");
     kit_menu_item(m, "Smooth", "", TERM_CMD_SMOOTH, smooth ? KIT_MENU_CHECKED : 0);
     kit_menu_item(m, "Classic", "", TERM_CMD_CLASSIC, smooth ? 0 : KIT_MENU_CHECKED);

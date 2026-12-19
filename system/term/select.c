@@ -9,6 +9,7 @@
 #include <kernel.h>
 #include <string.h>
 
+#include "protocol.h"
 #include "term.h"
 
 /* TermView's selection, copy and paste. A drag over the text selects whole cells, from the cell
@@ -21,7 +22,8 @@
  * Copy puts the selected cells on the clipboard as GUI_CLIP_TEXT: each line's cells, trailing blanks
  * left out, the lines joined by \n; a NUL cell is a blank. Paste reads the clipboard's text and
  * pushes each byte to the console as a character (type 7), as the queue takes them: the rest waits
- * for the next turn, so a paste longer than the queue's 256 events is not cut. */
+ * for the next turn, so a paste longer than the queue's 256 events is not cut. A text longer than
+ * TERM_PASTE_MAX pastes its first TERM_PASTE_MAX bytes. */
 
 #define BUTTON_LEFT 1u
 #define READ_TRIES 4
@@ -150,12 +152,18 @@ static const uint8_t *cells_of(const TermView *v, uint32_t line)
     return v->history->rows[line % CON_HISTORY_ROWS];
 }
 
-/* Appends columns from to last of one line, trailing blanks left out. */
+/* The oldest line kept: history's oldest row, or the first live row with no history. */
+static uint32_t oldest(const TermView *v)
+{
+    return v->history ? v->serial - (uint32_t)v->count : v->serial;
+}
+
+/* Appends columns from to last of one line, trailing blanks left out, as far as text holds. */
 static int32_t copy_line(const uint8_t *cells, int32_t from, int32_t last, int32_t used)
 {
     int32_t end = used;
 
-    for (int32_t c = from; cells && c <= last; c++) {
+    for (int32_t c = from; c <= last && used < (int32_t)sizeof text; c++) {
         uint8_t ch = cells[2 * c];
         text[used++] = (char)(ch ? ch : ' ');
         end = ch && ch != ' ' ? used : end;
@@ -163,23 +171,36 @@ static int32_t copy_line(const uint8_t *cells, int32_t from, int32_t last, int32
     return end;
 }
 
-/* The selection's text in text; returns its length. */
+/* The selection's text in text; returns its length. Lines no longer kept, those output scrolled
+ * past history while the selection was held, and lines past the live rows are left out, so at most
+ * every kept line is copied, and text is never overrun. */
 static int32_t gather(const TermView *v)
 {
     TermCell first;
     TermCell last;
     int32_t used = 0;
+    bool any = false;
 
     ends(v, &first, &last);
-    for (uint32_t line = first.line;; line++) {
-        int32_t from = line == first.line ? first.col : 0;
-        int32_t to = line == last.line ? last.col : v->cols - 1;
-        used = copy_line(cells_of(v, line), from, to, used);
-        if (line == last.line) {
-            return used;
-        }
-        text[used++] = '\n';
+    if (row_of(v, first.line) < row_of(v, oldest(v))) {
+        first.line = oldest(v);
+        first.col = 0;
     }
+    int32_t end = row_of(v, last.line) < v->back + v->rows ? row_of(v, last.line) : v->back + v->rows - 1;
+    for (int32_t r = row_of(v, first.line); r <= end; r++) {
+        uint32_t line = line_of(v, r);
+        const uint8_t *cells = cells_of(v, line);
+        if (!cells) {
+            continue;
+        }
+        if (any && used < (int32_t)sizeof text) {
+            text[used++] = '\n';
+        }
+        any = true;
+        used = copy_line(cells, line == first.line ? first.col : 0, line == last.line ? last.col : v->cols - 1,
+                         used);
+    }
+    return used;
 }
 
 void term_select_copy(TermView *v)
@@ -207,14 +228,37 @@ void term_select_copy(TermView *v)
     }
 }
 
+/* The first capacity bytes, at most, of the clipboard's text, as gui_clip_read reads the whole
+ * (system/libgui/clipboard.c), which copies nothing of a text longer than its buffer. Returns the
+ * count, or a negative KERR. */
+static int32_t clip_head(uint8_t *dst, uint32_t capacity)
+{
+    KMessage msg = {0};
+    KSharedRange range;
+    uint32_t type = GUI_CLIP_TEXT;
+    int32_t service = PortFind(GUI_SERVICE);
+
+    msg.type = GUI_CLIP_GET;
+    msg.size = sizeof type;
+    memcpy(msg.data, &type, sizeof type);
+    if (service < 0 || MsgSend(service, &msg, &msg) != 0 || msg.type != 0 || msg.size != sizeof range) {
+        return KERR_NOT_FOUND;
+    }
+    memcpy(&range, msg.data, sizeof range);
+    uint32_t n = range.size < capacity ? range.size : capacity;
+    const uint8_t *src = ShmMap(range.handle, range.offset, range.size);
+    if (!src) {
+        return KERR_BUSY; /* replaced meanwhile */
+    }
+    memcpy(dst, src, n);
+    ShmClose(range.handle);
+    return (int32_t)n;
+}
+
 void term_paste(TermView *v)
 {
-    int32_t size = gui_clip_read(GUI_CLIP_TEXT, NULL, 0);
+    int32_t size = clip_head(v->paste.bytes, TERM_PASTE_MAX);
 
-    if (size <= 0 || size > TERM_PASTE_MAX) {
-        return;
-    }
-    size = gui_clip_read(GUI_CLIP_TEXT, v->paste.bytes, TERM_PASTE_MAX);
     v->paste.at = 0;
     v->paste.size = size > 0 ? (uint32_t)size : 0;
     term_paste_feed(v);

@@ -9,14 +9,16 @@ window stays until you close it. --classic starts in the Classic font.
 Menus
   File  Close        close the window and free its console
   Edit  Copy         copy the selected text
-        Paste        type the clipboard's text to the program
+        Paste        type the clipboard's text to the program, at most
+                     its first 4096 bytes
   View  Smooth       the smooth font (the default)
         Classic      the classic 8 x 16 font
 
 Copy and paste
   Drag over the text to select whole cells, in history too.
-  Ctrl+Shift+C copies, Ctrl+Shift+V pastes. Plain Ctrl+C and Ctrl+V
-  go to the program. Copied lines lose their trailing blanks.
+  Ctrl+Shift+C copies, Ctrl+Shift+V pastes (Ctl+Shift in the menu).
+  Plain Ctrl+C and Ctrl+V go to the program. Copied lines lose their
+  trailing blanks.
 
 Scrolling and history
   The wheel or the scroll bar shows the lines that scrolled out, up

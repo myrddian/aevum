@@ -279,6 +279,9 @@ static bool view_event(KitObject *self, const KitEvent *event)
     } else if (event->kind == KIT_EV_MENU) {
         command(v, event->code);
     } else {
+        if (event->kind == KIT_EV_FOCUS && !event->pressed) {
+            v->select.dragging = false; /* the release goes elsewhere */
+        }
         used = key_event(v, event);
     }
     if (used) {
@@ -289,7 +292,7 @@ static bool view_event(KitObject *self, const KitEvent *event)
 
 void term_view_done(TermView *v, int32_t code)
 {
-    char text[16] = "done ";
+    char text[24] = "done "; /* "done -2147483648" and its NUL fit */
     char digits[12];
     uint32_t n = code < 0 ? 0u - (uint32_t)code : (uint32_t)code;
     int32_t at = 5;
