@@ -23,6 +23,10 @@ static U32 draw_words[GUI_DRAW_BYTES / 4];
 // Binds the window's command allocation at its first list, then accepts only that handle: 0, or
 // KERR_INVALID for a handle that is malformed or not the bound one. A handle another window has
 // bound, or one the GUI cannot map now, is KERR_BUSY: the client keeps its step and tries again.
+#ifdef GUI_V2
+static Bool draw_hidden[GUI_PANES_MAX]; // a list came while its window's frame was not shown
+#endif
+
 static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
 {
     if (p->draw_handle) {
@@ -45,6 +49,9 @@ static I32 DrawBind(class GuiState *g, class Pane *p, I32 handle)
         return KERR_BUSY;
     }
     p->draw_handle = handle;
+#ifdef GUI_V2
+    draw_hidden[p - g->panes] = false; // the slot's last window may have left it set
+#endif
     return 0;
 }
 
@@ -66,7 +73,6 @@ static I32 DrawCopy(class GuiState *g, class Pane *p, KSharedRange *list)
 }
 
 #ifdef GUI_V2
-static Bool draw_hidden[GUI_PANES_MAX]; // a list came while its window's frame was not shown
 
 // The windows of the frame now shown whose lists were skipped while it was hidden draw again whole
 // (DrawExpose), on the GPU path now that their frame shows. FrameSwitch calls it.

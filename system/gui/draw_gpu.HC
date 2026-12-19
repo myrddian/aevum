@@ -245,26 +245,43 @@ static Bool DrawDesk(class GuiState *g)
 
 static I32 PaneTexture(class Pane *p, Bool *made);
 
-// The pane's first list on the GPU: its texture gets the GUI's copy once, and the patch still owed
-// is shown with the step. The copy goes into a fresh texture, and the old one is retired, released
-// once no list or frame reads it (TexturesRelease, TileBegin): the frame shown, and one pending,
+// Gives the pane a fresh texture for GpuStart's copy and retires the old one in retired_start,
+// released once no list or frame reads it (TexturesRelease): the frame shown, and one pending,
 // compose the window from the old one, and the device refuses an upload into a texture they read
-// (ruling R18). A slot whose last texture is not released yet keeps its texture, whose upload then
-// waits a frame in the driver.
+// (ruling R18). When no fresh texture can be had, or one is still pending, the pane keeps its
+// texture, whose upload the driver then holds until the frame that reads it is published.
+static U0 GpuFresh(class Pane *p, I32 slot)
+{
+    CoreResource old = p->texture;
+    CoreView image = p->image;
+    Bool made;
+
+    if (!old || retired_start[slot]) {
+        return;
+    }
+    p->texture = 0;
+    p->image = 0;
+    if (PaneTexture(p, &made) == 0) {
+        retired_start[slot] = old;
+        return;
+    }
+    // A texture made whose view failed goes back at once: nothing has read it.
+    if (p->texture && core_release(display, p->texture) == 0) {
+        desk_textures--;
+    }
+    p->texture = old;
+    p->image = image;
+}
+
+// The pane's first list on the GPU: its texture gets the GUI's copy once, in a fresh texture
+// (GpuFresh), and the patch still owed is shown with the step.
 static U0 GpuStart(class Pane *p)
 {
-    I32 slot = p - gui.panes;
     I32 merged[4];
-    Bool made;
 
     // Lists still to run may use the texture.
     GpuSettle();
-    if (p->texture && !retired[slot]) {
-        retired[slot] = p->texture;
-        p->texture = 0;
-        p->image = 0;
-        failure = PaneTexture(p, &made);
-    }
+    GpuFresh(p, p - gui.panes);
     ScreenUpload(p, 0, 0, p->surface_w, p->surface_h);
     // The copy has no smooth text shades: the texture no longer shows the pool's pairs.
     p->smooth_pairs = 0;

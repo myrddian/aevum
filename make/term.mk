@@ -47,9 +47,15 @@ build/term-slow: tests/integration/gui/term_slow.c $(KERNEL_HEADERS) $(COMPILER_
 	build/cons32cc --isa=7 -I kernel/include -o $@.o tests/integration/gui/term_slow.c
 	build/cons32-ld --libc build/libc.o -o $@ $@.o
 
+# Windows closed in the desktop turn of their first draw list (term_boot.py term_flash_textures).
+build/term-flash: tests/integration/gui/term_flash.c system/drawlist/drawlist.h system/libgui/protocol.h \
+                  build/drawlist.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -o $@.o tests/integration/gui/term_flash.c
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
+
 .PHONY: test-term
 test: test-term
-test-term: build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img \
+test-term: build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/term-flash build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img \
            build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term_boot.py

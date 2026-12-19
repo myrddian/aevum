@@ -206,25 +206,32 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     memset(p->patch, 0, sizeof(p->patch));
 }
 
+// Releases the texture *slot holds, if any, and empties it.
+static U0 TextureRelease(CoreResource *slot)
+{
+    if (*slot && !failure) {
+        failure = core_release(display, *slot);
+        if (!failure) {
+            *slot = 0;
+            desk_textures--;
+        }
+    }
+}
+
 // Releases the textures of windows closed or resized, in any frame, before a frame allocates any.
 static U0 TexturesRelease()
 {
     // A list just submitted ahead of the frame pins the texture it drew into until it has run, and
     // CORE will not release a pinned one: a window closed or resized in the list's turn waits here.
     for (I32 i = 0; i < GUI_PANES_MAX; i++) {
-        if (retired[i]) {
+        if (retired[i] || retired_start[i]) {
             ListWait();
             break;
         }
     }
     for (I32 i = 0; i < GUI_PANES_MAX && !failure; i++) {
-        if (retired[i]) {
-            failure = core_release(display, retired[i]);
-            if (!failure) {
-                retired[i] = 0;
-                desk_textures--;
-            }
-        }
+        TextureRelease(&retired[i]);
+        TextureRelease(&retired_start[i]);
     }
 }
 

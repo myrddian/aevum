@@ -81,6 +81,30 @@ def term_fallback(t):
     assert len(gui_consoles(t)) == 5, gui_consoles(t)
 
 
+def textures(t):
+    """The window textures the desktop holds, from the GUI surface line a zoom of DESKTOP's boot TERM
+    window logs, and the one its restore logs."""
+    counts = []
+    for x, y in ((667, 103), (988, 24)):
+        t.click(x, y, ticks=3)
+        counts.append([line for line in t.log() if line.startswith("GUI surface")][-1].split()[-1])
+    return counts
+
+
+def term_flash_textures(t):
+    """Five windows each close in the desktop turn of their first draw list, which runs on the GPU
+    with a fresh texture, retiring the old one (GpuStart): the desktop holds as many textures after
+    them as before."""
+    terms_with_shells(t, 2, "two boot TERMs with SHELL")
+    console = t.console_of(max(t.task_ids("TERM")))
+    before = textures(t)
+    t.m.tool("console_send", id=console, text="/BIN/FLASH\n")
+    t.wait(lambda: any(line.startswith("FLASH ") for line in t.lines(console)), "the flashes", ticks=80)
+    assert "FLASH DONE" in t.lines(console), t.lines(console)
+    t.step(4)
+    assert textures(t) == before, (textures(t), before)
+
+
 def term_focus_kept(t):
     """Pixel (slot 2) opens from its icon and has the focus. A shell starts in TERM, and the user focuses
     the boot TERM (slot 1) before the new TERM's window comes: that window (slot 3) opens unfocused, so
@@ -141,6 +165,10 @@ def main():
         with boot(disk) as t:
             term_focus_kept(t)
         print("PASS term_focus_kept")
+        subprocess.run(["build/cons32-disk", disk, "put", "build/term-flash", "/BIN/FLASH"], check=True)
+        with boot(disk) as t:
+            term_flash_textures(t)
+        print("PASS term_flash_textures")
         subprocess.run(["build/cons32-disk", disk, "rm", "/BIN/TERM"], check=True)
         with boot(disk) as t:
             term_fallback(t)

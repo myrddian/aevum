@@ -20,10 +20,13 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
-// Window textures to release at the next frame. A slot holds at most one: the compositor
-// allocates a window's next texture only after releasing all of them, so a pane with a live
-// texture never has one pending as well.
+// Window textures to release at the next frame. retired holds at most one a slot: the compositor
+// allocates a window's next texture only after releasing all of them, so a pane with a live texture
+// never has one pending there. retired_start holds the texture GpuStart replaced (draw_gpu.HC), which
+// a pane with a live texture may have pending: the two never overwrite each other, so a window that
+// closes in the same turn as its first GPU list leaks neither.
 static CoreResource retired[GUI_PANES_MAX];
+static CoreResource retired_start[GUI_PANES_MAX];
 static I32 desk_textures; // window textures allocated and not yet released
 
 // Has the pane's texture released when the next frame starts, DESKTOP or tiled (TexturesRelease).

@@ -768,14 +768,17 @@ and the display is not lent, the GUI records the list into the window's video
 memory image as part of its next frame and stops keeping its own copy current
 (ADR 0069). A window in a tiled frame gets that image at the first frame after
 its first list, and again after each resize, so the list before it takes the
-software path. Elsewhere it runs the list in
-software into its copy of the window and uploads the changed area as a present
-rectangle does. When the GUI loses or replaces the image of a window that has
-sent a draw list, after a full-screen program borrowed the display, a frame
-that failed with lists in it, a new image after a resize, or a list or present
-that the GUI had to run in its stale copy, it posts the event word
-`GUI_EVENT_EXPOSE` (0x0F000000) to the window. The client then redraws the whole
-window. The event can come at any time, and more than once. A full event queue
+software path, which runs the list in software into the GUI's copy of the
+window and uploads the changed area as a present rectangle does. A list for a
+window whose frame is not shown, or any list while the display is lent, is
+checked and then dropped: it changes nothing on the screen and nothing in the
+GUI's copy. Such a window gets `GUI_EVENT_EXPOSE` when its frame is shown
+again, or when the display comes back after the loan. When the GUI loses or
+replaces the image of a window that has sent a draw list, after a full-screen
+program borrowed the display, a frame that failed with lists in it, a new image
+after a resize, or a list or present that the GUI had to run in its stale copy,
+it also posts the event word `GUI_EVENT_EXPOSE` (0x0F000000) to the window. A
+client that draws with lists must redraw the whole window on every expose. The event can come at any time, and more than once. A full event queue
 does not lose it: the GUI posts it again each turn until it is delivered, and keeps the
 window's lists off the GPU path (running them in its stale copy) until then.
 
