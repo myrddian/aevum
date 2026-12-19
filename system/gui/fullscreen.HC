@@ -13,7 +13,8 @@
 // (returned); either way the GUI reopens its graphics session, retrying each turn while that fails,
 // and redraws everything. After a hold
 // the command line asks End or Keep: e ends the program, k keeps it held, and held lists the kept
-// ones, which resume ID gives the screen again. A held program that ends, killed from the rescue
+// ones, which resume ID gives the screen again. The Desktop menu's Resume and End items do the same
+// (FullChoose). A held program that ends, killed from the rescue
 // SHELL say, drops out of held, or out of the question with ended: T. A lost type-9 event is made
 // good once a second (FullLost). Log lines: GUI lent T, GUI held T, GUI resume T, GUI returned T
 // and GUI lost T.
@@ -164,8 +165,27 @@ static U0 FullKeep(class GuiState *g, I32 task)
     "GUI held %d\n", task;
 }
 
+// Ends held program task, which drops out of held, saying ended T. The program may have ended
+// meanwhile and its id been reused, so only a held one is killed.
+static U0 FullEnd(class GuiState *g, I32 task)
+{
+    U8 id[12];
+
+    if (FullHeld(task)) {
+        TaskKill(task);
+    }
+    for (I32 i = 0; i < g->held_count; i++) {
+        if (g->held[i] == task) {
+            g->held[i] = g->held[--g->held_count];
+            break;
+        }
+    }
+    id[0] = 0;
+    AppendDecimal(id, task);
+    CmdlineMessage(g, "ended ", id);
+}
+
 // The held program's End/Keep answer: e or E ends it, k or K keeps it held. Other characters wait.
-// The program may have ended meanwhile and its id been reused, so only a held one is killed.
 static U0 FullAnswer(class GuiState *g, U32 c)
 {
     U8 id[12];
@@ -176,10 +196,7 @@ static U0 FullAnswer(class GuiState *g, U32 c)
         FullKeep(g, g->asking);
         CmdlineMessage(g, "kept: resume ", id);
     } else if (c == 'e' || c == 'E') {
-        if (FullHeld(g->asking)) {
-            TaskKill(g->asking);
-        }
-        CmdlineMessage(g, "ended ", id);
+        FullEnd(g, g->asking);
     } else {
         return;
     }
@@ -296,24 +313,23 @@ static I32 CommandHeld(class GuiState *g, U8 *args)
     return COMMAND_NO_PANE;
 }
 
-// resume ID: gives the kept program ID the screen again (GraphicsResume), logging GUI resume T.
-static I32 CommandResume(class GuiState *g, U8 *args)
+// Gives kept program task the screen again (GraphicsResume), logging GUI resume T. what names the
+// program in a refusal. Returns COMMAND_NO_PANE, or COMMAND_FAILED with a message.
+static I32 FullResume(class GuiState *g, I32 task, U8 *what)
 {
-    U8 *at = args;
-    I32 task = PixelsNumber(&at);
     I32 i;
     I32 result;
 
     FullPurge(g);
     for (i = 0; i < g->held_count && g->held[i] != task; i++) {
     }
-    if (i == g->held_count || task <= 0 || *at) {
-        CmdlineMessage(g, "not held: ", args);
+    if (i == g->held_count || task <= 0) {
+        CmdlineMessage(g, "not held: ", what);
         return COMMAND_FAILED;
     }
     result = GraphicsResume(task);
     if (result != 0) {
-        CmdlineMessage(g, result == -6 ? "busy, try again: resume " : "cannot resume ", args);
+        CmdlineMessage(g, result == -6 ? "busy, try again: resume " : "cannot resume ", what);
         return COMMAND_FAILED;
     }
     g->held[i] = g->held[--g->held_count];
@@ -321,6 +337,41 @@ static I32 CommandResume(class GuiState *g, U8 *args)
     g->lent_task = task;
     "GUI resume %d\n", task;
     return COMMAND_NO_PANE;
+}
+
+// resume ID: gives the kept program ID the screen again (FullResume).
+static I32 CommandResume(class GuiState *g, U8 *args)
+{
+    U8 *at = args;
+    I32 task = PixelsNumber(&at);
+
+    if (*at) {
+        CmdlineMessage(g, "not held: ", args);
+        return COMMAND_FAILED;
+    }
+    return FullResume(g, task, args);
+}
+
+// The Desktop menu's Resume and End items for held program task (menu_tree.HC), as resume ID and
+// the End/Keep question's e do. A program whose question still waits is kept first to resume it,
+// which answers the question either way.
+static U0 FullChoose(class GuiState *g, I32 task, Bool end)
+{
+    U8 id[12];
+
+    if (task == g->asking) {
+        g->asking = 0;
+        if (!end) {
+            FullKeep(g, task);
+        }
+    }
+    if (end) {
+        FullEnd(g, task);
+        return;
+    }
+    id[0] = 0;
+    AppendDecimal(id, task);
+    FullResume(g, task, id);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
