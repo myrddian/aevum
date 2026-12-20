@@ -8,9 +8,10 @@
 #include "atlas.h"
 #include "internal.h"
 
-/* Classify the whole upload once. Every chunk still needs its own ownership
- * and epoch guard, including every retry after sleeping. */
+/* Classify the whole upload once. A direct upload pushes up to SPAN_CHUNKS chunks, each with its
+ * own OPEN and MOVEW, in one ownership and epoch guard; every retry after sleeping guards again. */
 #define CHUNK_BYTES CONS32_GFX2_UPLOAD_CHUNK
+#define SPAN_CHUNKS 4u
 #define OPEN_RANGE 3u
 #define OPEN_LOCKED 4u
 #define BUSY_YIELDS 1024u
@@ -58,6 +59,22 @@ static Cons32DeviceStatus refused_wait(uint32_t result, uint32_t control, uint32
     return CONS32_DEVICE_OK;
 }
 
+/* Inside the guard: the direct path's next chunks, at most SPAN_CHUNKS. *sent counts each
+ * chunk the device accepted, so a busy window or a refusal stops at a chunk boundary. */
+static Cons32DeviceStatus push_span(uint32_t vram, const uint8_t *bytes, uint32_t length,
+                                    uint32_t *sent)
+{
+    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    for (uint32_t n = 0; n < SPAN_CHUNKS && *sent < length && !status; n++) {
+        uint32_t count = length - *sent > CHUNK_BYTES ? CHUNK_BYTES : length - *sent;
+        status = push_words(vram + *sent, bytes + *sent, count);
+        if (!status) {
+            *sent += count;
+        }
+    }
+    return status;
+}
+
 /* Pack outside the guard if the block operation cannot read the source.
  * Snapshot a refusal before restoring interrupts. Only a completed chunk
  * advances the caller's progress, so a handover leaves an exact prefix. */
@@ -76,9 +93,11 @@ static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t l
         }
         for (;;) {
             uint32_t enabled = g2_guard_begin(&status);
-            if (!status) {
-                status =
-                    direct ? push_words(vram + sent, bytes + sent, count) : gfx2_pack_send(false);
+            uint32_t before = sent;
+            if (!status && direct) {
+                status = push_span(vram, bytes, length, &sent);
+            } else if (!status && (status = gfx2_pack_send(false)) == CONS32_DEVICE_OK) {
+                sent += count;
             }
             if (status != CONS32_DEVICE_BUSY) {
                 g2_guard_end(enabled);
@@ -87,15 +106,17 @@ static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t l
             uint32_t result = gfx2_upload_result();
             uint32_t control = *CONS32_GFX2_CONTROL;
             g2_guard_end(enabled);
+            if (sent != before) {
+                frames = yields = 0; /* the waits bound a stall, not the upload */
+            }
             status = refused_wait(result, control, &frames, &yields);
-            if (status) {
+            if (status || sent == length) {
                 break;
             }
         }
         if (status) {
             break;
         }
-        sent += count;
     }
     if (done) {
         *done = sent;

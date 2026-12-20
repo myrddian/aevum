@@ -303,8 +303,10 @@ device write safe (*ruling V16*). No shared file changes for it.
   writes GFX_CONTROL for the library.
 - **Uploads.** Once per upload, the library checks whether a block store can
   read the entire source in place. For aligned RAM outside the data-stack homes, each
-  guard opens the [upload window](../devices/mmio-v14-upload.md) and pushes up
-  to 1,024 bytes with one MOVEW. A refused push aborts the window. Other sources
+  guard pushes up to four chunks: each opens the
+  [upload window](../devices/mmio-v14-upload.md) and pushes up to 1,024 bytes
+  with one MOVEW, so one ownership test covers 4 KiB. A refused push aborts the
+  window, and a busy one ends the span at that chunk. Other sources
   use `gfx2_pack_begin` and `gfx2_pack_add` before the guard, then
   `gfx2_pack_send(false)` inside it. Both paths sample a busy or locked
   window before restoring interrupts. Wait outside the guard with the FRAME

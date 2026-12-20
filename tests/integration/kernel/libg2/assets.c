@@ -186,18 +186,19 @@ static int32_t upload_lock(void)
     return 0;
 }
 
-/* One guarded upload of five chunks whose spans fail from the third on. */
-static int32_t refused_third(uint32_t asset, const uint8_t *bytes)
+/* One guarded upload of five chunks whose spans fail from span `from` on, after `sent` bytes. A
+ * source a block store reads pushes four chunks a span; the packer pushes one. */
+static int32_t refused_from(uint32_t asset, const uint8_t *bytes, uint32_t from, uint32_t sent)
 {
     uint32_t done = 0;
     uint32_t refusals = *UPLOAD_REFUSALS;
 
-    g2_probe_fail_from(3u);
+    g2_probe_fail_from(from);
     Cons32DeviceStatus status = g2_asset_upload(asset, 0, bytes, CHUNKED_BYTES, &done);
     uint32_t spans = g2_probe_spans();
     g2_probe_fail_from(0);
-    CHECK(status == CONS32_DEVICE_CONFLICT && done == 2048u && spans == 3u);
-    CHECK(*UPLOAD_DEST == HEAP + 1024u && *UPLOAD_LENGTH == 1024u);
+    CHECK(status == CONS32_DEVICE_CONFLICT && done == sent && spans == from);
+    CHECK(*UPLOAD_DEST == HEAP + sent - 1024u && *UPLOAD_LENGTH == 1024u);
     CHECK(*UPLOAD_REFUSALS == refusals);
     return 0;
 }
@@ -209,8 +210,8 @@ static int32_t upload_guard(void)
     uint32_t asset = 0;
 
     OK(g2_asset_alloc(CHUNKED_BYTES, 0, &asset));
-    CHECK(refused_third(asset, image) == 0);
-    CHECK(refused_third(asset, image + 2) == 0);
+    CHECK(refused_from(asset, image, 2u, 4096u) == 0);
+    CHECK(refused_from(asset, image + 2, 3u, 2048u) == 0);
     OK(g2_asset_free(asset));
     return 0;
 }
