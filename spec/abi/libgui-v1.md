@@ -53,15 +53,20 @@ windows. A seventh open returns `KERR_NO_SPACE`. These limits bound VRAM
 use and the depth of glyph clipping.
 
 Windows move in 8 × 16 cell increments between the frame bar and the
-command line. New terminals start at 68 × 20 cells plus a title row.
+foot of the screen, or the command line on `emulator_2`, which keeps the
+bottom rows (below). New terminals start at 68 × 20 cells plus a title row.
 Pixel windows start at the surface size rounded up to cells, subject to
-the 192 × 80 minimum and 1024 × 704 maximum including the title.
+the 192 × 80 minimum and 1024 × 752 maximum including the title (704 on
+`emulator_2`). A window opens where it would above the bottom rows, so a
+tall one opens at the top.
 Clicking a visible part raises the topmost window at the pointer. F11
 cycles in pane slot order. Dragging the title moves the window, and
 dragging `[#]` changes its size. The controls `[_]`, `[+]`, `[=]` and
 `[X]` minimise, maximise, restore and close. A minimised task keeps
-running and its button on row 46 restores it. The compositor consumes
-title controls and the corresponding button releases.
+running. On V2 the System Settings corner lists every window, and choosing
+one restores it (Global menu bar, below); on `emulator_2` its taskbar
+button on row 46 does. The compositor consumes title controls and the
+corresponding button releases.
 
 The obsolete `emulator_2` profile shows a glyph outline by default. Resize includes the
 proposed pixel dimensions. Release applies the final snapped rectangle once. Escape cancels
@@ -78,7 +83,7 @@ The GUI scales both axes to the endpoints of the 1024 × 768 raster before
 hit testing. SDL performs the inverse mapping when generating board input.
 V2 terminals reserve two side columns and a bottom row for borders.
 A new 560 × 352 frame keeps its 68 × 20 text area. A maximised one
-provides 126 × 42 cells. Pixel clients retain their full drawable area.
+provides 126 × 45 cells. Pixel clients retain their full drawable area.
 The V2 pointer shows the available title action beside its tip.
 Move and resize keep their own badge throughout capture. All variants
 share the same hotspot and 16 × 19 pixel footprint. FRIENDLY marks the
@@ -94,10 +99,35 @@ PageDown, Home or End for paging and jumping to either limit. Character
 input returns to live output. The viewport hides the cursor in history
 and follows the oldest retained line when its anchor expires.
 
-The who line reports GUI updates per elapsed guest second. V2 counts
-successful publications containing activity beyond the who line. On
-glyph-plane displays a glyph update can count without a raster publication.
-Idle turns and counter-only redraws are excluded.
+The who line, which V2 does not have, reports GUI updates per elapsed
+guest second. On glyph-plane displays a glyph update can count without a
+raster publication. Idle turns and counter-only redraws are excluded.
+
+### V2 Run box and messages
+
+The V2 display has no bottom rows: no command line, mouse-documentation
+line or who line. Tiled panes, the DESKTOP wallpaper and its windows reach
+the screen's last row, and a tiled frame's area is 128 × 47 cells. The
+command line is the Run box instead, a card 64 cells wide on rows 22 to 24,
+centred across the screen, which F10 and the Desktop menu's `Run...` open:
+its title `Run`, then `> ` and the line with the cursor, then the line's
+message. It keeps the command line's behaviour: the built-in commands,
+saved commands and programs, Tab completion and Up and Down through the
+history. Return runs the line and closes the box, and Escape closes it and
+forgets the line, taking Escape's character. A click elsewhere closes it
+and keeps the line, and opening a menu closes it. On DESKTOP it is drawn
+as a menu's card, which casts the window shadow; over a tiled frame it is
+text on the card's colour, and the frame is drawn again when it closes.
+Typing reaches the box, not a window, while it is open, and the input is
+the GUI's own, so no client can supply a command line.
+
+A message, such as `not found: NAME`, shows in the open box, or otherwise
+at the right end of row 0, ending before the System corner on the menu
+bar, until the next message or about 5 seconds. While a desktop object is
+dragged, row 0 shows the folder hint there too. The V1 and `emulator_2`
+displays keep rows 45 to 47 and the command line, mouse-documentation and
+who lines as described elsewhere here. The frame rate and free disk the
+who line showed are not measured on V2.
 
 V2 moves show the complete window by default. The GUI raises it first,
 copies the last composed rectangle to the idle tiled workspace in VRAM,
@@ -204,8 +234,9 @@ Ordinary `.SPR` and `.PX` files are sprites. Other ordinary files are documents.
 Physical subdirectories open in the desktop icon column. A folder
 descriptor such as Files still lists its target in LS. The desktop never
 follows descriptors during enumeration. Click Up to return to the parent.
-New folder fills an empty command line with `desktop mkdir `. Type one
-valid name and press Return to create it in the displayed folder.
+New folder fills an empty command line with `desktop mkdir ` and opens
+the Run box on V2. Type one valid name and press Return to create it in
+the displayed folder.
 Directory and ordinary file IDs are `@` followed by their path relative
 to DESKTOP. Renaming these entries changes their IDs.
 
@@ -414,12 +445,13 @@ at its right end. Other frames, and DESKTOP in other looks, keep the frame
 bar, which holds only the frame buttons. No frame shows a Logo button any
 more: Logo is the desktop object `LOGO.OBJ` and the `logo` command.
 
-On DESKTOP the taskbar on row 46 starts with the frame switch: `MAIN`
-(pixels 0 to 47), which shows MAIN, and `DESKTOP` (48 to 119), drawn
-pressed because DESKTOP is shown, so a click on it changes nothing. A
-button for each window follows from cell 16, every 18 cells, 136 pixels
-wide. The Desktop menu lists every other frame, so each is a click away
-from DESKTOP, and F12, F9 and the `frame` command still reach every frame.
+V2 has no taskbar. On `emulator_2` the taskbar on row 46 of DESKTOP starts
+with the frame switch: `MAIN` (pixels 0 to 47), which shows MAIN, and
+`DESKTOP` (48 to 119), drawn pressed because DESKTOP is shown, so a click
+on it changes nothing. A button for each window follows from cell 16,
+every 18 cells, 136 pixels wide. The Desktop menu lists every other frame,
+so each is a click away from DESKTOP, the System Settings corner lists the
+windows, and F12, F9 and the `frame` command still reach every frame.
 
 A window describes its menus with menu set (type 15, `GuiMenuSet`): its
 current image handle and a `KSharedRange` holding a 32-bit count, then that
@@ -448,7 +480,8 @@ The bar shows, from column 1, the application name in bold, then each
 title after a blank with its Alt letter underlined. Titles that would
 reach cell 123, next to the gear, are left out. A window without a tree,
 and every text pane, shows the desktop's own `Desktop` menu, with no
-application name: `New Shell` opens a shell window; `New Frame` makes and
+application name: `Run...`, with the key label `F10`, opens the Run box
+as F10 does; `New Shell` opens a shell window; `New Frame` makes and
 shows the first of `FRAME2`, `FRAME3`, ... that no frame is called, as
 `frame NAME` does, and is disabled once all 16 frames exist; `Close Pane`
 closes the focused window as its close box does, so a client that takes
@@ -477,8 +510,8 @@ highlight over the enabled items, Left and Right open the neighbouring
 menu, Enter chooses the highlighted item, or closes the menu when none is,
 and Escape closes it; it also takes the release of each of those keys and
 the character of Enter or Escape. F9 to F12 close the menu and keep their
-usual meaning, so F10 still focuses the command line. The modifier keys
-always pass.
+usual meaning, so F10 still opens the Run box. The modifier keys always
+pass.
 
 The System Settings corner is a gear on a raised button at pixels 996 to
 1019 of row 0: icon 17 (`KIT_ICON_GEAR`) of the toolbar icon atlas, or the
@@ -486,9 +519,13 @@ theme's `settings` icon drawn in the `ink` role when the atlas is missing.
 A left press on it opens its drop-down, the same card as a menu's,
 right-aligned at the screen's edge, and the button shows pressed while the
 card is open; another press closes it. The card lists each `NAME.THM` in
-`/SYS/THEMES` as `NAME`, in name order, with the shown theme checked, then a
-separator and `About CONS-32`. Choosing a theme switches to it as the
-`theme` command does. `About CONS-32` opens a small text pane, 400 × 96
+`/SYS/THEMES` as `NAME`, in name order, with the shown theme checked, then,
+after a separator, each of DESKTOP's windows by its title's name in pane
+slot order, with the focused one checked, then a separator and `About
+CONS-32`. The card is built as it opens, so it lists the windows whichever
+window's menus the bar shows. Choosing a theme switches to it as the
+`theme` command does. Choosing a window raises and focuses it, and shows it
+again when it was minimised. `About CONS-32` opens a small text pane, 400 × 96
 pixels on DESKTOP, titled `About CONS-32`, holding the line the boot log
 prints, `CONS-32 kernel` and the kernel's release; it stays until closed.
 The corner's card follows the menu rules above except that Left and Right do
@@ -541,9 +578,9 @@ the pointer can be over the margin. GUI shortcuts remain with the session.
 The GUI coalesces motion between buttons or keys within a frame. The
 window receiving a left press gets its release even outside the pane.
 When a pixel window gains the keyboard, by a click, F11, a new window or the
-command line giving it back, the GUI posts the focus word `0x0E000001`
-(`CONS32_EVENT_FOCUS`, type 14), and `0x0E000000` when it loses the keyboard
-to another window or the command line. A client that tracks modifier keys
+command line (the Run box on V2) giving it back, the GUI posts the focus word
+`0x0E000001` (`CONS32_EVENT_FOCUS`, type 14), and `0x0E000000` when it loses
+the keyboard to another window or the command line. A client that tracks modifier keys
 forgets them on a loss, since their releases go elsewhere. LIBKIT decodes
 the word as `KIT_EV_FOCUS` with `pressed` set for a gain.
 
@@ -875,12 +912,14 @@ event when `theme WORK` is given. The [theme test](../../tests/integration/gui/t
 Run `make test-gui-v2-menus`, part of `make test-gui`, for the [menu bar test](../../tests/integration/gui/menus.py).
 Its [probe](../../tests/integration/gui/menu_probe.c) first sends malformed trees that must be refused,
 then the test reads the bar's text from the raster, chooses items by click and by Alt with a letter, and
-checks that a stale tree, a disabled item and Alt's letter send nothing, that F10 still reaches the
-command line and that a shell shows the Desktop menu. It also checks the class registry's list, the
-taskbar's MAIN and DESKTOP switch, a frame shown from the Desktop menu, its New Frame and Close Pane
-items, that Alt with a letter no title uses reaches the window, that an Alt release lost under a
-full-screen program leaves no Alt held, that the bar has no Logo button, and the System corner's About
-pane and theme choice.
+checks that a stale tree, a disabled item and Alt's letter send nothing, and that a shell shows the
+Desktop menu. F10 and the Desktop menu's `Run...` must open the Run box, which runs a command and a
+program and closes, and closes on Escape without the probe seeing the typing; `not found` must show in
+the bar, and MAIN's pane must reach the screen's last row. It also checks the class registry's list,
+the System corner's window list, which restores a minimised window, a frame shown from the Desktop menu,
+its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
+release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
+System corner's About pane and theme choice.
 
 Run `make test-libgui` for both graphics devices. The [guest probe](../../tests/integration/gui/client.c)
 checks page rotation, request validation, ownership, close and reopen.

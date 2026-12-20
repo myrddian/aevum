@@ -25,11 +25,17 @@ of 8 characters, # for a set pixel), and role.NAME=INDEX for the
 toolkit roles that windows draw with (0 to 15 or workstation colours
 64 to 95). A file that cannot be read, or a bad line, gives the
 built-in WORK colours and logs the line number.
-The frame bar is the top line. The command line, the mouse line (what the
-left, middle and right buttons do over what is under the pointer) and the
-who line (user, theme, the focused pane's task, frame rate and free disk)
-are the bottom three. FPS counts GUI updates per second. A quiet desktop
-settles at zero. Status-only updates do not count.
+The frame bar is the top line. On V2 the panes reach the bottom of the
+screen: F10, or Run... in the Desktop menu, opens the Run box in the
+middle of the screen, which takes the commands below. Return runs the line
+and Escape closes the box. Messages show at the right of the top line for
+a few seconds. The System corner (the gear) lists the desktop's windows:
+choose one to bring it back after minimising it.
+On obsolete emulator_1 and emulator_2 the command line, the mouse line
+(what the left, middle and right buttons do over what is under the
+pointer) and the who line (user, theme, the focused pane's task, frame
+rate and free disk) are the bottom three. FPS counts GUI updates per
+second. A quiet desktop settles at zero. Status-only updates do not count.
 
 Text consoles retain up to 128 lines above the live screen. Click the
 arrows for one line, click the track for a page, or drag the thumb.
@@ -42,9 +48,10 @@ typing returns to live output. The program keeps running as you read.
 Between them are the shown frame's panes; MAIN starts with one SHELL pane.
 Click LOGO at the top right to open the turtle window or return to it.
 F10 followed by logo and Enter also works when the bar is full.
-Typing goes to the focused pane. F10 focuses the command line, F11 the next
-pane, and F12 shows the next frame. A click focuses a pane or shows a
-frame, and dragging the line between two panes resizes them. Commands:
+Typing goes to the focused pane. F10 focuses the command line (the Run box
+on V2), F11 the next pane, and F12 shows the next frame. A click focuses a
+pane or shows a frame, and dragging the line between two panes resizes
+them. Commands:
   split          split the focused pane and run SHELL in the new half
   close          close the focused pane and end any program it launched
   frame NAME     show the frame NAME, making it if new
