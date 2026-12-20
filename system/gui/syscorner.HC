@@ -36,12 +36,17 @@ static Bool SysGearHit(I32 x)
     return x >= SYS_GEAR_X && x < SYS_GEAR_X + SYS_GEAR_W;
 }
 
+// An 8 x 8 gear for a theme with neither the atlas nor a settings icon, such as WORK on a disk
+// without the toolbar atlas.
+static U8 sys_gear_rows[8] = {0x18, 0x5A, 0x3C, 0xE7, 0xE7, 0x3C, 0x5A, 0x18};
+
 // The gear: icon 17 of the atlas, whose index 0 is transparent, or else the theme's 8 x 8 settings
-// icon doubled, in ink. Without either the button is bare.
+// icon, or the GUI's own, doubled, in ink.
 static U0 SysGearPicture(class GuiState *g, U32 ink)
 {
     U32 count = 0;
     I32 icon = IconFind(&g->theme, "settings");
+    U8 *rows = icon >= 0 ? g->theme.icons[icon].rows : sys_gear_rows;
 
     memset(gear_data, 0, sizeof(gear_data));
     if (FileReadAt(SYS_ATLAS, (U8 *)&count, 4, 0) == 4 && count > SYS_ATLAS_GEAR &&
@@ -49,9 +54,9 @@ static U0 SysGearPicture(class GuiState *g, U32 ink)
         return;
     }
     memset(gear_data, 0, sizeof(gear_data));
-    for (I32 r = 0; icon >= 0 && r < SYS_ICON; r++) {
+    for (I32 r = 0; r < SYS_ICON; r++) {
         for (I32 c = 0; c < SYS_ICON; c++) {
-            if (g->theme.icons[icon].rows[r / 2] & (128u >> (c / 2))) {
+            if (rows[r / 2] & (128u >> (c / 2))) {
                 gear_data[r * SYS_ICON + c] = ink;
             }
         }
@@ -82,10 +87,52 @@ static U0 SysGearDraw(class GuiState *g, Bool open, U32 ink)
     }
 }
 
-// The gear at the right end of DESKTOP's bar in a look without the menu bar (chrome.HC).
+static CoreResource plain_pixels;
+static CoreView plain_views[2];
+static U32 plain_inks[2] = {~0u, ~0u};
+static U8 plain_data[SYS_ICON_BYTES];
+
+// The gear in two colours for a look without the menu bar, whose bar keeps to its theme's roles:
+// the same picture, every set pixel in ink on paper, uploaded as view k (0 closed, 1 open) when
+// its colours change.
+static U0 SysGearPlainView(class GuiState *g, I32 k, U32 ink, U32 paper)
+{
+    U32 inks = (ink & 255) | (paper & 255) << 8;
+
+    CoreSurface info;
+    CoreSurface s = {k * SYS_ICON_BYTES, SYS_ICON, SYS_ICON, SYS_ICON, 8, CORE_VRAM, 0, 0};
+
+    if (!plain_pixels && !failure) {
+        failure = core_alloc(display, CORE_VRAM, 2 * SYS_ICON_BYTES, 0, &plain_pixels);
+    }
+    if (!failure && (!plain_views[k] || core_view_info(display, plain_views[k], &info))) {
+        failure = core_view(display, plain_pixels, &s, &plain_views[k]);
+        plain_inks[k] = ~0u;
+    }
+    if (!failure && plain_inks[k] != inks) {
+        SysGearPicture(g, ink | 1); // any nonzero ink marks the pixels the loop below colours
+        for (I32 i = 0; i < SYS_ICON_BYTES; i++) {
+            plain_data[i] = gear_data[i] ? ink : paper;
+        }
+        failure = core_upload(display, plain_pixels, k * SYS_ICON_BYTES, plain_data, SYS_ICON_BYTES, NULL);
+        plain_inks[k] = inks;
+    }
+}
+
+// The gear at the right end of DESKTOP's bar in a look without the menu bar (chrome.HC), in the
+// bar's text colour on the bar's, inverted while its card is open.
 static U0 SysCornerDraw(class GuiState *g)
 {
-    SysGearDraw(g, drop.open && drop.pane == MENU_SYSTEM, g->theme.kit[MENU_INK]);
+    I32 k = drop.open && drop.pane == MENU_SYSTEM;
+    U32 paper = k ? g->theme.bar_text : g->theme.bar;
+    U32 ink = k ? g->theme.bar : g->theme.bar_text;
+    CoreRect src = {0, 0, SYS_ICON, SYS_ICON};
+
+    ScreenFill(SYS_GEAR_X, 0, SYS_GEAR_W, GUI_CELL_H, paper);
+    SysGearPlainView(g, k, ink, paper);
+    if (!failure && ScreenDraft()) {
+        failure = draw_copy(&draft, back, SYS_GEAR_X + 4, 0, plain_views[k], src, 0);
+    }
 }
 
 // Adds a theme item for name, which ends in .THM, keeping the items in name order.
