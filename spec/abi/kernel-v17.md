@@ -47,7 +47,8 @@ privileged one does, and a trapped access never reaches the bus.
 | Driver | Addresses | Allows a word access when |
 | --- | --- | --- |
 | Sound | `F005B000`–`F005BFFF`: PCM, synth, filter, DSP | The task holds the sound claim |
-| Graphics | `F0050000`–`F0050FFF` palette, `F005C000`–`F005CFFF` registers, `F0258000`–`F025BFFF` Copper, `F0260000`–`F0264FFF` slots and list | Always; see [Graphics](#graphics) |
+| Graphics | `F0050000`–`F0050FFF` palette, `F005C000`–`F005CFFF` registers, `F0258000`–`F025BFFF` Copper, `F0260000`–`F0264FFF` slots and list, `F0270000`–`F027FFFF` upload window (stores only), `F02A0000`–`F02ABFFF` glyph map | Always; see [Graphics](#graphics) |
+| System | `F005A004` IRQ_ENABLE and `F005E018` SYSTEM_FEATURES | Loads only |
 
 The sound claim is the one `SoundAcquire` takes for any task, so v17 adds export 31,
 `SoundAcquire`, to the [services](kernel-v16.md#services), with no argument. The claim is
@@ -117,6 +118,12 @@ V2 through the graphics libraries unchanged, except where they block-move into a
 | 2 | `RESULT(out)` | Writes `COMMIT_RESULT` and `COMMIT_SEQ`, read with interrupts off, to `out[0]` and `out[1]`. Returns 0, or -14 |
 | 3 | `DOWNLOAD` | Not yet served: -12 |
 
+- **Blocks.** A `MOVEW` or `FILLW` that faults on a page a driver owns is finished in the same
+  exit: the kernel performs its remaining units in order, forwards or backwards as the CPU would,
+  each device word through its driver and each RAM word through the process's tables, and
+  replaces the three operands with 0. More than 4,096 units are done 4,096 at an exit, the rest
+  left in the operands for the retry at PC. A unit the driver refuses ends the task. Byte blocks,
+  `OUTW` and the rectangle operations at a device page are not emulated and end the task.
 - **Instructions.** A privilege trap at `DI` or `EI` resumes after the instruction with nothing
   changed; user interrupts stay enabled. `RDCTX 7` pushes the user's IE, 1, and `RDCTX 2` and
   `RDCTX 3` push the data stack's limit and base, in either the short or the long form. Any other
@@ -140,7 +147,8 @@ each buffer across a page boundary, checks that a read at an offset fills no mor
 for, and that a read into unmapped memory returns -14. Last, it executes `DI`, `RDCTX 7`, `EI`,
 `RDCTX 2` and `RDCTX 3`, which the test kernel counts as five emulated instructions, and probes
 the graphics driver. On a Graphics V2 machine it then takes the graphics claim, writes and reads
-back a slot word, uploads 64 words through `UPLOAD` and waits for the upload to drain, and reads
+back a slot word, fills and moves eight slot words with `FILLW` and `MOVEW`, uploads 64 words
+through `UPLOAD` and 64 more with a `MOVEW` into the window, waiting for each to drain, and reads
 the commit pair through `RESULT`. A commit mode stores to `COMMIT` and must end with -1, so the
 test kernel requires three terminated tasks. The same `make test-mmu-kernel-model` and
 `sh fpga/test/compact/test.sh --mmu` runs cover it; the model's script requires the graphics
@@ -148,7 +156,7 @@ checks on its Graphics V2 run.
 
 ## Not in this release
 
-The graphics `DOWNLOAD` request; block moves into the upload window and the glyph map; drivers
+The graphics `DOWNLOAD` request; byte blocks and rectangle operations at device pages; drivers
 for the CSC DMA banks, which take physical addresses and need the doorbell translation of ADR 0069; wrappers for the sequencer jobs; narrow and block device accesses;
 demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
 reclaiming stack pages before the task ends; and the remaining items of v16.

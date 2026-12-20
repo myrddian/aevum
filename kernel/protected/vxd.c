@@ -20,24 +20,30 @@
 #define OP_LOAD 0x0Cu
 #define OP_STORE 0x0Du
 
-/* The driver that owns va, or NULL. */
-static const PDriver *driver_of(uint32_t va)
+static const PDriver *find_driver(const PDriver *drivers, uint32_t count, uint32_t va)
 {
     uint32_t i;
 
-    for (i = 0; i < protected_driver_count; i++) {
-        if (va >= protected_drivers[i].base && va - protected_drivers[i].base < protected_drivers[i].bytes) {
-            return &protected_drivers[i];
-        }
-    }
-    for (i = 0; i < protected_graphics_driver_count; i++) {
-        const PDriver *driver = &protected_graphics_drivers[i];
-
-        if (va >= driver->base && va - driver->base < driver->bytes) {
-            return driver;
+    for (i = 0; i < count; i++) {
+        if (va >= drivers[i].base && va - drivers[i].base < drivers[i].bytes) {
+            return &drivers[i];
         }
     }
     return NULL;
+}
+
+/* The driver that owns va, or NULL: sound (vxd_sound.c), graphics and system. */
+const PDriver *protected_driver_of(uint32_t va)
+{
+    const PDriver *driver = find_driver(protected_drivers, protected_driver_count, va);
+
+    if (driver == NULL) {
+        driver = find_driver(protected_graphics_drivers, protected_graphics_driver_count, va);
+    }
+    if (driver == NULL) {
+        driver = find_driver(protected_system_drivers, protected_system_driver_count, va);
+    }
+    return driver;
 }
 
 /* The opcode byte at the frame PC, read through the process's tables, or 0 when the PC is not
@@ -58,7 +64,7 @@ bool protected_device(PProcess *process)
     uint32_t va = frame[PFRAME_FAULT_ADDRESS];
     uint32_t count = frame[PFRAME_COUNT];
     uint32_t *tos = &frame[PFRAME_OPERANDS + count - 1u];
-    const PDriver *driver = driver_of(va);
+    const PDriver *driver = protected_driver_of(va);
     uint32_t opcode;
     uint32_t value;
 
@@ -76,8 +82,11 @@ bool protected_device(PProcess *process)
             return false;
         }
         frame[PFRAME_COUNT] = count - 2u;
+    } else if (protected_block(process, opcode)) {
+        protected_stats.devices++;
+        return true; /* the block has set PC itself */
     } else {
-        return false; /* a narrow access, a block operation or OUTW: not emulated */
+        return false; /* a narrow access, a byte block or OUTW: not emulated */
     }
     frame[PFRAME_PC] = frame[PFRAME_NPC];
     protected_stats.devices++;

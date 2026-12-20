@@ -94,9 +94,11 @@ cost is measured to matter.
 ## Consequences
 
 - No RTL change. The kernel gains `DriverRequest`, the graphics driver's trap table, four
-  request operations and the emulation of `DI`, `EI` and three `RDCTX` selectors. libg2 and
-  libgfx change only where they block-move into the upload window or the glyph map, which the
-  word-access traps cannot carry.
+  request operations and the emulation of `DI`, `EI` and three `RDCTX` selectors. A `MOVEW` or
+  `FILLW` that faults on a driver's page is finished in that one exit, unit by unit through the
+  driver, so libg2 and libgfx keep their block moves into the upload window, the slots and the
+  glyph map unchanged. Rectangle operations into device pages, which libgfx's direct glyph-row
+  path uses, are not emulated yet.
 - A guarded span is no longer atomic for a protected program; each access is. A program that
   loses the screen mid-span keeps running and rebuilds, rather than being stopped.
 - Trapping every slot, list and Copper word costs a kernel entry per word. A frame of a few
