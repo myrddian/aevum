@@ -72,8 +72,11 @@ the Run box, bar messages and the System corner's window list, in every theme.
   Windows, new-window placement, shadows and the wallpaper stop there, as they stopped above the
   command line before Stage 2. A zoomed window is 1024 × 736 with its title, a body of 1024 × 720.
 - `GUI_KIT_H_MAX` stays 736: a TERM tile in a full-height tiled frame is told a body of up to
-  1024 × 736, so lowering it would refuse those resizes. A taller image on DESKTOP is clipped to
-  the window, as on `emulator_2`.
+  1024 × 736, so lowering it would refuse those resizes. A DESKTOP window opened with images taller
+  than 720 opens at a 720 body and is told so at once by a resize event, as a TERM tile is told its
+  body; until this fix (review, fix round 1) it was clipped and never told, a gap that #109 opened
+  on `emulator_2` too when it raised the limit from 688. A least body over 720 cannot be met: the
+  sizing control stops at the tallest window (`SurfaceLeastH`), and that window is clipped.
 - Tests: `menus.py` checks the switch and the probe's button on row 47 in FRIENDLY and WORK, the
   mint and amber lights, a restore from the button, MAIN without the taskbar and a zoom that stops
   above it; `shadows.py`, `compact.py` and `compact_bench.py` press the taskbar again.

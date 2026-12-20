@@ -4915,10 +4915,11 @@ again as before Stage 2; each run twice, with the same numbers:
 | dense | 29.8 | 29.8 |
 | ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 50, 100, 117 | 167, 117, 50, 100, 117 |
 
-Nothing moved but the drag, by two changes in 300 frames, the better way and not investigated. Main measures 43.2 today, under the 44.4 the bottom-rows entry
-logged for its branch before the merge; that gap is not investigated here either. Minimising redraws the taskbar row again and restoring from the
-taskbar costs what restoring from the corner's menu did. No ISA, image or file format changed, and
-`GUI_KIT_H_MAX` stays 736.
+Nothing moved but the drag, by two changes in 300 frames, the better way and not investigated.
+Main measures 43.2 today, under the 44.4 the bottom-rows entry logged for its branch before the
+merge; that gap is not investigated here either. Minimising redraws the taskbar row again and
+restoring from the taskbar costs what restoring from the corner's menu did. No ISA, image or file
+format changed, and `GUI_KIT_H_MAX` stays 736.
 
 ## CREATE partial redraws
 

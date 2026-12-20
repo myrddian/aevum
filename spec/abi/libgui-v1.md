@@ -393,11 +393,14 @@ window's body, the part under its 16 pixel title, is at most 1024 × 720
 there: the zoomed window is 1024 × 736 including the title, between the
 menu bar and the taskbar on the screen's last row. On the obsolete
 `emulator_2` profile, which keeps the command line, a window's body is at
-most 1024 × 688 (the zoomed window is 1024 × 704). On either, a taller
-image is accepted but clipped to the window. Dragging `[#]` stops at the least
-body rounded up to whole cells, 8 pixels across and 16 down, and at no
-less than the desktop's 192 × 80 window. A window opened with a least body
-of 320 × 200 stops at a body of 320 × 208.
+most 1024 × 688 (the zoomed window is 1024 × 704). On either, a window
+opened with taller images opens at the tallest body and is told it at
+once with the resize event below, unless its least body is taller still:
+then it is told nothing and its image is clipped to the window. Dragging
+`[#]` stops at the least body rounded up to whole cells, 8 pixels across
+and 16 down, at no less than the desktop's 192 × 80 window and at no more
+than the tallest window, so it never reaches the taskbar. A window opened
+with a least body of 320 × 200 stops at a body of 320 × 208.
 
 When the release of `[#]`, a zoom with `[+]` or a restore with `[=]` leaves
 the body a different size, the GUI posts the resize event word
@@ -940,6 +943,11 @@ the System corner's window list, which marks and restores a minimised window in 
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
 System corner's About pane and theme choice.
+
+Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
+the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told
+a 1024 × 720 body at once, and with a 736 least body it must be told nothing and the sizing control must not take
+its window over the taskbar.
 
 Run `make test-libgui` for both graphics devices. The [guest probe](../../tests/integration/gui/client.c)
 checks page rotation, request validation, ownership, close and reopen.

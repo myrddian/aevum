@@ -45,10 +45,10 @@ int32_t gui_wake(GuiWindow *window);
 int32_t gui_close(GuiWindow *window);
 
 /* A resizable window on DESKTOP, which the GUI shows first if MAIN is showing. The body is at
- * most 1024 x 736 (GUI_KIT_H_MAX, a V2 tile's limit; a zoomed desktop window, above the taskbar,
- * is 1024 x 720 and clips a taller image) and at least min_w x min_h. When the user changes the
- * body the window gets the event 0x0B000000 | height << 11 | width; gui_resize then gives it an
- * image of that size. */
+ * most 1024 x 736 (GUI_KIT_H_MAX, a V2 tile's limit; a desktop window, above the taskbar, is at
+ * most 1024 x 720, and one opened taller is told that at once) and at least min_w x min_h. When
+ * the body changes the window gets the event 0x0B000000 | height << 11 | width; gui_resize then
+ * gives it an image of that size. */
 int32_t gui_open_kit(GuiWindow *window, const char *title, int32_t width, int32_t height, int32_t min_w,
                      int32_t min_h);
 /* Replaces the images with blank ones of the new size. Reacquire gui_pixels afterwards. */
