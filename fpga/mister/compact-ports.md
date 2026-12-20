@@ -16,6 +16,12 @@ compares these names, directions and widths with the elaborated design.
 
 | Module | Direction | Bits | Ports and widths |
 |---|---|---:|---|
+| `cons32_adapter` | input | 86 | `advance[1]`, `capacity[32]`, `clk[1]`, `data[32]`, `host_done[1]`, `host_failed[1]`, `loaded[1]`, `mount[10]`, `put[1]`, `readonly[1]`, `regno[4]`, `reset[1]` |
+| `cons32_adapter` | output | 119 | `accept[1]`, `active[4]`, `irq_event[1]`, `lba[32]`, `q[32]`, `reply_addr[7]`, `reply_data[32]`, `reply_lanes[4]`, `reply_write[1]`, `state[3]`, `step[1]`, `writing[1]` |
+| `cons32_adapter_decode` | input | 151 | `attention[1]`, `capacity[32]`, `cdb[96]`, `readonly[1]`, `sense_asc[8]`, `sense_key[4]`, `sense_target[4]`, `sense_valid[1]`, `target[4]` |
+| `cons32_adapter_decode` | output | 83 | `asc[8]`, `check[1]`, `clear_sense[1]`, `consume_attention[1]`, `count[6]`, `key[4]`, `kind[2]`, `residue[25]`, `respond[1]`, `timeout[1]`, `transfer[1]`, `value[32]` |
+| `cons32_adapter_reply` | input | 44 | `advance[1]`, `clk[1]`, `count[6]`, `kind[2]`, `reset[1]`, `start[1]`, `value[32]` |
+| `cons32_adapter_reply` | output | 45 | `addr[7]`, `done[1]`, `lanes[4]`, `word[32]`, `write[1]` |
 | `cons32_alu` | input | 78 | `l[32]`, `m[32]`, `op[4]`, `position[5]`, `width_minus_one[5]` |
 | `cons32_alu` | output | 35 | `flags[3]`, `value[32]` |
 | `cons32_audio_endpoint` | input | 84 | `aux_accept[1]`, `aux_q[32]`, `aux_reply[1]`, `clk[1]`, `clk_mem[1]`, `data[32]`, `dsp_clk[1]`, `offset[12]`, `request[1]`, `reset[1]`, `write[1]` |
@@ -48,8 +54,8 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_csc_cpu` | output | 223 | `cpu_addr[32]`, `cpu_cmd[2]`, `cpu_dirty[1]`, `cpu_lanes[4]`, `cpu_probe_data[128]`, `cpu_probe_dirty[1]`, `cpu_probe_mask[4]`, `cpu_probe_tag[13]`, `cpu_run[1]`, `cpu_snoop_ready[1]`, `cpu_wdata[32]`, `phase[3]`, `program_accepted[1]` |
 | `cons32_csc_decode` | input | 39 | `a[32]`, `from_list[1]`, `lanes[4]`, `malformed[1]`, `write[1]` |
 | `cons32_csc_decode` | output | 23 | `reason[3]`, `target[4]`, `word[16]` |
-| `cons32_csc_disk` | input | 149 | `ack[1]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk_c[1]`, `disk_aux_advance[1]`, `guest_reset[1]`, `image_bytes[64]`, `mmio_addr[16]`, `mmio_lanes[4]`, `mmio_wdata[32]`, `mmio_write[1]`, `mount[1]`, `readonly_image[1]`, `slot2_sel[1]` |
-| `cons32_csc_disk` | output | 85 | `buffer_q[16]`, `disk_aux_irq3[1]`, `sd_lba[32]`, `sd_rd[1]`, `sd_wr[1]`, `slot2_rdata[32]`, `slot2_status[2]` |
+| `cons32_csc_disk` | input | 167 | `ack[10]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk_c[1]`, `disk_aux_advance[1]`, `guest_reset[1]`, `image_bytes[64]`, `mmio_addr[16]`, `mmio_lanes[4]`, `mmio_wdata[32]`, `mmio_write[1]`, `mount[10]`, `readonly_image[1]`, `slot2_sel[1]` |
+| `cons32_csc_disk` | output | 103 | `buffer_q[16]`, `disk_aux_irq3[1]`, `sd_lba[32]`, `sd_rd[10]`, `sd_wr[10]`, `slot2_rdata[32]`, `slot2_status[2]` |
 | `cons32_csc_graphics` | input | 126 | `clk_c[1]`, `clk_g[1]`, `cold[1]`, `ddram_rev[66]`, `guest_reset[1]`, `mmio_addr[16]`, `mmio_lanes[4]`, `mmio_wdata[32]`, `mmio_write[1]`, `scaler_rev[2]`, `slot0_sel[1]` |
 | `cons32_csc_graphics` | output | 227 | `ddram_fwd[112]`, `gfx_aux_initialized[1]`, `gfx_aux_irq10[1]`, `gfx_aux_irq6[1]`, `gfx_aux_irq9[1]`, `scaler_fwd[77]`, `slot0_rdata[32]`, `slot0_status[2]` |
 | `cons32_csc_reply` | input | 39 | `clk[1]`, `complete[1]`, `data[32]`, `fault[1]`, `reason[3]`, `reset[1]` |
@@ -62,8 +68,12 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_data_path` | output | 443 | `cache_dirty[1]`, `cached_data[32]`, `data_hit[1]`, `fetch_data[32]`, `local_addr[32]`, `probe_data[128]`, `probe_dirty[1]`, `probe_mask[4]`, `probe_tag[13]`, `refill_data[128]`, `refill_mask[4]`, `replace_dirty[1]`, `response_data[32]`, `response_valid[1]`, `store_hit[1]`, `victim_addr[32]` |
 | `cons32_dcache` | input | 103 | `clean[1]`, `clk[1]`, `fill[1]`, `invalidate[1]`, `invalidate_line[1]`, `lookup_addr[32]`, `reset[1]`, `write_addr[32]`, `write_data[32]`, `write_local[1]` |
 | `cons32_dcache` | output | 180 | `any_dirty[1]`, `data[32]`, `dirty[1]`, `hit[1]`, `probe_data[128]`, `probe_mask[4]`, `victim_tag[13]` |
-| `cons32_disk` | input | 178 | `ack[1]`, `advance[1]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk[1]`, `clk_mem[1]`, `cmd[2]`, `data[32]`, `image_bytes[64]`, `lanes[4]`, `list_start[1]`, `list_target[32]`, `mount[1]`, `offset[10]`, `readonly_image[1]`, `reset[1]`, `selected[1]` |
-| `cons32_disk` | output | 89 | `buffer_q[16]`, `idle[1]`, `irq_event[1]`, `q[32]`, `read_done[1]`, `read_failed[1]`, `refusal[3]`, `sd_lba[32]`, `sd_rd[1]`, `sd_wr[1]` |
+| `cons32_disk` | input | 196 | `ack[10]`, `advance[1]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk[1]`, `clk_mem[1]`, `cmd[2]`, `data[32]`, `image_bytes[64]`, `lanes[4]`, `list_start[1]`, `list_target[32]`, `mount[10]`, `offset[10]`, `readonly_image[1]`, `reset[1]`, `selected[1]` |
+| `cons32_disk` | output | 107 | `buffer_q[16]`, `idle[1]`, `irq_event[1]`, `q[32]`, `read_done[1]`, `read_failed[1]`, `refusal[3]`, `sd_lba[32]`, `sd_rd[10]`, `sd_wr[10]` |
+| `cons32_disk_host` | input | 103 | `accept[1]`, `ack[10]`, `blocks[32]`, `buffer_addr[8]`, `buffer_wr[1]`, `clk[1]`, `lba[32]`, `mount[10]`, `readonly[1]`, `reset[1]`, `slot[4]`, `start[1]`, `write[1]` |
+| `cons32_disk_host` | output | 56 | `bad_reply[1]`, `done[1]`, `receive[1]`, `sd_lba[32]`, `sd_rd[10]`, `sd_wr[10]`, `sending[1]` |
+| `cons32_disk_slots` | input | 80 | `clk[1]`, `image_bytes[64]`, `mount[10]`, `readonly_image[1]`, `slot[4]` |
+| `cons32_disk_slots` | output | 34 | `blocks[32]`, `loaded[1]`, `readonly[1]` |
 | `cons32_dispatch` | input | 49 | `clear[1]`, `clk[1]`, `executing[1]`, `index_sum[13]`, `indexed_op[1]`, `opcode[8]`, `we[1]`, `write_entry[13]`, `write_index[10]` |
 | `cons32_dispatch` | output | 26 | `index_used[10]`, `indexed_missing[1]`, `native_missing[1]`, `overflow[1]`, `table_wait[1]`, `target[12]` |
 | `cons32_download` | input | 48 | `accepted[1]`, `address[27]`, `clk[1]`, `data[16]`, `download[1]`, `reset[1]`, `wr[1]` |
@@ -82,8 +92,8 @@ compares these names, directions and widths with the elaborated design.
 | `cons32_io_ram` | output | 32 | `q[32]` |
 | `cons32_irq` | input | 28 | `clk[1]`, `data[11]`, `events[11]`, `regno[2]`, `request[1]`, `reset[1]`, `write[1]` |
 | `cons32_irq` | output | 13 | `irq[1]`, `readback[11]`, `refused[1]` |
-| `cons32_machine` | input | 247 | `ack[1]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk_mem[1]`, `clk_pin[1]`, `cold[1]`, `cpu_clk[1]`, `ddram_rev[66]`, `download[1]`, `event_word[32]`, `file_address[27]`, `file_data[16]`, `gfx_clk[1]`, `image_bytes[64]`, `input_push[1]`, `mount[1]`, `native_dl[1]`, `readonly_image[1]`, `rom_dl[1]`, `scaler_rev[2]`, `video_clk[1]`, `warm[1]`, `wr[1]` |
-| `cons32_machine` | output | 324 | `SDRAM_A[13]`, `SDRAM_BA[2]`, `SDRAM_CLK[1]`, `SDRAM_nCAS[1]`, `SDRAM_nCS[1]`, `SDRAM_nRAS[1]`, `SDRAM_nWE[1]`, `audio_left[16]`, `audio_right[16]`, `buffer_q[16]`, `ddram_fwd[112]`, `de[1]`, `file_wait[1]`, `hs[1]`, `initialized[1]`, `loaded[1]`, `phase[3]`, `rgb[24]`, `scaler_fwd[77]`, `sd_lba[32]`, `sd_rd[1]`, `sd_wr[1]`, `vs[1]` |
+| `cons32_machine` | input | 265 | `ack[10]`, `buffer_addr[8]`, `buffer_data[16]`, `buffer_wr[1]`, `clk_mem[1]`, `clk_pin[1]`, `cold[1]`, `cpu_clk[1]`, `ddram_rev[66]`, `download[1]`, `event_word[32]`, `file_address[27]`, `file_data[16]`, `gfx_clk[1]`, `image_bytes[64]`, `input_push[1]`, `mount[10]`, `native_dl[1]`, `readonly_image[1]`, `rom_dl[1]`, `scaler_rev[2]`, `video_clk[1]`, `warm[1]`, `wr[1]` |
+| `cons32_machine` | output | 342 | `SDRAM_A[13]`, `SDRAM_BA[2]`, `SDRAM_CLK[1]`, `SDRAM_nCAS[1]`, `SDRAM_nCS[1]`, `SDRAM_nRAS[1]`, `SDRAM_nWE[1]`, `audio_left[16]`, `audio_right[16]`, `buffer_q[16]`, `ddram_fwd[112]`, `de[1]`, `file_wait[1]`, `hs[1]`, `initialized[1]`, `loaded[1]`, `phase[3]`, `rgb[24]`, `scaler_fwd[77]`, `sd_lba[32]`, `sd_rd[10]`, `sd_wr[10]`, `vs[1]` |
 | `cons32_machine` | inout | 16 | `SDRAM_DQ[16]` |
 | `cons32_mmu` | input | 142 | `clk[1]`, `control_value[32]`, `ctrl_write[1]`, `data_access[1]`, `data_va[32]`, `enter[1]`, `front[32]`, `leave[1]`, `need_head[1]`, `need_tail[1]`, `redirect[1]`, `reset[1]`, `root_write[1]`, `storing[1]`, `walk_accept[1]`, `walk_data[32]`, `walk_done[1]`, `walk_error[1]` |
 | `cons32_mmu` | output | 172 | `data_pa[32]`, `data_status[3]`, `enabled[1]`, `head_pa[32]`, `head_status[3]`, `root[32]`, `tail_pa[32]`, `tail_status[3]`, `user_mode[1]`, `walk_addr[32]`, `walk_request[1]` |
