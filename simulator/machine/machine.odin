@@ -42,6 +42,8 @@ Machine :: struct {
 	disk_session: Disk_Session,
 	// The host media of adapter slots 1-9 (disk_slots.odin). Slot 0 is unused here.
 	disk_slots: [ADAPTER_DISKS]Disk_Slot,
+	// Set by a host that answers adapter requests itself (serve_adapter).
+	adapter_hold: bool,
 	workspace_upload: Workspace_Upload,
 }
 

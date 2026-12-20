@@ -97,5 +97,42 @@ disk_slot_serves_and_saves :: proc(t: ^testing.T) {
 	testing.expect_value(t, slot_path, "boot0.vhd")
 }
 
+// A --disk-ro image refuses WRITE(10) with DATA PROTECT and is never written back.
+@(test)
+disk_slot_read_only :: proc(t: ^testing.T) {
+	temp, temp_error := os.temp_directory(context.temp_allocator)
+	directory, error := os.make_directory_temp(temp, "cons32-slot-*", context.temp_allocator)
+	if !testing.expect_value(t, temp_error, nil) || !testing.expect_value(t, error, nil) {
+		return
+	}
+	defer os.remove_all(directory)
+	path := strings.concatenate({directory, "/system0.vhd"}, context.temp_allocator)
+	image := make([]byte, 2 * 512)
+	defer delete(image)
+	testing.expect_value(t, os.write_entire_file(path, image), nil)
+
+	disk: string
+	slots: Disk_Slot_Paths
+	testing.expect(t, !disk_option(&disk, &slots, "boot0.vhd", true))
+	testing.expect(t, disk_option(&disk, &slots, strings.concatenate({"4=", path}, context.temp_allocator), true))
+	system: Machine
+	if !testing.expect(t, init(&system)) {
+		return
+	}
+	defer destroy(&system)
+	testing.expect(t, mount_disk_slots(&system, slots))
+	testing.expect_value(t, command(t, &system, 4, {0, 0, 0}), 2) // the mount's unit attention
+	cpu.cons32_devices_bus(&system.devices[0], .Write, 0xF0054000, 0xA5, 15)
+	testing.expect_value(t, command(t, &system, 4, {0x2A, 0x0100, 0x01}), 2)
+	testing.expect_value(t, adapter_word(&system, 0x18), 2) // CHECK CONDITION
+	testing.expect_value(t, command(t, &system, 4, {0x03, 18, 0}), 2)
+	testing.expect_value(t, buffer_word(&system) >> 16 & 0xF, 7) // DATA PROTECT
+	testing.expect(t, !system.disk_slots[4].changed)
+	testing.expect(t, save_disk_slots(&system))
+	saved, read_error := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, read_error, nil)
+	testing.expect_value(t, saved[512], 0)
+}
+
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later

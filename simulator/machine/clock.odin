@@ -82,20 +82,23 @@ batch_segment :: proc(
 	if breakpoints || machine.samples.active || machine.gfx_profile != nil {
 		return watched_edges(machine, limit, stop_at_terminal, breakpoints)
 	}
-	// A run ends at the edge that posts an adapter request; the host answers it and runs on.
+	// A run ends at the edge that posts an adapter request; the host answers it, or holds it, and
+	// runs on.
 	clocks, retired: u32
 	event: cpu.Event
 	for {
 		edges, words: u32
+		posting := !adapter_pending(machine)
 		event = cpu.cons32_machine_run(
 			machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
 			limit - clocks, u32(stop_at_terminal), &edges, &words,
 		)
 		clocks += edges
 		retired += words
-		if clocks == limit || !serve_adapter(machine) {
+		if clocks == limit || !posting || !adapter_pending(machine) {
 			return clocks, retired, event, false
 		}
+		serve_adapter(machine)
 	}
 }
 

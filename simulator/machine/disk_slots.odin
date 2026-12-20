@@ -61,8 +61,12 @@ mount_disk_slot :: proc(system: ^Machine, target: int, path: string, read_only: 
 	return true
 }
 
-// The hosts' --disk N=FILE paths by slot. Index 0 stays empty: --disk FILE names slot 0.
-Disk_Slot_Paths :: [ADAPTER_DISKS]string
+// The hosts' --disk N=FILE and --disk-ro N=FILE images by slot. Index 0 stays empty: --disk FILE
+// names slot 0, the resident medium.
+Disk_Slot_Paths :: struct {
+	path:      [ADAPTER_DISKS]string,
+	read_only: [ADAPTER_DISKS]bool,
+}
 
 // Splits a --disk value: N=FILE names slot N, 0 to 9, and any other value is the file of slot 0,
 // the resident medium.
@@ -74,32 +78,44 @@ disk_slot_argument :: proc(value: string) -> (target: int, path: string) {
 	return 0, value
 }
 
-// Records one --disk value: FILE or 0=FILE in disk, N=FILE in slots[N]. Returns false for an
-// empty path or a slot already named.
-disk_option :: proc(disk: ^string, slots: ^Disk_Slot_Paths, value: string) -> bool {
+// Records one --disk value: FILE or 0=FILE in disk, N=FILE in slot N. Records a --disk-ro value
+// when read_only is set, which must name a slot from 1 to 9. Returns false for an empty path, a
+// read-only slot 0 or a slot already named.
+disk_option :: proc(disk: ^string, slots: ^Disk_Slot_Paths, value: string, read_only := false) -> bool {
 	target, path := disk_slot_argument(value)
-	slot := disk if target == 0 else &slots[target]
-	if path == "" || slot^ != "" {
+	slot := disk if target == 0 else &slots.path[target]
+	if path == "" || slot^ != "" || (read_only && target == 0) {
 		return false
 	}
 	slot^ = path
+	slots.read_only[target] = read_only
 	return true
 }
 
 // Mounts each named slot. Call it after the program or snapshot is in place, so each mount's unit
 // attention reaches the running machine.
-mount_disk_slots :: proc(system: ^Machine, paths: Disk_Slot_Paths) -> bool {
-	for path, target in paths {
-		if path != "" && !mount_disk_slot(system, target, path, false) {
+mount_disk_slots :: proc(system: ^Machine, slots: Disk_Slot_Paths) -> bool {
+	for path, target in slots.path {
+		if path != "" && !mount_disk_slot(system, target, path, slots.read_only[target]) {
 			return false
 		}
 	}
 	return true
 }
 
+@(private)
+adapter_pending :: proc(system: ^Machine) -> bool {
+	target, lba, tag: u32
+	return cpu.cons32_adapter_request(&system.devices[0], &target, &lba, &tag, nil) != 0
+}
+
 // Answers the adapter's pending block request from the slot's image and returns true, or returns
-// false when none is pending. A request for a slot without an image fails as a medium error.
+// false when none is pending. A request for a slot without an image fails as a medium error. A host
+// that sets adapter_hold answers requests itself, holding its medium as long as it likes.
 serve_adapter :: proc(system: ^Machine) -> bool {
+	if system.adapter_hold {
+		return false
+	}
 	target, lba, tag: u32
 	block: [512]byte
 	command := cpu.cons32_adapter_request(&system.devices[0], &target, &lba, &tag, &block[0])
@@ -109,6 +125,7 @@ serve_adapter :: proc(system: ^Machine) -> bool {
 	slot := &system.disk_slots[target] if target < ADAPTER_DISKS else nil
 	start := int(lba) * 512
 	ok := slot != nil && slot.image != nil && start + 512 <= len(slot.image)
+	ok = ok && !(command == cpu.ADAPTER_WRITE && slot.read_only)
 	if ok && command == cpu.ADAPTER_READ {
 		copy(block[:], slot.image[start:][:512])
 	} else if ok {

@@ -82,7 +82,7 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		case "--trace-micro":
 			options.trace_micro = true
 			continue
-		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-out",
+		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-ro", "--disk-out",
 		     "--text", "--profile", "--hotspots", "--symbols", "--gfx-timeline",
 		     "--gfx-profile", "--tram-trace", "--bank-trace", "--refill-trace", "--gfx-timeline-detail":
 			if index == len(args) || args[index] == "" {
@@ -228,8 +228,8 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 		slot = &options.frame
 	case "--wav":
 		slot = &options.wav
-	case "--disk":
-		return machine.disk_option(&options.disk, &options.disk_slots, path)
+	case "--disk", "--disk-ro":
+		return machine.disk_option(&options.disk, &options.disk_slots, path, arg == "--disk-ro")
 	case "--disk-out":
 		slot = &options.disk_out
 	case "--text":

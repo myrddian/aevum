@@ -13,7 +13,7 @@ import "cons32:simulator/machine"
 
 USAGE :: "Usage: cons32-desktop [--once] [--vblanks N] [--frame FILE] [--debug] [--ram-mib N] " +
 	machine.CONFIG_USAGE + " " +
-	"[--listen SOCKET] [--disk FILE [--disk-out FILE | --disk-volatile]] [--disk N=FILE ...] " +
+	"[--listen SOCKET] [--disk FILE [--disk-out FILE | --disk-volatile]] [--disk N=FILE ...] [--disk-ro N=FILE ...] " +
 	"[--symbols KERNEL.o] " +
 	"[--fast-boot] [--hotspots FILE] PROGRAM.c32n"
 
@@ -86,7 +86,7 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 				return Options{message = message}, false
 			}
 			index += 1
-		case "--frame", "--disk", "--disk-out", "--symbols", "--listen", "--hotspots":
+		case "--frame", "--disk", "--disk-ro", "--disk-out", "--symbols", "--listen", "--hotspots":
 			if index == len(args) || !set_file_option(&options, arg, args[index]) {
 				return {}, false
 			}
@@ -139,8 +139,8 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 	}
 	slot := &options.frame
 	switch arg {
-	case "--disk":
-		return machine.disk_option(&options.disk, &options.disk_slots, path)
+	case "--disk", "--disk-ro":
+		return machine.disk_option(&options.disk, &options.disk_slots, path, arg == "--disk-ro")
 	case "--disk-out":
 		slot = &options.disk_out
 	case "--symbols":

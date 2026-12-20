@@ -21,7 +21,7 @@ main :: proc() {
 			fmt.eprintln("Usage: cons32-monitor [--clocks N | --max-clocks N | --vblanks N] [--trace-micro] [--ram-mib N]")
 			fmt.eprintln("       [--sequencer-state] [PROGRAM.c32u | --native PROGRAM.c32n | --restore FILE]")
 			fmt.eprintln("       [--rom FILE] [--save FILE] [--disk FILE] [--disk-out FILE | --disk-volatile] [--frame FILE]")
-			fmt.eprintln("       [--disk N=FILE ...]  (I/O adapter slots 1-9)")
+			fmt.eprintln("       [--disk N=FILE ...] [--disk-ro N=FILE ...]  (I/O adapter slots 1-9)")
 			fmt.eprintln("      ", machine.CONFIG_USAGE)
 			fmt.eprintln("       [--gfx-profile FILE [--tram-trace FILE | --bank-trace FILE | --refill-trace FILE]]")
 			fmt.eprintln("       [--tram-ways 1|2]  (fresh --graphics emulator_2 machine)")

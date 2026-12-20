@@ -12,7 +12,7 @@ import cpu "cons32:simulator/bindings"
 import "cons32:simulator/machine"
 
 USAGE :: "Usage: cons32-mcp [PROGRAM.c32u | PROGRAM.c32n] [--disk FILE [--disk-out FILE | --disk-volatile]]\n" +
-	"                   [--disk N=FILE ...]  (I/O adapter slots 1-9)\n" +
+	"                   [--disk N=FILE ...] [--disk-ro N=FILE ...]  (I/O adapter slots 1-9)\n" +
 	"                   [--ram-mib N] [--symbols KERNEL.o]\n" +
 	"                   " + machine.CONFIG_USAGE + "\n" +
 	"       cons32-mcp --attach SOCKET"
@@ -63,10 +63,11 @@ parse_options :: proc(args: []string) -> (options: Options, message: string) {
 			}
 			options.ram_bytes = ram_bytes
 			explicit_ram = true
-		case args[index] == "--disk":
+		case args[index] == "--disk" || args[index] == "--disk-ro":
 			index += 1
-			if index == len(args) || !machine.disk_option(&options.disk, &options.disk_slots, args[index]) {
-				return {}, "--disk needs one non-empty value and may be given only once per slot"
+			read_only := args[index - 1] == "--disk-ro"
+			if index == len(args) || !machine.disk_option(&options.disk, &options.disk_slots, args[index], read_only) {
+				return {}, fmt.tprintf("%s needs one non-empty value and may be given only once per slot", args[index - 1])
 			}
 		case args[index] == "--disk-out" || args[index] == "--symbols":
 			slot := &options.disk_out if args[index] == "--disk-out" else &options.symbols
