@@ -29,7 +29,7 @@ Disk_Slot :: struct {
 }
 
 // Loads path into slot target, 1 to 9, and mounts it, which latches a unit attention. Prints its
-// own error and returns false. A machine without the adapter refuses every slot.
+// own error and returns false. A busy adapter refuses the mount.
 mount_disk_slot :: proc(system: ^Machine, target: int, path: string, read_only: bool) -> bool {
 	if target < 1 || target >= ADAPTER_DISKS || system.disk_slots[target].path != "" {
 		fmt.eprintfln("%s: disk slot %d is not free", path, target)
@@ -47,7 +47,7 @@ mount_disk_slot :: proc(system: ^Machine, target: int, path: string, read_only: 
 	}
 	flags := u32(cpu.MEDIUM_READ_ONLY) if read_only else 0
 	if cpu.cons32_adapter_mount(&system.devices[0], u32(target), u32(len(data) / 512), flags) == 0 {
-		fmt.eprintfln("%s: this machine has no I/O adapter, or it is busy", path)
+		fmt.eprintfln("%s: the I/O adapter is busy", path)
 		delete(data, system.allocator)
 		return false
 	}

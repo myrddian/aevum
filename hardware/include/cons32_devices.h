@@ -134,8 +134,8 @@ uint32_t cons32_disk_reply(uint8_t *state, uint32_t command, uint32_t lba, uint3
  * flags leaves the slot empty; it refuses while a command is busy or between blocks. Request
  * reports a pending block step of a host medium as READ or WRITE, copying a WRITE's block when
  * write_block is not NULL, or returns 0. Reply answers it with success 1 or 0 and returns 1 when
- * it matches the request. Slot reports a slot's blocks and flags. Each returns 0 on a machine
- * without the adapter. */
+ * it matches the request. Slot reports a slot's blocks and flags. Every machine has the adapter,
+ * the compact profile too. */
 #define CONS32_ADAPTER_READ UINT32_C(1)
 #define CONS32_ADAPTER_WRITE UINT32_C(2)
 #define CONS32_MEDIUM_READ_ONLY UINT32_C(1)

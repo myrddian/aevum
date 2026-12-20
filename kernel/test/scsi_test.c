@@ -61,8 +61,8 @@ bool test_scsi_detect(void)
         __builtin_mmio_read32((const volatile uint32_t *)0xF005E018u, &features);
     }
     CHECK(machine_adapter == ((features & CONS32_FEATURE_ADAPTER) != 0));
-    /* Every reference machine has the adapter, and the compact MiSTer profile has none yet. */
-    CHECK(!seq_available() || machine_adapter != machine_compact);
+    /* Every machine with SYSTEM_FEATURES has the adapter, the compact MiSTer profile too. */
+    CHECK(!seq_available() || machine_adapter);
     if (!machine_adapter) {
         uint32_t blocks = 0;
         CHECK(scsi_test_unit_ready(0) == KERR_NOT_FOUND && scsi_capacity(0, &blocks) == KERR_NOT_FOUND);

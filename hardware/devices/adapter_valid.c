@@ -104,10 +104,6 @@ static bool command_valid(const uint8_t *state)
 
 bool adapter_state_valid(const uint8_t *state)
 {
-    if (!adapter_present(state)) {
-        return adapter_read(state, ADAPTER_STATE) == ADAPTER_IDLE && reg_read(state, ADAPTER_WAIT) == 0 &&
-               reg_read(state, ADAPTER_REQUEST) == 0 && adapter_read(state, ADAPTER_EXTERNAL) == 0;
-    }
     return registers_valid(state) && slots_valid(state) && reserved_clear(state) &&
            command_valid(state);
 }

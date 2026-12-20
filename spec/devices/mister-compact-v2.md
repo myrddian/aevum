@@ -103,7 +103,7 @@ two-way sets. The 512-byte line size and 128-byte demand transfers are
 implementation details. Explicit writes reserve their physical lines until
 reset. Managed reads still return VRAM data if both ways are reserved.
 
-Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 8. Bit 3 selects V2. The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 8 and STATUS bit 10 identifies the V2 PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
+Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 24. Bit 3 selects V2 and bit 4 reports the I/O adapter of [peripherals v15](mmio-v15.md). The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 24 and STATUS bit 10 identifies the V2 PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
 
 ## Graphics submission and errors
 

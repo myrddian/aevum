@@ -91,7 +91,7 @@ The exact clock crossing implementation is private to the endpoint.
 ## Discovery and bus contract
 
 First use the [existing compact probe](mister-compact-v2.md#identification-and-memory).
-Keep SYSTEM_FEATURES exactly 8. Build 51 can fault on an unmapped ID address.
+Keep SYSTEM_FEATURES exactly 24 (8 before the I/O adapter of peripherals v15). Build 51 can fault on an unmapped ID address.
 The kernel queries the following sequence **once at boot**, before starting any sound owners,
 DMA lists or interrupt handlers, and caches the result for this machine session.
 Never run the query concurrently with a sound client.

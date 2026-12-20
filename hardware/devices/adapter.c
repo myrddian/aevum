@@ -29,11 +29,6 @@ void adapter_write(uint8_t *state, uint32_t word, uint32_t value)
     le_write(state + adapter_offset(state) + 4 * word, value);
 }
 
-bool adapter_present(const uint8_t *state)
-{
-    return !graphics_is_compact(state);
-}
-
 bool adapter_engaged(const uint8_t *state)
 {
     uint32_t value = adapter_read(state, ADAPTER_STATE);

@@ -65,7 +65,7 @@ void adapter_block_end(uint8_t *state)
 
 uint32_t cons32_adapter_mount(uint8_t *state, uint32_t target, uint32_t sectors, uint32_t flags)
 {
-    if (!adapter_present(state) || target >= ADAPTER_DISKS || flags > CONS32_MEDIUM_READ_ONLY ||
+    if (target >= ADAPTER_DISKS || flags > CONS32_MEDIUM_READ_ONLY ||
         adapter_engaged(state) || (sectors == 0 && flags != 0)) {
         return 0;
     }
@@ -116,7 +116,7 @@ uint32_t cons32_adapter_reply(uint8_t *state, uint32_t target, uint32_t lba, uin
 uint32_t cons32_adapter_slot(const uint8_t *state, uint32_t target, uint32_t *sectors,
                              uint32_t *flags)
 {
-    if (!adapter_present(state) || target >= ADAPTER_DISKS) {
+    if (target >= ADAPTER_DISKS) {
         return 0;
     }
     uint32_t bit = UINT32_C(1) << target;

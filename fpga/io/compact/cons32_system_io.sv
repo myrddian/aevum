@@ -26,7 +26,7 @@ module cons32_system_io #(parameter integer RAM_BITS=24) (
 	wire disk_page = address[31:12] == 20'hf0054;
 	wire size_page = address[31:12] == 20'hf005d;
 	wire text_page = address >= 32'hf0057000 && address < 32'hf00582c0;
-	// Advertise V2 only. Disk and console DMA services are absent.
+	// Advertise V2 and the I/O adapter. Disk and console DMA services are absent.
 	wire features = address == 32'hf005e018;
 	wire console_ctl = address >= 32'hf0056000 && address < 32'hf005600c;
 	logic [1:0] mode;
@@ -86,7 +86,7 @@ module cons32_system_io #(parameter integer RAM_BITS=24) (
 		if (cmd == 1 && !error) begin
 			if (refusal != 0) readback = {{8{lanes[3]}},{8{lanes[2]}},{8{lanes[1]}},{8{lanes[0]}}};
 			else if (console_ctl) readback = field == 0 ? {30'd0,mode} : {16'd0,field == 1 ? cursor : style};
-			else if (features) readback = 32'd8;
+			else if (features) readback = 32'd24;
 			else if (size_page) readback = 32'd1 << RAM_BITS;
 			else if (disk_page) readback = disk_q;
 			else if (text_page) readback = text_q;
