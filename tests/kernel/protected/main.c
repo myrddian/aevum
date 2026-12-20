@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../../../kernel/gfx_device.h"
 #include "../../../kernel/protected/protected.h"
 
 #include "ptest.h"
@@ -64,17 +65,19 @@ static void report_probes(void)
 static bool check_counters(void)
 {
     const PStats *stats = &protected_stats;
-    bool ok = expect(stats->terminated == 2, "two tasks terminated");
+    bool ok = expect(stats->terminated == 3, "three tasks terminated");
 
     ok = expect(stats->interrupts > 0, "a user interrupt resumed") && ok;
     ok = expect(stats->unknown == 2 && stats->refused == 2, "unknown and refused counts") && ok;
     ok = expect(stats->faults >= 7, "refused pointers") && ok;
     ok = expect(stats->repaired >= 2, "stack pages mapped on first touch") && ok;
-    ok = expect(stats->devices == 3, "sound accesses emulated by the driver") && ok;
+    /* Three sound accesses, and on Graphics V2 at least seven graphics ones (ptest_graphics.c). */
+    ok = expect(stats->devices >= (gfx_device_v2 ? 10u : 3u), "device accesses emulated by the drivers") && ok;
+    ok = expect(stats->instructions == 5, "DI, EI and three RDCTX emulated") && ok;
     Print("protected test: %u system calls, %u interrupts, %u terminated, %u unknown, "
-          "%u refused, %u pointer faults, %u repaired, %u device\n", stats->syscalls, stats->interrupts,
-          stats->terminated, stats->unknown, stats->refused, stats->faults, stats->repaired,
-          stats->devices);
+          "%u refused, %u pointer faults, %u repaired, %u device, %u instructions\n", stats->syscalls,
+          stats->interrupts, stats->terminated, stats->unknown, stats->refused, stats->faults,
+          stats->repaired, stats->devices, stats->instructions);
     return ok;
 }
 
@@ -102,6 +105,10 @@ void KernelMain(void)
     params[PTEST_MODE] = PTEST_DEVICE;
     code = run("PDEVICE", params);
     ok = expect(code == -1, "a device access without its claim ends with -1") && ok;
+    params[PTEST_MODE] = PTEST_COMMIT;
+    code = run("PCOMMIT", params);
+    ok = expect(code == -1, "a store to COMMIT ends with -1") && ok;
+    params[PTEST_GRAPHICS] = gfx_device_v2 ? 1u : 0u;
     params[PTEST_MODE] = PTEST_FULL;
     params[PTEST_EVENT] = (7u << 24) | 'V'; /* a character event, INPUT_EVENT_CHARACTER */
     code = run_with_event("PTEST", params);

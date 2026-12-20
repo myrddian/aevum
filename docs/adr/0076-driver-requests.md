@@ -69,9 +69,13 @@ it is merged, and the CPU pop loop of `JOB_DATA` until then.
 
 ### Guards in protected mode
 
-A protected library's guard does not disable interrupts. Its owner check still runs, and every
+A protected library's guard does not disable interrupts. The kernel emulates the guard's own
+instructions, so the libraries run unchanged: `DI` and `EI` do nothing, and `RDCTX 7` reads the
+user's IE, which is set, so a library sleeps where it would with interrupts on. `RDCTX 2` and `3`
+read the data stack's limit and base for libgfx's block-move test. Any other privileged
+instruction still ends the program. The guard's owner check still runs, and every
 access after it is a trapped access that the driver performs inside the kernel, atomically, with
-the owner and epoch checked again. When the screen is taken in the middle of a span, the driver
+the owner checked again. When the screen is taken in the middle of a span, the driver
 drops the span's later writes and its loads read zero, and the library sees the lost claim or the
 new epoch at its next doorbell, as it does today when the device reports LOST. Graphics stay an
 immediate-mode device whose state the software rebuilds after a loss (ADR 0070).
@@ -79,15 +83,20 @@ immediate-mode device whose state the software rebuilds after a loss (ADR 0070).
 ### Trapped graphics pages
 
 The graphics driver traps single-word loads and stores to the GFX2 register page, the Copper
-banks, the slot and list windows and the palette. It performs each for the claim owner and
-range-checks the VRAM offsets of slot words; COMMIT and upload OPEN stay kernel calls. Shadow
+banks, the slot and list windows and the palette. It performs each for the claim owner. Slot
+words are checked where a privileged program's are, by the page tracker when `GraphicsCommit`
+runs. COMMIT and upload OPEN stay kernel calls, which check the claim for a protected caller, and
+a protected store to COMMIT, to the upload's DEST, LENGTH or OPEN, or to a `GFX_CONTROL` bit other
+than STOP, ONCE and LOST_ACK ends the program. Shadow
 pages for the descriptor windows (0069's table) are a later optimisation, made only if the trap
 cost is measured to matter.
 
 ## Consequences
 
-- No RTL change. The kernel gains `DriverRequest`, the graphics driver's trap table and four
-  request operations; libg2 and libgfx gain a protected path selected once per session.
+- No RTL change. The kernel gains `DriverRequest`, the graphics driver's trap table, four
+  request operations and the emulation of `DI`, `EI` and three `RDCTX` selectors. libg2 and
+  libgfx change only where they block-move into the upload window or the glyph map, which the
+  word-access traps cannot carry.
 - A guarded span is no longer atomic for a protected program; each access is. A program that
   loses the screen mid-span keeps running and rebuilds, rather than being stopped.
 - Trapping every slot, list and Copper word costs a kernel entry per word. A frame of a few
@@ -100,7 +109,8 @@ cost is measured to matter.
 
 - The protected test program takes the graphics claim, writes a slot and a list through trapped
   stores, uploads through `UPLOAD`, commits through `GraphicsCommit`, and reads the result with
-  `RESULT`; the test kernel compares VRAM and the result.
+  `RESULT`. The CPU cannot read VRAM, so the upload is checked by its drain (`UPLOAD_STATUS`
+  idle, `UPLOAD_REMAINING` zero) and the result pair against `COMMIT_SEQ`.
 - A protected write to a slot after the claim is taken away is dropped and the program goes on.
 - An unknown driver or operation returns `KERR_NO_SERVICE`; an `UPLOAD` without an open upload
   or the claim is refused.

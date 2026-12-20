@@ -17,15 +17,19 @@ enum {
     PTEST_UNKNOWN,    /* a service number with a stub that is no export */
     PTEST_SPIN,       /* the spin result the interrupt test must reproduce */
     PTEST_EVENT,      /* the event the test kernel pushed to the system console */
+    PTEST_GRAPHICS,   /* 1 on a Graphics V2 machine */
     PTEST_PARAMS
 };
 
 #define PTEST_FULL 0u
 #define PTEST_FAULT 1u
 #define PTEST_DEVICE 2u /* reads the sound page without the claim */
+#define PTEST_COMMIT 3u /* stores to the graphics COMMIT doorbell */
 #define PTEST_CONSOLE 1 /* the system console */
 #define PTEST_SOUND_STATUS 0xF005B00Cu
 #define PTEST_SOUND_RESONANCE 0xF005B014u
+#define PTEST_GFX_COMMIT 0xF005C30Cu
+#define PTEST_GFX_SLOT 0xF0260100u
 #define PTEST_PASS 0x600D
 #define PTEST_PATH "/BIN/SHELL"
 #define PTEST_SCRATCH "/PTEST.TMP" /* written, renamed and deleted by the file checks */
@@ -37,6 +41,9 @@ enum {
 #define PTEST_SPIN_MS 40u
 #define PTEST_BURST 8u
 #define PTEST_DEEP_WORDS 2048u /* 8 KiB of locals, below the stack's top page */
+
+/* ptest_graphics.c: graphics from user mode, 0 or an exit code from 90. */
+int32_t ptest_graphics(const uint32_t *params);
 
 /* A register-heavy loop with no calls. An interrupt taken inside it must leave the result as an
  * uninterrupted run computes it. */

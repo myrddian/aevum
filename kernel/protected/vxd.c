@@ -30,6 +30,13 @@ static const PDriver *driver_of(uint32_t va)
             return &protected_drivers[i];
         }
     }
+    for (i = 0; i < protected_graphics_driver_count; i++) {
+        const PDriver *driver = &protected_graphics_drivers[i];
+
+        if (va >= driver->base && va - driver->base < driver->bytes) {
+            return driver;
+        }
+    }
     return NULL;
 }
 

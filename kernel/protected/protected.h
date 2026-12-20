@@ -102,6 +102,7 @@ typedef struct PStats {
     uint32_t faults;     /* pointer arguments refused with KERR_FAULT */
     uint32_t repaired;   /* faults on a stack page, mapped and retried (repair.c) */
     uint32_t devices;    /* device accesses emulated by a driver (vxd.c) */
+    uint32_t instructions; /* DI, EI and RDCTX emulated (vxd_instr.c) */
 } PStats;
 
 extern PStats protected_stats;
@@ -117,6 +118,15 @@ typedef struct PService {
     bool fast;
     int32_t (*call)(const uint32_t *args);
 } PService;
+
+/* vxd_instr.c: DI, EI and RDCTX of the libraries' own use, emulated. */
+bool protected_instruction(PProcess *process);
+
+/* services_graphics.c: the graphics calls, DriverRequest and SymLookup, and the request hooks
+ * that protected_init installs. */
+extern const PService protected_graphics_services[];
+extern const uint32_t protected_graphics_service_count;
+void protected_requests_init(void);
 
 /* files.c: the file system calls, which services.c looks up with its own. */
 extern const PService protected_file_services[];
@@ -168,6 +178,9 @@ typedef struct PDriver {
 extern const PDriver protected_drivers[];
 extern const uint32_t protected_driver_count;
 bool protected_device(PProcess *process);
+/* vxd_graphics.c: the graphics driver's pages, searched after protected_drivers. */
+extern const PDriver protected_graphics_drivers[];
+extern const uint32_t protected_graphics_driver_count;
 void protected_services_init(void);
 const PService *protected_service(uint32_t number);
 extern const PService *protected_services[PSERVICES];

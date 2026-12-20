@@ -26,7 +26,8 @@ for ram in 16 32; do
         --mmu "$handlers" --text "$text" >"$log" 2>&1 || true
     if ! grep -q '^HALT tos=00000001 live=1$' "$log" ||
         ! grep -q '^MMU user=1 trap=1 walks=[1-9][0-9]* user_at_end=0$' "$log" ||
-        ! grep -q '^protected: file writes checked' "$text"; then  # the model's disk takes writes
+        ! grep -q '^protected: file writes checked' "$text" ||  # the model's disk takes writes
+        { [ -z "$graphics" ] && ! grep -q '^protected: graphics checked' "$text"; }; then  # V2
         grep -v '^LEAVE\|^ENTER\|^MMU walks' "$log" | tail -12 >&2
         echo "FAIL MMU model ${ram} MiB kernel-protected-test" >&2
         exit 1

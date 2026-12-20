@@ -46,6 +46,7 @@ int32_t protected_init(void)
         return KERR_NO_SPACE;
     }
     protected_services_init();
+    protected_requests_init();
     kernel_lock();
     slot_page = PagesAlloc(2u);
     kernel_unlock();

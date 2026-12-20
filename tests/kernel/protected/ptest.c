@@ -127,18 +127,18 @@ static int32_t check_file_reads(const uint32_t *params)
     part[16] = PTEST_SENTINEL;
     if (FileRead(PTEST_PATH, whole, PTEST_READ_BYTES) != size || whole[PTEST_READ_BYTES] != PTEST_SENTINEL ||
         FileReadAt(PTEST_PATH, part, 16u, 32u) != size || part[16] != PTEST_SENTINEL) {
-        return 70;
+        return 80;
     }
     for (i = 0; i < 16u; i++) {
         if (part[i] != whole[32u + i]) {
-            return 71;
+            return 81;
         }
     }
     if (FileStat(PTEST_PATH, &stat) != 0 || (int32_t)stat.size != size || stat.is_dir != 0 ||
         DirList("/BIN", part, 512u) <= 0) {
-        return 72;
+        return 82;
     }
-    return FileRead(PTEST_PATH, (uint8_t *)0x00500000u, 4u) == KERR_FAULT ? 0 : 73; /* unmapped */
+    return FileRead(PTEST_PATH, (uint8_t *)0x00500000u, 4u) == KERR_FAULT ? 0 : 83; /* unmapped */
 }
 
 /* The writing file calls on a file of the test's own: write, append, read back, rename and
@@ -163,19 +163,19 @@ static int32_t check_file_writes(void)
         result = FileAppend(PTEST_SCRATCH, data + PTEST_FILE_BYTES - 40u, 40u);
     }
     if (result != 0) {
-        return 7400 - result; /* 74 and the kernel error */
+        return 8400 - result; /* 84 and the kernel error */
     }
     if (FileRead(PTEST_SCRATCH, back, PTEST_FILE_BYTES) != (int32_t)PTEST_FILE_BYTES) {
-        return 75;
+        return 85;
     }
     for (i = 0; i < PTEST_FILE_BYTES; i++) {
         if (back[i] != data[i]) {
-            return 76;
+            return 86;
         }
     }
     if (FileRename(PTEST_SCRATCH, PTEST_RENAMED) != 0 || FileSize(PTEST_SCRATCH) >= 0 ||
         FileDelete(PTEST_RENAMED) != 0 || FileSize(PTEST_RENAMED) >= 0) {
-        return 77;
+        return 87;
     }
     cons32_puts("protected: file writes checked\n");
     return 0;
@@ -300,6 +300,9 @@ static int32_t run_checks(const uint32_t *params)
     if (result == 0) {
         result = check_interrupts(params);
     }
+    if (result == 0) {
+        result = ptest_graphics(params); /* last: it holds the graphics claim until the exit */
+    }
     return result == 0 ? PTEST_PASS : result;
 }
 
@@ -311,6 +314,10 @@ int _start(const uint32_t *params)
     }
     if (params[PTEST_MODE] == PTEST_DEVICE) {
         TaskExit((int32_t)*(volatile uint32_t *)PTEST_SOUND_STATUS);
+    }
+    if (params[PTEST_MODE] == PTEST_COMMIT) {
+        *(volatile uint32_t *)PTEST_GFX_COMMIT = 1u; /* only GraphicsCommit may */
+        TaskExit(3);
     }
     TaskExit(run_checks(params));
     return 0;

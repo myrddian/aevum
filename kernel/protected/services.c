@@ -261,6 +261,11 @@ void protected_services_init(void)
                 protected_services[i] = &protected_file_services[j];
             }
         }
+        for (j = 0; j < protected_graphics_service_count; j++) {
+            if (protected_graphics_services[j].export == kernel_exports[i].target) {
+                protected_services[i] = &protected_graphics_services[j];
+            }
+        }
     }
 }
 

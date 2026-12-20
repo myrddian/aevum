@@ -1459,7 +1459,8 @@ $(eval $(call kernel_image,kernel-loader-bench,$(KERNEL_CORE_SOURCES) tests/kern
 # them, so the default kernel keeps booting physical on the stock microcode. The test kernel runs
 # the embedded ptest program on stack-v6-mmu (fpga/test/compact/test.sh --mmu).
 KERNEL_PROTECTED_SOURCES = $(wildcard kernel/protected/*.c)
-PTEST_SOURCES = tests/kernel/protected/ptest.c tests/kernel/protected/ptest_raw.HC
+PTEST_SOURCES = tests/kernel/protected/ptest.c tests/kernel/protected/ptest_graphics.c \
+                tests/kernel/protected/ptest_raw.HC
 $(patsubst %.c,build/kernel-objs/%.o,$(KERNEL_PROTECTED_SOURCES) tests/kernel/protected/main.c): \
     $(wildcard kernel/protected/*.h) tests/kernel/protected/ptest.h
 build/ptest.o: $(PTEST_SOURCES) tests/kernel/protected/ptest.h $(KERNEL_HEADERS) build/cons32cc \

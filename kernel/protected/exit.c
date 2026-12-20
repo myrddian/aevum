@@ -116,7 +116,7 @@ static void protected_serve(void)
         protected_syscall(process);
     } else if (kind == MMU_KIND_IRQ) {
         protected_stats.interrupts++; /* served when this context enabled interrupts */
-    } else if (!protected_device(process) && !protected_repair(process)) {
+    } else if (!protected_device(process) && !protected_instruction(process) && !protected_repair(process)) {
         terminate(process);
     }
     protected_enter(process);

@@ -409,6 +409,20 @@ const char *SessionPath(void);
 
 /* Symbols (spec/abi/kernel-v1.md#symbol-calls). */
 uint32_t SymLookup(const char *name);
+
+/* Kernel v17 (ADR 0076): operation op of driver number driver, with three argument words.
+ * KERR_NO_SERVICE for an unknown driver or operation. */
+int32_t DriverRequest(uint32_t driver, uint32_t op, uint32_t a, uint32_t b, uint32_t c);
+
+/* The graphics driver's operations. PROBE returns 1 for a protected caller and 0 otherwise.
+ * UPLOAD(src, words) pushes words from src into the open upload and returns the count pushed.
+ * RESULT(out) writes COMMIT_RESULT and COMMIT_SEQ, read together, to out[0] and out[1]. The rest
+ * need the graphics claim, or return KERR_REFUSED. */
+#define DRIVER_GRAPHICS 1u
+#define GFX_REQUEST_PROBE 0u
+#define GFX_REQUEST_UPLOAD 1u
+#define GFX_REQUEST_RESULT 2u
+#define GFX_REQUEST_DOWNLOAD 3u
 const char *SymName(uint32_t address, uint32_t *offset);
 
 #endif

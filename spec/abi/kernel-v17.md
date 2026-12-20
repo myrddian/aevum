@@ -47,6 +47,7 @@ privileged one does, and a trapped access never reaches the bus.
 | Driver | Addresses | Allows a word access when |
 | --- | --- | --- |
 | Sound | `F005B000`–`F005BFFF`: PCM, synth, filter, DSP | The task holds the sound claim |
+| Graphics | `F0050000`–`F0050FFF` palette, `F005C000`–`F005CFFF` registers, `F0258000`–`F025BFFF` Copper, `F0260000`–`F0264FFF` slots and list | Always; see [Graphics](#graphics) |
 
 The sound claim is the one `SoundAcquire` takes for any task, so v17 adds export 31,
 `SoundAcquire`, to the [services](kernel-v16.md#services), with no argument. The claim is
@@ -89,6 +90,38 @@ the range is checked, so a program may pass a local variable it has not yet writ
 only added while a process lives and a process has one thread, so a checked page still cannot be
 unmapped while a service runs. Pointers anywhere else are checked exactly as in v16.
 
+## Graphics
+
+Following [ADR 0076](../../docs/adr/0076-driver-requests.md), a protected program uses Graphics
+V2 through the graphics libraries unchanged, except where they block-move into a device.
+
+- **Calls.** `GraphicsAcquire`, `GraphicsOwned`, `GraphicsEpoch`, `GraphicsRestores`,
+  `GraphicsWait`, `WaitFrame` and `SceneLessee` are served as for a privileged task.
+  `GraphicsCommit` and `GraphicsUploadOpen` return -13 unless the task holds the graphics claim.
+  `SymLookup` returns the stub address of a served export, which equals its shim address, and 0
+  for any other name.
+- **Trapped pages.** For the claim owner the graphics driver performs a word access as the
+  sound driver does. Without the claim a store is dropped and a load reads 0, so a program that
+  loses the screen runs on and finds the loss at its next call, as it finds a device LOST. A store
+  to `COMMIT`, `UPLOAD_DEST`, `UPLOAD_LENGTH`, `UPLOAD_CONTROL` other than ABORT (2), or a
+  `GFX_CONTROL` value with a bit other than STOP, ONCE and LOST_ACK ends the task, with or
+  without the claim.
+- **Requests.** Export 129 is `I32 DriverRequest(U32 driver, U32 op, U32 a, U32 b, U32 c)`.
+  An unknown driver or operation returns -12. Driver 1 is graphics, whose operations need the
+  claim except PROBE, or return -13:
+
+| Op | Name | Effect |
+| --- | --- | --- |
+| 0 | `PROBE` | Returns 1 for a protected caller and 0 for a privileged one |
+| 1 | `UPLOAD(src, words)` | With an upload open, pushes `words` words from `src` into the upload window, a page at a time, and returns the count. -4 with no upload open, -14 for a bad `src`, -5 if the window refuses a push, which aborts the upload |
+| 2 | `RESULT(out)` | Writes `COMMIT_RESULT` and `COMMIT_SEQ`, read with interrupts off, to `out[0]` and `out[1]`. Returns 0, or -14 |
+| 3 | `DOWNLOAD` | Not yet served: -12 |
+
+- **Instructions.** A privilege trap at `DI` or `EI` resumes after the instruction with nothing
+  changed; user interrupts stay enabled. `RDCTX 7` pushes the user's IE, 1, and `RDCTX 2` and
+  `RDCTX 3` push the data stack's limit and base, in either the short or the long form. Any other
+  privileged instruction, and `RDCTX` of another selector, ends the task.
+
 ## Tests
 
 The [protected test program](../../tests/kernel/protected/ptest.c) adds a check before its copy
@@ -104,12 +137,18 @@ before opting the console in and out of pointer events. Any task may opt in the 
 console, and a register's own refusal still ends a sound access. The program also writes,
 appends, reads back whole and at an offset, stats, lists, renames and deletes a file of its own,
 each buffer across a page boundary, checks that a read at an offset fills no more than it asked
-for, and that a read into unmapped memory returns -14. The same `make test-mmu-kernel-model` and
-`sh fpga/test/compact/test.sh --mmu` runs cover it.
+for, and that a read into unmapped memory returns -14. Last, it executes `DI`, `RDCTX 7`, `EI`,
+`RDCTX 2` and `RDCTX 3`, which the test kernel counts as five emulated instructions, and probes
+the graphics driver. On a Graphics V2 machine it then takes the graphics claim, writes and reads
+back a slot word, uploads 64 words through `UPLOAD` and waits for the upload to drain, and reads
+the commit pair through `RESULT`. A commit mode stores to `COMMIT` and must end with -1, so the
+test kernel requires three terminated tasks. The same `make test-mmu-kernel-model` and
+`sh fpga/test/compact/test.sh --mmu` runs cover it; the model's script requires the graphics
+checks on its Graphics V2 run.
 
 ## Not in this release
 
-Drivers for graphics and the CSC DMA banks, which take physical addresses and need the
-doorbell translation of ADR 0069; wrappers for the sequencer jobs; narrow and block device accesses;
+The graphics `DOWNLOAD` request; block moves into the upload window and the glyph map; drivers
+for the CSC DMA banks, which take physical addresses and need the doorbell translation of ADR 0069; wrappers for the sequencer jobs; narrow and block device accesses;
 demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
 reclaiming stack pages before the task ends; and the remaining items of v16.
