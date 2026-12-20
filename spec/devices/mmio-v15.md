@@ -166,8 +166,10 @@ slot and its pending attention, as it preserves the medium.
 The v9 registers address target 0's resident medium, with their own status, as in v9 and v13.
 The adapter and the v9 controller share the buffer and exclude each other: a v9 LBA or legal
 COMMAND write is refused Busy while STATE is busy or data, and ISSUE 1 is refused while the v9
-status is busy. SECTORS still reads 65,536. The alias goes when the kernel and the loader use the
-adapter, as ADR 0074 decides.
+status is busy. SECTORS still reads 65,536. The kernel's file system and program loader use the
+adapter wherever SYSTEM_FEATURES reports it, and the v9 registers only on the compact profile; the
+sequencer's system disk copy still drives the v9 controller. The alias goes once the RTL has the
+adapter and the COPY channel replaces that copy, as ADR 0074 decides.
 
 ## Reset and device state
 

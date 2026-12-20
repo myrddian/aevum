@@ -151,6 +151,10 @@ static int32_t run(const Request *request)
     }
     bool acquired = disk_lock();
     int32_t result = disk_idle_locked();
+    /* A task that died inside a command may have left it running or between blocks. */
+    if (result == 0 && disk_settle(CONS32_SCSI_STATE) == STATE_DATA) {
+        *CONS32_SCSI_ISSUE = ISSUE_RELEASE;
+    }
     scsi_sense.key = 0;
     if (result == 0) {
         result = outcome(request, transfer(request));

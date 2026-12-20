@@ -25,10 +25,29 @@ static uint32_t saved[WORDS];
 static uint32_t pattern[WORDS];
 static Sector sector;
 
+/* One v9 READ of lba into sector, bypassing disk_read, which uses the adapter where it exists. */
+static bool v9_read(uint32_t lba)
+{
+    volatile uint32_t *buffer = (volatile uint32_t *)CONS32_DISK_BUFFER;
+    bool acquired = disk_lock();
+    bool good = disk_idle_locked() == 0;
+    if (good) {
+        *CONS32_DISK_LBA = lba;
+        *CONS32_DISK_COMMAND = 1; /* READ */
+        good = disk_settle(CONS32_DISK_STATUS) == 2; /* COMPLETE */
+    }
+    for (uint32_t i = 0; good && i < 128u; i++) {
+        sector.words[i] = buffer[i];
+    }
+    disk_idle_locked();
+    disk_unlock(acquired);
+    return good;
+}
+
 static bool same_as_v9(uint32_t lba, const uint32_t *words, uint32_t count)
 {
     for (uint32_t block = 0; block < count; block++) {
-        CHECK(disk_read(lba + block, &sector) == 0);
+        CHECK(v9_read(lba + block));
         CHECK(memcmp(sector.words, words + block * 128u, SECTOR_BYTES) == 0);
     }
     return true;
@@ -94,8 +113,9 @@ bool test_scsi_errors(void)
     CHECK(scsi_sense.key == 5 && scsi_sense.asc == 0x21);
     CHECK(scsi_read(0, 0, 0, through_adapter) == KERR_INVALID);
     CHECK(scsi_read(0, 0, SCSI_MAX_BLOCKS + 1, through_adapter) == KERR_INVALID);
-    /* The adapter is idle again, so the v9 path still works. */
-    CHECK(disk_read(0, &sector) == 0 && *CONS32_DISK_STATUS == 0);
+    /* The adapter is idle again, so both paths still work. */
+    CHECK(v9_read(0) && *CONS32_DISK_STATUS == 0);
+    CHECK(disk_read(0, &sector) == 0);
     return true;
 }
 

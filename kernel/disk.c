@@ -5,6 +5,7 @@
  */
 
 #include "fs.h"
+#include "scsi.h"
 
 /* The filesystem owner keeps the sector buffer through completion and copy. Only
  * early boot and non-schedulable kernel contexts must observe the device directly. */
@@ -109,6 +110,9 @@ void disk_unlock(bool acquired)
 
 int32_t disk_read(uint32_t lba, Sector *sector)
 {
+    if (machine_adapter) {
+        return scsi_read(0, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
+    }
 #if __CONS32_PROFILE__
     /* Keep the scalar access and fault behavior for destinations outside an aligned RAM span. */
     if (((uint32_t)sector & 3u) == 0 && fs_check_buffer(sector, SECTOR_BYTES) == 0) {
@@ -138,6 +142,9 @@ int32_t disk_read(uint32_t lba, Sector *sector)
  * transfer leaves the same remaining words for the scalar path to finish. */
 int32_t disk_read_words(uint32_t lba, uint32_t *out)
 {
+    if (machine_adapter) {
+        return scsi_read(0, lba, 1, out) == 0 ? 0 : KERR_IO;
+    }
     bool acquired = disk_lock();
     int32_t result = disk_idle_locked();
     if (result == 0) {
@@ -160,6 +167,9 @@ int32_t disk_write(uint32_t lba, const Sector *sector)
     int32_t result;
     uint32_t i;
 
+    if (machine_adapter) {
+        return scsi_write(0, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
+    }
     bool acquired = disk_lock();
     result = disk_idle_locked();
     if (result == 0) {

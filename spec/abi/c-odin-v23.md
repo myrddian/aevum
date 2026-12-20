@@ -62,8 +62,8 @@ All four return 0 on a machine without the adapter, the compact MiSTer profile.
 ## Running
 
 `cons32_machine_run` and `cons32_machine_run_watched_profile` end at the edge that posts a
-request, and return at once with no clocks while one is pending, so a host answers each block at
-the same edge in every run. `cons32_machine_step` and its profile variant run the edge regardless;
+request, so a host answers each block at the same edge in every run. A run that starts with a
+request pending runs on to its budget while the adapter waits, so a host can hold its medium. `cons32_machine_step` and its profile variant run the edge regardless;
 the adapter simply waits. A host answers the request and calls the run again for the rest of its
 budget.
 
