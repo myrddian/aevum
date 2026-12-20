@@ -12,7 +12,7 @@ when #config(CONS32_PGO_TRAIN, false) {
 	foreign import cons32 "../../build/libcons32.a"
 }
 
-ABI_VERSION :: 22
+ABI_VERSION :: 23
 SCRATCH_WORDS :: 16
 A_WORDS :: 256
 M_WORDS :: 16
@@ -73,7 +73,16 @@ GLYPH_RAM_BASE :: 0xf02b0000
 REGION_OFFSET :: GLYPH_RAM_OFFSET + GLYPH_RAM_BYTES
 REGION_BYTES :: 512
 SEQ_DEVICE_OFFSET :: REGION_OFFSET + REGION_BYTES
-DEVICE_BYTES :: SEQ_DEVICE_OFFSET + 640 * 4
+// The I/O adapter part (peripherals v15) ends every device payload, V1 and V2.
+ADAPTER_OFFSET :: SEQ_DEVICE_OFFSET + 640 * 4
+ADAPTER_BYTES :: 1280
+// Adapter requests and slot flags (ABI v23).
+ADAPTER_READ :: 1
+ADAPTER_WRITE :: 2
+MEDIUM_READ_ONLY :: 1
+MEDIUM_HOST :: 2
+MEDIUM_ATTENTION :: 4
+DEVICE_BYTES :: ADAPTER_OFFSET + ADAPTER_BYTES
 BUS_READY :: u64(1) << 32
 BUS_ERROR :: u64(1) << 33
 BUS_REFUSED :: u64(1) << 34
@@ -189,6 +198,10 @@ foreign cons32 {
 	cons32_disk_service      :: proc "c" (state: ^u8, service: u32) -> u32 ---
 	cons32_disk_request      :: proc "c" (state: ^u8, lba, tag: ^u32, write_sector: ^u8) -> u32 ---
 	cons32_disk_reply        :: proc "c" (state: ^u8, command, lba, tag, success: u32, read_sector: ^u8) -> u32 ---
+	cons32_adapter_mount     :: proc "c" (state: ^u8, target, sectors, flags: u32) -> u32 ---
+	cons32_adapter_request   :: proc "c" (state: ^u8, target, lba, tag: ^u32, write_block: ^u8) -> u32 ---
+	cons32_adapter_reply     :: proc "c" (state: ^u8, target, lba, tag, success: u32, read_block: ^u8) -> u32 ---
+	cons32_adapter_slot      :: proc "c" (state: ^u8, target: u32, sectors, flags: ^u32) -> u32 ---
 	cons32_devices_tick      :: proc "c" (state: ^u8) ---
 	cons32_devices_irq       :: proc "c" (state: ^u8) -> u32 ---
 	cons32_devices_bus       :: proc "c" (state: ^u8, command: Bus_Command, address, data, lanes: u32) -> u64 ---

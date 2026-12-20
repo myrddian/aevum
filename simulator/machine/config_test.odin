@@ -15,8 +15,8 @@ import cpu "cons32:simulator/bindings"
 
 @(test)
 config_sizes :: proc(t: ^testing.T) {
-	testing.expect_value(t, config_device_bytes(EMULATOR_1_CONFIG), 40_294_272)
-	testing.expect_value(t, config_device_bytes(EMULATOR_2_MIN_CONFIG), 53_095_296)
+	testing.expect_value(t, config_device_bytes(EMULATOR_1_CONFIG), 40_295_552)
+	testing.expect_value(t, config_device_bytes(EMULATOR_2_MIN_CONFIG), 53_096_576)
 	testing.expect_value(t, config_bus_contract(EMULATOR_1_CONFIG), 8)
 	testing.expect_value(t, config_bus_contract(EMULATOR_2_MIN_CONFIG), 9)
 
@@ -75,7 +75,7 @@ guest_features :: proc(t: ^testing.T, system: ^Machine) -> u32 {
 @(private = "file")
 expect_v2_machine :: proc(t: ^testing.T, system: ^Machine) {
 	testing.expect_value(t, system.config, EMULATOR_2_MIN_CONFIG)
-	testing.expect_value(t, len(system.devices), 53_095_296)
+	testing.expect_value(t, len(system.devices), 53_096_576)
 	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .Bus_Contract), 8 + 1)
 	version, ok := video_peek(system, GFX_VERSION)
 	testing.expect(t, ok)

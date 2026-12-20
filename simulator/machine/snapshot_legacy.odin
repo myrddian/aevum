@@ -103,7 +103,19 @@ legacy_device_bytes :: proc(version: u8) -> int {
 	case 15:
 		return cpu.SEQ_DEVICE_OFFSET
 	}
-	return cpu.DEVICE_BYTES
+	return cpu.ADAPTER_OFFSET
+}
+
+// A v16 to v20 payload with the adapter part of format v21 appended, all zero: an idle adapter
+// with target 0's resident medium and empty slots.
+@(private)
+adapter_device_payload :: proc(devices: []byte) -> ([]byte, bool) {
+	payload, error := make([]byte, len(devices) + cpu.ADAPTER_BYTES)
+	if error != nil {
+		return nil, false
+	}
+	copy(payload, devices)
+	return payload, true
 }
 
 // Validates the reserved bits of the source version, then extends it with reset state.

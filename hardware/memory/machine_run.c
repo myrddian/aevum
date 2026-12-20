@@ -175,6 +175,11 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
                       device_quiet_edges(clock.devices);
     }
     while (run.clocks < budget) {
+        /* The host answers an adapter request between edges, so the run ends at the edge that
+         * posts one, whatever the budget (peripherals v15, Timing). */
+        if (reg_read(clock.devices, ADAPTER_REQUEST) != 0) {
+            break;
+        }
         cpu->exec.irq = clock.irq;
         /* A proven quiet span also covers every enabled list channel and its bus requests. */
         if (clock.quiet != 0 && clock.irq == 0 && cpu->exec.phase == CONS32_INTERRUPT_WAIT) {

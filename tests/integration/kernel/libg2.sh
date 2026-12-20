@@ -174,8 +174,9 @@ echo "libg2: palette and display calls passed"
 
 # The assets: asset_heap, asset_page, surface_rules, upload_lock with free_busy, upload_guard and
 # upload_and_read, as the boot session. The host reads both of upload_and_read's 4,100-byte transfers from
-# VRAM, the last section of a snapshot (spec/snapshots/format-v19.md), at 800000.
+# VRAM, the section of a snapshot before the adapter part (spec/snapshots/format-v21.md), at 800000.
 VRAM_BYTES=16777216
+ADAPTER_BYTES=1280 # the adapter part after VRAM (spec/snapshots/format-v21.md)
 cp "$system_img" "$scratch/assets.img"
 "$disk_tool" "$scratch/assets.img" put "$assets" /BIN/TST/G2ASSET
 printf 'SESSION=/BIN/TST/G2ASSET\n' >"$scratch/boot.cfg"
@@ -187,7 +188,7 @@ printf 'SESSION=/BIN/TST/G2ASSET\n' >"$scratch/boot.cfg"
 grep -F -q 'LIBG2 asset checks passed' "$scratch/assets.txt" ||
     fail "the asset probe did not pass: $(grep -v '^ *$' "$scratch/assets.txt")"
 snapshot_bytes=$(wc -c <"$scratch/assets.c32s" | tr -d '[:space:]')
-read_vram=$(od -An -v -tx1 -j "$((snapshot_bytes - VRAM_BYTES + 0x800000))" -N 8200 \
+read_vram=$(od -An -v -tx1 -j "$((snapshot_bytes - ADAPTER_BYTES - VRAM_BYTES + 0x800000))" -N 8200 \
     "$scratch/assets.c32s" | tr -d '[:space:]')
 expected=$(awk 'BEGIN {
     for (i = 0; i < 4100; i++) printf "%02x", (3 + 7 * i + int(i / 256)) % 256

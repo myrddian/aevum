@@ -95,7 +95,7 @@ void test_disk_sectors(uint8_t *state)
     assert(read_word(state, DISK + 524) == (CONS32_BUS_READY | 65536));
     assert(cons32_devices_bus(state, CONS32_BUS_READ, DISK + 524, 0, 3) == FAILURE);
     assert(cons32_devices_bus(state, CONS32_BUS_WRITE, DISK + 524, 0, 1) == FAILURE);
-    assert(read_word(state, DISK + 528) == FAILURE);
+    assert(read_word(state, DISK + 528) == CONS32_BUS_READY); /* TARGET, peripherals v15 */
 
     assert(write_word(state, DISK + 512, 7) == CONS32_BUS_READY);
     assert(write_word(state, DISK + 520, 1) == CONS32_BUS_READY);

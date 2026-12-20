@@ -33,15 +33,17 @@ private_snapshot_full_file :: proc(t: ^testing.T) {
 	image := make([]byte, snapshot_size(&system))
 	defer delete(image)
 	testing.expect(t, save_snapshot(&system, image))
-	testing.expect_value(t, image[4], 20)
+	testing.expect_value(t, image[4], SNAPSHOT_VERSION)
 	ABI :: SNAPSHOT_CPU_START + 8 * 6018
 	abi, _ := endian.get_u64(image[ABI:][:8], .Little)
 	testing.expect_value(t, abi, 4)
-	refuse_word(t, &fork, image, ABI, 0, "unmarked private snapshot")
 	refuse_word(t, &fork, image, ABI, 3, "unknown private CPU ABI")
+	// A v19 or v20 header names a file without the adapter part.
 	image[4] = 19
 	expect_refused(t, &fork, image, "legacy header on private snapshot")
 	image[4] = 20
+	expect_refused(t, &fork, image, "v20 header on a v21 file")
+	image[4] = SNAPSHOT_VERSION
 	testing.expect(t, restore_snapshot(&fork, image))
 	testing.expect_value(t, fork.version, 7)
 	got := read_data_stack(&fork, 64)

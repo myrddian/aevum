@@ -13,7 +13,7 @@
 
 enum pcm_word { PCM_SAMPLE, PCM_SLOT, PCM_COUNT, PCM_UNDERRUN, PCM_DATA };
 
-_Static_assert(SOUND_PCM_OFFSET + 4 * (PCM_DATA + SOUND_PCM_WORDS) <= CONS32_DEVICE_BYTES,
+_Static_assert(SOUND_PCM_OFFSET + 4 * (PCM_DATA + SOUND_PCM_WORDS) <= CONS32_ADAPTER_OFFSET,
                "PCM ingress fits the v19 device suffix");
 
 static uint32_t pcm_read(const uint8_t *state, uint32_t word)

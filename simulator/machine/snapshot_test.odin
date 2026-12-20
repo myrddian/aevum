@@ -115,12 +115,12 @@ restore_rejects_old_snapshot_versions :: proc(t: ^testing.T) {
 	defer delete(snapshot)
 	testing.expect(t, save_snapshot(&system, snapshot))
 	testing.expect_value(t, string(snapshot[:12]), SNAPSHOT_HEADER + "\x00\x00\x00\x01")
-	testing.expect_value(t, SNAPSHOT_SIZE, 57_250_784)
+	testing.expect_value(t, SNAPSHOT_SIZE, 57_252_064)
 	// The working SCENE_SIZE is the second video word in the appended block.
 	SCENE_SIZE_OFFSET :: SNAPSHOT_ROM_END + cpu.VIDEO_OFFSET + 4
 	testing.expect_value(t, string(snapshot[SCENE_SIZE_OFFSET:][:4]), "\x80\x02\xe0\x01")
 	expected := inspect(&fork)
-	for version in ([?]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 255}) {
+	for version in ([?]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 255}) {
 		snapshot[4] = version
 		testing.expectf(t, !restore_snapshot(&fork, snapshot), "version %d accepted", version)
 	}
@@ -144,7 +144,7 @@ restore_v16_sequencer_irq_and_reserved_sample_slot :: proc(t: ^testing.T) {
 	irq_offset := cpu.REGISTER_OFFSET + 4 * 22
 	endian.put_u32(system.devices[irq_offset:][:4], .Little, 0x100)
 	testing.expect(t, save_snapshot(&system, snapshot))
-	legacy := legacy_snapshot_fixture(snapshot, 16, cpu.DEVICE_BYTES)
+	legacy := legacy_snapshot_fixture(snapshot, 16, cpu.ADAPTER_OFFSET)
 	defer delete(legacy)
 	testing.expect(t, restore_snapshot(&fork, legacy))
 	irq, _ := endian.get_u32(fork.devices[irq_offset:][:4], .Little)

@@ -27,7 +27,7 @@ enum {
 
 static void abi_version(void)
 {
-    assert(cons32_cpu_abi_version() == 22 && CONS32_ABI_VERSION == 22);
+    assert(cons32_cpu_abi_version() == 23 && CONS32_ABI_VERSION == 23);
     assert(CONS32_CPU_SNAPSHOT_WORDS == WORDS);
 }
 

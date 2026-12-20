@@ -94,7 +94,7 @@ snapshot_v15_mid_queue_replays :: proc(t: ^testing.T) {
 	defer delete(snapshot)
 	testing.expect(t, save_snapshot(&system, snapshot))
 	testing.expect_value(t, string(snapshot[:8]), SNAPSHOT_HEADER)
-	testing.expect_value(t, len(snapshot) - SNAPSHOT_ROM_END, V15_DEVICE_BYTES + 2560)
+	testing.expect_value(t, len(snapshot) - SNAPSHOT_ROM_END, V15_DEVICE_BYTES + 2560 + cpu.ADAPTER_BYTES)
 	if !testing.expect(t, restore_snapshot(&fork, snapshot)) {
 		return
 	}

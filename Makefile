@@ -150,7 +150,8 @@ build/component-tests: $(CPU_TEST_SOURCES) $(wildcard tests/components/*.h) buil
 
 DEVICE_TEST_SOURCES = $(wildcard tests/components/test_devices*.c)
 
-build/device-tests: $(DEVICE_TEST_SOURCES) tests/components/device_test.h build/libcons32.a
+build/device-tests: $(DEVICE_TEST_SOURCES) tests/components/device_test.h tests/components/adapter_test.h \
+                    build/libcons32.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) $(DEVICE_TEST_SOURCES) build/libcons32.a -o $@
 
 SOUND_TEST_SOURCES = $(wildcard tests/components/sound_*.c)
