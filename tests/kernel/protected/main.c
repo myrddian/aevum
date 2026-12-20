@@ -65,7 +65,7 @@ static void report_probes(void)
 static bool check_counters(void)
 {
     const PStats *stats = &protected_stats;
-    bool ok = expect(stats->terminated == 3, "three tasks terminated");
+    bool ok = expect(stats->terminated == 4, "four tasks terminated");
 
     ok = expect(stats->interrupts > 0, "a user interrupt resumed") && ok;
     ok = expect(stats->unknown == 2 && stats->refused == 2, "unknown and refused counts") && ok;
@@ -123,6 +123,8 @@ void KernelMain(void)
     params[PTEST_MODE] = PTEST_DEVICE;
     code = run("PDEVICE", params);
     ok = expect(code == -1, "a device access without its claim ends with -1") && ok;
+    params[PTEST_MODE] = PTEST_BANK;
+    ok = expect(run("PBANK", params) == -1, "direct bank START refused") && ok;
     params[PTEST_MODE] = PTEST_COMMIT;
     code = run("PCOMMIT", params);
     ok = expect(code == -1, "a store to COMMIT ends with -1") && ok;

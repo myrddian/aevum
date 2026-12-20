@@ -52,7 +52,7 @@ privileged one does, and a trapped access never reaches the bus.
 
 The sound claim is the one `SoundAcquire` takes for any task, so v17 adds export 31,
 `SoundAcquire`, to the [services](kernel-v16.md#services), with no argument. The claim is
-released when the task ends. A byte, halfword or block access, `OUTW`, an access no driver
+released when the task ends. An access no driver
 owns, an access without the claim and a register's refusal all end the task with -1 and a
 `TRAP task` line, as any unrepaired fault does. Each emulated access costs a full user exit
 and service, so a driver suits register traffic, not sample streams; a later release can add
@@ -87,21 +87,21 @@ needed returns -14 before the file system is entered.
 ## Pointers
 
 A system call's pointer into an untouched stack page maps that page as the access would, before
-the range is checked, so a program may pass a local variable it has not yet written. Pages are
-only added while a process lives and a process has one thread, so a checked page still cannot be
-unmapped while a service runs. Pointers anywhere else are checked exactly as in v16.
+the range is checked, so a program may pass a local variable it has not yet written. A process has one thread. Sequencer DATA views can be
+revoked while a service blocks, so each copy translates again under the kernel lock in
+pieces of at most 128 bytes. Pointers anywhere else are checked exactly as in v16.
 
 ## Graphics
 
 Following [ADR 0076](../../docs/adr/0076-driver-requests.md), a protected program uses Graphics
-V2 through the graphics libraries unchanged, except where they block-move into a device.
+V2 through the graphics libraries through its device registers and requests.
 
 - **Calls.** `GraphicsAcquire`, `GraphicsOwned`, `GraphicsEpoch`, `GraphicsRestores`,
   `GraphicsWait`, `WaitFrame` and `SceneLessee` are served as for a privileged task.
   `GraphicsCommit` and `GraphicsUploadOpen` return -13 unless the task holds the graphics claim.
   `SymLookup` returns the stub address of a served export, which equals its shim address, and 0
   for any other name.
-- **Trapped pages.** For the claim owner the graphics driver performs a word access as the
+- **Trapped pages.** For the claim owner the graphics driver performs an access as the
   sound driver does. Without the claim a store is dropped and a load reads 0, so a program that
   loses the screen runs on and finds the loss at its next call, as it finds a device LOST. A store
   to `COMMIT`, `UPLOAD_DEST`, `UPLOAD_LENGTH`, `UPLOAD_CONTROL` other than ABORT (2), or a
@@ -118,16 +118,38 @@ V2 through the graphics libraries unchanged, except where they block-move into a
 | 2 | `RESULT(out)` | Writes `COMMIT_RESULT` and `COMMIT_SEQ`, read with interrupts off, to `out[0]` and `out[1]`. Returns 0, or -14 |
 | 3 | `DOWNLOAD(out, words)` | Pops up to `words` (1 to 16,384) words of PP job data into word-aligned `out` as the PP makes them available, and returns how many: fewer once none has arrived for 256 reads, -6 when none did. The kernel reads the port itself; no program drives a DMA bank ([ADR 0075](../../docs/adr/0075-sequencer-jobs-on-compact-dma.md)) |
 
-- **Blocks.** A `MOVEW` or `FILLW` that faults on a page a driver owns is finished in the same
+- **Blocks.** A `MOVEW`, `MOVEB`, `FILLW`, `FILLB` or `OUTW` that faults on a page a driver owns is finished in the same
   exit: the kernel performs its remaining units in order, forwards or backwards as the CPU would,
   each device word through its driver and each RAM word through the process's tables, and
   replaces the three operands with 0. More than 4,096 units are done 4,096 at an exit, the rest
-  left in the operands for the retry at PC. A unit the driver refuses ends the task. Byte blocks,
-  `OUTW` and the rectangle operations at a device page are not emulated and end the task.
+  left in the operands for the retry at PC. A unit the driver refuses ends the task. For `OUTW` only the RAM source
+  advances. `MOVER`, `FILLR` and `MOVEK` use the eight-word user descriptor. They checkpoint
+  addresses and row and column progress between chunks. The final chunk returns zero without
+  writing the descriptor. A refused unit ends the task and earlier writes stand.
+- **Narrow accesses.** A byte or aligned halfword load selects and extends its lane of a
+  driver read. Partial stores merge lanes under the lock only in the palette, Copper, slot,
+  list and glyph storage windows and sound controls `F005B010` and `F005B014`. The driver
+  never reads a command or a FIFO to construct a partial write.
 - **Instructions.** A privilege trap at `DI` or `EI` resumes after the instruction with nothing
   changed; user interrupts stay enabled. `RDCTX 7` pushes the user's IE, 1, and `RDCTX 2` and
   `RDCTX 3` push the data stack's limit and base, in either the short or the long form. Any other
   privileged instruction, and `RDCTX` of another selector, ends the task.
+
+## Sequencer jobs
+
+[ADR 0075](../../docs/adr/0075-sequencer-jobs-on-compact-dma.md) keeps the physical DMA
+banks in the kernel. A direct START store terminates the caller. The doorbell is a checked
+job submission. `SeqOpen` and `SeqPrepareGraphics` copy the configuration, list and descriptors
+from the caller, including the immutable payload for a prepared job. The kernel validates the
+copies and translates checked DATA offsets to physical addresses before starting the bank.
+A job cannot use MOVE to bypass the protected commit and upload rules.
+
+`SeqData` maps only the job's private, page-aligned, zero-padded data allocation, up to
+1 MiB, at `00800000` plus 1 MiB per bank. No list or descriptor is user writable after
+admission. Closing or revoking the job unmaps the allocation before reuse and invalidates
+cached translations on reentry. `SeqStatus`, `SeqStopStatus` and `SeqWait` copy status back
+with the physical error address cleared. `SeqStartGraphics`, `SeqPublish`, `SeqFinish` and
+`SeqClose` use the same ownership and claim checks as other tasks.
 
 ## Private pair heaps
 
@@ -164,13 +186,13 @@ the graphics driver. On a Graphics V2 machine it then takes the graphics claim, 
 back a slot word, fills and moves eight slot words with `FILLW` and `MOVEW`, uploads 64 words
 through `UPLOAD` and 64 more with a `MOVEW` into the window, waiting for each to drain, and reads
 the commit pair through `RESULT`. A commit mode stores to `COMMIT` and must end with -1, so the
-test kernel requires three terminated tasks. The same `make test-mmu-kernel-model` and
+test kernel requires four terminated tasks including the raw bank store. The
+[transfer guest](../../tests/kernel/protected/ptest_transfers.c) exercises narrow operations,
+byte blocks, rectangles, `OUTW`, checked job submission and DATA revocation. The same `make test-mmu-kernel-model` and
 `sh fpga/test/compact/test.sh --mmu` runs cover it; the model's script requires the graphics
 checks on its Graphics V2 run.
 
 ## Not in this release
 
-Byte blocks and rectangle operations at device pages; drivers
-for the CSC DMA banks, which take physical addresses and need the doorbell translation of ADR 0069; wrappers for the sequencer jobs; narrow and block device accesses;
-demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
+Demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
 reclaiming stack pages before the task ends; and the remaining items of v16.

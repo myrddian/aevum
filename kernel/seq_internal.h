@@ -37,6 +37,8 @@ typedef struct SeqJob {
     uint32_t allocation, pages, data, bytes, authority, scratch, scratch_bytes;
     uint32_t list_count, descriptor_count;
     bool immutable_data;
+    uint32_t *view; /* Optional mapping of DATA only. Drop before losing ownership. */
+    void (*detach)(struct SeqJob *job);
     uint32_t wait_mask, wait_start, wait_ms;
 } SeqJob;
 
@@ -76,6 +78,7 @@ SeqJob *seq_find_prepared(uint32_t handle);
 int32_t seq_new_handle(SeqJob *job);
 uint32_t seq_status_read(const SeqJob *job, SeqStatusInfo *status);
 void seq_reap(void);
+int32_t seq_open_protected(const SeqConfig *config);
 void seq_free_job(SeqJob *job);
 #endif
 

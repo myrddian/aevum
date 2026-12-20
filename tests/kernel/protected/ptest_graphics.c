@@ -136,6 +136,9 @@ int32_t ptest_graphics(const uint32_t *params)
         return 92;
     }
     result = check_slot();
+    if (!result) {
+        result = ptest_transfers();
+    }
     if (result == 0) {
         result = check_upload();
     }

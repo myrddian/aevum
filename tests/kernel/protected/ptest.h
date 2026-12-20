@@ -21,6 +21,7 @@ enum {
     PTEST_PARAMS
 };
 
+#define PTEST_BANK 5u
 #define PTEST_PAIRS 4u
 #define PTEST_FULL 0u
 #define PTEST_FAULT 1u
@@ -44,6 +45,7 @@ enum {
 #define PTEST_DEEP_WORDS 2048u /* 8 KiB of locals, below the stack's top page */
 
 /* ptest_graphics.c: graphics from user mode, 0 or an exit code from 90. */
+int32_t ptest_transfers(void);
 int32_t ptest_graphics(const uint32_t *params);
 
 /* A register-heavy loop with no calls. An interrupt taken inside it must leave the result as an

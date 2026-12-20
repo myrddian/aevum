@@ -12,8 +12,8 @@
  * follows a user pointer physically: each page of a range is translated through the calling
  * process's tables and must be mapped for the user, and writable for a copy-out, before any byte
  * moves. An untouched stack page is mapped here, as the access itself would map it (repair.c).
- * A range that wraps past FFFFFFFF is refused. Pages are only ever added while a process lives,
- * and a process has one thread, so nothing can unmap a checked page while a service runs. */
+ * A range that wraps past FFFFFFFF is refused. The sequencer DATA window may disappear
+ * during a service. Recheck it under the job lock for each bounded copy. */
 
 static uint32_t need_for(bool write)
 {
@@ -55,38 +55,51 @@ static uint32_t page_part(uint32_t va, uint32_t bytes)
     return bytes < left ? bytes : left;
 }
 
-int32_t user_copy_in(void *dst, uint32_t va, uint32_t bytes)
+/* Revoke and page recycling use the same scheduler lock. All other
+ * mappings stay valid for the duration of a syscall on this task. */
+static int32_t transfer(void *buffer, uint32_t va, uint32_t bytes, bool write)
 {
-    const PProcess *process = protected_current();
-    uint8_t *out = dst;
-    int32_t result = user_check(va, bytes, false);
+    PProcess *process = protected_current();
+    uint8_t *p = buffer;
+    int32_t result = user_check(va, bytes, write);
 
-    while (result == 0 && bytes != 0) {
+    while (result == 0 && bytes) {
         uint32_t part = page_part(va, bytes);
+        bool job = (va >> 22) == (PVA_JOBS >> 22);
+        uint32_t address;
 
-        memcpy(out, (const void *)protected_translate(process, va, PTE_V | PTE_U), part);
-        out += part;
+        if (job) {
+            if (part > 128u) {
+                part = 128u;
+            }
+            kernel_lock();
+        }
+        address = protected_translate(process, va, need_for(write));
+        if (!address) {
+            result = KERR_FAULT;
+        } else if (write) {
+            memcpy((void *)address, p, part);
+        } else {
+            memcpy(p, (const void *)address, part);
+        }
+        if (job) {
+            kernel_unlock();
+        }
+        p += part;
         va += part;
         bytes -= part;
     }
     return result;
 }
 
+int32_t user_copy_in(void *dst, uint32_t va, uint32_t bytes)
+{
+    return transfer(dst, va, bytes, false);
+}
+
 int32_t user_copy_out(uint32_t va, const void *src, uint32_t bytes)
 {
-    const PProcess *process = protected_current();
-    const uint8_t *in = src;
-    int32_t result = user_check(va, bytes, true);
-
-    while (result == 0 && bytes != 0) {
-        uint32_t part = page_part(va, bytes);
-
-        memcpy((void *)protected_translate(process, va, PTE_V | PTE_U | PTE_W), in, part);
-        in += part;
-        va += part;
-        bytes -= part;
-    }
-    return result;
+    return transfer((void *)src, va, bytes, true);
 }
 
 /* Copies the string at va, its NUL included, into dst, max bytes at most, max at least 1, page by
@@ -95,21 +108,15 @@ int32_t user_copy_out(uint32_t va, const void *src, uint32_t bytes)
  * KERR_FAULT when a byte it needs lies in a page the user cannot read. */
 int32_t user_string_in(char *dst, uint32_t va, uint32_t max)
 {
-    const PProcess *process = protected_current();
     uint32_t length = 0;
 
     while (length + 1u < max) {
         uint32_t part = page_part(va, max - 1u - length);
-        const char *from;
-        uint32_t i;
-
-        if (user_check(va, 1u, false) != 0) {
+        if (user_copy_in(dst + length, va, part) != 0) {
             return KERR_FAULT;
         }
-        from = (const char *)protected_translate(process, va, PTE_V | PTE_U);
-        for (i = 0; i < part; i++) {
-            dst[length] = from[i];
-            if (from[i] == 0) {
+        for (uint32_t i = 0; i < part; i++) {
+            if (dst[length] == 0) {
                 return (int32_t)length;
             }
             length++;

@@ -214,11 +214,17 @@ static bool prepare(SeqJob *job, const SeqConfig *config, const void *source)
     return true;
 }
 
-static int32_t admit(SeqJob *job, Task *owner, const SeqConfig *config, const void *source)
+/* A user view must never alias even a single command or descriptor byte. */
+static int32_t admit(SeqJob *job, Task *owner, const SeqConfig *config, const void *source, bool user)
 {
     uint32_t list_bytes = 8u * config->list_count;
     uint32_t desc_bytes = 16u * config->descriptor_count;
-    uint32_t pages = (list_bytes + desc_bytes + config->data_bytes + PAGE_SIZE - 1u) / PAGE_SIZE;
+    uint32_t offset = list_bytes + desc_bytes;
+
+    if (user && config->data_bytes) {
+        offset = (offset + PAGE_SIZE - 1u) & ~(PAGE_SIZE - 1u);
+    }
+    uint32_t pages = (offset + config->data_bytes + PAGE_SIZE - 1u) / PAGE_SIZE;
     uint32_t base = PagesAlloc(pages);
 
     if (base == 0) {
@@ -230,13 +236,17 @@ static int32_t admit(SeqJob *job, Task *owner, const SeqConfig *config, const vo
     job->authority = config->authority;
     job->scratch = config->scratch_base;
     job->scratch_bytes = config->scratch_bytes;
-    job->data = config->data_bytes == 0 ? 0 : base + list_bytes + desc_bytes;
+    job->data = config->data_bytes == 0 ? 0 : base + offset;
     job->bytes = config->data_bytes;
     job->list_count = config->list_count;
     job->descriptor_count = config->descriptor_count;
 
     kernel_unlock();
     bool valid = prepare(job, config, source);
+    if (user && job->bytes) {
+        uint32_t padding = pages * PAGE_SIZE - offset - job->bytes;
+        memset((void *)(job->data + job->bytes), 0, padding);
+    }
     kernel_lock();
     int32_t rejected = valid ? KERR_NOT_FOUND : KERR_INVALID;
     if (!valid || !permitted(owner, config)) {
@@ -256,7 +266,7 @@ static int32_t admit(SeqJob *job, Task *owner, const SeqConfig *config, const vo
     return seq_new_handle(job);
 }
 
-static int32_t open_job(const SeqConfig *input, const void *source)
+static int32_t open_job(const SeqConfig *input, const void *source, bool user)
 {
     if (!seq_ram(input, sizeof *input)) {
         return KERR_INVALID;
@@ -275,7 +285,7 @@ static int32_t open_job(const SeqConfig *input, const void *source)
                 seq_reap();
                 SeqJob *job = available_job(&config);
                 if (job != NULL) {
-                    result = admit(job, task, &config, source);
+                    result = admit(job, task, &config, source, user);
                 }
             }
         }
@@ -286,12 +296,17 @@ static int32_t open_job(const SeqConfig *input, const void *source)
 
 int32_t SeqOpen(const SeqConfig *input)
 {
-    return open_job(input, NULL);
+    return open_job(input, NULL, false);
+}
+
+int32_t seq_open_protected(const SeqConfig *input)
+{
+    return open_job(input, NULL, true);
 }
 
 int32_t SeqPrepareGraphics(const SeqConfig *input, const void *source)
 {
-    return source == NULL ? KERR_INVALID : open_job(input, source);
+    return source == NULL ? KERR_INVALID : open_job(input, source, false);
 }
 
 int32_t SeqStartGraphics(uint32_t handle)

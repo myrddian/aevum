@@ -17,9 +17,6 @@
  * task as an unrepaired fault does. A trapped access never reaches the bus, so the driver
  * performs it exactly once. */
 
-#define OP_LOAD 0x0Cu
-#define OP_STORE 0x0Du
-
 static const PDriver *find_driver(const PDriver *drivers, uint32_t count, uint32_t va)
 {
     uint32_t i;
@@ -55,40 +52,21 @@ static uint32_t opcode_at(const PProcess *process)
     return code != 0 ? *(const uint8_t *)code : 0u;
 }
 
-/* Emulates process's last exit and returns true when it was a word load or store that a driver
- * owns and allows, leaving the frame to resume at NPC. Returns false, changing nothing, for every
- * other exit. Called in the task's service of its exit (exit.c), so a driver may take the lock. */
+/* The decoder of each operation owns the frame edits on success. */
 bool protected_device(PProcess *process)
 {
-    uint32_t *frame = process->frame;
-    uint32_t va = frame[PFRAME_FAULT_ADDRESS];
-    uint32_t count = frame[PFRAME_COUNT];
-    uint32_t *tos = &frame[PFRAME_OPERANDS + count - 1u];
-    const PDriver *driver = protected_driver_of(va);
+    uint32_t va = process->frame[PFRAME_FAULT_ADDRESS];
     uint32_t opcode;
-    uint32_t value;
 
-    if ((process->status & ~MMU_STATUS_WRITE) != (MMU_STATUS_USER | MMU_KIND_ABSENT) || driver == NULL) {
+    if ((process->status & ~MMU_STATUS_WRITE) != (MMU_STATUS_USER | MMU_KIND_ABSENT) ||
+        protected_driver_of(va) == NULL) {
         return false;
     }
     opcode = opcode_at(process);
-    if (opcode == OP_LOAD && count >= 1u && *tos == va) {
-        if (!driver->load(process, va, &value)) {
-            return false;
-        }
-        *tos = value;
-    } else if (opcode == OP_STORE && count >= 2u && *tos == va) {
-        if (!driver->store(process, va, tos[-1])) {
-            return false;
-        }
-        frame[PFRAME_COUNT] = count - 2u;
-    } else if (protected_block(process, opcode)) {
-        protected_stats.devices++;
-        return true; /* the block has set PC itself */
-    } else {
-        return false; /* a narrow access, a byte block or OUTW: not emulated */
+    if (!protected_scalar(process, opcode) && !protected_block(process, opcode) &&
+        !protected_rectangle(process, opcode)) {
+        return false;
     }
-    frame[PFRAME_PC] = frame[PFRAME_NPC];
     protected_stats.devices++;
     return true;
 }

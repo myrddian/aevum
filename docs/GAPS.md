@@ -22,7 +22,7 @@ it. Remove a gap from this list in the change that closes it.
   mapped on first touch ([kernel v16](../spec/abi/kernel-v16.md),
   [kernel v17](../spec/abi/kernel-v17.md), `kernel/protected/`).
 - Trapped-device (VxD) drivers for the sound page, keyboard and pointer, the file calls, Graphics
-  V2 and block moves into device pages, with driver requests for what a trap cannot carry
+  V2, narrow accesses, line and rectangle operations and kernel-mediated sequencer jobs
   ([ADR 0069](adr/0069-resumable-protected-entry.md), [ADR 0076](adr/0076-driver-requests.md)).
 - The I/O adapter in the specification, the C model, the emulator (`--disk N=FILE`,
   `--disk-ro`) and the kernel ([ADR 0074](adr/0074-scsi-style-io-adapter.md),
@@ -36,7 +36,7 @@ it. Remove a gap from this list in the change that closes it.
   calls `protected_run`, and `kernel/protected/` is not linked into the default kernel.
 - ADR 0073 is still *proposed*. Its section "Programs run in user mode by default" sets three
   conditions for the flip: the restart rules pass in RTL, emulator and model (done); graphics,
-  sound and input work from user mode (mostly done, see gap 4); per-process pair-heap state (done).
+  sound and input work from user mode (covered by protected tests); per-process pair-heap state (done).
 - Closes when: the default kernel links the protected code, the shell and loader start programs
   as protected processes, a launch flag keeps privileged programs possible, ADR 0073 is
   accepted, and every demo and the GUI still pass their tests.
@@ -54,20 +54,6 @@ it. Remove a gap from this list in the change that closes it.
 - Closes when: a protected program can allocate and free memory well beyond physical RAM's
   current use through a heap that maps pages on first touch, the C library links for protected
   programs, and a test maps and touches pages above 4 MiB and far up the address space.
-
-## 4. VxD drivers do not cover every device use
-
-From kernel v17 "Not in this release":
-
-- Byte blocks and rectangle operations (MOVER, FILLR) at device pages.
-- Narrow (byte and halfword) and block device accesses.
-- Drivers for the CSC DMA banks, which take physical addresses and need the doorbell
-  translation of ADR 0069.
-- Wrappers for the sequencer jobs (ADR 0075).
-
-A protected program that uses any of these ends at that access. Closes when: each has a driver
-or emulation with a test in `tests/kernel/protected/`, run by `make test-mmu-kernel-model` and
-`sh fpga/test/compact/test.sh --mmu`.
 
 ## 5. Protected mode has not run on the board or with real programs
 

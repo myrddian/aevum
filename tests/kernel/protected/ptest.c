@@ -334,6 +334,10 @@ static int32_t check_pairs(void)
 
 int _start(const uint32_t *params)
 {
+    if (params[PTEST_MODE] == PTEST_BANK) {
+        *(volatile uint32_t *)0xF005E124u = 1u; /* START may only come from an admitted job */
+        TaskExit(4);
+    }
     if (params[PTEST_MODE] == PTEST_PAIRS) {
         TaskExit(check_pairs());
     }

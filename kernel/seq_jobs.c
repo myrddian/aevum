@@ -108,6 +108,9 @@ void seq_free_job(SeqJob *job)
 {
     uint32_t handle_generation = job->handle_generation;
 
+    if (job->view != NULL) {
+        job->detach(job);
+    }
     if (job->pages != 0) {
         PagesFree(job->allocation, job->pages);
     }
@@ -144,6 +147,9 @@ static void revoke(SeqJob *job)
     }
     uint32_t channel = seq_channel_of(job);
 
+    if (job->view != NULL) {
+        job->detach(job);
+    }
     job->owner = NULL;
     job->wait_mask = 0;
     if (seq_bank_read(channel, SQ_GENERATION) == job->generation) {

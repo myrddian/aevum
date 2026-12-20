@@ -80,6 +80,7 @@ enum {
 #define PVA_DS_BASE (PVA_DS_LIMIT + PSTACK_PAGES * PAGE_SIZE)
 #define PVA_RS_BASE (PVA_RS_LIMIT + PSTACK_PAGES * PAGE_SIZE)
 #define PVA_LEAF_END 0x00400000u
+#define PVA_JOBS 0x00800000u /* one leaf, 1 MiB of DATA per channel */
 #define PSERVICES 256u     /* stubs: one per service number below this */
 #define PPARAM_WORDS 16u   /* the words a starter passes in the parameter page */
 
@@ -126,6 +127,8 @@ bool protected_instruction(PProcess *process);
 
 /* services_graphics.c: the graphics calls, DriverRequest and SymLookup, and the request hooks
  * that protected_init installs. */
+extern const PService protected_seq_services[];
+extern const uint32_t protected_seq_count;
 extern const PService protected_graphics_services[];
 extern const uint32_t protected_graphics_service_count;
 void protected_requests_init(void);
@@ -189,7 +192,11 @@ extern const uint32_t protected_graphics_driver_count;
 extern const PDriver protected_system_drivers[];
 extern const uint32_t protected_system_driver_count;
 const PDriver *protected_driver_of(uint32_t va);
+bool protected_read(PProcess *process, uint32_t va, uint32_t width, uint32_t *value);
+bool protected_write(PProcess *process, uint32_t va, uint32_t width, uint32_t value);
+bool protected_scalar(PProcess *process, uint32_t opcode);
 bool protected_block(PProcess *process, uint32_t opcode);
+bool protected_rectangle(PProcess *process, uint32_t opcode);
 void protected_services_init(void);
 const PService *protected_service(uint32_t number);
 extern const PService *protected_services[PSERVICES];
