@@ -91,6 +91,7 @@ class GuiFrame {
 // the next scanout), so one shadow serves both draw pages: cells is the console's grid as last
 // drawn, two bytes a cell as ConCells copies it, and words the glyph-plane cells drawn from it.
 #define GUI_PANES_MAX 16
+#define GUI_PATCH_PARTS 4 // separate patches a shared pane keeps for one packed upload
 #define PANE_COLUMNS_MAX 128
 #define PANE_ROWS_MAX 64
 
@@ -153,6 +154,8 @@ class Pane {
     I32 shared_id;  // handle to both images, unique for the lifetime of this pane
     U8 *shared_base;
     I32 patch[4]; // pending shared damage, merged until the next visible upload
+    I32 patch_parts[GUI_PATCH_PARTS * 4]; // the same damage as separate patches, while they fit,
+    I32 patch_part_count;                 // or GUI_PATCH_PARTS + 1 once they did not
     Bool shared_dirty; // a new front image awaits its first copy
     U8 *surface;    // a pixel pane's surface, surface_w x surface_h bytes (ConSurface)
     I32 surface_w;

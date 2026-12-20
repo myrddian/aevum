@@ -91,6 +91,28 @@ static I32 ClientOpen(class GuiState *g, KMessage *msg)
     return 0;
 }
 
+// Keep each patch as well as the bounding box, so the upload can pack them
+// side by side: two columns far apart cost two columns, not the span between.
+// An overlapping patch joins the one it overlaps; too many fall back to the box.
+static U0 PatchPart(class Pane *p, I32 *rect)
+{
+    I32 n = p->patch_part_count;
+    I32 merged[4];
+    for (I32 i = 0; i < n && n <= GUI_PATCH_PARTS; i++) {
+        I32 *part = p->patch_parts + i * 4;
+        if (rect[0] < part[0] + part[2] && part[0] < rect[0] + rect[2] &&
+            rect[1] < part[1] + part[3] && part[1] < rect[1] + rect[3]) {
+            PixelsUnion(rect, part, merged);
+            memcpy(part, merged, sizeof(merged));
+            return;
+        }
+    }
+    if (n < GUI_PATCH_PARTS) {
+        memcpy(p->patch_parts + n * 4, rect, sizeof(merged));
+    }
+    p->patch_part_count = n < GUI_PATCH_PARTS ? n + 1 : GUI_PATCH_PARTS + 1;
+}
+
 // A patch leaves ownership unchanged. Copy before acknowledging so the
 // client can immediately reuse its back page, even while hidden or lent.
 static I32 ClientPatch(class Pane *p, GuiPatch *patch)
@@ -122,6 +144,7 @@ static I32 ClientPatch(class Pane *p, GuiPatch *patch)
     I32 merged[4];
     PixelsUnion(rect, p->patch, merged);
     memcpy(p->patch, merged, sizeof(merged));
+    PatchPart(p, rect);
     return 0;
 }
 
@@ -168,6 +191,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             return ClientPatch(p, &patch);
         }
         memset(p->patch, 0, sizeof(p->patch));
+        p->patch_part_count = 0;
         p->surface = p->shared_base + range.offset;
         p->shared_dirty = true;
         return 0;

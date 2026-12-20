@@ -167,7 +167,12 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
         dirty[3] = h;
     }
     if (!failure && (update || damage)) {
-        ScreenUpload(p, dirty[0], dirty[1], dirty[2], dirty[3]);
+        if (!update && p->kind == PANE_SHARED && p->patch_part_count > 1 &&
+            p->patch_part_count <= GUI_PATCH_PARTS) {
+            ScreenUploadParts(p, p->patch_parts, p->patch_part_count);
+        } else {
+            ScreenUpload(p, dirty[0], dirty[1], dirty[2], dirty[3]);
+        }
         CoreRect area = {p->x + dirty[0], p->y + 16 + dirty[1], dirty[2], dirty[3]};
         CoreRect hit;
         if (Intersect(area, Bounds(p), &hit)) {
@@ -176,6 +181,7 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     }
     p->shared_dirty = failure != 0;
     memset(p->patch, 0, sizeof(p->patch));
+    p->patch_part_count = 0;
 }
 
 static U0 DeskImages(class GuiState *g)
