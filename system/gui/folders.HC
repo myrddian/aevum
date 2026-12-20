@@ -179,7 +179,7 @@ static U0 ObjectTag(class GuiState *g)
     U32 bg = dest == NO_FOLDER ? t->icon_back : t->icon;
     I32 w = DeskClamp(strlen(o->label) + 3, 4, 22);
     I32 x = DeskClamp(g->pointer_x / 8 + 2, 0, GUI_COLUMNS - w);
-    I32 y = DeskClamp(g->pointer_y / 16 + 1, 1, GUI_PANE_TOP + AreaRows() - 1);
+    I32 y = DeskClamp(g->pointer_y / 16 + 1, 1, DESK_BOTTOM / GUI_CELL_H - 1);
     shown.x = x;
     shown.y = y;
     shown.w = w;

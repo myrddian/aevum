@@ -11,7 +11,7 @@
 // one checked, then DESKTOP's windows by name in slot order, the focused one checked and each
 // minimised one marked with a -, then About
 // CONS-32. Choosing a theme switches to it, and a window raises and focuses it, showing it again
-// when it was hidden, as the taskbar that the V2 display no longer has did; the tree is built as it
+// when it was hidden, as its taskbar button does (desktop.HC); the tree is built as it
 // opens, so the corner lists them whichever window's menus the bar shows. About opens a small text
 // pane whose task, a function of the GUI's, prints the kernel's version line and then waits.
 

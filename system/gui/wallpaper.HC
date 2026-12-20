@@ -6,7 +6,7 @@
 
 // A four-pixel sunset over the lake. Generate a strip at a time on the
 // guest and retain the finished indexed image in VRAM across window moves.
-#define SKY_ROWS (DESK_BOTTOM - GUI_CELL_H) // 704, or 752 on the V2 display
+#define SKY_ROWS (DESK_BOTTOM - GUI_CELL_H) // 704, or 736 on the V2 display, above its taskbar
 #define SKY_FIRST 32
 static U32 sky_colours[] = {
     0x11132f, 0x17193d, 0x211d50, 0x302461, 0x422969, 0x5c3075, 0x793879, 0x98417c,
