@@ -4865,6 +4865,39 @@ like `close`, does nothing with nothing focused. The held items were then droppe
 holds and has a menu bar), so the menu is again rebuilt only when the frame count changes, as
 before. No ISA, image or file format changed.
 
+## Desktop bottom rows
+
+Stage 2 of the desktop's bottom-rows work (docs/superpowers/specs/2026-12-20-desktop-bottom-rows-design.md)
+removed rows 45 to 47 on the V2 display: the command line became the Run box, messages moved to the
+bar, the taskbar's window buttons moved to the System corner, and the panes and wallpaper reach the
+foot of the screen. Measured with `tests/gui/compact_bench.py` on `build/term-off/default.img`
+against the branch before it (61ed4c0a, the same numbers as main), rebuilt the same way:
+
+| Case | before | first version | shipped |
+| --- | ---: | ---: | ---: |
+| pointer | 60.0 | 60.0 | 60.0 |
+| drag | 44.4 | 38.4 | 44.4 |
+| numbers | 58.0 | 59.6 | 59.6 |
+| dense | 29.4 | 29.8 | 29.8 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 33, 100, 117 | 167, 117, 67, 100, 117 | 167, 117, 50, 100, 117 |
+
+The restore case now chooses the shell in the System corner's open menu, where it pressed the
+taskbar button before. The first version's drag lost 6 changes/s to calls that the desktop's frame
+made every frame with the Run box shut: the desktop's bottom had become a function call, which the
+shadows ask for many times a frame, and the box's checks were calls too. The bottom is now a
+variable set at start, as is `rows_gone`, and the box's checks are guarded inline.
+
+The letter case doubled because the who line's redraws in the seconds after a change had been
+paying the text copy that a frame leaves owed to the next output page; without them the first
+keystroke after a window move paid it. Now, after a second with no change, the compositor marks one
+cell changed, once, so that an idle compose pays the debt. That brings the letter back to 50 ms, not
+33. Asking for the compose with `compact_present` alone, in the next frame or once a second, brought
+it to 33 ms but had a new window's upload refused in `tests/gui/shadows.py`'s six-shell stack, and
+marking the cell every second while busy cost numbers 5 changes/s. The frame rate and free disk,
+which only the who line showed, are no longer measured on V2, which saves a `DiskFree` a second.
+No ISA, image or file format changed; the largest desktop window body, `GUI_KIT_H_MAX`, grew from
+688 to 736 pixels.
+
 ## CREATE partial redraws
 
 2026-12-17. Outside the code view's keystrokes, every event a LIBKIT object consumed redrew and
