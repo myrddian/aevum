@@ -145,7 +145,7 @@ static U0 ArtBar(class GuiState *g)
         ArtText(x + 1, g->frames[i].name, 64);
         x += width + 1;
     }
-    if (!BarNote(x, GUI_COLUMNS - 1, 64, -1) && x < 58) {
+    if (!BarNote(GUI_COLUMNS - 1, 64, -1) && x < 58) {
         ArtEmblem();
         ArtText(61, "CONS-32", 64);
     }
@@ -177,9 +177,21 @@ static U0 ChromeBar(class Theme *t, class GuiState *g)
         x = RowText(x, " ", fg, bg, false) + 1;
     }
 #ifdef GUI_V2
-    BarNote(x, GUI_COLUMNS - 1, t->bar_text, t->bar);
-#endif
+    // On the V2 DESKTOP the System corner's gear ends the bar in every theme (syscorner.HC), on
+    // transparent cells over its raster button.
+    Bool corner = rows_gone && ON_DESK(g);
+    I32 gear = SYS_GEAR_X / GUI_CELL_W;
+    BarNote(corner ? gear - 1 : GUI_COLUMNS - 1, t->bar_text, t->bar);
+    if (corner) {
+        __builtin_fillw(chrome_row + gear, COMPACT_EMPTY, GUI_COLUMNS - gear);
+    }
     RowPut(GUI_BAR_ROW);
+    if (corner) {
+        SysCornerDraw(g);
+    }
+#else
+    RowPut(GUI_BAR_ROW);
+#endif
 }
 
 // The frame whose frame-bar button holds pixel column x, as ChromeBar lays them out, or -1.
@@ -282,8 +294,8 @@ static U0 ChromeDraw(class Theme *t, class GuiState *g)
         ChromeRaster(t, g);
     }
 #ifdef GUI_V2
-    if (Workstation(t) && g->raster_pages) {
-        // The bar and task buttons are pixels on the rebuilt page.
+    if ((Workstation(t) || (rows_gone && ON_DESK(g))) && g->raster_pages) {
+        // The bar and task buttons, and the System corner's gear, are pixels on the rebuilt page.
         g->dirty |= GUI_DIRTY_BAR | GUI_DIRTY_DOC;
     }
 #endif

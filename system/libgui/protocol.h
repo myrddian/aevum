@@ -44,7 +44,8 @@
 /* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
 #define GUI_EVENT_RESIZE 0x0B000000u
 /* The largest body a desktop window has, the zoomed window under its 16 pixel title on the V2
- * display, whose desktop reaches the foot of the screen. */
+ * display, whose desktop reaches the foot of the screen: V2's limit. The obsolete emulator_2
+ * desktop is 704 high, and clips a taller image to the window. */
 #define GUI_KIT_W_MAX 1024
 #define GUI_KIT_H_MAX 736
 /* A GuiMenuSet request: the window's menu tree, read from a shared range, replaces the last one. */

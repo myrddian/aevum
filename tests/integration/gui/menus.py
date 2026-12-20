@@ -6,11 +6,12 @@
 """Drive the global menu bar on the compact V2 desktop with the menu probe (menu_probe.c): the bar
 shows the focused window's tree, a click or Alt and a letter opens a menu, a choice reaches the probe,
 a stale or disabled item sends nothing, and a window without menus shows the Desktop menu. F10 and the
-Desktop menu's Run... open the Run box, which runs a program and closes, or closes on Escape, and a
-message such as not found shows in the bar. Panes reach the foot of the screen, which has no bottom
+Desktop menu's Run... open the Run box, which completes with Tab, walks the history with Up and Down,
+runs a program and closes, or closes on Escape, and a message such as not found shows in the bar. Panes reach the foot of the screen, which has no bottom
 rows. It also asks the class registry, follows the Desktop menu's frame list, New Frame and Close
 Pane, checks that a lost Alt release under a full-screen program leaves no Alt behind, and uses the
-System Settings corner that replaced the Logo button, whose window items replaced the taskbar."""
+System Settings corner that replaced the Logo button, whose window items replaced the taskbar, in
+FRIENDLY and, beside the frame bar, in WORK."""
 
 import shutil
 import subprocess
@@ -42,6 +43,7 @@ for code in range(32, 127):
 
 ALT, KEY_F, KEY_D, KEY_X = 226, 9, 7, 27
 ENTER, ESCAPE, DOWN_KEY, F9, F10 = 40, 41, 81, 66, 67
+TAB, UP_KEY = 43, 82
 SHELL = 4
 
 
@@ -253,6 +255,21 @@ def run_not_found(m):
     assert text(m, NOTE_END - len(note), 0, len(note)) == note, text(m, 90, 0, 33)
 
 
+def run_keys(m):
+    """Tab completes a built-in's name in the box, and Up and Down walk the history, newest first."""
+    act(m, *tap(F10), *[char(c) for c in "fram"], *tap(TAB))
+    assert text(m, RUN_COL + 1, RUN_ROW + 1, 7) == "> frame", text(m, RUN_COL, RUN_ROW + 1, 20)
+    act(m, *tap(ESCAPE), char("\x1b"))
+    act(m, *tap(F10), *tap(UP_KEY))
+    assert text(m, RUN_COL + 1, RUN_ROW + 1, 7) == "> other", text(m, RUN_COL, RUN_ROW + 1, 20)
+    act(m, *tap(UP_KEY))
+    assert text(m, RUN_COL + 1, RUN_ROW + 1, 8) == "> nosuch", text(m, RUN_COL, RUN_ROW + 1, 20)
+    act(m, *tap(DOWN_KEY))
+    assert text(m, RUN_COL + 1, RUN_ROW + 1, 7) == "> other", text(m, RUN_COL, RUN_ROW + 1, 20)
+    act(m, *tap(ESCAPE), char("\x1b"))
+    assert not run_box_shown(m)
+
+
 def run_program(m):
     """A program run from the box opens its window on DESKTOP, which the System corner then lists,
     and the box closes."""
@@ -325,10 +342,22 @@ def corner_windows(m):
     x, y = probe_title(m)
     click(m, x - 60, y)
     assert text(m, 1, 0, 15) != "Probe File Edit", text(m, 1, 0, 15)
-    corner_choose(m, "Probe window")
+    # The minimised window is marked with a - in the same padding cell.
+    row = corner_row(m, "Probe window")
+    assert hidden_mark(m, row), "the minimised window is not marked -"
+    click(m, 8 * CARD + 24, 16 * row + 8)
     park(m)
     assert text(m, 1, 0, 15) == "Probe File Edit", text(m, 1, 0, 15)
     assert len(set(pixels(m, x - 60, y - 4, 8, 8))) > 1, "the probe's title strip is not back"
+
+
+def hidden_mark(m, row):
+    """Whether the corner card's padding cell on row holds a -: ink on only one or two pixel rows,
+    where a * covers more. The cell is read right of the card's left bevel."""
+    cell = pixels(m, 8 * CARD + 1, 16 * row + 2, 7, 12)
+    paper = max(set(cell), key=cell.count)
+    inked = [r for r in range(12) if any(p != paper for p in cell[7 * r:7 * r + 7])]
+    return 1 <= len(inked) <= 2
 
 
 def probe_title(m):
@@ -513,8 +542,28 @@ def gear_menu(m):
     click(m, 8 * CARD + 24, 16 * 2 + 8)
     settle(m, 1)
     assert "GUI theme WORK" in gui_log(m), gui_log(m)[-4:]
+    work_corner(m)
     command(m, "theme FRIENDLY")
     assert "GUI theme FRIENDLY" in gui_log(m)[-3:], gui_log(m)[-4:]
+
+
+def work_corner(m):
+    """WORK has no menu bar, but on V2 DESKTOP its frame bar ends with the gear too: its window list
+    restores a minimised window."""
+    gear = pixels(m, 1000, 0, 16, 16)
+    assert len(set(gear)) >= 2 and gear != pixels(m, 900, 0, 16, 16), "no gear in WORK"
+    x, y = probe_title(m)
+    corner_choose(m, "Probe window")
+    park(m)
+    body = pixels(m, x - 100, y + 40, 16, 16)
+    click(m, x - 60, y)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) != body, "the probe did not minimise"
+    row = corner_row(m, "Probe window")
+    assert hidden_mark(m, row), "the minimised window is not marked -"
+    click(m, 8 * CARD + 24, 16 * row + 8)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) == body, "the corner did not restore the probe"
 
 
 def about_pane(m):
@@ -547,7 +596,7 @@ def main():
             for check in (bar_shows_menus, click_choose, alt_mnemonic, stale_tree, disabled_item):
                 check(m)
                 print("PASS", check.__name__)
-            for check in (f10_cmdline, run_box, run_not_found, run_program, run_menu_item, panes_reach_foot):
+            for check in (f10_cmdline, run_box, run_not_found, run_keys, run_program, run_menu_item, panes_reach_foot):
                 check(m)
                 print("PASS", check.__name__)
             no_menu_pane(m)
@@ -557,8 +606,8 @@ def main():
                 check(m)
                 print("PASS", check.__name__)
     print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, the Run box from F10"
-          " and Run..., Escape, a message in the bar, panes to the foot of the screen, the Desktop menu, the"
-          " class registry, the window list, the frame list, New Frame, Close Pane, Alt under a loan and"
+          " and Run..., Tab and history in it, Escape, a message in the bar, panes to the foot of the screen, the Desktop menu, the"
+          " class registry, the window list in FRIENDLY and WORK, the frame list, New Frame, Close Pane, Alt under a loan and"
           " the System corner")
 
 

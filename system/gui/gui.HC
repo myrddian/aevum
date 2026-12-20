@@ -134,6 +134,7 @@ static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
     }
     if (rows_gone) {
         *since = now;
+        *frames = 0;
         return true;
     }
     free_kib = DiskFree() * 512 / 1024;

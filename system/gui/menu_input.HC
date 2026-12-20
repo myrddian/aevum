@@ -13,7 +13,8 @@
 // modifier keys always pass. Choosing posts the command to the window only while the window and its
 // tree are the ones the menu opened with (Review Focus 2); the Desktop menu and the system corner's
 // (syscorner.HC) act in the GUI. While a full-screen program has the screen the GUI sees no input,
-// so it forgets the Alt keys and the keys it took then: their releases may never come back.
+// so it forgets the Alt keys and the keys it took then: their releases may never come back. On the
+// V2 DESKTOP in a look without the menu bar only the System corner's gear and card take input.
 
 #define MENU_ALT_LEFT 226u
 #define MENU_ALT_RIGHT 230u
@@ -36,20 +37,26 @@ static Bool menu_release;       // the menu took a left press, so it takes the r
 static I32 bar_slot = -2;       // the window whose tree the bar shows, and its generation
 static U32 bar_gen;
 
-static Bool MenuBarOn(class GuiState *g)
+// Whether DESKTOP's bar has the System corner: with the menu bar, or on the V2 display in any look.
+static Bool MenuCornerOn(class GuiState *g)
 {
-    return ON_DESK(g) && Workstation(&g->theme) && inspected < 0 && held_window < 0;
+    return ON_DESK(g) && (Workstation(&g->theme) || rows_gone) && inspected < 0 && held_window < 0;
 }
 
-// Whether the open menu no longer belongs to what the bar shows: the bar is off, or its window lost
-// the focus, closed or sent a new tree. The system corner's belongs to no window.
+static Bool MenuBarOn(class GuiState *g)
+{
+    return MenuCornerOn(g) && Workstation(&g->theme);
+}
+
+// Whether the open menu no longer belongs to what the bar shows: the bar or corner is off, or its
+// window lost the focus, closed or sent a new tree. The system corner's belongs to no window.
 static Bool MenuStale(class GuiState *g, I32 slot, class MenuTree *t)
 {
+    if (drop.pane == MENU_SYSTEM) {
+        return !MenuCornerOn(g);
+    }
     if (!MenuBarOn(g)) {
         return true;
-    }
-    if (drop.pane == MENU_SYSTEM) {
-        return false;
     }
     return slot != drop.pane || t->gen != drop.gen || (slot >= 0 && g->panes[slot].events != drop.events);
 }
@@ -236,7 +243,7 @@ static Bool MenuKey(class GuiState *g, U32 event)
         return held;
     }
     menu_char = 0;
-    if (!MenuBarOn(g)) {
+    if (!MenuCornerOn(g)) {
         return false;
     }
     if (drop.open && key >= MENU_F9 && key <= ROUTE_F12) {
@@ -248,7 +255,7 @@ static Bool MenuKey(class GuiState *g, U32 event)
         MenuNavigate(g, key);
         return true;
     }
-    return MenuAltLetter(g, key);
+    return MenuBarOn(g) && MenuAltLetter(g, key);
 }
 
 // Takes the character of a key the menu took, and every character while a menu is open.
@@ -281,7 +288,7 @@ static I32 MenuItemAt(class GuiState *g)
 static U0 MenuHover(class GuiState *g)
 {
     I32 i = MenuItemAt(g);
-    I32 title = g->pointer_y < GUI_CELL_H ? MenuBarHit(g, g->pointer_x) : -1;
+    I32 title = g->pointer_y < GUI_CELL_H && MenuBarOn(g) ? MenuBarHit(g, g->pointer_x) : -1;
 
     if (title >= 0 && title != drop.title) {
         MenuOpenTitle(g, title);
@@ -298,11 +305,13 @@ static U0 MenuHover(class GuiState *g)
 
 // A left press: on a title or the gear it opens that menu, or closes it when it is the open one; on
 // an item it waits for the release; anywhere else it closes the open menu. The GUI takes every
-// press on the bar. Returns whether the GUI takes it.
+// press on the menu bar, but beside a frame bar's buttons only presses on the gear. Returns whether
+// the GUI takes it.
 static Bool MenuPress(class GuiState *g)
 {
     Bool bar = g->pointer_y < GUI_CELL_H;
-    I32 title = bar ? MenuBarHit(g, g->pointer_x) : -1;
+    Bool titles = MenuBarOn(g); // else only the System corner, beside a frame bar's buttons
+    I32 title = bar && titles ? MenuBarHit(g, g->pointer_x) : -1;
     Bool gear = bar && SysGearHit(g->pointer_x);
     Bool shown = drop.open && (gear ? drop.pane == MENU_SYSTEM : title >= 0 && title == drop.title);
 
@@ -314,7 +323,7 @@ static Bool MenuPress(class GuiState *g)
         MenuOpenTitle(g, title);
     } else if (drop.open && MenuItemAt(g) < 0) {
         MenuDropClose(g);
-    } else if (!drop.open && !bar) {
+    } else if (!drop.open && (!bar || !titles)) {
         return false;
     }
     menu_release = true;
@@ -343,7 +352,7 @@ static Bool MenuPointer(class GuiState *g, U32 event)
         }
         return true;
     }
-    if (left && (event & ROUTE_PRESSED) && MenuBarOn(g)) {
+    if (left && (event & ROUTE_PRESSED) && MenuCornerOn(g)) {
         return MenuPress(g);
     }
     return drop.open;

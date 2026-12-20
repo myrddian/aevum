@@ -8,14 +8,13 @@
 // bar), in place of the Logo button. A gear on a workstation button, the toolbar atlas's
 // KIT_ICON_GEAR or else the theme's settings icon drawn in the bar's ink, opens a drop-down, the
 // menu bar's card (menudrop.HC) as pane MENU_SYSTEM: every theme in /SYS/THEMES by name, the shown
-// one checked, then DESKTOP's windows by name in slot order, the focused one checked, then About
+// one checked, then DESKTOP's windows by name in slot order, the focused one checked and each
+// minimised one marked with a -, then About
 // CONS-32. Choosing a theme switches to it, and a window raises and focuses it, showing it again
 // when it was hidden, as the taskbar that the V2 display no longer has did; the tree is built as it
 // opens, so the corner lists them whichever window's menus the bar shows. About opens a small text
 // pane whose task, a function of the GUI's, prints the kernel's version line and then waits.
 
-#define SYS_GEAR_X 996 // the gear's button, three cells wide from half a cell into cell 124
-#define SYS_GEAR_W 24
 #define SYS_ICON 16
 #define SYS_ICON_BYTES (SYS_ICON * SYS_ICON)
 #define SYS_ATLAS "/SYS/ICONS/TOOLBAR.ICN"
@@ -83,6 +82,12 @@ static U0 SysGearDraw(class GuiState *g, Bool open, U32 ink)
     }
 }
 
+// The gear at the right end of DESKTOP's bar in a look without the menu bar (chrome.HC).
+static U0 SysCornerDraw(class GuiState *g)
+{
+    SysGearDraw(g, drop.open && drop.pane == MENU_SYSTEM, g->theme.kit[MENU_INK]);
+}
+
 // Adds a theme item for name, which ends in .THM, keeping the items in name order.
 static U0 SysTheme(class GuiState *g, class MenuTree *t, U8 *name)
 {
@@ -123,7 +128,7 @@ static U0 SysWindows(class GuiState *g, class MenuTree *t)
         }
         MenuRecord(t, 1, "", SYS_WINDOW + i);
         strncpy(t->items[t->count - 1].label, DeskName(p), GUI_MENU_LABEL - 1);
-        t->items[t->count - 1].flags = i == g->focus ? GUI_MENU_CHECKED : 0;
+        t->items[t->count - 1].flags = i == g->focus ? GUI_MENU_CHECKED : (p->hidden ? MENU_HIDDEN : 0);
     }
 }
 

@@ -306,7 +306,11 @@ static Bool DeskDraw(class GuiState *g);
 static U8 *DeskName(class Pane *p);
 static U0 RunNote(class GuiState *g);
 static Bool RunPointer(class GuiState *g, U32 event);
-static Bool BarNote(I32 first, I32 end, U32 ink, I32 paper);
+static Bool BarNote(I32 end, U32 ink, I32 paper);
+static I32 BarNoteWidth();
+static U0 SysCornerDraw(class GuiState *g);
+#define SYS_GEAR_X 996 // the System corner's gear button, three cells wide from half into cell 124
+#define SYS_GEAR_W 24
 static I32 SurfaceLeastW(class Pane *p);
 static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);

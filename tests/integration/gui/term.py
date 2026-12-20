@@ -311,7 +311,7 @@ def term_tiny(t):
     """Six splits leave a 128 x 88 pane focused; TERM gets the right half of it, the least tile, 64 x 72
     under its title: a 5 x 4 console. TERM clamps a console to 1 x 1 at least and 128 x 64 at most,
     but neither limit is reachable on this 1024 x 768 desktop, whose least tile gives 5 x 4 and
-    largest body 125 x 42, so they are not driven here."""
+    largest body 125 x 45, so they are not driven here."""
     for _ in range(6):
         t.command("split")
     t.step(4)

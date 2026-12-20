@@ -10,8 +10,8 @@
 // it shows the bar's tree (menu_tree.HC): its application name in bold, then a button for each
 // title, its label after a blank with the Alt letter underlined on the bottom pixel row. The open title is in the
 // select colours. Titles that would reach the System corner's gear (syscorner.HC), drawn at the
-// right end, are left out. A message (runbox.HC) is right-aligned before the gear, in place of the
-// emblem. The name is a small image drawn in software, kept in two halves of one
+// right end, or a message, are left out. A message (runbox.HC) is right-aligned before the gear, in
+// place of the emblem. The name is a small image drawn in software, kept in two halves of one
 // VRAM range so that a new name never overwrites one that a draft still in flight copies.
 
 #define MENU_NAME_W 184 // 23 bold glyphs, the longest a label holds
@@ -24,10 +24,13 @@ static U8 name_shown[2][GUI_MENU_LABEL];
 static I32 name_page;
 static U32 name_ink;
 
-// The column after the last a title may take, a cell clear of the gear.
+// The column after the last a title may take, a cell clear of the gear and of a message, which has
+// priority over the titles that would reach it (runbox.HC).
 static I32 MenuBarEnd(class GuiState *g)
 {
-    return SYS_GEAR_X / GUI_CELL_W - 1;
+    I32 note = BarNoteWidth();
+
+    return SYS_GEAR_X / GUI_CELL_W - 1 - (note ? note + 1 : 0);
 }
 
 // Where title number n's button starts and how wide it is, in cells: a blank and its label, so that
@@ -143,7 +146,7 @@ static U0 MenuBarDraw(class GuiState *g)
             ScreenFill((start + 1 + mark) * GUI_CELL_W, GUI_CELL_H - 1, GUI_CELL_W, 1, ink);
         }
     }
-    if (!BarNote(start + width + 1, MenuBarEnd(g), role[MENU_INK], -1) && start + width < 58) {
+    if (!BarNote(SYS_GEAR_X / GUI_CELL_W - 1, role[MENU_INK], -1) && start + width < 58) {
         ArtEmblem();
         ArtText(61, "CONS-32", 64);
     }

@@ -224,6 +224,9 @@ static U0 RoutePress(class GuiState *g)
     I32 row = g->pointer_y / GUI_CELL_H;
     I32 hit;
 
+    if (rows_gone && g->cmdline_focus) {
+        CmdlineFocus(g, false); // a press outside the Run box closes it (RunPointer takes those inside)
+    }
     if (row == GUI_BAR_ROW) {
         hit = ChromeBarFrame(g, g->pointer_x);
         if (hit >= 0) {

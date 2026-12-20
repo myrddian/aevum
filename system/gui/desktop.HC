@@ -8,7 +8,8 @@
 // so buttons stay put even when a click changes the stacking order.
 // The taskbar on row 46: the MAIN and DESKTOP switch, DESKTOP pressed as it is shown, then a button
 // for each window, from cell 16, every 18 cells. MAIN takes x 0 to 47 and DESKTOP 48 to 119. The V2
-// display has no row 46 (rows_gone): the Desktop menu's Show items and its Windows menu stand in.
+// display has no row 46 (rows_gone): the Desktop menu's Show items, F9 and the System corner's
+// window list (syscorner.HC) stand in.
 #define DESK_TASK_WIDTH 18
 #define DESK_TASK_FIRST 16
 #define DESK_SWITCH_END 48

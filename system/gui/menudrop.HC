@@ -18,6 +18,7 @@
 #define MENU_SELECT 8
 #define MENU_SELECT_INK 9
 #define MENU_ROWS (GUI_PANE_ROWS - 1) // items shown at most; later ones are left out
+#define MENU_HIDDEN 16 // the GUI's own flag, past GUI_MENU_*'s: a - before a minimised window's item
 
 class MenuDrop {
     Bool open;
@@ -197,6 +198,8 @@ static U0 MenuDropCells(class GuiState *g)
         }
         if (item->flags & GUI_MENU_CHECKED) {
             ArtText(0, "*", ink);
+        } else if (item->flags & MENU_HIDDEN) {
+            ArtText(0, "-", ink);
         }
         ScreenCells(drop.col, 1 + i, chrome_row, drop.cols);
     }

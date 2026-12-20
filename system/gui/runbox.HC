@@ -21,6 +21,7 @@
 #define RUN_ROW 22
 #define RUN_PROMPT 3 // the columns of " > " before the line
 #define RUN_LAPSE_MS 5000
+#define RUN_NOTE_MAX 64 // the bar's cells a message may take; a longer one loses its tail
 
 static Bool run_shown; // the box is on screen
 static Bool run_desk;  // as DESKTOP's card
@@ -182,17 +183,24 @@ static U0 RunNote(class GuiState *g)
     }
 }
 
-// The bar's message in chrome_row, ending before column end and starting no earlier than first,
-// its tail cut when it does not fit: transparent in ink over a raster bar for a negative paper.
-// Returns whether there was one.
-static Bool BarNote(I32 first, I32 end, U32 ink, I32 paper)
+// The cells the bar's message takes: all of it, up to RUN_NOTE_MAX, so its start always shows.
+static I32 BarNoteWidth()
 {
     I32 length = strlen(bar_note);
 
-    if (!length || end - first < 4) {
+    return length > RUN_NOTE_MAX ? RUN_NOTE_MAX : length;
+}
+
+// The bar's message in chrome_row, ending before column end, over whatever the bar drew there: it
+// takes priority over the menu bar's titles (MenuBarEnd) and a frame bar's buttons. It is
+// transparent in ink over a raster bar for a negative paper. Returns whether there was one.
+static Bool BarNote(I32 end, U32 ink, I32 paper)
+{
+    I32 length = BarNoteWidth();
+
+    if (!length) {
         return false;
     }
-    length = length > end - first ? end - first : length;
     for (I32 i = 0; i < length; i++) {
         U32 c = bar_note[i];
         chrome_row[end - length + i] = paper < 0 ? ScreenCell(c, ink, 0, 1) : ScreenCell(c, ink, paper, 0);

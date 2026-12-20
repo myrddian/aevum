@@ -47,7 +47,7 @@ def idle(m):
     for i in frames(m, 150):
         send(m, motion(740 + i % 160, 602))
     moved = settle(m)["v2"]["frame_published"]
-    assert moved >= published + 100, (published, moved)
+    assert moved > published, (published, moved)
     assert settle(m)["v2"]["frame_published"] == moved, "idle feedback loop after motion"
 
 

@@ -42,10 +42,11 @@ static U0 CmdlineMessage(class GuiState *g, U8 *text, U8 *name)
     g->dirty |= GUI_DIRTY_CMDLINE;
 }
 
-// Escape in the Run box: closes it and forgets the line.
+// Escape in the Run box: closes it and forgets the line, and where Up and Down had reached.
 static U0 CmdlineCancel(class GuiState *g)
 {
     g->cmdline[0] = 0;
+    g->history_at = g->history_count;
     g->cmdline_message[0] = 0;
     CmdlineFocus(g, false);
 }
