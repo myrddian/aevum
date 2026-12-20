@@ -28,7 +28,8 @@ first, then the rows go and F10 opens a Run box that keeps every command.
     as `resume ID` does, and `End NAME`, which ends it as the hold question's `e` does.
 - Stage 2, the rows go:
   - Rows 45 to 47 are removed in every theme; panes and the V2 desktop area take the screen down to
-    the bottom (GUI_PANE_ROWS and every row constant and geometry that assumes them).
+    the bottom (GUI_PANE_ROWS and every row constant and geometry that assumes them). *Superseded
+    by the revision below: this applies to the V2 display only, in every theme there.*
   - **Run box**: F10, and a new Desktop menu item **Run...**, open a one-line box centred on the
     screen, drawn in the menus' style (the drop-down look of the theme in use, pixel or cell). It
     keeps the command line's behaviour: built-ins, saved commands, programs, Tab completion
@@ -75,6 +76,15 @@ docs/coding-standard.md limits (files warn 400 / fail 450 lines, routines 100, l
 Update spec text and tests that describe the rows, the command line or the hold question
 (tests/integration/gui/cmdline.sh, layout.sh, fullscreen.sh, menus.py, events.sh, pixels.sh, ...).
 Run `make test` and `make test-desktop`; never `make test-selfhost`.
+
+## Follow-ups
+
+- V2 measures neither the frame rate nor free disk now that the who line is gone (gui.HC
+  StatusTick); they return with the About/VERSION dialog.
+- The first keystroke after a window move is 50 ms on V2, 33 before: CompactCatchUp's idle compose
+  stands in for the who line's redraws. A present-only compose had an upload refused, not
+  root-caused (docs/research/perf-log.md, "Desktop bottom rows").
+- Closing the Run box over a tiled frame redraws the whole frame; a repair of its rows would do.
 
 ## Left to the builder
 

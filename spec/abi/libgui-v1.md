@@ -86,8 +86,10 @@ A new 560 × 352 frame keeps its 68 × 20 text area. A maximised one
 provides 126 × 45 cells. Pixel clients retain their full drawable area.
 The V2 pointer shows the available title action beside its tip.
 Move and resize keep their own badge throughout capture. All variants
-share the same hotspot and 16 × 19 pixel footprint. FRIENDLY marks the
-active task in mint and minimised tasks in amber.
+share the same hotspot and 16 × 19 pixel footprint. On `emulator_2`
+FRIENDLY's taskbar marks the active task in mint and minimised tasks in
+amber; on V2 the System corner's window list checks the focused window and
+marks each minimised one with `-`.
 
 Text panes opt into [kernel scrollback](kernel-v12.md). V2 floating
 terminals use the right border for a vertical scrollbar. Other terminals
@@ -122,8 +124,10 @@ Typing reaches the box, not a window, while it is open, and the input is
 the GUI's own, so no client can supply a command line.
 
 A message, such as `not found: NAME`, shows in the open box, or otherwise
-at the right end of row 0, ending before the System corner on the menu
-bar, until the next message or about 5 seconds. While a desktop object is
+at the right end of row 0, ending before the System corner on DESKTOP,
+until the next message or about 5 seconds. It takes priority over the menu
+bar's titles that would reach it, and a message longer than 64 cells loses
+its tail. While a desktop object is
 dragged, row 0 shows the folder hint there too. The V1 and `emulator_2`
 displays keep rows 45 to 47 and the command line, mouse-documentation and
 who lines as described elsewhere here. The frame rate and free disk the
@@ -382,10 +386,12 @@ console keep their own panes, and when `/BIN/TERM` does not start, the
 text pane opens instead. `TERM=OFF`, or no `TERM=` line, keeps text panes.
 
 A desktop window's body, the part under its 16 pixel title, is at most
-1024 × 736: on the V2 display the zoomed window is 1024 × 752 including the
-title, between the menu bar and the foot of the screen. That is the largest
-image `gui_open_kit` and `gui_resize` accept. On the V1 and emulator_2
-displays, which keep the command line, the zoomed window is 1024 × 704. Dragging `[#]` stops at the least
+1024 × 736 on the V2 display: the zoomed window is 1024 × 752 including the
+title, between the menu bar and the foot of the screen. 736 is the largest
+height `gui_open_kit` and `gui_resize` accept, V2's limit. On the obsolete
+`emulator_2` profile, which keeps the command line, a window's body is at
+most 1024 × 688 (the zoomed window is 1024 × 704), and a taller image is
+accepted but clipped to the window. Dragging `[#]` stops at the least
 body rounded up to whole cells, 8 pixels across and 16 down, and at no
 less than the desktop's 192 × 80 window. A window opened with a least body
 of 320 × 200 stops at a body of 320 × 208.
@@ -442,7 +448,9 @@ cannot be resized, and on the obsolete `emulator_1` profile, which has no DESKTO
 On DESKTOP with the workstation look (FRIENDLY on the compact V2 display),
 row 0 is the menu bar of the focused window, with the System Settings corner
 at its right end. Other frames, and DESKTOP in other looks, keep the frame
-bar, which holds only the frame buttons. No frame shows a Logo button any
+bar, which holds only the frame buttons; on the V2 display DESKTOP's frame
+bar ends with the System Settings corner in every look, so its window list
+is always a click away. No frame shows a Logo button any
 more: Logo is the desktop object `LOGO.OBJ` and the `logo` command.
 
 V2 has no taskbar. On `emulator_2` the taskbar on row 46 of DESKTOP starts
@@ -521,7 +529,8 @@ right-aligned at the screen's edge, and the button shows pressed while the
 card is open; another press closes it. The card lists each `NAME.THM` in
 `/SYS/THEMES` as `NAME`, in name order, with the shown theme checked, then,
 after a separator, each of DESKTOP's windows by its title's name in pane
-slot order, with the focused one checked, then a separator and `About
+slot order, with the focused one checked and each minimised one marked
+with `-`, then a separator and `About
 CONS-32`. The card is built as it opens, so it lists the windows whichever
 window's menus the bar shows. Choosing a theme switches to it as the
 `theme` command does. Choosing a window raises and focuses it, and shows it
@@ -913,10 +922,10 @@ Run `make test-gui-v2-menus`, part of `make test-gui`, for the [menu bar test](.
 Its [probe](../../tests/integration/gui/menu_probe.c) first sends malformed trees that must be refused,
 then the test reads the bar's text from the raster, chooses items by click and by Alt with a letter, and
 checks that a stale tree, a disabled item and Alt's letter send nothing, and that a shell shows the
-Desktop menu. F10 and the Desktop menu's `Run...` must open the Run box, which runs a command and a
-program and closes, and closes on Escape without the probe seeing the typing; `not found` must show in
+Desktop menu. F10 and the Desktop menu's `Run...` must open the Run box, which completes a name with
+Tab, recalls the history with Up and Down, runs a command and a program and closes, and closes on Escape without the probe seeing the typing; `not found` must show in
 the bar, and MAIN's pane must reach the screen's last row. It also checks the class registry's list,
-the System corner's window list, which restores a minimised window, a frame shown from the Desktop menu,
+the System corner's window list, which marks and restores a minimised window in FRIENDLY and in WORK, a frame shown from the Desktop menu,
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
 System corner's About pane and theme choice.
