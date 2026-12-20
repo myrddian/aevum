@@ -26,6 +26,7 @@ static bool system_store(PProcess *process, uint32_t va, uint32_t value)
 
 const PDriver protected_system_drivers[] = {
     { 0xF005A004u, 4u, &system_load, &system_store }, /* IRQ_ENABLE */
+    { 0xF005D000u, 4u, &system_load, &system_store }, /* RAM_SIZE for libc */
     { 0xF005E018u, 4u, &system_load, &system_store }, /* SYSTEM_FEATURES */
 };
 

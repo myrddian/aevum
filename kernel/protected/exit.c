@@ -30,7 +30,7 @@ PStats protected_stats;
 
 static uint32_t exit_data_stack[EXIT_DATA_WORDS];
 static uint32_t exit_return_stack[EXIT_RETURN_WORDS];
-static PProcess *processes[TASK_CAPACITY]; /* a task's process, or a stale or NULL pointer */
+static PProcess *processes[TASK_CAPACITY]; /* a task's process, or NULL */
 static uint32_t loaded_root;               /* the ROOT last written, 0 after any table edit */
 static PProcess *user_process;             /* whose frame is the trap frame, until its next exit */
 
@@ -48,10 +48,20 @@ void protected_frame_init(uint32_t *frame)
     frame[PFRAME_TRAP_RSP] = rs_base;
 }
 
-/* Makes process the running task's. The entry of an ended task is never read: only a task
- * that attached a process enters user mode, and it reads its own entry. */
+/* Called under the kernel lock, before any of the control pages go away. */
+static void detach_process(Task *task)
+{
+    PProcess *process = processes[task->entry->id];
+
+    if (process) {
+        processes[task->entry->id] = NULL;
+        protected_destroy(process);
+    }
+}
+
 void protected_attach(PProcess *process)
 {
+    process_release = &detach_process;
     process->task = sched_current();
     processes[process->task->entry->id] = process;
 }

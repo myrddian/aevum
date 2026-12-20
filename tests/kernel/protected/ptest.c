@@ -217,7 +217,7 @@ static int32_t check_refusals(const uint32_t *params)
     if (unknown() != KERR_NO_SERVICE || (int32_t)RawUnknown() != KERR_NO_SERVICE) {
         return 40;
     }
-    if (PagesTake(1) != (uint32_t)KERR_REFUSED || TaskKill(1) != KERR_REFUSED) {
+    if (PagesTakeCode(1) != (uint32_t)KERR_REFUSED || TaskKill(1) != KERR_REFUSED) {
         return 41;
     }
     if (task_id_one(5) != KERR_INVALID) {

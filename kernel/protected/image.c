@@ -92,22 +92,8 @@ static uint32_t entry_of(const ElfObject *object)
     return 0;
 }
 
-/* Maps the placed image at block: the pages of .text read-only and executable, the rest
- * writable. */
-static void map_image(PProcess *process, const ElfObject *object, uint32_t block, uint32_t pages)
-{
-    uint32_t text_pages = (reloc_section_base(object, 0, ELF_DATA)) / PAGE_SIZE;
-    uint32_t i;
-
-    for (i = 0; i < pages; i++) {
-        uint32_t flags = i < text_pages ? PTE_X : PTE_W;
-
-        protected_map(process, PVA_IMAGE + i * PAGE_SIZE, block + i * PAGE_SIZE, flags);
-    }
-}
-
-/* Places and links the parsed object in a new run of the calling task, its pages cleared first
- * so no earlier owner's bytes show. Returns 0 and the entry, or the error. */
+/* Relocate the initialized bytes into a private backing run. No user
+ * mapping exists yet. Full BSS pages need no backing storage. */
 static int32_t place(PProcess *process, ElfObject *object, uint32_t *entry)
 {
     uint32_t image;
@@ -117,27 +103,32 @@ static int32_t place(PProcess *process, ElfObject *object, uint32_t *entry)
 
     object->text_align = PAGE_SIZE;
     image = reloc_image_size(object);
-    if (image == 0 || image > PVA_PARAMS - PVA_IMAGE) {
+    if (image == 0 || image > 0x40000000u - PVA_BIG_IMAGE) {
         return KERR_NO_SPACE;
     }
-    pages = pages_for(image);
+    process->image = image <= PVA_PARAMS - PVA_IMAGE ? PVA_IMAGE : PVA_BIG_IMAGE;
+    process->image_end = process->image + pages_for(image) * PAGE_SIZE;
+    process->data = reloc_section_base(object, process->image, ELF_DATA);
+    process->initialized = reloc_section_base(object, 0, ELF_BSS);
+    pages = pages_for(process->initialized);
     block = PagesTake(pages);
     if (block == 0) {
         return KERR_NO_SPACE;
     }
     memset((void *)block, 0, pages * PAGE_SIZE);
+    process->backing = block;
+    object->length[ELF_BSS] = 0; /* reloc_place must not clear uncommitted pages */
     reloc_place(object, block);
-    missing = reloc_resolve(object, PVA_IMAGE, &resolve_slot, NULL);
+    missing = reloc_resolve(object, process->image, &resolve_slot, NULL);
     if (missing != NULL) {
         console_print("protected: unresolved symbol %s\n", missing);
         return KERR_UNRESOLVED;
     }
     reloc_apply(object, block);
     *entry = entry_of(object);
-    if (*entry == 0) {
+    if (*entry < process->image || *entry >= process->data) {
         return KERR_NOT_PROGRAM;
     }
-    map_image(process, object, block, pages);
     return 0;
 }
 

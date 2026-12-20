@@ -7,11 +7,7 @@
 #ifndef CONS32_KERNEL_PROTECTED_H
 #define CONS32_KERNEL_PROTECTED_H
 
-/* Protected programs on the stack-v6-mmu microcode (ADR 0069, spec/abi/kernel-v16.md): the first
- * release. A protected program runs in user mode in its own address space, every page mapped at
- * load, and reaches the kernel only by SYSCALL through its stubs. These files are built only
- * into kernels that ask for them (Makefile KERNEL_PROTECTED_SOURCES): the default kernel boots
- * in physical mode on the stock microcode, which has none of the selectors used here. */
+/* Protected programs on stack-v6-mmu. See spec/abi/kernel-v18.md. */
 
 #include "../kernel.h"
 #include "probe.h"
@@ -66,7 +62,7 @@ enum {
 #define PTE_X 8u
 #define PTE_FRAME 0xFFFFF000u
 
-/* The address space of a protected program. Everything lies in the first 4 MiB, one leaf table.
+/* The address space of a protected program. The low fixed mappings use the first leaf.
  * Pages 0 and 1 stay unmapped. The slots keep the shim block's addresses (kernel-v2 memory map),
  * and each jumps to a 16-byte stub in the page after them. */
 #define PVA_SLOTS SHIM_BLOCK_START
@@ -84,6 +80,15 @@ enum {
 #define PSERVICES 256u     /* stubs: one per service number below this */
 #define PPARAM_WORDS 16u   /* the words a starter passes in the parameter page */
 
+#define PHEAP_RUNS 64u
+#define PVA_BIG_IMAGE 0x01000000u
+#define MMU_STATUS_FETCH 0x10u
+
+typedef struct PRun {
+    uint32_t base;
+    uint32_t end;
+} PRun;
+
 /* One protected process: a single thread, its tables and its saved user continuation. It lives
  * in the first page of a run the task owns, so the task's end frees it with its other pages. */
 typedef struct PProcess {
@@ -93,6 +98,11 @@ typedef struct PProcess {
     uint32_t leaf;                /* the physical leaf table of the first 4 MiB */
     uint32_t pairs[3];          /* virtual base, HP and exclusive limit, outside the trap frame */
     Task *task;
+    uint32_t image, data, image_end;
+    uint32_t backing, initialized;
+    uint32_t locks, count;
+    PRun runs[PHEAP_RUNS];
+    uint16_t resident[1024]; /* dynamic frames per leaf */
 } PProcess;
 
 /* The protected subsystem's counters, for tests and the debugger. */
@@ -103,7 +113,7 @@ typedef struct PStats {
     uint32_t unknown;    /* calls of a service number that is no export */
     uint32_t refused;    /* calls of an export that protected programs may not use */
     uint32_t faults;     /* pointer arguments refused with KERR_FAULT */
-    uint32_t repaired;   /* faults on a stack page, mapped and retried (repair.c) */
+    uint32_t repaired;   /* faults on private pages, mapped and retried (repair.c) */
     uint32_t devices;    /* device accesses emulated by a driver (vxd.c) */
     uint32_t instructions; /* DI, EI and RDCTX emulated (vxd_instr.c) */
 } PStats;
@@ -146,6 +156,14 @@ int32_t protected_run(const uint32_t *object, uint32_t bytes, const char *name,
 int32_t protected_load(PProcess *process, const uint32_t *object, uint32_t bytes, uint32_t *entry);
 uint32_t protected_slot_of(const void *export);
 void protected_stubs_build(uint32_t *slots, uint32_t *stubs);
+
+/* pages.c and services_memory.c */
+extern const PService protected_memory_services[];
+extern const uint32_t protected_memory_count;
+bool protected_page(PProcess *process, uint32_t va, uint32_t access);
+uint32_t protected_reserve(PProcess *process, uint32_t pages);
+void protected_release(PProcess *process, uint32_t base);
+void protected_destroy(PProcess *process);
 
 /* pagemap.c: the process's tables, walked as the MMU walks them. */
 void protected_map(PProcess *process, uint32_t va, uint32_t pa, uint32_t flags);

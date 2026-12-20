@@ -39,7 +39,8 @@ int32_t user_check(uint32_t va, uint32_t bytes, bool write)
     for (i = 0; i < pages; i++) {
         uint32_t page = (va & PTE_FRAME) + i * PAGE_SIZE;
 
-        if (protected_translate(process, page, need_for(write)) == 0 && !protected_grow(process, page)) {
+        if (protected_translate(process, page, need_for(write)) == 0 &&
+            (!protected_grow(process, page) || !protected_translate(process, page, need_for(write)))) {
             protected_stats.faults++;
             return KERR_FAULT;
         }

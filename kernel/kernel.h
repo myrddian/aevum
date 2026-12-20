@@ -232,6 +232,7 @@ int32_t task_create(void (*start)(void), uint32_t entry, const char *name, int32
                     uint32_t heap_pages);
 int32_t task_spawn(void (*fn)(void), const char *name, int32_t priority, uint32_t heap_pages);
 Task *task_get(uint32_t id);
+extern void (*process_release)(Task *task);
 void task_release(Task *task, int32_t code);
 void task_prepare_trapped(void);
 void task_prepare_reap(void);

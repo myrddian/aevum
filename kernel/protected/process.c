@@ -8,14 +8,8 @@
 
 #include <string.h>
 
-/* Protected processes (spec/abi/kernel-v16.md#programs). protected_run makes a task that builds
- * its own process before it first enters user mode, so every page the process uses is a run
- * that task owns (heap.c) and its end, by exit, kill or trap, frees them all:
- *
- * - a control run: the process record, the page directory and the one leaf table;
- * - the image run: .text, then .data and .bss from the next page (image.c);
- * - a stack run: both stack tops, the parameter page and a private pair page, all writable.
- *   Lower stack pages are mapped on first touch (repair.c), each a run the task owns.
+/* The task owns the control, backing and stack runs. First-touch frames are
+ * held by the page tables until PagesGive or task release (pages.c).
  *
  * The slot and stub pages are shared, read-only and executable, and made once at
  * protected_init. Nothing else is mapped: no kernel page, no device and no other process. */
@@ -41,7 +35,7 @@ int32_t protected_init(void)
     if (slot_page != 0) {
         return 0;
     }
-    if (kernel_export_count > PSERVICES) {
+    if (sizeof(PProcess) > PAGE_SIZE || kernel_export_count > PSERVICES) {
         return KERR_NO_SPACE;
     }
     protected_services_init();
@@ -139,6 +133,7 @@ static void protected_start(void)
     if (result != 0) {
         TaskExit(result);
     }
+    protected_reserve(process, 16u);
     first_frame(process, entry);
     protected_attach(process);
     protected_enter(process);

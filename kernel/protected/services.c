@@ -256,6 +256,11 @@ void protected_services_init(void)
                 protected_services[i] = &services[j];
             }
         }
+        for (j = 0; j < protected_memory_count; j++) {
+            if (protected_memory_services[j].export == kernel_exports[i].target) {
+                protected_services[i] = &protected_memory_services[j];
+            }
+        }
         for (j = 0; j < protected_seq_count; j++) {
             if (protected_seq_services[j].export == kernel_exports[i].target) {
                 protected_services[i] = &protected_seq_services[j];

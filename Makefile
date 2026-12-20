@@ -1470,12 +1470,20 @@ $(patsubst %.c,build/kernel-objs/%.o,$(KERNEL_PROTECTED_SOURCES) tests/kernel/pr
 build/ptest.o: $(PTEST_SOURCES) tests/kernel/protected/ptest.h $(KERNEL_HEADERS) build/cons32cc \
                $(COMPILER_RUNTIME)
 	build/cons32cc --compile-all --isa=7 -c -nostart -I kernel/include -o $@ $(PTEST_SOURCES)
+build/protected-test/heap_object.c: tests/kernel/protected/heap.c build/cons32cc build/cons32-ld \
+                                    build/libc.o scripts/words2c.sh $(KERNEL_HEADERS)
+	mkdir -p $(@D)
+	build/cons32cc --isa=7 -c -I kernel/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@.elf $@.o
+	sh scripts/words2c.sh $@.elf | sed 's/kernel_object_/heap_object_/g' >$@.tmp
+	mv $@.tmp $@
 build/protected-test/ptest_object.c: build/ptest.o scripts/words2c.sh
 	mkdir -p $(@D)
 	sh scripts/words2c.sh $< | sed 's/kernel_object_/ptest_object_/g' >$@.tmp
 	mv $@.tmp $@
 $(eval $(call kernel_image,kernel-protected-test,$(KERNEL_CORE_SOURCES) $(KERNEL_PROTECTED_SOURCES) \
-                            tests/kernel/protected/main.c build/protected-test/ptest_object.c))
+                            tests/kernel/protected/main.c build/protected-test/ptest_object.c \
+                            build/protected-test/heap_object.c))
 
 demo-copper-steps demo-synth: demo-%: build/demo-%.c32n build/demo-%.o build/cons32-desktop build/shell.img
 	build/cons32-desktop --disk build/shell.img --symbols build/demo-$*.o $<

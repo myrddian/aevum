@@ -7,9 +7,9 @@
 #include "protected.h"
 
 /* A process's two-level tables (fpga/processor/split/mmu.md#transactions): a directory entry
- * holds a leaf table's base and V, a leaf entry a frame's base and X, W, U and V. Every page is
- * in the first 4 MiB. All are mapped at load but a stack's lower pages, which are added while the
- * process runs (repair.c); none is ever removed before the process ends. Every edit is followed
+ * holds a leaf table's base and V, a leaf entry a frame's base and X, W, U and V. The fixed
+ * mappings use the first leaf. See pages.c for demand allocation.
+ * Every edit is followed
  * by protected_tables_changed, so the next entry writes ROOT, which empties both TLBs. */
 
 /* Maps the user page at va to the frame at pa with flags, PTE_V and PTE_U included. W and X

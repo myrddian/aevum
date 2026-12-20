@@ -18,9 +18,10 @@ it. Remove a gap from this list in the change that closes it.
   4 GiB user address checks
   ([ADR 0073](adr/0073-user-mode-default-and-restartable-instructions.md)).
 - A private pair page and allocation cursor for each protected process, preserved across user exits.
-- A protected process per task: its own page table, its own frames, freed at exit, stack pages
-  mapped on first touch ([kernel v16](../spec/abi/kernel-v16.md),
-  [kernel v17](../spec/abi/kernel-v17.md), `kernel/protected/`).
+- A protected process per task: its own page table, its own frames, freed at exit, and stack,
+  image and heap pages mapped on first touch ([kernel v16](../spec/abi/kernel-v16.md),
+  [kernel v17](../spec/abi/kernel-v17.md),
+  [kernel v18](../spec/abi/kernel-v18.md), `kernel/protected/`).
 - Trapped-device (VxD) drivers for the sound page, keyboard and pointer, the file calls, Graphics
   V2, narrow accesses, line and rectangle operations and kernel-mediated sequencer jobs
   ([ADR 0069](adr/0069-resumable-protected-entry.md), [ADR 0076](adr/0076-driver-requests.md)).
@@ -40,20 +41,6 @@ it. Remove a gap from this list in the change that closes it.
 - Closes when: the default kernel links the protected code, the shell and loader start programs
   as protected processes, a launch flag keeps privileged programs possible, ADR 0073 is
   accepted, and every demo and the GUI still pass their tests.
-
-## 3. A protected program uses a small fixed slice of its 4 GiB
-
-- The loader maps a fixed layout ([kernel v16](../spec/abi/kernel-v16.md), "Virtual address"
-  table): an image of at most 3 MiB from `00010000`, a parameter page, and two 16 KiB stacks.
-  Everything else is unmapped. More than one 4 MiB leaf is listed as not in v16.
-- Missing, per kernel v17 "Not in this release": demand paging of the image, the heap and
-  memory-mapped files; a heap that grows; stacks that grow past their range; reclaiming stack
-  pages before the task ends.
-- Protected programs are not linked with the C library: its start-up and heap use services a
-  protected task is refused (kernel v16).
-- Closes when: a protected program can allocate and free memory well beyond physical RAM's
-  current use through a heap that maps pages on first touch, the C library links for protected
-  programs, and a test maps and touches pages above 4 MiB and far up the address space.
 
 ## 5. Protected mode has not run on the board or with real programs
 

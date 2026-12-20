@@ -16,6 +16,8 @@
  * full mode, which must exit with PTEST_PASS. It checks the dispatcher's counters and halts with TOS 1
  * on success and 0 on any failure, which the compact RTL bench and the emulator both report. */
 
+extern uint32_t heap_object_words[];
+extern const uint32_t heap_object_bytes;
 extern uint32_t ptest_object_words[];
 extern const uint32_t ptest_object_bytes;
 
@@ -98,6 +100,22 @@ static bool run_pairs(uint32_t *params)
     return expect(a == PTEST_PASS && b == PTEST_PASS, "independent pair heaps across yields");
 }
 
+static bool run_heap(void)
+{
+    KMemInfo before;
+    KMemInfo after;
+    int32_t id;
+    int32_t code;
+
+    MemInfo(&before);
+    id = protected_run(heap_object_words, heap_object_bytes, "HEAP", NULL, 0);
+    code = id < 0 ? id : TaskWait(id);
+    MemInfo(&after);
+    Print("protected test: heap exit code %d\n", code);
+    return expect(code == PTEST_PASS && before.pool_pages_used == after.pool_pages_used,
+                  "libc, sparse pages and task teardown");
+}
+
 void KernelMain(void)
 {
     uint32_t params[PTEST_PARAMS];
@@ -135,6 +153,7 @@ void KernelMain(void)
     Print("protected test: PTEST exit code %d\n", code);
     ok = expect(code == PTEST_PASS, "the full program passes") && ok;
     ok = check_counters() && ok;
+    ok = run_heap() && ok;
     report_probes();
     Print("protected test: %s\n", ok ? "PASS" : "FAIL");
     kernel_halt(ok ? 1u : 0u);
