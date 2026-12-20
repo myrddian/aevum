@@ -345,11 +345,17 @@ optional raw 128 KiB ROM with **Load ROM**, then upload the C32N v6 program with
 Load the native-stack microcode last as a `.uco` file. Loading a native
 image clears the remaining guest RAM. Warm reset preserves the loaded memory.
 
-**Mount SCSI disk** connects one MiSTer image slot to the guest command, LBA,
-status and 512-byte sector window. Host sector latency can vary. A complete
-read publishes the sector in one operation. Absent media, out-of-image requests,
-read-only writes and short host reads signal an error. The guest accesses the
-same command/status interface as the C implementation. The Mac Plus core uses
+The OSD has ten image slots, one per target of the I/O adapter
+([peripherals v15](../../spec/devices/mmio-v15.md), [ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md)):
+**Boot disk** is `S0`, target 0, and **System disk**, **User disk** and **Disk 3**–**Disk 9** are
+`SC1`–`SC9`, which MiSTer mounts again at the next start. Each takes `.img` or `.vhd`.
+Main_MiSTer mounts `boot0.vhd` from the core folder into `S0` by itself, and sends
+`boot0.rom` and `boot1.rom` as the native image and the microcode, in that order, so a
+folder holding the three boot files should start unattended. The board has not yet
+confirmed the download indices or the order (ADR 0074, Open question). The v9 registers address
+target 0. Host sector latency can vary. A complete read publishes the sector in one
+operation. Absent media, out-of-image requests, read-only writes and short host reads
+signal an error, as the C implementation does. The Mac Plus core uses
 the same mounted-image approach behind its SCSI controller.
 [Mac Plus](https://github.com/MiSTer-devel/MacPlus_MiSTer/blob/master/readme.md) ·
 [Apple IIGS block-image wiring](https://github.com/MiSTer-devel/Apple-IIgs_MiSTer/blob/main/Apple-IIgs.sv)
@@ -368,7 +374,7 @@ two guest timers and the disk, input and sound sources feed the IRQ controller. 
 
 The legacy four-channel profile (`LEGACY_LISTS=1`) can fetch RAM programs, issue synth writes, wait, signal, loop,
 jump, stream PCM, copy disk sectors into RAM and copy legacy console rows from
-RAM. `SYSTEM_FEATURES` returns 3 for disk and console copies. Timed atomic
+RAM. `SYSTEM_FEATURES` returns 19: disk and console copies and the I/O adapter. Timed atomic
 PCM packet support is deferred to retain the shared PCM stepper. Glyph rows
 and graphics publication belong to the graphics implementation. The legacy
 text cells are available to guest software while the raster remains blank.
