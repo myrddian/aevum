@@ -10,6 +10,9 @@ module emu (
 	wire [15:0] index, file_data;
 	wire [26:0] file_address;
 	wire downloading, wr, file_wait;
+	// Main_MiSTer sends boot0.rom and boot1.rom from the core folder at start, as menu 0 with
+	// extension 0 and 1 (ADR 0074): the native loader, then the microcode, which starts the CPU.
+	localparam [15:0] BOOT_LOADER = 16'h00, BOOT_MICROCODE = 16'h40;
 
 	altera_pll #(.reference_clock_frequency("50.0 MHz"), .number_of_clocks(5),
 		// Fractional mode allows 96 MHz and 25.6 MHz on the same VCO.
@@ -27,7 +30,8 @@ module emu (
 	wire board_reset;
 	wire [10:0] key;
 	wire [24:0] mouse;
-	wire key_valid, mouse_valid, sd_rd, sd_wr, ack, mount, ro, buffer_wr;
+	wire key_valid, mouse_valid, ro, buffer_wr;
+	wire [9:0] sd_rd, sd_wr, ack, mount;
 	wire [31:0] key_word, mouse_word, pad_word;
 	wire pad_valid;
 	wire [31:0] joy[4];
@@ -36,13 +40,17 @@ module emu (
 	generate for (port=0; port<4; port=port+1) begin : ports
 		assign joy_buttons[port] = joy[port][15:0];
 	end endgenerate
-	wire [31:0] sd_lba[1];
-	wire [15:0] buffer_q[1];
-	wire [5:0] block_count[1];
+	// Ten disk slots share one request LBA and one sector buffer. Only the requested disk acts.
+	wire [31:0] sd_lba[10], disk_lba;
+	wire [15:0] buffer_q[10], disk_q;
+	wire [5:0] block_count[10];
 	wire [12:0] buffer_addr;
 	wire [15:0] buffer_data;
 	wire [63:0] image_bytes;
-	assign block_count[0] = 0;
+	genvar disk;
+	generate for (disk=0; disk<10; disk=disk+1) begin : disks
+		assign {sd_lba[disk],buffer_q[disk],block_count[disk]} = {disk_lba,disk_q,6'd0};
+	end endgenerate
 	wire input_reset = !initialized || !loaded || board_reset || status[0] || buttons[1];
 	cons32_keyboard keyboard (.clk(cpu_clk), .reset(input_reset), .key, .valid(key_valid), .word(key_word));
 	cons32_mouse pointer (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid),
@@ -50,8 +58,11 @@ module emu (
 	cons32_gamepads gamepads (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid && !mouse_valid),
 		.buttons(joy_buttons), .left_stick(stick_l), .right_stick(stick_r), .triggers, .valid(pad_valid), .word(pad_word));
 	localparam CONFIG = {"CONS32;;F1,UCO,Load microcode;F2,C3N,Load native image;F3,ROM,Load ROM;",
-	                     "S0,IMG,Mount SCSI disk;R[0],Warm reset;J1,A,B,X,Y,L,R,Select,Start,L3,R3,Guide;"};
-	hps_io #(.CONF_STR(CONFIG), .WIDE(1)) host (
+	                     "S0,IMGVHD,Boot disk;SC1,IMGVHD,System disk;SC2,IMGVHD,User disk;",
+	                     "SC3,IMGVHD,Disk 3;SC4,IMGVHD,Disk 4;SC5,IMGVHD,Disk 5;SC6,IMGVHD,Disk 6;",
+	                     "SC7,IMGVHD,Disk 7;SC8,IMGVHD,Disk 8;SC9,IMGVHD,Disk 9;",
+	                     "R[0],Warm reset;J1,A,B,X,Y,L,R,Select,Start,L3,R3,Guide;"};
+	hps_io #(.CONF_STR(CONFIG), .WIDE(1), .VDNUM(10)) host (
 		.joystick_0(joy[0]), .joystick_l_analog_0(stick_l[0]), .joystick_r_analog_0(stick_r[0]),
 		.joystick_lt_analog_0(triggers[0][7:0]), .joystick_rt_analog_0(triggers[0][15:8]),
 		.joystick_1(joy[1]), .joystick_l_analog_1(stick_l[1]), .joystick_r_analog_1(stick_r[1]),
@@ -77,12 +88,13 @@ module emu (
 	cons32_machine machine (.gfx_clk,.video_clk,.hs(VGA_HS),.vs(VGA_VS),.de(VGA_DE),
 		.rgb({VGA_R,VGA_G,VGA_B}),.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev,
 		.clk_mem(mem_clk), .clk_pin, .cold(cold_pipe[2]),
-		.warm(board_reset || status[0] || buttons[1]), .download(downloading && index == 1),
-		.native_dl(downloading && index == 2), .rom_dl(downloading && index == 3), .file_wait,
+		.warm(board_reset || status[0] || buttons[1]),
+		.download(downloading && (index == 1 || index == BOOT_MICROCODE)),
+		.native_dl(downloading && (index == 2 || index == BOOT_LOADER)), .rom_dl(downloading && index == 3), .file_wait,
 		.input_push(key_valid || mouse_valid || pad_valid),
 		.event_word(key_valid ? key_word : mouse_valid ? mouse_word : pad_word),
-		.mount, .readonly_image(ro), .image_bytes, .sd_lba(sd_lba[0]), .sd_rd, .sd_wr, .ack,
-		.buffer_addr(buffer_addr[7:0]), .buffer_data, .buffer_q(buffer_q[0]), .buffer_wr,
+		.mount, .readonly_image(ro), .image_bytes, .sd_lba(disk_lba), .sd_rd, .sd_wr, .ack,
+		.buffer_addr(buffer_addr[7:0]), .buffer_data, .buffer_q(disk_q), .buffer_wr,
 		.wr, .file_address, .file_data, .cpu_clk, .initialized, .loaded, .phase, .audio_left(AUDIO_L), .audio_right(AUDIO_R),
 		.SDRAM_CLK, .SDRAM_nRAS, .SDRAM_nCAS, .SDRAM_nWE, .SDRAM_nCS, .SDRAM_A, .SDRAM_BA, .SDRAM_DQ);
 
@@ -94,7 +106,7 @@ module emu (
 	assign {HDMI_FREEZE,HDMI_BLACKOUT,HDMI_BOB_DEINT} = '0;
 	cons32_board_sync board_sync (
 		.cpu_clk, .clk_50(CLK_50M), .reset_request(RESET), .board_reset,
-		.user_active(initialized && loaded && phase == 3), .disk_active(sd_rd || sd_wr || ack),
+		.user_active(initialized && loaded && phase == 3), .disk_active(|{sd_rd,sd_wr,ack}),
 		.user_led(LED_USER), .disk_led(LED_DISK[0]));
 	assign {BUTTONS,LED_POWER,LED_DISK[1]} = '0;
 	assign AUDIO_S = 1'b1;

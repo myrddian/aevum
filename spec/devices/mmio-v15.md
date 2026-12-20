@@ -9,9 +9,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Status:** Draft. It specifies the device side of
 [ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md). The C model implements the adapter with
-disk targets 0–9. The data link on target 15, multi-block transfers through the COPY channel and
-the RTL are later steps of the ADR's migration. Items marked *ruling* were decided by the writer
-and are listed under [Rulings](#rulings).
+disk targets 0–9, and the RTL of both MiSTer cores implements it with the ten disk slots of the
+MiSTer menu ([The RTL](#the-rtl)). The data link on target 15 and multi-block transfers through
+the COPY channel are later steps of the ADR's migration. Items marked *ruling* were decided by
+the writer and are listed under [Rulings](#rulings).
 
 Peripherals v15 adds a SCSI-2-style host adapter to the block medium page. Every device of
 [v14](mmio-v14.md) and [v13](mmio-v13.md) keeps its contract, and the v9 block medium registers
@@ -23,10 +24,12 @@ every earlier version.
 
 ## Presence
 
-The adapter exists on the reference machines, Graphics V1 and V2. SYSTEM_FEATURES
-([peripherals v12 system](mmio-v12-system.md)) bit 4 is 1 when it exists (*ruling R1*). The
-compact MiSTer profile does not have it yet: there bit 4 is 0, and every address from `F0054210`
-to `F0054FFF` answers ERROR, as in v14.
+The adapter exists on every machine: the reference machines, Graphics V1 and V2, the compact
+MiSTer profile and the full MiSTer machine. SYSTEM_FEATURES ([peripherals v12 system](mmio-v12-system.md))
+bit 4 is 1 when it exists (*ruling R1*), so the compact profile reads 24 where it read 8, and the
+full MiSTer machine 19 where it read 3. The compact profile test (`CONS32_COMPACT_PROFILE`)
+requires exactly 24, and a program built against the old value 8 no longer finds the compact
+profile (*ruling R7*).
 
 ## Registers
 
@@ -167,9 +170,29 @@ The v9 registers address target 0's resident medium, with their own status, as i
 The adapter and the v9 controller share the buffer and exclude each other: a v9 LBA or legal
 COMMAND write is refused Busy while STATE is busy or data, and ISSUE 1 is refused while the v9
 status is busy. SECTORS still reads 65,536. The kernel's file system and program loader use the
-adapter wherever SYSTEM_FEATURES reports it, and the v9 registers only on the compact profile; the
-sequencer's system disk copy still drives the v9 controller. The alias goes once the RTL has the
-adapter and the COPY channel replaces that copy, as ADR 0074 decides.
+adapter wherever SYSTEM_FEATURES reports it, which is every machine now, and the v9 registers
+only on a machine without the register; the sequencer's system disk copy still drives the v9
+controller. The alias goes once the COPY channel replaces that copy, as ADR 0074 decides.
+
+## The RTL
+
+Both MiSTer cores implement the adapter in `fpga/io/cons32_disk.sv` and its parts, with the
+registers, refusals, checks and sense above, and differ from the C model only as follows.
+
+- **Slots.** Targets 0–9 are the ten image slots of the MiSTer menu, `S0` to `S9`, and every
+  one is host-served: there is no resident medium, so target 0, and the v9 registers with it,
+  hold no medium until the menu mounts an image in `S0` (*ruling R8*). A slot holds the image's
+  size in whole blocks, at most 2^32 − 1, and MiSTer's read-only flag.
+- **Mounts.** The menu mounts at any time, also while STATE is busy or data. The slot changes at
+  once and latches its unit attention. A block step of that slot that is underway ends in MEDIUM
+  ERROR. One that starts later sees the new medium, and ends in MEDIUM ERROR when its block lies
+  beyond it or a WRITE meets a read-only image (*ruling R9*).
+- **Returned data.** INQUIRY, REQUEST SENSE and READ CAPACITY(10) decide on the command tick, as
+  above, and then write their returned words into the buffer one word per edge. STATE stays busy
+  until the tick of the edge that writes the last word, up to nine edges after the command tick,
+  and becomes done there with its interrupt (*ruling R10*). A command that returns no data ends
+  on the command tick.
+- **Snapshots.** The MiSTer cores take no snapshots, so the RTL holds no snapshot state.
 
 ## Reset and device state
 
@@ -187,6 +210,10 @@ host request. It preserves the slots. The adapter adds the
 | R4 | One sense latch serves all targets, tagged with its target |
 | R5 | Commands decode on the command tick, one edge after ISSUE, so ISSUE itself only latches |
 | R6 | The INQUIRY revision is `0015`, for peripherals v15 |
+| R7 | The compact profile reports the adapter in SYSTEM_FEATURES bit 4 like every machine, and its profile test moves from exactly 8 to exactly 24 rather than masking, which keeps kernel code layout unchanged. Programs built against 8 must be rebuilt |
+| R8 | Every MiSTer slot is host-served, so the cores keep no resident medium for target 0 |
+| R9 | A MiSTer mount is never held back. A transfer that it overtakes fails as a backend failure instead of reading the old medium |
+| R10 | The RTL writes returned data at one word per edge and stays busy until the last word, which software sees only as more polls of STATE |
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

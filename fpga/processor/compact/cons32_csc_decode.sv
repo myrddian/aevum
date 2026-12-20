@@ -26,7 +26,7 @@ module cons32_csc_decode #(parameter integer RAM_BITS=24, ROM_BITS=17) (
 				if (lo < 'h400) begin target=GFX; word={8'd0,a[9:2]}; end
 				else if (lo >= 'h1000 && lo < 'h100c) target=SYS;
 				else if (lo >= 'h2000 && lo < 'h2020 && a[3:2] != 3) target=SYS;
-				else if (lo >= 'h4000 && lo < 'h4210) begin target=DISK; word={8'd0,a[9:2]}; end
+				else if (lo >= 'h4000 && lo < 'h4230) begin target=DISK; word={8'd0,a[9:2]}; end
 				else if (lo >= 'h6000 && lo < 'h600c) target=SYS;
 				else if (lo >= 'h7000 && lo < 'h82c0) target=SYS;
 				else if (lo >= 'ha000 && lo < 'ha00c) target=SYS;

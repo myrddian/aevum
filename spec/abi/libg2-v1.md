@@ -148,7 +148,7 @@ committed frame is unpublished, and closes nothing.
   `CONS32_G2_TRUECOLOUR` (4) may be added in either mode for the [true-colour](#true-colour)
   raster; without PP_CAPS bit 5 on a compact device it returns FAULT_UNAVAILABLE.
   1. The SDK checks IRQ enable bit 8 before reading SYSTEM_FEATURES, then requires
-     SYSTEM_FEATURES equal to 8 and STATUS bit 10. Other machines return
+     SYSTEM_FEATURES equal to 24 and STATUS bit 10. Other machines return
      `CONS32_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility
      object `build/compat/libg2.o` accepts V2 and `emulator_2` and refuses `emulator_1`.
   2. It returns BUSY if a G2 session is open, interrupts are off or the task already owns

@@ -40,7 +40,7 @@ compact_hardware :: proc(t: ^testing.T) {
 		return
 	}
 	defer destroy(&system)
-	testing.expect_value(t, guest_features(t, &system), 8)
+	testing.expect_value(t, guest_features(t, &system), 24)
 	status, ok := video_peek(&system, 0x308)
 	testing.expect(t, ok)
 	testing.expect_value(t, status, 0x400)
@@ -48,7 +48,7 @@ compact_hardware :: proc(t: ^testing.T) {
 	defer delete(data)
 	testing.expect(t, !save_snapshot(&system, data))
 	testing.expect(t, reset(&system))
-	testing.expect_value(t, guest_features(t, &system), 8)
+	testing.expect_value(t, guest_features(t, &system), 24)
 }
 
 // SYSTEM_FEATURES, global sequencer register 018 (peripherals v12, system copies).

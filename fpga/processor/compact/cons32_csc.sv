@@ -393,7 +393,7 @@ module cons32_csc #(parameter integer RAM_BITS=24, ROM_BITS=17, parameter bit BU
 					ROM: state<=MEMORY;
 					LIST: finish(list_q[addr[7]],0,list_ref[addr[7]]);
 					SIZE: finish(32'd1<<RAM_BITS,0,0);
-					FEATURES: finish(8,0,0);
+					FEATURES: finish(24,0,0);
 					0,1,2,3: begin
 						slot<=target[1:0];
 						select<=4'b0001<<target[1:0];

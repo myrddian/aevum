@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 `timescale 1ns/1ps
 module io_test;
-	bit clk, reset=1, advance=1, push, mount, readonly_image, ack, buffer_wr;
+	bit clk, reset=1, advance=1, push, readonly_image, buffer_wr;
+	bit [9:0] mount, ack;
 	always #5 clk=!clk;
 	bit clk_mem;
 	always #0.625 clk_mem=!clk_mem;
@@ -13,7 +14,8 @@ module io_test;
 	bit [63:0] image_bytes;
 	bit [3:0] lanes=15;
 	wire [3:0] irq_events;
-	wire selected, error, sd_rd, sd_wr;
+	wire selected, error;
+	wire [9:0] sd_rd, sd_wr;
 	wire [2:0] refusal;
 	wire [31:0] readback, sd_lba;
 	wire [15:0] buffer_q;

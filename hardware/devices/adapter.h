@@ -58,7 +58,6 @@ enum scsi_status { SCSI_GOOD = 0x00, SCSI_CHECK_CONDITION = 0x02, SCSI_BUSY = 0x
 uint32_t adapter_offset(const uint8_t *state);
 uint32_t adapter_read(const uint8_t *state, uint32_t word);
 void adapter_write(uint8_t *state, uint32_t word, uint32_t value);
-bool adapter_present(const uint8_t *state);
 /* STATE is busy or data: the adapter owns the buffer or is between blocks. */
 bool adapter_engaged(const uint8_t *state);
 

@@ -26,7 +26,7 @@ typedef struct ScsiSense {
     uint8_t ascq;
 } ScsiSense;
 
-/* Set at boot from SYSTEM_FEATURES bit 4 (gfx_device.c). The compact MiSTer profile has none. */
+/* Set at boot from SYSTEM_FEATURES bit 4 (gfx_device.c). A machine without the register has none. */
 extern bool machine_adapter;
 extern ScsiSense scsi_sense;
 

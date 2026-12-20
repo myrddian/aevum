@@ -115,13 +115,14 @@ module cons32_csc_system (
 endmodule
 
 module cons32_csc_disk (
-	input wire clk_c, guest_reset, mount, readonly_image, ack, buffer_wr,
+	input wire clk_c, guest_reset, readonly_image, buffer_wr,
+	input wire [9:0] mount, ack,
 	input wire [63:0] image_bytes,
 	input wire [7:0] buffer_addr,
 	input wire [15:0] buffer_data,
 	output wire [15:0] buffer_q,
 	output wire [31:0] sd_lba,
-	output wire sd_rd,sd_wr,
+	output wire [9:0] sd_rd,sd_wr,
 	input wire [15:0] mmio_addr,
 	input wire [31:0] mmio_wdata,
 	input wire [3:0] mmio_lanes,

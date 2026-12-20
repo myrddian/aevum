@@ -41,7 +41,9 @@ smoke_setup() {
     "$images/cons32-microasm" "$tests/bands.uasm" >bars.uco
     verilator --binary --timing --assert --top-module handoff -j 2 -Wno-WIDTH --Mdir "$work/loader" \
         "$tests/handoff.sv" core/mister/cons32_download.sv core/io/cons32_native_loader.sv \
-        core/io/cons32_disk.sv core/io/cons32_sector_buffer.sv core/io/cons32_io_ram.sv
+        core/io/cons32_disk.sv core/io/cons32_disk_slots.sv core/io/cons32_disk_host.sv core/io/cons32_adapter.sv \
+        core/io/cons32_adapter_decode.sv core/io/cons32_adapter_reply.sv core/io/cons32_sector_buffer.sv \
+        core/io/cons32_io_ram.sv
     for disk in shell system; do
         "$work/loader/Vhandoff" "+kernel=$images/kernel.c32n" "+micro=$images/native-stack-v6.c32u" \
             "+disk=$images/$disk.img"
