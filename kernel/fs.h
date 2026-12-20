@@ -85,10 +85,17 @@ typedef struct Geometry {
 } Geometry;
 
 /* disk.c: one sector command each, with a disk IRQ wait for scheduled file calls, and the
- * medium's size from its SECTORS register. */
+ * medium's size from its SECTORS register. Where the I/O adapter exists (machine_adapter) the
+ * commands go to its target 0 through scsi.c; the v9 registers serve the rest, the compact MiSTer
+ * profile. Both reach the same medium, and a failure of either is KERR_IO. */
 int32_t disk_read(uint32_t lba, Sector *sector);
-#if __CONS32_PROFILE__
 int32_t disk_idle_locked(void);
+/* The disk lock and IRQ wait, which the adapter driver (scsi.c) shares: disk_lock returns whether it
+ * entered the file system for the caller, which disk_unlock then leaves. */
+bool disk_lock(void);
+void disk_unlock(bool acquired);
+uint32_t disk_settle(__device uint32_t *status_register);
+#if __CONS32_PROFILE__
 int32_t disk_read_words(uint32_t lba, uint32_t *out);
 bool disk_file_pin(uint32_t frame, uint8_t *out, uint32_t bytes);
 void disk_file_unpin(void);

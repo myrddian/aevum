@@ -16,6 +16,7 @@ Options :: struct {
 	frame, wav, disk, disk_out, text, profile, hotspots, symbols: string,
 	// --mmu FILE: the protected profile with these native handlers, such as stack-v6-mmu.
 	mmu_handlers: string,
+	disk_slots: machine.Disk_Slot_Paths, // --disk N=FILE for the I/O adapter's slots 1-9
 	clocks, max_clocks, vblanks, ram_bytes:     u32,
 	// The Graphics V2 timeline exports (--gfx-timeline, --gfx-timeline-detail, --gfx-timeline-event).
 	gfx_timeline, gfx_timeline_detail, gfx_profile, tram_trace: string,
@@ -81,7 +82,7 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		case "--trace-micro":
 			options.trace_micro = true
 			continue
-		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-out",
+		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-ro", "--disk-out",
 		     "--text", "--profile", "--hotspots", "--symbols", "--gfx-timeline", "--mmu",
 		     "--gfx-profile", "--tram-trace", "--bank-trace", "--refill-trace", "--gfx-timeline-detail":
 			if index == len(args) || args[index] == "" {
@@ -232,8 +233,8 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 		slot = &options.frame
 	case "--wav":
 		slot = &options.wav
-	case "--disk":
-		slot = &options.disk
+	case "--disk", "--disk-ro":
+		return machine.disk_option(&options.disk, &options.disk_slots, path, arg == "--disk-ro")
 	case "--disk-out":
 		slot = &options.disk_out
 	case "--text":

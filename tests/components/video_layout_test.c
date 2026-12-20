@@ -32,7 +32,8 @@ static void layout_constants(void)
     assert(CONS32_GLYPH_MAP_OFFSET == 40209280);
     assert(CONS32_GLYPH_RAM_OFFSET == 40258432);
     assert(CONS32_REGION_OFFSET == 40291200);
-    assert(CONS32_DEVICE_BYTES == 40294272);
+    assert(CONS32_ADAPTER_OFFSET == 40294272);
+    assert(CONS32_DEVICE_BYTES == 40295552);
     assert(cons32_cpu_abi_version() == 23);
 }
 
@@ -65,7 +66,7 @@ static void video_reset_clears_vram(uint8_t *state)
     uint32_t sample = CONS32_VIDEO_OFFSET - 1;
     state[disk] = 0x5a;
     state[sample] = 0xa5;
-    memset(state + CONS32_VIDEO_OFFSET, 0xff, CONS32_DEVICE_BYTES - CONS32_VIDEO_OFFSET);
+    memset(state + CONS32_VIDEO_OFFSET, 0xff, CONS32_ADAPTER_OFFSET - CONS32_VIDEO_OFFSET);
     video_reset_values(state);
     for (uint32_t i = CONS32_HIRES_OFFSET; i < CONS32_SCENE_PALETTE_OFFSET; i++) {
         assert(state[i] == 0);

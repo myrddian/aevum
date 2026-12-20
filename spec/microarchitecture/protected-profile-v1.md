@@ -100,7 +100,7 @@ User fetch reads the next page only when the head instruction is long and needs 
 
 ## Snapshot
 
-CPU block v10 of [format v21](../snapshots/format-v21.md) holds the profile in its last 64 words.
+CPU block v10 of [format v22](../snapshots/format-v22.md) holds the profile in its last 64 words.
 The host-only `MMU_WALK_READS` count is not saved.
 
 ## Differences from the RTL

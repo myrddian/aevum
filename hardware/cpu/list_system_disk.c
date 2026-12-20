@@ -105,7 +105,8 @@ bool list_disk_cpu_write_locked(const ListEngine *engine, uint32_t address, uint
     bool disk_word = (address & 3u) == 0 && lanes != 0 && lanes <= 15 &&
                      list_range(DISK_BASE, CONS32_SECTOR_BYTES, address, 4);
     bool disk_register = lanes == 15 &&
-                         (address == DISK_LBA_ADDRESS || address == DISK_COMMAND_ADDRESS);
+                         (address == DISK_LBA_ADDRESS || address == DISK_COMMAND_ADDRESS ||
+                          address == ADAPTER_ISSUE_ADDRESS);
     return (disk_word || disk_register) && disk_owner(engine) != 0;
 }
 

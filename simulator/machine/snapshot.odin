@@ -12,16 +12,18 @@ import "core:mem"
 import "cons32:native"
 import cpu "cons32:simulator/bindings"
 
-// Snapshot v20 (spec/snapshots/format-v20.md): the header, RAM size, machine configuration, CPU
-// block v9, RAM, ROM and the device payload of the configuration's graphics selection. A machine
-// with the protected profile writes v21 (spec/snapshots/format-v21.md), whose CPU block v10 adds
-// 64 words.
-SNAPSHOT_HEADER :: "C32S\x14\x00\x00\x00"
-// Byte 4 selects the format. The v20 private CPU block has the same length as v19.
-SNAPSHOT_VERSION :: 21
+// Snapshot v21 (spec/snapshots/format-v21.md): the header, RAM size, machine configuration, CPU
+// block v9, RAM, ROM and the device payload of the configuration's graphics selection, which ends
+// with the I/O adapter part. A machine with the protected profile writes v22
+// (spec/snapshots/format-v22.md), whose CPU block v10 adds 64 words.
+SNAPSHOT_HEADER :: "C32S\x15\x00\x00\x00"
+// Byte 4 selects the format. The v20 and v21 CPU blocks have the same length as v19.
+SNAPSHOT_VERSION :: 22
+SNAPSHOT_ADAPTER_VERSION :: 21
+// The first format whose CPU block holds the private register file's operand ABI 4.
 SNAPSHOT_PRIVATE_VERSION :: 20
 SNAPSHOT_MMU_WORD :: 6024
-// The CPU block of v19 and v20, and what v21 adds to it.
+// The CPU block of v19 to v21, and what v22 adds to it.
 SNAPSHOT_V20_CPU_WORDS :: 6024
 SNAPSHOT_MMU_BYTES :: 8 * (cpu.CPU_SNAPSHOT_WORDS - SNAPSHOT_V20_CPU_WORDS)
 SNAPSHOT_OPERAND_ABI_WORD :: 6018
@@ -69,7 +71,7 @@ snapshot_cpu_end :: proc(machine: ^Machine) -> int {
 	return SNAPSHOT_CPU_START + 8 * words
 }
 
-// V4 microcode requires a v20 snapshot. The existing V2 device exclusion still applies.
+// Every machine saves v21, whose CPU block states its operand ABI. The V2 device exclusion applies.
 save_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	if machine.config == V2_CONFIG || len(data) != snapshot_size(machine) {
 		return false
@@ -80,8 +82,6 @@ save_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	copy(data, string(SNAPSHOT_HEADER))
 	if words[SNAPSHOT_MMU_WORD] != 0 {
 		data[4] = SNAPSHOT_VERSION
-	} else if words[SNAPSHOT_OPERAND_ABI_WORD] == 0 {
-		data[4] = SNAPSHOT_CONFIG_VERSION
 	}
 	cpu_end := snapshot_cpu_end(machine)
 	endian.put_u32(data[len(SNAPSHOT_HEADER):SNAPSHOT_CONFIG_START], .Little, machine.ram_bytes)
@@ -97,8 +97,9 @@ save_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	return true
 }
 
-// Restores a v19 to v21 snapshot with the machine's RAM size and configuration, and on a V1 machine also
-// a v12 to v18 snapshot, which is read as the v19 image of the same machine and never rewritten.
+// Restores a v19 to v22 snapshot with the machine's RAM size and configuration, and on a V1 machine
+// also a v12 to v18 snapshot, which is read as the v21 image of the same machine and never
+// rewritten. A file older than v21 gains the adapter part, idle and with empty slots.
 // A V2 machine refuses every file older than v19, since those hold V1 graphics. The order is that
 // of the plan: header and version, a configuration cons32_devices_bytes accepts, equality with
 // the machine's, the file length, the payload's configuration words, the staged CPU block, the
@@ -115,9 +116,13 @@ restore_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	defer delete(converted)
 	if layout.version < 16 {
 		converted, ok = legacy_device_payload(devices, layout.version)
-		if !ok {
-			return false
-		}
+	} else if layout.version < SNAPSHOT_ADAPTER_VERSION {
+		converted, ok = adapter_device_payload(devices)
+	}
+	if !ok {
+		return false
+	}
+	if converted != nil {
 		devices = converted
 	}
 	if layout.version < 18 && !legacy_disk_state(devices) {
@@ -141,7 +146,7 @@ restore_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 		return false
 	}
 	mem.copy(machine.cpu_state, staged, state_bytes)
-	machine.version = native.VERSION_V7 if layout.version >= SNAPSHOT_PRIVATE_VERSION else 6
+	machine.version = native.VERSION_V7 if words[SNAPSHOT_OPERAND_ABI_WORD] == 4 else 6
 	copy(machine.ram, data[layout.ram_start:ram_end])
 	copy(machine.rom, data[ram_end:ram_end + cpu.ROM_BYTES])
 	copy(machine.devices, devices)
@@ -164,14 +169,20 @@ snapshot_cpu_words :: proc(
 	for &word, index in stored {
 		word, _ = endian.get_u64(data[layout.cpu_start + index * 8:][:8], .Little)
 	}
-	if layout.version >= SNAPSHOT_PRIVATE_VERSION {
-		if words[SNAPSHOT_OPERAND_ABI_WORD] != 4 {
+	operand_abi := words[SNAPSHOT_OPERAND_ABI_WORD]
+	switch {
+	case layout.version > SNAPSHOT_PRIVATE_VERSION:
+		if operand_abi != 0 && operand_abi != 4 {
 			return false
 		}
-	} else if words[SNAPSHOT_OPERAND_ABI_WORD] != 0 {
+	case layout.version == SNAPSHOT_PRIVATE_VERSION:
+		if operand_abi != 4 {
+			return false
+		}
+	case operand_abi != 0:
 		return false
 	}
-	// Only v21 holds the protected profile, and it always does.
+	// Only v22 holds the protected profile, and it always does.
 	if (layout.version == SNAPSHOT_VERSION) != (words[SNAPSHOT_MMU_WORD] != 0) {
 		return false
 	}
@@ -251,6 +262,8 @@ snapshot_layout :: proc(data: []byte) -> (Snapshot_Layout, bool) {
 	cpu_start, device_bytes := SNAPSHOT_CPU_START, config_device_bytes(config)
 	if version < SNAPSHOT_CONFIG_VERSION {
 		cpu_start, device_bytes = LEGACY_CPU_START, legacy_device_bytes(version)
+	} else if version < SNAPSHOT_ADAPTER_VERSION {
+		device_bytes -= cpu.ADAPTER_BYTES
 	}
 	ram_start := cpu_start + 8 * snapshot_cpu_word_count(version)
 	return {

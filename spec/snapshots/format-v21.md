@@ -3,57 +3,72 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# Machine snapshot format v21
+# C/Odin ABI v23
 
-The header is `43 33 32 53 15 00 00 00`. Format v21 is [format v20](format-v20.md) with
-CPU block v10. Only a machine with the [protected profile](../microarchitecture/protected-profile-v1.md)
-writes it. Other machines still write v20, or v19 for a legacy machine. The file is 512 bytes
-longer than the v20 file of the same machine. RAM, ROM and the device payload follow the CPU block.
+ABI v23 extends [v22](c-odin-v22.md) with the I/O adapter of
+[peripherals v15](../devices/mmio-v15.md), the host side of
+[ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md). Every v22 entry point keeps its signature.
+Snapshots move to [format v21](../snapshots/format-v21.md).
 
-## CPU block v10
+The C model still holds no file or transport. It posts a block request for a host medium; the
+host reads or writes its own image and replies between edges.
 
-The block begins at byte 32 and contains 6,088 unsigned 64-bit words. Words 0–6,023 are CPU block
-v9. Word 6,018 must be 4. Words 6,024–6,087 hold the profile. The table indexes them from 6,024.
+## Device state
 
-| Word | Meaning |
-| --- | --- |
-| 0 | 1: the profile is present |
-| 1 | Frame limit: RAM bytes / 4096, a valid RAM size |
-| 2 | User mode, 0 or 1 |
-| 3 | ENABLE, 0 or 1 |
-| 4 | ROOT |
-| 5 | STATUS, 0–255 |
-| 6, 7, 8 | VA, PC and NEXT of the last user exit |
-| 9, 10 | Valid bits of the 16 code and 16 data TLB slots |
-| 11 | Walk state: 0 idle, 1 directory read, 2 leaf read |
-| 12 | 1 when the walk fills the data TLB |
-| 13 | VPN of the walk, below 2^20 |
-| 14 | Address of the walk's next read |
-| 15 | Reserved, zero |
-| 16–31 | Code TLB slots 0–15 |
-| 32–47 | Data TLB slots 0–15 |
-| 48–63 | Reserved, zero |
+Every payload ends with the adapter part of format v21, `CONS32_ADAPTER_BYTES` (1,280) bytes.
 
-A TLB word holds the tag (VA bits 31–16) in bits 15–0, the frame in bits 35–16, W in bit 36 and the
-status in bits 39–37. Bits 63–40 are zero. An invalid slot is zero. A valid slot has status 0 with
-a frame below the limit, or status 2–5 with frame and W zero.
+| Selection | Size | Adapter part at |
+| --- | ---: | ---: |
+| V1 | `CONS32_DEVICE_BYTES`, 40,295,552 | `CONS32_ADAPTER_OFFSET`, 40,294,272 |
+| V2 | `CONS32_DEVICE_V2_BASE_BYTES` + I + M + 2 × O + V + 1,280 | after VRAM |
 
-## Validation
+The V2 array is 53,096,576 bytes at the minimum sizes. `cons32_devices_bytes` reports the new
+sizes. A device reset clears the adapter's registers, sense and request and keeps its slots.
 
-Besides the rules of v20, a reader rejects a block in which:
+## Media
 
-- user mode is set without ENABLE or outside native mode;
-- an idle walk has a nonzero word 12, 13 or 14, or a walk exists outside user mode, for VPN 0, or
-  at an address its level and ROOT do not derive;
-- a latched bus read of purpose walk does not match word 14;
-- a user-mode own access or prefetch is latched at an address that is not the translation of its
-  virtual address;
-- the frame limit differs from the machine's RAM size.
+```c
+#define CONS32_ADAPTER_READ UINT32_C(1)
+#define CONS32_ADAPTER_WRITE UINT32_C(2)
+#define CONS32_MEDIUM_READ_ONLY UINT32_C(1)
+#define CONS32_MEDIUM_HOST UINT32_C(2)
+#define CONS32_MEDIUM_ATTENTION UINT32_C(4)
+uint32_t cons32_adapter_mount(uint8_t *state, uint32_t target, uint32_t sectors, uint32_t flags);
+uint32_t cons32_adapter_request(const uint8_t *state, uint32_t *target, uint32_t *lba,
+                                uint32_t *tag, uint8_t *write_block);
+uint32_t cons32_adapter_reply(uint8_t *state, uint32_t target, uint32_t lba, uint32_t tag,
+                              uint32_t success, const uint8_t *read_block);
+uint32_t cons32_adapter_slot(const uint8_t *state, uint32_t target, uint32_t *sectors,
+                             uint32_t *flags);
+```
 
-A block that has made no edge since reset has every profile word except 0 and 1 zero. The
-host-only walk read count is not stored.
+All four return 0 on a machine without the adapter, the compact MiSTer profile.
 
-## Compatibility
+- **Mount** gives slot `target`, 0 to 9, a host medium of `sectors` blocks of 512 bytes, read-only
+  when `flags` is `CONS32_MEDIUM_READ_ONLY`, and latches a unit attention on it. With `sectors`
+  and `flags` zero it leaves the slot empty. A mount on slot 0 replaces the resident medium until
+  the next mount there. Mount is refused while STATE is busy or data, for a target above 9 or for
+  other flags.
+- **Request** reports the block step the adapter waits for, `CONS32_ADAPTER_READ` or
+  `CONS32_ADAPTER_WRITE`, with its target, LBA and tag, or returns 0. For a write it copies the
+  512-byte block to `write_block` when that is not NULL.
+- **Reply** answers the request: with `success` 1 a read copies `read_block` into the buffer, and
+  with `success` 0 the command ends with MEDIUM ERROR. It returns 1 when target, LBA and tag match
+  the pending request and 0, changing nothing, otherwise. The adapter goes on at the next edge.
+- **Slot** reports a slot's block count and its flags: `READ_ONLY`, `HOST` for a host medium and
+  `ATTENTION` while a unit attention is pending. Slot 0 without a host medium reports the resident
+  65,536 blocks.
 
-Readers accept v12–v21. A v19 or v20 block is read as block v10 with zero profile words. A v21
-file must carry the profile, and a v19 or v20 file must not.
+## Running
+
+`cons32_machine_run` and `cons32_machine_run_watched_profile` end at the edge that posts a
+request, so a host answers each block at the same edge in every run. A run that starts with a
+request pending runs on to its budget while the adapter waits, so a host can hold its medium. `cons32_machine_step` and its profile variant run the edge regardless;
+the adapter simply waits. A host answers the request and calls the run again for the rest of its
+budget.
+
+## Version check
+
+`cons32_cpu_abi_version()` reports 23 and `CONS32_ABI_VERSION` is 23. The Odin bindings add
+`ADAPTER_OFFSET`, `ADAPTER_BYTES`, the five constants and the four procedures, and `DEVICE_BYTES`
+takes its new value. A host built for v22 is not compatible: its device buffer is too small.

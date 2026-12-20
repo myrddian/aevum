@@ -38,7 +38,7 @@ config_v2_minimum :: proc(t: ^testing.T) {
 	parse, config, message := run_options({{"--graphics", "v2"}})
 	testing.expect_value(t, message, "")
 	testing.expect_value(t, config, V2_CONFIG)
-	testing.expect_value(t, config_device_bytes(config), 53_095_296)
+	testing.expect_value(t, config_device_bytes(config), 53_096_576)
 	testing.expect(t, config_explicit(parse))
 	_, v1, _ := run_options({{"--graphics", "emulator_1"}})
 	testing.expect_value(t, v1, EMULATOR_1_CONFIG)
@@ -49,12 +49,12 @@ config_v2_sizes :: proc(t: ^testing.T) {
 	_, config, message := run_options({{"--graphics", "emulator_2"}, {"--vram-mib", "32"}})
 	testing.expect_value(t, message, "")
 	testing.expect_value(t, config.vram, 33_554_432)
-	testing.expect_value(t, config_device_bytes(config), 69_872_512)
+	testing.expect_value(t, config_device_bytes(config), 69_873_792)
 
 	_, config, message = run_options({{"--graphics", "emulator_2"}, {"--tram-input-kib", "512"}, {"--tram-map-kib", "64"}})
 	testing.expect_value(t, message, "")
 	testing.expect_value(t, config, ORACLE_CONFIG)
-	testing.expect_value(t, config_device_bytes(config), 53_603_200)
+	testing.expect_value(t, config_device_bytes(config), 53_604_480)
 
 	_, config, message = run_options({{"--tram-map-kib", "64"}, {"--tram-input-kib", "512"}, {"--graphics", "emulator_2"}})
 	testing.expect_value(t, message, "")

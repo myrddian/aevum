@@ -68,7 +68,10 @@
 #define CONS32_REGION_BYTES UINT32_C(512)
 #define CONS32_SEQ_DEVICE_OFFSET (CONS32_REGION_OFFSET + CONS32_REGION_BYTES)
 #define CONS32_SEQ_DEVICE_WORDS UINT32_C(640)
-#define CONS32_DEVICE_BYTES (CONS32_SEQ_DEVICE_OFFSET + 4 * CONS32_SEQ_DEVICE_WORDS)
+/* The I/O adapter part (peripherals v15) ends every payload: here, and after VRAM on a V2 machine. */
+#define CONS32_ADAPTER_BYTES UINT32_C(1280)
+#define CONS32_ADAPTER_OFFSET (CONS32_SEQ_DEVICE_OFFSET + 4 * CONS32_SEQ_DEVICE_WORDS)
+#define CONS32_DEVICE_BYTES (CONS32_ADAPTER_OFFSET + CONS32_ADAPTER_BYTES)
 /* Machine configuration (C/Odin ABI v22). A zero selection word is a V1 machine. */
 #define CONS32_GRAPHICS_V1 UINT32_C(1)
 #define CONS32_GRAPHICS_V2 UINT32_C(2)
@@ -126,6 +129,25 @@ uint32_t cons32_disk_request(const uint8_t *state, uint32_t *lba, uint32_t *tag,
                              uint8_t *write_sector);
 uint32_t cons32_disk_reply(uint8_t *state, uint32_t command, uint32_t lba, uint32_t tag,
                            uint32_t success, const uint8_t *read_sector);
+/* The I/O adapter's disk slots 0-9 (ABI v23, peripherals v15), between guest edges. Mount puts a
+ * host medium of sectors blocks in a slot and latches a unit attention, or with zero sectors and
+ * flags leaves the slot empty; it refuses while a command is busy or between blocks. Request
+ * reports a pending block step of a host medium as READ or WRITE, copying a WRITE's block when
+ * write_block is not NULL, or returns 0. Reply answers it with success 1 or 0 and returns 1 when
+ * it matches the request. Slot reports a slot's blocks and flags. Each returns 0 on a machine
+ * without the adapter. */
+#define CONS32_ADAPTER_READ UINT32_C(1)
+#define CONS32_ADAPTER_WRITE UINT32_C(2)
+#define CONS32_MEDIUM_READ_ONLY UINT32_C(1)
+#define CONS32_MEDIUM_HOST UINT32_C(2)
+#define CONS32_MEDIUM_ATTENTION UINT32_C(4)
+uint32_t cons32_adapter_mount(uint8_t *state, uint32_t target, uint32_t sectors, uint32_t flags);
+uint32_t cons32_adapter_request(const uint8_t *state, uint32_t *target, uint32_t *lba,
+                                uint32_t *tag, uint8_t *write_block);
+uint32_t cons32_adapter_reply(uint8_t *state, uint32_t target, uint32_t lba, uint32_t tag,
+                              uint32_t success, const uint8_t *read_block);
+uint32_t cons32_adapter_slot(const uint8_t *state, uint32_t target, uint32_t *sectors,
+                             uint32_t *flags);
 /* The CPU IRQ level: 1 when PENDING & ENABLE is non-zero. Call after a device tick. */
 uint32_t cons32_devices_irq(const uint8_t *state);
 /* Full-machine list controller only. Isolated device access keeps the eight-source register. */

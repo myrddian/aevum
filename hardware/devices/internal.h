@@ -38,6 +38,9 @@ enum register_index {
     TRAM_MAP_BYTES,
     TRAM_OUTPUT_BYTES,
     VRAM_BYTES,
+    /* The adapter's per-edge words (adapter.h): edges to its next step, and a host request. */
+    ADAPTER_WAIT,
+    ADAPTER_REQUEST,
     INPUT_FIFO = 32,
     REGISTER_WORDS = 64
 };

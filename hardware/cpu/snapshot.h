@@ -85,7 +85,7 @@ enum {
     SW_V8_END = SW_V8 + 8
 };
 
-/* CPU block v10 appends the protected-profile words (mmu_snapshot.c, spec/snapshots/format-v21.md). */
+/* CPU block v10 appends the protected-profile words (mmu_snapshot.c, spec/snapshots/format-v22.md). */
 enum {
     SW_MMU = SW_V8_END,
     SW_MMU_WORDS = 64,

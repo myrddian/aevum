@@ -17,7 +17,7 @@
  * edge inside its service window, and the retired graphics retry (no LOCK_WAIT, no parking).
  */
 
-#define V2_BYTES UINT32_C(53095296)
+#define V2_BYTES UINT32_C(53096576)
 #define COPY_DESC UINT32_C(0x2000)
 #define COPY_DATA UINT32_C(0x3000)
 #define COPY_WORDS 16u

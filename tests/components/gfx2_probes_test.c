@@ -128,6 +128,10 @@ void test_compact_probes(void)
     assert(!cons32_video_peek(state, 0x0f8, &value));
     assert(gfx2_read(state, 0xf005e018) == (CONS32_BUS_READY | 8));
     assert(gfx2_read(state, 0xf0055000) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    /* The board has no I/O adapter yet (peripherals v15, Presence). */
+    assert(gfx2_read(state, 0xf0054210) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    assert(gfx2_read(state, 0xf0054224) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    assert(!cons32_adapter_mount(state, 1, 8, 0));
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     render_to_texture(state);
     free(state);

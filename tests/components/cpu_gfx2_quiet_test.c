@@ -18,7 +18,7 @@
  * a clock edge and copies again gives the same comparison across refresh edges, free and
  * forced. */
 
-#define V2_BYTES UINT32_C(53095296)
+#define V2_BYTES UINT32_C(53096576)
 #define EDGES UINT32_C(600000)
 #define PAGE (CONS32_VIDEO_BASE)
 #define UPLOAD_WINDOW UINT32_C(0xf0270000)

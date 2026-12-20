@@ -5,6 +5,7 @@
  */
 
 #include "fs.h"
+#include "scsi.h"
 
 /* The filesystem owner keeps the sector buffer through completion and copy. Only
  * early boot and non-schedulable kernel contexts must observe the device directly. */
@@ -17,7 +18,8 @@ static Task *disk_waiter;
 static volatile uint32_t *const buffer = (volatile uint32_t *)CONS32_DISK_BUFFER;
 
 /* Called with scheduling locked. A previous sticky IRQ can arrive while a new
- * command is still busy. Only a terminal controller status releases the owner. */
+ * command is still busy. Only a terminal controller status releases the owner. During an adapter
+ * command the v9 status is idle, so every IRQ releases it and disk_settle checks STATE again. */
 void disk_interrupt(void)
 {
     *CONS32_IRQ_ACK = IRQ_DISK_READY;
@@ -38,9 +40,11 @@ void disk_waiter_end(Task *task)
     }
 }
 
-static uint32_t settle(void)
+/* Waits while status, the v9 STATUS or the adapter's STATE, reads busy (1 in both), blocking on the
+ * disk IRQ in a scheduled file call. Both raise IRQ source 3 when they leave busy. */
+uint32_t disk_settle(__device uint32_t *status_register)
 {
-    uint32_t status = *CONS32_DISK_STATUS;
+    uint32_t status = *status_register;
     if (status != DISK_BUSY) {
         return status;
     }
@@ -51,13 +55,13 @@ static uint32_t settle(void)
             *CONS32_IRQ_ENABLE |= IRQ_DISK_READY;
             self->entry->state = TASK_BLOCKED;
             Schedule();
-            status = *CONS32_DISK_STATUS;
+            status = *status_register;
         } while (status == DISK_BUSY);
         disk_waiter_end(self);
         return status;
     }
     while (status == DISK_BUSY) {
-        status = *CONS32_DISK_STATUS;
+        status = *status_register;
     }
     return status;
 }
@@ -66,7 +70,7 @@ static uint32_t settle(void)
  * also ends with it, so a status is left behind only by a command that never finished. */
 int32_t disk_idle_locked(void)
 {
-    uint32_t status = settle();
+    uint32_t status = disk_settle(CONS32_DISK_STATUS);
 
     if (status == DISK_BUSY) {
         return KERR_IO;
@@ -82,11 +86,11 @@ static int32_t transfer(uint32_t lba, uint32_t command)
 {
     *CONS32_DISK_LBA = lba;
     *CONS32_DISK_COMMAND = command;
-    return settle() == DISK_COMPLETE ? 0 : KERR_IO;
+    return disk_settle(CONS32_DISK_STATUS) == DISK_COMPLETE ? 0 : KERR_IO;
 }
 
 /* Scheduled raw kernel callers use the same ownership as ordinary filesystem calls. */
-static bool lock_sector(void)
+bool disk_lock(void)
 {
     kernel_lock();
     if (!fs_call_active(sched_current()) && sched_can_block_locked()) {
@@ -96,7 +100,7 @@ static bool lock_sector(void)
     return false;
 }
 
-static void unlock_sector(bool acquired)
+void disk_unlock(bool acquired)
 {
     if (acquired) {
         fs_leave();
@@ -106,6 +110,9 @@ static void unlock_sector(bool acquired)
 
 int32_t disk_read(uint32_t lba, Sector *sector)
 {
+    if (machine_adapter) {
+        return scsi_read(0, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
+    }
 #if __CONS32_PROFILE__
     /* Keep the scalar access and fault behavior for destinations outside an aligned RAM span. */
     if (((uint32_t)sector & 3u) == 0 && fs_check_buffer(sector, SECTOR_BYTES) == 0) {
@@ -115,7 +122,7 @@ int32_t disk_read(uint32_t lba, Sector *sector)
     int32_t result;
     uint32_t i;
 
-    bool acquired = lock_sector();
+    bool acquired = disk_lock();
     result = disk_idle_locked();
     if (result == 0) {
         result = transfer(lba, COMMAND_READ);
@@ -126,7 +133,7 @@ int32_t disk_read(uint32_t lba, Sector *sector)
         }
     }
     disk_idle_locked();
-    unlock_sector(acquired);
+    disk_unlock(acquired);
     return result;
 }
 
@@ -135,7 +142,10 @@ int32_t disk_read(uint32_t lba, Sector *sector)
  * transfer leaves the same remaining words for the scalar path to finish. */
 int32_t disk_read_words(uint32_t lba, uint32_t *out)
 {
-    bool acquired = lock_sector();
+    if (machine_adapter) {
+        return scsi_read(0, lba, 1, out) == 0 ? 0 : KERR_IO;
+    }
+    bool acquired = disk_lock();
     int32_t result = disk_idle_locked();
     if (result == 0) {
         result = transfer(lba, COMMAND_READ);
@@ -147,7 +157,7 @@ int32_t disk_read_words(uint32_t lba, uint32_t *out)
         }
     }
     disk_idle_locked();
-    unlock_sector(acquired);
+    disk_unlock(acquired);
     return result;
 }
 #endif
@@ -157,7 +167,10 @@ int32_t disk_write(uint32_t lba, const Sector *sector)
     int32_t result;
     uint32_t i;
 
-    bool acquired = lock_sector();
+    if (machine_adapter) {
+        return scsi_write(0, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
+    }
+    bool acquired = disk_lock();
     result = disk_idle_locked();
     if (result == 0) {
         for (i = 0; i < SECTOR_WORDS; i++) {
@@ -166,7 +179,7 @@ int32_t disk_write(uint32_t lba, const Sector *sector)
         result = transfer(lba, COMMAND_WRITE);
     }
     disk_idle_locked();
-    unlock_sector(acquired);
+    disk_unlock(acquired);
     return result;
 }
 

@@ -22,6 +22,7 @@ main :: proc() {
 			fmt.eprintln("       [--sequencer-state] [PROGRAM.c32u | --native PROGRAM.c32n | --restore FILE]")
 			fmt.eprintln("       [--mmu HANDLERS.c32u]  (--native with the protected profile)")
 			fmt.eprintln("       [--rom FILE] [--save FILE] [--disk FILE] [--disk-out FILE | --disk-volatile] [--frame FILE]")
+			fmt.eprintln("       [--disk N=FILE ...] [--disk-ro N=FILE ...]  (I/O adapter slots 1-9)")
 			fmt.eprintln("      ", machine.CONFIG_USAGE)
 			fmt.eprintln("       [--gfx-profile FILE [--tram-trace FILE | --bank-trace FILE | --refill-trace FILE]]")
 			fmt.eprintln("       [--tram-ways 1|2]  (fresh --graphics emulator_2 machine)")
@@ -110,6 +111,7 @@ run_program :: proc(options: Options) -> bool {
 		return false
 	}
 	disk_ok := machine.close_disk_session(&system)
+	disk_ok = machine.save_disk_slots(&system) && disk_ok
 	exported := export_devices(&system, options, audio[:]) && gfx_timeline_export(&system, options)
 	return exported && disk_ok && run_succeeded(options, state) && hotspots_ok
 }
@@ -155,7 +157,7 @@ load_run :: proc(system: ^machine.Machine, options: Options) -> bool {
 	case:
 		fmt.println("CONS-32 boot microprogram")
 	}
-	return true
+	return machine.mount_disk_slots(system, options.disk_slots)
 }
 
 run_traced :: proc(system: ^machine.Machine, options: Options) -> machine.State {

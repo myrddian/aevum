@@ -16,7 +16,7 @@
 #define GFX2_MIN_MAP UINT32_C(16384)
 #define GFX2_MIN_OUTPUT UINT32_C(32768)
 #define GFX2_MIN_VRAM UINT32_C(16777216)
-#define GFX2_MIN_BYTES UINT32_C(53095296)
+#define GFX2_MIN_BYTES UINT32_C(53096576)
 
 /* A reset V2 machine with the given TRAM and VRAM sizes. */
 static inline uint8_t *gfx2_machine_sized(uint32_t input, uint32_t map, uint32_t output,

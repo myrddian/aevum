@@ -36,7 +36,7 @@ PROGRAM
 "$monitor" --native "$scratch/ram-size.c32n" | grep -q ' TOS=01000000$'
 "$monitor" --graphics emulator_1 --ram-mib 32 --native "$scratch/ram-size.c32n" --save "$scratch/ram32.c32s" | grep -q ' TOS=02000000$'
 # Snapshot v20 of a V1 machine stores 40,473,568 bytes of machine state plus installed RAM.
-test "$(wc -c < "$scratch/ram32.c32s" | tr -d ' ')" -eq 74028000
+test "$(wc -c < "$scratch/ram32.c32s" | tr -d ' ')" -eq 74029280
 "$monitor" --ram-mib 32 --restore "$scratch/ram32.c32s" | grep -q '^Halted at'
 status=0
 "$monitor" --restore "$scratch/ram32.c32s" > /dev/null 2> "$scratch/err" || status=$?

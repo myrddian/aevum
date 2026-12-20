@@ -50,7 +50,7 @@ check_guest() {
     echo "PASS MMU model RAM_BITS=$bits $guest"
 }
 
-# A snapshot taken three edges into the third user residency of the retain guest is format v21
+# A snapshot taken three edges into the third user residency of the retain guest is format v22
 # and resumes to the same result. Only Graphics V1 machines save snapshots.
 check_snapshot() {
     log=$1
@@ -59,12 +59,12 @@ check_snapshot() {
         --mmu "$handlers" --max-clocks $((enter + 3)) --save "$work/retain.snap" >"$work/save.log" 2>&1 || true
     grep -q '^MMU user=1 trap=1 walks=[1-9][0-9]* user_at_end=1$' "$work/save.log" ||
         { fail 25 snapshot "not saved in user mode"; return; }
-    [ "$(od -An -tx1 -j4 -N1 "$work/retain.snap" | tr -d ' ')" = 15 ] || { fail 25 snapshot "not format v21"; return; }
+    [ "$(od -An -tx1 -j4 -N1 "$work/retain.snap" | tr -d ' ')" = 16 ] || { fail 25 snapshot "not format v22"; return; }
     "$monitor" --ram-mib 32 --restore "$work/retain.snap" --max-clocks 1000000 >"$work/restore.log" 2>&1 ||
         { fail 25 snapshot "restore failed"; tail -3 "$work/restore.log" >&2; return; }
     grep -q "^Halted" "$work/restore.log" && grep -q "TOS=00000001$" "$work/restore.log" ||
         { fail 25 snapshot "restored run did not halt with 1"; return; }
-    echo "PASS MMU model snapshot v21 in user mode"
+    echo "PASS MMU model snapshot v22 in user mode"
 }
 
 for bits in 24 25; do

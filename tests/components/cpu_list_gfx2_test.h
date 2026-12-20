@@ -11,7 +11,7 @@
 
 /* Shared fixtures for GRAPHICS channels on a Graphics V2 machine. */
 
-#define V2_BYTES UINT32_C(53095296)
+#define V2_BYTES UINT32_C(53096576)
 #define QUEUE_CLAIM_WORD UINT32_C(264)
 #define QUEUE_CLAIM_WORDS UINT32_C(6)
 

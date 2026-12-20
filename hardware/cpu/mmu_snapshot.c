@@ -8,7 +8,7 @@
 #include "snapshot.h"
 
 /*
- * The 64 protected-profile words of CPU block v10 (spec/snapshots/format-v21.md). A TLB word packs
+ * The 64 protected-profile words of CPU block v10 (spec/snapshots/format-v22.md). A TLB word packs
  * tag bits 15:0, frame bits 35:16, writable bit 36 and status bits 39:37. An invalid slot is zero.
  * The host-only walk read count is not saved.
  */

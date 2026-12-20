@@ -55,7 +55,7 @@ uint32_t cons32_devices_bytes(uint32_t graphics, uint32_t tram_input, uint32_t t
         !power_in(vram, VRAM_MIN, VRAM_MAX)) {
         return 0;
     }
-    return CONS32_DEVICE_V2_BASE_BYTES + tram_input + tram_map + 2 * tram_output + vram;
+    return CONS32_DEVICE_V2_BASE_BYTES + tram_input + tram_map + 2 * tram_output + vram + CONS32_ADAPTER_BYTES;
 }
 
 uint32_t cons32_devices_configure(uint8_t *state, uint32_t capacity, uint32_t graphics,

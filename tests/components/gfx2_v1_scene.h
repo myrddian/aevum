@@ -21,7 +21,7 @@
 #define GFX2_V1_MAP UINT32_C(65536)
 #define GFX2_V1_OUTPUT UINT32_C(32768)
 #define GFX2_V1_VRAM UINT32_C(16777216)
-#define GFX2_V1_BYTES UINT32_C(54127488)
+#define GFX2_V1_BYTES UINT32_C(54128768)
 
 typedef struct {
     uint32_t band_height; /* h of BANDS. */
