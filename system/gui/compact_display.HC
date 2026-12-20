@@ -291,8 +291,9 @@ static U0 CompactCompose()
 // Once a second: after a second with no change, while a page still owes text, one cell is marked
 // changed, once after each change, so that a compose pays the debt while the screen is idle and the
 // next change, typing after a window moved, waits less for the copy. A busy screen pays as it goes.
-// The who line's redraws used to do this. A compose asked for with compact_present alone instead had
-// a new window's upload refused (tests/gui/shadows.py, six shells).
+// The who line's redraws used to do this. The cell is the last row's last, DESKTOP's taskbar or a
+// tiled pane, which a compose sends again unchanged. A compose asked for with compact_present alone
+// instead had a new window's upload refused (tests/gui/shadows.py, six shells).
 static U0 CompactCatchUp()
 {
     Bool owed = pending_text[0][0].w || pending_text[0][1].w || pending_text[1][0].w || pending_text[1][1].w;

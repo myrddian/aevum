@@ -6,7 +6,7 @@
 
 // One floating frame. Stack slots are pane numbers, back to front.
 // A hidden window keeps its console, shared image and place in the task strip.
-static I32 desk_bottom = GUI_CMDLINE_ROW * GUI_CELL_H; // the screen's foot on the V2 display (GuiStart)
+static I32 desk_bottom = GUI_CMDLINE_ROW * GUI_CELL_H; // the taskbar's top on the V2 display (GuiStart)
 #define DESK_BOTTOM desk_bottom
 #define DESK_MIN_W 192
 #define DESK_MIN_H 80

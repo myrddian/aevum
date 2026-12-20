@@ -55,7 +55,10 @@ def controls(m):
 
 def overlay(m):
     initial = edges(m, 144, 96)
+    # The shell's taskbar button on the screen's last row: its light is mint while it is focused.
+    assert 80 in pixels(m, 134, 755, 14, 10)
     act(m, 643, 103, DOWN, UP)
+    assert 84 in pixels(m, 134, 755, 14, 10), "a minimised window's light is not amber"
     paper = edges(m, 144, 96)
     # First eight columns are shaded. Wallpaper indices are 32..63.
     for y in range(64):
@@ -64,9 +67,8 @@ def overlay(m):
             original = paper[3][i]
             assert 32 <= original <= 63
             assert initial[3][i] == original + (160 if x < 4 else 80 if x < 8 else 0)
-    # The System corner's first window item, the shell, shows it again (V2 has no taskbar).
-    act(m, 1004, 8, DOWN, UP)
-    act(m, 928, 72, DOWN, UP)
+    # Its taskbar button shows it again.
+    act(m, 139, 760, DOWN, UP)
     assert edges(m, 144, 96) == initial
     # Cross the shadow on both pages, then move away. Restoring the
     # cursor must restore the shaded colour, including at odd origins.
@@ -78,13 +80,16 @@ def overlay(m):
     moved = edges(m, 232, 128)
     act(m, 328, 136, UP)
     assert edges(m, 232, 128) == moved, "shadow changed on drop"
-    # Slide to the bottom-right limit, which is the foot of the screen: V2 has no bottom rows.
-    foot = pixels(m, 960, 752, 64, 16)
+    # Slide to the bottom-right limit, above the taskbar on the screen's last row, which stays intact
+    # while the window and its shadow reach the row above it.
+    chrome = pixels(m, 960, 752, 64, 16)
+    above = pixels(m, 960, 736, 64, 16)
     act(m, 328, 136, DOWN)
     act(m, 928, 615)
-    assert pixels(m, 960, 752, 64, 16) != foot, "the window stops above the foot"
+    assert pixels(m, 960, 752, 64, 16) == chrome, "the window covers the taskbar"
     act(m, 928, 615, UP)
-    assert pixels(m, 960, 752, 64, 16) != foot, "the window stops above the foot"
+    assert pixels(m, 960, 752, 64, 16) == chrome, "the window covers the taskbar"
+    assert pixels(m, 960, 736, 64, 16) != above, "the window stops short of the taskbar"
     assert edges(m, 144, 96)[:2] == paper[:2], "old shadow left a trail"
 
 
@@ -135,7 +140,7 @@ if __name__ == "__main__":
             check(machine)
     with tempfile.TemporaryDirectory() as tmp:
         disabled(Path("build"), Path(tmp))
-    print("V2 desktop passed pointer badges, shadows, clipping to the foot of the screen and six shells")
+    print("V2 desktop passed pointer badges, task lights, shadows, clipping above the taskbar and six shells")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

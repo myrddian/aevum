@@ -13,7 +13,8 @@ The standard V2 disk boots the FRIENDLY desktop. On shell.img type GUI.
 On V2 the window image follows the pointer. Other displays use
 an outline by default. Release to apply or press Escape to cancel.
 On the V2 desktop a small symbol beside the pointer shows what a
-title control does. On V2 the gear's window list checks the focused
+title control does. FRIENDLY's taskbar marks the active task in mint
+and minimised tasks in amber; the gear's window list checks the focused
 window and marks minimised ones with -.
 Live resizing can discard text when the console shrinks.
 Themes: WORK, black and white, and FRIENDLY, the PICO-8 colours. A theme
@@ -29,9 +30,10 @@ The frame bar is the top line. On V2 the panes reach the bottom of the
 screen: F10, or Run... in the Desktop menu, opens the Run box in the
 middle of the screen, which takes the commands below. Return runs the line
 and Escape closes the box. Messages show at the right of the top line for
-a few seconds. In every theme the System corner (the gear at the right
-of the desktop's top line) lists the desktop's windows: choose one to
-bring it back after minimising it.
+a few seconds. The desktop keeps one row at the bottom, its taskbar: MAIN
+and DESKTOP, then a button for each window; click one to bring the window
+back after minimising it. In every theme the System corner (the gear at
+the right of the desktop's top line) lists the desktop's windows too.
 On obsolete emulator_1 and emulator_2 the command line, the mouse line
 (what the left, middle and right buttons do over what is under the
 pointer) and the who line (user, theme, the focused pane's task, frame

@@ -29,7 +29,8 @@
 // The screen: 1024 x 768 in buffered mode, glyph-plane cells of 8 x 16, so 128 x 48 cells. Row 0
 // is the frame bar, rows 1 to 44 hold the panes, and rows 45, 46 and 47 are the command line, the
 // mouse-documentation line and the who line. The V2 display has no bottom rows (rows_gone): its
-// panes reach row 47, the command line is the Run box and messages show in the bar (runbox.HC).
+// panes reach row 47, the command line is the Run box and messages show in the bar (runbox.HC),
+// and only DESKTOP keeps a row, its taskbar on row 47 (desktop.HC).
 #define LOOK_LARGE_FONT 256 // the set's first glyph in 16 x 16 glyphs of 32 bytes: byte 8,192
 #define ICON_SIZE 16    // pixels, at 2x
 #define ICON_BITMAPS 16 // the icons a theme can show: later ones are never drawn
@@ -325,6 +326,7 @@ static I32 ClassesQuery(class GuiState *g, KMessage *msg);
 
 // chrome.HC and doc.HC
 static I32 AreaRows();
+static I32 TaskRow();
 static U0 ChromeDraw(class Theme *t, class GuiState *g);
 static U0 WhoCheck(class GuiState *g);
 static U0 DocDraw(class Theme *t, class GuiState *g);

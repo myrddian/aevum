@@ -8,11 +8,12 @@ shows the focused window's tree, a click or Alt and a letter opens a menu, a cho
 a stale or disabled item sends nothing, and a window without menus shows the Desktop menu. F10 and the
 Desktop menu's Run... open the Run box, which completes with Tab, walks the history with Up and Down,
 runs a program and closes, or closes on Escape, and a message such as not found shows in the bar.
-Panes reach the foot of the screen, which has no bottom rows. It also asks the class registry,
-follows the Desktop menu's frame list, New Frame and Close
+MAIN's panes reach the foot of the screen, which has no bottom rows, while DESKTOP keeps its taskbar on
+the last row: its buttons restore a minimised window and show its light, and a zoomed window stops
+above it. It also asks the class registry, follows the Desktop menu's frame list, New Frame and Close
 Pane, checks that a lost Alt release under a full-screen program leaves no Alt behind, and uses the
-System Settings corner that replaced the Logo button, whose window items replaced the taskbar, in
-FRIENDLY and, beside the frame bar, in WORK."""
+System Settings corner that replaced the Logo button, whose window items list the taskbar's windows
+too, in FRIENDLY and, beside the frame bar, in WORK."""
 
 import shutil
 import subprocess
@@ -301,15 +302,104 @@ def run_menu_item(m):
 
 
 def panes_reach_foot(m):
-    """No command line, mouse-documentation or who line: MAIN's tiled pane and the DESKTOP wallpaper
-    reach the screen's last row."""
+    """No command line, mouse-documentation or who line: MAIN's tiled pane reaches the screen's last
+    row, where DESKTOP's taskbar is not drawn, and the taskbar comes back with DESKTOP."""
     command(m, "frame MAIN")
     body = pixels(m, 900, 600, 8, 8)
     foot = pixels(m, 900, 760, 8, 8)
     assert body == foot, (body, foot)
+    assert text(m, 1, TASK_ROW, 4) != "MAIN", text(m, 0, TASK_ROW, 20)
     act(m, *tap(F9))
     settle(m, 1)
     assert "GUI frame DESKTOP" in m.console()[-4:], m.console()[-4:]
+    assert switch_shown(m), text(m, 0, TASK_ROW, 20)
+
+
+# DESKTOP's taskbar on the screen's last row: MAIN from cell 1 and DESKTOP from cell 7, then a button
+# a window from cell 16, every 18 cells, its label 3 cells in and its light 6 pixels in.
+TASK_ROW, TASK_FIRST, TASK_WIDTH = 47, 16, 18
+MINT, AMBER = 80, 84
+
+
+def switch_shown(m):
+    return text(m, 1, TASK_ROW, 4) == "MAIN" and text(m, 7, TASK_ROW, 7) == "DESKTOP"
+
+
+def task_button(m, label):
+    """The left pixel of the taskbar button whose label starts with label."""
+    found = []
+    for i in range(6):
+        col = TASK_FIRST + TASK_WIDTH * i
+        found.append(text(m, col + 3, TASK_ROW, len(label)))
+        if found[-1] == label:
+            return 8 * col
+    raise AssertionError((label, found))
+
+
+def task_light(m, x):
+    return pixels(m, x + 6, 16 * TASK_ROW + 3, 14, 10)
+
+
+def taskbar(m):
+    """The taskbar's switch and the probe's button, whose light is mint while the probe is focused and
+    amber once it is minimised; a click on the button restores it, focused, and another minimises it."""
+    focus_probe(m)
+    park(m)
+    assert switch_shown(m), text(m, 0, TASK_ROW, 20)
+    button = task_button(m, "Probe")
+    assert MINT in task_light(m, button), task_light(m, button)
+    x, y = probe_title(m)
+    body = pixels(m, x - 100, y + 40, 16, 16)
+    click(m, x - 60, y)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) != body, "the probe did not minimise"
+    assert AMBER in task_light(m, button), task_light(m, button)
+    click(m, button + 40, 16 * TASK_ROW + 8)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) == body, "the taskbar did not restore the probe"
+    assert text(m, 1, 0, 15) == "Probe File Edit", text(m, 1, 0, 15)
+    assert MINT in task_light(m, button), task_light(m, button)
+    # A click on the focused window's button minimises it, and the next restores it.
+    click(m, button + 40, 16 * TASK_ROW + 8)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) != body, "the focused window's button did not minimise it"
+    assert AMBER in task_light(m, button), task_light(m, button)
+    click(m, button + 40, 16 * TASK_ROW + 8)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) == body, "the taskbar did not restore the probe"
+    # The MAIN button shows MAIN, and its frame bar has no taskbar; F9 comes back.
+    click(m, 16, 16 * TASK_ROW + 8)
+    assert "GUI frame MAIN" in m.console()[-4:], m.console()[-4:]
+    park(m)
+    assert not switch_shown(m), text(m, 0, TASK_ROW, 20)
+    act(m, *tap(F9))
+    settle(m, 1)
+    assert switch_shown(m), text(m, 0, TASK_ROW, 20)
+
+
+def task_row(m):
+    """The taskbar's row of pixels, read 64 pixels at a time."""
+    return b"".join(pixels(m, x, 16 * TASK_ROW, 64, 16) for x in range(0, 1024, 64))
+
+
+def zoom_above_taskbar(m):
+    """The probe's zoom box fills the desktop down to the row above the taskbar, which is still drawn;
+    the restore box puts it back."""
+    focus_probe(m)
+    park(m)
+    x, y = probe_title(m)
+    bar = task_row(m)
+    above = pixels(m, 400, 16 * TASK_ROW - 8, 8, 8)
+    click(m, x - 36, y)
+    park(m)
+    settle(m, 1)
+    assert pixels(m, 400, 16 * TASK_ROW - 8, 8, 8) != above, "the zoomed window stops short of the taskbar"
+    assert task_row(m) == bar, "the zoomed window covers the taskbar"
+    # The restore box, now at the right end of the zoomed title.
+    click(m, 1024 - 36, 24)
+    park(m)
+    settle(m, 1)
+    assert pixels(m, 400, 16 * TASK_ROW - 8, 8, 8) == above
 
 
 def classes_query(m):
@@ -550,9 +640,12 @@ def gear_menu(m):
 
 def work_corner(m):
     """WORK has no menu bar, but on V2 DESKTOP its frame bar ends with the gear too: its window list
-    restores a minimised window."""
+    restores a minimised window. Its taskbar, in the theme's colours, has the switch and the probe."""
     gear = pixels(m, 1000, 0, 16, 16)
     assert len(set(gear)) >= 2 and gear != pixels(m, 900, 0, 16, 16), "no gear in WORK"
+    park(m)
+    assert switch_shown(m), text(m, 0, TASK_ROW, 20)
+    task_button(m, "Probe window")
     x, y = probe_title(m)
     corner_choose(m, "Probe window")
     park(m)
@@ -602,13 +695,13 @@ def main():
                 print("PASS", check.__name__)
             no_menu_pane(m)
             print("PASS no_menu_pane")
-            for check in (corner_windows, frame_list, desktop_items, alt_passes, stuck_alt, no_logo_button,
+            for check in (corner_windows, taskbar, zoom_above_taskbar, frame_list, desktop_items, alt_passes, stuck_alt, no_logo_button,
                           about_pane, gear_menu):
                 check(m)
                 print("PASS", check.__name__)
     print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, the Run box from F10"
-          " and Run..., Tab and history in it, Escape, a message in the bar, panes to the foot of the screen,"
-          " the Desktop menu, the class registry, the window list in FRIENDLY and WORK, the frame list,"
+          " and Run..., Tab and history in it, Escape, a message in the bar, MAIN to the foot of the screen,"
+          " DESKTOP's taskbar, its lights and restore, a zoom above it, the Desktop menu, the class registry, the window list in FRIENDLY and WORK, the frame list,"
           " New Frame, Close Pane, Alt under a loan and the System corner")
 
 

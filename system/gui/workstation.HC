@@ -99,10 +99,10 @@ static U0 ArtTask(I32 x, Bool active, Bool hidden)
     CoreRect src = {712, sy, 135, 16};
     CoreRect right = {855, sy, 1, 16};
     if (ScreenDraft()) {
-        failure = draw_copy(&draft, back, x, GUI_DOC_ROW * 16, art, src, 0);
+        failure = draw_copy(&draft, back, x, TaskRow() * 16, art, src, 0);
     }
     if (ScreenDraft()) {
-        failure = draw_copy(&draft, back, x + 135, GUI_DOC_ROW * 16, art, right, 0);
+        failure = draw_copy(&draft, back, x + 135, TaskRow() * 16, art, right, 0);
     }
 }
 

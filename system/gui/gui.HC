@@ -181,7 +181,9 @@ static U0 GuiStart(class GuiState *g)
     FrameSwitch(g, "MAIN");
 #ifdef GUI_V2
     U8 mode[5];
-    desk_bottom = (GUI_PANE_TOP + AreaRows()) * GUI_CELL_H;
+    if (rows_gone) {
+        desk_bottom = TaskRow() * GUI_CELL_H; // above the taskbar on the screen's last row
+    }
     shadows = CompactDisplay() && !(ConfigValue(gui_config, "SHADOWS=", mode, 4) && !strcmp(mode, "OFF"));
     live_move = ConfigValue(gui_config, "DRAG=", mode, 4) && !strcmp(mode, "LIVE");
     live_size = ConfigValue(gui_config, "RESIZE=", mode, 4) && !strcmp(mode, "LIVE");

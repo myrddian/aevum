@@ -160,14 +160,14 @@ static void twice(void)
     paint(12);
 }
 
-/* A resizable window: each resize event gets an image of the new size in colour 12. */
-static int resizable(void)
+/* A resizable window, w x h with a least body of 320 x least_h: each resize gets an image in 12. */
+static int resizable(int32_t w, int32_t h, int32_t least_h)
 {
     uint32_t event;
     int32_t got;
     if (gui_open_kit(&window, "Kit", 400, 300, 404, 200) != KERR_INVALID ||
         gui_open_kit(&window, "Kit", 1024, GUI_KIT_H_MAX + 1, 320, 200) != KERR_INVALID ||
-        gui_open_kit(&window, "Kit", 400, 300, 320, 200)) {
+        gui_open_kit(&window, "Kit", w, h, 320, least_h)) {
         return 20;
     }
     if (!surface_checks()) {
@@ -339,7 +339,13 @@ int main(int argc, char **argv)
         return draw_checks();
     }
     if (argc > 1 && !strcmp(argv[1], "kit")) {
-        return resizable();
+        return resizable(400, 300, 200);
+    }
+    if (argc > 1 && !strcmp(argv[1], "kittall")) { /* the tallest images, then the tallest least body */
+        return resizable(1024, GUI_KIT_H_MAX, 200);
+    }
+    if (argc > 1 && !strcmp(argv[1], "kitleast")) {
+        return resizable(1024, GUI_KIT_H_MAX, GUI_KIT_H_MAX);
     }
     if (argc > 1 && !strcmp(argv[1], "kitrefused")) {
         return kit_refused();

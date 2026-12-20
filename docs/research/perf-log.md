@@ -4898,6 +4898,29 @@ which only the who line showed, are no longer measured on V2, which saves a `Dis
 No ISA, image or file format changed; the largest desktop window body, `GUI_KIT_H_MAX`, grew from
 688 to 736 pixels.
 
+## Desktop taskbar restored
+
+2026-12-20. The V2 DESKTOP's taskbar came back as one row at the foot of the screen (row 47, in
+every theme; see the design doc's "taskbar restored" revision): desktop windows, the wallpaper and
+shadows stop above it, while MAIN keeps the full height. Measured with `tests/gui/compact_bench.py`
+on `build/term-off/default.img`, main (48577dc7, with its bench, whose restore chooses the shell in
+the System corner's open menu) against the branch, whose restore presses the shell's taskbar button
+again as before Stage 2; each run twice, with the same numbers:
+
+| Case | main | taskbar |
+| --- | ---: | ---: |
+| pointer | 60.0 | 60.0 |
+| drag | 43.2 | 43.6 |
+| numbers | 59.6 | 59.6 |
+| dense | 29.8 | 29.8 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 50, 100, 117 | 167, 117, 50, 100, 117 |
+
+Nothing moved but the drag, by two changes in 300 frames, the better way and not investigated.
+Main measures 43.2 today, under the 44.4 the bottom-rows entry logged for its branch before the
+merge; that gap is not investigated here either. Minimising redraws the taskbar row again and
+restoring from the taskbar costs what restoring from the corner's menu did. No ISA, image or file
+format changed, and `GUI_KIT_H_MAX` stays 736.
+
 ## CREATE partial redraws
 
 2026-12-17. Outside the code view's keystrokes, every event a LIBKIT object consumed redrew and

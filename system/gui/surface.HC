@@ -130,8 +130,13 @@ static I32 SurfaceOpen(class GuiState *g, KMessage *msg)
 #endif
     p->least_w = kit.min_w;
     p->least_h = kit.min_h;
+    // A body rounded up to whole cells needs no event, but one that DeskOpen made shorter than the
+    // images, above the taskbar, is told at once.
     p->told_w = p->w;
-    p->told_h = p->h - GUI_CELL_H;
+    p->told_h = kit.height > p->h - GUI_CELL_H ? kit.height : p->h - GUI_CELL_H;
+#ifdef GUI_V2
+    SurfaceResized(p);
+#endif
     return 0;
 }
 
@@ -244,7 +249,9 @@ static U0 SurfaceFlush(class GuiState *g)
 }
 
 #ifdef GUI_V2
-// The sizing control's least window: the client's least body under the title, in whole cells.
+// The sizing control's least window: the client's least body under the title, in whole cells, and
+// at most the desktop's tallest window, so that a least body over 720 on V2 cannot reach the taskbar;
+// such a client is told its least body and its image is clipped.
 static I32 SurfaceLeastW(class Pane *p)
 {
     I32 w = (p->least_w + GUI_CELL_W - 1) & ~(GUI_CELL_W - 1);
@@ -256,6 +263,9 @@ static I32 SurfaceLeastH(class Pane *p)
 {
     I32 h = ((p->least_h + GUI_CELL_H - 1) & ~(GUI_CELL_H - 1)) + GUI_CELL_H;
 
+    if (h > DESK_BOTTOM - GUI_CELL_H) {
+        h = DESK_BOTTOM - GUI_CELL_H;
+    }
     return p->resizable && h > DESK_MIN_H ? h : DESK_MIN_H;
 }
 
