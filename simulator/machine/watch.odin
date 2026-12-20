@@ -41,7 +41,14 @@ watched_edges :: proc(
 		taken := results[cpu.Watch_Result.Samples]
 		record_samples(sampler, sampler.buffer[:taken])
 		hit = results[cpu.Watch_Result.Hit] != 0
-		if hit || event == .Idle || event == .Trapped || period == 0 || taken < PROFILE_SAMPLE_BUFFER {
+		if hit || event == .Trapped {
+			break
+		}
+		// A run also ends at the edge that posts an adapter request, which the host answers here.
+		if serve_adapter(machine) {
+			continue
+		}
+		if event == .Idle || period == 0 || taken < PROFILE_SAMPLE_BUFFER {
 			break
 		}
 		if stop_at_terminal && terminal_phase(machine) {

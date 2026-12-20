@@ -16,6 +16,7 @@ import cpu "cons32:simulator/bindings"
 Options :: struct {
 	program, native_program, restore, save, rom: string,
 	frame, wav, disk, disk_out, text, profile, hotspots, symbols: string,
+	disk_slots: machine.Disk_Slot_Paths, // --disk N=FILE for the I/O adapter's slots 1-9
 	clocks, max_clocks, vblanks, ram_bytes:     u32,
 	// The Graphics V2 timeline exports (--gfx-timeline, --gfx-timeline-detail, --gfx-timeline-event).
 	gfx_timeline, gfx_timeline_detail, gfx_profile, tram_trace: string,
@@ -228,7 +229,7 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 	case "--wav":
 		slot = &options.wav
 	case "--disk":
-		slot = &options.disk
+		return machine.disk_option(&options.disk, &options.disk_slots, path)
 	case "--disk-out":
 		slot = &options.disk_out
 	case "--text":

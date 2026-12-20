@@ -82,17 +82,27 @@ batch_segment :: proc(
 	if breakpoints || machine.samples.active || machine.gfx_profile != nil {
 		return watched_edges(machine, limit, stop_at_terminal, breakpoints)
 	}
+	// A run ends at the edge that posts an adapter request; the host answers it and runs on.
 	clocks, retired: u32
-	event := cpu.cons32_machine_run(
-		machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
-		limit, u32(stop_at_terminal), &clocks, &retired,
-	)
-	return clocks, retired, event, false
+	event: cpu.Event
+	for {
+		edges, words: u32
+		event = cpu.cons32_machine_run(
+			machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],
+			limit - clocks, u32(stop_at_terminal), &edges, &words,
+		)
+		clocks += edges
+		retired += words
+		if clocks == limit || !serve_adapter(machine) {
+			return clocks, retired, event, false
+		}
+	}
 }
 
 // Advance the same C machine edge as a batch, with optional host observations afterward.
 @(private)
 clock_edge :: proc(machine: ^Machine, trace_bus: Bus_Trace) -> cpu.Event {
+	serve_adapter(machine)
 	bus: cpu.Machine_Bus_Report
 	event := cpu.cons32_machine_step_profile(
 		machine.cpu_state, &machine.ram[0], &machine.rom[0], machine.ram_bytes, &machine.devices[0],

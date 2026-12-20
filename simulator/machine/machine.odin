@@ -40,6 +40,8 @@ Machine :: struct {
 	// Reset and snapshots leave them alone.
 	kernel_object: Kernel_Object,
 	disk_session: Disk_Session,
+	// The host media of adapter slots 1-9 (disk_slots.odin). Slot 0 is unused here.
+	disk_slots: [ADAPTER_DISKS]Disk_Slot,
 	workspace_upload: Workspace_Upload,
 }
 
@@ -188,6 +190,7 @@ create_devices :: proc(machine: ^Machine, device_bytes: int) -> bool {
 
 destroy :: proc(machine: ^Machine) {
 	unmount_disk_file(machine)
+	unmount_disk_slots(machine)
 	destroy_kernel_object(&machine.kernel_object, machine.allocator)
 	delete(machine.devices, machine.allocator)
 	delete(machine.rom, machine.allocator)
