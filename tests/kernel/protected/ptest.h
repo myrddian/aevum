@@ -28,6 +28,11 @@ enum {
 #define PTEST_SOUND_RESONANCE 0xF005B014u
 #define PTEST_PASS 0x600D
 #define PTEST_PATH "/BIN/SHELL"
+#define PTEST_SCRATCH "/PTEST.TMP" /* written, renamed and deleted by the file checks */
+#define PTEST_RENAMED "/PTEST2.TMP"
+#define PTEST_FILE_BYTES 600u
+#define PTEST_READ_BYTES 64u /* fewer than PTEST_PATH holds */
+#define PTEST_SENTINEL 0x5Au /* a byte just past a read buffer, which the read must leave */
 #define PTEST_SPIN_STEPS 1500u
 #define PTEST_SPIN_MS 40u
 #define PTEST_BURST 8u

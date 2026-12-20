@@ -15,16 +15,18 @@ handlers=$(realpath "$2")
 kernel=$(realpath "$3")
 disk=$(realpath "$4")
 log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+text=$(mktemp)
+trap 'rm -f "$log" "$text"' EXIT
 
 for ram in 16 32; do
     graphics=
     [ "$ram" -eq 16 ] || graphics='--graphics emulator_1'
     # shellcheck disable=SC2086
     "$monitor" $graphics --ram-mib "$ram" --disk "$disk" --disk-volatile --native "$kernel" \
-        --mmu "$handlers" >"$log" 2>&1 || true
+        --mmu "$handlers" --text "$text" >"$log" 2>&1 || true
     if ! grep -q '^HALT tos=00000001 live=1$' "$log" ||
-        ! grep -q '^MMU user=1 trap=1 walks=[1-9][0-9]* user_at_end=0$' "$log"; then
+        ! grep -q '^MMU user=1 trap=1 walks=[1-9][0-9]* user_at_end=0$' "$log" ||
+        ! grep -q '^protected: file writes checked' "$text"; then  # the model's disk takes writes
         grep -v '^LEAVE\|^ENTER\|^MMU walks' "$log" | tail -12 >&2
         echo "FAIL MMU model ${ram} MiB kernel-protected-test" >&2
         exit 1

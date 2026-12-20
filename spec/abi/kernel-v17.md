@@ -68,6 +68,20 @@ event to the foreground task of its console, so the FIFO gets no driver. v17 add
 | 37 | `GetEvent` | Blocks until a key, character or, once opted in, pointer event |
 | 63 | `ConPointer` | Opts a console in to pointer events; -1 for another task's console |
 
+## Files
+
+Protected programs may call the file system exports below, with the results of v16. A path is
+copied in and must fit 256 bytes with its NUL, or the call returns -4. A data buffer is staged in
+kernel pages for the call: a write's bytes are all copied in before the file system sees them, so
+a write commits all of them or none, and a read's are copied out after it. `FileRead` and
+`FileReadAt` return the file's size, as for any task, and only the bytes they filled are copied
+out. `DirList`'s whole buffer is copied in and back, so bytes it does not fill keep their values. A
+buffer the page pool cannot stage returns -3, and a buffer that is not user memory with the access
+needed returns -14 before the file system is entered.
+
+`FileRead`, `FileReadAt`, `FileWrite`, `FileAppend`, `FileDelete`, `FileStat`, `FileRename`,
+`DirMake`, `DirList` and `DirChange` are served; `FileSize` was already.
+
 ## Pointers
 
 A system call's pointer into an untouched stack page maps that page as the access would, before
@@ -87,12 +101,15 @@ reads it back and clears it, and the test kernel requires exactly three emulated
 and two terminated tasks. The test kernel gives the full program the system console with
 `TaskForeground` and pushes a character event, which the program must read with `GetEvent`
 before opting the console in and out of pointer events. Any task may opt in the system
-console, and a register's own refusal still ends a sound access. The same `make test-mmu-kernel-model` and
+console, and a register's own refusal still ends a sound access. The program also writes,
+appends, reads back whole and at an offset, stats, lists, renames and deletes a file of its own,
+each buffer across a page boundary, checks that a read at an offset fills no more than it asked
+for, and that a read into unmapped memory returns -14. The same `make test-mmu-kernel-model` and
 `sh fpga/test/compact/test.sh --mmu` runs cover it.
 
 ## Not in this release
 
 Drivers for graphics and the CSC DMA banks, which take physical addresses and need the
-doorbell translation of ADR 0069; wrappers for the file calls and the sequencer jobs; narrow and block device accesses;
+doorbell translation of ADR 0069; wrappers for the sequencer jobs; narrow and block device accesses;
 demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
 reclaiming stack pages before the task ends; and the remaining items of v16.

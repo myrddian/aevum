@@ -113,6 +113,74 @@ static int32_t check_copies(const uint32_t *params)
     return 0;
 }
 
+/* The reading file calls on PTEST_PATH, each buffer across a page boundary: a short read and a
+ * read at an offset fill what they asked for and no more, and return the file's size. */
+static int32_t check_file_reads(const uint32_t *params)
+{
+    uint8_t *whole = straddle(PTEST_READ_BYTES / 2u);
+    uint8_t *part = whole + PTEST_READ_BYTES + 4u;
+    int32_t size = (int32_t)params[PTEST_FILE_SIZE];
+    KFileStat stat;
+    uint32_t i;
+
+    whole[PTEST_READ_BYTES] = PTEST_SENTINEL;
+    part[16] = PTEST_SENTINEL;
+    if (FileRead(PTEST_PATH, whole, PTEST_READ_BYTES) != size || whole[PTEST_READ_BYTES] != PTEST_SENTINEL ||
+        FileReadAt(PTEST_PATH, part, 16u, 32u) != size || part[16] != PTEST_SENTINEL) {
+        return 70;
+    }
+    for (i = 0; i < 16u; i++) {
+        if (part[i] != whole[32u + i]) {
+            return 71;
+        }
+    }
+    if (FileStat(PTEST_PATH, &stat) != 0 || (int32_t)stat.size != size || stat.is_dir != 0 ||
+        DirList("/BIN", part, 512u) <= 0) {
+        return 72;
+    }
+    return FileRead(PTEST_PATH, (uint8_t *)0x00500000u, 4u) == KERR_FAULT ? 0 : 73; /* unmapped */
+}
+
+/* The writing file calls on a file of the test's own: write, append, read back, rename and
+ * delete. A disk that refuses writes (the RTL bench's, which returns KERR_IO) skips them; the
+ * model's disk takes them, and its script requires the line that says so. */
+static int32_t check_file_writes(void)
+{
+    uint8_t *data = straddle(PTEST_FILE_BYTES / 2u);
+    uint8_t *back = data + PTEST_FILE_BYTES;
+    int32_t result;
+    uint32_t i;
+
+    for (i = 0; i < PTEST_FILE_BYTES; i++) {
+        data[i] = (uint8_t)(i * 7u + 3u);
+    }
+    result = FileWrite(PTEST_SCRATCH, data, PTEST_FILE_BYTES - 40u);
+    if (result == KERR_IO) {
+        cons32_puts("protected: the disk refuses writes, file writes skipped\n");
+        return 0;
+    }
+    if (result == 0) {
+        result = FileAppend(PTEST_SCRATCH, data + PTEST_FILE_BYTES - 40u, 40u);
+    }
+    if (result != 0) {
+        return 7400 - result; /* 74 and the kernel error */
+    }
+    if (FileRead(PTEST_SCRATCH, back, PTEST_FILE_BYTES) != (int32_t)PTEST_FILE_BYTES) {
+        return 75;
+    }
+    for (i = 0; i < PTEST_FILE_BYTES; i++) {
+        if (back[i] != data[i]) {
+            return 76;
+        }
+    }
+    if (FileRename(PTEST_SCRATCH, PTEST_RENAMED) != 0 || FileSize(PTEST_SCRATCH) >= 0 ||
+        FileDelete(PTEST_RENAMED) != 0 || FileSize(PTEST_RENAMED) >= 0) {
+        return 77;
+    }
+    cons32_puts("protected: file writes checked\n");
+    return 0;
+}
+
 /* Pointers the kernel must refuse without following them. */
 static int32_t check_bad_pointers(void)
 {
@@ -210,6 +278,12 @@ static int32_t run_checks(const uint32_t *params)
     }
     if (result == 0) {
         result = check_copies(params);
+    }
+    if (result == 0) {
+        result = check_file_reads(params);
+    }
+    if (result == 0) {
+        result = check_file_writes();
     }
     if (result == 0) {
         result = check_bad_pointers();

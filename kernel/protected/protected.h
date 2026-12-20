@@ -118,6 +118,10 @@ typedef struct PService {
     int32_t (*call)(const uint32_t *args);
 } PService;
 
+/* files.c: the file system calls, which services.c looks up with its own. */
+extern const PService protected_file_services[];
+extern const uint32_t protected_file_service_count;
+
 /* process.c: starts a protected program from an ELF program object in kernel memory. */
 int32_t protected_init(void);
 int32_t protected_run(const uint32_t *object, uint32_t bytes, const char *name,
