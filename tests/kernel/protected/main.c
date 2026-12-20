@@ -33,6 +33,20 @@ static int32_t run(const char *name, const uint32_t *params)
     return id < 0 ? id : TaskWait(id);
 }
 
+/* Runs the full program with the system console's input, as a shell gives it to the program it
+ * starts, and pushes it the event it reads with GetEvent. */
+static int32_t run_with_event(const char *name, const uint32_t *params)
+{
+    int32_t id = protected_run(ptest_object_words, ptest_object_bytes, name, params, PTEST_PARAMS);
+
+    if (id < 0) {
+        return id;
+    }
+    expect(TaskForeground(id) == 0 && ConPush(PTEST_CONSOLE, params[PTEST_EVENT]) == 0,
+           "an event pushed for GetEvent");
+    return TaskWait(id);
+}
+
 /* With PPROBE_ENABLED, the stages of the cheapest TaskId call, in edges from the user exit vector.
  * The pause lets the RTL bench, which prints the screen every million clocks, show them. */
 static void report_probes(void)
@@ -89,7 +103,8 @@ void KernelMain(void)
     code = run("PDEVICE", params);
     ok = expect(code == -1, "a device access without its claim ends with -1") && ok;
     params[PTEST_MODE] = PTEST_FULL;
-    code = run("PTEST", params);
+    params[PTEST_EVENT] = (7u << 24) | 'V'; /* a character event, INPUT_EVENT_CHARACTER */
+    code = run_with_event("PTEST", params);
     Print("protected test: PTEST exit code %d\n", code);
     ok = expect(code == PTEST_PASS, "the full program passes") && ok;
     ok = check_counters() && ok;

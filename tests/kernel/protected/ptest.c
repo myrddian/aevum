@@ -175,6 +175,19 @@ static int32_t check_devices(void)
     return 0;
 }
 
+/* Input through GetEvent: the event the test kernel pushed, and the pointer opt-in of the
+ * system console, which any task may set. */
+static int32_t check_input(const uint32_t *params)
+{
+    if (GetEvent() != (int32_t)params[PTEST_EVENT]) { /* blocks until the kernel's push */
+        return 70;
+    }
+    if (ConPointer(PTEST_CONSOLE, 1) != 0 || ConPointer(PTEST_CONSOLE, 0) != 0) {
+        return 71;
+    }
+    return 0;
+}
+
 /* A computation long enough for timer interrupts to preempt it in user mode. */
 static int32_t check_interrupts(const uint32_t *params)
 {
@@ -206,6 +219,9 @@ static int32_t run_checks(const uint32_t *params)
     }
     if (result == 0) {
         result = check_devices();
+    }
+    if (result == 0) {
+        result = check_input(params);
     }
     if (result == 0) {
         result = check_interrupts(params);

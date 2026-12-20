@@ -9,8 +9,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 instructions of [ADR 0073](../../docs/adr/0073-user-mode-default-and-restartable-instructions.md),
 every user instruction can be retried at PC once its page is mapped, so v17 repairs one kind of
 fault: the first touch of a stack page. It also gives protected programs their first device,
-the sound page, through a virtual device driver ([trapped devices](#trapped-devices)). It adds
-no export, no error and no frame word, and changes nothing outside protected programs.
+the sound page, through a virtual device driver ([trapped devices](#trapped-devices)), and
+keyboard and pointer [input](#input). It adds no export, no error and no frame word, and
+changes nothing outside protected programs.
 Everything in v16 not named here stands.
 
 ## Stacks
@@ -45,7 +46,7 @@ privileged one does, and a trapped access never reaches the bus.
 
 | Driver | Addresses | Allows a word access when |
 | --- | --- | --- |
-| Sound | `F005B000`–`F005BFFF`: PCM, synth, filter and DSP registers | The task holds the sound claim and the register accepts the access |
+| Sound | `F005B000`–`F005BFFF`: PCM, synth, filter, DSP | The task holds the sound claim |
 
 The sound claim is the one `SoundAcquire` takes for any task, so v17 adds export 31,
 `SoundAcquire`, to the [services](kernel-v16.md#services), with no argument. The claim is
@@ -54,6 +55,18 @@ owns, an access without the claim and a register's refusal all end the task with
 `TRAP task` line, as any unrepaired fault does. Each emulated access costs a full user exit
 and service, so a driver suits register traffic, not sample streams; a later release can add
 a staging buffer and a doorbell for those.
+
+## Input
+
+Keyboard and pointer input stay with the kernel, which drains the input FIFO and routes each
+event to the foreground task of its console, so the FIFO gets no driver. v17 adds three
+[services](kernel-v16.md#services), each as for any task:
+
+| Export | Call | Note |
+| --- | --- | --- |
+| 26 | `GetChar` | Blocks until a character |
+| 37 | `GetEvent` | Blocks until a key, character or, once opted in, pointer event |
+| 63 | `ConPointer` | Opts a console in to pointer events; -1 for another task's console |
 
 ## Pointers
 
@@ -71,11 +84,15 @@ fill, and the [test kernel](../../tests/kernel/protected/main.c) requires at lea
 A [device mode](../../tests/kernel/protected/ptest.h) reads the sound status without the claim
 and must end with -1. The full program then takes the claim, writes the filter resonance,
 reads it back and clears it, and the test kernel requires exactly three emulated accesses
-and two terminated tasks. The same `make test-mmu-kernel-model` and
+and two terminated tasks. The test kernel gives the full program the system console with
+`TaskForeground` and pushes a character event, which the program must read with `GetEvent`
+before opting the console in and out of pointer events. Any task may opt in the system
+console, and a register's own refusal still ends a sound access. The same `make test-mmu-kernel-model` and
 `sh fpga/test/compact/test.sh --mmu` runs cover it.
 
 ## Not in this release
 
-Drivers for graphics, input, disk and the timers; narrow and block device accesses;
+Drivers for graphics and the CSC DMA banks, which take physical addresses and need the
+doorbell translation of ADR 0069; wrappers for the file calls and the sequencer jobs; narrow and block device accesses;
 demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
 reclaiming stack pages before the task ends; and the remaining items of v16.

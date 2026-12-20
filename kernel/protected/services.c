@@ -195,6 +195,25 @@ static int32_t call_sound_acquire(const uint32_t *a)
     return SoundAcquire();
 }
 
+/* Keyboard and pointer input (kernel-v17.md#input). Both block as the task, like TaskSleep. */
+static int32_t call_get_char(const uint32_t *a)
+{
+    (void)a;
+    return GetChar();
+}
+
+static int32_t call_get_event(const uint32_t *a)
+{
+    (void)a;
+    return GetEvent();
+}
+
+/* The kernel refuses a console the task does not own, as it does for any task. */
+static int32_t call_pointer(const uint32_t *a)
+{
+    return ConPointer((int32_t)a[0], (int32_t)a[1]);
+}
+
 static const PService services[] = {
     { &cons32_putc, 1, true, false, &call_putc },
     { &cons32_puts, 1, true, false, &call_puts },
@@ -216,6 +235,9 @@ static const PService services[] = {
     { &MemInfo, 1, false, false, &call_mem_info },
     { &DiskFree, 0, false, false, &call_disk_free },
     { &SoundAcquire, 0, false, false, &call_sound_acquire },
+    { &GetChar, 0, false, false, &call_get_char },
+    { &GetEvent, 0, false, false, &call_get_event },
+    { &ConPointer, 2, false, false, &call_pointer },
 };
 
 /* Each export's service, NULL for a refused one, filled once by protected_services_init. It is

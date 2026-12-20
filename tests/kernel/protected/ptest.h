@@ -16,12 +16,14 @@ enum {
     PTEST_POOL_PAGES, /* MemInfo's pool_pages_total */
     PTEST_UNKNOWN,    /* a service number with a stub that is no export */
     PTEST_SPIN,       /* the spin result the interrupt test must reproduce */
+    PTEST_EVENT,      /* the event the test kernel pushed to the system console */
     PTEST_PARAMS
 };
 
 #define PTEST_FULL 0u
 #define PTEST_FAULT 1u
 #define PTEST_DEVICE 2u /* reads the sound page without the claim */
+#define PTEST_CONSOLE 1 /* the system console */
 #define PTEST_SOUND_STATUS 0xF005B00Cu
 #define PTEST_SOUND_RESONANCE 0xF005B014u
 #define PTEST_PASS 0x600D
