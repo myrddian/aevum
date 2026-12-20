@@ -20,6 +20,12 @@ make -s -C "$root" CC="${CC:-clang}" build/cons32cc build/libcons32.a build/nati
 printf '\337\233\127\023' >"$work/boot.rom"
 "${CC:-clang}" -std=c17 -O2 -Wall -Wextra -Werror -I"$root/hardware/include" -I"$root/hardware/cpu" \
     -I"$root/hardware/devices" "$tests/io_cpu_trace.c" "$root/build/libcons32.a" -o "$work/oracle"
+"${CC:-clang}" -std=c17 -O2 -Wall -Wextra -Werror -I"$root/hardware/include" "$tests/adapter_trace.c" \
+    "$tests/adapter_trace_cases.c" "$root/build/libcons32.a" -o "$work/adapter_trace"
+"$work/adapter_trace" >"$work/adapter.trace"
+iverilog -g2012 -s adapter_test -o "$work/adapter" "$fpga/io"/*.sv "$tests/adapter_test.sv" 2>"$work/adapter.log" ||
+    { tail -30 "$work/adapter.log" >&2; exit 1; }
+vvp "$work/adapter" "+trace=$work/adapter.trace"
 "$work/oracle" "$root/build/native-stack-v6.c32u" "$work/guest.c32n" >"$work/trace"
 verilator --binary --timing -Wno-fatal -j 1 --top-module io_machine_test --Mdir "$work/obj" \
     "$fpga/io"/*.sv "$fpga/processor"/*.sv "$fpga/memory"/*.sv "$fpga/sound"/*.sv \

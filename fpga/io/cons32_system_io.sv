@@ -9,14 +9,15 @@ module cons32_system_io #(parameter integer RAM_BITS=24) (
 	input logic [3:0] lanes,
 	input logic push,
 	input logic [31:0] event_word,
-	input logic mount, readonly_image,
+	input logic [9:0] mount, ack,
+	input logic readonly_image,
 	input logic [63:0] image_bytes,
-	input logic ack, buffer_wr,
+	input logic buffer_wr,
 	input logic [7:0] buffer_addr,
 	input logic [15:0] buffer_data,
 	output wire [15:0] buffer_q,
 	output wire [31:0] sd_lba,
-	output wire sd_rd, sd_wr,
+	output wire [9:0] sd_rd, sd_wr,
 	output wire selected, error,
 	output logic [2:0] refusal,
 	output logic [31:0] readback,
@@ -31,11 +32,12 @@ module cons32_system_io #(parameter integer RAM_BITS=24) (
 	wire [11:0] offset = address[11:0];
 	wire [1:0] field = address[3:2];
 	wire mapped = text_page || (input_page && offset <= 8) || (size_page && offset == 0) ||
-	              (timer_page && offset < 32 && field != 3) || (disk_page && offset < 'h210);
+	              (timer_page && offset < 32 && field != 3) || (disk_page && offset < 'h230);
 	assign error = cmd != 0 && (!mapped || cmd == 3 || lanes == 0 || offset[1:0] != 0);
 	wire active = selected && !error && advance && !reset;
 	wire locked_disk = !list_owner && disk_locked && cmd == 2 &&
-	                   (offset < 'h200 || (lanes == 15 && (offset == 'h200 || offset == 'h208)));
+	                   (offset < 'h200 || (lanes == 15 && (offset == 'h200 || offset == 'h208 ||
+	                   (offset == 'h220 && data == 1))));
 	wire locked_text = !list_owner && console_locked && address >= console_target && address-console_target < 160;
 	wire [31:0] text_q;
 	cons32_text_rows text_rows (.clk, .clk_mem, .reset,
