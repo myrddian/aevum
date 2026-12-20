@@ -342,7 +342,7 @@ def task_light(m, x):
 
 def taskbar(m):
     """The taskbar's switch and the probe's button, whose light is mint while the probe is focused and
-    amber once it is minimised; a click on the button restores it, focused."""
+    amber once it is minimised; a click on the button restores it, focused, and another minimises it."""
     focus_probe(m)
     park(m)
     assert switch_shown(m), text(m, 0, TASK_ROW, 20)
@@ -359,6 +359,14 @@ def taskbar(m):
     assert pixels(m, x - 100, y + 40, 16, 16) == body, "the taskbar did not restore the probe"
     assert text(m, 1, 0, 15) == "Probe File Edit", text(m, 1, 0, 15)
     assert MINT in task_light(m, button), task_light(m, button)
+    # A click on the focused window's button minimises it, and the next restores it.
+    click(m, button + 40, 16 * TASK_ROW + 8)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) != body, "the focused window's button did not minimise it"
+    assert AMBER in task_light(m, button), task_light(m, button)
+    click(m, button + 40, 16 * TASK_ROW + 8)
+    park(m)
+    assert pixels(m, x - 100, y + 40, 16, 16) == body, "the taskbar did not restore the probe"
     # The MAIN button shows MAIN, and its frame bar has no taskbar; F9 comes back.
     click(m, 16, 16 * TASK_ROW + 8)
     assert "GUI frame MAIN" in m.console()[-4:], m.console()[-4:]
