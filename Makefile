@@ -2749,3 +2749,14 @@ build/cons32-disk-irq-test: $(MACHINE_SOURCES) tests/integration/disk_irq/main.o
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later
+
+# Kernel sequencer jobs on the compact DMA banks (ADR 0075), on the compact machine model.
+$(eval $(call kernel_image,kernel-compact-seq-test,$(KERNEL_CORE_SOURCES) tests/kernel/compact_seq/main.c))
+.PHONY: test-compact-seq
+test: test-compact-seq
+test-compact-seq: build/cons32-monitor build/kernel-compact-seq-test.c32n build/shell.img
+	build/cons32-monitor --graphics v2 --native build/kernel-compact-seq-test.c32n --disk build/shell.img \
+	    --disk-volatile --max-clocks 200000000 --text build/compact-seq.txt >build/compact-seq.log 2>&1 || true
+	grep -q 'TOS=00000001' build/compact-seq.log || \
+	    { grep -a 'compact seq' build/compact-seq.txt; tail -5 build/compact-seq.log; exit 1; }
+	@echo "PASS compact seq jobs"

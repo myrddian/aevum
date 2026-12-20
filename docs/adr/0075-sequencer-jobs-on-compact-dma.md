@@ -56,7 +56,7 @@ shadow for the rest:
 | --- | --- |
 | LIST, COUNT, DESC, DESC_COUNT, STATUS, EVENTS, ACK, PC, PROGRESS, ERROR_ADDRESS | The bank |
 | CONTROL START and STOP | The bank, after admission for START |
-| GENERATION | A kernel counter per channel, advanced by every START and every STOP the kernel issues |
+| GENERATION | A kernel counter per channel, advanced by every START |
 | AUTHORITY, DATA_BASE, DATA_BYTES, SCRATCH_BASE, SCRATCH_BYTES | Kept in the job, checked by admission |
 | HEAD, TAIL, CAPACITY | Read zero |
 | FINISH, START_SYSTEM_COPY | Refused |
@@ -73,23 +73,32 @@ On the compact machine `SeqOpen` also checks every pair once, before the first S
   list. The last pair is END.
 - A MOVE target, `F0000000 | argument`, is one of the authority's MOVE targets below.
 - A COPY descriptor has a word count of 1 to 524,287, aligned addresses, direction 0 or 1 and
-  operand flags only where capability bit 3 allows them. Its RAM span lies wholly inside DATA.
-  Its other span is either also inside DATA, for a RAM-to-RAM copy, or one of the authority's
-  COPY endpoints below, as a fixed address where the list says so.
+  operand flags only where capability bit 3 allows them. Its RAM span lies wholly inside DATA,
+  and its other span is one of the authority's COPY endpoints below, as a fixed address where
+  the list says so. A job's descriptors are COPY descriptors whatever its authority: there is no
+  STREAM descriptor on the compact banks.
 
 A SOUND job may:
 
-- MOVE to the registers of each voice in its voice mask, `F005B100 + 40h × voice` offsets
-  00–3C but the read-only 20, and to the sample cursor `F005B000`;
-- COPY to the sample data port `F005B004`, as a fixed destination.
+- MOVE to the registers of each synth voice in its voice mask, `F005B400 + 40h × voice`
+  offsets 00–1C, as on the full machine;
+- MOVE to the registers of any of the twelve PCM voices, `F005B100 + 40h × voice` offsets
+  00–3C but the reserved 0C and the read-only 20, since the sound claim behind SOUND authority
+  is exclusive;
+- MOVE to the sample cursor `F005B000`, and COPY to the sample data port `F005B004` as a fixed
+  destination.
 
 A GRAPHICS job may:
 
 - MOVE to Copper select `F005C09C`, COMMIT `F005C30C`, the PP job registers
   `F005C374`–`F005C384` and the upload registers `F005C340`–`F005C344`;
-- COPY to the inactive Copper bank, the frame descriptor and list windows from `F0260000` and
-  `F0264000`, and the upload data port, and from the PP job data port `F005C38C` as a fixed
-  source.
+- MOVE to the upload CONTROL `F005C348`;
+- COPY within the Copper banks `F0258000–F025BFFF`, the frame slots `F0260000–F0263FFF`, the
+  frame list `F0264000–F0264FFF` and the upload window `F0270000–F027FFFF`, and from the PP job
+  data port `F005C38C` as a fixed source.
+
+Both Copper banks are admitted: a write to the shown bank can only spoil the owner's own
+picture.
 
 Every RAM extent of a job is then in memory the kernel owns and pins, and every other address
 it touches is on these lists, so a job reaches no kernel memory, no other program, no interrupt,
@@ -145,7 +154,12 @@ adopt this when they are ported.
 6. Port the `libgfx` queue and the sound sequencer paths, and wrap the calls for protected
    programs.
 
-## Open question
+## Open questions
 
 1. Are the endpoint lists complete for the graphics and sound work the owner expects, such as
    VRAM uploads, downloads and sample streaming?
+2. How does a program run a checked list again? Without WAIT a compact list cannot hold until the
+   program has filled DATA, and `SeqOpen` starts a list at once. `SeqPrepareGraphics` and
+   `SeqStartGraphics` start a graphics list on request, once. Repeated transfers, such as sample
+   streaming or per-frame uploads, want a `SeqRestart(handle)` that starts a finished job's list
+   again on its channel, with a new generation and no second admission.
