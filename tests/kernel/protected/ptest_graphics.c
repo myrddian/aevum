@@ -18,6 +18,7 @@
 #define UPLOAD_WORDS 64u
 #define SETTLE_FRAMES 8u
 #define VRAM_TAIL 4096u /* the upload goes this far below the end of VRAM */
+#define BLOCK_WORDS 8u
 
 static uint32_t upload_words[UPLOAD_WORDS];
 
@@ -44,24 +45,55 @@ static int32_t check_instructions(void)
     return 0;
 }
 
+/* A slot word stored and loaded, then a FILLW and a MOVEW into the slot window, each one exit. */
 static int32_t check_slot(void)
 {
     volatile uint32_t *slot = (volatile uint32_t *)PTEST_GFX_SLOT;
+    uint32_t i;
 
     *slot = 0x5EED1234u;
     if (*slot != 0x5EED1234u) {
         return 93;
     }
-    *slot = 0;
-    return 0;
+    if (__builtin_fillw(slot, 0x0F0F0F0Fu, BLOCK_WORDS) != 0) {
+        return 93;
+    }
+    for (i = 0; i < BLOCK_WORDS; i++) {
+        upload_words[i] = 0xC0DE0000u + i;
+        if (slot[i] != 0x0F0F0F0Fu) {
+            return 93;
+        }
+    }
+    if (__builtin_movew(slot + BLOCK_WORDS, upload_words, BLOCK_WORDS) != 0) {
+        return 93;
+    }
+    for (i = 0; i < BLOCK_WORDS; i++) {
+        if (slot[BLOCK_WORDS + i] != 0xC0DE0000u + i) {
+            return 93;
+        }
+    }
+    return __builtin_fillw(slot, 0, 2u * BLOCK_WORDS) == 0 ? 0 : 93;
 }
 
-/* An upload drains when the device has taken all of its words. */
+/* Waits until the open upload has drained: 0, or 96 when it has not after SETTLE_FRAMES. */
+static int32_t drained(void)
+{
+    uint32_t frames = 0;
+
+    while (CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) != CONS32_GFX2_UPLOAD_IDLE) {
+        if (++frames > SETTLE_FRAMES) {
+            return 96;
+        }
+        WaitFrame();
+    }
+    return *CONS32_GFX2_UPLOAD_REMAINING == 0 ? 0 : 96;
+}
+
+/* Two uploads: through the UPLOAD request, then by a MOVEW into the window as libg2 pushes. */
 static int32_t check_upload(void)
 {
     uint32_t vram = *CONS32_GFX2_VRAM_SIZE;
     uint32_t pair[2];
-    uint32_t frames = 0;
     uint32_t i;
 
     if (vram < 2u * VRAM_TAIL) {
@@ -75,15 +107,18 @@ static int32_t check_upload(void)
             (int32_t)UPLOAD_WORDS) {
         return 95;
     }
-    while (CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) != CONS32_GFX2_UPLOAD_IDLE) {
-        if (++frames > SETTLE_FRAMES) {
-            return 96;
-        }
-        WaitFrame();
+    if (drained() != 0) {
+        return 96;
+    }
+    if (GraphicsUploadOpen(vram - VRAM_TAIL, UPLOAD_WORDS * 4u) != 0 ||
+        __builtin_movew(CONS32_GFX2_UPLOAD_WINDOW, upload_words, UPLOAD_WORDS) != 0) {
+        return 98;
+    }
+    if (drained() != 0) {
+        return 99;
     }
     pair[0] = pair[1] = 0xFFFFFFFFu;
-    if (*CONS32_GFX2_UPLOAD_REMAINING != 0 ||
-        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RESULT, (uint32_t)pair, 0, 0) != 0 ||
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RESULT, (uint32_t)pair, 0, 0) != 0 ||
         pair[1] != *CONS32_GFX2_COMMIT_SEQ) {
         return 97;
     }

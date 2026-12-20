@@ -12,13 +12,14 @@
 
 /* The graphics trapped-device driver (ADR 0076): single-word loads and stores to the graphics
  * register page, the palette, the Copper banks and the slot and list windows, performed for the
- * task that holds the graphics claim. Once the claim is gone a store is dropped and a load reads
- * zero, and the program finds the loss at its next doorbell, as it would a device LOST; the
- * doorbells stay kernel calls (services_graphics.c). A store the kernel keeps for itself ends
- * the program: COMMIT and the upload's DEST, LENGTH and OPEN, which only GraphicsCommit and
- * GraphicsUploadOpen may write once the page tracker of ADR 0070 has checked them, and the
- * emulator's LOST test strobe. Slot words are checked by that tracker at the commit, as for a
- * privileged program. */
+ * task that holds the graphics claim, and stores to the upload window and the glyph map. Block
+ * moves into these pages are finished by vxd_block.c through the same functions. Once the claim
+ * is gone a store is dropped and a load reads zero, and the program finds the loss at its next
+ * doorbell, as it would a device LOST; the doorbells stay kernel calls (services_graphics.c).
+ * A store the kernel keeps for itself ends the program: COMMIT and the upload's DEST, LENGTH and
+ * OPEN, which only GraphicsCommit and GraphicsUploadOpen may write once the page tracker of ADR
+ * 0070 has checked them, and GFX_CONTROL bits other than STOP, ONCE and LOST_ACK. Slot words
+ * are checked by that tracker at the commit, as for a privileged program. */
 
 #define CONTROL_KEPT (CONS32_GFX2_STOP | CONS32_GFX2_ONCE | CONS32_GFX2_LOST_ACK)
 
@@ -53,6 +54,15 @@ static bool graphics_load(PProcess *process, uint32_t va, uint32_t *value)
     return __builtin_mmio_read32((volatile uint32_t *)va, value) == 0;
 }
 
+/* The upload window is write-only: a read is the device's Direction error. */
+static bool window_load(PProcess *process, uint32_t va, uint32_t *value)
+{
+    (void)process;
+    (void)va;
+    (void)value;
+    return false;
+}
+
 static bool graphics_store(PProcess *process, uint32_t va, uint32_t value)
 {
     if ((va & ~(PAGE_SIZE - 1u)) == 0xF005C000u && !register_store_allowed(va, value)) {
@@ -69,6 +79,8 @@ const PDriver protected_graphics_drivers[] = {
     { 0xF005C000u, PAGE_SIZE, &graphics_load, &graphics_store },        /* registers */
     { 0xF0258000u, 4u * PAGE_SIZE, &graphics_load, &graphics_store },   /* Copper banks */
     { 0xF0260000u, 5u * PAGE_SIZE, &graphics_load, &graphics_store },   /* slots and list */
+    { 0xF0270000u, 16u * PAGE_SIZE, &window_load, &graphics_store },    /* upload window */
+    { 0xF02A0000u, 12u * PAGE_SIZE, &graphics_load, &graphics_store },  /* glyph map */
 };
 
 const uint32_t protected_graphics_driver_count =

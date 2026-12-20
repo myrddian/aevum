@@ -181,6 +181,13 @@ bool protected_device(PProcess *process);
 /* vxd_graphics.c: the graphics driver's pages, searched after protected_drivers. */
 extern const PDriver protected_graphics_drivers[];
 extern const uint32_t protected_graphics_driver_count;
+
+/* vxd_system.c: read-only system words. vxd.c: the driver owning va, or NULL. vxd_block.c: a
+ * word block that faulted on a device page, finished (or advanced) in the kernel. */
+extern const PDriver protected_system_drivers[];
+extern const uint32_t protected_system_driver_count;
+const PDriver *protected_driver_of(uint32_t va);
+bool protected_block(PProcess *process, uint32_t opcode);
 void protected_services_init(void);
 const PService *protected_service(uint32_t number);
 extern const PService *protected_services[PSERVICES];
