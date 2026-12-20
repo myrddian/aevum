@@ -9,9 +9,10 @@
 #include "ptest.h"
 
 /* The KernelMain of build/kernel-protected-test.c32n, for the stack-v6-mmu microcode only. It boots
- * the real kernel, then runs the protected test program (ptest.c, embedded as ptest_object) twice:
- * first in the fault mode, which the kernel must end with -1 while it goes on, then in the full
- * mode, which must exit with PTEST_PASS. It checks the dispatcher's counters and halts with TOS 1
+ * the real kernel, then runs the protected test program (ptest.c, embedded as ptest_object) three
+ * times: first in the fault mode, which the kernel must end with -1 while it goes on, then in the
+ * device mode, which reads the sound page without the claim and must end the same way, then in the
+ * full mode, which must exit with PTEST_PASS. It checks the dispatcher's counters and halts with TOS 1
  * on success and 0 on any failure, which the compact RTL bench and the emulator both report. */
 
 extern uint32_t ptest_object_words[];
@@ -49,15 +50,17 @@ static void report_probes(void)
 static bool check_counters(void)
 {
     const PStats *stats = &protected_stats;
-    bool ok = expect(stats->terminated == 1, "one task terminated");
+    bool ok = expect(stats->terminated == 2, "two tasks terminated");
 
     ok = expect(stats->interrupts > 0, "a user interrupt resumed") && ok;
     ok = expect(stats->unknown == 2 && stats->refused == 2, "unknown and refused counts") && ok;
     ok = expect(stats->faults >= 7, "refused pointers") && ok;
     ok = expect(stats->repaired >= 2, "stack pages mapped on first touch") && ok;
+    ok = expect(stats->devices == 3, "sound accesses emulated by the driver") && ok;
     Print("protected test: %u system calls, %u interrupts, %u terminated, %u unknown, "
-          "%u refused, %u pointer faults, %u repaired\n", stats->syscalls, stats->interrupts,
-          stats->terminated, stats->unknown, stats->refused, stats->faults, stats->repaired);
+          "%u refused, %u pointer faults, %u repaired, %u device\n", stats->syscalls, stats->interrupts,
+          stats->terminated, stats->unknown, stats->refused, stats->faults, stats->repaired,
+          stats->devices);
     return ok;
 }
 
@@ -82,6 +85,9 @@ void KernelMain(void)
     params[PTEST_SPIN] = ptest_spin(PTEST_SPIN_STEPS);
     code = run("PFAULT", params);
     ok = expect(code == -1, "the faulting program ends with -1") && ok;
+    params[PTEST_MODE] = PTEST_DEVICE;
+    code = run("PDEVICE", params);
+    ok = expect(code == -1, "a device access without its claim ends with -1") && ok;
     params[PTEST_MODE] = PTEST_FULL;
     code = run("PTEST", params);
     Print("protected test: PTEST exit code %d\n", code);

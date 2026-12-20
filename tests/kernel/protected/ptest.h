@@ -11,7 +11,7 @@
  * the parameter page, the modes and the exit codes. */
 
 enum {
-    PTEST_MODE,       /* PTEST_FULL or PTEST_FAULT */
+    PTEST_MODE,       /* PTEST_FULL, PTEST_FAULT or PTEST_DEVICE */
     PTEST_FILE_SIZE,  /* FileSize(PTEST_PATH) as the kernel task sees it */
     PTEST_POOL_PAGES, /* MemInfo's pool_pages_total */
     PTEST_UNKNOWN,    /* a service number with a stub that is no export */
@@ -21,6 +21,9 @@ enum {
 
 #define PTEST_FULL 0u
 #define PTEST_FAULT 1u
+#define PTEST_DEVICE 2u /* reads the sound page without the claim */
+#define PTEST_SOUND_STATUS 0xF005B00Cu
+#define PTEST_SOUND_RESONANCE 0xF005B014u
 #define PTEST_PASS 0x600D
 #define PTEST_PATH "/BIN/SHELL"
 #define PTEST_SPIN_STEPS 1500u

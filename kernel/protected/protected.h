@@ -101,6 +101,7 @@ typedef struct PStats {
     uint32_t refused;    /* calls of an export that protected programs may not use */
     uint32_t faults;     /* pointer arguments refused with KERR_FAULT */
     uint32_t repaired;   /* faults on a stack page, mapped and retried (repair.c) */
+    uint32_t devices;    /* device accesses emulated by a driver (vxd.c) */
 } PStats;
 
 extern PStats protected_stats;
@@ -151,6 +152,18 @@ void protected_syscall(PProcess *process);
 bool protected_grow(PProcess *process, uint32_t va);
 bool protected_repair(PProcess *process);
 bool protected_fast_syscall(uint32_t *frame);
+
+/* vxd.c and vxd_sound.c: trapped devices. A driver owns bytes of device addresses from base and
+ * performs a word access there for process, or refuses it by returning false. */
+typedef struct PDriver {
+    uint32_t base;
+    uint32_t bytes;
+    bool (*load)(PProcess *process, uint32_t va, uint32_t *value);
+    bool (*store)(PProcess *process, uint32_t va, uint32_t value);
+} PDriver;
+extern const PDriver protected_drivers[];
+extern const uint32_t protected_driver_count;
+bool protected_device(PProcess *process);
 void protected_services_init(void);
 const PService *protected_service(uint32_t number);
 extern const PService *protected_services[PSERVICES];

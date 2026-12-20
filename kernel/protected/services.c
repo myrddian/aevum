@@ -188,6 +188,13 @@ static int32_t call_where(const uint32_t *a)
     return copied != 0 ? copied : result;
 }
 
+/* Takes the sound claim, which lets the task reach the sound page through its driver (vxd_sound.c). */
+static int32_t call_sound_acquire(const uint32_t *a)
+{
+    (void)a;
+    return SoundAcquire();
+}
+
 static const PService services[] = {
     { &cons32_putc, 1, true, false, &call_putc },
     { &cons32_puts, 1, true, false, &call_puts },
@@ -208,6 +215,7 @@ static const PService services[] = {
     { &ConWhere, 2, false, false, &call_where },
     { &MemInfo, 1, false, false, &call_mem_info },
     { &DiskFree, 0, false, false, &call_disk_free },
+    { &SoundAcquire, 0, false, false, &call_sound_acquire },
 };
 
 /* Each export's service, NULL for a refused one, filled once by protected_services_init. It is

@@ -3,13 +3,15 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v17 · Stack faults repaired (ADR 0073)
+# CONS-32 kernel ABI v17 · Stack faults repaired and trapped devices (ADR 0073, ADR 0069)
 
 [Kernel v16](kernel-v16.md) ends a protected task at its first fault. With the restartable
 instructions of [ADR 0073](../../docs/adr/0073-user-mode-default-and-restartable-instructions.md),
 every user instruction can be retried at PC once its page is mapped, so v17 repairs one kind of
-fault: the first touch of a stack page. It adds no export, no error and no frame word, and
-changes nothing outside protected programs. Everything in v16 not named here stands.
+fault: the first touch of a stack page. It also gives protected programs their first device,
+the sound page, through a virtual device driver ([trapped devices](#trapped-devices)). It adds
+no export, no error and no frame word, and changes nothing outside protected programs.
+Everything in v16 not named here stands.
 
 ## Stacks
 
@@ -28,6 +30,31 @@ Every other fault still ends the task with -1 and a `TRAP task` line: an instruc
 denied access, an absent page outside the stacks, a stack overflow or underflow past the range,
 which the stack bounds check reports, and a repair that finds no free page.
 
+## Trapped devices
+
+No device page is mapped for a protected program, as in v16, so a device access leaves user
+mode as an absent load or store, MMU status `82` or `8A`. Before the stack repair, the kernel
+offers that exit to the driver owning the fault address, in the style of the trap-and-emulate
+drivers of [ADR 0069](../../docs/adr/0069-resumable-protected-entry.md#trapped-devices). The
+kernel reads the instruction at the frame PC through the process's tables. When it is `LOAD`
+with the address on top of the operands, or `STORE` with the address on top and the value
+below, and the driver allows the access, the driver performs it once on the real register.
+The kernel then leaves the loaded word in place of the address, or drops both store operands,
+and resumes the frame at NPC. A protected program therefore writes device code exactly as a
+privileged one does, and a trapped access never reaches the bus.
+
+| Driver | Addresses | Allows a word access when |
+| --- | --- | --- |
+| Sound | `F005B000`–`F005BFFF`: PCM, synth, filter and DSP registers | The task holds the sound claim and the register accepts the access |
+
+The sound claim is the one `SoundAcquire` takes for any task, so v17 adds export 31,
+`SoundAcquire`, to the [services](kernel-v16.md#services), with no argument. The claim is
+released when the task ends. A byte, halfword or block access, `OUTW`, an access no driver
+owns, an access without the claim and a register's refusal all end the task with -1 and a
+`TRAP task` line, as any unrepaired fault does. Each emulated access costs a full user exit
+and service, so a driver suits register traffic, not sample streams; a later release can add
+a staging buffer and a doorbell for those.
+
 ## Pointers
 
 A system call's pointer into an untouched stack page maps that page as the access would, before
@@ -41,9 +68,14 @@ The [protected test program](../../tests/kernel/protected/ptest.c) adds a check 
 checks: 8 KiB of locals spanning the lower pages of the return stack, which a system call writes
 into first and then `FILLW` and `MOVEW` cross, each faulting part way. The words must all hold the
 fill, and the [test kernel](../../tests/kernel/protected/main.c) requires at least two repairs.
-The same `make test-mmu-kernel-model` and `sh fpga/test/compact/test.sh --mmu` runs cover it.
+A [device mode](../../tests/kernel/protected/ptest.h) reads the sound status without the claim
+and must end with -1. The full program then takes the claim, writes the filter resonance,
+reads it back and clears it, and the test kernel requires exactly three emulated accesses
+and two terminated tasks. The same `make test-mmu-kernel-model` and
+`sh fpga/test/compact/test.sh --mmu` runs cover it.
 
 ## Not in this release
 
-Demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
+Drivers for graphics, input, disk and the timers; narrow and block device accesses;
+demand paging of the image, the heap and memory-mapped files; growing a stack past its range;
 reclaiming stack pages before the task ends; and the remaining items of v16.

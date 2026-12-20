@@ -158,6 +158,23 @@ static int32_t check_refusals(const uint32_t *params)
     return 0;
 }
 
+/* Sound registers through the trapped-device driver once the task holds the sound claim
+ * (kernel/protected/vxd_sound.c): a store and a load, each emulated once. */
+static int32_t check_devices(void)
+{
+    volatile uint32_t *resonance = (volatile uint32_t *)PTEST_SOUND_RESONANCE;
+
+    if (SoundAcquire() != 0) {
+        return 60;
+    }
+    *resonance = 9u;
+    if (*resonance != 9u) {
+        return 61;
+    }
+    *resonance = 0u;
+    return 0;
+}
+
 /* A computation long enough for timer interrupts to preempt it in user mode. */
 static int32_t check_interrupts(const uint32_t *params)
 {
@@ -188,6 +205,9 @@ static int32_t run_checks(const uint32_t *params)
         result = check_refusals(params);
     }
     if (result == 0) {
+        result = check_devices();
+    }
+    if (result == 0) {
         result = check_interrupts(params);
     }
     return result == 0 ? PTEST_PASS : result;
@@ -198,6 +218,9 @@ int _start(const uint32_t *params)
     if (params[PTEST_MODE] == PTEST_FAULT) {
         *(volatile uint32_t *)(void *)&_start = 0;
         TaskExit(2);
+    }
+    if (params[PTEST_MODE] == PTEST_DEVICE) {
+        TaskExit((int32_t)*(volatile uint32_t *)PTEST_SOUND_STATUS);
     }
     TaskExit(run_checks(params));
     return 0;
