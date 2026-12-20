@@ -7,8 +7,9 @@
 shows the focused window's tree, a click or Alt and a letter opens a menu, a choice reaches the probe,
 a stale or disabled item sends nothing, and a window without menus shows the Desktop menu. F10 and the
 Desktop menu's Run... open the Run box, which completes with Tab, walks the history with Up and Down,
-runs a program and closes, or closes on Escape, and a message such as not found shows in the bar. Panes reach the foot of the screen, which has no bottom
-rows. It also asks the class registry, follows the Desktop menu's frame list, New Frame and Close
+runs a program and closes, or closes on Escape, and a message such as not found shows in the bar.
+Panes reach the foot of the screen, which has no bottom rows. It also asks the class registry,
+follows the Desktop menu's frame list, New Frame and Close
 Pane, checks that a lost Alt release under a full-screen program leaves no Alt behind, and uses the
 System Settings corner that replaced the Logo button, whose window items replaced the taskbar, in
 FRIENDLY and, beside the frame bar, in WORK."""
@@ -606,9 +607,9 @@ def main():
                 check(m)
                 print("PASS", check.__name__)
     print("V2 menu bar passed titles, clicks, Alt letters, stale trees, disabled items, the Run box from F10"
-          " and Run..., Tab and history in it, Escape, a message in the bar, panes to the foot of the screen, the Desktop menu, the"
-          " class registry, the window list in FRIENDLY and WORK, the frame list, New Frame, Close Pane, Alt under a loan and"
-          " the System corner")
+          " and Run..., Tab and history in it, Escape, a message in the bar, panes to the foot of the screen,"
+          " the Desktop menu, the class registry, the window list in FRIENDLY and WORK, the frame list,"
+          " New Frame, Close Pane, Alt under a loan and the System corner")
 
 
 if __name__ == "__main__":
