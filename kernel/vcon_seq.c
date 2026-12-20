@@ -58,9 +58,9 @@ void vcon_seq_cancel(void)
     }
     SeqJob *job = &seq_jobs[row_handle & 3u];
     if (job->owner == row_owner && job->handle_generation == row_handle >> 2) {
-        volatile uint32_t *bank = seq_job_bank(job);
-        if (job->generation == bank[SQ_GENERATION]) {
-            bank[SQ_CONTROL] = SQ_STOP;
+        uint32_t channel = seq_channel_of(job);
+        if (job->generation == seq_bank_read(channel, SQ_GENERATION)) {
+            seq_bank_write(channel, SQ_CONTROL, SQ_STOP);
         }
     }
     clear_row();
@@ -80,9 +80,8 @@ void vcon_seq_panic_stop(void)
         return;
     }
     for (uint32_t i = 0; i < SEQ_CHANNELS; i++) {
-        volatile uint32_t *bank = SEQ_BANK(i);
-        if (bank[SQ_AUTHORITY] == SEQ_AUTH_CONSOLE) {
-            bank[SQ_CONTROL] = SQ_STOP;
+        if (seq_bank_read(i, SQ_AUTHORITY) == SEQ_AUTH_CONSOLE) {
+            seq_bank_write(i, SQ_CONTROL, SQ_STOP);
         }
     }
 }

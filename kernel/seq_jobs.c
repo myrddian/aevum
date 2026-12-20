@@ -28,19 +28,19 @@ void seq_init(void)
 
 bool seq_available(void)
 {
-    /* The compact list ports do not implement the kernel job protocol. */
-    return available && !machine_compact;
+    return available; /* the compact banks through seq_bank.c (ADR 0075) */
 }
 
+/* System copies and sample batches need the full machine's channels. */
 bool seq_system_available(uint32_t authority)
 {
-    return (authority == SEQ_AUTH_DISK || authority == SEQ_AUTH_CONSOLE) &&
+    return !machine_compact && (authority == SEQ_AUTH_DISK || authority == SEQ_AUTH_CONSOLE) &&
            (system_services & (authority >> 2)) != 0;
 }
 
 bool seq_sample_available(void)
 {
-    return (system_services & SEQ_FEATURE_SAMPLE_BATCH) != 0;
+    return !machine_compact && (system_services & SEQ_FEATURE_SAMPLE_BATCH) != 0;
 }
 
 bool seq_ram(const void *pointer, uint32_t bytes)
@@ -55,18 +55,13 @@ bool seq_terminal(uint32_t state)
     return state == 0 || (state >= 9 && state <= 11);
 }
 
-volatile uint32_t *seq_job_bank(const SeqJob *job)
-{
-    return SEQ_BANK((uint32_t)(job - seq_jobs));
-}
-
 SeqJob *seq_find(uint32_t handle)
 {
     SeqJob *job = &seq_jobs[handle & 3u];
 
     if (job->owner != sched_current() || job->generation == 0 ||
         job->handle_generation != handle >> 2 ||
-        job->generation != seq_job_bank(job)[SQ_GENERATION]) {
+        job->generation != seq_bank_read(seq_channel_of(job), SQ_GENERATION)) {
         return NULL;
     }
     return job;
@@ -92,19 +87,19 @@ int32_t seq_new_handle(SeqJob *job)
 
 uint32_t seq_status_read(const SeqJob *job, SeqStatusInfo *out)
 {
-    volatile uint32_t *bank = seq_job_bank(job);
+    uint32_t channel = seq_channel_of(job);
 
     out->generation = job->generation;
-    out->pc = bank[SQ_PC];
-    out->progress = bank[SQ_PROGRESS];
-    out->error_address = bank[SQ_ERROR_ADDRESS];
-    out->stream_head = bank[SQ_HEAD];
-    out->stream_tail = bank[SQ_TAIL];
-    out->stream_capacity = bank[SQ_CAPACITY];
-    uint32_t status = bank[SQ_STATUS];
+    out->pc = seq_bank_read(channel, SQ_PC);
+    out->progress = seq_bank_read(channel, SQ_PROGRESS);
+    out->error_address = seq_bank_read(channel, SQ_ERROR_ADDRESS);
+    out->stream_head = seq_bank_read(channel, SQ_HEAD);
+    out->stream_tail = seq_bank_read(channel, SQ_TAIL);
+    out->stream_capacity = seq_bank_read(channel, SQ_CAPACITY);
+    uint32_t status = seq_bank_read(channel, SQ_STATUS);
     out->state = status & 0xffu;
     out->error = status >> 8;
-    uint32_t live = bank[SQ_EVENTS];
+    uint32_t live = seq_bank_read(channel, SQ_EVENTS);
     out->events = job->events | live;
     return live;
 }
@@ -125,9 +120,10 @@ void seq_free_job(SeqJob *job)
 static void reap_job(SeqJob *job)
 {
     if (job->owner == NULL && job->generation != 0) {
-        volatile uint32_t *bank = seq_job_bank(job);
+        uint32_t channel = seq_channel_of(job);
 
-        if (job->generation == bank[SQ_GENERATION] && seq_terminal(bank[SQ_STATUS] & 0xffu)) {
+        if (job->generation == seq_bank_read(channel, SQ_GENERATION) &&
+            seq_terminal(seq_bank_read(channel, SQ_STATUS) & 0xffu)) {
             seq_free_job(job);
         }
     }
@@ -146,12 +142,12 @@ static void revoke(SeqJob *job)
         seq_free_job(job);
         return;
     }
-    volatile uint32_t *bank = seq_job_bank(job);
+    uint32_t channel = seq_channel_of(job);
 
     job->owner = NULL;
     job->wait_mask = 0;
-    if (bank[SQ_GENERATION] == job->generation) {
-        bank[SQ_CONTROL] = SQ_STOP;
+    if (seq_bank_read(channel, SQ_GENERATION) == job->generation) {
+        seq_bank_write(channel, SQ_CONTROL, SQ_STOP);
         reap_job(job);
     }
 }
@@ -207,9 +203,9 @@ int32_t SeqStopStatus(uint32_t handle, SeqStatusInfo *out)
     kernel_lock();
     SeqJob *job = seq_find(handle);
     if (job != NULL && (job->authority & SEQ_AUTH_SAMPLE_MASK) != 0) {
-        volatile uint32_t *bank = seq_job_bank(job);
-        if (!seq_terminal(bank[SQ_STATUS] & 0xffu)) {
-            bank[SQ_CONTROL] = SQ_STOP;
+        uint32_t channel = seq_channel_of(job);
+        if (!seq_terminal(seq_bank_read(channel, SQ_STATUS) & 0xffu)) {
+            seq_bank_write(channel, SQ_CONTROL, SQ_STOP);
         }
         /* STOP completes before this read, so the saved progress cannot advance. */
         SeqStatusInfo terminal;
@@ -264,7 +260,7 @@ static int32_t stream_write(uint32_t handle, uint32_t reg, uint32_t data)
     kernel_lock();
     SeqJob *job = seq_find(handle);
     if (job != NULL && (job->authority & SEQ_AUTH_SOUND) &&
-        __builtin_mmio_write32(seq_job_bank(job) + reg, data) == 0) {
+        seq_bank_store(seq_channel_of(job), reg, data) == 0) {
         result = 0;
     }
     kernel_unlock();

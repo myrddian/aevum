@@ -11,6 +11,7 @@
 #include "gfx_device.h"
 #include "seq_copy.h"
 #include "timing.h"
+#include "machine_profile.h"
 
 #include <string.h>
 
@@ -59,7 +60,13 @@ static bool rebase_descriptors(const SeqConfig *config, uint32_t *desc, uint32_t
 {
     for (uint32_t i = 0; i < config->descriptor_count; i++, desc += 4) {
         uint32_t offset = desc[0];
-        if (config->authority & SEQ_AUTH_SOUND) {
+        if (machine_compact) {
+            /* COPY descriptors, sound included; seq_admit.c checks the rest at START. */
+            if (desc[2] == 0 || desc[2] > 524287u || (offset & 3u) != 0 || (immutable_data && desc[3] != 0) ||
+                !seq_contains_bytes(0, config->data_bytes, offset, desc[2] * 4u)) {
+                return false;
+            }
+        } else if (config->authority & SEQ_AUTH_SOUND) {
             uint32_t words = desc[1];
             if (words < 64 || words > 65536u || (words & (words - 1u)) ||
                 desc[2] > words || desc[3] != 0) {
@@ -93,14 +100,14 @@ static SeqJob *available_job(const SeqConfig *config)
 {
     SeqJob *slot = NULL;
 
-    for (uint32_t i = 0; i < SEQ_CHANNELS; i++) {
+    for (uint32_t i = 0; i < seq_channel_count(); i++) {
         SeqJob *job = &seq_jobs[i];
 
         if (claims_conflict(config, job)) {
             return NULL;
         }
         if (slot == NULL && job->owner == NULL && job->pages == 0 &&
-            job->generation == 0 && seq_terminal(SEQ_BANK(i)[SQ_STATUS] & 0xffu)) {
+            job->generation == 0 && seq_terminal(seq_bank_read(i, SQ_STATUS) & 0xffu)) {
             slot = job;
         }
     }
@@ -119,33 +126,32 @@ int32_t seq_system_open(uint32_t authority, uint32_t target, uint32_t data, uint
     if (job == NULL) {
         return KERR_BUSY;
     }
-    volatile uint32_t *bank = seq_job_bank(job);
+    uint32_t channel = seq_channel_of(job);
     uint32_t saved[SQ_CONTROL];
     uint32_t fields[SQ_CONTROL] = {0, 0, 0, 0, data, bytes, authority, 0, 0};
-    uint32_t saved_target = bank[SQ_SYSTEM_TARGET];
+    uint32_t saved_target = seq_bank_read(channel, SQ_SYSTEM_TARGET);
     for (uint32_t i = 0; i < SQ_CONTROL; i++) {
-        saved[i] = bank[i];
-        bank[i] = fields[i];
+        saved[i] = seq_bank_read(channel, i);
+        seq_bank_write(channel, i, fields[i]);
     }
-    bank[SQ_SYSTEM_TARGET] = target;
-    uint32_t refused = __builtin_mmio_write32(bank + SQ_CONTROL, SQ_START_SYSTEM_COPY);
-    bank = seq_job_bank(job);
+    seq_bank_write(channel, SQ_SYSTEM_TARGET, target);
+    uint32_t refused = seq_bank_store(channel, SQ_CONTROL, SQ_START_SYSTEM_COPY);
     if (refused != 0) {
         for (uint32_t i = 0; i < SQ_CONTROL; i++) {
-            bank[i] = saved[i];
+            seq_bank_write(channel, i, saved[i]);
         }
-        bank[SQ_SYSTEM_TARGET] = saved_target;
-        return (refused & 0xffu) == 4u ? KERR_BUSY : KERR_INVALID;
+        seq_bank_write(channel, SQ_SYSTEM_TARGET, saved_target);
+        return (refused & 0xffu) == SEQ_REFUSED_BUSY ? KERR_BUSY : KERR_INVALID;
     }
     job->owner = sched_current();
     job->authority = authority;
-    job->generation = bank[SQ_GENERATION];
+    job->generation = seq_bank_read(channel, SQ_GENERATION);
     return seq_new_handle(job);
 }
 
 static int32_t start_job(SeqJob *job)
 {
-    volatile uint32_t *bank = seq_job_bank(job);
+    uint32_t channel = seq_channel_of(job);
     uint32_t desc = job->descriptor_count == 0 ? 0 : job->allocation + job->list_count * 8u;
     uint32_t saved[SQ_CONTROL];
     uint32_t fields[SQ_CONTROL] = {
@@ -153,25 +159,25 @@ static int32_t start_job(SeqJob *job)
         job->authority, job->scratch, job->scratch_bytes
     };
     for (uint32_t i = 0; i < SQ_CONTROL; i++) {
-        saved[i] = bank[i];
-        bank[i] = fields[i];
+        saved[i] = seq_bank_read(channel, i);
+        seq_bank_write(channel, i, fields[i]);
     }
     uint32_t saved_target = 0;
     if (seq_system_available(SEQ_AUTH_DISK) || seq_system_available(SEQ_AUTH_CONSOLE)) {
-        saved_target = bank[SQ_SYSTEM_TARGET];
-        bank[SQ_SYSTEM_TARGET] = 0;
+        saved_target = seq_bank_read(channel, SQ_SYSTEM_TARGET);
+        seq_bank_write(channel, SQ_SYSTEM_TARGET, 0);
     }
-    uint32_t refused = __builtin_mmio_write32(bank + SQ_CONTROL, SQ_START);
+    uint32_t refused = seq_bank_store(channel, SQ_CONTROL, SQ_START);
     if (refused != 0) {
         for (uint32_t i = 0; i < SQ_CONTROL; i++) {
-            bank[i] = saved[i];
+            seq_bank_write(channel, i, saved[i]);
         }
         if (saved_target != 0) {
-            bank[SQ_SYSTEM_TARGET] = saved_target;
+            seq_bank_write(channel, SQ_SYSTEM_TARGET, saved_target);
         }
-        return (refused & 0xffu) == 4u ? KERR_BUSY : KERR_INVALID;
+        return (refused & 0xffu) == SEQ_REFUSED_BUSY ? KERR_BUSY : KERR_INVALID;
     }
-    job->generation = bank[SQ_GENERATION];
+    job->generation = seq_bank_read(channel, SQ_GENERATION);
     return 0;
 }
 
@@ -297,7 +303,7 @@ int32_t SeqStartGraphics(uint32_t handle)
         if (!graphics_owned(job->owner)) {
             result = KERR_NOT_FOUND;
         } else if (SceneLessee() != 0 || console_switch_holds_jobs() ||
-                   !seq_terminal(seq_job_bank(job)[SQ_STATUS] & 0xffu)) {
+                   !seq_terminal(seq_bank_read(seq_channel_of(job), SQ_STATUS) & 0xffu)) {
             result = KERR_BUSY;
         } else {
             result = start_job(job);
