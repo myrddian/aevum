@@ -255,7 +255,7 @@ def quit_prompts(desk, where):
 def shrink(desk, title, status, w, h):
     """Sizes the window by [#], 96 to 72 pixels from its right edge, to about w by h. A drag of [#]
     takes from the height only as far as the pointer can go up, and a window can move down only as far
-    as it fits above the taskbar, so the two alternate."""
+    as it fits above the foot of the screen, so the two alternate."""
     x, y, now_w, now_h = measure(desk, title, status)
     for _ in range(8):
         desk.drag((x + now_w - 84, y - 8), (x + w - 84, max(1, y - 8 - now_h + h)))
@@ -278,9 +278,10 @@ def studio_resize(desk):
     assert abs(w - 700) <= 8 and abs(h - 450) <= 16, small
     placed(desk, *small)
     desk.click(x + w - 36, y - 8, ticks=2)
-    assert measure(desk, title, status) == BODY, measure(desk, title, status)
-    placed(desk, *BODY)
-    desk.click(BODY[2] - 36, BODY[1] - 8, ticks=2)
+    zoomed = (0, 32, 1024, 736)  # the whole desktop, down to the foot of the screen
+    assert measure(desk, title, status) == zoomed, measure(desk, title, status)
+    placed(desk, *zoomed)
+    desk.click(zoomed[2] - 36, zoomed[1] - 8, ticks=2)
     assert measure(desk, title, status) == small, measure(desk, title, status)
     placed(desk, *small)
     desk.drag((x + w - 84, y - 8), (x + w - 84 - 300, max(1, y - 8 - 200)))

@@ -3,7 +3,8 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Read the compact console and counter back from indexed scanout."""
+"""Read the compact console back from indexed scanout, and check that an idle desktop publishes
+nothing. V2 has no who line, so no frame counter to read."""
 
 import tempfile
 from pathlib import Path
@@ -28,12 +29,6 @@ def top(m):
     return text(m, 152, 112, 4)
 
 
-def fps(m):
-    label = text(m, 192, 752, 7)
-    assert " FPS" in label, label
-    return int(label.split()[0])
-
-
 def action(m, *events):
     send(m, *events)
     m.step(CLOCK // 2)
@@ -43,16 +38,17 @@ def shift(key):
     return 0x010100e1, 0x01010000 | key, 0x010000e1, 0x01000000 | key
 
 
-def counter(m):
+def idle(m):
+    """Idle, the desktop publishes no frame; the pointer moving publishes them; idle again, none."""
     settle(m, 8)
-    assert top(m) == "CONS" and fps(m) == 0
+    assert top(m) == "CONS"
     published = settle(m)["v2"]["frame_published"]
     assert settle(m)["v2"]["frame_published"] == published, "idle feedback loop"
     for i in frames(m, 150):
         send(m, motion(740 + i % 160, 602))
-    assert 58 <= fps(m) <= 60, fps(m)
-    settle(m, 3)
-    assert fps(m) == 0
+    moved = settle(m)["v2"]["frame_published"]
+    assert moved > published, (published, moved)
+    assert settle(m)["v2"]["frame_published"] == moved, "idle feedback loop after motion"
 
 
 def history(m):
@@ -102,11 +98,11 @@ def attributes(m):
 
 if __name__ == "__main__":
     with guest(BUILD) as machine:
-        counter(machine)
+        idle(machine)
         history(machine)
     with tempfile.TemporaryDirectory() as tmp, guest(BUILD, load_disk(BUILD, tmp)) as machine:
         attributes(machine)
-    print("V2 console passed scanout FPS, anchored history, arrows, paging, thumb, wheel and 256 attributes")
+    print("V2 console passed an idle desktop, anchored history, arrows, paging, thumb, wheel and 256 attributes")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

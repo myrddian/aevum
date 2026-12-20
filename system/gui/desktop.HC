@@ -7,7 +7,9 @@
 // Desktop input and glyph-plane chrome. The task strip uses slot order
 // so buttons stay put even when a click changes the stacking order.
 // The taskbar on row 46: the MAIN and DESKTOP switch, DESKTOP pressed as it is shown, then a button
-// for each window, from cell 16, every 18 cells. MAIN takes x 0 to 47 and DESKTOP 48 to 119.
+// for each window, from cell 16, every 18 cells. MAIN takes x 0 to 47 and DESKTOP 48 to 119. The V2
+// display has no row 46 (rows_gone): the Desktop menu's Show items, F9 and the System corner's
+// window list (syscorner.HC) stand in.
 #define DESK_TASK_WIDTH 18
 #define DESK_TASK_FIRST 16
 #define DESK_SWITCH_END 48
@@ -217,7 +219,7 @@ static U0 DeskPress(class GuiState *g, I32 slot)
     I32 x = g->pointer_x;
     I32 y = g->pointer_y;
     CmdlineFocus(g, false);
-    if (y / 16 == GUI_DOC_ROW) {
+    if (y / 16 == GUI_DOC_ROW && !rows_gone) {
         I32 first = 8 * DESK_TASK_FIRST;
         if (x < DESK_SWITCH_END) {
             FrameSwitch(g, "MAIN");
@@ -295,7 +297,7 @@ static Bool DeskPointer(class GuiState *g, U32 event)
         return false;
     }
     I32 row = g->pointer_y / 16;
-    if (row == GUI_BAR_ROW || row == GUI_CMDLINE_ROW) {
+    if (row == GUI_BAR_ROW || (row == GUI_CMDLINE_ROW && !rows_gone)) {
         return false;
     }
     I32 slot = DeskHit(g);

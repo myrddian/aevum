@@ -65,9 +65,10 @@ def colours(desk):
 
 def body(desk, title, status, x):
     top = [row[0] for row in desk.region(x + 100, 0, 1, 768)]
-    left = [row[0] for row in desk.region(x + 1, 0, 1, 768)]
+    # The screen's foot ends a window that reaches it, as the V2 desktop has no bottom rows.
+    left = [row[0] for row in desk.region(x + 1, 0, 1, 768)] + [None]
     y = 16 + next((i for i in range(16, 768) if top[i] == title), 0) // 16 * 16
-    bottom = next((i for i in range(y + 16, 768) if left[i - 1] == status and left[i] != status), None)
+    bottom = next((i for i in range(y + 16, 769) if left[i - 1] == status and left[i] != status), None)
     if bottom is None:
         return None
     foot = desk.region(x, bottom - 1, 1024 - x, 1)[0]

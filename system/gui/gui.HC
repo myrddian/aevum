@@ -72,6 +72,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "menudrop.HC"
+#include "runbox.HC"
 #include "syscorner.HC"
 #include "menubar.HC"
 #include "menu_input.HC"
@@ -121,7 +122,8 @@ static U0 EventsDrain(class GuiState *g)
 }
 
 // Once a second: the frame rate over that second and the free disk, redrawn when they change.
-// Returns whether the second ended.
+// Only the who line shows them, so without it they are not measured. Returns whether the second
+// ended.
 static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
 {
     U32 now = TimeMs();
@@ -129,6 +131,11 @@ static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
 
     if (now - *since < GUI_SECOND_MS) {
         return false;
+    }
+    if (rows_gone) {
+        *since = now;
+        *frames = 0;
+        return true;
     }
     free_kib = DiskFree() * 512 / 1024;
     U32 elapsed = now - *since;
@@ -149,6 +156,9 @@ static U0 GuiStart(class GuiState *g)
     U8 bench[GUI_BENCH_MAX + 1];
 
     memset(g, 0, sizeof(*g));
+#ifdef GUI_V2
+    rows_gone = CompactDisplay();
+#endif
     ConfigRead(g->user, theme, bench);
     BenchConfig(g, bench);
     HomeMake(g);
@@ -162,7 +172,7 @@ static U0 GuiStart(class GuiState *g)
     g->drag = -1;
     g->scene_pane = -1;
     g->area_columns = GUI_COLUMNS;
-    g->area_rows = GUI_PANE_ROWS;
+    g->area_rows = AreaRows();
     BenchArea(g);
     g->free_kib = DiskFree() * 512 / 1024;
     g->dirty = GUI_DIRTY_ALL;
@@ -171,6 +181,7 @@ static U0 GuiStart(class GuiState *g)
     FrameSwitch(g, "MAIN");
 #ifdef GUI_V2
     U8 mode[5];
+    desk_bottom = (GUI_PANE_TOP + AreaRows()) * GUI_CELL_H;
     shadows = CompactDisplay() && !(ConfigValue(gui_config, "SHADOWS=", mode, 4) && !strcmp(mode, "OFF"));
     live_move = ConfigValue(gui_config, "DRAG=", mode, 4) && !strcmp(mode, "LIVE");
     live_size = ConfigValue(gui_config, "RESIZE=", mode, 4) && !strcmp(mode, "LIVE");
@@ -241,6 +252,9 @@ static Bool Draw(class GuiState *g)
         }
     }
 #ifdef GUI_V2
+    if (run_shown) {
+        RunCells(g);
+    }
     ScreenCopies();
 #else
     SceneFrame(g);
@@ -278,6 +292,8 @@ static U0 SecondChecks(class GuiState *g)
     FullscreenCheck(g);
 #ifdef GUI_V2
     TermWaitCheck(g);
+    RunLapse(g);
+    CompactCatchUp();
 #endif
 }
 
@@ -286,6 +302,11 @@ static U0 SecondChecks(class GuiState *g)
 static Bool DrawActive(class GuiState *g)
 {
     glyph_activity = false;
+#ifdef GUI_V2
+    if (run_shown != g->cmdline_focus) {
+        RunCheck(g);
+    }
+#endif
     Bool drew = Draw(g);
     if (g->bench) {
         BenchEnd(drew);

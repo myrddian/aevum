@@ -72,6 +72,26 @@ static U0 FrameSwitch(class GuiState *g, U8 *name)
 #endif
 }
 
+// The Desktop menu's New Frame: makes and shows the first of FRAME2, FRAME3, ... that no frame is
+// called, as frame NAME does. With every frame in use it does nothing but log GUI frame refused.
+static U0 FrameNew(class GuiState *g)
+{
+    U8 name[GUI_NAME_MAX + 1];
+
+    if (g->frame_count >= GUI_FRAMES_MAX) {
+        "GUI frame refused\n";
+        return;
+    }
+    for (I32 n = 2; n <= GUI_FRAMES_MAX + 1; n++) {
+        strcpy(name, "FRAME");
+        AppendDecimal(name, n);
+        if (FrameFind(g, name) == g->frame_count) {
+            break;
+        }
+    }
+    FrameSwitch(g, name);
+}
+
 // F12: the frame after the shown one, round to the first.
 static U0 FrameNext(class GuiState *g)
 {

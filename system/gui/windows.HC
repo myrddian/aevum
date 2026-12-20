@@ -6,7 +6,8 @@
 
 // One floating frame. Stack slots are pane numbers, back to front.
 // A hidden window keeps its console, shared image and place in the task strip.
-#define DESK_BOTTOM (GUI_CMDLINE_ROW * GUI_CELL_H)
+static I32 desk_bottom = GUI_CMDLINE_ROW * GUI_CELL_H; // the screen's foot on the V2 display (GuiStart)
+#define DESK_BOTTOM desk_bottom
 #define DESK_MIN_W 192
 #define DESK_MIN_H 80
 #define DESK_BUTTON 24
@@ -157,7 +158,9 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
         h = 96;
     }
     I32 x = DeskClamp(144 + 112 * (stack_size % 4), 0, GUI_WIDTH - w);
-    I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, DESK_BOTTOM - h);
+    // Windows open where they did above the bottom rows, so a tall one still opens at the top.
+    I32 low = DeskClamp(GUI_CMDLINE_ROW * GUI_CELL_H - h, 16, DESK_BOTTOM - h);
+    I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, low);
     if (PaneOpen(&g->panes[slot], slot, path, args, x, y, w, h, &g->opening) != 0) {
         return -1;
     }

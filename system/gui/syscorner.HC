@@ -8,11 +8,13 @@
 // bar), in place of the Logo button. A gear on a workstation button, the toolbar atlas's
 // KIT_ICON_GEAR or else the theme's settings icon drawn in the bar's ink, opens a drop-down, the
 // menu bar's card (menudrop.HC) as pane MENU_SYSTEM: every theme in /SYS/THEMES by name, the shown
-// one checked, then About CONS-32. Choosing a theme switches to it; About opens a small text pane
-// whose task, a function of the GUI's, prints the kernel's version line and then waits.
+// one checked, then DESKTOP's windows by name in slot order, the focused one checked and each
+// minimised one marked with a -, then About
+// CONS-32. Choosing a theme switches to it, and a window raises and focuses it, showing it again
+// when it was hidden, as the taskbar that the V2 display no longer has did; the tree is built as it
+// opens, so the corner lists them whichever window's menus the bar shows. About opens a small text
+// pane whose task, a function of the GUI's, prints the kernel's version line and then waits.
 
-#define SYS_GEAR_X 996 // the gear's button, three cells wide from half a cell into cell 124
-#define SYS_GEAR_W 24
 #define SYS_ICON 16
 #define SYS_ICON_BYTES (SYS_ICON * SYS_ICON)
 #define SYS_ATLAS "/SYS/ICONS/TOOLBAR.ICN"
@@ -21,6 +23,7 @@
 #define SYS_THEMES_MAX 32
 #define SYS_THEME 1 // the commands of a theme item and of About
 #define SYS_ABOUT 2
+#define SYS_WINDOW 16 // the window in pane slot command - SYS_WINDOW
 #define SYS_ABOUT_TITLE "About CONS-32"
 
 static CoreResource gear_pixels;
@@ -33,12 +36,17 @@ static Bool SysGearHit(I32 x)
     return x >= SYS_GEAR_X && x < SYS_GEAR_X + SYS_GEAR_W;
 }
 
+// An 8 x 8 gear for a theme with neither the atlas nor a settings icon, such as WORK on a disk
+// without the toolbar atlas.
+static U8 sys_gear_rows[8] = {0x18, 0x5A, 0x3C, 0xE7, 0xE7, 0x3C, 0x5A, 0x18};
+
 // The gear: icon 17 of the atlas, whose index 0 is transparent, or else the theme's 8 x 8 settings
-// icon doubled, in ink. Without either the button is bare.
+// icon, or the GUI's own, doubled, in ink.
 static U0 SysGearPicture(class GuiState *g, U32 ink)
 {
     U32 count = 0;
     I32 icon = IconFind(&g->theme, "settings");
+    U8 *rows = icon >= 0 ? g->theme.icons[icon].rows : sys_gear_rows;
 
     memset(gear_data, 0, sizeof(gear_data));
     if (FileReadAt(SYS_ATLAS, (U8 *)&count, 4, 0) == 4 && count > SYS_ATLAS_GEAR &&
@@ -46,9 +54,9 @@ static U0 SysGearPicture(class GuiState *g, U32 ink)
         return;
     }
     memset(gear_data, 0, sizeof(gear_data));
-    for (I32 r = 0; icon >= 0 && r < SYS_ICON; r++) {
+    for (I32 r = 0; r < SYS_ICON; r++) {
         for (I32 c = 0; c < SYS_ICON; c++) {
-            if (g->theme.icons[icon].rows[r / 2] & (128u >> (c / 2))) {
+            if (rows[r / 2] & (128u >> (c / 2))) {
                 gear_data[r * SYS_ICON + c] = ink;
             }
         }
@@ -79,6 +87,54 @@ static U0 SysGearDraw(class GuiState *g, Bool open, U32 ink)
     }
 }
 
+static CoreResource plain_pixels;
+static CoreView plain_views[2];
+static U32 plain_inks[2] = {~0u, ~0u};
+static U8 plain_data[SYS_ICON_BYTES];
+
+// The gear in two colours for a look without the menu bar, whose bar keeps to its theme's roles:
+// the same picture, every set pixel in ink on paper, uploaded as view k (0 closed, 1 open) when
+// its colours change.
+static U0 SysGearPlainView(class GuiState *g, I32 k, U32 ink, U32 paper)
+{
+    U32 inks = (ink & 255) | (paper & 255) << 8;
+
+    CoreSurface info;
+    CoreSurface s = {k * SYS_ICON_BYTES, SYS_ICON, SYS_ICON, SYS_ICON, 8, CORE_VRAM, 0, 0};
+
+    if (!plain_pixels && !failure) {
+        failure = core_alloc(display, CORE_VRAM, 2 * SYS_ICON_BYTES, 0, &plain_pixels);
+    }
+    if (!failure && (!plain_views[k] || core_view_info(display, plain_views[k], &info))) {
+        failure = core_view(display, plain_pixels, &s, &plain_views[k]);
+        plain_inks[k] = ~0u;
+    }
+    if (!failure && plain_inks[k] != inks) {
+        SysGearPicture(g, ink | 1); // any nonzero ink marks the pixels the loop below colours
+        for (I32 i = 0; i < SYS_ICON_BYTES; i++) {
+            plain_data[i] = gear_data[i] ? ink : paper;
+        }
+        failure = core_upload(display, plain_pixels, k * SYS_ICON_BYTES, plain_data, SYS_ICON_BYTES, NULL);
+        plain_inks[k] = inks;
+    }
+}
+
+// The gear at the right end of DESKTOP's bar in a look without the menu bar (chrome.HC), in the
+// bar's text colour on the bar's, inverted while its card is open.
+static U0 SysCornerDraw(class GuiState *g)
+{
+    I32 k = drop.open && drop.pane == MENU_SYSTEM;
+    U32 paper = k ? g->theme.bar_text : g->theme.bar;
+    U32 ink = k ? g->theme.bar : g->theme.bar_text;
+    CoreRect src = {0, 0, SYS_ICON, SYS_ICON};
+
+    ScreenFill(SYS_GEAR_X, 0, SYS_GEAR_W, GUI_CELL_H, paper);
+    SysGearPlainView(g, k, ink, paper);
+    if (!failure && ScreenDraft()) {
+        failure = draw_copy(&draft, back, SYS_GEAR_X + 4, 0, plain_views[k], src, 0);
+    }
+}
+
 // Adds a theme item for name, which ends in .THM, keeping the items in name order.
 static U0 SysTheme(class GuiState *g, class MenuTree *t, U8 *name)
 {
@@ -103,7 +159,27 @@ static U0 SysTheme(class GuiState *g, class MenuTree *t, U8 *name)
     }
 }
 
-// The corner's tree as things are now: a title, the themes, a separator and About.
+// A separator, then an item for each of DESKTOP's windows, named as its title strip names it.
+static U0 SysWindows(class GuiState *g, class MenuTree *t)
+{
+    I32 first = t->count;
+
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (!p->used || !g->frames[p->frame].desktop) {
+            continue;
+        }
+        if (t->count == first) {
+            MenuRecord(t, 1, "", 0);
+            t->items[t->count - 1].flags = GUI_MENU_SEPARATOR;
+        }
+        MenuRecord(t, 1, "", SYS_WINDOW + i);
+        strncpy(t->items[t->count - 1].label, DeskName(p), GUI_MENU_LABEL - 1);
+        t->items[t->count - 1].flags = i == g->focus ? GUI_MENU_CHECKED : (p->hidden ? MENU_HIDDEN : 0);
+    }
+}
+
+// The corner's tree as things are now: a title, the themes, the windows, a separator and About.
 static class MenuTree *SysTree(class GuiState *g)
 {
     class MenuTree *t = &menu_system;
@@ -121,6 +197,7 @@ static class MenuTree *SysTree(class GuiState *g)
         SysTheme(g, t, s);
         s = end + 1;
     }
+    SysWindows(g, t);
     MenuRecord(t, 1, "", 0);
     t->items[t->count - 1].flags = GUI_MENU_SEPARATOR;
     MenuRecord(t, 1, SYS_ABOUT_TITLE, SYS_ABOUT);
@@ -158,6 +235,16 @@ static U0 SysAbout(class GuiState *g)
     FocusSet(g, pane);
 }
 
+// A window item: focuses the window in pane slot slot, which raises it and shows it when hidden.
+static U0 SysWindowShow(class GuiState *g, I32 slot)
+{
+    class Pane *p = &g->panes[slot];
+
+    if (p->used && p->frame == g->frame && ON_DESK(g)) {
+        FocusSet(g, slot);
+    }
+}
+
 // The chosen item of the corner's drop-down, which has closed.
 static U0 SysChoose(class GuiState *g, GuiMenuItem *item)
 {
@@ -165,6 +252,8 @@ static U0 SysChoose(class GuiState *g, GuiMenuItem *item)
         SysAbout(g);
     } else if (item->command == SYS_THEME && ThemeSwitch(g, item->label) != 0) {
         CmdlineMessage(g, "cannot load theme: ", item->label);
+    } else if (item->command >= SYS_WINDOW && item->command - SYS_WINDOW < GUI_PANES_MAX) {
+        SysWindowShow(g, item->command - SYS_WINDOW);
     }
 }
 

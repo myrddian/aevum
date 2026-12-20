@@ -29,9 +29,10 @@ from create_screen import Desk, key  # noqa: E402
 from draw import pooled  # noqa: E402
 
 F10 = 67
-# The tiled pane area is rows 1 to 44 of 16 pixels; a split of the full MAIN pane gives the probe the
-# right half, 64 columns, and its body is all but the title row.
-LEFT, TOP, WIDTH, HEIGHT = 512, 16, 512, 704
+# The tiled pane area is rows 1 to 47 of 16 pixels, down to the screen's foot on the V2 display; a
+# split of the full MAIN pane gives the probe the right half, 64 columns, and its body is all but the
+# title row.
+LEFT, TOP, WIDTH, HEIGHT = 512, 16, 512, 752
 # The probe's smooth "AAAA", white on black, at (8, 40) in its window's body.
 SMOOTH = (LEFT + 8, TOP + 16 + 40, 32, 16)
 
@@ -41,7 +42,7 @@ class Tiles(Desk):
         return self.lines(1)
 
     def command(self, text, ticks=2):
-        """F10, then text and Return on the command line, as console 1 gets it from the keyboard."""
+        """F10, then text and Return in the Run box, as console 1 gets it from the keyboard."""
         events = [key(F10), key(F10, False)] + [0x07000000 | ord(c) for c in text] + [0x0700000A]
         self.m.tool("console_send", id=1, events=events)
         self.step(ticks)
@@ -70,7 +71,7 @@ class Tiles(Desk):
 
 def fills_tile(t):
     t.wait_printed("READY", "the probe to open its window")
-    t.wait_printed("PLACE 512 688", "the probe to be resized to its tile's body")
+    t.wait_printed(f"PLACE {WIDTH} {HEIGHT - 16}", "the probe to be resized to its tile's body")
     t.step(2)
     log = t.log()
     assert not any(line == "GUI frame DESKTOP" for line in log), log
@@ -115,13 +116,14 @@ def tiled_switch(t):
 def split_resizes(t):
     face = t.face()
     t.command("split")
-    t.wait_printed("PLACE 512 336", "the split to reach the probe as a resize")
+    # The split keeps the first 23 of the tile's 47 rows: a 368 pixel tile, a 352 pixel body.
+    t.wait_printed("PLACE 512 352", "the split to reach the probe as a resize")
     t.step(2)
-    assert t.pixel(LEFT + WIDTH - 4, TOP + 352 - 4) == face
-    assert t.pixel(LEFT + WIDTH - 4, TOP + 352 + 40) != face
-    before = t.printed().count("PLACE 512 688")
+    assert t.pixel(LEFT + WIDTH - 4, TOP + 368 - 4) == face
+    assert t.pixel(LEFT + WIDTH - 4, TOP + 368 + 40) != face
+    before = t.printed().count(f"PLACE {WIDTH} {HEIGHT - 16}")
     t.command("close")
-    t.wait(lambda: t.printed().count("PLACE 512 688") > before, "the close to give the probe its tile back")
+    t.wait(lambda: t.printed().count(f"PLACE {WIDTH} {HEIGHT - 16}") > before, "the close to give the probe its tile back")
     t.step(2)
     assert t.pixel(LEFT + WIDTH - 4, TOP + HEIGHT - 4) == face
 

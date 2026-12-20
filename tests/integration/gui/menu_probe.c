@@ -23,7 +23,8 @@
  * with late after 30 s, opening no window; now and exit print NOWINDOW and the mode first. Started
  * with smooth it draws "AAAA" white on black in the smooth font at (8, 40), and draws it again every
  * 50 turns, 5 times, so that lists come after the desktop has given its window a texture; then it
- * prints SMOOTH DONE. */
+ * prints SMOOTH DONE. Started with bare it sends no tree, so the bar shows the Desktop menu over its
+ * window, and it keeps its window through the close request, printing CLOSE ASKED, until q. */
 
 #define CMD_NEW 1
 #define CMD_SAVE 2
@@ -33,9 +34,15 @@
 #define CMD_OPEN 6
 #define CMD_REVERT 7
 
+static bool bare;
+
 static bool logger_event(KitObject *self, const KitEvent *e)
 {
     (void)self;
+    if (e->kind == KIT_EV_CLOSE && bare) {
+        Print("CLOSE ASKED\n");
+        return true;
+    }
     if (e->kind == KIT_EV_MENU) {
         Print("MENU %u\n", e->code);
     } else if (e->kind == KIT_EV_CHAR) {
@@ -227,6 +234,7 @@ int main(int argc, char **argv)
     }
 
     smooth = argc > 1 && strcmp(argv[1], "smooth") == 0;
+    bare = argc > 1 && strcmp(argv[1], "bare") == 0;
     kit_register(&logger_class);
     kw = kit_window_open("Probe window", 320, 208, 320, 208);
     if (!kw) {
@@ -234,9 +242,11 @@ int main(int argc, char **argv)
         return 1;
     }
     kit_window_root(kw, kit_create("MenuLogger", 0, 0, 0));
-    check_invalid(kw);
-    check_classes(kw);
-    send_tree(kw, 1);
+    if (!bare) {
+        check_invalid(kw);
+        check_classes(kw);
+        send_tree(kw, 1);
+    }
     Print("READY\n");
     for (int32_t turn = 1; running && kit_window_step(kw) == 0; turn++) {
         if (smooth && turn % 50 == 0 && turn <= 250) {
