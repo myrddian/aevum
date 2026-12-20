@@ -120,7 +120,8 @@ module cons32_csc #(parameter integer RAM_BITS=24, ROM_BITS=17, parameter bit BU
 	genvar i;
 	generate for (i=0;i<2;i++) begin : lists
 		wire hit=list_reg && addr[7]==i;
-		cons32_compact_seq #(.BURST_BITS(BURSTS ? RAM_BITS : 0)) sequencer (.burst(list_burst[i]),.clk(clk_c),.reset(guest_reset),
+		cons32_compact_seq #(.BURST_BITS(BURSTS ? RAM_BITS : 0)) sequencer (
+			.burst(list_burst[i]),.clk(clk_c),.reset(guest_reset),
 			.advance(active || drain),.complete(seq_done && owner==i+1),
 			.bus_fault(copy_failed || cpu_fault || cpu_reason!=0),.event_irq(events[i]),
 			.reg_read(hit && !store),.reg_write(hit && store),.regno(addr[6:2]),.reg_data(payload),
@@ -164,7 +165,8 @@ module cons32_csc #(parameter integer RAM_BITS=24, ROM_BITS=17, parameter bit BU
 	wire [127:0] fill_line={mem_extra_rdata,mem_rdata};
 	wire [127:0] write_line={mem_extra_wdata,mem_wdata};
 	wire [31:0] clean_addr={{(32-RAM_BITS){1'b0}},cpu_probe_tag,clean_index,2'b0};
-	wire [31:0] request_addr=cleaning ? clean_addr : copy_mem ? copy_addr : booting ? boot_addr : state==IDLE ? cpu_addr : addr;
+	wire [31:0] request_addr=cleaning ? clean_addr : copy_mem ? copy_addr : booting ? boot_addr :
+		state==IDLE ? cpu_addr : addr;
 	wire [31:0] read_word=mem_burst ? fill_line[request_addr[3:2]*32+:32] : mem_rdata;
 	wire boot_bad=boot_addr[1:0]!=0 || boot_lanes==0 ||
 		(boot_rom_upload ? boot_addr[31:17]!=15'h7fff : (boot_addr >> RAM_BITS)!=0);
@@ -193,13 +195,15 @@ module cons32_csc #(parameter integer RAM_BITS=24, ROM_BITS=17, parameter bit BU
 	end endgenerate
 	assign sup_start_ready=seen_graphics && mem_initialized && !clearing && !boot_req && !guest_reset;
 	assign sup_quiesced=takeover;
-	assign mem_req=cleaning ? cpu_probe_dirty : booting ? !boot_bad : (copy_mem || state==MEMORY || (fast_ram && !fast_hit));
+	assign mem_req=cleaning ? cpu_probe_dirty : booting ? !boot_bad :
+		(copy_mem || state==MEMORY || (fast_ram && !fast_hit));
 	assign mem_write=cleaning ? 1'b1 : copy_mem ? copy_write : booting || (state==IDLE ? cpu_cmd==2 : store);
 	assign mem_lanes=cleaning || copy_mem ? 4'hf : booting ? boot_lanes : !mem_write ? 4'hf : state==IDLE ? cpu_lanes : be;
 	assign mem_burst=BURSTS && !booting && (copy_mem || (fast_ram ? cpu_cmd==1 :
 		state==MEMORY && target==RAM && !store));
 	assign mem_addr=mem_burst ? {request_addr[31:4],4'b0} : request_addr;
-	assign mem_wdata=cleaning ? cpu_probe_data[32*clean_index[1:0]+:32] : copy_write ? copy_data[31:0] : booting ? boot_wdata : state==IDLE ? cpu_wdata : payload;
+	assign mem_wdata=cleaning ? cpu_probe_data[32*clean_index[1:0]+:32] : copy_write ? copy_data[31:0] :
+		booting ? boot_wdata : state==IDLE ? cpu_wdata : payload;
 	assign mem_rom_upload=booting && boot_rom_upload;
 	assign boot_done=booting && (boot_bad || mem_done);
 	assign boot_fault=boot_done && (boot_bad || mem_fault);
@@ -232,7 +236,8 @@ module cons32_csc #(parameter integer RAM_BITS=24, ROM_BITS=17, parameter bit BU
 	// Sample priority with an ordinary CPU hit so
 	// live sequencer state never drives grant, MEM or loader completion.
 	wire stream_credit=state==RETURN_CPU && offer_next;
-	assign cpu_grant=(state==IDLE || stream_credit || state==COPY_READ) && !sup_quiesce && !guest_reset && !cold && !clearing;
+	assign cpu_grant=(state==IDLE || stream_credit || state==COPY_READ) &&
+		!sup_quiesce && !guest_reset && !cold && !clearing;
 	assign cpu_done=state==RETURN_CPU || hit_reply;
 	assign cpu_snoop_valid=state==NOTIFY || state==COPY_NOTIFY;
 	// The quiet arbitration edge doubles as a read probe. Only matching

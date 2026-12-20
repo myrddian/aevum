@@ -50,7 +50,8 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
     end
     always @(posedge cpu_clk)
         if(!command || ready) age<=0; else if(age!=3) age<=age+1;
-    task automatic access(input bit wr, wide, input int addr,input logic [127:0] value,input bit [3:0] mask=15,input bit bad=0);
+    task automatic access(input bit wr, wide, input int addr,
+        input logic [127:0] value,input bit [3:0] mask=15,input bit bad=0);
         @(negedge cpu_clk);
         command=wr?2:1; address=addr; burst=wide; lanes=mask; {extra_wdata,wdata}=value;
         do @(posedge cpu_clk); while(!ready);
@@ -143,7 +144,10 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
         join
         assert(pcm==160);
         $display("PASS checked %0d cold-clear bytes",BYTES);
-        $display("PASS PSX96 pin model reads=%d writes=%d PCM=%d refresh_gap=%d/%d",reads,writes,pcm,chip0.max_refresh_gap,chip1.max_refresh_gap);
+        $display("PASS PSX96 pin model reads=%d writes=%d PCM=%d ",
+            reads,writes,pcm,
+            "refresh_gap=%d/%d",
+            chip0.max_refresh_gap,chip1.max_refresh_gap);
         $finish;
     end
     initial begin repeat(FULL ? BYTES+2000000 : 200000) @(posedge clk_mem); $fatal(1,"timeout"); end

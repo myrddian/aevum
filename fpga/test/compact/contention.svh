@@ -124,14 +124,22 @@ always @(posedge cpu_clk) if (!machine.reset && !machine.parked) begin
 end
 
 task automatic contention_report;
-	$display("DATA f=%0d stores=%0d victims=%0d issue=%0d ifetch=%0d read=%0d write=%0d io=%0d gfx=%0d audio=%0d compute=%0d",
-		frames,c_stores,c_victims,c_start,c_ifetch,c_reads,c_writes,c_io,c_gfx,c_audio,c_compute);
-	$display("RAM f=%0d t=%0d mem=%0d read=%0d write=%0d ahead=%0d dma=%0d pinR=%0d pinW=%0d refresh=%0d ddrR=%0d ddrW=%0d",
-		frames,ticks,m_clock,m_read,m_write,m_ahead,m_dma,s_read,s_write,s_refresh,d_read,d_write);
-	$display("PCM f=%0d reads=%0d writes=%0d delayed=%0d wait=%0d max=%0d latency=%0d slow=%0d competing=%0d lost=%0d won=%0d guestBusy=%0d aheadBusy=%0d pcmBusy=%0d",
-		frames,p_reads,p_writes,p_late,p_wait,p_max,p_total,p_slow,m_same,p_collide,m_lost,m_delay,m_pre_block,m_pcm_block);
-	$display("GUS f=%0d samples=%0d feeds=%0d scans=%0d nonzero=%0d changes=%0d voices=%0d cycles=%0d max=%0d miss=%0d hit=%0d issue=%0d wait=%0d deny=%0d",
-		frames,a_tick,a_feed,a_scans,a_nonzero,a_change,a_flags,a_total,a_max,a_miss,c_hit,c_issue,c_busy,c_denied);
+	$display("DATA f=%0d stores=%0d victims=%0d issue=%0d ifetch=%0d read=%0d write=%0d ",
+		frames,c_stores,c_victims,c_start,c_ifetch,c_reads,c_writes,
+		"io=%0d gfx=%0d audio=%0d compute=%0d",
+		c_io,c_gfx,c_audio,c_compute);
+	$display("RAM f=%0d t=%0d mem=%0d read=%0d write=%0d ahead=%0d dma=%0d ",
+		frames,ticks,m_clock,m_read,m_write,m_ahead,m_dma,
+		"pinR=%0d pinW=%0d refresh=%0d ddrR=%0d ddrW=%0d",
+		s_read,s_write,s_refresh,d_read,d_write);
+	$display("PCM f=%0d reads=%0d writes=%0d delayed=%0d wait=%0d max=%0d latency=%0d ",
+		frames,p_reads,p_writes,p_late,p_wait,p_max,p_total,
+		"slow=%0d competing=%0d lost=%0d won=%0d guestBusy=%0d aheadBusy=%0d pcmBusy=%0d",
+		p_slow,m_same,p_collide,m_lost,m_delay,m_pre_block,m_pcm_block);
+	$display("GUS f=%0d samples=%0d feeds=%0d scans=%0d nonzero=%0d changes=%0d voices=%0d cycles=%0d ",
+		frames,a_tick,a_feed,a_scans,a_nonzero,a_change,a_flags,a_total,
+		"max=%0d miss=%0d hit=%0d issue=%0d wait=%0d deny=%0d",
+		a_max,a_miss,c_hit,c_issue,c_busy,c_denied);
 endtask
 `undef RAM
 `undef GUS

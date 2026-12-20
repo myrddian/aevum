@@ -42,7 +42,8 @@ for bits in 24 25; do
         path="$work/csc-$bits-$block"
         verilator --binary --timing --assert --top-module csc_test -I"$tests" -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
             -GBLOCK="$block" -GRAM_BITS="$bits" --Mdir "$path" core/processor/cons32_csc.sv \
-            core/processor/cons32_csc_decode.sv core/processor/cons32_cache_bank.sv core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv \
+            core/processor/cons32_csc_decode.sv core/processor/cons32_cache_bank.sv \
+            core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv \
             "$tests/csc_test.sv"
         "$path/Vcsc_test"
     done

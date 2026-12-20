@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # 0074. A SCSI-2-style adapter for disks and a data link
 
-Status: proposed. Would supersede [0023](0023-32mib-disk.md) once accepted.
+**Status:** Accepted by the owner on 2026-12-20. Supersedes [0023](0023-32mib-disk.md).
 
 ## Context
 
@@ -346,9 +346,9 @@ Each step lands with its tests and leaves `make test` passing.
 - **Use the emulator's `F0055000` mailbox for data.** It exists only in the C model, moves one
   word at a time and has no MiSTer backend.
 
-## Open questions for the owner
+## Open question
 
-1. Which speeds above 921600 baud does the HPS UART sustain? A board test decides.
+Which speeds above 921600 baud does the HPS UART sustain? A board test decides.
 
 Decided by the owner on 2026-12-20:
 

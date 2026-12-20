@@ -77,7 +77,8 @@ module cons32_single_sequencer #(parameter bit WITH_WAIT = 1) (
 	wire read_payload, write_payload, last_write;
 	wire [31:2] dma_base;
 	wire [18:0] dma_offset;
-	cons32_single_dma dma (.burst(),.burst_dst(),.clk, .clear_progress, .dispatch, .step(accept && !bus_fault && dma_active),
+	cons32_single_dma dma (.burst(),.burst_dst(),.clk, .clear_progress, .dispatch,
+		.step(accept && !bus_fault && dma_active),
 		.rdata(data_in), .desc_base, .descriptor, .base_word(dma_base), .offset(dma_offset),
 		.progress, .read_payload, .write_payload, .last_write);
 

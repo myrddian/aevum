@@ -22,7 +22,9 @@ case "$boot" in
             root=$(realpath "${BASELINE:?path to build 74 checkout}")
         fi
         ;;
-    *) echo "usage: sh test.sh [--boot|--profile|--ipc|--ipc74|--fixed|--fixed74|--ram32|--mmu|--contention]" >&2; exit 2 ;;
+    *)
+        echo "usage: sh test.sh [--boot|--profile|--ipc|--ipc74|--fixed|--fixed74|--ram32|--mmu|--contention]" >&2
+        exit 2 ;;
 esac
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -31,7 +33,8 @@ cd "$work"
 mv gfx/v2_review_pkg.sv .
 quick_memory() {
     sed -i "s/vr_ddr_bridge u_ddr_bridge/vr_ddr_bridge #(.CLEAR_LAST(21'd31)) u_ddr_bridge/" gfx/v2_review.sv
-    sed 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' core/memory/cons32_psx_port.sv >cons32_psx_port.sv
+    sed 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' \
+        core/memory/cons32_psx_port.sv >cons32_psx_port.sv
     sed "s/16'ha55a/16'h0000/" "$tests/../sdram_chip.sv" >sdram_chip.sv
 }
 smoke_setup() {
@@ -93,7 +96,8 @@ if [ "$boot" = --mmu ]; then
                 null.c32n) set -- +trace_entry ;;
             esac
             "$work/mmu$bits/Vcompact_test" "$@" +profile_halt=1 "+disk=$images/shell.img" \
-                "+micro=$images/native-stack-v6-mmu.c32u" "+kernel=$guest" >protected.log || { tail -12 protected.log; exit 1; }
+                "+micro=$images/native-stack-v6-mmu.c32u" "+kernel=$guest" >protected.log ||
+                { tail -12 protected.log; exit 1; }
             # ADR 0069: a fault on the RESUME frame stops with Memory_Error, a nested fault with TRAP 12.
             case "$guest" in
                 stop-resume.c32n) grep -q '^STOP fault=7$' protected.log ;;
@@ -189,7 +193,8 @@ if [ "$boot" = --profile ] || [ "$boot" = --fixed ] || [ "$boot" = --fixed74 ] |
         if [ "$job" = walk ]; then result=1; fi
         for count in 20 220; do
             printf '#define COUNT %su\n#include "cc-%s.c"\n' "$count" "$job" >"$work/program.c"
-            (cd "$root" && "$images/cons32cc" --compile-all -nostart -I tools/xchbench "$work/program.c" -o "$work/program.c32n")
+            (cd "$root" && "$images/cons32cc" --compile-all -nostart -I tools/xchbench \
+                "$work/program.c" -o "$work/program.c32n")
             echo "WORKLOAD $job $count"
             "$work/profile/Vcompact_test" "$@" "+profile_halt=$result" "+kernel=$work/program.c32n"
         done

@@ -75,7 +75,8 @@ module emu (
 	assign scaler_rev={FB_VBL,FB_LL};
 	assign {FB_EN,FB_FORMAT,FB_WIDTH,FB_HEIGHT,FB_BASE,FB_STRIDE,FB_FORCE_BLANK}=scaler_fwd;
 	cons32_machine machine (.gfx_clk,.video_clk,.hs(VGA_HS),.vs(VGA_VS),.de(VGA_DE),
-		.rgb({VGA_R,VGA_G,VGA_B}),.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev,.clk_mem(mem_clk), .clk_pin, .cold(cold_pipe[2]),
+		.rgb({VGA_R,VGA_G,VGA_B}),.ddram_fwd,.ddram_rev,.scaler_fwd,.scaler_rev,
+		.clk_mem(mem_clk), .clk_pin, .cold(cold_pipe[2]),
 		.warm(board_reset || status[0] || buttons[1]), .download(downloading && index == 1),
 		.native_dl(downloading && index == 2), .rom_dl(downloading && index == 3), .file_wait,
 		.input_push(key_valid || mouse_valid || pad_valid),
