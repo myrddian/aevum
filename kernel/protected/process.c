@@ -14,15 +14,14 @@
  *
  * - a control run: the process record, the page directory and the one leaf table;
  * - the image run: .text, then .data and .bss from the next page (image.c);
- * - a stack run: the top page of the data stack and of the return stack, and the parameter
- *   page, all writable. A stack's lower pages are mapped when first touched (repair.c), each a
- *   run the task owns.
+ * - a stack run: both stack tops, the parameter page and a private pair page, all writable.
+ *   Lower stack pages are mapped on first touch (repair.c), each a run the task owns.
  *
  * The slot and stub pages are shared, read-only and executable, and made once at
  * protected_init. Nothing else is mapped: no kernel page, no device and no other process. */
 
 #define CONTROL_PAGES 3u
-#define STACK_RUN_PAGES 3u
+#define STACK_RUN_PAGES 4u
 
 /* What a starter asked of a protected task, read once by the task as it starts. */
 typedef struct PRequest {
@@ -92,6 +91,10 @@ static int32_t make_stacks(PProcess *process, const PRequest *request)
     protected_map(process, PVA_DS_BASE - PAGE_SIZE, base, PTE_W);
     protected_map(process, PVA_RS_BASE - PAGE_SIZE, returns, PTE_W);
     protected_map(process, PVA_PARAMS, params, PTE_W);
+    protected_map(process, PVA_PAIRS, params + PAGE_SIZE, PTE_W);
+    process->pairs[0] = PVA_PAIRS;
+    process->pairs[1] = PVA_PAIRS;
+    process->pairs[2] = PVA_PAIRS + PAGE_SIZE;
     memcpy((void *)params, request->params, request->count * 4u);
     *(uint32_t *)(params - 4u) = protected_slot_of(&TaskExit);
     return 0;

@@ -73,6 +73,7 @@ enum {
 #define PVA_STUBS (SHIM_BLOCK_START + PAGE_SIZE)
 #define PVA_IMAGE 0x00010000u
 #define PVA_PARAMS 0x00300000u
+#define PVA_PAIRS 0x00320000u
 #define PVA_DS_LIMIT 0x00380000u
 #define PVA_RS_LIMIT 0x003C0000u
 #define PSTACK_PAGES 4u
@@ -89,6 +90,7 @@ typedef struct PProcess {
     uint32_t status;              /* the MMU status of the last user exit */
     uint32_t root;                /* the physical page directory */
     uint32_t leaf;                /* the physical leaf table of the first 4 MiB */
+    uint32_t pairs[3];          /* virtual base, HP and exclusive limit, outside the trap frame */
     Task *task;
 } PProcess;
 

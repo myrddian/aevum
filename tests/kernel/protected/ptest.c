@@ -306,8 +306,37 @@ static int32_t run_checks(const uint32_t *params)
     return result == 0 ? PTEST_PASS : result;
 }
 
+uint32_t RawPair(uint32_t car_word, uint32_t cdr_word);
+uint32_t RawCar(uint32_t pair);
+
+/* Both tasks see the same pair addresses but store different cars. Exercise
+ * a fast syscall, a restart and another allocation after each switch. */
+static int32_t check_pairs(void)
+{
+    uint32_t id = TaskId();
+    uint32_t previous = 0;
+    uint32_t i;
+
+    for (i = 0; i < 8; i++) {
+        uint32_t pair = RawPair(id + i, previous);
+
+        if (pair != 0x00320001u + i * 8u || TaskId() != id) {
+            return 81;
+        }
+        TaskYield();
+        if (RawCar(pair) != id + i || *(uint32_t *)(pair + 3u) != previous) {
+            return 82;
+        }
+        previous = pair;
+    }
+    return PTEST_PASS;
+}
+
 int _start(const uint32_t *params)
 {
+    if (params[PTEST_MODE] == PTEST_PAIRS) {
+        TaskExit(check_pairs());
+    }
     if (params[PTEST_MODE] == PTEST_FAULT) {
         *(volatile uint32_t *)(void *)&_start = 0;
         TaskExit(2);

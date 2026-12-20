@@ -21,6 +21,7 @@ enum {
     PTEST_PARAMS
 };
 
+#define PTEST_PAIRS 4u
 #define PTEST_FULL 0u
 #define PTEST_FAULT 1u
 #define PTEST_DEVICE 2u /* reads the sound page without the claim */

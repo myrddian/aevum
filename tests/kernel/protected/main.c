@@ -81,6 +81,23 @@ static bool check_counters(void)
     return ok;
 }
 
+static bool run_pairs(uint32_t *params)
+{
+    int32_t first;
+    int32_t second;
+    int32_t a;
+    int32_t b;
+
+    params[PTEST_MODE] = PTEST_PAIRS;
+    kernel_lock();
+    first = protected_run(ptest_object_words, ptest_object_bytes, "PAIR-A", params, PTEST_PARAMS);
+    second = protected_run(ptest_object_words, ptest_object_bytes, "PAIR-B", params, PTEST_PARAMS);
+    kernel_unlock();
+    a = first < 0 ? first : TaskWait(first);
+    b = second < 0 ? second : TaskWait(second);
+    return expect(a == PTEST_PASS && b == PTEST_PASS, "independent pair heaps across yields");
+}
+
 void KernelMain(void)
 {
     uint32_t params[PTEST_PARAMS];
@@ -95,11 +112,12 @@ void KernelMain(void)
     }
 
     MemInfo(&memory);
-    params[PTEST_MODE] = PTEST_FAULT;
     params[PTEST_FILE_SIZE] = (uint32_t)FileSize(PTEST_PATH);
     params[PTEST_POOL_PAGES] = memory.pool_pages_total;
     params[PTEST_UNKNOWN] = kernel_export_count;
     params[PTEST_SPIN] = ptest_spin(PTEST_SPIN_STEPS);
+    ok = run_pairs(params) && ok;
+    params[PTEST_MODE] = PTEST_FAULT;
     code = run("PFAULT", params);
     ok = expect(code == -1, "the faulting program ends with -1") && ok;
     params[PTEST_MODE] = PTEST_DEVICE;

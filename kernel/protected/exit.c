@@ -79,6 +79,8 @@ void protected_enter(PProcess *process)
     PPROBE(PPROBE_ENTER);
     kernel_lock();
     process->frame[PFRAME_STATUS] = 0;
+    /* PAIRSET consumes a physical descriptor containing user virtual bounds. */
+    __builtin_pairset(process->pairs);
     __builtin_settvec(process->frame, &ProtectedExit);
     if (loaded_root != process->root) {
         __builtin_wrctx_mmu(MMU_ROOT, process->root);
@@ -131,6 +133,10 @@ static void exit_to_task(PProcess *process, uint32_t status)
     if (process == NULL || (status & MMU_STATUS_USER) == 0 || process->task != sched_current()) {
         Panic("ProtectedExit: a trap outside user mode");
     }
+    /* sched_restart installs a fresh supervisor tuple. Save HP before that
+     * happens. Only CONS can change the user tuple, and only its cursor.
+     * The fast syscall returns directly with the live tuple undisturbed. */
+    process->pairs[1] = __builtin_rdctx(9);
     user_process = NULL;
     process->status = status;
     trap_init();

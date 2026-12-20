@@ -17,6 +17,7 @@ it. Remove a gap from this list in the change that closes it.
 - MMU microcode with resumable user exits, RESUME, SYSCALL, restartable user instructions and
   4 GiB user address checks
   ([ADR 0073](adr/0073-user-mode-default-and-restartable-instructions.md)).
+- A private pair page and allocation cursor for each protected process, preserved across user exits.
 - A protected process per task: its own page table, its own frames, freed at exit, stack pages
   mapped on first touch ([kernel v16](../spec/abi/kernel-v16.md),
   [kernel v17](../spec/abi/kernel-v17.md), `kernel/protected/`).
@@ -35,19 +36,10 @@ it. Remove a gap from this list in the change that closes it.
   calls `protected_run`, and `kernel/protected/` is not linked into the default kernel.
 - ADR 0073 is still *proposed*. Its section "Programs run in user mode by default" sets three
   conditions for the flip: the restart rules pass in RTL, emulator and model (done); graphics,
-  sound and input work from user mode (mostly done, see gap 4); per-process pair-heap state
-  (gap 2).
+  sound and input work from user mode (mostly done, see gap 4); per-process pair-heap state (done).
 - Closes when: the default kernel links the protected code, the shell and loader start programs
   as protected processes, a launch flag keeps privileged programs possible, ADR 0073 is
   accepted, and every demo and the GUI still pass their tests.
-
-## 2. Pair-heap state is not per process
-
-- HP and the pair context scratch sit outside the trap frame, and PAIRSET is privileged
-  (ADR 0073 condition 3). `kernel/pairs.c` keeps one state; `kernel/protected/` does not save
-  or restore it.
-- Closes when: each protected process has its own pair heap, switched with the task, and a test
-  runs two protected programs that both use pairs.
 
 ## 3. A protected program uses a small fixed slice of its 4 GiB
 

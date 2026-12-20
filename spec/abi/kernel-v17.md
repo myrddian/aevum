@@ -129,6 +129,20 @@ V2 through the graphics libraries unchanged, except where they block-move into a
   `RDCTX 3` push the data stack's limit and base, in either the short or the long form. Any other
   privileged instruction, and `RDCTX` of another selector, ends the task.
 
+## Private pair heaps
+
+Each protected process starts with one zeroed page at `00320000`, readable and writable
+only through its own mappings. Its first CONS returns `00320001`. The cursor advances by
+eight bytes up to the exclusive limit `00321000`. The native full-heap trap still applies.
+The page belongs to the task and is reclaimed with its stack run. PAIRSET stays privileged.
+
+The kernel records the virtual cursor before a user exit restarts the task on supervisor
+stacks. On user entry it reinstalls the process's own bounds and cursor with PAIRSET.
+A fast syscall that resumes directly keeps the live tuple. Neither path changes the trap frame.
+
+Two copies of the protected guest allocate pairs at identical virtual addresses, yield
+between allocations and check the cars, previous links and progress of their own cursors.
+
 ## Tests
 
 The [protected test program](../../tests/kernel/protected/ptest.c) adds a check before its copy
