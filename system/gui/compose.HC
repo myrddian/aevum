@@ -291,11 +291,16 @@ static U0 DeskPrepare(class GuiState *g)
     }
 }
 
-// The page's repair, then an open menu again where the repair reached it (menudrop.HC).
+// The page's repair, then the Run box and an open menu again where the repair reached them
+// (runbox.HC, menudrop.HC).
 static U0 DeskRepair(class GuiState *g)
 {
     Bool menu = MenuDropTouched(g);
+    Bool run = run_shown && RunTouched(g);
     RepairPage(g);
+    if (run) {
+        RunPaint(g);
+    }
     if (menu) {
         MenuDropPaint(g);
     }
@@ -357,6 +362,9 @@ static Bool DeskDraw(class GuiState *g)
         if (inspected >= 0) {
             InspectDraw(&g->theme);
         }
+    }
+    if (run_shown) {
+        RunCells(g);
     }
     MenuDropCells(g);
     DragPaint(&g->theme);

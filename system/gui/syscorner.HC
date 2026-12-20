@@ -8,8 +8,11 @@
 // bar), in place of the Logo button. A gear on a workstation button, the toolbar atlas's
 // KIT_ICON_GEAR or else the theme's settings icon drawn in the bar's ink, opens a drop-down, the
 // menu bar's card (menudrop.HC) as pane MENU_SYSTEM: every theme in /SYS/THEMES by name, the shown
-// one checked, then About CONS-32. Choosing a theme switches to it; About opens a small text pane
-// whose task, a function of the GUI's, prints the kernel's version line and then waits.
+// one checked, then DESKTOP's windows by name in slot order, the focused one checked, then About
+// CONS-32. Choosing a theme switches to it, and a window raises and focuses it, showing it again
+// when it was hidden, as the taskbar that the V2 display no longer has did; the tree is built as it
+// opens, so the corner lists them whichever window's menus the bar shows. About opens a small text
+// pane whose task, a function of the GUI's, prints the kernel's version line and then waits.
 
 #define SYS_GEAR_X 996 // the gear's button, three cells wide from half a cell into cell 124
 #define SYS_GEAR_W 24
@@ -21,6 +24,7 @@
 #define SYS_THEMES_MAX 32
 #define SYS_THEME 1 // the commands of a theme item and of About
 #define SYS_ABOUT 2
+#define SYS_WINDOW 16 // the window in pane slot command - SYS_WINDOW
 #define SYS_ABOUT_TITLE "About CONS-32"
 
 static CoreResource gear_pixels;
@@ -103,7 +107,27 @@ static U0 SysTheme(class GuiState *g, class MenuTree *t, U8 *name)
     }
 }
 
-// The corner's tree as things are now: a title, the themes, a separator and About.
+// A separator, then an item for each of DESKTOP's windows, named as its title strip names it.
+static U0 SysWindows(class GuiState *g, class MenuTree *t)
+{
+    I32 first = t->count;
+
+    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
+        class Pane *p = &g->panes[i];
+        if (!p->used || !g->frames[p->frame].desktop) {
+            continue;
+        }
+        if (t->count == first) {
+            MenuRecord(t, 1, "", 0);
+            t->items[t->count - 1].flags = GUI_MENU_SEPARATOR;
+        }
+        MenuRecord(t, 1, "", SYS_WINDOW + i);
+        strncpy(t->items[t->count - 1].label, DeskName(p), GUI_MENU_LABEL - 1);
+        t->items[t->count - 1].flags = i == g->focus ? GUI_MENU_CHECKED : 0;
+    }
+}
+
+// The corner's tree as things are now: a title, the themes, the windows, a separator and About.
 static class MenuTree *SysTree(class GuiState *g)
 {
     class MenuTree *t = &menu_system;
@@ -121,6 +145,7 @@ static class MenuTree *SysTree(class GuiState *g)
         SysTheme(g, t, s);
         s = end + 1;
     }
+    SysWindows(g, t);
     MenuRecord(t, 1, "", 0);
     t->items[t->count - 1].flags = GUI_MENU_SEPARATOR;
     MenuRecord(t, 1, SYS_ABOUT_TITLE, SYS_ABOUT);
@@ -158,6 +183,16 @@ static U0 SysAbout(class GuiState *g)
     FocusSet(g, pane);
 }
 
+// A window item: focuses the window in pane slot slot, which raises it and shows it when hidden.
+static U0 SysWindowShow(class GuiState *g, I32 slot)
+{
+    class Pane *p = &g->panes[slot];
+
+    if (p->used && p->frame == g->frame && ON_DESK(g)) {
+        FocusSet(g, slot);
+    }
+}
+
 // The chosen item of the corner's drop-down, which has closed.
 static U0 SysChoose(class GuiState *g, GuiMenuItem *item)
 {
@@ -165,6 +200,8 @@ static U0 SysChoose(class GuiState *g, GuiMenuItem *item)
         SysAbout(g);
     } else if (item->command == SYS_THEME && ThemeSwitch(g, item->label) != 0) {
         CmdlineMessage(g, "cannot load theme: ", item->label);
+    } else if (item->command >= SYS_WINDOW && item->command - SYS_WINDOW < GUI_PANES_MAX) {
+        SysWindowShow(g, item->command - SYS_WINDOW);
     }
 }
 

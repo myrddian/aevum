@@ -65,17 +65,20 @@ def run(m):
     assert tile(152, 112) == shell
     send(motion(643, 103), DOWN, UP)
     assert tile(576, 304) == cat
-    send(motion(139, 744), DOWN, UP)
+    # The System corner's first window item, the shell, under the themes and a separator, raises
+    # it as its taskbar button did.
+    send(motion(1004, 8), DOWN, UP)
+    send(motion(928, 72), DOWN, UP)
     assert tile(152, 112) == shell
     send(motion(667, 103), DOWN, UP)
-    assert console_size() == (126, 42), console_size()
+    assert console_size() == (126, 45), console_size()  # zoomed down to the foot of the screen
     send(motion(988, 24), DOWN, UP)
     assert console_size() == (68, 20)
     send(motion(687, 103), DOWN, UP)
     assert console_size() is None and tile(576, 304) == cat
     send(motion(1023, 767))
     assert tile(1023, 767, 1, 1) == bytes([64]), "mouse cannot reach bottom right"
-    print("V2 GUI passed raster text, Pixel, retained moves, Escape, task restore, zoom and edge input")
+    print("V2 GUI passed raster text, Pixel, retained moves, Escape, a restore from the System corner, zoom and edge input")
 
 
 if __name__ == "__main__":

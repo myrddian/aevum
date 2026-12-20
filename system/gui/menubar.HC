@@ -10,7 +10,8 @@
 // it shows the bar's tree (menu_tree.HC): its application name in bold, then a button for each
 // title, its label after a blank with the Alt letter underlined on the bottom pixel row. The open title is in the
 // select colours. Titles that would reach the System corner's gear (syscorner.HC), drawn at the
-// right end, are left out. The name is a small image drawn in software, kept in two halves of one
+// right end, are left out. A message (runbox.HC) is right-aligned before the gear, in place of the
+// emblem. The name is a small image drawn in software, kept in two halves of one
 // VRAM range so that a new name never overwrites one that a draft still in flight copies.
 
 #define MENU_NAME_W 184 // 23 bold glyphs, the longest a label holds
@@ -142,7 +143,7 @@ static U0 MenuBarDraw(class GuiState *g)
             ScreenFill((start + 1 + mark) * GUI_CELL_W, GUI_CELL_H - 1, GUI_CELL_W, 1, ink);
         }
     }
-    if (start + width < 58) {
+    if (!BarNote(start + width + 1, MenuBarEnd(g), role[MENU_INK], -1) && start + width < 58) {
         ArtEmblem();
         ArtText(61, "CONS-32", 64);
     }

@@ -22,9 +22,10 @@ from lisp_demos import Machine  # noqa: E402
 from create_screen import DOWN, UP, bar_text, chars, glyphs, key, motion  # noqa: E402
 from term_tile import Tiles  # noqa: E402
 
-# The right half of the tiled pane area, under its title row: 512 x 688, so 61 x 42 cells beside the
-# scroll bar, which is 16 pixels wide at the right edge inside the margin.
-LEFT, BODY_TOP, WIDTH, HEIGHT = 512, 32, 512, 688
+# The right half of the tiled pane area, which reaches the foot of the V2 screen, under its title row:
+# 512 x 736, so 61 x 45 cells beside the scroll bar, which is 16 pixels wide at the right edge inside
+# the margin.
+LEFT, BODY_TOP, WIDTH, HEIGHT = 512, 32, 512, 736
 MARGIN, BAR = 4, 16
 # The wheel: a press and a release of button 6 for each notch up (spec/devices/mmio-v1.md).
 WHEEL_UP = [0x03010006, 0x03000006]
@@ -70,6 +71,10 @@ def cells(width, height):
     cols = (width - 2 * MARGIN - BAR) // 8
     rows = (height - 2 * MARGIN) // 16
     return max(1, min(128, cols)), max(1, min(64, rows))
+
+
+# The tile console's rows above the one that holds the cursor after a program's last line: 44.
+LIVE = cells(WIDTH, HEIGHT)[1] - 1
 
 
 class Term(Tiles):
@@ -129,8 +134,8 @@ class Term(Tiles):
     def place(self, first):
         """Finds TERM's window on DESKTOP by its first text row, first in Classic: windows sit on whole
         cells, so the text starts 4 pixels into a cell. Sets left, top and height."""
-        screen = self.region(0, 16, 1024, 704)
-        for y in range(4, 704 - 16, 16):
+        screen = self.region(0, 16, 1024, 752)
+        for y in range(4, 752 - 16, 16):
             for x in range(4, 1024 - 8 * len(first), 8):
                 if glyphs(screen, x, y, len(first)) == first:
                     self.left, self.top, self.height = x - MARGIN, 16 + y - MARGIN, DESK_H
@@ -240,12 +245,12 @@ def term_colours(t, before):
 
 
 def term_resize(t):
-    """A split of TERM's tile gives it the upper half, 512 x 336, and the console follows; the close
+    """A split of TERM's tile gives it the upper half, 512 x 352, and the console follows; the close
     of the new pane gives the whole tile back. The console is never larger than 128 x 64, which this
     1024 x 768 screen cannot reach."""
     task, console = t.term()
     t.command("split")
-    t.wait(lambda: t.size(console) == cells(WIDTH, 336), "the console to follow the split")
+    t.wait(lambda: t.size(console) == cells(WIDTH, 352), "the console to follow the split")
     t.command("close")
     t.wait(lambda: t.size(console) == cells(WIDTH, HEIGHT), "the console to follow the close")
     t.step(2)
@@ -256,45 +261,48 @@ def term_resize(t):
 
 
 def term_history(t):
-    """TERM --classic /BIN/NUMBERS prints L000 to L059 on a 42 row console, so L000 to L018 scroll into
-    history. The live rows, drawn as the console scrolled, show L019 to L059. Three wheel notches show 9
-    lines of history, L010 first, with the live rows below; a key returns to live output, L019 first.
-    The bar's up arrow shows one line of history, L018, and a key returns again."""
+    """TERM --classic /BIN/NUMBERS prints L000 to L059 on a 45 row console, whose last row holds the
+    cursor, so L000 to L015 scroll into history. The live rows, drawn as the console scrolled, show
+    L016 to L059. Three wheel notches show 9 lines of history, L007 first, with the live rows below; a
+    key returns to live output, L016 first. The bar's up arrow shows one line of history, L015, and a
+    key returns again."""
     t.command("term --classic /BIN/NUMBERS")
     task, console = t.term()
     t.wait(lambda: "L059" in t.lines(console), "the probe's lines")
     t.step(3)
-    assert t.shown(41) == ["L%03d" % n for n in range(19, 60)], t.shown(41)
+    assert t.shown(LIVE) == ["L%03d" % n for n in range(60 - LIVE, 60)], t.shown(LIVE)
     t.wheel(3)
     t.step(2)
-    assert t.shown(12) == ["L%03d" % n for n in range(10, 22)], t.shown(12)
+    first = 60 - LIVE - 9
+    assert t.shown(12) == ["L%03d" % n for n in range(first, first + 12)], t.shown(12)
     t.type("x")
     t.step(3)
-    assert t.shown(1) == ["L019"], t.shown(1)
+    assert t.shown(1) == ["L%03d" % (60 - LIVE)], t.shown(1)
     t.click(LEFT + WIDTH - MARGIN - BAR // 2, BODY_TOP + MARGIN + 8, ticks=3)
-    assert t.shown(2) == ["L018", "L019"], t.shown(2)
+    assert t.shown(2) == ["L%03d" % n for n in (59 - LIVE, 60 - LIVE)], t.shown(2)
     t.type("x")
     t.step(3)
-    assert t.shown(1) == ["L019"], t.shown(1)
+    assert t.shown(1) == ["L%03d" % (60 - LIVE)], t.shown(1)
     return task, console
 
 
 def term_flood_history(t, task, console, before):
     """200 lines arrive while history is shown: the first shown line is kept until it is the oldest of
-    the 128 kept rows, then the view stays at the oldest, L091, every row whole and in order. A key
-    shows the live rows, L219 to L259; q ends the probe, and File's Close TERM."""
+    the 128 kept rows, then the view stays at the oldest, L088, every row whole and in order. A key
+    shows the live rows, L216 to L259; q ends the probe, and File's Close TERM."""
     t.wheel(3)
     t.step(2)
-    assert t.shown(1) == ["L010"], t.shown(1)
+    assert t.shown(1) == ["L%03d" % (60 - LIVE - 9)], t.shown(1)
     t.m.tool("console_send", id=console, events=chars("f"))
     t.wait(lambda: "L259" in t.lines(console), "the flood of 200 lines")
     t.step(3)
     rows = len(t.m.tool("console_cells", id=console)["lines"])
-    assert t.shown(rows) == ["L%03d" % n for n in range(91, 91 + rows)], t.shown(rows)
+    oldest = 260 - LIVE - 128
+    assert t.shown(rows) == ["L%03d" % n for n in range(oldest, oldest + rows)], t.shown(rows)
     assert t.task_ids("TERM") == [task]
     t.type("x")
     t.step(3)
-    assert t.shown(41) == ["L%03d" % n for n in range(219, 260)], t.shown(41)
+    assert t.shown(LIVE) == ["L%03d" % n for n in range(260 - LIVE, 260)], t.shown(LIVE)
     t.m.tool("console_send", id=console, events=chars("q"))
     close(t, task, 0, before)
 

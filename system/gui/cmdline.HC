@@ -11,6 +11,8 @@
 // completes (complete.HC), and Up and Down walk the history, as key presses. A key's release goes
 // where its press went, so the release of the Return that ran a command never reaches the pane.
 // A command's message, such as not found: NAME, shows while the line is empty and unfocused.
+// Without the bottom rows (rows_gone) the line is the Run box (runbox.HC), which F10 opens and
+// Return or Escape closes, and a message shows in the bar for a few seconds, or in the open box.
 
 #define CMDLINE_RETURN 10u
 #define CMDLINE_ENTER 13u
@@ -20,7 +22,11 @@
 #define CMDLINE_TAB 43u
 #define CMDLINE_DOWN 81u
 #define CMDLINE_UP 82u
+#define CMDLINE_ESCAPE 27u
+#define CMDLINE_ESCAPE_KEY 41u
 #define CMDLINE_SCANCODES 512u // GUI_KEY_WORDS words of bits
+
+static U32 cmdline_eat; // the character of a key that closed the Run box, which it takes, or 0
 
 // Shows text, then name, as the command line's message.
 static U0 CmdlineMessage(class GuiState *g, U8 *text, U8 *name)
@@ -32,7 +38,26 @@ static U0 CmdlineMessage(class GuiState *g, U8 *text, U8 *name)
     length = strlen(g->cmdline_message);
     strncpy(g->cmdline_message + length, name, GUI_CMDLINE_MAX - length);
     g->cmdline_message[GUI_CMDLINE_MAX] = 0;
+    g->message_at = TimeMs();
     g->dirty |= GUI_DIRTY_CMDLINE;
+}
+
+// Escape in the Run box: closes it and forgets the line.
+static U0 CmdlineCancel(class GuiState *g)
+{
+    g->cmdline[0] = 0;
+    g->cmdline_message[0] = 0;
+    CmdlineFocus(g, false);
+}
+
+// Whether a character is the one of the key that closed the Run box, which is taken once. The next
+// character forgets it, whichever it is.
+static Bool CmdlineEats(U32 c)
+{
+    U32 want = cmdline_eat;
+
+    cmdline_eat = 0;
+    return want && c == want;
 }
 
 // Runs the line: it is cleared and unfocused first, so the command may set a message or focus.
@@ -56,6 +81,10 @@ static U0 CmdlineChar(class GuiState *g, U32 c)
 
     if (c == CMDLINE_RETURN || c == CMDLINE_ENTER) {
         CmdlineRun(g);
+        return;
+    }
+    if (c == CMDLINE_ESCAPE && rows_gone) {
+        CmdlineCancel(g);
         return;
     }
     if (c == CMDLINE_BACKSPACE || c == CMDLINE_DELETE) {
@@ -95,7 +124,10 @@ static U0 CmdlineKey(class GuiState *g, U32 event)
         return;
     }
     g->cmdline_keys[key >> 5] |= 1u << (key & 31u);
-    if (key == CMDLINE_TAB && Complete(g, g->cmdline, strlen(g->cmdline), out) >= 0) {
+    if (key == CMDLINE_ESCAPE_KEY && rows_gone) {
+        CmdlineCancel(g);
+        cmdline_eat = CMDLINE_ESCAPE;
+    } else if (key == CMDLINE_TAB && Complete(g, g->cmdline, strlen(g->cmdline), out) >= 0) {
         strcpy(g->cmdline, out);
         g->cmdline_message[0] = 0;
         g->dirty |= GUI_DIRTY_CMDLINE;

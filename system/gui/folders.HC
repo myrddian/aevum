@@ -115,13 +115,39 @@ static I32 FolderDestination(class GuiState *g)
     return hit >= 0 && objects[hit].directory ? hit : NO_FOLDER;
 }
 
-static Bool FolderHint(class GuiState *g)
+// The object being dragged to a folder, whose hint shows, or NULL.
+static class DeskObject *FolderHeld(class GuiState *g)
 {
     if (held_object < 0 || g->cmdline_focus) {
-        return false;
+        return NULL;
     }
     class DeskObject *o = &objects[held_object];
-    if (o->error || o->id[0] == '@') {
+    return o->error || o->id[0] == '@' ? NULL : o;
+}
+
+// The hint as text for the bar (runbox.HC), in out, which holds GUI_CMDLINE_MAX + 1 bytes.
+static Bool FolderNote(class GuiState *g, U8 *out)
+{
+    class DeskObject *o = FolderHeld(g);
+    if (!o) {
+        return false;
+    }
+    I32 dest = FolderDestination(g);
+    U8 *to = dest < 0 ? (U8 *)"DESKTOP" : objects[dest].label;
+    strcpy(out, o->label);
+    strcat(out, dest == NO_FOLDER ? "   Drag onto a folder or [Up] to move" : "   Release to move into   ");
+    if (dest != NO_FOLDER) {
+        I32 length = strlen(out);
+        strncpy(out + length, to, GUI_CMDLINE_MAX - length);
+        out[GUI_CMDLINE_MAX] = 0;
+    }
+    return true;
+}
+
+static Bool FolderHint(class GuiState *g)
+{
+    class DeskObject *o = FolderHeld(g);
+    if (!o) {
         return false;
     }
     class Theme *t = &g->theme;
@@ -153,7 +179,7 @@ static U0 ObjectTag(class GuiState *g)
     U32 bg = dest == NO_FOLDER ? t->icon_back : t->icon;
     I32 w = DeskClamp(strlen(o->label) + 3, 4, 22);
     I32 x = DeskClamp(g->pointer_x / 8 + 2, 0, GUI_COLUMNS - w);
-    I32 y = DeskClamp(g->pointer_y / 16 + 1, 1, GUI_CMDLINE_ROW - 1);
+    I32 y = DeskClamp(g->pointer_y / 16 + 1, 1, GUI_PANE_TOP + AreaRows() - 1);
     shown.x = x;
     shown.y = y;
     shown.w = w;

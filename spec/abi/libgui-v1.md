@@ -321,7 +321,7 @@ send. A program that wakes itself so must take every wake with `gui_receive` bef
 
 `gui_open_kit` opens a window whose image follows its size, as LIBKIT's
 window host uses it. It takes the same title and width rules as `gui_open`,
-a height from 1 to 688 and a least body size: `min_w` from 4 to the width
+a height from 1 to 736 and a least body size: `min_w` from 4 to the width
 and `min_h` from 1 to the height. The window opens on DESKTOP. When MAIN or
 another tiled frame is showing, the GUI shows DESKTOP first, as F9 does,
 and F9 returns to that frame. A request the GUI refuses leaves the frame
@@ -351,9 +351,10 @@ console keep their own panes, and when `/BIN/TERM` does not start, the
 text pane opens instead. `TERM=OFF`, or no `TERM=` line, keeps text panes.
 
 A desktop window's body, the part under its 16 pixel title, is at most
-1024 × 688: the zoomed window is 1024 × 704 including the title, between
-the frame bar and the command line. That is the largest image
-`gui_open_kit` and `gui_resize` accept. Dragging `[#]` stops at the least
+1024 × 736: on the V2 display the zoomed window is 1024 × 752 including the
+title, between the menu bar and the foot of the screen. That is the largest
+image `gui_open_kit` and `gui_resize` accept. On the V1 and emulator_2
+displays, which keep the command line, the zoomed window is 1024 × 704. Dragging `[#]` stops at the least
 body rounded up to whole cells, 8 pixels across and 16 down, and at no
 less than the desktop's 192 × 80 window. A window opened with a least body
 of 320 × 200 stops at a body of 320 × 208.
@@ -726,7 +727,7 @@ mailbox, or the reply is `KERR_NOT_FOUND` for no such window and
 `KERR_INVALID` for another task's window or a fixed one. The new handle
 must hold two images of the stated size and must not already be a window,
 launch record or clipboard item. A size outside 4 to 1024 (a multiple of 4)
-by 1 to 688 is `KERR_INVALID`. On success the GUI releases its mapping of
+by 1 to 736 is `KERR_INVALID`. On success the GUI releases its mapping of
 the old range and shows image A of the new one in full. The resize event
 word is type 11, `CONS32_EVENT_SURFACE` in `cons32.h`, unlike the
 [console resize event](kernel-v6.md#console-events) of type 8, which

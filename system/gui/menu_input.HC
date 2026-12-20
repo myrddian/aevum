@@ -120,6 +120,8 @@ static U0 MenuDesktopChoose(class GuiState *g, I32 command)
         CommandClose(g, "");
     } else if (command == MENU_ARRANGE) {
         MenuArrange(g);
+    } else if (command == MENU_RUN) {
+        CmdlineFocus(g, true);
     } else if (command >= MENU_FRAME && command - MENU_FRAME < g->frame_count) {
         FrameSwitch(g, g->frames[command - MENU_FRAME].name);
     }

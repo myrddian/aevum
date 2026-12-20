@@ -43,9 +43,10 @@
 #define GUI_SURFACE 14u
 /* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
 #define GUI_EVENT_RESIZE 0x0B000000u
-/* The largest body a desktop window has, the zoomed window under its 16 pixel title. */
+/* The largest body a desktop window has, the zoomed window under its 16 pixel title on the V2
+ * display, whose desktop reaches the foot of the screen. */
 #define GUI_KIT_W_MAX 1024
-#define GUI_KIT_H_MAX 688
+#define GUI_KIT_H_MAX 736
 /* A GuiMenuSet request: the window's menu tree, read from a shared range, replaces the last one. */
 #define GUI_MENU_SET 15u
 /* Posted to a window when the user chooses one of its menu items: the item's 24-bit command. */

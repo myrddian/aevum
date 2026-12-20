@@ -55,9 +55,7 @@ def controls(m):
 
 def overlay(m):
     initial = edges(m, 144, 96)
-    assert 80 in pixels(m, 134, 739, 14, 10)
     act(m, 643, 103, DOWN, UP)
-    assert 84 in pixels(m, 134, 739, 14, 10)
     paper = edges(m, 144, 96)
     # First eight columns are shaded. Wallpaper indices are 32..63.
     for y in range(64):
@@ -66,7 +64,9 @@ def overlay(m):
             original = paper[3][i]
             assert 32 <= original <= 63
             assert initial[3][i] == original + (160 if x < 4 else 80 if x < 8 else 0)
-    act(m, 139, 744, DOWN, UP)
+    # The System corner's first window item, the shell, shows it again (V2 has no taskbar).
+    act(m, 1004, 8, DOWN, UP)
+    act(m, 928, 72, DOWN, UP)
     assert edges(m, 144, 96) == initial
     # Cross the shadow on both pages, then move away. Restoring the
     # cursor must restore the shaded colour, including at odd origins.
@@ -78,13 +78,13 @@ def overlay(m):
     moved = edges(m, 232, 128)
     act(m, 328, 136, UP)
     assert edges(m, 232, 128) == moved, "shadow changed on drop"
-    # Slide to the bottom-right limit. The task and command rows stay intact.
-    chrome = pixels(m, 960, 720, 64, 32)
+    # Slide to the bottom-right limit, which is the foot of the screen: V2 has no bottom rows.
+    foot = pixels(m, 960, 752, 64, 16)
     act(m, 328, 136, DOWN)
     act(m, 928, 615)
-    assert pixels(m, 960, 720, 64, 32) == chrome
+    assert pixels(m, 960, 752, 64, 16) != foot, "the window stops above the foot"
     act(m, 928, 615, UP)
-    assert pixels(m, 960, 720, 64, 32) == chrome
+    assert pixels(m, 960, 752, 64, 16) != foot, "the window stops above the foot"
     assert edges(m, 144, 96)[:2] == paper[:2], "old shadow left a trail"
 
 
@@ -135,7 +135,7 @@ if __name__ == "__main__":
             check(machine)
     with tempfile.TemporaryDirectory() as tmp:
         disabled(Path("build"), Path(tmp))
-    print("V2 desktop passed pointer badges, task lights, shadows, clipping and six shells")
+    print("V2 desktop passed pointer badges, shadows, clipping to the foot of the screen and six shells")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

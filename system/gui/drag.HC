@@ -8,7 +8,7 @@
 // The map is readable. All changes still go through the owned CORE context.
 static CoreRect original, target, shown;
 static Bool live_move, live_size, visible;
-static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_PANE_ROWS], east[GUI_PANE_ROWS];
+static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_ROWS], east[GUI_ROWS];
 
 static U0 DragBegin(class Pane *p, I32 slot, Bool resize, I32 x, I32 y)
 {

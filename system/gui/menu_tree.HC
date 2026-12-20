@@ -8,8 +8,9 @@
 // GUI_MENU_SET, kept with the window's event port, so it lapses when the slot holds another window.
 // Each set takes a new generation from one counter, so a drop-down can tell that its tree was
 // replaced. A window without a tree, and every other pane, shows the desktop's own Desktop menu,
-// rebuilt when the frames change (MenuDesktopUpdate): New Shell, New Frame, disabled once every
-// frame is in use, Close Pane, Arrange Windows and a Show item for every frame but DESKTOP. Close
+// rebuilt when the frames change (MenuDesktopUpdate): Run..., which opens the Run box as F10 does
+// (runbox.HC), New Shell, New Frame, disabled once every frame is in use, Close Pane, Arrange
+// Windows and a Show item for every frame but DESKTOP. Close
 // Pane stays enabled with nothing focused, when it does nothing, as close does: a menu that followed
 // the focus would be rebuilt, and the bar redrawn, whenever the focus came or went, which cost a
 // minimise a refresh (docs/research/perf-log.md, "Desktop menu items"). The system corner's tree
@@ -19,6 +20,7 @@
 #define MENU_ARRANGE 2
 #define MENU_NEW_FRAME 3
 #define MENU_CLOSE 4
+#define MENU_RUN 5
 #define MENU_FRAME 16 // Show the frame numbered command - MENU_FRAME
 #define MENU_SYSTEM -2
 
@@ -70,6 +72,8 @@ static U0 MenuDesktopUpdate(class GuiState *g)
     menu_frames = g->frame_count;
     t->count = 0;
     MenuRecord(t, 0, "&Desktop", 0);
+    MenuRecord(t, 1, "Run...", MENU_RUN);
+    strcpy(t->items[t->count - 1].key, "F10");
     MenuRecord(t, 1, "New Shell", MENU_NEW_SHELL);
     MenuItem(t, "New Frame", MENU_NEW_FRAME, g->frame_count >= GUI_FRAMES_MAX);
     MenuRecord(t, 1, "Close Pane", MENU_CLOSE);

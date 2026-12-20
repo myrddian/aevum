@@ -147,7 +147,11 @@ def interaction(build):
         cursor = pixels(m, 264, 208, 8, 16)
         latency(m, "letter", keys("a"), lambda: pixels(m, 264, 208, 8, 16) != cursor)
         latency(m, "minimise", [motion(731, 135), DOWN, UP], lambda: not moved())
-        latency(m, "restore", [motion(139, 744), DOWN, UP], moved)
+        # The System corner's item for the shell, the first window under the themes, once the
+        # corner's menu is open: the taskbar button it used to press is gone.
+        send(m, motion(1004, 8), DOWN, UP)
+        m.step(CLOCK // 2)
+        latency(m, "restore", [motion(928, 72), DOWN, UP], moved)
 
 
 def run(build):

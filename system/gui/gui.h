@@ -28,7 +28,8 @@
 
 // The screen: 1024 x 768 in buffered mode, glyph-plane cells of 8 x 16, so 128 x 48 cells. Row 0
 // is the frame bar, rows 1 to 44 hold the panes, and rows 45, 46 and 47 are the command line, the
-// mouse-documentation line and the who line.
+// mouse-documentation line and the who line. The V2 display has no bottom rows (rows_gone): its
+// panes reach row 47, the command line is the Run box and messages show in the bar (runbox.HC).
 #define LOOK_LARGE_FONT 256 // the set's first glyph in 16 x 16 glyphs of 32 bytes: byte 8,192
 #define ICON_SIZE 16    // pixels, at 2x
 #define ICON_BITMAPS 16 // the icons a theme can show: later ones are never drawn
@@ -39,6 +40,7 @@
 #define GUI_CELL_W 8
 #define GUI_CELL_H 16
 #define GUI_COLUMNS 128
+#define GUI_ROWS 48
 #define GUI_BAR_ROW 0
 #define GUI_PANE_TOP 1
 #define GUI_PANE_ROWS 44
@@ -244,6 +246,7 @@ class GuiState {
     Bool cmdline_focus; // typing goes to the command line, not the focused pane
     U8 cmdline[GUI_CMDLINE_MAX + 1];
     U8 cmdline_message[GUI_CMDLINE_MAX + 1]; // shown while the command line is empty
+    U32 message_at; // TimeMs when the message was set: in the bar it lapses (runbox.HC)
     U32 cmdline_keys[GUI_KEY_WORDS]; // keys pressed on the command line, whose release it takes
     U8 history[GUI_HISTORY_MAX][GUI_CMDLINE_MAX + 1]; // oldest first
     I32 history_count;
@@ -300,6 +303,10 @@ static U0 DeskDrag(class GuiState *g);
 static U0 DeskTasks(class GuiState *g);
 static U0 DeskTitle(class Pane *p, class Theme *t);
 static Bool DeskDraw(class GuiState *g);
+static U8 *DeskName(class Pane *p);
+static U0 RunNote(class GuiState *g);
+static Bool RunPointer(class GuiState *g, U32 event);
+static Bool BarNote(I32 first, I32 end, U32 ink, I32 paper);
 static I32 SurfaceLeastW(class Pane *p);
 static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);
@@ -313,6 +320,7 @@ static I32 MenuSet(class GuiState *g, KMessage *msg);
 static I32 ClassesQuery(class GuiState *g, KMessage *msg);
 
 // chrome.HC and doc.HC
+static I32 AreaRows();
 static U0 ChromeDraw(class Theme *t, class GuiState *g);
 static U0 WhoCheck(class GuiState *g);
 static U0 DocDraw(class Theme *t, class GuiState *g);
@@ -367,6 +375,7 @@ static U0 CmdlineKey(class GuiState *g, U32 event);
 static Bool CmdlineHolds(class GuiState *g, U32 event);
 static U0 CmdlineDraw(class Theme *t, class GuiState *g);
 static U0 CmdlineMessage(class GuiState *g, U8 *text, U8 *name);
+static Bool CmdlineEats(U32 c);
 
 // complete.HC
 static I32 Complete(class GuiState *g, U8 *line, I32 cursor, U8 *out);

@@ -156,10 +156,16 @@ static Bool ShadowNear(class Pane *p, CoreRect area)
     return !p->hidden && ShadowReach(Bounds(p), area);
 }
 
+// The card above every window: the open menu's or the Run box's, which are never open together.
+static Bool TopCard(CoreRect *r)
+{
+    return MenuDropRect(r) || RunCard(r);
+}
+
 static Bool ShadowTouches(CoreRect rect)
 {
     CoreRect card;
-    if (shadows && ON_DESK(&gui) && MenuDropRect(&card) && ShadowReach(card, rect)) {
+    if (shadows && ON_DESK(&gui) && TopCard(&card) && ShadowReach(card, rect)) {
         return true;
     }
     if (shadows && ON_DESK(&gui)) {
@@ -173,7 +179,7 @@ static Bool ShadowTouches(CoreRect rect)
 }
 
 // Clip a strip to the destination and subtract opaque windows above
-// its caster. The inspector card and an open menu are always above the window stack.
+// its caster. The inspector card, an open menu and the Run box are always above the window stack.
 static I32 ShadowStrip(CoreRect area, CoreRect r, I32 z, CoreBinding shade)
 {
     CoreRect clip;
@@ -181,7 +187,7 @@ static I32 ShadowStrip(CoreRect area, CoreRect r, I32 z, CoreBinding shade)
         return 0;
     }
     CoreRect card;
-    Bool menu = MenuDropRect(&card);
+    Bool menu = TopCard(&card);
     while (z < stack_size || (z == stack_size && (captured || inspected >= 0 || menu))) {
         CoreRect mask = {INSPECT_X * 8, INSPECT_Y * 16, INSPECT_W * 8, (INSPECT_ACTIONS + 1) * 16};
         if (z < stack_size) {
@@ -269,9 +275,9 @@ static I32 OutputShadows(CoreRect area, Bool moving)
             }
         }
     }
-    // The open menu's card is above every window, so nothing masks its shadow.
+    // The open menu's or the Run box's card is above every window, so nothing masks its shadow.
     CoreRect card;
-    if (MenuDropRect(&card) && ShadowReach(card, area)) {
+    if (TopCard(&card) && ShadowReach(card, area)) {
         return WindowShadow(area, card, stack_size + 1);
     }
     return 0;

@@ -47,9 +47,10 @@ X, Y, W, H = BODY
 SPLIT = (X + 2 + 10 * 24 + 3 * 8 + 12, Y + 14)
 # The sizing control on the title row, 84 pixels from the window's right edge.
 SIZER = (X + W - 84, Y - 8)
-# The taskbar's buttons for the shell's window and CREATE's, and a point of the code view right of
-# the shell's window, which spans x 144 to 711 and y 96 to 455 when raised.
-SHELL_TASK, CREATE_TASK = (190, 744), (334, 744)
+# The System corner's gear, and its items for the shell's window and CREATE's, the first two windows
+# under the two themes and a separator; and a point of the code view right of the shell's window,
+# which spans x 144 to 711 and y 96 to 455 when raised.
+GEAR, SHELL_TASK, CREATE_TASK = (1004, 8), (1000, 72), (1000, 88)
 UNCOVERED = (850, VIEW_Y + 100)
 
 
@@ -171,11 +172,13 @@ def loan(d):
 def covered(d):
     """Review Focus 5: the shell's window covers most of the code view, which scrolls under it, and
     CREATE is raised again."""
+    d.click(*GEAR)
     d.click(*SHELL_TASK, ticks=3)
     d.push(motion(*UNCOVERED))
     for word in (WHEEL_UP, WHEEL_UP, WHEEL_UP, WHEEL_DOWN):
         d.push(word, word & ~0x10000)
         d.step(1)
+    d.click(*GEAR)
     d.click(*CREATE_TASK, ticks=3)
     d.checkpoint("uncovered")
 

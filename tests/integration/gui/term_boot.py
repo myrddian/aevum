@@ -137,7 +137,8 @@ def term_slow_tile(t):
     """A /BIN/TERM that opens no window for 9 s: MAIN's tile runs out at 5 s and becomes a text pane
     SHELL, and that TERM is ended with it, so it cannot open a second shell later; DESKTOP's, still
     awaited, runs on. Once it ends with no window, DESKTOP gets a text pane SHELL too."""
-    assert len(t.task_ids("TERM")) == 2, t.names()
+    # The GUI starts about 3 s into the boot, a little later or earlier as the disk's files grow.
+    t.wait(lambda: len(t.task_ids("TERM")) == 2, "MAIN's and DESKTOP's TERM", ticks=2)
     main_term, desk_term = sorted(t.task_ids("TERM"))
     t.wait(lambda: len(lost(t)) >= 1, "MAIN's tile to run out", ticks=200)
     assert lost(t) == ["GUI term shell lost"] and t.task_ids("TERM") == [desk_term], (t.names(), lost(t))

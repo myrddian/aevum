@@ -19,7 +19,7 @@ SHELL = 4
 ALT, CTRL, ENTER, ESCAPE, F5, RIGHT = 226, 224, 40, 41, 62, 79
 KEY_S = 22
 
-# CREATE opens at 1024 x 688 under the title row, the whole desktop between the bar and the taskbar.
+# CREATE opens at 1024 x 688 under the title row, at the top of the desktop under the bar.
 BODY = (0, 32, 1024, 688)
 
 
@@ -99,8 +99,9 @@ class Desk:
     def find(self, text, x, y, w, h):
         """The first (x, y) within the region at which text is drawn, or None. The row above a glyph's
         rows 1 to 14 is the paper."""
-        rows = self.region(x, y, w + 8 * len(text), h + 16)
-        for dy in range(h):
+        # A window at the foot of the screen leaves fewer rows below its last line than 16.
+        rows = self.region(x, y, w + 8 * len(text), min(h + 16, 768 - y))
+        for dy in range(min(h, len(rows) - BOTTOM + 1)):
             for dx in range(w):
                 if all(glyphs(rows, dx + 8 * i, dy, 1) == c for i, c in enumerate(text)):
                     return (x + dx, y + dy)
