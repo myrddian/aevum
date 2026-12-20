@@ -107,7 +107,7 @@ static const DriverOp ops[] = {
     &probe,
     &upload,
     &result,
-    NULL, /* DOWNLOAD: with the sequencer jobs of ADR 0075 */
+    &gfx_download,
 };
 
 const DriverTable gfx_requests = { ops, sizeof ops / sizeof ops[0] };

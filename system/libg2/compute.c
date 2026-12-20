@@ -75,6 +75,19 @@ Cons32DeviceStatus g2_driver_job_poll(uint32_t token)
     return status;
 }
 
+/* Ends the job after a download outside the guard, if the token still names it. */
+static void stop(uint32_t token)
+{
+    Cons32DeviceStatus status;
+    uint32_t enabled = g2_guard_begin(&status);
+    if (status == CONS32_DEVICE_OK && *CONS32_GFX2_JOB_TOKEN == token) {
+        *CONS32_GFX2_JOB = 0;
+    }
+    g2_guard_end(enabled);
+}
+
+/* A DMA download is a kernel request (ADR 0075, 0076) that waits for the PP's words itself, so
+ * it runs after the guard, which only checks the job and starts the download. */
 Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t bytes,
                                         uint8_t *out, uint32_t bank)
 {
@@ -89,6 +102,7 @@ Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t
             remaining = g2_dma_plan(out, bytes, fixed);
         }
         uint32_t count = 0;
+        uint32_t pull = 0;
         Cons32DeviceStatus status;
         uint32_t enabled = g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
@@ -105,12 +119,7 @@ Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t
                 *CONS32_GFX2_JOB_DOWNLOAD = token;
                 requested = true;
             } else if (dma) {
-                uint32_t n = remaining < 16 ? remaining : 16;
-                if (*CONS32_GFX2_JOB_AVAILABLE >= n) {
-                    status = g2_dma_pull(bank, out, n);
-                    remaining -= n;
-                    count = n;
-                }
+                pull = remaining < G2_PULL_WORDS ? remaining : G2_PULL_WORDS;
             } else {
                 /* A fault can flush the FIFO between successive reads. */
                 while (count < 16 && *CONS32_GFX2_JOB_AVAILABLE) {
@@ -122,6 +131,18 @@ Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t
             }
         }
         g2_guard_end(enabled);
+        if (pull) {
+            uint32_t moved = 0;
+            status = g2_dma_pull(bank, out, pull, &moved);
+            if (status == CONS32_DEVICE_BUSY) {
+                status = CONS32_DEVICE_OK; /* nothing yet: check the job and ask again */
+            }
+            remaining -= moved;
+            count = moved;
+            if (status != CONS32_DEVICE_OK || count * 4 >= bytes) {
+                stop(token);
+            }
+        }
         if (status == CONS32_DEVICE_PENDING) {
             continue;
         }

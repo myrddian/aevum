@@ -115,7 +115,7 @@ V2 through the graphics libraries unchanged, except where they block-move into a
 | 0 | `PROBE` | Returns 1 for a protected caller and 0 for a privileged one |
 | 1 | `UPLOAD(src, words)` | With an upload open, pushes `words` words from `src` into the upload window, a page at a time, and returns the count. -4 with no upload open, -14 for a bad `src`, -5 if the window refuses a push, which aborts the upload |
 | 2 | `RESULT(out)` | Writes `COMMIT_RESULT` and `COMMIT_SEQ`, read with interrupts off, to `out[0]` and `out[1]`. Returns 0, or -14 |
-| 3 | `DOWNLOAD` | Not yet served: -12 |
+| 3 | `DOWNLOAD(out, words)` | Pops up to `words` (1 to 16,384) words of PP job data into word-aligned `out` as the PP makes them available, and returns how many: fewer once none has arrived for 256 reads, -6 when none did. The kernel reads the port itself; no program drives a DMA bank ([ADR 0075](../../docs/adr/0075-sequencer-jobs-on-compact-dma.md)) |
 
 - **Instructions.** A privilege trap at `DI` or `EI` resumes after the instruction with nothing
   changed; user interrupts stay enabled. `RDCTX 7` pushes the user's IE, 1, and `RDCTX 2` and

@@ -327,8 +327,9 @@ bool g2_raw_names(uint32_t vram, uint32_t bytes);
 void g2_raw_named_reset(void);
 void g2_raw_named_write(uint32_t slot, const uint32_t *words);
 bool g2_raw_has_scene(void);
+#define G2_PULL_WORDS 16384u /* the most words one DOWNLOAD request moves */
 uint32_t g2_dma_plan(uint8_t *out, uint32_t bytes, bool fixed);
-Cons32DeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words);
+Cons32DeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words, uint32_t *moved);
 void g2_raw_named_commit(uint32_t stamp, bool repeat);
 
 #endif

@@ -416,8 +416,10 @@ int32_t DriverRequest(uint32_t driver, uint32_t op, uint32_t a, uint32_t b, uint
 
 /* The graphics driver's operations. PROBE returns 1 for a protected caller and 0 otherwise.
  * UPLOAD(src, words) pushes words from src into the open upload and returns the count pushed.
- * RESULT(out) writes COMMIT_RESULT and COMMIT_SEQ, read together, to out[0] and out[1]. The rest
- * need the graphics claim, or return KERR_REFUSED. */
+ * RESULT(out) writes COMMIT_RESULT and COMMIT_SEQ, read together, to out[0] and out[1].
+ * DOWNLOAD(out, words) pops up to words words of PP job data into out as the PP makes them
+ * available and returns how many, or KERR_BUSY when none arrived. All but PROBE need the graphics
+ * claim, or return KERR_REFUSED. */
 #define DRIVER_GRAPHICS 1u
 #define GFX_REQUEST_PROBE 0u
 #define GFX_REQUEST_UPLOAD 1u

@@ -119,7 +119,11 @@ kernel job alone.
 
 Decided by the owner on 2026-12-20: no program programs a bank itself, privileged or not. Every
 DMA transfer on the compact machine is a kernel job. `libg2` download, the one program that
-programs a bank today, becomes a job whose COPY moves the PP job data into DATA. Code that read
+programs a bank today, becomes the graphics driver's `DOWNLOAD` request of
+[ADR 0076](0076-driver-requests.md). It was first built as a job whose COPY moves the PP job data
+into DATA, but the PP's data FIFO holds only a few words, so a job a burst spent its time in setup:
+a 64 KiB download took 29.4M edges, against 3.6M when the program drove the bank. The kernel now
+pops the port itself in one request a download, which took 1.6M. Code that read
 bank registers directly to follow a job, such as the GENERATION and PC reads of the `libgfx`
 queue, uses `SeqStatus`.
 

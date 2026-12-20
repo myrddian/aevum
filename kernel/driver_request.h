@@ -27,6 +27,7 @@ typedef struct DriverCaller {
 
 extern DriverCaller driver_caller;
 extern const DriverTable gfx_requests; /* gfx_requests.c, driver 1 */
+int32_t gfx_download(uint32_t out, uint32_t words, uint32_t c); /* gfx_download.c */
 
 #endif
 
