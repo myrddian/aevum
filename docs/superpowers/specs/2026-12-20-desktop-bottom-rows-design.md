@@ -56,6 +56,28 @@ rows, command line and hold question unchanged. The "hold question goes" goal ab
 The Desktop menu's Resume and End items were dropped as dead code: no display both holds and has a
 menu bar.
 
+## Revision: taskbar restored (2026-12-20)
+
+After Stage 2 shipped, the owner missed the taskbar and chose to bring it back as one row at the
+foot of the screen, on the V2 DESKTOP only, in every theme. It is the old row-46 taskbar
+(desktop.HC `DeskTasks`, workstation.HC's button art), drawn on row 47: the MAIN and DESKTOP
+switch, then a button per window in slot order that focuses, restores or minimises it, with
+FRIENDLY's mint and amber lights. Everything else from Stage 2 stays: no command line or who line,
+the Run box, bar messages and the System corner's window list, in every theme.
+
+- MAIN and the other tiled frames keep the full height, 47 rows, to the foot of the screen; only
+  DESKTOP gives up the last row. The row's chrome follows the shown frame (chrome.HC `TaskRow`,
+  `ShownRows`), so switching frames brings the taskbar back or gives the row to the panes.
+- Desktop windows stop above it: `DESK_BOTTOM` is 752 on V2, so zoom, drags, sizing, Arrange
+  Windows, new-window placement, shadows and the wallpaper stop there, as they stopped above the
+  command line before Stage 2. A zoomed window is 1024 × 736 with its title, a body of 1024 × 720.
+- `GUI_KIT_H_MAX` stays 736: a TERM tile in a full-height tiled frame is told a body of up to
+  1024 × 736, so lowering it would refuse those resizes. A taller image on DESKTOP is clipped to
+  the window, as on `emulator_2`.
+- Tests: `menus.py` checks the switch and the probe's button on row 47 in FRIENDLY and WORK, the
+  mint and amber lights, a restore from the button, MAIN without the taskbar and a zoom that stops
+  above it; `shadows.py`, `compact.py` and `compact_bench.py` press the taskbar again.
+
 ## Non-goals
 
 - The VERSION dialog, the Object Inspector on the toolkit and the file explorer (next pieces).

@@ -53,19 +53,19 @@ windows. A seventh open returns `KERR_NO_SPACE`. These limits bound VRAM
 use and the depth of glyph clipping.
 
 Windows move in 8 × 16 cell increments between the frame bar and the
-foot of the screen, or the command line on `emulator_2`, which keeps the
-bottom rows (below). New terminals start at 68 × 20 cells plus a title row.
+taskbar, which is on the screen's last row on V2, or the command line on
+`emulator_2`, which keeps the bottom rows (below). No window, shadow or
+drag covers the taskbar. New terminals start at 68 × 20 cells plus a title row.
 Pixel windows start at the surface size rounded up to cells, subject to
-the 192 × 80 minimum and 1024 × 752 maximum including the title (704 on
+the 192 × 80 minimum and 1024 × 736 maximum including the title (704 on
 `emulator_2`). A window opens where it would above the bottom rows, so a
 tall one opens at the top.
 Clicking a visible part raises the topmost window at the pointer. F11
 cycles in pane slot order. Dragging the title moves the window, and
 dragging `[#]` changes its size. The controls `[_]`, `[+]`, `[=]` and
 `[X]` minimise, maximise, restore and close. A minimised task keeps
-running. On V2 the System Settings corner lists every window, and choosing
-one restores it (Global menu bar, below); on `emulator_2` its taskbar
-button on row 46 does. The compositor consumes title controls and the
+running, and its taskbar button restores it (Global menu bar, below); on V2
+the System Settings corner's window list does too. The compositor consumes title controls and the
 corresponding button releases.
 
 The obsolete `emulator_2` profile shows a glyph outline by default. Resize includes the
@@ -83,13 +83,13 @@ The GUI scales both axes to the endpoints of the 1024 × 768 raster before
 hit testing. SDL performs the inverse mapping when generating board input.
 V2 terminals reserve two side columns and a bottom row for borders.
 A new 560 × 352 frame keeps its 68 × 20 text area. A maximised one
-provides 126 × 45 cells. Pixel clients retain their full drawable area.
+provides 126 × 44 cells. Pixel clients retain their full drawable area.
 The V2 pointer shows the available title action beside its tip.
 Move and resize keep their own badge throughout capture. All variants
-share the same hotspot and 16 × 19 pixel footprint. On `emulator_2`
-FRIENDLY's taskbar marks the active task in mint and minimised tasks in
-amber; on V2 the System corner's window list checks the focused window and
-marks each minimised one with `-`.
+share the same hotspot and 16 × 19 pixel footprint. FRIENDLY's taskbar
+marks the active task in mint and minimised tasks in amber; on V2 the
+System corner's window list checks the focused window and marks each
+minimised one with `-`.
 
 Text panes opt into [kernel scrollback](kernel-v12.md). V2 floating
 terminals use the right border for a vertical scrollbar. Other terminals
@@ -108,8 +108,9 @@ raster publication. Idle turns and counter-only redraws are excluded.
 ### V2 Run box and messages
 
 The V2 display has no bottom rows: no command line, mouse-documentation
-line or who line. Tiled panes, the DESKTOP wallpaper and its windows reach
-the screen's last row, and a tiled frame's area is 128 × 47 cells. The
+line or who line. Tiled panes reach the screen's last row, and a tiled
+frame's area is 128 × 47 cells. On DESKTOP that row is the taskbar (Global
+menu bar, below), and the wallpaper and windows stop above it. The
 command line is the Run box instead, a card 64 cells wide on rows 22 to 24,
 centred across the screen, which F10 and the Desktop menu's `Run...` open:
 its title `Run`, then `> ` and the line with the cursor, then the line's
@@ -385,13 +386,15 @@ programs `/SYS/PIXELS.TXT` lists, `gui_console_open` and the rescue
 console keep their own panes, and when `/BIN/TERM` does not start, the
 text pane opens instead. `TERM=OFF`, or no `TERM=` line, keeps text panes.
 
-A desktop window's body, the part under its 16 pixel title, is at most
-1024 × 736 on the V2 display: the zoomed window is 1024 × 752 including the
-title, between the menu bar and the foot of the screen. 736 is the largest
-height `gui_open_kit` and `gui_resize` accept, V2's limit. On the obsolete
+A tiled pane's body reaches 1024 × 736 on the V2 display, a frame's whole
+area under a 16 pixel title: 736 is the largest height `gui_open_kit` and
+`gui_resize` accept, V2's limit, which a TERM tile can be told. A desktop
+window's body, the part under its 16 pixel title, is at most 1024 × 720
+there: the zoomed window is 1024 × 736 including the title, between the
+menu bar and the taskbar on the screen's last row. On the obsolete
 `emulator_2` profile, which keeps the command line, a window's body is at
-most 1024 × 688 (the zoomed window is 1024 × 704), and a taller image is
-accepted but clipped to the window. Dragging `[#]` stops at the least
+most 1024 × 688 (the zoomed window is 1024 × 704). On either, a taller
+image is accepted but clipped to the window. Dragging `[#]` stops at the least
 body rounded up to whole cells, 8 pixels across and 16 down, and at no
 less than the desktop's 192 × 80 window. A window opened with a least body
 of 320 × 200 stops at a body of 320 × 208.
@@ -453,13 +456,18 @@ bar ends with the System Settings corner in every look, so its window list
 is always a click away. No frame shows a Logo button any
 more: Logo is the desktop object `LOGO.OBJ` and the `logo` command.
 
-V2 has no taskbar. On `emulator_2` the taskbar on row 46 of DESKTOP starts
-with the frame switch: `MAIN` (pixels 0 to 47), which shows MAIN, and
-`DESKTOP` (48 to 119), drawn pressed because DESKTOP is shown, so a click
-on it changes nothing. A button for each window follows from cell 16,
-every 18 cells, 136 pixels wide. The Desktop menu lists every other frame,
-so each is a click away from DESKTOP, the System Settings corner lists the
-windows, and F12, F9 and the `frame` command still reach every frame.
+DESKTOP's taskbar is on the screen's last row, row 47, on V2 and on row
+46 on `emulator_2`, in every theme; tiled frames have none, and on V2 their
+panes take that row. It starts with the frame switch: `MAIN` (pixels 0 to
+47), which shows MAIN, and `DESKTOP` (48 to 119), drawn pressed because
+DESKTOP is shown, so a click on it changes nothing. A button for each
+window follows from cell 16, every 18 cells, 136 pixels wide, in pane slot
+order, so buttons stay put when the stacking order changes. A click on a
+window's button focuses and raises it, restoring it when minimised, and
+minimises it when it is already focused. The Desktop menu lists every
+other frame, so each is a click away from DESKTOP, the System Settings
+corner lists the windows too, and F12, F9 and the `frame` command still
+reach every frame.
 
 A window describes its menus with menu set (type 15, `GuiMenuSet`): its
 current image handle and a `KSharedRange` holding a 32-bit count, then that
@@ -924,7 +932,10 @@ then the test reads the bar's text from the raster, chooses items by click and b
 checks that a stale tree, a disabled item and Alt's letter send nothing, and that a shell shows the
 Desktop menu. F10 and the Desktop menu's `Run...` must open the Run box, which completes a name with
 Tab, recalls the history with Up and Down, runs a command and a program and closes, and closes on Escape without the probe seeing the typing; `not found` must show in
-the bar, and MAIN's pane must reach the screen's last row. It also checks the class registry's list,
+the bar, and MAIN's pane must reach the screen's last row. On DESKTOP the taskbar must show its switch
+and the probe's button on that row in FRIENDLY and in WORK, the button's light must turn from mint to
+amber as the probe minimises, a click on it must restore the probe, and a zoomed probe must stop above
+the taskbar. It also checks the class registry's list,
 the System corner's window list, which marks and restores a minimised window in FRIENDLY and in WORK, a frame shown from the Desktop menu,
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
