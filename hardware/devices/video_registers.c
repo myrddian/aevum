@@ -137,7 +137,9 @@ uint64_t video_register_access(uint8_t *state, uint32_t offset, bool write, uint
     if (reg.access == READ_ONLY) {
         return BUS_REFUSAL(DIRECTION);
     }
-    if (!video_word_valid(reg.word, data)) {
+    bool valid = reg.word == VIDEO_RASTER ? video_raster_valid(state, data)
+                                          : video_word_valid(reg.word, data);
+    if (!valid) {
         return BUS_REFUSAL(VALUE);
     }
     video_write(state, reg.word, data);

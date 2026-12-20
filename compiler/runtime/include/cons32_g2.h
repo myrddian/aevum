@@ -20,6 +20,8 @@
 #define CONS32_G2_640 1u
 #define CONS32_G2_TEXT_OVERLAY 1u
 #define CONS32_G2_HIDDEN 2u
+/* A true-colour raster (ADR 0071), with either mode, on a compact device with PP_CAPS bit 5. */
+#define CONS32_G2_TRUECOLOUR 4u
 
 /* g2_submit's flags, g2_frame_wait's events and a draw command's source for the screen. */
 #define CONS32_G2_FLIP 1u
@@ -182,6 +184,16 @@ Cons32DeviceStatus g2_raw_commit(uint32_t flags, uint32_t *fence);
 Cons32DeviceStatus g2_raw_result(uint32_t *code, uint32_t *index, uint32_t *cost);
 Cons32DeviceStatus g2_raw_stop(void);
 Cons32DeviceStatus g2_raw_end(void);
+
+/* True colour (spec/abi/libg2-v1.md#true-colour), in raw list mode: fills and blits of XRGB
+ * words into the back raster page, at most CONS32_G2_TC_OPS a commit. A blit reads an asset as
+ * rows of `stride` bytes; with CONS32_G2_TC_REPEAT_ROW every row reads the first. */
+#define CONS32_G2_TC_OPS 14u
+#define CONS32_G2_TC_REPEAT_ROW 1u
+Cons32DeviceStatus g2_tc_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t rgb);
+Cons32DeviceStatus g2_tc_blit(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t asset,
+                              uint32_t offset, uint32_t stride, uint32_t flags);
+Cons32DeviceStatus g2_tc_commit(uint32_t flags, uint32_t *fence);
 
 #endif
 

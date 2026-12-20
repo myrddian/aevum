@@ -148,6 +148,8 @@ enum gfx2_code {
 /* Display pages (command-list ISA v1, frame descriptor). */
 #define GFX2_RASTER_PAGE_BYTES UINT32_C(786432)
 #define GFX2_SCENE_PAGE_BYTES UINT32_C(307200)
+/* A true-colour raster page, 1024 x 768 words, in both resolutions (ADR 0071). */
+#define GFX2_TRUECOLOUR_PAGE_BYTES UINT32_C(3145728)
 #define GFX2_SCENE_SIZE_RESET ((UINT32_C(480) << 16) | UINT32_C(640))
 
 /* The register page F005C300-F005C3FF, as offsets from the video base F005C000. */
@@ -339,6 +341,11 @@ void gfx2_advance_quiet(uint8_t *state, uint32_t edges);
 /* Composition sources in VRAM (gfx2_compose.c). NULL when a binding would run past VRAM. */
 const uint8_t *gfx2_front_raster(const uint8_t *state);
 const uint8_t *gfx2_front_scene(const uint8_t *state);
+
+/* RASTER bit 1 selects the true-colour raster on the compact board (ADR 0071). Its pages hold
+ * GFX2_TRUECOLOUR_PAGE_BYTES; indexed pages hold GFX2_RASTER_PAGE_BYTES. */
+bool gfx2_truecolour(const uint8_t *state);
+uint32_t gfx2_raster_page_bytes(const uint8_t *state);
 
 #endif
 

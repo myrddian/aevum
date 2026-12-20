@@ -13,6 +13,7 @@ run duel       Watch two Robo-Soccer programs compete.
 run robo2      Train Robo-Soccer players on V2.
 run copblit    Copper and Blitter. Filled faces and a wavy logo.
 run copblit2   Native V2 wireframe and Copper showcase.
+run truecol    True-colour raster: gradients, panels and text.
 run maze       3 for Star Seeker. Q to Lisp, :quit to shell.
 
 Type more /DEMO/README.TXT for the full list.

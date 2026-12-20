@@ -5,7 +5,7 @@ module stream_test;
 	bit clk_c, guest_reset=1, boot_hold, control_we, dispatch_we;
 	always #5 clk_c=!clk_c;
 	bit [11:0] program_addr;
-	bit [63:0] program_data;
+	bit [63:0] program_data, edge_time;
 	wire program_accepted;
 	wire [2:0] phase;
 	wire [1:0] cpu_cmd;

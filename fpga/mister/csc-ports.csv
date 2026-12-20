@@ -62,6 +62,7 @@ DISK_AUX,DISK,CSC,32,disk_aux_irq3,1
 SYS_AUX,CSC,SYS,32,sys_aux_advance,1
 SYS_AUX,CSC,SYS,32,sys_aux_events,6
 SYS_AUX,SYS,CSC,32,sys_aux_irq,1
+TIME,SYS,CPU,32,edge_time,64
 PCM,SND,MEM,96,pcm_valid,1
 PCM,SND,MEM,96,pcm_write,1
 PCM,SND,MEM,96,pcm_word,16

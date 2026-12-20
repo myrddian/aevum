@@ -59,7 +59,7 @@ static void limits(uint8_t *state)
     assert(!gfx2_cp_dispatch(&cp, state, BANDS1 | 96, args));
     args[0] = 0;
     args[1] = SIZE(2, 2);
-    assert(gfx2_cp_dispatch(&cp, state, DRAW, args) == GFX2_BOUNDS);
+    assert(gfx2_cp_dispatch(&cp, state, DRAW, args) == GFX2_TRANSFER); /* Any size (ADR 0071). */
     args[1] = SIZE(3, 2);
     assert(gfx2_cp_dispatch(&cp, state, DRAW, args) == GFX2_TRANSFER);
     assert(gfx2_cp_dispatch(&cp, state, ENDB, NULL) == GFX2_STATE);

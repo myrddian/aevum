@@ -31,6 +31,7 @@ module cons32_dual_soc #(parameter integer RAM_BITS = 24) (
 	wire [1:0] cpu_age = cpu_waited >= 3 ? 2'd3 : cpu_waited[1:0];
 
 	cons32_cpu #(.ARBITRATED_BUS(1),.RAM_BITS(RAM_BITS)) cpu (.clk, .reset, .host_hold(download || boot_hold), .irq,
+		.edge_time(64'd0),
 		.control_we, .dispatch_we, .program_addr, .program_data, .program_accepted(accepted),
 		.bus_ready(cpu_ready), .bus_error(cpu_error), .bus_refused(|reason), .refusal_reason({5'd0,reason}),
 		.bus_rdata(cpu_q), .deny_own(hold_cpu), .deny_prefetch(prefetch_hold),

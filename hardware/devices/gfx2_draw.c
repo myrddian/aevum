@@ -46,7 +46,8 @@ static void draw_clip(const Gfx2Cp *cp, Video_Box box, Gfx2Rect *rect)
     Gfx2Surface target = {0};
     (void)gfx2_surface_read(cp->set, cp->band.target, &target);
     int32_t top = (int32_t)gfx2_band_top(cp);
-    Video_Box band = {0, top, (int32_t)target.width, top + (int32_t)gfx2_band_rows(cp)};
+    uint32_t shift = cp->band.format ? cp->band.format - 1 : 0; /* A numerical band in elements. */
+    Video_Box band = {0, top, (int32_t)(target.width >> shift), top + (int32_t)gfx2_band_rows(cp)};
     Video_Box clipped = video_intersect(box, band);
     *rect = (Gfx2Rect){0, 0, 0, 0};
     if (clipped.left < clipped.right && clipped.top < clipped.bottom) {

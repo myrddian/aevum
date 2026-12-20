@@ -49,12 +49,14 @@ void test_gfx2_timeline(void);
 void test_gfx2_timeline_state(void);
 void test_gfx2_timeline_detail(void);
 void test_gfx2_timeline_bound(void);
+void test_gfx2_truecolour(void);
 
 int main(void)
 {
     test_compact_probes();
     test_compute();
     test_gfx2_compact();
+    test_gfx2_truecolour();
     test_gfx2_config();
     test_gfx2_cache();
     test_gfx2_reset();

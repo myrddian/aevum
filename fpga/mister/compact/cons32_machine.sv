@@ -87,6 +87,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	wire disk_aux_advance;
 	wire disk_aux_irq3;
 	wire sys_aux_advance;
+	wire [63:0] edge_time;
 	wire [5:0] sys_aux_events;
 	wire sys_aux_irq;
 	wire pcm_valid;
@@ -164,7 +165,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	assign boot_req=rom_req || native_req;
 	assign boot_rom_upload=rom_req;
 
-	cons32_csc_cpu #(.RAM_BITS(RAM_BITS)) soc (.clk_c,.guest_reset,.boot_hold,.phase,
+	cons32_csc_cpu #(.RAM_BITS(RAM_BITS)) soc (.clk_c,.guest_reset,.boot_hold,.phase,.edge_time,
 		.control_we,.dispatch_we,.program_addr,.program_data,.program_accepted,
 		.cpu_cmd,
 		.cpu_addr,
@@ -331,6 +332,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		.slot3_sel,
 		.slot3_rdata,
 		.slot3_status,
+		.edge_time,
 		.sys_aux_advance,
 		.sys_aux_events,
 		.sys_aux_irq);

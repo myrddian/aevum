@@ -40,6 +40,7 @@ CPU, MMU → physical CPU port ⇄ CSC arbiter ⇄ list 0, list 1
 | SND_AUX | CSC → SND | 32 | 0 | 1 | 1 |
 | DISK_AUX | CSC → DISK | 32 | 1 | 1 | 2 |
 | SYS_AUX | CSC → SYS | 32 | 7 | 1 | 8 |
+| TIME | SYS → CPU | 32 | 64 | 0 | 64 |
 | PCM | SND → MEM | 96 | 50 | 34 | 84 |
 | SEQ0 | CSC → SEQ0 | 32 | 74 | 103 | 177 |
 | SEQ1 | CSC → SEQ1 | 32 | 74 | 103 | 177 |
@@ -314,6 +315,8 @@ finishes on the same edge. The output holds a stalled pixel until it
 is consumed or cancelled.
 
 GFX_AUX carries the graphics startup indication and IRQ events. SND_AUX and DISK_AUX carry IRQ events. DISK_AUX and SYS_AUX advance are C-domain run enables for disk and SYS. SYS derives the local timer tick from its run enable. CSC collects the six external event bits and forwards them on SYS_AUX. SYS owns the IRQ registers and returns the enabled IRQ level. See [event ordering](csc-map.md#sound-interrupt-and-lists). Internal SYS paths to the five functions are private. The text mirror receives one successful text write and the board mux receives text_selected.
+
+TIME carries the machine timebase ([ADR 0072](../../docs/adr/0072-machine-timebase.md)). SYS counts its timer ticks in a 64-bit register and drives it to the CPU. Only the CPU clock context reads it. It is registered and carries no transaction state, so the CPU transaction rules above still hold.
 
 The combined loader's initialized input comes from MEM and the supervisor incorporates hold_cpu into boot_hold. A supervisor port budget for this function is 14 bits. Inputs are clk_c, cold, warm, download, native_dl, rom_dl, hold_cpu, loaded, sup_quiesced and sup_start_ready. Outputs are sup_quiesce, guest_reset, boot_hold and the host wait contribution. The board combines the latter with loader stall. The supervisor keeps this boot status flow separate from guest MMIO. LOADER produces address, data and both programming strobes and consumes program_accepted. For graphics the packed DDR3 and scaler member lists are unchanged in [v2_review_pkg](../graphic/compact/v2_review_pkg.sv#L292-L318). Host SD, keyboard, stereo and video payloads retain the [board protocols](compact/cons32_machine.sv). Input push samples one event at C, disk data uses the SD acknowledgement window, audio publishes stereo on sample ticks and the video mux changes selection in blank. These data paths never enter the physical CPU read mux.
 

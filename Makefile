@@ -689,7 +689,8 @@ LIBG2_NAMES = g2_open g2_close g2_caps g2_submit g2_list_init g2_frame_wait g2_f
               g2_glyph_load g2_glyph_read g2_font_read g2_copper_commit g2_copper_disable \
               g2_asset_alloc g2_asset_free g2_asset_info g2_asset_upload g2_asset_surface \
               g2_raw_begin g2_raw_words g2_raw_managed g2_raw_slot g2_raw_commit g2_raw_result g2_raw_stop g2_raw_end \
-              g2_list_measure g2_text_atlas g2_font_reload g2_restore g2_raw_patch
+              g2_list_measure g2_text_atlas g2_font_reload g2_restore g2_raw_patch \
+              g2_tc_fill g2_tc_blit g2_tc_commit
 # The library's commit and owner part, and the probe build's switch (system/libg2/probe/), exported
 # for its probes only by build/libg2-core.o.
 LIBG2_CORE_NAMES = g2_driver_glyph_rows g2_driver_glyph_fill g2_driver_glyph_move \
@@ -870,7 +871,8 @@ DESKTOP_LISP = system/lisp/desktop/DESKTOP.LSP
 build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) examples/gui/HERO.PX \
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
-                     build/programs/LOSTTEST build/programs/ROBO2 build/cons32-disk $(MANAGED_OBJECTS) build/libg2-driver.o \
+                     build/programs/LOSTTEST build/programs/TRUECOL build/programs/ROBO2 build/cons32-disk \
+                     $(MANAGED_OBJECTS) build/libg2-driver.o \
                      build/gravitas build/GRAV.DAT \
                      build/patchbay build/BAY.DAT \
                      build/overtone build/OVER.DSP build/PANEL.DAT \
@@ -904,6 +906,7 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
 	build/cons32-disk $@.tmp put build/libgfxcore.o /SYS/LIB/LIBGFXCORE.O
 	build/cons32-disk $@.tmp put build/programs/COPBLIT2 /DEMO/COPBLIT2
 	build/cons32-disk $@.tmp put build/programs/LOSTTEST /DEMO/LOSTTEST
+	build/cons32-disk $@.tmp put build/programs/TRUECOL /DEMO/TRUECOL
 	build/cons32-disk $@.tmp put build/programs/ROBO2 /DEMO/ROBO2
 	build/cons32-disk $@.tmp put $(DUEL)/DUEL2 /DEMO/DUEL
 	build/cons32-disk $@.tmp put build/gravitas /DEMO/GRAVITAS
@@ -1774,6 +1777,22 @@ build/system-objs/LOSTTEST.o: system/diag/losttest.c $(KERNEL_HEADERS) build/con
 build/programs/LOSTTEST: build/system-objs/LOSTTEST.o build/compat/libg2.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
+
+# TRUECOL draws gradients, panels and text in the true-colour raster (ADR 0071).
+build/system-objs/TRUECOL.o: system/diag/truecol.c $(KERNEL_HEADERS) build/cons32cc $(COMPILER_RUNTIME)
+	mkdir -p $(@D)
+	build/cons32cc --compile-all -c -I kernel/include -o $@ system/diag/truecol.c
+
+build/programs/TRUECOL: build/system-objs/TRUECOL.o build/compat/libg2.o build/libc.o build/cons32-ld
+	mkdir -p $(@D)
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libg2.o
+
+# TRUECOL as the compact emulator's boot session, checked while it animates.
+.PHONY: test-truecol
+test-slow: test-truecol
+test-truecol: build/cons32-monitor build/kernel.c32n build/cons32-disk build/system-v2.img
+	sh tests/integration/kernel/truecol.sh build/cons32-monitor build/kernel.c32n build/cons32-disk \
+	    build/system-v2.img
 
 build/system-objs/GFXDESK.o: $(GRAPHICS_GUEST_SOURCES) examples/graphics/demo.h $(KERNEL_HEADERS) \
                              $(COMPILER_RUNTIME) build/cons32cc

@@ -201,8 +201,10 @@ bool gfx2_retired_zero(const uint8_t *state)
 static bool kept_values_valid(const uint8_t *state)
 {
     for (uint32_t word = 0; word < CONS32_VIDEO_WORDS; word++) {
-        if (video_word_kept(word) &&
-            !video_word_valid((enum video_word)word, video_read(state, (enum video_word)word))) {
+        uint32_t value = video_read(state, (enum video_word)word);
+        bool valid = word == VIDEO_RASTER ? video_raster_valid(state, value)
+                                          : video_word_valid((enum video_word)word, value);
+        if (video_word_kept(word) && !valid) {
             return false;
         }
     }
@@ -250,8 +252,9 @@ static bool page_valid(uint32_t address, uint32_t bytes, uint32_t vram)
 static bool bindings_valid(const uint8_t *state)
 {
     uint32_t vram = reg_read(state, VRAM_BYTES);
-    return page_valid(gfx2_word(state, GFX2_RASTER_PAGE0), GFX2_RASTER_PAGE_BYTES, vram) &&
-           page_valid(gfx2_word(state, GFX2_RASTER_PAGE1), GFX2_RASTER_PAGE_BYTES, vram) &&
+    uint32_t raster = gfx2_raster_page_bytes(state);
+    return page_valid(gfx2_word(state, GFX2_RASTER_PAGE0), raster, vram) &&
+           page_valid(gfx2_word(state, GFX2_RASTER_PAGE1), raster, vram) &&
            page_valid(gfx2_word(state, GFX2_SCENE_PAGE0), GFX2_SCENE_PAGE_BYTES, vram) &&
            page_valid(gfx2_word(state, GFX2_SCENE_PAGE1), GFX2_SCENE_PAGE_BYTES, vram) &&
            gfx2_scene_size_valid(gfx2_word(state, GFX2_SCENE_SIZE));

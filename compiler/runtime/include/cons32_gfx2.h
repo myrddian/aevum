@@ -15,6 +15,7 @@
 #define CONS32_GFX2_PP_CAPS ((const __device uint32_t *)0xF005C370)
 #define CONS32_GFX2_CAP_FIXED_DMA 8u
 #define CONS32_GFX2_CAP_NUMERIC_TEX 16u
+#define CONS32_GFX2_CAP_TRUECOLOUR 32u
 #define CONS32_GFX2_JOB ((__device uint32_t *)0xF005C374)
 #define CONS32_GFX2_JOB_TOKEN ((const __device uint32_t *)0xF005C378)
 #define CONS32_GFX2_JOB_FIRST ((__device uint32_t *)0xF005C37C)

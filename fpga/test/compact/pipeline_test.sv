@@ -9,7 +9,7 @@ module pipeline_test;
 	host_fwd_t host_fwd;
 	write_data_fwd_t write_data_fwd;
 	editing_fwd_t editing_fwd;
-	wire editing_rev_initialized, editing_rev_ready;
+	wire editing_rev_initialized, editing_rev_ready, editing_rev_copying;
 	wire [31:0] editing_rev_data;
 	dispatch_fwd_t dispatch_fwd;
 	dispatch_rev_t dispatch_rev;

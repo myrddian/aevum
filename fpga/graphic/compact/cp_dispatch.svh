@@ -207,11 +207,10 @@ task automatic execute_op;
 				refuse(ENC);
 			else if (op == DRAWD && imm < 32)
 				refuse(DESC);
+			// A numerical band takes any number of DRAWs, clipped in elements (ADR 0071).
 			else if (!band_open || !bound || numerical != (result_format != 0) ||
-				(numerical && (op == DRAWD || populated)))
+				(numerical && op == DRAWD))
 				refuse(STATE);
-			else if (numerical && (arg0 != 0 || arg1 != {3'd0,target_height,5'd0,target_width}))
-				refuse(BOUNDS);
 			else if (numerical) begin
 				check_slot <= 0;
 				state <= CHECK_INPUT;

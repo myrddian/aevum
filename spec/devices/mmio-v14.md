@@ -250,7 +250,9 @@ bytes. A frozen write or another COMMIT receives Busy and changes no byte or sta
    preserves incremental descriptor edits, gate records and LIBG2 shadows. The simulator
    stores slots by role and copies the image at handoff. RTL can forward unchanged words
    or synchronise the released storage. Preserve the observable bytes and the handoff
-   edge without inferring a 20 KiB combinational copy.
+   edge without inferring a 20 KiB combinational copy. The compact RTL synchronises the
+   released bank in the background, and a queued commit starts only after that copy ends
+   ([compact V2](mister-compact-v2.md#graphics-submission-and-errors)).
 
 ## Frame model
 
@@ -352,7 +354,7 @@ both profiles.
 
 | Offsets | Registers | v14 |
 | --- | --- | --- |
-| `008`, `010` | FRAME, RASTER | Kept |
+| `008`, `010` | FRAME, RASTER | Kept. On a compact device with PP_CAPS bit 5, RASTER bit 1 selects the [true-colour raster](../graphics/pp-compute.md#true-colour-raster) |
 | `080–090` | Presentation registers | Kept |
 | `09C`, `0A0` | DISPLAY_COPPER and its status | Kept. The latch moves as step 4 states |
 | `0B0` | GRAPHICS_RELEASE | Kept, with the effects under [Stopping](#stopping) |
@@ -367,7 +369,9 @@ both profiles.
 those of v4, v10 and v11, with two changed sources:
 
 - the raster index of pixel `(x, y)` is the VRAM byte at `raster_front + W × y + x`, where W is
-  640 or 1,024 by RASTER and `raster_front` is the displayed raster page;
+  640 or 1,024 by RASTER bit 0 and `raster_front` is the displayed raster page. With RASTER bit 1
+  set the pixel is instead the little-endian XRGB word at `raster_front + 4 × (W × y + x)`, shown
+  without palette, Copper, regions or text plane, and each raster page holds 3,145,728 bytes;
 - the scene pixel is the VRAM byte at `scene_front + 640 × y + x`, with the scene size recorded at
   publication.
 

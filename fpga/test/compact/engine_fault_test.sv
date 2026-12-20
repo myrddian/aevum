@@ -25,7 +25,7 @@ module engine_fault_test;
 	validation_fwd_t validation_fwd;
 	upload_fwd_t upload_fwd;
 	protection_rev_t protection_rev;
-	wire editing_rev_initialized, editing_rev_ready;
+	wire editing_rev_initialized, editing_rev_ready, editing_rev_copying;
 	wire [31:0] editing_rev_data;
 	shade_fwd_t shade_fwd;
 	copy_fwd_t copy_fwd;

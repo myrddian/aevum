@@ -21,17 +21,15 @@ static uint64_t extent(const Gfx2Surface *s)
     return (uint64_t)s->base + (uint64_t)(s->height - 1) * s->stride + s->row_bytes;
 }
 
-static uint32_t numerical_draw(Gfx2Cp *cp, const uint32_t *args)
+/* A numerical band takes any number of DRAWs, each clipped in elements (ADR 0071). A managed
+ * view overlapping a roleless target is TRANSFER. A display page never overlaps one. */
+static uint32_t numerical_draw(Gfx2Cp *cp)
 {
     Gfx2Surface dst, src;
-    if (cp->band.populated || !gfx2_surface_read(cp->set, cp->band.target, &dst)) {
+    if (!gfx2_surface_read(cp->set, cp->band.target, &dst)) {
         return GFX2_STATE;
     }
-    uint32_t elements = dst.width >> (cp->band.format - 1);
-    if (args[0] || args[1] != (dst.height << 16 | elements)) {
-        return GFX2_BOUNDS;
-    }
-    for (uint32_t i = 0; i <= GFX2_SURFACE_BINDINGS; i++) {
+    for (uint32_t i = 0; dst.role == GFX2_ROLE_NONE && i <= GFX2_SURFACE_BINDINGS; i++) {
         uint32_t slot = i < GFX2_SURFACE_BINDINGS ? cp->surface[i] : cp->rowtab.slot;
         if (gfx2_surface_read(cp->set, slot, &src) && src.managed &&
             src.base < extent(&dst) && dst.base < extent(&src)) {
@@ -64,7 +62,7 @@ static uint32_t dispatch_draw(Gfx2Cp *cp, uint32_t header, const uint32_t *args)
         return code;
     }
     if (cp->numerical) {
-        code = numerical_draw(cp, args);
+        code = numerical_draw(cp);
         if (code != GFX2_VALID) {
             return code;
         }
