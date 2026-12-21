@@ -76,9 +76,16 @@ def code_work_theme(desk):
     park(desk)
     theme(desk, "WORK")
     keyword, plain, comment = cell(10, 1), cell(10, 12), cell(8, 1)
+
+    def inverted():
+        return desk.pixel(*keyword) == desk.pixel(*comment) != desk.pixel(*plain)
+
+    # The boot shells' TERM windows redraw for the theme too, so the code view may take a few frames.
+    try:
+        desk.wait(inverted, "the WORK theme's inverted keywords", ticks=20)
+    except AssertionError:
+        raise AssertionError((desk.pixel(*keyword), desk.pixel(*comment), desk.pixel(*plain))) from None
     assert desk.find("static", *keyword, 1, 1), "static unreadable"
-    assert desk.pixel(*keyword) == desk.pixel(*comment) != desk.pixel(*plain), \
-        (desk.pixel(*keyword), desk.pixel(*comment), desk.pixel(*plain))
     theme(desk, "FRIENDLY")
 
 

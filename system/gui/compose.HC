@@ -4,6 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "draw_gpu.HC"
+
 static Bool covered[GUI_PANES_MAX], patching;
 
 // Subtract higher windows from an upload to the single-buffered map.
@@ -11,6 +13,23 @@ static Bool covered[GUI_PANES_MAX], patching;
 // The original stride is retained, including for a partial bottom edge.
 static U0 ClipRows(I32 z, I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
 {
+    // Intersect the original run with the disjoint damage first, before
+    // higher windows can split it into many fragments outside the patch.
+    if (patching) {
+        CoreRect row = {x * 8, y * 16, w * 8, h * 16};
+        patching = false;
+        for (I32 i = 0; i < glyph_damage.count && !failure; i++) {
+            CoreRect hit;
+            if (Intersect(row, glyph_damage.area[i], &hit)) {
+                I32 left = hit.x / 8;
+                I32 top = hit.y / 16;
+                U32 *src = words + (top - y) * stride + left - x;
+                ClipRows(z, left, top, src, stride, hit.w / 8, hit.h / 16);
+            }
+        }
+        patching = true;
+        return;
+    }
     while (!failure && z < stack_size) {
         class Pane *p = &clip_gui->panes[stack_order[z++]];
         if (p->hidden) {
@@ -37,29 +56,18 @@ static U0 ClipRows(I32 z, I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
         }
         return;
     }
-    if (!failure && patching) {
-        CoreRect row = {x * 8, y * 16, w * 8, h * 16};
-        for (I32 i = 0; i < glyph_damage.count && !failure; i++) {
-            CoreRect hit;
-            if (Intersect(row, glyph_damage.area[i], &hit)) {
-                I32 left = hit.x / 8;
-                I32 top = hit.y / 16;
-                U32 *src = words + (top - y) * stride + left - x;
-                DisplayRows(left, top, src, stride, hit.w / 8, hit.h / 16);
-            }
-        }
-    } else if (!failure) {
+    if (!failure) {
         DisplayRows(x, y, words, stride, w, h);
     }
 }
 
 // A clipped replay of a retained ring must not scroll or fill outside
 // the patch. Normal console changes still reach all visible rows.
-static Bool Touches(CoreRect r)
+static Bool Touches(class GuiState *g, I32 z, CoreRect r)
 {
     CoreRect hit;
     for (I32 i = 0; i < glyph_damage.count; i++) {
-        if (Intersect(glyph_damage.area[i], r, &hit)) {
+        if (Intersect(glyph_damage.area[i], r, &hit) && (z + 1 == stack_size || Repair(g, stack_size - 1, hit, z))) {
             return true;
         }
     }
@@ -103,27 +111,43 @@ static U0 DeskGlyphs(class GuiState *g, Bool repaint)
     } else if (glyph_damage.count) {
         ClearExposed(g);
     }
-    for (I32 z = 0; z < stack_size; z++) {
+    // Lower panes already clip to every window above them. Repair
+    // the front window first, even when another console is scrolling.
+    for (I32 z = stack_size - 1; z >= 0; z--) {
         I32 slot = stack_order[z];
         class Pane *p = &g->panes[slot];
         if (p->hidden || covered[slot]) {
             continue;
         }
-        Bool exposed = glyph_damage.count && Touches(Bounds(p));
+        // Keep the covered windows and their pending text intact while
+        // moving the outline. Apply changes on the release repaint.
+        if ((preview || held_window == top) && slot != top && !repaint && !glyph_damage.count && !p->title_dirty) {
+            continue;
+        }
+        Bool exposed = glyph_damage.count && ((slot == top && p->title_dirty) || Touches(g, z, Bounds(p)));
         Bool text = p->kind == PANE_TEXT;
-        Bool changed = text && (p->inks != pane_inks || ConChanged(p->console) != p->changed);
+        // While the top window moves, expose the last complete rows of
+        // lower consoles. Keep their stamps so the next stationary pass
+        // picks up every intervening write, including a ring rotation.
+        Bool retained = held_window == top && slot != top && !repaint && glyph_damage.count &&
+                        text && p->cells && p->inks == pane_inks && !p->title_dirty && !p->scroll;
+        Bool changed = text && !retained && (p->title_dirty || p->inks != pane_inks ||
+                                             ConChanged(p->console) != p->changed);
         if (!repaint && !exposed && !changed && !p->title_dirty) {
             continue;
         }
         if (visible) {
             DragRestore(false);
         }
-        patching = exposed && !changed && !p->title_dirty;
+        patching = exposed && !changed && !p->title_dirty && held_window != slot;
         if (slot != top || patching) {
             clip_gui = g;
             clip_start = z + 1;
         }
-        if (text) {
+        if (retained) {
+            DeskTitle(p, &g->theme);
+            ReplayRows(p);
+        } else if (text) {
             TextPaneDraw(p, &g->theme, repaint || exposed);
         } else {
             DeskTitle(p, &g->theme);
@@ -134,6 +158,43 @@ static U0 DeskGlyphs(class GuiState *g, Bool repaint)
     glyph_damage.count = 0;
 }
 
+// Gives the pane a texture of its whole surface, unless it has one, and its image a view of that,
+// unless it has a live one. made says whether the view is new, so the texture is to be drawn again
+// whole. Returns 0, or the device's status.
+static I32 PaneTexture(class Pane *p, Bool *made)
+{
+    I32 w = p->surface_w;
+    I32 h = p->surface_h;
+    CoreSurface info;
+    CoreSurface s = {0, w, h, w, 8, CORE_VRAM, 0, 0};
+    Bool fresh = !p->texture;
+    I32 status;
+
+    *made = false;
+    if (fresh) {
+        status = core_alloc(display, CORE_VRAM, w * h, 0, &p->texture);
+        if (status) {
+            return status;
+        }
+        desk_textures++;
+    }
+    // A new texture's image is never an old view, which in a tiled frame views the staging allocation.
+    if (!fresh && p->image && !core_view_info(display, p->image, &info)) {
+        return 0;
+    }
+    *made = true;
+    return core_view(display, p->texture, &s, &p->image);
+}
+
+static U0 PatchDamage(class GuiState *g, class Pane *p, I32 z, I32 *dirty)
+{
+    CoreRect area = {p->x + dirty[0], p->y + 16 + dirty[1], dirty[2], dirty[3]};
+    CoreRect hit;
+    if (Intersect(area, Bounds(p), &hit)) {
+        DamageVisible(g, z + 1, hit);
+    }
+}
+
 // A desktop window keeps its full image. Neither moving it nor exposing
 // a previously covered part needs an upload. Upload each image before
 // recording any command that uses it, including a packed patch copy.
@@ -142,8 +203,7 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     I32 dirty[4];
     I32 w = p->surface_w;
     I32 h = p->surface_h;
-    CoreSurface info;
-    CoreSurface s = {0, w, h, w, 8, CORE_VRAM, 0, 0};
+    Bool made;
     Bool damage = p->kind == PANE_PIXELS && ConDamageTake(p->console, dirty) == 1;
     Bool update = p->shared_dirty;
     if (p->kind == PANE_SHARED && p->patch[2]) {
@@ -153,13 +213,11 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
     if (p->image && !update && !damage && !(g->dirty & GUI_DIRTY_DESKTOP) && !glyph_damage.count) {
         return;
     }
-    if (!p->texture) {
-        failure = core_alloc(display, CORE_VRAM, w * h, 0, &p->texture);
-        desk_textures += failure == 0;
-    }
-    if (!failure && (!p->image || core_view_info(display, p->image, &info))) {
-        failure = core_view(display, p->texture, &s, &p->image);
-        update = true;
+    failure = PaneTexture(p, &made);
+    update = update || made;
+    // The GUI's copy of a window drawn on the GPU is stale: a lost image is drawn again by its client.
+    if (update && p->draw_gpu) {
+        DrawExpose(p);
     }
     if (!failure && update) {
         dirty[0] = 0;
@@ -168,28 +226,52 @@ static U0 DeskUpload(class GuiState *g, class Pane *p, I32 z)
         dirty[3] = h;
     }
     if (!failure && (update || damage)) {
-        ScreenUpload(p, dirty[0], dirty[1], dirty[2], dirty[3]);
-        CoreRect area = {p->x + dirty[0], p->y + 16 + dirty[1], dirty[2], dirty[3]};
-        CoreRect hit;
-        if (Intersect(area, Bounds(p), &hit)) {
-            DamageVisible(g, z + 1, hit);
+        if (!update && p->kind == PANE_SHARED && p->patch_part_count > 1 &&
+            p->patch_part_count <= GUI_PATCH_PARTS) {
+            ScreenUploadParts(p, p->patch_parts, p->patch_part_count);
+            // Two distant patches need not repaint the intervening surface.
+            for (I32 i = 0; i < p->patch_part_count; i++) {
+                PatchDamage(g, p, z, p->patch_parts + i * 4);
+            }
+        } else {
+            ScreenUpload(p, dirty[0], dirty[1], dirty[2], dirty[3]);
+            PatchDamage(g, p, z, dirty);
         }
     }
     p->shared_dirty = failure != 0;
     memset(p->patch, 0, sizeof(p->patch));
+    p->patch_part_count = 0;
+}
+
+// Releases the texture *slot holds, if any, and empties it.
+static U0 TextureRelease(CoreResource *slot)
+{
+    if (*slot && !failure) {
+        failure = core_release(display, *slot);
+        if (!failure) {
+            *slot = 0;
+            desk_textures--;
+        }
+    }
+}
+
+// Releases the textures of windows closed or resized, in any frame, before a frame allocates any.
+static U0 TexturesRelease()
+{
+    // A list just submitted ahead of the frame pins the texture it drew into until it has run, and
+    // CORE will not release a pinned one: a window closed or resized in the list's turn waits here.
+    for (I32 i = 0; i < GUI_PANES_MAX && !failure; i++) {
+        if (retired[i] || retired_start[i]) {
+            ListWait();
+            TextureRelease(&retired[i]);
+            TextureRelease(&retired_start[i]);
+        }
+    }
 }
 
 static U0 DeskImages(class GuiState *g)
 {
-    for (I32 i = 0; i < GUI_PANES_MAX && !failure; i++) {
-        if (retired[i]) {
-            failure = core_release(display, retired[i]);
-            if (!failure) {
-                retired[i] = 0;
-                desk_textures--;
-            }
-        }
-    }
+    TexturesRelease();
     for (I32 z = 0; z < stack_size && !failure; z++) {
         I32 slot = stack_order[z];
         class Pane *p = &g->panes[slot];
@@ -197,7 +279,11 @@ static U0 DeskImages(class GuiState *g)
             continue;
         }
         if (glyph_damage.count || (g->dirty & GUI_DIRTY_DESKTOP)) {
-            covered[slot] = !Repair(g, stack_size - 1, Bounds(p), z);
+            // While dragging the top window, lower text replay already
+            // clips to exposed damage. Avoid a second full occlusion walk.
+            Bool moving = held_window >= 0 && held_window == stack_order[stack_size - 1] &&
+                          p->kind == PANE_TEXT && !(g->dirty & GUI_DIRTY_DESKTOP);
+            covered[slot] = !moving && !Repair(g, stack_size - 1, Bounds(p), z);
         }
         // Keep the last complete pixel image during a rubber-band drag.
         // Do not consume pending damage until the image can be refreshed.
@@ -243,18 +329,40 @@ static U0 DeskPrepare(class GuiState *g)
     }
 }
 
-// The page's repair, then an open menu again where the repair reached it (menudrop.HC).
+// The page's repair, then the Run box and an open menu again where the repair reached them
+// (runbox.HC, menudrop.HC).
 static U0 DeskRepair(class GuiState *g)
 {
     Bool menu = MenuDropTouched(g);
+    Bool run = run_shown && RunTouched(g);
     RepairPage(g);
+    if (run) {
+        RunPaint(g);
+    }
     if (menu) {
         MenuDropPaint(g);
     }
 }
 
+// Starts a frame: false while it is held for a step still open (DrawHold). Otherwise the frame gets
+// a draft of its own, after the lists recorded since the last one.
+static Bool DeskBegin(class GuiState *g)
+{
+    if (DrawHold(g)) {
+        g->presented = false;
+        return false;
+    }
+    if (recording && list_only) {
+        GpuFlush();
+    }
+    return true;
+}
+
 static Bool DeskDraw(class GuiState *g)
 {
+    if (!DeskBegin(g)) {
+        return false;
+    }
     if (glyph_damage.count > DAMAGE_MAX) {
         DeskDirty(g);
     }
@@ -278,6 +386,15 @@ static Bool DeskDraw(class GuiState *g)
     g->presented = false;
     if (!CompactDisplay()) {
         ScreenSubmit();
+        // Finish live text resizes before repainting the glyph plane. Even
+        // if the release ended the drag this frame, the console gets its event.
+        if (live_console >= 0) {
+            class Pane *p = &g->panes[live_console];
+            if (p->used && p->resize_deferred && p->columns) {
+                PaneConsoleResize(p, live_console);
+            }
+            live_console = -1;
+        }
         // Keep the old text and preview until the matching raster is ready.
         if (force || glyph_damage.count) {
             ScreenPublish(g);
@@ -292,6 +409,9 @@ static Bool DeskDraw(class GuiState *g)
         if (inspected >= 0) {
             InspectDraw(&g->theme);
         }
+    }
+    if (run_shown) {
+        RunCells(g);
     }
     MenuDropCells(g);
     DragPaint(&g->theme);

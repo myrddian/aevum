@@ -6,6 +6,7 @@
 
 #include "units.h"
 #include "context.h"
+#include "mmu.h"
 #include "fetch.h"
 #include "refresh.h"
 #include "stack.h"
@@ -48,6 +49,9 @@ uint32_t unit_read_m(const Cpu *cpu, const Microinstruction *ins)
     case M_FAULT_ADDRESS: return cpu->exec.fault_address;
     case M_FAULT_PC: return cpu->exec.fault_pc;
     case M_CTX:
+        if (mmu_reads_context(cpu, ins->a)) {
+            return mmu_context_read(cpu, ins->a);
+        }
         return ins->a == CTX_LIVE_OPERANDS ? cpu->stack.count : context_read(&cpu->exec, ins->a);
     default: return ins->m < CONS32_M_WORDS ? cpu->exec.m[ins->m] : fetch_read_m(cpu, ins);
     }
@@ -65,6 +69,8 @@ BusOutcome unit_sample(Cpu *cpu, uint64_t response)
     BusOutcome ended = bus_sample(cpu, response);
     if (ended.purpose == BUS_PREFETCH) {
         fetch_settle(cpu, ended.error, ended.data);
+    } else if (ended.purpose == BUS_WALK) {
+        mmu_walk_reply(cpu, ended.error, ended.data);
     } else if (ended.purpose != BUS_NONE && ended.purpose != BUS_OWN && !ended.error) {
         stack_settle(cpu, ended.purpose, ended.data);
         if (latched.command == CONS32_BUS_WRITE) {
@@ -80,28 +86,54 @@ static bool needs_own(const Microinstruction *ins)
     return ins->mem != MEM_NONE || ins->m == M_RPOP || rpush;
 }
 
+/*
+ * The protected profile translates the access before it is latched. A user miss starts a data
+ * walk and waits. A rejected access faults with Memory_Error and is never issued.
+ */
+static UnitStatus translate_own(Cpu *cpu, const Microinstruction *ins, uint32_t *address)
+{
+    if (!mmu_user(cpu)) {
+        return (UnitStatus){UNIT_OK, 0};
+    }
+    uint32_t va = *address;
+    uint32_t status = mmu_translate(cpu, true, va, mmu_data_write(ins), address);
+    if (status == MMU_MISS) {
+        mmu_walk_start(cpu, true, va);
+        return (UnitStatus){UNIT_STALL, 0};
+    }
+    if (status != MMU_OK) {
+        return (UnitStatus){UNIT_FAULT, CONS32_MEMORY_ERROR};
+    }
+    return (UnitStatus){UNIT_OK, 0};
+}
+
 /* Step 4 for the own transaction: MEM after its coherence write-back, RPUSH or RPOP. */
-static void latch_own(Cpu *cpu, const Microinstruction *ins, bool own_allowed)
+static UnitStatus latch_own(Cpu *cpu, const Microinstruction *ins, bool own_allowed)
 {
     uint32_t m = unit_read_m(cpu, ins);
     uint32_t l = unit_read_l(cpu, ins);
     uint32_t value = cons32_alu(ins->alu, l, m, ins->position, ins->width).value;
+    bool rpop = ins->m == M_RPOP;
+    uint32_t address = ins->mem != MEM_NONE ? value : rpop ? cpu->stack.rsp : cpu->stack.rsp - 4u;
+    if ((ins->mem != MEM_NONE && stack_write_back(cpu, value)) || !own_allowed) {
+        return (UnitStatus){UNIT_STALL, 0};
+    }
+    UnitStatus translated = translate_own(cpu, ins, &address);
+    if (translated.kind != UNIT_OK) {
+        return translated;
+    }
     if (ins->mem == MEM_NONE) {
-        if (own_allowed) {
-            fetch_latch_return(cpu, ins, value);
-        }
-        return;
+        fetch_latch_return(cpu, ins, address, value);
+        return (UnitStatus){UNIT_STALL, 0};
     }
-    if (stack_write_back(cpu, value) || !own_allowed) {
-        return;
-    }
-    BusRequest request = bus_memory_request(ins, value, m);
+    BusRequest request = bus_memory_request(ins, address, m);
     bus_latch(cpu, BUS_OWN, request.command, request.address, request.data, request.lanes);
+    return (UnitStatus){UNIT_STALL, 0};
 }
 
 UnitStatus unit_poll(Cpu *cpu, const Microinstruction *ins, BusOutcome ended)
 {
-    if (ended.error && ended.purpose != BUS_PREFETCH) {
+    if (ended.error && ended.purpose != BUS_PREFETCH && ended.purpose != BUS_WALK) {
         return (UnitStatus){UNIT_FAULT, CONS32_MEMORY_ERROR};
     }
     if (ended.purpose == BUS_OWN) {
@@ -126,10 +158,18 @@ UnitStatus unit_poll(Cpu *cpu, const Microinstruction *ins, BusOutcome ended)
         } else if (!stack_ok) {
             stack_request(cpu, ins);
         } else if (own && ended.purpose != BUS_FILL) {
-            latch_own(cpu, ins, !settling);
+            return latch_own(cpu, ins, !settling);
         }
     }
     return (UnitStatus){UNIT_STALL, 0};
+}
+
+/* A completed user write snoops fetch by its physical address, which the data TLB still holds. */
+static uint32_t written_physical(const Cpu *cpu, uint32_t va)
+{
+    uint32_t physical = va;
+    (void)mmu_translate(cpu, true, va, true, &physical);
+    return physical;
 }
 
 void unit_apply(Cpu *cpu, const Microinstruction *ins, uint32_t m, uint32_t loaded,
@@ -149,9 +189,9 @@ void unit_apply(Cpu *cpu, const Microinstruction *ins, uint32_t m, uint32_t load
     if ((ins->mem == MEM_STORE || ins->mem == MEM_STOREB) && !refused) {
         BusRequest store = bus_memory_request(ins, address, m);
         stack_snoop_write(cpu, store.address, store.data, store.lanes);
-        fetch_snoop_write(cpu, store.address, 4);
+        fetch_snoop_write(cpu, written_physical(cpu, store.address), 4);
     } else if (ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_RPUSH) {
-        fetch_snoop_write(cpu, cpu->stack.rsp - 4u, 4);
+        fetch_snoop_write(cpu, written_physical(cpu, cpu->stack.rsp - 4u), 4);
     }
     fetch_apply(cpu, ins, result->value);
 }

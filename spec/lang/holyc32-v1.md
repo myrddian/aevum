@@ -296,7 +296,8 @@ asm { LIT 5; CALL &Double; DROP }
 ```
 
 - Mnemonics match the case-sensitive stock native assembler names through `NOP`, and `WAITIRQ`,
-  `MOVER`, `FILLR` and `MOVEK`. Add
+  `MOVER`, `FILLR` and `MOVEK`, and the opcodes after them through `SYSCALL` (`52`, the
+  [protected profile](../isa/native-v6.md#optional-protected-cpu-profile)). Add
   `.short` or `.long` to an operand instruction to force its width. A short symbolic
   transfer in an ELF object requires a known text target in the same output section.
   A short immediate must fit its opcode's encoding.

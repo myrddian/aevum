@@ -7,13 +7,27 @@
 #include "components.h"
 
 #include "context.h"
+#include "mmu.h"
 #include "stack.h"
 
-static bool indexed_context_valid(const Microinstruction *ins, bool writes, bool private_operands)
+/* The protected profile adds ROOT, ENTER and CTRL writes and reads of 24-29 (cons32_word_valid). */
+static bool mmu_context_valid(const Microinstruction *ins, bool writes)
+{
+    if (writes) {
+        return ins->a == MMU_CTX_ROOT || ins->a == MMU_CTX_STATUS || ins->a == MMU_CTX_CTRL;
+    }
+    return ins->a >= MMU_CTX_ROOT && ins->a <= MMU_CTX_CTRL;
+}
+
+static bool indexed_context_valid(const Microinstruction *ins, bool writes, bool private_operands,
+                                  bool mmu)
 {
     if (ins->alu != ALU_PASS_M || ins->l != L_A || ins->mem != MEM_NONE || ins->m == M_RPOP ||
         (writes && ins->m == M_CTX)) {
         return false;
+    }
+    if (mmu && mmu_context_valid(ins, writes)) {
+        return true;
     }
     if (writes) {
         return (ins->a >= CTX_FAULT_COUNT && ins->a <= CTX_FAULT_CONTROL) ||
@@ -22,7 +36,7 @@ static bool indexed_context_valid(const Microinstruction *ins, bool writes, bool
     return ins->a >= CTX_FAULT_COUNT && ins->a <= (private_operands ? CTX_LIVE_OPERANDS : CTX_FAULT_CAUSE);
 }
 
-static bool valid_fields(const Microinstruction *ins, bool private_operands)
+static bool valid_fields(const Microinstruction *ins, bool private_operands, bool mmu)
 {
     bool bitfield = ins->alu == ALU_EXTRACT || ins->alu == ALU_DEPOSIT || ins->seq == SEQ_DISPATCH;
     bool uses_rpush = ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_RPUSH;
@@ -41,7 +55,7 @@ static bool valid_fields(const Microinstruction *ins, bool private_operands)
     }
     bool writes_context = ins->dest_kind == DEST_M_SPACE && ins->dest == DEST_CTX;
     if ((ins->m == M_CTX || writes_context) &&
-        (!indexed_context_valid(ins, writes_context, private_operands) || uses_rpush)) {
+        (!indexed_context_valid(ins, writes_context, private_operands, mmu) || uses_rpush)) {
         return false;
     }
     if (bitfield ? ins->position + ins->width > 32 : (ins->position != 0 || ins->width != 1)) {
@@ -85,6 +99,16 @@ bool cons32_decode(uint64_t word, Microinstruction *out)
 
 bool decode_control(uint64_t word, Microinstruction *out, bool private_operands)
 {
+    return decode_profile(word, out, private_operands, false);
+}
+
+bool decode_cpu(const Cpu *cpu, uint64_t word, Microinstruction *out)
+{
+    return decode_profile(word, out, cpu->stack.private_operands, cpu->mmu.present);
+}
+
+bool decode_profile(uint64_t word, Microinstruction *out, bool private_operands, bool mmu)
+{
     Microinstruction ins = {
         .seq = (word >> 60) & 15u,
         .cond = (word >> 57) & 7u,
@@ -102,7 +126,7 @@ bool decode_control(uint64_t word, Microinstruction *out, bool private_operands)
         .width = (word & 31u) + 1u,
     };
 
-    if (!valid_sequencing(word, &ins) || !valid_fields(&ins, private_operands)) {
+    if (!valid_sequencing(word, &ins) || !valid_fields(&ins, private_operands, mmu)) {
         return false;
     }
     stack_decode(&ins);

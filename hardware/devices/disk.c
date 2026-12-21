@@ -6,7 +6,7 @@
 
 #include "disk.h"
 
-#include "internal.h"
+#include "adapter.h"
 
 static void start_command(uint8_t *state, uint32_t command)
 {
@@ -26,7 +26,7 @@ uint64_t disk_start_read(uint8_t *state, uint32_t lba)
     if (lba >= CONS32_SECTOR_COUNT) {
         return BUS_REFUSAL(VALUE);
     }
-    if (reg_read(state, DISK_STATUS) != DISK_IDLE) {
+    if (reg_read(state, DISK_STATUS) != DISK_IDLE || adapter_engaged(state)) {
         return BUS_REFUSAL(BUSY);
     }
     reg_write(state, DISK_LBA, lba);
@@ -65,7 +65,7 @@ uint64_t disk_register_access(uint8_t *state, uint32_t address, bool write, uint
     if (address == DISK_COMMAND_ADDRESS && data > DISK_WRITE) {
         return BUS_REFUSAL(VALUE);
     }
-    if (reg_read(state, DISK_STATUS) == DISK_BUSY) {
+    if (reg_read(state, DISK_STATUS) == DISK_BUSY || adapter_engaged(state)) {
         return BUS_REFUSAL(BUSY);
     }
     if (address == DISK_LBA_ADDRESS) {
@@ -84,7 +84,7 @@ uint64_t disk_register_access(uint8_t *state, uint32_t address, bool write, uint
 uint64_t disk_buffer_access(uint8_t *state, uint32_t address, bool write, uint32_t data,
                             uint32_t lanes)
 {
-    if (reg_read(state, DISK_STATUS) == DISK_BUSY) {
+    if (reg_read(state, DISK_STATUS) == DISK_BUSY || adapter_read(state, ADAPTER_STATE) == ADAPTER_BUSY) {
         return BUS_REFUSAL(BUSY);
     }
     return device_transfer_bytes(state + SECTOR_OFFSET + (address - DISK_BASE), write, data,

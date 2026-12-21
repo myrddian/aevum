@@ -6,12 +6,12 @@
 module gus_port (
 	input logic clk, clk_mem, reset,
 	input logic valid, store,
-	input logic [15:0] word_addr,
+	input logic [19:0] word_addr,
 	input logic [31:0] wdata,
 	output wire done,
 	output logic [31:0] q,
 	output wire aux_valid, aux_write,
-	output wire [15:0] aux_word,
+	output wire [19:0] aux_word,
 	output wire [31:0] aux_data,
 	input logic aux_accept, aux_reply,
 	input logic [31:0] aux_q
@@ -20,7 +20,7 @@ module gus_port (
 	logic ack_a, ack_b, req_a, req_b;
 	logic [31:0] response;
 	logic [1:0] reset_pipe = '1;
-	logic [15:0] address;
+	logic [19:0] address;
 	logic [31:0] payload;
 	logic writing;
 	assign done = outstanding && ack_b == sent;

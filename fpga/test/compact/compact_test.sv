@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 `timescale 1ns/1fs
-module compact_test #(parameter integer RAM_BITS=24);
+module compact_test #(parameter integer RAM_BITS=25);
 	import v2_review_pkg::*;
 	bit gfx_clk;
 	initial begin
@@ -36,13 +36,14 @@ module compact_test #(parameter integer RAM_BITS=24);
 	wire clk, initialized, loaded, cs_n, ras_n, cas_n, we_n;
 	bit native_dl, rom_dl;
 	wire file_wait;
-	bit input_push, mount, readonly_image, ack, buffer_wr;
+	bit input_push, readonly_image, buffer_wr;
+	bit [9:0] mount, ack;
 	bit [31:0] event_word;
 	bit [63:0] image_bytes;
 	bit [7:0] buffer_addr;
 	bit [15:0] buffer_data;
 	wire [31:0] sd_lba;
-	wire sd_rd, sd_wr;
+	wire [9:0] sd_rd, sd_wr;
 	wire [15:0] buffer_q;
 	wire [2:0] phase;
 	wire signed [15:0] audio_left, audio_right;
@@ -50,7 +51,7 @@ module compact_test #(parameter integer RAM_BITS=24);
 	wire [1:0] ba;
 	tri [15:0] dq;
 	reg [7:0] bytes [0:34823];
-	cons32_machine #(.RAM_BITS(RAM_BITS), .SOUND_BITS(18), .ROM_BITS(17)) machine (
+	cons32_machine #(.RAM_BITS(RAM_BITS), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.PSX96(1), .CHIP(0), .RAM_BITS(RAM_BITS+1)) chip0 (.*);
@@ -112,6 +113,7 @@ module compact_test #(parameter integer RAM_BITS=24);
 	`undef LOCAL_CACHE
 `endif
 `ifdef TEST_PROTECTION
+	`include "mmu_walks.svh"
 	bit observed_user, observed_trap, observed_walk;
 	always @(posedge cpu_clk) if (!machine.reset) begin
 		if (machine.soc.cpu.user_mode) begin
@@ -124,6 +126,11 @@ module compact_test #(parameter integer RAM_BITS=24);
 				assert(!machine.soc.cpu.start_own && !machine.soc.cpu.retire);
 			end
 		end
+		// Clocks of each privilege change, for the null system call round trip.
+		if ($test$plusargs("trace_entry") && machine.soc.cpu.leave)
+			$display("LEAVE clock=%0d", machine.soc.cpu.clocks);
+		if ($test$plusargs("trace_entry") && machine.soc.cpu.entering)
+			$display("ENTER clock=%0d", machine.soc.cpu.clocks);
 		if ($test$plusargs("disabled_entry")) begin
 			assert(!machine.soc.cpu.user_mode && !machine.soc.cpu.walk_request);
 		end else if (phase==3) assert(observed_user && observed_trap && observed_walk && !machine.soc.cpu.user_mode);

@@ -37,6 +37,8 @@ typedef struct SeqJob {
     uint32_t allocation, pages, data, bytes, authority, scratch, scratch_bytes;
     uint32_t list_count, descriptor_count;
     bool immutable_data;
+    uint32_t *view; /* Optional mapping of DATA only. Drop before losing ownership. */
+    void (*detach)(struct SeqJob *job);
     uint32_t wait_mask, wait_start, wait_ms;
 } SeqJob;
 
@@ -53,6 +55,18 @@ bool seq_prepared_graphics_active(void);
 bool graphics_owned(const Task *task);
 bool graphics_claimed(void);
 bool seq_available(void);
+
+/* The register seam (seq_bank.c, ADR 0075): every channel register access, on either machine.
+ * seq_bank_store returns the device's refusal, zero when accepted; a refusal's low byte is
+ * SEQ_REFUSED_BUSY for a channel still running. */
+#define SEQ_REFUSED_INVALID 1u
+#define SEQ_REFUSED_BUSY 4u
+uint32_t seq_channel_count(void);
+uint32_t seq_channel_of(const SeqJob *job);
+uint32_t seq_bank_read(uint32_t channel, uint32_t reg);
+uint32_t seq_bank_store(uint32_t channel, uint32_t reg, uint32_t value);
+void seq_bank_write(uint32_t channel, uint32_t reg, uint32_t value);
+bool seq_compact_admitted(const uint32_t *regs);
 bool seq_system_available(uint32_t authority);
 bool seq_sample_available(void);
 int32_t seq_system_open(uint32_t authority, uint32_t target, uint32_t data, uint32_t bytes);
@@ -62,9 +76,9 @@ bool seq_terminal(uint32_t hardware_state);
 SeqJob *seq_find(uint32_t handle);
 SeqJob *seq_find_prepared(uint32_t handle);
 int32_t seq_new_handle(SeqJob *job);
-volatile uint32_t *seq_job_bank(const SeqJob *job);
 uint32_t seq_status_read(const SeqJob *job, SeqStatusInfo *status);
 void seq_reap(void);
+int32_t seq_open_protected(const SeqConfig *config);
 void seq_free_job(SeqJob *job);
 #endif
 

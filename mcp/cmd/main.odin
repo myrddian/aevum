@@ -36,7 +36,9 @@ run_machine :: proc(options: Options) -> bool {
 		return false
 	}
 	ok := mcp.run_stdio(&system, "")
-	return machine.close_disk_session(&system) && ok
+	closed := machine.close_disk_session(&system)
+	saved := machine.save_disk_slots(&system)
+	return closed && saved && ok
 }
 
 load_program_file :: proc(system: ^machine.Machine, path: string) -> bool {

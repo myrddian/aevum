@@ -139,11 +139,18 @@ static Cons32DeviceStatus begin_bitmap_upload(uint32_t handle, uint32_t length, 
         return status;
     }
     const GfxBitmap *entry = bitmap(handle);
+    /* An entire packed extent already has a checked size. Keep the
+     * division for padded sources and short final rows. */
     if (!entry || stride < entry->width || length < entry->width ||
-        entry->height - 1u > (length - entry->width) / stride) {
+        ((stride != entry->stride || length < entry->size) &&
+         entry->height - 1u > (length - entry->width) / stride)) {
         return CONS32_DEVICE_INVALID;
     }
-    gfx_job_begin(GFX_UPLOAD);
+    /* A synchronous V2 upload reads only destination and stride.
+     * It never publishes a resumable job. */
+    if (!sleeps || !GFX_V2()) {
+        gfx_job_begin(GFX_UPLOAD);
+    }
     gfx_surface(handle, &gfx_state.job.destination);
     gfx_state.job.stride = stride;
     return CONS32_DEVICE_PENDING;

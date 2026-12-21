@@ -123,6 +123,9 @@ static Bool Repair(class GuiState *g, I32 z, CoreRect area, I32 stop)
             if (stop < 0) {
                 RepairBody(p, &g->theme, hit);
             }
+            if (hit.w == area.w && hit.h == area.h) {
+                return false;
+            }
             CoreRect rest[4];
             I32 n = Outside(area, hit, rest);
             for (I32 i = 0; i < n; i++) {

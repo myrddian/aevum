@@ -33,33 +33,40 @@ void seq_tick(uint32_t now)
     }
 }
 
-static void receive(SeqJob *job, volatile uint32_t *bank)
+static void receive(SeqJob *job, uint32_t channel)
 {
-    uint32_t events = bank[SQ_EVENTS];
+    uint32_t events = seq_bank_read(channel, SQ_EVENTS);
     if (events == 0) {
         return;
     }
-    if (job->owner != NULL && job->generation == bank[SQ_GENERATION]) {
+    if (job->owner != NULL && job->generation == seq_bank_read(channel, SQ_GENERATION)) {
         job->events |= events;
         if (job->wait_mask != 0 && ((events & job->wait_mask) != 0 ||
-                                  seq_terminal(bank[SQ_STATUS] & 0xffu))) {
+                                  seq_terminal(seq_bank_read(channel, SQ_STATUS) & 0xffu))) {
             wake(job);
         }
     }
-    bank[SQ_ACK] = events;
+    seq_bank_write(channel, SQ_ACK, events);
 }
 
 void seq_interrupt(void)
 {
     if (machine_compact) {
-        /* Each list owner polls its sticky EVENTS. There is no global pending bank. */
+        /* There is no pending register: read the EVENTS of each bank that runs a kernel job,
+         * which are all of them now that the kernel owns both (ADR 0075). */
+        for (uint32_t i = 0; i < seq_channel_count(); i++) {
+            if (seq_jobs[i].generation != 0) {
+                receive(&seq_jobs[i], i);
+            }
+        }
         *CONS32_IRQ_ACK = IRQ_SEQ;
+        seq_reap();
         return;
     }
     uint32_t pending = *(__device uint32_t *)0xf005e008u;
     for (uint32_t i = 0; i < SEQ_CHANNELS; i++) {
         if ((pending & (1u << i)) != 0) {
-            receive(&seq_jobs[i], SEQ_BANK(i));
+            receive(&seq_jobs[i], i);
         }
     }
     *CONS32_IRQ_ACK = IRQ_SEQ;
@@ -80,7 +87,7 @@ static int32_t wait_locked(uint32_t handle, uint32_t mask, uint32_t timeout, Seq
             if (ready != 0) {
                 job->events &= ~ready;
                 if ((live & ready) != 0) {
-                    seq_job_bank(job)[SQ_ACK] = live & ready;
+                    seq_bank_write(seq_channel_of(job), SQ_ACK, live & ready);
                 }
             }
             return 0;

@@ -10,6 +10,7 @@
 #include "../seq_internal.h"
 
 #include <string.h>
+#include "../scsi.h"
 
 #if __CONS32_PROFILE__
 enum { FILE_BYTES = 1100, READER_PAGES = 16, READER_BYTES = READER_PAGES * PAGE_SIZE };
@@ -35,7 +36,8 @@ static uint32_t generations(void)
 static bool direct_and_bounce(uint8_t *out)
 {
     uint32_t before = generations();
-    uint32_t increment = seq_system_available(SEQ_AUTH_DISK) ? 2u : 0u;
+    /* Both complete sectors share one adapter COPY. The tail stays on the CPU. */
+    uint32_t increment = seq_system_available(SEQ_AUTH_DISK) ? (machine_adapter ? 1u : 2u) : 0u;
 
     memset(out, 0x6d, FILE_BYTES + 4u);
     CHECK(FileRead(filename, out, FILE_BYTES + 4u) == FILE_BYTES);

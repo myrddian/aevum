@@ -65,6 +65,21 @@ static bool invalid(void)
     return offer.handle > 0 && !ShmClose(offer.handle) && duplicate && short_object && oversized;
 }
 
+/* gui_clip_read_head copies the first capacity bytes of a longer representation, all of a shorter
+ * one, and touches nothing past them. */
+static bool read_head(void)
+{
+    uint8_t data[8];
+    memset(data, 77, sizeof data);
+    if (gui_clip_read_head(CUSTOM, data, 5) != 5 || data[4] != 4 || data[5] != 77 ||
+        gui_clip_read_head(GUI_CLIP_TEXT, data, sizeof data) != 3 || memcmp(data, "abc", 3) || data[3] != 3 ||
+        gui_clip_read_head(GUI_CLIP_PXL8, data, sizeof data) != KERR_NOT_FOUND ||
+        gui_clip_read_head(CUSTOM, NULL, 4) != KERR_INVALID) {
+        return false;
+    }
+    return gui_clip_read_head(CUSTOM, data, 0) == 0 && data[0] == 'a';
+}
+
 static bool read_back(void)
 {
     GuiClipFormat formats[GUI_CLIP_MAX];
@@ -84,7 +99,7 @@ static bool read_back(void)
             return false;
         }
     }
-    return gui_clip_read(GUI_CLIP_TEXT, data, sizeof data) == 3 && !memcmp(data, "abc", 3);
+    return gui_clip_read(GUI_CLIP_TEXT, data, sizeof data) == 3 && !memcmp(data, "abc", 3) && read_head();
 }
 
 /* Inspect both representations after the editor has exited. Leave them in place. */

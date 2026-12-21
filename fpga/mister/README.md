@@ -15,10 +15,111 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 
 ## Compact V2
 
+### Protected disk boot
+
+Build the [kernel v20 split](../../spec/abi/kernel-v20.md#images) with
+`make CC=clang split-images`. Use a fresh directory for the two ROMs and three
+disks. Never rebuild over an active user disk.
+
+| Build file | Core input | Guest role |
+| --- | --- | --- |
+| boot0.rom | Native loader, index 0x00 | Read and relocate the kernel |
+| boot1.rom | Microcode, index 0x40 | MMU execution |
+| boot0.vhd | S0 | /BOOT with /KERNEL and optional /KERNEL.OLD |
+| system0.vhd | SC1 | / with /BIN and /SYS |
+| user0.vhd | SC2 | /HOME |
+
+The host loads the two ROMs and mounts S0 automatically. Select system0.vhd and
+user0.vhd once in the System disk and User disk slots for the same core name.
+The host remembers those paths. With S0 alone, put /KERNEL
+on a copy of the system disk. S0 then supplies / as well. The native loader polls TEST UNIT READY
+until the host mounts S0. The kernel probes the remaining slots during startup.
+
+Run `CC=clang sh fpga/test/compact/test.sh --disk-boot` for a cold S0 boot in Verilator.
+The test reads the kernel from FAT, issues `ver` via the input FIFO and checks both the
+reply and execution in user mode. Run `make CC=clang test-volumes` for the three-target
+boot, fallback to /KERNEL.OLD, protected FSCK and per-volume writes in the emulator.
+
+### Protected board verification
+
+The DE10-Nano ran the [seed 8 adapter core](../../docs/GAPS.md#hardware-evidence-and-remaining-audit-findings)
+with software `9367faa` and kernel SHA-256
+`218f5c4afc513babcb625f527fd22dba107f501a918d08e7b3cb88fa85ac4dc6`.
+The host verified the bitstream, ROMs and three fresh disk images by SHA-256 before use.
+The guest writes to the user disk during normal use.
+
+An explicit launcher first selected S0, SC1, SC2, F2 and F1. The host saved the two SC
+paths. For the automatic test a separate set used copies of those slot records pointing
+to its own system and user images. The complete launcher was
+
+```xml
+<mistergamedescription>
+  <setname>CS32U9367</setname>
+  <rbf>_Computer/CONS32_User9367</rbf>
+</mistergamedescription>
+```
+
+On both launches the host opened the three disks under `games/CS32U9367`. The two ROMs
+in that folder supplied the loader and MMU microcode. Both 1024×768 framebuffers had
+CRC32 `17165dfc` at the initial desktop. The shell's `ps` listed GUI as task 2 and the
+active shell as task 5. Running `run /bin/tst/badptr` produced
+
+```text
+TRAP task 6 BADPTR: user status 82 reason 12 at 00010010 address 01000000
+exit -1
+```
+
+In that same shell, `run /bin/tst/hello` printed `HELLO from HolyC32` and exited 0.
+The `ver` command reported kernel and shell 0.1.0+0. Both framebuffers then had
+CRC32 `a660eb37`. After the second automatic launch, the shell changed directory to
+`/BOOT`, then `/HOME`, then `/` and ran HELLO again with exit 0. The automatic
+launcher exercised the boot indices without F1/F2 actions. This test did not
+capture the relative timing of the host transfers.
+
+### 32 MiB RAM and 4 MiB PCM board check
+
+The split-native build with eight PP groups and placement seed 8 booted the
+protected desktop on the DE10-Nano. The launcher `CONS32-Auto3204.mgl`
+selects `CONS32_Mem3204.rbf` and the separate `CS32M3204` disk set.
+The RBF SHA-256 is
+`21c491ddf2e5aa2d5b5baf33bafa884a25eb615b2d8adf2815b23c8414b6b439`.
+
+| Quartus 23.1 fitting result | Previous seed 8 | 32 MiB + 4 MiB |
+| --- | ---: | ---: |
+| ALMs | 38,692 | 38,704 |
+| Registers | 35,007 | 35,079 |
+| M10Ks | 502 | 502 |
+| DSP blocks | 68 | 68 |
+| Pins | 145 | 145 |
+
+Worst setup was +0.043 ns and worst hold was +0.070 ns. Pin, SDRAM
+and audio checks passed. The build script still returns failure from
+the isolation audit. It reports the [four known pairs](../../docs/GAPS.md#hardware-evidence-and-remaining-audit-findings)
+at four corners for both setup and hold. Minimum slack was +3.427 ns
+from lists to the native loader, +3.648 ns to the ROM loader, +2.391 ns
+to RAM and +2.363 ns from the CPU snoop merge to interrupts.
+
+The board verified the ROMs, RBF, launcher, mount records and three fresh
+disk images by SHA-256 before launch. The protected RAMTEST returned 0
+after checking 32 sample words and cursor wrap. The shell reported
+32 MiB RAM, with 24,380 KiB free in the 29,160 KiB page pool.
+Both 1024×768 framebuffers had CRC32 `3b3034f3` after the test.
+
+### CPU profile
+
 For the integrated [CPU MMU](../processor/split/mmu.md), pass
 `-CompactV2 -SplitNative` to [build.ps1](build.ps1). This enables the split
 execution unit, CPU caches and page walker together. The board defaults to
-16 MiB RAM, 32 MHz CPU and CSC, 96 MHz SDRAM and eight PP groups.
+32 MiB RAM, 4 MiB PCM sample storage, 32 MHz CPU and CSC, 96 MHz SDRAM
+and eight PP groups. The [SDRAM layout](csc-io.md) needs 36.125 MiB
+including ROM backing on the dual-chip module. A 32 MiB module is too small.
+
+Build the protected memory test with `make build/compact-ramprobe`. Install it
+as `/BIN/TST/RAMTEST` on a test system image. With audio idle, run
+`run /bin/tst/ramtest` in the shell. It checks RAM_SIZE, reserves the full
+sample store through LIBSND and tests both ends of each 256 KiB window
+through the PCM port. It restores the tested words and the byte cursor.
+
 Build the matching image with `make build/native-stack-v6-mmu.c32u`.
 Load it as Native.uco only on this CPU profile. The bitstream contains the
 hardware. The host supplies the trusted microcode separately. The existing
@@ -345,11 +446,17 @@ optional raw 128 KiB ROM with **Load ROM**, then upload the C32N v6 program with
 Load the native-stack microcode last as a `.uco` file. Loading a native
 image clears the remaining guest RAM. Warm reset preserves the loaded memory.
 
-**Mount SCSI disk** connects one MiSTer image slot to the guest command, LBA,
-status and 512-byte sector window. Host sector latency can vary. A complete
-read publishes the sector in one operation. Absent media, out-of-image requests,
-read-only writes and short host reads signal an error. The guest accesses the
-same command/status interface as the C implementation. The Mac Plus core uses
+The OSD has ten image slots, one per target of the I/O adapter
+([peripherals v15](../../spec/devices/mmio-v15.md), [ADR 0074](../../archive/adr/0074-scsi-style-io-adapter.md)):
+**Boot disk** is `S0`, target 0, and **System disk**, **User disk** and **Disk 3**–**Disk 9** are
+`SC1`–`SC9`, which MiSTer mounts again at the next start. Each takes `.img` or `.vhd`.
+Main_MiSTer mounts `boot0.vhd` from the core folder into `S0` by itself, and sends
+`boot0.rom` and `boot1.rom` as the native image and the microcode, in that order, so a
+folder holding the three boot files starts unattended with the saved system and user
+slots. See [board verification](#protected-board-verification). The v9 registers address
+target 0. Host sector latency can vary. A complete read publishes the sector in one
+operation. Absent media, out-of-image requests, read-only writes and short host reads
+signal an error, as the C implementation does. The Mac Plus core uses
 the same mounted-image approach behind its SCSI controller.
 [Mac Plus](https://github.com/MiSTer-devel/MacPlus_MiSTer/blob/master/readme.md) ·
 [Apple IIGS block-image wiring](https://github.com/MiSTer-devel/Apple-IIgs_MiSTer/blob/main/Apple-IIgs.sv)
@@ -368,7 +475,7 @@ two guest timers and the disk, input and sound sources feed the IRQ controller. 
 
 The legacy four-channel profile (`LEGACY_LISTS=1`) can fetch RAM programs, issue synth writes, wait, signal, loop,
 jump, stream PCM, copy disk sectors into RAM and copy legacy console rows from
-RAM. `SYSTEM_FEATURES` returns 3 for disk and console copies. Timed atomic
+RAM. `SYSTEM_FEATURES` returns 19: disk and console copies and the I/O adapter. Timed atomic
 PCM packet support is deferred to retain the shared PCM stepper. Glyph rows
 and graphics publication belong to the graphics implementation. The legacy
 text cells are available to guest software while the raster remains blank.

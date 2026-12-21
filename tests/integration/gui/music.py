@@ -27,9 +27,23 @@ def run(m):
     def shell():
         return [line for line in m.tool("console_cells", id=3)["lines"] if line][-5:]
 
+    def close_editor():
+        send("q")
+        for _ in range(6):
+            if shell()[-1] == "/>":
+                return
+            m.step(5_000_000)
+        assert shell()[-1] == "/>", shell()
+
     def note(step, pitch, colour):
         p = point(step, pitch)
-        pixel = m.tool("frame_read", layer="raster", x=p & 1023, y=(p >> 10) & 1023, w=1, h=1)
+        # Wait for the published editor raster before starting an audio measurement.
+        for attempt in range(9):
+            if attempt:
+                m.step(10_000_000)
+            pixel = m.tool("frame_read", layer="raster", x=p & 1023, y=(p >> 10) & 1023, w=1, h=1)
+            if pixel["rows"] == [colour]:
+                break
         assert pixel["rows"] == [colour], (step, pitch, pixel, shell())
 
     def voices():
@@ -54,10 +68,10 @@ def run(m):
     send(" ")
     assert m.tool("sound_measure", clocks=1_600_000)["nonsilent_frames"] == 0
     send("s")
-    send("q")
-    assert shell()[-1] == "/>", shell()
+    close_editor()
 
     send("music /WORK/LOOP.MUS\n", clocks=50_000_000)
+    note(0, 64, "01")
     send(events=[point(0, 69), 0x03010001, point(3, 69), 0x03000001], clocks=0)
     stats = m.tool("sound_measure", clocks=8_000_000)
     assert stats["nonsilent_frames"] > 2000 and voices()[4]["freq"] == 167392, stats
@@ -73,11 +87,10 @@ def run(m):
     send("w+")
     send("m")
     send("s")
-    send("q")
-    assert shell()[-1] == "/>", shell()
+    close_editor()
     send("music /WORK/LOOP.MUS\n", clocks=50_000_000)
     note(3, 69, "0a")
-    send("q")
+    close_editor()
     send("music -play /WORK/LOOP.MUS\n", clocks=40_000_000)
     samples = []
     for _ in range(36):

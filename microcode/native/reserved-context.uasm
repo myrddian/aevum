@@ -17,3 +17,8 @@
 .dispatch 0x16d trap_11
 .dispatch 0x16e trap_11
 .dispatch 0x16f trap_11
+
+; Vector 7 delivery. The protected image first commits a faulting user move (block-fault.uasm).
+.traps trap_
+block_fault:
+    JMP trap_12

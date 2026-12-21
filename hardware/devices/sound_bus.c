@@ -53,7 +53,7 @@ static uint64_t sound_read_register(const uint8_t *state, uint32_t offset)
         return CONS32_BUS_READY | sound_read(state, SOUND_SRAM_ADDR);
     case SRAM_DATA:
         return CONS32_BUS_READY |
-               le_read(state + SOUND_RAM_OFFSET + sound_read(state, SOUND_SRAM_ADDR));
+               le_read(state + sound_sram_offset(state) + sound_read(state, SOUND_SRAM_ADDR));
     case MASTER:
     case STATUS:
     case CUTOFF:
@@ -109,7 +109,7 @@ static bool sound_write_global(uint8_t *state, uint32_t offset, uint32_t data)
         sound_write(state, SOUND_SRAM_ADDR, data);
         return true;
     case SRAM_DATA:
-        le_write(state + SOUND_RAM_OFFSET + sound_read(state, SOUND_SRAM_ADDR), data);
+        le_write(state + sound_sram_offset(state) + sound_read(state, SOUND_SRAM_ADDR), data);
         advance_sample_address(state);
         return true;
     case MASTER:

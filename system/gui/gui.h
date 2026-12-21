@@ -28,7 +28,9 @@
 
 // The screen: 1024 x 768 in buffered mode, glyph-plane cells of 8 x 16, so 128 x 48 cells. Row 0
 // is the frame bar, rows 1 to 44 hold the panes, and rows 45, 46 and 47 are the command line, the
-// mouse-documentation line and the who line.
+// mouse-documentation line and the who line. The V2 display has no bottom rows (rows_gone): its
+// panes reach row 47, the command line is the Run box and messages show in the bar (runbox.HC),
+// and only DESKTOP keeps a row, its taskbar on row 47 (desktop.HC).
 #define LOOK_LARGE_FONT 256 // the set's first glyph in 16 x 16 glyphs of 32 bytes: byte 8,192
 #define ICON_SIZE 16    // pixels, at 2x
 #define ICON_BITMAPS 16 // the icons a theme can show: later ones are never drawn
@@ -39,6 +41,7 @@
 #define GUI_CELL_W 8
 #define GUI_CELL_H 16
 #define GUI_COLUMNS 128
+#define GUI_ROWS 48
 #define GUI_BAR_ROW 0
 #define GUI_PANE_TOP 1
 #define GUI_PANE_ROWS 44
@@ -48,6 +51,7 @@
 
 #define GUI_SHELL "/BIN/SHELL" // what a new pane runs
 #define GUI_LOGO "/BIN/LOGO"
+#define GUI_TERM "/BIN/TERM" // a LIBKIT program whose window fills a tile (PaneReserve)
 #define GUI_NAME_MAX 40  // a user, theme or frame name, as a FAT name's 40 bytes
 #define GUI_PATH_MAX 128
 #define GUI_FRAMES_MAX 16
@@ -91,6 +95,7 @@ class GuiFrame {
 // the next scanout), so one shadow serves both draw pages: cells is the console's grid as last
 // drawn, two bytes a cell as ConCells copies it, and words the glyph-plane cells drawn from it.
 #define GUI_PANES_MAX 16
+#define GUI_PATCH_PARTS 4 // separate patches a shared pane keeps for one packed upload
 #define PANE_COLUMNS_MAX 128
 #define PANE_ROWS_MAX 64
 
@@ -119,6 +124,7 @@ class Pane {
     I32 node;
     Bool inset;    // text client inside a floating window frame
     Bool focused;  // its title is drawn in inverse video
+    Bool resize_deferred; // live resize to perform during raster publication
     Bool resize_pending; // ConResize failed; PaneCheck tries again
     I32 console;   // its console id, made by the GUI
     I32 task;      // the program's task id, or a negative error from TaskRunWith
@@ -143,6 +149,7 @@ class Pane {
     I32 cursor_x;  // the cell the cursor is drawn in, or -1
     I32 cursor_y;
     U8 *cells;
+    I32 capacity; // shadow cells, including a spare title row
 #ifdef GUI_V2
     // The final run of matching packed glyphs in each shadow row, before edge transparency.
     U32 tail[PANE_ROWS_MAX];
@@ -160,8 +167,24 @@ class Pane {
     I32 shared_id;  // handle to both images, unique for the lifetime of this pane
     U8 *shared_base;
     I32 patch[4]; // pending shared damage, merged until the next visible upload
+    I32 patch_parts[GUI_PATCH_PARTS * 4]; // the same damage as separate patches, while they fit,
+    I32 patch_part_count;                 // or GUI_PATCH_PARTS + 1 once they did not
     Bool shared_dirty; // a new front image awaits its first copy
-    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP, whose images GUI_SURFACE replaces (surface.HC)
+    Bool drawn;        // the client has sent a draw list (draw_service.HC)
+    I32 draw_handle;   // its command allocation, bound by the first list, or 0
+    U8 *draw_base;
+    I32 draw_held[4];  // damage of the lists of a step not yet ended, held back from patch
+    Bool draw_open;    // a step's list on the GPU path continues: its texture is half drawn
+    Bool draw_late;    // its open step outlived its hold: shown list by list, holding no frame
+    Bool draw_gpu;     // its lists run into its texture, and surface is stale (draw_gpu.HC)
+    Bool expose_pending; // GUI_EVENT_EXPOSE is still to post, as a full queue held it back
+    Bool resizable;    // a GUI_OPEN_KIT window on DESKTOP or in a reserved tile, whose images GUI_SURFACE
+                       // replaces (surface.HC)
+    I32 reserved_task; // a tile kept empty for this task's first GUI_OPEN_KIT window (PaneReserve), or 0
+    U32 reserved_at;   // TimeMs when it was kept
+    I32 tree_task;     // the desktop-started TERM whose window this is, or 0 (task_tree.HC)
+    I32 tree_child;    // that TERM's program, recorded while TERM runs, or 0
+    U8 tree_name[TASK_NAME_SIZE]; // the program's task name, to tell a reused id
     I32 least_w, least_h; // a resizable window's least body size
     I32 told_w, told_h;   // the body size its client last heard of
     U32 size_event;       // a resize event word still to post, or 0
@@ -174,6 +197,9 @@ class Pane {
     CoreResource texture;
     CoreView image; // visible area in the compositor's staging allocation
     U32 image_offset;
+    CoreView text_input;     // an input view of texture, a band's backdrop for its lists' text
+    CoreResource text_source; // the texture text_input views
+    U32 smooth_pairs;         // the smooth text pool pairs its texture may show (smooth_text.HC)
 #endif
     I32 pages;      // a raster pane's raster passes still to draw in full, one a draw page
     I32 last[4];    // a pixel pane's rectangle copied to the other draw page only: x, y, w, h
@@ -226,6 +252,7 @@ class GuiState {
     Bool cmdline_focus; // typing goes to the command line, not the focused pane
     U8 cmdline[GUI_CMDLINE_MAX + 1];
     U8 cmdline_message[GUI_CMDLINE_MAX + 1]; // shown while the command line is empty
+    U32 message_at; // TimeMs when the message was set: in the bar it lapses (runbox.HC)
     U32 cmdline_keys[GUI_KEY_WORDS]; // keys pressed on the command line, whose release it takes
     U8 history[GUI_HISTORY_MAX][GUI_CMDLINE_MAX + 1]; // oldest first
     I32 history_count;
@@ -260,6 +287,7 @@ class GuiState {
 #define DESK_NAME "DESKTOP"
 #define ON_DESK(g) ((g)->frames[(g)->frame].desktop)
 static U0 ObjectRefresh(class GuiState *g);
+static U0 TextureRetire(class Pane *p, I32 slot);
 static U0 ObjectOpen(class GuiState *g, I32 slot);
 static Bool FolderHint(class GuiState *g);
 static I32 FolderCreate(class GuiState *g, U8 *name);
@@ -281,18 +309,29 @@ static U0 DeskDrag(class GuiState *g);
 static U0 DeskTasks(class GuiState *g);
 static U0 DeskTitle(class Pane *p, class Theme *t);
 static Bool DeskDraw(class GuiState *g);
+static U8 *DeskName(class Pane *p);
+static U0 RunNote(class GuiState *g);
+static Bool RunPointer(class GuiState *g, U32 event);
+static Bool BarNote(I32 end, U32 ink, I32 paper);
+static I32 BarNoteWidth();
+static U0 SysCornerDraw(class GuiState *g);
+#define SYS_GEAR_X 996 // the System corner's gear button, three cells wide from half into cell 124
+#define SYS_GEAR_W 24
 static I32 SurfaceLeastW(class Pane *p);
 static I32 SurfaceLeastH(class Pane *p);
 static U0 SurfaceResized(class Pane *p);
 #endif
 
-// surface.HC, menu_service.HC and registry.HC
+// surface.HC, menu_service.HC, registry.HC and draw_service.HC
 static I32 SurfaceRequest(class GuiState *g, KMessage *msg);
+static I32 DrawRequest(class GuiState *g, KMessage *msg);
 static U0 SurfaceFlush(class GuiState *g);
 static I32 MenuSet(class GuiState *g, KMessage *msg);
 static I32 ClassesQuery(class GuiState *g, KMessage *msg);
 
 // chrome.HC and doc.HC
+static I32 AreaRows();
+static I32 TaskRow();
 static U0 ChromeDraw(class Theme *t, class GuiState *g);
 static U0 WhoCheck(class GuiState *g);
 static U0 DocDraw(class Theme *t, class GuiState *g);
@@ -316,6 +355,7 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
                     class PaneKind *kind);
 static U0 PaneMove(class Pane *p, I32 number, I32 x, I32 y, I32 w, I32 h);
 static U0 PaneEnd(class Pane *p, I32 number);
+static Bool PaneReserveEnded(class Pane *p);
 static U0 PaneCheck(class Pane *p, I32 number);
 
 // text_pane.HC
@@ -327,6 +367,7 @@ static U0 FullscreenEvent(class GuiState *g, U32 event);
 
 // layout.HC
 static I32 PaneSplit(class GuiState *g, class Pane *p, U8 *path, U8 *args);
+static I32 PaneReserve(class GuiState *g, class Pane *p, I32 task);
 static U0 PaneClose(class GuiState *g, I32 pane);
 static U0 PaneResize(class GuiState *g, I32 divider, I32 pixels);
 
@@ -345,6 +386,7 @@ static U0 CmdlineKey(class GuiState *g, U32 event);
 static Bool CmdlineHolds(class GuiState *g, U32 event);
 static U0 CmdlineDraw(class Theme *t, class GuiState *g);
 static U0 CmdlineMessage(class GuiState *g, U8 *text, U8 *name);
+static Bool CmdlineEats(U32 c);
 
 // complete.HC
 static I32 Complete(class GuiState *g, U8 *line, I32 cursor, U8 *out);

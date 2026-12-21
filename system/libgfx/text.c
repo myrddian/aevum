@@ -102,8 +102,7 @@ Cons32DeviceStatus gfx_font_load(uint32_t glyph)
     const volatile uint8_t *rows = CONS32_FONT_RAM + glyph * GFX_GLYPH_HEIGHT;
     volatile uint32_t *words = (volatile uint32_t *)(CONS32_BLIT_SCRATCH + glyph * GFX_GLYPH_HEIGHT);
     for (uint32_t i = 0; i < GFX_GLYPH_HEIGHT / 4u; ++i) {
-        words[i] = (uint32_t)rows[4u * i] | (uint32_t)rows[4u * i + 1u] << 8 |
-                   (uint32_t)rows[4u * i + 2u] << 16 | (uint32_t)rows[4u * i + 3u] << 24;
+        words[i] = ((const volatile uint32_t *)rows)[i];
     }
     gfx_state.font_glyphs[glyph / 32u] |= 1u << (glyph & 31u);
     return CONS32_DEVICE_OK;

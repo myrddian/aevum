@@ -50,7 +50,7 @@ void gfx2_queue_reset(void)
  * store, and a bitmap must not be freed or loaded under an entry that names it. */
 Cons32DeviceStatus gfx2_queue_drain(bool sleeps)
 {
-    sleeps = sleeps && __builtin_rdctx(7) != 0;
+    sleeps = sleeps && GFX_CAN_SLEEP();
     while (queue.next < queue.count) {
         Cons32DeviceStatus status = gfx2_reserve(0, 0, sleeps);
         if (status != CONS32_DEVICE_OK) {
@@ -165,7 +165,7 @@ void gfx2_queue_pump(void)
  * window alone, never for an entry that no commit could make room for. */
 static void commit_first(void)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
+    bool sleeps = GFX_CAN_SLEEP();
 
     while (queue.next < queue.count && gfx2_batch_id() != 0 &&
            gfx2_queue_feed() == CONS32_DEVICE_BUSY && gfx2_batch_id() != 0) {

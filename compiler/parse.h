@@ -234,7 +234,9 @@ typedef enum ArgKind {
     ARG_FUNCTION,     /* void (*)(void) */
     ARG_INTERRUPT,    /* the name of an interrupt handler, or & of one */
     ARG_CONTEXT,      /* a readable context register code, an integer constant */
-    ARG_CONTEXT_WRITE /* a writable context register code, an integer constant */
+    ARG_CONTEXT_WRITE, /* a writable context register code, an integer constant */
+    ARG_MMU_CONTEXT,      /* a readable protected-profile selector, an integer constant */
+    ARG_MMU_CONTEXT_WRITE /* a writable protected-profile selector, an integer constant */
 } ArgKind;
 
 #define NATIVE_MAX_ARGS 3

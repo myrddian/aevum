@@ -8,13 +8,14 @@
 #include <cons32_gfx2.h>
 
 /* Read features only after the IRQ bit 8 probe. Other V2 machines retain
- * the legacy voice layout. STATUS is absent on V1 machines. */
+ * the legacy voice layout. STATUS is absent on V1 machines. The compact
+ * profile reads 24: Graphics V2 and the I/O adapter, without system copies. */
 #define CONS32_COMPACT_PROFILE(features) \
-    ((features) == 8u && (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0)
+    ((features) == 24u && (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0)
 
 /* Only for spec/devices/mister-compact-v2.md. The global SOUND_* and synth
  * registers are shared. The reference CHANNEL_LENGTH and loop fields are not. */
-#define CONS32_COMPACT_SAMPLE_BYTES 262144u
+#define CONS32_COMPACT_SAMPLE_BYTES 4194304u
 #define CONS32_COMPACT_VOICES 12u
 #define CONS32_COMPACT_RAMP_STATUS ((__device uint32_t *)0xF005B01Cu)
 #define CONS32_COMPACT_PCM(n, off) ((__device uint32_t *)(0xF005B100u + 64u * (n) + (off)))

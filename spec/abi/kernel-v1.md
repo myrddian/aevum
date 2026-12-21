@@ -47,7 +47,7 @@ The code at address 0 calls `_start`, as for every C program ([startup](c-callin
 
 ### Session
 
-`KernelMain` first reads `/SYS/BOOT.CFG`, a text file that names the session program, and then supervises that program. The default V2 disk selects `SESSION=/BIN/GUI`. The GUI reads `DESKTOP=ON` and `THEME=FRIENDLY` to open the object desktop. The explicit shell image selects `SESSION=/BIN/SHELL` and keeps those GUI settings for manual launch.
+`KernelMain` first reads `/SYS/BOOT.CFG`, a text file that names the session program, and then supervises that program. The default V2 disk selects `SESSION=/BIN/GUI`. The GUI reads `DESKTOP=ON` and `THEME=FRIENDLY` to open the object desktop, and `TERM=ON` to open its console windows in TERM ([libgui v1](libgui-v1.md)). The explicit shell image selects `SESSION=/BIN/SHELL` and keeps those GUI settings for manual launch.
 
 - **The file.** Only its first 512 bytes are read. It is split into lines at `0A`, and each line loses any `0D` and spaces at its end. The first line that begins with `SESSION=`, in uppercase, names the session: the rest of the line is its path, used as given. Every other line is ignored. A path that is empty or longer than 255 bytes names no session.
 - **`U8 *SessionPath()`** (in C, `const char *SessionPath(void)`) returns that path, or `/BIN/SHELL` when the file is missing, unreadable or names no session. It is set once, before the session first runs, and any task may call it.

@@ -58,15 +58,35 @@ The C device charge estimates logical cost. Use RTL to time this serial path.
 
 BANDS immediate bits 6..5 select indexed, numerical byte, halfword or word
 respectively. Bits 4..0 select an 8 bpp VRAM descriptor with width in bytes.
-A numerical target has role zero, a word-aligned base and stride, and 1 to
-1024 complete elements per row. Use the ordinary byte pitch rounded to four
-in each 32 KiB bank. Only a full DRAW at (0,0) with size in elements and
-one final RESULT may populate a numerical band. Each replay must have one
-such draw before ENDB. Reject overlaps with sampled managed surfaces or a
-managed row table, including padding between rows. Normal page exclusions
-apply. Write low bytes first and preserve padding. After ENDB and FENCE,
-sample the result with an 8 bpp managed view in byte coordinates. Only
-indexed pages can flip.
+A numerical target has role zero or raster back, a word-aligned base and
+stride, and 1 to 1024 complete elements per row. Use the ordinary byte pitch
+rounded to four in each 32 KiB bank. A numerical band takes any number of
+DRAW commands at any position. Each is clipped to the target width in
+elements and to the band rows. The program has one final RESULT. DRAWD is
+refused. Each replay must draw at least once before ENDB. ENDB stores every
+element of the band rows, and an element no DRAW covered stores whatever the
+band buffer holds, so cover the target. Reject overlaps of a role-zero target
+with sampled managed surfaces or a managed row table, including padding
+between rows. Normal page exclusions apply. Write low bytes first and
+preserve padding. After ENDB and FENCE, sample the result with an 8 bpp
+managed view in byte coordinates. A word band on the raster back page draws
+a true-colour raster when capability bit 5 is set (see below). Indexed and
+true-colour raster pages flip. Other numerical targets do not.
+
+## True-colour raster
+
+Capability bit 5 advertises the true-colour raster of
+[ADR 0071](../../archive/adr/0071-true-colour-desktop.md). RASTER bit 1 at
+F005C010 selects it. A raster page then holds little-endian XRGB8888 words,
+`0x00RRGGBB`, packed with a stride of four bytes per pixel: 2,560 bytes at
+640 × 480 and 4,096 at 1024 × 768. Each
+page reserves 3,145,728 bytes and starts on a 4 KiB boundary. Draw it with
+word bands whose target has the raster back role and format 3, with byte
+width four times the element width. Publication flips the raster pair as
+for indexed pages. The scaler reads the front page from VRAM directly, so
+the Copper, palette and raster regions do not apply. Writing RASTER while a
+frame is in flight changes the page size used by that frame's checks; change
+it only between frames.
 
 ## Compact hardware interface
 

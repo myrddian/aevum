@@ -106,11 +106,11 @@ static void render_to_texture(uint8_t *state)
 
 void test_compact_probes(void)
 {
-    uint8_t *state = calloc(GFX2_MIN_BYTES, 1);
+    uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, GFX2_MIN_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
-                                    GFX2_MIN_VRAM) == GFX2_MIN_BYTES);
+                                    GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     FILE *file = fopen("fpga/test/compact/mister-compact-probes.csv", "r");
     assert(file != NULL);
@@ -126,8 +126,13 @@ void test_compact_probes(void)
     uint32_t value;
     assert(!cons32_video_peek(state, 0x080, &value));
     assert(!cons32_video_peek(state, 0x0f8, &value));
-    assert(gfx2_read(state, 0xf005e018) == (CONS32_BUS_READY | 8));
+    assert(gfx2_read(state, 0xf005e018) == (CONS32_BUS_READY | 8 | 16));
     assert(gfx2_read(state, 0xf0055000) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    /* The board has the I/O adapter (peripherals v15, Presence), and its holes answer ERROR. */
+    assert(gfx2_read(state, 0xf0054210) == CONS32_BUS_READY);
+    assert(gfx2_read(state, 0xf0054224) == CONS32_BUS_READY);
+    assert(gfx2_read(state, 0xf0054230) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    assert(cons32_adapter_mount(state, 1, 8, 0) && cons32_adapter_mount(state, 1, 0, 0));
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     render_to_texture(state);
     free(state);

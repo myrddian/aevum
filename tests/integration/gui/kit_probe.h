@@ -32,6 +32,21 @@ void check_routing(void);
 int check_window(void);
 void check_damage(void);
 
+/* Scrolling by moving pixels (kit_probe_scroll.c). */
+void check_scroll(void);
+
+/* Canvas calls recorded as draw commands, on an in-memory canvas (kit_probe_record.c). */
+void check_record(void);
+
+/* kit_text_styled and the console colour map, on an in-memory canvas (kit_probe_styled.c). */
+void check_styled(void);
+
+/* A window drawing with lists through a fake desktop, against one in pixels (kit_probe_lists.c). */
+void check_lists(void);
+
+/* A window drawing with lists that sleeps through a full queue and a loan (kit_probe_expose.c). */
+int check_expose(void);
+
 /* The theme stamp check of the window host, a desktop client (kit_probe_window.c). */
 int check_theme_poll(void);
 

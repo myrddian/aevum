@@ -12,7 +12,8 @@ fpga = Path(__file__).resolve().parents[1]
 shared = {
     "processor": "context word_valid",
     "memory": "ram_bus",
-    "io": ("disk gamepads input_fifo io_ram keyboard mouse native_loader sector_buffer "
+    "io": ("adapter adapter_decode adapter_reply disk disk_host disk_slots gamepads input_fifo io_ram keyboard "
+           "mouse native_loader sector_buffer "
            "single_dma stream_fifo text_rows timer"),
     "sound": "",
     "mister": "download",

@@ -86,7 +86,8 @@ module sdram_chip #(parameter integer CHIP = 0, RAM_BITS = 15, parameter bit HAL
 				if (index != probe_beats || a[12:11] !== 0 || dq !== (a[0] ? 16'h69c3 : 16'h963c))
 					$fatal(1, "bad PHY training write");
 			end else if (!initialized) begin
-				if (index != cold_words*2 + ((single_word || PSX96) && a[0] ? 1 : 0)) $fatal(1, "cold clear skipped physical address");
+				if (index != cold_words*2 + ((single_word || PSX96) && a[0] ? 1 : 0))
+					$fatal(1, "cold clear skipped physical address");
 				if ((!single_word && !PSX96) || a[0]) cold_words++;
 			end
 			store_beat(index);

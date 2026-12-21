@@ -239,7 +239,7 @@ roles and their current values:
   index, so a theme maps roles onto its 16 colours or onto the workstation range. The
   existing themes (FRIENDLY, WORK) get role tables that reproduce today's look.
 - *Claude's call:* the 4Dwm look today exists only where the desktop's `Workstation()`
-  test holds (FRIENDLY on the compact display). WORK has only black and white in entries
+  test holds (FRIENDLY on V2). WORK has only black and white in entries
   0 to 15. Under WORK, roles may share an index: faces and panes are black, ink and edges
   white, and a bevel draws as a one-pixel line. The role table allows this, and the frame
   check passes when no pixel uses an index outside the theme's roles.

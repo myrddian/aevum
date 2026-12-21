@@ -16,6 +16,7 @@ enum { PALETTE_ENTRY = 17, TILE_FIRST = 2048, TILE_WORDS = 16384, SEQ_DONE = 9 }
 #define LESSEE_COLOR 0x317ac8u
 #define TILE_MARK 0x87654321u
 #define WAIT_EDGE 0x20000000u
+#define TILE_PORT "tile.ready"
 #define PROGRAM "/BIN/TST/PREPLSE"
 #define CHECK(ok) do { if (!(ok)) { Print("Prepared lease check failed at line %d\n", __LINE__); \
                                   return 1; } } while (0)
@@ -90,9 +91,15 @@ static int32_t tile_handoff(void)
 {
     Cons32GfxPreparedStatus status;
     uint32_t job;
-    int32_t child = start_lessee();
+    /* Keep the child blocked while testing the running transfer.
+     * A cold loader can otherwise consume the entire DMA interval
+     * between reading progress and attempting the lease. */
+    int32_t port = PortCreate(TILE_PORT);
+    CHECK(port > 0);
+    int32_t child = TaskRunWith(PROGRAM, "tile", TASK_INTERACTIVE, 0);
+    KMessage ready;
 
-    CHECK(child > 0);
+    CHECK(child > 0 && MsgReceive(port, &ready, MSG_WAIT) == 0 && ready.sender == (uint32_t)child);
     tile_words[TILE_WORDS - 1u] = TILE_MARK;
     OK(gfx_tile_upload_prepare(TILE_FIRST, (const uint8_t *)tile_words, sizeof(tile_words), &job));
     OK(gfx_prepared_start(job));
@@ -102,6 +109,7 @@ static int32_t tile_handoff(void)
     OK(gfx_prepared_wait(job, 1000, &status));
     CHECK(status.state == CONS32_GFX_PREPARED_DONE && status.words == TILE_WORDS);
     CHECK(SceneLease(child) == 0);
+    CHECK(MsgReply(ready.token, &ready) == 0 && PortClose(port) == 0);
     OK(gfx_prepared_close(job));
     CHECK(TaskWait(child) == 0 && SceneLessee() == 0);
     const volatile uint32_t *tiles = (const volatile uint32_t *)CONS32_TILE_RAM;
@@ -145,6 +153,11 @@ static int32_t staged_handoff(void)
 
 int32_t main(int32_t argc, char **argv)
 {
+    if (argc > 1 && argv[1][0] == 't') {
+        KMessage ready = {0}, reply;
+        CHECK(MsgSend(PortFind(TILE_PORT), &ready, &reply) == 0);
+        return paint_scene();
+    }
     if (argc > 1 && argv[1][0] == 'p') {
         return paint_scene();
     }

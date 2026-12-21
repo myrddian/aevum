@@ -47,7 +47,7 @@ module vr_control (
 	logic [31:0] dest,length,remain;
 	logic [2:0] result;
 	logic [4:0] level;
-	logic phase,deferred,saved,have_active,delay_issue;
+	logic phase,saved,have_active,delay_issue,lost;
 	logic [1:0] job_status;
 	logic job_executing, job_cancel, has_result;
 	logic [31:0] job_token, job_error, dl_remaining, dl_left, dl_first, dl_length;
@@ -59,6 +59,9 @@ module vr_control (
 	wire bad_run=SINGLE && !job_live && dispatch_rev.complete && validation_fwd.event_kind==0 &&
 				 validation_fwd.data[31];
 	wire [1:0] fs=run ? 2'd1 : saved ? 2'd2 : 2'd0;
+	// Severe faults latch until the engines are reset: a CP engine error after
+	// it retires, an upload drain rejection or a scanout fault (ADR 0070).
+	wire fault_now=dispatch_rev.failed || upload_rev.fault || picture_fwd.fault;
 	// Both the bus claim and local select use the same address map.
 	function automatic logic [2:0] decode(input logic [31:0] address);
 		logic [15:0] low;
@@ -100,7 +103,7 @@ module vr_control (
 		idx=0; mem=0; readonly=0; writeonly=0; badvalue=0; rd=0;
 		case(target)
 			PAL: begin idx=wi; mem=1; end
-			COMP: begin idx=4096; badvalue=d>1; end
+			COMP: begin idx=4096; badvalue=d>3; end
 			COP: begin
 				if(a[31:16]==16'hf025) begin mem=1; idx=wi-8192; end
 				else if(off=='h09c) begin idx=4096; badvalue=d>3; end
@@ -114,10 +117,10 @@ module vr_control (
 					'h008: rd=frames;
 					'h0b0: begin readonly=0; writeonly=1; badvalue=d!=1; end
 					'h300: rd=2;
-					'h304: begin rd[1:0]=ctl; readonly=0; badvalue=d>3; end
+					'h304: begin rd[1:0]=ctl; readonly=0; badvalue=d>7; end
 					'h308: begin
-						rd[1:0]=fs; rd[5:4]=cs; rd[8]=deferred; rd[12]=front;
-						rd[9]=list_error; rd[10]=SINGLE;
+						rd[1:0]=fs; rd[5:4]=cs; rd[12]=front;
+						rd[9]=list_error; rd[10]=SINGLE; rd[11]=lost;
 					end
 					'h30c: begin readonly=0; writeonly=1; badvalue=d!=1; end
 					'h310: rd=serial;
@@ -139,7 +142,7 @@ module vr_control (
 					'h364: rd=16384;
 					'h368: rd=32768;
 					'h36c: rd=16777216;
-					'h370: rd=31;
+					'h370: rd=63;
 					'h374: begin rd=job_status; readonly=0; badvalue=d>1; end
 					'h378: rd=job_token;
 					'h37c: begin rd=job_error; readonly=0; end
@@ -157,7 +160,7 @@ module vr_control (
 	logic issued;
 	wire sel=target!=NONE && beat.command!=0;
 	wire terminal=sel && issued && wait_edges==0;
-	wire frozen=job_live || cs==1 || cs==2 || dispatch_rev.failed;
+	wire frozen=job_live || cs==2 || dispatch_rev.failed;
 	wire legal_lane=lanes==15 || lanes==3 || lanes==12 || lanes==1 || lanes==2 || lanes==4 || lanes==8;
 	wire word_access=a[1:0]==0 && legal_lane;
 	wire palette_busy=wr && target==PAL && palette_bus_rev.busy;
@@ -171,6 +174,7 @@ module vr_control (
 		wr && badvalue ? 3'd3 :
 		target==CTRL && |job_refusal ? job_refusal :
 		wr && (target==EDIT || (target==CTRL && off=='h30c)) && frozen ? 3'd4 :
+		wr && target==CTRL && off=='h30c && lost ? 3'd4 :
 		target==FIFO && us!=1 ? 3'd7 : 3'd0;
 	wire [2:0] reason=preliminary!=0 ? preliminary :
 		wr && target==COP && mem && copper_bus_rev_locked ? 3'd6 : 3'd0;
@@ -195,6 +199,14 @@ module vr_control (
 	wire drained=level==0 || (level==1 && phase);
 	wire closing=(us==2 || aborting) && drained && upload_rev.empty && !upload_rev.fault;
 	wire drop=rel || (tick && bad_run);
+	wire lose=tick && fault_now;
+	wire acknowledge=action && off=='h304 && d[2];
+	// Reset the CP, PP, blitter, scratch RAMs and drain for one clock. Reset
+	// scanout only when it faulted. An engine fault leaves the display running.
+	always_ff @(posedge clk) begin
+		engine_reset<=!reset && lose;
+		scan_reset<=!reset && lose && picture_fwd.fault;
+	end
 	wire job_start=action && off=='h374 && d==1;
 	wire job_stop=rel || (action && off=='h374 && d==0);
 	wire submit=action && off=='h30c;
@@ -238,73 +250,56 @@ module vr_control (
 			if(!sel || ack) issued<=0;
 			else if(!issued) begin
 				issued<=1;
-				wait_edges<=!mem ? 0 : target==EDIT && cs==1 ? 2 : 1;
+				wait_edges<=!mem ? 0 : 1;
 			end else if(wait_edges!=0) wait_edges<=wait_edges-1'b1;
 		end
 
-	// Frame event accumulator. Store whole page sets for upload and issue conflicts.
+	// The CP reports slot 0 words 0, 1 and 5 as it starts each frame.
+	// The running frame's pair is what a later publication shows.
 	typedef struct packed {
 		logic [23:0] r0,r1;
 		logic valid,flip;
 	} frame_t;
-	frame_t candidate,active,waiting;
+	frame_t active,waiting;
 	logic [1:0] field_no;
-	logic [31:0] saved_id,payload;
-	logic verdict_wait;
-	logic [255:0] cr,refs,ar,active_refs,saved_refs,upload_pages;
-	function automatic [255:0] pages(input [7:0] first,input [7:0] last);
-		pages=({256{1'b1}}<<first)&({256{1'b1}}>>(~last));
-	endfunction
+	logic [31:0] saved_id;
 	wire [31:0] ev=validation_fwd.data;
-	wire [23:0] last_byte=ev[23:0]+24'd786431;
-	wire [255:0] span=pages(ev[23:16],last_byte[23:16]);
-	wire [255:0] pair_mask=cr & {256{candidate.valid}};
-	wire [255:0] all_refs=refs | pair_mask;
-	wire event_end=validation_fwd.event_kind==3;
-	wire [31:0] outcome=event_end ? ev : payload;
-	wire judged=cs==1 && (event_end || verdict_wait);
-	wire success=judged && outcome[3:0]==0;
-	wire queued=cs==2 || success;
+	wire frame_word=validation_fwd.event_kind==1 && !job_live && field_no!=3;
 	always_ff @(posedge clk) begin
-		if(reset || submit || job_start || drop || dispatch_fwd.cancel) begin
-			field_no<=0; refs<=0; cr<=0; candidate<='0; verdict_wait<=0;
-		end else begin
-			if(validation_fwd.event_kind==1) begin
-				field_no<=field_no+1'b1;
-				case(field_no)
-					0: begin candidate.r0<=ev[23:0]; cr<=span; end
-					1: begin candidate.r1<=ev[23:0]; cr<=cr|span; end
-					default: begin
-						candidate.valid<=ev[0];
-						candidate.flip<=ev[4];
-					end
-				endcase
-			end
-			if(validation_fwd.event_kind==2) refs<=refs|pages(ev[7:0],ev[15:8]);
-			if(event_end) begin payload<=ev; verdict_wait<=1; end
-			if(tick && judged) verdict_wait<=0;
+		if(reset) begin
+			field_no<=0; active<='0;
+		end else if(dispatch_fwd.permit) field_no<=0;
+		else if(frame_word) begin
+			field_no<=field_no+1'b1;
+			case(field_no)
+				0: active.r0<=ev[23:0];
+				1: active.r1<=ev[23:0];
+				default: begin
+					active.valid<=ev[0];
+					active.flip<=ev[4];
+				end
+			endcase
 		end
 	end
-	// Update the inclusive end with either parameter write. OPEN can
-	// check page ownership without a 33-bit carry chain before the mask.
+	// Update the inclusive end with either parameter write. OPEN checks
+	// only alignment and the VRAM bound. Page locks belong to software.
 	logic [32:0] uplast;
 	wire [32:0] next_last={1'b0,d}+{1'b0,off[2] ? dest : length}-33'd1;
 	always_ff @(posedge clk) begin
 		if(reset) uplast<=0;
 		else if(action && (off=='h340 || off=='h344)) uplast<=next_last;
 	end
-	wire [255:0] proposed=pages(dest[23:16],uplast[23:16]);
-	wire [255:0] locks=(active_refs & {256{have_active && (!ctl[0] || run || saved)}}) |
-		(all_refs & {256{cs==2}}) | (saved_refs & {256{saved}});
-	wire [2:0] refusal=job_live || us!=0 ? 1 : cs==1 ? 2 :
-		(|dest[1:0] || |length[1:0] || length==0 || |uplast[32:24]) ? 3 :
-		|(proposed & locks) ? 4 : 0;
+	wire [2:0] refusal=job_live || us!=0 || lost ? 1 :
+		(|dest[1:0] || |length[1:0] || length==0 || |uplast[32:24]) ? 3 : 0;
 	wire opened=opening && refusal==0;
 	assign upload_fwd.open=opened;
 	assign upload_fwd.push=pushing;
 	always_ff @(posedge clk) begin
 		if(reset) begin
-			dest<=0; length<=0; remain<=0; us<=0; phase<=0; level<=0; result<=0; denied<=0; upload_pages<=0;
+			dest<=0; length<=0; remain<=0; us<=0; phase<=0; level<=0; result<=0; denied<=0;
+		end else if(lose) begin
+			// The drain is reset with the engines. Its words are lost.
+			us<=0; phase<=0; level<=0;
 		end else if(tick) begin
 			if(action && off=='h340) dest<=d;
 			if(action && off=='h344) length<=d;
@@ -312,7 +307,7 @@ module vr_control (
 				result<=refusal;
 				if(refusal!=0) denied<=denied+1'b1;
 			end
-			if(opened) begin upload_pages<=proposed; remain<=length; us<=1; end
+			if(opened) begin remain<=length; us<=1; end
 			if(pushing) remain<=remain-4;
 			if(aborting || (pushing && remain==4)) us<=2;
 			if(closing) us<=0;
@@ -327,28 +322,17 @@ module vr_control (
 	wire keep_result=(saved && !publish) || (finish && (!publish || saved));
 	wire free_engine=!run || finish;
 	wire [1:0] control_now=rel ? 2'd1 : action && off=='h304 ? d[1:0] : ctl;
-	wire replay=blank && !queued && have_active && !keep_result && !submit && !judged &&
-				!(SINGLE && cs==1);
-	wire eligible=tick && !job_live && !job_start && !dispatch_rev.failed && !control_now[0] &&
-		free_engine && (queued || replay);
-	wire [255:0] next_refs=queued ? all_refs : active_refs;
-	// On an OPEN write, acceptance already excludes every pending page.
-	// A replay eligible on this edge also has its active pages locked.
-	// The candidate cannot finish validation on OPEN (refusal 2).
-	wire conflict=us!=0 && !closing && |(next_refs & upload_pages);
-	`ifdef VERILATOR
-	wire original_conflict=(opened || (us!=0 && !closing)) &&
-						   |(next_refs & (opened ? proposed : upload_pages));
-	always_ff @(posedge clk)
-		if(!reset && eligible) assert(original_conflict==conflict);
-	`endif
-	wire launch=eligible && !conflict;
-	wire prior_flip=finish ? active.flip : waiting.flip;
-	wire next_raster=queued ? candidate.valid : active.valid;
-	// A simultaneous finish and launch uses the live pair.
-	wire [255:0] prior_pages=finish ? ar : saved_refs;
-	wire page_hazard=prior_flip && |(prior_pages & next_refs);
-	wire stall_issue=keep_result && (page_hazard || (SINGLE && prior_flip && next_raster));
+	wire queued=cs==2;
+	// A queued commit swaps banks, so it waits for the inheritance copy (ADR 0038 section 13).
+	// Replay runs the active bank and does not wait.
+	wire replay=blank && !queued && have_active && !keep_result && !submit;
+	wire eligible=tick && !job_live && !job_start && !dispatch_rev.failed && !lost && !fault_now &&
+		!control_now[0] && free_engine && ((queued && !editing_rev_copying) || replay);
+	wire launch=eligible;
+	// A simultaneous finish and launch uses the live pair. The CP holds a
+	// frame that draws a raster until the prior flip publishes.
+	wire prior_flip=finish ? active.flip && active.valid : waiting.flip && waiting.valid;
+	wire stall_issue=keep_result && SINGLE && prior_flip;
 	wire toggles=saved ? waiting.flip & waiting.valid : active.flip & active.valid;
 	wire after_front=publish ? front^toggles : front;
 	`include "control_job.svh"
@@ -359,7 +343,7 @@ module vr_control (
 		else begin
 			dispatch_fwd.commit<=submit || job_start;
 			dispatch_fwd.job<=job_live || job_start;
-			dispatch_fwd.cancel<=drop || job_reject || (job_stop && job_live && !job_executing);
+			dispatch_fwd.cancel<=drop || (job_stop && job_live && !job_executing);
 			dispatch_fwd.permit<=launch || job_launch;
 			dispatch_fwd.replay<=launch && replay;
 			dispatch_fwd.front<=after_front;
@@ -368,50 +352,50 @@ module vr_control (
 		end
 	end
 	assign timebase_rev.irq9=launch;
-	assign timebase_rev.irq10=publish;
+	// Prototype: LOST entry also raises source 10, which the kernel enables.
+	assign timebase_rev.irq10=publish || (lose && !lost);
 	assign palette_bus_fwd.hold_load=saved;
 	assign palette_bus_fwd.publish=publish;
-	assign palette_bus_fwd.discard=rel || (tick && bad_run && !saved);
+	assign palette_bus_fwd.discard=rel || (tick && bad_run && !saved) || (lose && !publish);
 	assign apply_fwd.apply=blank && (publish || !run);
 	always_ff @(posedge clk) begin
 		if(reset) begin
 			frames<=0; serial<=0; active_id<=0; started<=0; published<=0; refusals<=0; shown_id<=0;
-			ctl<=1; cs<=0; front<=0; have_active<=0; saved<=0; delay_issue<=0; deferred<=0; verdict<=0;
-			list_error<=0;
-			active<='0; waiting<='0; ar<=0; active_refs<=0; saved_refs<=0; saved_id<=0;
+			ctl<=1; cs<=0; front<=0; have_active<=0; saved<=0; delay_issue<=0; verdict<=0;
+			list_error<=0; lost<=0;
+			waiting<='0; saved_id<=0;
 		end else if(tick) begin
 			ctl<=control_now;
 			if(blank) frames<=frames+1'b1;
-			if(submit) begin cs<=1; serial<=serial+1'b1; end
-			if(judged && !rel) begin
-				cs<=success ? 2 : 3; verdict<=outcome;
-				if(!success) refusals<=refusals+1'b1;
-			end
+			if(submit) begin cs<=2; serial<=serial+1'b1; verdict<=0; end
 			saved<=keep_result;
 			if(publish) begin
 				front<=after_front; published<=published+1'b1; shown_id<=saved ? saved_id : active_id;
 				delay_issue<=0;
 			end
 			if(finish) begin
-				waiting<=active; saved_id<=active_id; saved_refs<=ar;
+				waiting<=active; saved_id<=active_id;
 			end
-			if(eligible) deferred<=conflict;
 			if(launch) begin
 				list_error<=0;
 				started<=started+1'b1; delay_issue<=stall_issue;
 				if(control_now[1]) ctl[0]<=1;
 				if(queued) begin
-					active<=candidate; have_active<=1; active_id<=serial; cs<=0;
-					active_refs<=all_refs; ar<=pair_mask;
+					have_active<=1; active_id<=serial; cs<=0;
 				end
 			end
 			// Stop replay and discard any younger pending commit. No flip or
 			// publication for this list. FRAME_COMMIT identifies the failure.
 			if(bad_run) begin
-				ctl<=1; cs<=3; have_active<=0; deferred<=0; delay_issue<=0;
+				ctl<=1; cs<=0; have_active<=0; delay_issue<=0;
 				verdict<={6'd0,ev[25:0]}; refusals<=refusals+1'b1; list_error<=1;
 			end
-			if(rel) begin cs<=0; deferred<=0; list_error<=0; end
+			if(rel) begin cs<=0; list_error<=0; end
+			// Device LOST: the engines restart empty and keep no list, result
+			// or upload. After an engine fault scanout keeps the shown raster.
+			if(lose) begin
+				cs<=0; have_active<=0; saved<=0; delay_issue<=0; lost<=1;
+			end else if(acknowledge) lost<=0;
 		end
 	end
 
@@ -421,20 +405,14 @@ module vr_control (
 	logic [23:0] shown_r;
 	logic view_pending;
 	wire [23:0] next_r=publish && valid_pair ? rbase : shown_r;
+	// A scanout fault may come from the raster itself, so the restarted
+	// scanout shows the reset raster at VRAM 0 until the next publication.
 	always_ff @(posedge clk) begin
 		view_pending<=!reset && blank;
-		if(reset) shown_r<=0;
+		if(reset || (lose && picture_fwd.fault)) shown_r<=0;
 		else if(blank) shown_r<=next_r;
 	end
 	assign view_fwd.valid=view_pending;
 	assign view_fwd.data=shown_r;
-	// Both raster pages are word aligned.
-	// Either 32-bit half may straddle a word-aligned display boundary.
-	wire [21:0] low = {protection_fwd.beat_index,1'b0};
-	wire [21:0] high = {protection_fwd.beat_index,1'b1};
-	wire low_hit = protection_fwd.halves[0] && (low-shown_r[23:2]) < 22'd196608;
-	wire high_hit = protection_fwd.halves[1] && (high-shown_r[23:2]) < 22'd196608;
-	// Defer grants on the blank edge until the new base has been registered.
-	assign protection_rev.allow = !protection_fwd.check || !(|protection_fwd.halves) ||
-		(!blank && (!(picture_fwd.busy || view_pending) || !(low_hit || high_hit)));
+	`include "control_guard.svh"
 endmodule

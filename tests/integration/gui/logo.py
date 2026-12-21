@@ -26,11 +26,29 @@ class Logo:
             self.x, self.y = 256, 160
         for _ in range(3 if self.window else 2):
             machine.step(50_000_000)
+        if mode == "desktop":
+            self.shells(3)
         if mode != "logo":
             self.send("LOGO\n", clocks=50_000_000)
         if fresh:
-            self.expect(240, 192, 11)
+            # Logo starts from the shell, which on DESKTOP gets the typed line through TERM.
+            self.expect(240, 192, 11, tries=60)
             self.expect(240, 162, 7)
+
+    def shells(self, count):
+        """Waits for count consoles at SHELL's prompt: the rescue console and the boot shells. On
+        DESKTOP the boot shell is a TERM window, which takes the typing once TERM has started it."""
+        def prompts():
+            found = 0
+            for console in self.m.tool("console_list")["consoles"]:
+                lines = [s for s in self.m.tool("console_cells", id=console["id"])["lines"] if s]
+                found += lines[-1:] == ["/>"]
+            return found
+        for _ in range(20):
+            if prompts() >= count:
+                return
+            self.m.step(25_000_000)
+        raise AssertionError(("boot shells", prompts(), self.m.console()[-3:]))
 
     def send(self, text="", events=(), clocks=8_000_000):
         data = list(events) + [0x07000000 | ord(c) for c in text]
@@ -39,6 +57,14 @@ class Logo:
         for i in range(0, len(data), count):
             self.m.tool("console_send", id=1, events=data[i:i + count])
             self.m.step(clocks if i + count >= len(data) else 6_000_000)
+            if self.window and i + count < len(data):
+                # Wait until the editor has drained this chunk before
+                # putting another six characters in the eight-slot mailbox.
+                for _ in range(60):
+                    tasks = self.m.tool("task_list")["tasks"]
+                    if any(t["name"] == "LOGO" and t["state"] == "sleeping" for t in tasks):
+                        break
+                    self.m.step(500_000)
 
     def click(self, x, y):
         motion = 0x02000000 | ((self.y + y) << 10) | (self.x + x)
@@ -48,8 +74,8 @@ class Logo:
         part = self.m.tool("frame_read", layer="raster", x=self.x+x, y=self.y+y, w=1, h=1)
         return int(part["rows"][0], 16)
 
-    def expect(self, x, y, value):
-        for _ in range(12):
+    def expect(self, x, y, value, tries=12):
+        for _ in range(tries):
             if self.pixel(x, y) == value:
                 return
             self.m.step(5_000_000)
@@ -153,7 +179,11 @@ class Logo:
         # From an idle desktop, give the logo command twice before gui_open can reply.
         assert shells()[-1] == (3, 128, 43), shells()
         twice = (key(67) + [0x07000000 | ord(c) for c in "logo\n"]) * 2
-        self.send(events=twice, clocks=50_000_000)
+        # These are desktop commands on console 1. Splitting them into
+        # LIBGUI mailbox chunks can send the remaining keys to the new
+        # LOGO client once it has opened, defeating the launch race.
+        self.m.tool("console_send", id=1, events=twice)
+        self.m.step(50_000_000)
         self.expect(240, 162, 11)
         self.click(252, 430)
         self.expect(240, 192, 11)

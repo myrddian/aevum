@@ -1,5 +1,11 @@
 ; SPDX-FileCopyrightText: 2026 Enzo Reyes
 ; SPDX-License-Identifier: GPL-3.0-or-later
 
+; The protected image saves a user continuation between the two halves of trap delivery
+; (ADR 0069), then adds the MMU context selectors, RESUME and SYSCALL.
 .include "stack-v6-body.uasm"
+.include "mmu-exit.uasm"
+.include "stack-v6-tail.uasm"
 .include "mmu-context.uasm"
+.include "mmu-entry.uasm"
+.include "block-fault.uasm"

@@ -59,10 +59,13 @@ module cons32_mmu #(parameter integer RAM_BITS=24) (
 	wire imiss=need_head && head_status==MISS;
 	wire tmiss=need_tail && tail_status==MISS;
 	wire [31:0] selected=dmiss ? data_va : imiss ? front : following;
+	// Only user lookups miss, so every entry holds a user translation and
+	// both privileges may keep them. A change of privilege drops the walk.
 	wire flush_ctrl=ctrl_write && (control_value[1] || !control_value[0]);
-	wire invalidate=leave || (!user_mode && (root_write || flush_ctrl || enter));
+	wire forget=!user_mode && (root_write || flush_ctrl);
+	wire cancel=leave || forget || (!user_mode && enter);
 	wire cancel_code=redirect && !for_data && (state==OFFER || state==WAITING);
-	assign walk_request=state==OFFER && !invalidate && !cancel_code;
+	assign walk_request=state==OFFER && !cancel && !cancel_code;
 	wire [2:0] result=walk_error ? BUS : !walk_data[0] ? ABSENT :
 		(walk_data >> RAM_BITS)!=0 ? RANGE :
 		(!leaf && |walk_data[11:1]) ? DENIED :
@@ -85,9 +88,11 @@ module cons32_mmu #(parameter integer RAM_BITS=24) (
 		end
 	end
 	always_ff @(posedge clk) begin
-		if (reset || invalidate) begin
-			ivalid<=0;
-			dvalid<=0;
+		if (reset || cancel) begin
+			if (reset || forget) begin
+				ivalid<=0;
+				dvalid<=0;
+			end
 			state<=!reset && (state==WAITING || state==DRAIN) && !walk_done ? DRAIN : IDLE;
 		end else if (cancel_code) begin
 			state<=state==WAITING && !walk_done ? DRAIN : IDLE;

@@ -13,6 +13,30 @@ static CoreResource pixels, icons;
 static Bool recording;
 static I32 failure;
 static Bool CompactDisplay();
+// Draw lists record into the draft between frames (draw_gpu.HC). list_only says the open draft
+// holds nothing but list commands, and draft_lists that it holds some, so a lost one posts expose.
+// list_fence is the newest list draft submitted ahead of its frame, which waits for it, and
+// list_waits counts those waits: a list draft submitted before the last one has run.
+static Bool list_running, list_only, draft_lists;
+static CoreFence list_fence;
+static U32 list_waits;
+static U0 DrawLost(class GuiState *g);
+static U0 DrawExpose(class Pane *p);
+// The RGB of the palette entries the GUI has loaded, which smooth text's shades are made from
+// (smooth_text.HC). Every load makes the live shades again, so a theme change rewrites them.
+static U32 screen_rgb[256];
+static U0 SmoothRefresh();
+
+static U0 ScreenColours(U32 first, U32 *rgb, U32 count)
+{
+    if (!failure) {
+        failure = core_palette(display, 0, first, rgb, count);
+    }
+    if (!failure) {
+        memcpy(screen_rgb + first, rgb, count * 4);
+        SmoothRefresh();
+    }
+}
 
 #include "staging.HC"
 #include "../include/software_font.h"
@@ -33,6 +57,7 @@ static I32 DisplayOpen(Bool boot)
     recording = false;
     failure = 0;
     copy_count = 0;
+    list_fence = 0;
     // A retry after rearming lending can still be in the same epoch.
     // Keep live views so repeated attempts cannot exhaust CORE's view pool.
     if (boot || core_view_info(display, back, &info)) {
@@ -73,8 +98,8 @@ static U0 ScreenPalette(class Theme *t)
         if (compact_display) {
             CompactInvalidate();
         }
-        failure = core_palette(display, 0, 0, t->palette, THEME_COLOURS);
     }
+    ScreenColours(0, t->palette, THEME_COLOURS);
 }
 
 // Only obscured text panes need clipping. Their backing rows supply
@@ -144,7 +169,11 @@ static Bool ScreenDraft()
     if (!failure && !recording) {
         failure = core_begin(display, &draft);
         recording = !failure;
+        list_only = true;
+        draft_lists = false;
     }
+    list_only = list_only && list_running;
+    draft_lists = draft_lists || list_running;
     return !failure;
 }
 
@@ -201,6 +230,20 @@ static U0 ScreenSubmit()
     }
 }
 
+// Waits for the lists submitted ahead of the frame. A failure there loses what they drew.
+static U0 ListWait()
+{
+    if (list_fence) {
+        I32 status = core_wait(display, list_fence, CORE_PUBLISHED, 1000);
+        list_fence = 0;
+        list_waits++;
+        if (status) {
+            failure = failure ? failure : status;
+            draft_lists = true;
+        }
+    }
+}
+
 static U0 ScreenPublish(class GuiState *g)
 {
     if (pending) {
@@ -214,11 +257,16 @@ static U0 ScreenPublish(class GuiState *g)
             output_page ^= 1;
         }
     }
+    ListWait();
 }
 
 static U0 ScreenRecover(class GuiState *g)
 {
     if (failure) {
+        // Lists submitted ahead may still read the ring: let them finish before it is written again.
+        ListWait();
+        Bool lists = draft_lists;
+        draft_lists = false;
         g->presented = false;
         if (recording) {
             core_discard(&draft);
@@ -233,6 +281,9 @@ static U0 ScreenRecover(class GuiState *g)
             CompactInvalidate();
         }
         g->dirty = GUI_DIRTY_ALL;
+        if (lists) {
+            DrawLost(g);
+        }
     }
 }
 

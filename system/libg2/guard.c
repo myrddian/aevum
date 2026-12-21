@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 /* Guarded spans (spec/abi/libg2-v1.md#guarded-spans, design ruling V16). A lender keeps running
  * while its screen is lent, so every device write of the library is made with interrupts off
@@ -19,6 +20,9 @@ uint32_t g2_epoch_now(void)
  * during the call, so g2_submit tests it once (task_known). */
 static Cons32DeviceStatus check_owner(bool epoch)
 {
+    if (g2_state.open && program_limit() == 0xF0000000u) {
+        return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, g2_state.owner, g2_state.epoch, epoch);
+    }
     if (!g2_state.open || (!g2_state.task_known && g2_state.owner != TaskId())) {
         return CONS32_DEVICE_INVALID;
     }

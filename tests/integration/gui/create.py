@@ -278,9 +278,10 @@ def studio_resize(desk):
     assert abs(w - 700) <= 8 and abs(h - 450) <= 16, small
     placed(desk, *small)
     desk.click(x + w - 36, y - 8, ticks=2)
-    assert measure(desk, title, status) == BODY, measure(desk, title, status)
-    placed(desk, *BODY)
-    desk.click(BODY[2] - 36, BODY[1] - 8, ticks=2)
+    zoomed = (0, 32, 1024, 720)  # the whole desktop, down to the taskbar on the screen's last row
+    assert measure(desk, title, status) == zoomed, measure(desk, title, status)
+    placed(desk, *zoomed)
+    desk.click(zoomed[2] - 36, zoomed[1] - 8, ticks=2)
     assert measure(desk, title, status) == small, measure(desk, title, status)
     placed(desk, *small)
     desk.drag((x + w - 84, y - 8), (x + w - 84 - 300, max(1, y - 8 - 200)))

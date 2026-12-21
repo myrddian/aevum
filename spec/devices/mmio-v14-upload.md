@@ -47,6 +47,11 @@ affects only the next upload.
 
 ## VRAM pages and reference masks
 
+**Prototype ([ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md)).** The compact RTL
+keeps no reference masks. It never returns results 2 or 4, and never defers dispatch for an
+upload (ruling U4). Software keeps uploads away from pages a live set uses. Result 1 also
+reports an OPEN while the device is [LOST](mmio-v14.md#compact-prototype-device-lost).
+
 VRAM is divided into pages of `UPLOAD_PAGE_BYTES`. Lock tests work on whole pages (*ruling U2*).
 
 The *reference mask* of a set is the set of pages touched by any of these in its descriptor bank:

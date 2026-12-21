@@ -20,7 +20,7 @@ CPU,CSC,CPU,32,cpu_probe,1
 CPU,CSC,CPU,32,cpu_probe_clean,1
 CPU,CPU,CSC,32,cpu_probe_mask,4
 CPU,CPU,CSC,32,cpu_probe_data,128
-CPU,CPU,CSC,32,cpu_probe_tag,13
+CPU,CPU,CSC,32,cpu_probe_tag,14
 CPU,CPU,CSC,32,cpu_probe_dirty,1
 CPU,CPU,CSC,32,cpu_dirty,1
 MEM,CSC,MEM,32,mem_req,1
@@ -62,9 +62,10 @@ DISK_AUX,DISK,CSC,32,disk_aux_irq3,1
 SYS_AUX,CSC,SYS,32,sys_aux_advance,1
 SYS_AUX,CSC,SYS,32,sys_aux_events,6
 SYS_AUX,SYS,CSC,32,sys_aux_irq,1
+TIME,SYS,CPU,32,edge_time,64
 PCM,SND,MEM,96,pcm_valid,1
 PCM,SND,MEM,96,pcm_write,1
-PCM,SND,MEM,96,pcm_word,16
+PCM,SND,MEM,96,pcm_word,20
 PCM,SND,MEM,96,pcm_wdata,32
 PCM,MEM,SND,96,pcm_accept,1
 PCM,MEM,SND,96,pcm_reply,1

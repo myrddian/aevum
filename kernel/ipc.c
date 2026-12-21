@@ -55,6 +55,15 @@ static Port *lookup(int32_t id)
     return id > 0 && p->id == id ? p : NULL;
 }
 
+/* The protected exit vector already excludes interrupts. Never dequeue
+ * or sleep here. Invalid handles take the ordinary error path. */
+bool ipc_poll_empty(int32_t id)
+{
+    Port *p = lookup(id);
+
+    return p && p->owner == sched_current() && !p->count;
+}
+
 static int32_t named(const char *name)
 {
     for (uint32_t i = 0; i < PORT_CAPACITY; i++) {

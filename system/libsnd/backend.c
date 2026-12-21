@@ -5,13 +5,14 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 #include <cons32_compact.h>
 
 bool snd_buffer(const void *data, uint32_t length, uint32_t alignment)
 {
     uint32_t address = (uint32_t)data;
-    uint32_t ram = *CONS32_RAM_SIZE;
+    uint32_t ram = program_limit();
 
     return address != 0 && (address & (alignment - 1u)) == 0 &&
            address < ram && length <= ram - address;
@@ -151,6 +152,12 @@ void snd_backend_voice_gate(uint32_t index, uint32_t enabled)
 
 void snd_backend_voice_modulate(uint32_t index, const SndEffectStep *step)
 {
+#ifdef __CONS32__
+    if (!snd_session.compact && program_limit() == 0xF0000000u) {
+        DriverRequest(DRIVER_SOUND, SOUND_REQUEST_STEP, index, step->frequency, step->volume | (step->gate << 8));
+        return;
+    }
+#endif
     *CONS32_VOICE_FREQ(index) = step->frequency;
     *CONS32_VOICE_VOLUME(index) = step->volume;
     snd_backend_voice_gate(index, step->gate);

@@ -84,6 +84,17 @@
  * the Graphics V2 device of peripherals v14. */
 #define CONS32_SYSTEM_FEATURES ((const __device uint32_t *)0xF005E018)
 #define CONS32_FEATURE_GRAPHICS_V2 8u
+/* Bit 4 reports the I/O adapter of peripherals v15, whose registers follow the disk's. Its TARGET,
+ * CDB words and ISSUE take writes; STATE, SCSI_STATUS and RESIDUE are read-only. */
+#define CONS32_FEATURE_ADAPTER 16u
+#define CONS32_SCSI_TARGET ((__device uint32_t *)0xF0054210)
+#define CONS32_SCSI_CDB0 ((__device uint32_t *)0xF0054214)
+#define CONS32_SCSI_CDB1 ((__device uint32_t *)0xF0054218)
+#define CONS32_SCSI_CDB2 ((__device uint32_t *)0xF005421C)
+#define CONS32_SCSI_ISSUE ((__device uint32_t *)0xF0054220)
+#define CONS32_SCSI_STATE ((__device uint32_t *)0xF0054224)
+#define CONS32_SCSI_STATUS ((__device uint32_t *)0xF0054228)
+#define CONS32_SCSI_RESIDUE ((__device uint32_t *)0xF005422C)
 
 /* Sound (v3): 2 MiB private sample RAM and 44,100 stereo frames per second. */
 #define CONS32_SOUND_SRAM_ADDR ((__device uint32_t *)0xF005B000)

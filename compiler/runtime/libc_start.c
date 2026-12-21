@@ -20,6 +20,8 @@
 
 static Cons32Buddy heap;
 
+void __cc_user_bounds(uint32_t low, uint32_t high);
+
 /* The task's first heap run becomes the first arena. A task without one, which TaskMem reports
  * as base 0, starts with no arena, and its first request takes a run. */
 void __cc_libc_init(void)
@@ -30,6 +32,8 @@ void __cc_libc_init(void)
     mem.heap_pages = 0;
     if (TaskMem(TaskId(), &mem) != 0 || mem.heap_base == 0) {
         mem.heap_pages = 0;
+    } else if (mem.heap_base >= 0x40000000u) {
+        __cc_user_bounds(mem.data_limit, mem.data_base);
     }
     cons32_buddy_create(&heap, (void *)mem.heap_base, mem.heap_pages, &PagesTake, &PagesGive);
     heap.bad = &abort;

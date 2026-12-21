@@ -333,6 +333,9 @@ static Bool StudioOpen()
     if (!studio) {
         return false;
     }
+    if (pixels_only) {
+        kit_window_draw_mode(studio, KIT_DRAW_PIXELS);
+    }
     tree = middle = docs_area = docs_split = NULL;
     StudioLayout();
     MenusSend(studio);

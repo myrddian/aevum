@@ -89,8 +89,8 @@ static bool common_peek(const ListEngine *engine, const ListDeviceView *view, ui
     case 0x0c: *out = view->fifo_words; return true;
     case 0x10: *out = view->frame; return true;
     case 0x14: *out = view->underruns; return true;
-    case 0x18: /* System sector and console copy, timed sample batches, and under contract 9 the V2 bus. */
-        *out = view->contract_9 ? 15 : 7;
+    case 0x18: /* Sector and console copy, sample batches, the V2 bus under contract 9, and the adapter. */
+        *out = (view->contract_9 ? 15u : 7u) | 16u;
         return true;
     default: return false;
     }
@@ -177,6 +177,13 @@ static uint64_t control_command(ListEngine *engine, uint8_t *devices, uint32_t i
     case 2:
         if (list_channel_active(channel)) {
             list_terminal(engine, index, LIST_CANCELLED, 0, 0);
+        }
+        /* Closing the adapter job drops the private inline descriptor.
+         * Generation, committed progress and completion remain visible. */
+        if (channel->system_kind == LIST_SYSTEM_DISK && (channel->config.system_target & LIST_DISK_ADAPTER)) {
+            channel->system_kind = LIST_SYSTEM_NONE;
+            channel->flags = 0;
+            channel->pair[0] = 0;
         }
         return CONS32_BUS_READY;
     case 3:

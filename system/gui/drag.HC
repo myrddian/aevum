@@ -8,7 +8,8 @@
 // The map is readable. All changes still go through the owned CORE context.
 static CoreRect original, target, shown;
 static Bool live_move, live_size, visible;
-static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_PANE_ROWS], east[GUI_PANE_ROWS];
+static I32 live_console = -1;
+static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_ROWS], east[GUI_ROWS];
 
 static U0 DragBegin(class Pane *p, I32 slot, Bool resize, I32 x, I32 y)
 {
@@ -58,10 +59,16 @@ static U0 DragPaint(class Theme *t)
     volatile U32 *map = ScreenMap() + y * GUI_COLUMNS + x;
     __builtin_movew(upper, map, w);
     __builtin_movew(lower, map + (h - 1) * GUI_COLUMNS, w);
-    for (I32 i = 0; i < h - 2; i++) {
-        map += GUI_COLUMNS;
-        west[i] = map[0];
-        east[i] = map[w - 1];
+    if (h > 2) {
+        U32 pos = x | ((y + 1) << 8) | ((h - 2) << 16);
+        U32 epoch = GraphicsEpoch();
+        failure = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GLYPH_READ, pos, (U32)west, epoch);
+        if (!failure) {
+            failure = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GLYPH_READ, pos + w - 1, (U32)east, epoch);
+        }
+        if (failure) {
+            return;
+        }
     }
     U32 fg = t->icon;
     U32 bg = t->icon_back;
@@ -91,7 +98,12 @@ static U0 DragApply(class GuiState *g)
 {
     class Pane *p = &g->panes[held_window];
     if (p->x != target.x || p->y != target.y || p->w != target.w || p->h != target.h) {
+        defer_console = sizing && live_size && !CompactDisplay();
         DeskMove(p, held_window, target.x, target.y, target.w, target.h);
+        if (p->resize_deferred) {
+            live_console = held_window;
+        }
+        defer_console = false;
     }
 }
 

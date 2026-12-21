@@ -64,6 +64,14 @@ if {$buffered} {
         error "missing synth write-address endpoints"
     }
     set_min_delay -from $synth_dst1 -to $synth_bank_a 0.100
+    # The template's video measurements cross from the video clock to the CPU
+    # clock through one mux. PLL output skew can exceed it, so pad for hold.
+    set video_measure [get_registers {*|video_calc|vid_*}]
+    set video_readout [get_registers {*|video_calc|dout[*]}]
+    if {![get_collection_size $video_measure] || ![get_collection_size $video_readout]} {
+        error "missing video measurement registers"
+    }
+    set_min_delay -from $video_measure -to $video_readout 0.100
     # READ data launched at pin tick n reaches the input FF at the
     # second controller rise (+14.323 ns). The first rise (+3.906 ns)
     # samples the PREVIOUS beat. Check its hold against this launch.

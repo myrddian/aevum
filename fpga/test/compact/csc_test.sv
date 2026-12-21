@@ -339,7 +339,7 @@ module csc_test #(parameter bit BLOCK=0, parameter integer RAM_BITS=24);
 			$finish;
 		end
 		issue(1,'hf005d000,15); check_reply(0,0,LIMIT);
-		issue(1,'hf005e018,15); check_reply(0,0,8);
+		issue(1,'hf005e018,15); check_reply(0,0,24);
 		issue(2,'hfffe0000,15); check_reply(1,0,0);
 		issue(1,LIMIT+'h5a004,15); check_reply(1,0,0);
 		if (RAM_BITS==25) begin
@@ -362,6 +362,8 @@ module csc_test #(parameter bit BLOCK=0, parameter integer RAM_BITS=24);
 		device('hf005b620,'h188,1,1);
 		device('hf00541fc,127,2,2);
 		device('hf005420c,131,2,1);
+		device('hf005422c,139,2,1);
+		issue(1,'hf0054230,15); check_reply(1,0,0);
 		device('hf005a004,'h2801,3,1);
 		memory(2,'h5a004,15,0);
 		issue(1,'h5a004,3); check_reply(0,0,'h5678);

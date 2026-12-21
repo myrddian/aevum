@@ -23,8 +23,8 @@ remain observable by software.
 
 ## Compatibility
 
-`--graphics emulator_1` and `--graphics emulator_2` name the historical
-software profiles. Neither is an FPGA target. The second retains size
+`--graphics emulator_1` and `--graphics emulator_2` name the obsolete
+software profiles. Neither is an FPGA target, and V2 is the only graphics hardware. The second retains size
 overrides and profiling experiments. Existing scripts may use `v1` and
 `v2-full` as input aliases. Low-level callers keep
 their original explicit selectors and zero-state behavior. Format v19

@@ -22,12 +22,13 @@ enum {
     W_CONTRACT = 6016,
     W_REFRESH_AGE = 6017,
     W_RESERVED = 6018,
-    WORDS = 6024
+    W_MMU = 6024, /* block v10: zero without the protected profile */
+    WORDS = 6088
 };
 
 static void abi_version(void)
 {
-    assert(cons32_cpu_abi_version() == 22 && CONS32_ABI_VERSION == 22);
+    assert(cons32_cpu_abi_version() == 23 && CONS32_ABI_VERSION == 23);
     assert(CONS32_CPU_SNAPSHOT_WORDS == WORDS);
 }
 
@@ -144,6 +145,7 @@ static void block_v8_restore(void)
     expect_refused(&target, nine, W_REFRESH_AGE, UINT64_C(1) << 32 | 6);
     expect_refused(&target, nine, W_RESERVED, 1);
     expect_refused(&target, nine, WORDS - 1, 1);
+    expect_refused(&target, nine, W_MMU, 1); /* a profile without a RAM size */
     expect_refused(&target, eight, W_REFRESH_AGE, 1);
     expect_restores(&target, nine, W_REFRESH_AGE, 114);
     expect_restores(&target, nine, W_REFRESH_AGE, 0);

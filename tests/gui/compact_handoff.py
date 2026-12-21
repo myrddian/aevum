@@ -7,11 +7,11 @@
 
 from pathlib import Path
 
-from compact_bench import CLOCK, DOWN, UP, guest, keys, motion, pixels, send, settle
+from compact_bench import CLOCK, DOWN, UP, desk_shell, guest, keys, motion, pixels, send, settle
 
 
 def shell(m):
-    return [line for line in m.tool("console_cells", id=4)["lines"] if line]
+    return [line for line in m.tool("console_cells", id=desk_shell(m))["lines"] if line]
 
 
 def last_event(m):
@@ -27,8 +27,13 @@ def launch(m, game):
         if state["width"] == 640:
             break
     assert state["width"] == 640, (game, shell(m))
-    m.step(CLOCK)
-    v = m.tool("video_inspect")["v2"]
+    # Changing mode can precede the cold load of assets. Wait for the
+    # first publication before measuring audio or interacting with the demo.
+    for _ in range(8):
+        m.step(CLOCK)
+        v = m.tool("video_inspect")["v2"]
+        if v["frame_published"] > state["v2"]["frame_published"]:
+            break
     assert v["frame_published"] > state["v2"]["frame_published"], (game, v)
     assert not (v["list_error"] or v["commit_refusals"] or v["upload_refusals"]), v
     event = last_event(m)
@@ -59,7 +64,8 @@ def handoffs(m):
             for _ in range(7):
                 m.step(CLOCK)
         if game in ("afterglow", "overtone", "patchbay", "gravitas"):
-            assert m.tool("sound_measure", clocks=CLOCK // 2)["nonsilent_frames"] > 100
+            frames = m.tool("sound_measure", clocks=CLOCK // 2)["nonsilent_frames"]
+            assert frames > 100, (game, frames, shell(m))
         if game == "railball":
             send(m, 0x01010028, 0x01000028)  # Enter starts play
             m.step(CLOCK)

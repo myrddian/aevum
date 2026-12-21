@@ -77,7 +77,8 @@ push "$(key "$LCTRL" 0)"
 clocks "$KEY_CLOCKS"
 screen
 keys 'k'
-clocks "$STEP_CLOCKS"
+# Compare the 4,800 text bytes through read-only device traps.
+clocks "$VCON_CLOCKS"
 screen
 finish
 

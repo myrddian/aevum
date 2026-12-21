@@ -33,12 +33,16 @@ cp "$system_img" "$scratch/prepared.img"
 "$disk_tool" "$scratch/prepared.img" put "$lease_test" /BIN/TST/PREPLSE
 
 start gfx-prepared
+cmd 'run /BIN/TST/GFXPREP @'
 call sequencer_state
-cmd 'run /BIN/TST/GFXPREP'
+keys '+'
+clocks "$STEP_CLOCKS"
+screen
 call sequencer_state
 cmd 'run /BIN/TST/PREPLSE' 90000000
 finish "$scratch/prepared.img"
-expect 1 '/> run /BIN/TST/GFXPREP' '
+expect 1 '/> run /BIN/TST/GFXPREP @' '.[0] == "Prepared graphics ready"'
+expect 2 'Prepared graphics ready' '
     (.[0] | test("^Tile upload overlapped room planning \\([1-9][0-9]* words\\)$")) and
     (.[1] | test("^Palette and scene position published on frame [0-9]+$")) and
     .[2:5] == ["Armed publication cancelled before its target", "exit 0", "/>"]
@@ -51,11 +55,11 @@ jq -e -s '
     all($samples[1].channels[]; (.state == 0 or .state == 9 or .state == 10) and
         (.owns_latch | not))
 ' "$out" >/dev/null || fail 'expected three hardware starts and terminal channels'
-expect 2 '/> run /BIN/TST/PREPLSE' '
+expect 3 '/> run /BIN/TST/PREPLSE' '
     .[0:5] == ["Prepared display lease handoff passed", "Prepared tile lease handoff passed",
               "Staged and raw jobs lease handoff passed", "exit 0", "/>"]
 '
-jq -rs 'map(select(.id == 1001))[0].result.structuredContent.lines[] |
+jq -rs 'map(select(.id == 1002))[0].result.structuredContent.lines[] |
     select(startswith("Tile upload overlapped") or startswith("Palette and scene position"))' "$out"
 echo 'libgfx prepared: immutable inputs, overlap, chosen-blank publication, completion and cancellation passed'
 echo 'libgfx prepared lease: active jobs block lease; staged, terminal and raw jobs permit it'

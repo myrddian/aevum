@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "adapter.h"
 #include "disk.h"
 #include "gfx2_internal.h"
 #include "sound_dsp.h"
@@ -159,6 +160,7 @@ static bool word_register_mapped(const uint8_t *state, uint32_t address)
         (address >= INPUT_BASE && address <= INPUT_BASE + 8) ||
         (address >= TIMER_BASE && address < TIMER_BASE + 32 && address % 16 != 12) ||
         (address >= DISK_LBA_ADDRESS && address <= DISK_SECTORS_ADDRESS) ||
+        (address >= ADAPTER_TARGET_ADDRESS && address <= ADAPTER_END_ADDRESS) ||
         (address >= MAIL_BASE && address <= MAIL_BASE + 8)) {
         return true;
     }
@@ -185,7 +187,7 @@ static uint64_t gfx2_page_access(uint8_t *state, uint32_t offset, bool write, ui
     if (lanes != 15) {
         return BUS_REFUSAL(WIDTH);
     }
-    if (graphics_is_compact(state) && write && offset == 0x010 && data > 1) {
+    if (write && offset == 0x010 && !video_raster_valid(state, data)) {
         return BUS_REFUSAL(VALUE);
     }
     if (write && offset == VIDEO_GRAPHICS_RELEASE_REG) {
@@ -205,7 +207,8 @@ static uint64_t compact_access(uint32_t address, bool write, uint32_t lanes)
         if (lanes != 15) {
             return BUS_REFUSAL(WIDTH);
         }
-        return write ? BUS_REFUSAL(DIRECTION) : CONS32_BUS_READY | 8;
+        /* SYSTEM_FEATURES: Graphics V2 (bit 3) and the I/O adapter (bit 4). */
+        return write ? BUS_REFUSAL(DIRECTION) : CONS32_BUS_READY | 8u | 16u;
     }
     if (address >= MAIL_BASE && address < TEXT_BASE) {
         return BUS_FAILURE;
@@ -288,6 +291,9 @@ static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address
     }
     if (address >= DISK_LBA_ADDRESS && address <= DISK_SECTORS_ADDRESS) {
         return disk_register_access(state, address, write, data);
+    }
+    if (address >= ADAPTER_TARGET_ADDRESS && address <= ADAPTER_END_ADDRESS) {
+        return adapter_register_access(state, address, write, data);
     }
     if (address >= MAIL_BASE && address <= MAIL_BASE + 8) {
         return mail_access(state, address - MAIL_BASE, write, data);

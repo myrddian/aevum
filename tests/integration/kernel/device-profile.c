@@ -74,7 +74,10 @@ static bool graphics(void)
     frame = *CONS32_VIDEO_FRAME;
     uint32_t observed;
     CHECK(gfx_wait_frame(&observed) == OK && observed != frame);
-    CHECK(sealed_access());
+    /* The physical refusal registers are supervisor context. */
+    if (!DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0)) {
+        CHECK(sealed_access());
+    }
     CHECK(gfx_close() == OK);
     return true;
 }

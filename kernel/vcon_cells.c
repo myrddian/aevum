@@ -128,7 +128,7 @@ static int32_t copy_row(RowsRead *r, uint8_t *buf, int32_t row, ConRowsInfo *inf
 /* Starts a ConRows read of console id: fills r, with the rows written after info->since, or all
  * rows for info->all, and info's outputs, in one span under the lock, so the rows chosen and the
  * counter agree. Returns false, changing nothing, for an id that names no console. */
-static bool rows_start(RowsRead *r, int32_t id, uint32_t len, ConRowsInfo *info)
+static bool rows_start(RowsRead *r, int32_t id, uint32_t len, ConRowsInfo *info, uint32_t *stride)
 {
     VConsole *c;
     int32_t row;
@@ -141,7 +141,8 @@ static bool rows_start(RowsRead *r, int32_t id, uint32_t len, ConRowsInfo *info)
         r->serial = c->serial;
         r->resizes = c->resizes;
         r->size = (int32_t)grid_bytes(c);
-        r->rows = (int32_t)(len / (uint32_t)(VCON_CELL_BYTES * c->width));
+        *stride = VCON_CELL_BYTES * c->width;
+        r->rows = (int32_t)(len / *stride);
         r->rows = r->rows < c->height ? r->rows : c->height;
         r->wanted[0] = 0;
         r->wanted[1] = 0;
@@ -169,6 +170,15 @@ static bool rows_start(RowsRead *r, int32_t id, uint32_t len, ConRowsInfo *info)
  * after the choice has a stamp after the counter returned, so the next call copies it. */
 int32_t ConRows(int32_t id, uint8_t *buf, uint32_t len, ConRowsInfo *info)
 {
+    uint32_t stride;
+
+    return vcon_read_rows(id, buf, len, info, &stride);
+}
+
+/* Return the original row size too. A resize during the read changes the
+ * reported grid size but never the stride of the rows already copied. */
+int32_t vcon_read_rows(int32_t id, uint8_t *buf, uint32_t len, ConRowsInfo *info, uint32_t *stride)
+{
     RowsRead r;
     int32_t row;
     int32_t stop = 0;
@@ -177,7 +187,7 @@ int32_t ConRows(int32_t id, uint8_t *buf, uint32_t len, ConRowsInfo *info)
         return KERR_INVALID;
     }
     vcon_settle();
-    if (!rows_start(&r, id, len, info)) {
+    if (!rows_start(&r, id, len, info, stride)) {
         return KERR_INVALID;
     }
     for (row = 0; row < r.rows && stop == 0; row++) {

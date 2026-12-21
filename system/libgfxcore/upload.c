@@ -6,6 +6,7 @@
  */
 
 #include "storage.h"
+#include <cons32_g2_driver.h>
 
 /* Upload data are owned by a frozen specialist. A failed submission starts each
  * place over on retry, even if G2 transferred part of its previous revision. */
@@ -36,14 +37,12 @@ Cons32DeviceStatus gc_uploads(void)
     for (uint32_t i = 0; i < gc_state.draft.uploads; i++) {
         GcUpload *u = &gc_state.upload[i];
         uint32_t asset = gc_allocation(u->resource)->asset;
-        for (uint32_t row = 0; row < u->rows; row++) {
-            uint32_t done = 0;
-            Cons32DeviceStatus status = g2_asset_upload(asset, u->offset + row * u->stride,
-                                                        u->bytes + row * u->count, u->count, &done);
-            gc_state.status.uploaded_bytes += done;
-            if (status != CONS32_DEVICE_OK) {
-                return status;
-            }
+        uint32_t done = 0;
+        Cons32DeviceStatus status = g2_driver_upload_rows(asset, u->offset, u->bytes, u->count,
+                                                        u->rows, u->stride, &done);
+        gc_state.status.uploaded_bytes += done;
+        if (status != CONS32_DEVICE_OK) {
+            return status;
         }
     }
     return CONS32_DEVICE_OK;

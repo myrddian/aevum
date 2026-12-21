@@ -43,6 +43,9 @@ hold() {
     screen
 }
 
+# Only h masks interrupts and tests the BUSY response with IE clear.
+protected=$kernel
+kernel=${SUPERVISOR:-$kernel}
 hold h
 call frame_read '{"x":0,"y":0,"w":32,"h":1}'
 clocks 100000000
@@ -60,6 +63,7 @@ jq -e -s 'map(select(.id == 2001))[0].result.structuredContent.rows ==
     (map(select(.id == 2003))[0].result.structuredContent.rows == ["662288" * 16])' "$out" >/dev/null ||
     fail "pages: $(jq -s -c 'map(select(.id >= 2001) | .result.structuredContent.rows)' "$out")"
 
+kernel=$protected
 hold c 220000000
 call frame_read '{"x":0,"y":0,"w":4,"h":1,"layer":"raster"}'
 finish "$scratch/hold.img"

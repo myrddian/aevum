@@ -36,9 +36,23 @@ rect_descriptor:
     SUB A42 M5 -> M8 FLAGS                      ; C: the row is already done
     SUB A33 M5 -> M3 FLAGS IF C TRAP 15         ; NC: the stride is below the width
     SUB A0 M8 -> M8 IF NC TRAP 15               ; the bytes left in the row
-    OR A23 M8 -> A42
+    ADD A31 M11 -> M7                           ; word 6 at D + 24
+    XOR A31 M7 -> M7
+    EXTRACT A0 M7 12 1 FLAGS                    ; NZ: the descriptor crosses a page
+    OR A23 M8 -> A42 IF NZ JMP rect_descriptor_pages
+rect_descriptor_end:
     OR A42 M3 -> M7
     OR A39 M7 -> M7 RET
+
+; ADR 0073 rule 4. Store words 6 and 0 back unchanged, the higher page first, so both pages of
+; the descriptor then take the progress stores of the chunk ends: none of those can fault after
+; another succeeded. A fault here changes nothing.
+rect_descriptor_pages:
+    ADD A31 M11 -> A47
+    SUB A39 M8 -> M7                            ; word 6, the bytes done in the row
+    PASS_L A47 M7 STORE                         ; 6
+    PASS_L A23 ZERO -> M7
+    PASS_L A31 M7 STORE JMP rect_descriptor_end ; 0
 
 ; Called with Z for the word path. Sets the selector and a chunk of 32 transfers.
 rect_path:

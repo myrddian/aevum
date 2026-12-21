@@ -25,8 +25,13 @@ v19_image :: proc(t: ^testing.T, system: ^Machine) -> []byte {
 	ok := cpu.cons32_cpu_load_program(system.cpu_state, &program.control[0], &program.dispatch[0])
 	testing.expect_value(t, ok, 1)
 	testing.expect_value(t, write_memory(system, 0x2000, {0xC0DE0019}, 4), Debug_Error.None)
-	snapshot := make([]byte, snapshot_size(system))
-	testing.expect(t, save_snapshot(system, snapshot))
+	saved := make([]byte, snapshot_size(system))
+	defer delete(saved)
+	testing.expect(t, save_snapshot(system, saved))
+	// The machine saves v21. Its v19 file has the same bytes without the adapter part at the end.
+	snapshot := make([]byte, len(saved) - cpu.ADAPTER_BYTES)
+	copy(snapshot, saved)
+	snapshot[4] = SNAPSHOT_CONFIG_VERSION
 	return snapshot
 }
 
@@ -55,8 +60,9 @@ v19_v1_file :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, string(snapshot[48_224 + 0x2000:][:4]), "\x19\x00\xde\xc0")
 	testing.expect(t, string(snapshot[48_224:][:cpu.RAM_BYTES]) == string(system.ram))
-	testing.expect_value(t, len(system.devices), 40_294_272)
-	testing.expect(t, string(snapshot[len(snapshot) - 40_294_272:]) == string(system.devices))
+	testing.expect_value(t, len(system.devices), 40_295_552)
+	// A v19 payload ends before the adapter part of format v21.
+	testing.expect(t, string(snapshot[len(snapshot) - 40_294_272:]) == string(system.devices[:40_294_272]))
 
 	config, ok := snapshot_config(snapshot)
 	testing.expect(t, ok)
@@ -75,8 +81,11 @@ legacy_files_restore :: proc(t: ^testing.T) {
 		return
 	}
 	defer destroy(&system)
-	saved := make([]byte, len(snapshot))
+	// Each file restores to the machine, which then saves the machine's own v21 image.
+	saved, current := make([]byte, snapshot_size(&system)), make([]byte, snapshot_size(&system))
 	defer delete(saved)
+	defer delete(current)
+	testing.expect(t, save_snapshot(&system, current))
 
 	Legacy :: struct {
 		version:      u8,
@@ -85,9 +94,9 @@ legacy_files_restore :: proc(t: ^testing.T) {
 	files := [?]Legacy {
 		{12, cpu.GLYPH_MAP_OFFSET},
 		{15, cpu.SEQ_DEVICE_OFFSET},
-		{16, cpu.DEVICE_BYTES},
-		{17, cpu.DEVICE_BYTES},
-		{18, cpu.DEVICE_BYTES},
+		{16, cpu.ADAPTER_OFFSET},
+		{17, cpu.ADAPTER_OFFSET},
+		{18, cpu.ADAPTER_OFFSET},
 	}
 	for file in files {
 		fork: Machine
@@ -117,7 +126,7 @@ legacy_files_restore :: proc(t: ^testing.T) {
 		)
 		if file.version >= 17 {
 			testing.expect(t, save_snapshot(&fork, saved))
-			testing.expectf(t, string(saved) == string(snapshot), "v%d saves another image", file.version)
+			testing.expectf(t, string(saved) == string(current), "v%d saves another image", file.version)
 		}
 		// An older file with the v19 header layout is not a file of its version.
 		legacy[4] = SNAPSHOT_CONFIG_VERSION

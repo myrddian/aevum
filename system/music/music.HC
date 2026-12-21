@@ -9,6 +9,7 @@
 #include <cons32_gui.h>
 #include <string.h>
 #include "score.h"
+#include "../include/cons32_block.h"
 
 #define WIDTH 488
 #define HEIGHT 596
@@ -122,7 +123,10 @@ static I32 Edit()
                 return KERR_IO;
             }
             dirty = changed || dirty;
-        } else if (dirty) {
+        }
+        // Publish transport feedback with the note. Waiting for an empty
+        // input queue here needlessly delays the first playhead patch.
+        if (dirty && (!got || controls_dirty)) {
             U8 *page = gui_pixels(&window);
             if (!page) {
                 return KERR_NOT_FOUND;
@@ -136,7 +140,7 @@ static I32 Edit()
                 drawn_bar = -1;
             }
             dirty = result != 0;
-        } else {
+        } else if (!got) {
             TaskSleep(10);
         }
     }

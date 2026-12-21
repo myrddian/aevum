@@ -22,6 +22,7 @@ int main(void)
     test_cpu_list_quiet();
     test_cpu_list_pcm();
     test_cpu_list_disk();
+    test_cpu_adapter_run();
     test_cpu_list_timing();
     test_cpu_list_sample();
     test_cpu_list_stage();
@@ -42,6 +43,8 @@ int main(void)
     test_bus();
     test_stack();
     test_private_operands();
+    test_mmu();
+    test_mmu_bench();
     test_coherence();
     test_packed_native();
     test_packed_boundaries();

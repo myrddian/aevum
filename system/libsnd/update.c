@@ -5,6 +5,7 @@
  */
 
 #include "mod_sequence.h"
+#include "effect_queue.h"
 
 #define UPDATE_EVENTS 32u
 #define EVENT_NONE (-4)
@@ -94,6 +95,15 @@ Cons32DeviceStatus snd_update(void)
 
         if (status == CONS32_DEVICE_OK) {
             status = result;
+        }
+        // Age breaks ties. Another step on the same edge still wins the same comparison.
+        if (result == CONS32_DEVICE_OK && event >= 0 && snd_effect_slots[event].role != SND_LANE_FREE) {
+            const SndEffect *effect = &snd_effects[event];
+            uint32_t step = effect->cursor;
+            if (effect->kind == EFFECT_SYNTH && step && step < effect->count &&
+                effect->steps[step].offset == effect->steps[step - 1].offset) {
+                continue;
+            }
         }
         event = next_event(&deadline);
     }

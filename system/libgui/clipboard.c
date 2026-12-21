@@ -83,10 +83,10 @@ int32_t gui_clip_list(GuiClipFormat *formats, uint32_t capacity)
     return (int32_t)count;
 }
 
-int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity)
+/* Asks the GUI where the type's representation lies: 0 with *range set, or the error. */
+static int32_t clip_get(uint32_t type, KSharedRange *range)
 {
     KMessage msg = {0};
-    KSharedRange range;
     msg.type = GUI_CLIP_GET;
     msg.size = sizeof type;
     memcpy(msg.data, &type, sizeof type);
@@ -94,23 +94,55 @@ int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity)
     if (result) {
         return result;
     }
-    if (msg.size != sizeof range) {
+    if (msg.size != sizeof *range) {
         return KERR_INVALID;
     }
-    memcpy(&range, msg.data, sizeof range);
+    memcpy(range, msg.data, sizeof *range);
+    return 0;
+}
+
+/* Copies the first bytes of range's representation to dst: the count. */
+static int32_t clip_copy_out(const KSharedRange *range, void *dst, uint32_t bytes)
+{
+    const void *src = ShmMap(range->handle, range->offset, range->size);
+    if (!src) {
+        return KERR_BUSY; /* replaced between the reply and this task resuming */
+    }
+    memcpy(dst, src, bytes);
+    ShmClose(range->handle);
+    return (int32_t)bytes;
+}
+
+int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity)
+{
+    KSharedRange range;
+    int32_t result = clip_get(type, &range);
+    if (result) {
+        return result;
+    }
     if (!dst) {
         return (int32_t)range.size;
     }
     if (capacity < range.size) {
         return KERR_NO_SPACE;
     }
-    const void *src = ShmMap(range.handle, range.offset, range.size);
-    if (!src) {
-        return KERR_BUSY; /* replaced between the reply and this task resuming */
+    return clip_copy_out(&range, dst, range.size);
+}
+
+int32_t gui_clip_read_head(uint32_t type, void *dst, uint32_t capacity)
+{
+    KSharedRange range;
+    if (!dst && capacity) {
+        return KERR_INVALID;
     }
-    memcpy(dst, src, range.size);
-    ShmClose(range.handle);
-    return (int32_t)range.size;
+    int32_t result = clip_get(type, &range);
+    if (result) {
+        return result;
+    }
+    if (!capacity) {
+        return 0;
+    }
+    return clip_copy_out(&range, dst, range.size < capacity ? range.size : capacity);
 }
 
 int32_t gui_clip_clear(void)

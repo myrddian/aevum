@@ -9,6 +9,7 @@
 
 #include "components.h"
 #include "list_engine.h"
+#include "mmu_state.h"
 
 /* Private CPU layout shared by the files in hardware/cpu. Hosts see it as opaque storage. */
 /*
@@ -73,7 +74,8 @@ typedef struct {
 } FetchState;
 
 /* Why a transaction is latched. OWN is the MIR's MEM, RPUSH or RPOP. */
-enum bus_purpose { BUS_NONE, BUS_OWN, BUS_FILL, BUS_SPILL, BUS_PREFETCH };
+/* BUS_WALK is a page-table read of the protected profile (mmu_walk.c). */
+enum bus_purpose { BUS_NONE, BUS_OWN, BUS_FILL, BUS_SPILL, BUS_PREFETCH, BUS_WALK };
 
 /* The latched transaction. All zero when the bus is free. */
 typedef struct {
@@ -120,6 +122,8 @@ typedef struct {
      * forced refresh and whether an issue (CPU or list) was eligible on it, for refresh_settle. */
     uint64_t refresh_edges, refresh_stall_edges;
     bool refresh_forcing, refresh_denied;
+    /* The protected profile (hardware/cpu/mmu.h). Absent unless cons32_cpu_configure_mmu. */
+    MmuState mmu;
 } Cpu;
 
 #endif

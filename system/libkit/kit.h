@@ -55,22 +55,42 @@ enum {
 struct KitTheme {
     uint8_t role[KIT_ROLES];
     uint32_t stamp;
+    uint8_t text[16]; /* console colour i (a text attribute's nibble) to its palette index */
+    bool has_text;    /* text is filled: the desktop's reply carried it */
     const uint8_t *icons;
     uint32_t icon_count;
 };
 
 typedef struct KitWindow KitWindow;
+struct DlList;
 
 /* One byte per pixel, stride bytes per row. clip is in canvas pixels and is further limited to the
  * stride by height area. window is the host whose image this is, or null for a canvas of the
- * program's own: an object reaches its window's overlay through it (kit_window_overlay). */
+ * program's own: an object reaches its window's overlay through it (kit_window_overlay).
+ *
+ * With list null the canvas calls draw into pixels. With a list (system/drawlist/drawlist.h) they
+ * record draw commands into it instead, and pixels is the page the list's PIXELS and KEYED read:
+ * kit_fill, kit_bevel and kit_text only record, and kit_icon fills its part of the page with
+ * KIT_CANVAS_KEY, draws its pixels there and records KEYED. Run over a target that held what pixels
+ * would have held, the list draws what pixel mode would have, with one exception: the page is read
+ * when the list runs, not when it is recorded, so where two PIXELS or KEYED regions overlap with
+ * nothing recorded between them to cover the overlap, the earlier one shows the later one's page,
+ * and pixel mode's image is not reproduced there. When a command does not fit, the list overflows:
+ * overflow is set on every canvas recording into it, and nothing more is recorded into it until it
+ * is reset (its count changed by its owner). LIBKIT follows one list at a time: recording into
+ * another list in between forgets that the first was full. */
 typedef struct {
     uint8_t *pixels;
     int32_t stride, height;
     KitRect clip;
     const struct KitTheme *theme;
     KitWindow *window;
+    struct DlList *list;
+    bool overflow;
 } KitCanvas;
+
+/* The page byte a KEYED command leaves out: a palette index no theme role or icon pixel uses. */
+#define KIT_CANVAS_KEY 255u
 
 typedef enum {
     KIT_EV_MOTION,
@@ -251,7 +271,16 @@ int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon);
 void kit_fill(KitCanvas *canvas, KitRect area, uint8_t role);
 void kit_bevel(KitCanvas *canvas, KitRect area, bool raised);
 void kit_text(KitCanvas *canvas, int32_t x, int32_t y, const char *text, uint8_t fg_role, uint8_t bg_role);
+/* count glyphs of text at x, y in palette indices fg and bg, not roles, so a terminal can draw any
+ * console colour. Recording, smooth selects the smooth font; in pixel mode it draws Classic. It clips
+ * as kit_text does. */
+void kit_text_styled(KitCanvas *canvas, int32_t x, int32_t y, const char *text, int32_t count, uint8_t fg, uint8_t bg,
+                     bool smooth);
 void kit_icon(KitCanvas *canvas, int32_t x, int32_t y, uint32_t icon, bool disabled);
+/* For a class that wrote canvas->pixels in r itself: records r of the page as PIXELS, or as KEYED
+ * when keyed, after the class filled r in the page with KIT_CANVAS_KEY wherever it drew nothing.
+ * It clips to canvas->clip. With a null list it does nothing. */
+void kit_canvas_pixels(KitCanvas *canvas, KitRect r, bool keyed);
 
 /* Theme. kit_theme_load asks the desktop for its roles and stamp over gui.v1 (GUI_THEME_GET),
  * through w's service or, with a null w, the one it finds. The first load also reads the toolbar
@@ -285,6 +314,11 @@ enum {
 };
 
 int32_t kit_theme_load(GuiWindow *w, struct KitTheme *out);
+
+/* Decodes a GUI_THEME_GET reply of size bytes into out: the roles and stamp, and when size covers
+ * it the console colour map, which sets has_text (otherwise it is cleared). Leaves the icons alone.
+ * KERR_INVALID for a short reply. */
+int32_t kit_theme_parse(const uint8_t *data, int32_t size, struct KitTheme *out);
 
 /* Decode a console event word. Buttons 6 and 7 are the wheel, a press and a release for each notch:
  * the press decodes to KIT_EV_WHEEL with code +1 (6, up) or -1 (7, down) and the release to

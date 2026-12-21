@@ -87,7 +87,7 @@ a valid `core_store` call returns `CONS32_DEVICE_FAULT_UNAVAILABLE` without
 changing the draft, reserving descriptors or charging the frame. Invalid arguments
 still return INVALID. Keep data needed for later reuse in VRAM or main memory.
 `core_load` and the automatic output transfer at `core_end_bands` remain available.
-The full V2 profile retains explicit scratch readback.
+The obsolete `emulator_2` profile (once called full V2) retains explicit scratch readback.
 
 The following guest code draws a solid rectangle over an existing scene.
 The caller owns the context, the back view, the scene and presentation

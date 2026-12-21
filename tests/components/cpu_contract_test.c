@@ -10,7 +10,7 @@
  * Graphics V2 machine. */
 
 #define SYSTEM_FEATURES (LIST_CONTROL_BASE + 0x18)
-#define V2_BYTES UINT32_C(53095296)
+#define V2_BYTES UINT32_C(53096576)
 
 /* The sequencer bus is off after a reset until the machine enables it. */
 static uint32_t features(const Bench *bench)
@@ -25,11 +25,11 @@ static void default_and_switch(void)
 {
     Bench bench;
     video_list_bench(&bench);
-    assert(features(&bench) == 7);
+    assert(features(&bench) == 23);
     assert(cons32_cpu_configure(bench.cpu, 9) == 1);
-    assert(features(&bench) == 15);
+    assert(features(&bench) == 31);
     assert(cons32_cpu_configure(bench.cpu, 8) == 1);
-    assert(features(&bench) == 7);
+    assert(features(&bench) == 23);
     bench_free(&bench);
 }
 
@@ -40,11 +40,11 @@ static void rejects_other_values(void)
     const uint32_t bad[] = {0, 7, 10, UINT32_MAX};
     for (uint32_t i = 0; i < sizeof bad / sizeof *bad; i++) {
         assert(cons32_cpu_configure(bench.cpu, bad[i]) == 0);
-        assert(features(&bench) == 7);
+        assert(features(&bench) == 23);
     }
     assert(cons32_cpu_configure(bench.cpu, 9) == 1);
     assert(cons32_cpu_configure(bench.cpu, 10) == 0);
-    assert(features(&bench) == 15);
+    assert(features(&bench) == 31);
     bench_free(&bench);
 }
 
@@ -54,10 +54,10 @@ static void reset_and_load_keep_it(void)
     video_list_bench(&bench);
     assert(cons32_cpu_configure(bench.cpu, 9) == 1);
     cons32_cpu_reset(bench.cpu);
-    assert(features(&bench) == 15);
+    assert(features(&bench) == 31);
     assert(cons32_cpu_load_program(bench.cpu, ((Cpu *)bench.cpu)->control,
                                    ((Cpu *)bench.cpu)->dispatch) == 1);
-    assert(features(&bench) == 15);
+    assert(features(&bench) == 31);
     bench_free(&bench);
 }
 

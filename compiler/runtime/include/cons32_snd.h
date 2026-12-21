@@ -87,6 +87,8 @@ Cons32DeviceStatus snd_sample_rate_note(uint32_t note, uint32_t root_note, uint3
 /* Fixed reservations outlive gate release. Automatic voices open their gate when started. */
 Cons32DeviceStatus snd_voice_reserve(uint32_t index, uint32_t *out);
 Cons32DeviceStatus snd_voice_start(const SndVoiceSpec *spec, uint32_t priority, uint32_t *out);
+/* Validate, configure and retrigger one reserved voice. */
+Cons32DeviceStatus snd_voice_trigger(uint32_t handle, const SndVoiceSpec *spec);
 Cons32DeviceStatus snd_voice_configure(uint32_t handle, const SndVoiceSpec *spec);
 Cons32DeviceStatus snd_voice_gate(uint32_t handle, uint32_t enabled);
 Cons32DeviceStatus snd_voice_stop(uint32_t handle);

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "../fs.h"
+#include "../scsi.h"
 
 /* Tasks that end inside the file system (spec/abi/kernel-v1.md#files-and-directories). They
  * run after fat_test.c's tests and before fat_full_test.c's in the sequence that
@@ -27,7 +28,8 @@ static uint8_t *kill_data;
 static volatile bool written;
 
 /* The read completes, then the copy out of the buffer traps, so the task dies holding interrupts
- * off and leaves the disk's complete status unacknowledged. */
+ * off and leaves the disk's complete status unacknowledged: the adapter's STATE where it exists,
+ * else the v9 STATUS. Both read 2. */
 static void disk_trap(void)
 {
     disk_read(fat_geometry.root_start, (Sector *)UNMAPPED);
@@ -45,8 +47,9 @@ bool test_fat_trap(void)
 {
     int32_t id = TaskSpawnFn(&disk_trap, "baddisk", TASK_SYSTEM, 1);
 
-    CHECK(id > 0 && TaskWait(id) == -1 && *CONS32_DISK_STATUS == STATUS_COMPLETE);
-    CHECK(disk_read(fat_geometry.root_start, &scratch) == 0 && *CONS32_DISK_STATUS == 0);
+    __device uint32_t *status = machine_adapter ? CONS32_SCSI_STATE : CONS32_DISK_STATUS;
+    CHECK(id > 0 && TaskWait(id) == -1 && *status == STATUS_COMPLETE);
+    CHECK(disk_read(fat_geometry.root_start, &scratch) == 0 && *status == 0 && *CONS32_DISK_STATUS == 0);
     id = TaskSpawnFn(&file_trap, "badfile", TASK_SYSTEM, 1);
     CHECK(id > 0 && TaskWait(id) == -1);
     CHECK(FileSize("/A.TXT") == 300);

@@ -34,8 +34,9 @@ static void stranger(void)
 static bool arguments_visible(void)
 {
     const char *text = "ARGV 3 /BIN/TST/ARGV first second";
-    uint8_t cells[128];
-    if (TaskWait(console.task) < 0 || ConCells(console.console, cells, sizeof cells) < 128) {
+    uint8_t cells[129];
+    cells[128] = 0xA5;
+    if (TaskWait(console.task) < 0 || ConCells(console.console, cells, 128) < 128 || cells[128] != 0xA5) {
         return false;
     }
     for (uint32_t i = 0; text[i]; i++) {
@@ -110,11 +111,19 @@ static int patches(void)
         gui_present_rect(&window, 0x7fffffff, 0, 2, 1) != KERR_INVALID) {
         return 12;
     }
+    int32_t rects[] = {0, 0, 2, 2, 63, 31, 2, 1};
+    if (gui_present_pair(&window, rects) != KERR_INVALID || gui_pixels(&window) != page) {
+        return 15;
+    }
     bad.x = 0;
     bad.page.offset = GUI_HEADER_BYTES + 64 * 32;
     if (!rejected(GUI_PRESENT_RECT, &bad, sizeof bad, KERR_INVALID) ||
         gui_present_rect(&window, 3, 4, 5, 2) || gui_pixels(&window) != page) {
         return 13;
+    }
+    int32_t pair[] = {3, 4, 3, 2, 6, 4, 2, 2};
+    if (gui_present_pair(&window, pair) || gui_pixels(&window) != page) {
+        return 16;
     }
     memset(page, 12, 64 * 32);
     if (gui_present_rect(&window, 63, 31, 1, 1)) {
@@ -160,14 +169,14 @@ static void twice(void)
     paint(12);
 }
 
-/* A resizable window: each resize event gets an image of the new size in colour 12. */
-static int resizable(void)
+/* A resizable window, w x h with a least body of 320 x least_h: each resize gets an image in 12. */
+static int resizable(int32_t w, int32_t h, int32_t least_h)
 {
     uint32_t event;
     int32_t got;
     if (gui_open_kit(&window, "Kit", 400, 300, 404, 200) != KERR_INVALID ||
         gui_open_kit(&window, "Kit", 1024, GUI_KIT_H_MAX + 1, 320, 200) != KERR_INVALID ||
-        gui_open_kit(&window, "Kit", 400, 300, 320, 200)) {
+        gui_open_kit(&window, "Kit", w, h, 320, least_h)) {
         return 20;
     }
     if (!surface_checks()) {
@@ -277,10 +286,75 @@ static int stalled(void)
     return 51;
 }
 
+static GuiDraw draw;
+
+/* Another task sends a well-formed list for the probe's window. */
+static void draw_stranger(void)
+{
+    if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+        TaskExit(1);
+    }
+}
+
+/* Type 17 refuses a range outside the window's command allocation or its 16 KiB, a list longer
+ * than its range, the front image as the page and another task's window, and finds no closed one. */
+static int draw_checks(void)
+{
+    uint32_t fill[6] = {2u | 6u << 16, 2, 2, 8, 4, 9};
+    int32_t id;
+    if (gui_open(&window, "Draw", 64, 32) || gui_draw(&window, fill, 6, false) ||
+        gui_draw(&window, fill, 4097, false) != KERR_INVALID || gui_draw(&window, NULL, 0, false)) {
+        return 60;
+    }
+    GuiDraw good = {window.handle, window.offset, {window.draw, 0, sizeof fill}, 0};
+    draw = good;
+    draw.list.handle = window.handle;
+    if (!rejected(GUI_DRAW, &good, sizeof good, 0) || !rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+        return 61;
+    }
+    /* A list longer than its range, then ranges past the 16 KiB or not of whole words. */
+    static const uint32_t bad[4][2] = {{0, 16}, {0, GUI_DRAW_BYTES + 4}, {0, 6}, {GUI_DRAW_BYTES - 16, 24}};
+    for (int32_t i = 0; i < 4; i++) {
+        draw = good;
+        draw.list.offset = bad[i][0];
+        draw.list.size = bad[i][1];
+        if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+            return 62 + i;
+        }
+    }
+    draw = good;
+    draw.page = GUI_HEADER_BYTES + (window.offset == GUI_HEADER_BYTES ? 64 * 32 : 0);
+    if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_INVALID)) {
+        return 66;
+    }
+    draw = good;
+    id = TaskSpawnFn(draw_stranger, "foreign", TASK_INTERACTIVE, 1);
+    if (id < 0 || TaskWait(id) != 0) {
+        return 67;
+    }
+    draw.window = window.handle + 1000;
+    /* Closing frees the command allocation on both sides. */
+    if (!rejected(GUI_DRAW, &draw, sizeof draw, KERR_NOT_FOUND) || gui_close(&window) ||
+        ShmMap(good.list.handle, 0, 4) || gui_open(&window, "Reopened", 64, 32) ||
+        !rejected(GUI_DRAW, &good, sizeof good, KERR_NOT_FOUND)) {
+        return 68;
+    }
+    return gui_close(&window);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "draw")) {
+        return draw_checks();
+    }
     if (argc > 1 && !strcmp(argv[1], "kit")) {
-        return resizable();
+        return resizable(400, 300, 200);
+    }
+    if (argc > 1 && !strcmp(argv[1], "kittall")) { /* the tallest images, then the tallest least body */
+        return resizable(1024, GUI_KIT_H_MAX, 200);
+    }
+    if (argc > 1 && !strcmp(argv[1], "kitleast")) {
+        return resizable(1024, GUI_KIT_H_MAX, GUI_KIT_H_MAX);
     }
     if (argc > 1 && !strcmp(argv[1], "kitrefused")) {
         return kit_refused();

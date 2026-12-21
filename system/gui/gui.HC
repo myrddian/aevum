@@ -12,6 +12,7 @@
 // one log line per event, which MCP console_cells 1 reads, and takes the keyboard and the pointer.
 // The main loop waits for a frame, routes console 1's events, draws what changed and presents.
 #include "gui.h"
+#include "../include/cons32_block.h"
 static Bool glyph_activity;
 #ifdef GUI_V2
 #include "display_v2.HC"
@@ -35,6 +36,7 @@ static class GuiState gui;
 #include "workstation.HC"
 #endif
 #include "chrome.HC"
+#include "task_tree.HC"
 #include "pane.HC"
 #include "text_pane.HC"
 #include "bench.HC"
@@ -46,6 +48,8 @@ static class GuiState gui;
 static U0 ResetCapture(class GuiState *g);
 #include "fullscreen.HC"
 #include "layout.HC"
+#include "term_wait.HC"
+#include "term_open.HC"
 #include "frame.HC"
 #include "route.HC"
 #include "doc.HC"
@@ -69,6 +73,7 @@ static U0 ResetCapture(class GuiState *g);
 #include "desktop_ipc.HC"
 #include "desktop.HC"
 #include "menudrop.HC"
+#include "runbox.HC"
 #include "syscorner.HC"
 #include "menubar.HC"
 #include "menu_input.HC"
@@ -76,61 +81,16 @@ static U0 ResetCapture(class GuiState *g);
 #include "shadows.HC"
 #include "repair.HC"
 #include "compose.HC"
+#include "tile_gpu.HC"
 #endif
 #include "surface.HC"
 #include "menu_service.HC"
 #include "registry.HC"
+#include "draw_service.HC"
 #include "launcher.HC"
+#include "session.HC"
 
 #define GUI_SECOND_MS 1000
-
-// Makes the directory at path unless it is there, logging a failure.
-static U0 DirEnsure(U8 *path)
-{
-    KFileStat stat;
-    I32 result;
-
-    if (FileStat(path, &stat) == 0 && stat.is_dir) {
-        return;
-    }
-    result = DirMake(path);
-    if (result != 0) {
-        "GUI home error %s %d\n", path, result;
-    }
-}
-
-// /HOME/<user>/ and its BIN/, made when missing.
-static U0 HomeMake(class GuiState *g)
-{
-    U8 bin[GUI_PATH_MAX];
-
-    strcpy(g->home, "/HOME/");
-    strcat(g->home, g->user);
-    strcpy(bin, g->home);
-    strcat(bin, "/BIN");
-    DirEnsure("/HOME");
-    DirEnsure(g->home);
-    DirEnsure(bin);
-}
-
-// The rescue SHELL (ruling R1): a console of 80 x 30 that the GUI owns, the first it makes and so
-// console 2, with SHELL as its reader.
-static U0 RescueStart(class GuiState *g)
-{
-    I32 task;
-
-    g->rescue = ConCreate(80, 30);
-    if (g->rescue < 0) {
-        "GUI rescue error %d\n", g->rescue;
-        return;
-    }
-    ConChildren(g->rescue);
-    task = TaskRunWith(GUI_SHELL, NULL, TASK_INTERACTIVE, 0);
-    ConChildren(0);
-    if (task < 0) {
-        "GUI rescue error %d\n", task;
-    }
-}
 
 // Console 1's events, routed as they come (route.HC), so a key reaches the focused pane's console
 // in the frame the GUI takes it; then a dragged divider moves.
@@ -163,7 +123,8 @@ static U0 EventsDrain(class GuiState *g)
 }
 
 // Once a second: the frame rate over that second and the free disk, redrawn when they change.
-// Returns whether the second ended.
+// Only the who line shows them, so without it they are not measured. Returns whether the second
+// ended.
 static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
 {
     U32 now = TimeMs();
@@ -171,6 +132,11 @@ static Bool StatusTick(class GuiState *g, U32 *since, U32 *frames)
 
     if (now - *since < GUI_SECOND_MS) {
         return false;
+    }
+    if (rows_gone) {
+        *since = now;
+        *frames = 0;
+        return true;
     }
     free_kib = DiskFree() * 512 / 1024;
     U32 elapsed = now - *since;
@@ -191,6 +157,9 @@ static U0 GuiStart(class GuiState *g)
     U8 bench[GUI_BENCH_MAX + 1];
 
     memset(g, 0, sizeof(*g));
+#ifdef GUI_V2
+    rows_gone = CompactDisplay();
+#endif
     ConfigRead(g->user, theme, bench);
     BenchConfig(g, bench);
     HomeMake(g);
@@ -204,7 +173,7 @@ static U0 GuiStart(class GuiState *g)
     g->drag = -1;
     g->scene_pane = -1;
     g->area_columns = GUI_COLUMNS;
-    g->area_rows = GUI_PANE_ROWS;
+    g->area_rows = AreaRows();
     BenchArea(g);
     g->free_kib = DiskFree() * 512 / 1024;
     g->dirty = GUI_DIRTY_ALL;
@@ -213,6 +182,9 @@ static U0 GuiStart(class GuiState *g)
     FrameSwitch(g, "MAIN");
 #ifdef GUI_V2
     U8 mode[5];
+    if (rows_gone) {
+        desk_bottom = TaskRow() * GUI_CELL_H; // above the taskbar on the screen's last row
+    }
     shadows = CompactDisplay() && !(ConfigValue(gui_config, "SHADOWS=", mode, 4) && !strcmp(mode, "OFF"));
     live_move = ConfigValue(gui_config, "DRAG=", mode, 4) && !strcmp(mode, "LIVE");
     live_size = ConfigValue(gui_config, "RESIZE=", mode, 4) && !strcmp(mode, "LIVE");
@@ -254,8 +226,11 @@ static Bool Draw(class GuiState *g)
     I32 force = (g->dirty & GUI_DIRTY_DESKTOP) != 0;
     Bool drew;
 #ifdef GUI_V2
-    if (ON_DESK(g)) {
+    if (DrawDesk(g)) {
         return DeskDraw(g);
+    }
+    if (!TileBegin(g)) {
+        return false;
     }
 #endif
     Bool icons = false;
@@ -280,6 +255,9 @@ static Bool Draw(class GuiState *g)
         }
     }
 #ifdef GUI_V2
+    if (run_shown) {
+        RunCells(g);
+    }
     ScreenCopies();
 #else
     SceneFrame(g);
@@ -315,6 +293,11 @@ static U0 SecondChecks(class GuiState *g)
         WhoCheck(g);
     }
     FullscreenCheck(g);
+#ifdef GUI_V2
+    TermWaitCheck(g);
+    RunLapse(g);
+    CompactCatchUp();
+#endif
 }
 
 // A compact frame counts only after its fence publishes. On glyph
@@ -322,6 +305,11 @@ static U0 SecondChecks(class GuiState *g)
 static Bool DrawActive(class GuiState *g)
 {
     glyph_activity = false;
+#ifdef GUI_V2
+    if (run_shown != g->cmdline_focus) {
+        RunCheck(g);
+    }
+#endif
     Bool drew = Draw(g);
     if (g->bench) {
         BenchEnd(drew);
@@ -336,7 +324,8 @@ static Bool DrawActive(class GuiState *g)
 
 // The main loop. Each turn waits for a frame, unless the last draw presented, which waited for
 // one. While a full-screen program has the screen the GUI makes no graphics call: it waits with
-// the kernel's WaitFrame and only routes events, which bring the screen back (fullscreen.HC).
+// a short service timer. The borrower owns vertical blanks. Keep servicing IPC and the
+// return event without competing for each of the borrower's frames (fullscreen.HC).
 I32 main()
 {
     U32 since;
@@ -347,19 +336,28 @@ I32 main()
     // The desktop sizes its initial console before opening the display.
     compact_display = (*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
 #endif
+    // The service port comes first: the boot shell's TERM opens its window through it.
+    ServiceStart();
     GuiStart(&gui);
     if (ScreenOpen(true) != 0) {
         return 1;
     }
     LookScreen(&gui, true);
-    ServiceStart();
 #ifdef GUI_V2
     DesktopStart();
 #endif
     since = TimeMs();
     while (true) {
         if (gui.lent) {
-            WaitFrame();
+            TaskSleep(125);
+#ifdef GUI_V2
+        } else if (!gui.presented && held_window >= 0 && !CompactDisplay() &&
+                   !(sizing ? live_size : live_move)) {
+            // The outline lives on the independent glyph plane. Waiting
+            // a whole blank after a motion can leave no time to restore
+            // the previous outline and capture the next one.
+            TaskSleep(10);
+#endif
         } else if (!gui.presented) {
             ScreenWait();
         }

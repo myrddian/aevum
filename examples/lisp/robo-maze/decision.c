@@ -147,16 +147,16 @@ static bool decide(LispWorld *world, LispValue *action, char *report)
 
 static LispValue commit(LispWorld *world, LispValue action)
 {
-    /* Construct the call with the already evaluated keyword. Never
-     * evaluate arbitrary lists returned by the user as source code. */
+    /* Only pass a recognized keyword to the current RM-COMMIT binding.
+     * The pilot returned a value. It must never be evaluated as code. */
     static const char *names[] = {"FORWARD", "BACK", "LEFT", "RIGHT", "WAIT"};
     static const uint32_t sizes[] = {7, 4, 4, 5, 4};
     for (uint32_t i = 0; i < 5; i++) {
         if (action == lisp_keyword(world, names[i], sizes[i])) {
             LispValue fn = lisp_intern(world, "RM-COMMIT", 9);
             LispValue args = lisp_cons(world, action, LISP_NIL);
-            LispValue form = lisp_cons(world, fn, args);
-            return world->error == NULL ? lisp_eval(world, form, LISP_NIL, 0) : LISP_NIL;
+            LispValue function = lisp_function(world, fn);
+            return world->error == NULL ? lisp_apply_values(world, function, args) : LISP_NIL;
         }
     }
     return lisp_error(world, "BOT must return :forward, :back, :left, :right or :wait");

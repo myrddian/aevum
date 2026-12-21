@@ -18,6 +18,7 @@
 #define MENU_SELECT 8
 #define MENU_SELECT_INK 9
 #define MENU_ROWS (GUI_PANE_ROWS - 1) // items shown at most; later ones are left out
+#define MENU_HIDDEN 16 // the GUI's own flag, past GUI_MENU_*'s: a - before a minimised window's item
 
 class MenuDrop {
     Bool open;
@@ -103,6 +104,9 @@ static Bool MenuDropFrom(class GuiState *g, class MenuTree *t, I32 slot, I32 tit
     if (record < 0 || !MenuItems(t, record)) {
         return false;
     }
+    if (g->cmdline_focus && rows_gone) {
+        CmdlineFocus(g, false); // the Run box closes: one card at a time (runbox.HC)
+    }
     drop.pane = slot;
     drop.events = slot < 0 ? 0 : g->panes[slot].events;
     drop.gen = t->gen;
@@ -144,6 +148,15 @@ static Bool MenuDropTouched(class GuiState *g)
     return drop.paint || g->raster_pages > 0 || d->count > DAMAGE_MAX;
 }
 
+// A card's bevel, as the menus and the Run box (runbox.HC) draw it over their face.
+static U0 CardBevel(CoreRect r, U8 *role)
+{
+    ScreenFill(r.x, r.y, r.w, 1, role[MENU_LIGHT]);
+    ScreenFill(r.x, r.y, 1, r.h, role[MENU_LIGHT]);
+    ScreenFill(r.x, r.y + r.h - 1, r.w, 1, role[MENU_DARK]);
+    ScreenFill(r.x + r.w - 1, r.y, 1, r.h, role[MENU_DARK]);
+}
+
 static U0 MenuDropPaint(class GuiState *g)
 {
     U8 *role = g->theme.kit;
@@ -160,10 +173,7 @@ static U0 MenuDropPaint(class GuiState *g)
             ScreenFill(r.x + 2, y + 1, r.w - 4, GUI_CELL_H - 2, role[MENU_SELECT]);
         }
     }
-    ScreenFill(r.x, r.y, r.w, 1, role[MENU_LIGHT]);
-    ScreenFill(r.x, r.y, 1, r.h, role[MENU_LIGHT]);
-    ScreenFill(r.x, r.y + r.h - 1, r.w, 1, role[MENU_DARK]);
-    ScreenFill(r.x + r.w - 1, r.y, 1, r.h, role[MENU_DARK]);
+    CardBevel(r, role);
     drop.paint = false;
 }
 
@@ -188,6 +198,8 @@ static U0 MenuDropCells(class GuiState *g)
         }
         if (item->flags & GUI_MENU_CHECKED) {
             ArtText(0, "*", ink);
+        } else if (item->flags & MENU_HIDDEN) {
+            ArtText(0, "-", ink);
         }
         ScreenCells(drop.col, 1 + i, chrome_row, drop.cols);
     }

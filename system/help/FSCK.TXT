@@ -1,4 +1,6 @@
-usage: fsck
+usage: fsck [0-9]
+
+With no argument checks the system disk. A digit selects a physical disk.
 
 Checks the mounted disk and changes nothing: there is no repair. It reads the
 boot block, the allocation table and every directory with DiskRead, follows

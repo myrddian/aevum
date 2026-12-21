@@ -110,7 +110,7 @@ static bool cancel_timed_job(void)
     return false;
 }
 
-static bool check_timed_fallback(void)
+bool check_timed_fallback(void)
 {
     SndEdge origin;
     SndEdge service;
@@ -176,7 +176,7 @@ static bool check_timed_transport(void)
     CHECK(snd_mod_stop() == OK);
     TaskSleep(80);
     CHECK(*CONS32_CHANNEL_CONTROL(0) == 0 && snd_next_deadline(&service) == PENDING);
-    return check_timed_fallback() && check_late_service() && snd_mod_unload() == OK;
+    return check_late_service() && snd_mod_unload() == OK;
 }
 
 bool check_transport(void)

@@ -40,6 +40,8 @@ Opcode :: enum u32 {
 	STACKROOM, LIVEPAIR,
 	MULH, MULQ16, MULW,
 	RESTORE, EI_RET,
+	// The protected profile (ADR 0069), opcode 52.
+	SYSCALL,
 }
 
 #assert(u32(Opcode.LOADB) == 0x18 && u32(Opcode.SAVE) == 0x3B && u32(Opcode.SETTVEC) == 0x3C)
@@ -49,10 +51,10 @@ Opcode :: enum u32 {
 
 #assert(u32(Opcode.MULH) == 0x4D && u32(Opcode.MULQ16) == 0x4E && u32(Opcode.MULW) == 0x4F)
 
-#assert(u32(Opcode.RESTORE) == 0x50 && u32(Opcode.EI_RET) == 0x51)
+#assert(u32(Opcode.RESTORE) == 0x50 && u32(Opcode.EI_RET) == 0x51 && u32(Opcode.SYSCALL) == 0x52)
 
 stock_opcode :: proc(op: Opcode) -> bool {
-	return op <= .NOP || (op >= .WAITIRQ && op <= .EI_RET)
+	return op <= .NOP || (op >= .WAITIRQ && op <= .SYSCALL)
 }
 
 // Literal operands take any 32-bit word, Address operands a branch target and Context

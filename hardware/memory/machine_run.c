@@ -174,7 +174,14 @@ static inline MachineRun run_machine(Cpu *cpu, MachineClock clock, uint32_t budg
         clock.quiet = list ? machine_list_quiet_edges(cpu, clock.devices) :
                       device_quiet_edges(clock.devices);
     }
+    /* The host answers an adapter request between edges, so the run ends at the edge that posts
+     * one, whatever the budget (peripherals v15, Timing). A run that starts with one pending runs
+     * on while the adapter waits, for a host that holds its medium. */
+    bool held = reg_read(clock.devices, ADAPTER_REQUEST) != 0;
     while (run.clocks < budget) {
+        if (!held && reg_read(clock.devices, ADAPTER_REQUEST) != 0) {
+            break;
+        }
         cpu->exec.irq = clock.irq;
         /* A proven quiet span also covers every enabled list channel and its bus requests. */
         if (clock.quiet != 0 && clock.irq == 0 && cpu->exec.phase == CONS32_INTERRUPT_WAIT) {

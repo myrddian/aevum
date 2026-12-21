@@ -5,6 +5,7 @@
  */
 
 #include "fs.h"
+#include "scsi.h"
 
 #include <string.h>
 
@@ -17,6 +18,7 @@ typedef struct Listing {
     uint32_t max;
     uint32_t length;
     int32_t count;
+    bool root;
 } Listing;
 
 static int32_t visit_list(const uint8_t *raw, void *context)
@@ -30,6 +32,9 @@ static int32_t visit_list(const uint8_t *raw, void *context)
         return 0;
     }
     entry_decode(raw, &entry);
+    if (listing->root && volume_target(entry.name) != volume_root) {
+        return 0;
+    }
     length = path_entry_text(&entry, text);
     text[length++] = '\n';
     if (listing->max - listing->length <= length) {
@@ -56,7 +61,25 @@ int32_t dir_list(uint32_t dir, uint8_t *buf, uint32_t max)
     listing.max = max;
     listing.length = 0;
     listing.count = 0;
+    listing.root = dir == ROOT_DIR && volume_active == volume_root;
     result = dir_scan(dir, &visit_list, &listing, &slot);
+    if (listing.root && !result) {
+        for (uint32_t i = 0; i < SCSI_DISKS; i++) {
+            const char *mount = volume_name(i);
+            if (mount) {
+                uint32_t length = strlen(mount);
+                if (max - listing.length <= length + 2u) {
+                    result = KERR_NO_SPACE;
+                    break;
+                }
+                memcpy(buf + listing.length, mount, length);
+                listing.length += length;
+                buf[listing.length++] = '/';
+                buf[listing.length++] = '\n';
+                listing.count++;
+            }
+        }
+    }
     buf[listing.length] = 0;
     return result < 0 ? result : listing.count;
 }

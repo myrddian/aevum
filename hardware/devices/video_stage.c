@@ -18,7 +18,7 @@ enum { GLYPH_WORD = 5, REGION_WORD = 8, PALETTE_WORD = 72 };
 _Static_assert(PALETTE_WORD + VIDEO_PALETTE_BYTES / 4 == VIDEO_LIST_STAGE_WORDS,
                "staging palette ends with the bank");
 _Static_assert(VIDEO_LIST_STAGE_VALUES + VIDEO_LIST_STAGE_WORDS <=
-                   (CONS32_DEVICE_BYTES - SOUND_PCM_OFFSET) / 4,
+                   (CONS32_ADAPTER_OFFSET - SOUND_PCM_OFFSET) / 4,
                "graphics stage fits the v19 device suffix");
 
 static enum video_word stage_register(uint32_t word)

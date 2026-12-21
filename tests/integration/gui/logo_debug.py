@@ -35,7 +35,8 @@ def step(app):
 
 
 def debug(app, base):
-    app.expect(240, 192, base + 11)
+    # On V2 the desktop's shell is a TERM window, which passes the typed LOGO on once it has started.
+    app.expect(240, 192, base + 11, tries=200)
     app.send(events=key(65))
     app.send(events=key(59))
     app.send('MAKE "SIDE 20\nREPEAT 4 [\nFD :SIDE\nRT 90\nMAKE "SIDE :SIDE + 10\n]\n')
@@ -75,7 +76,11 @@ def sample(app):
     start = glyphs(app, 376, 270)
     for _ in range(4):
         step(app)
+        # A turn paints intermediate frames and can sleep between them.
+        # Wait for the debugger panel itself before sending another F6.
+        app.expect(385, 5, 12)
     app.expect(56, 330, 10)
+    app.expect(277, 270, 10)
     assert glyphs(app, 116, 394) == start
     assert glyphs(app, 376, 270) != start
     app.send(events=key(64))
@@ -114,6 +119,10 @@ with tempfile.TemporaryDirectory() as directory:
         app.click(420, -8)
         assert turtle_pixel(app) == "1d2b53"
         app.click(60 - app.x, 548 - app.y)
+        for _ in range(6):
+            if turtle_pixel(app) == "00e436":
+                break
+            machine.step(5_000_000)
         assert turtle_pixel(app) == "00e436"
         assert sum(t["name"] == "LOGO" for t in machine.tool("task_list")["tasks"]) == 1
         app.quit()

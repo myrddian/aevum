@@ -197,7 +197,7 @@ static uint64_t port_device_cycle(Cpu *cpu, uint8_t *devices, uint32_t ram_bytes
         return cons32_devices_seq_irq_access(devices, bus.command, bus.address, bus.data, bus.lanes,
                                              CONS32_BUS_PROFILE_V5_1);
     }
-    if (bus.address >= DISK_BASE && bus.address <= DISK_SECTORS_ADDRESS) {
+    if (bus.address >= DISK_BASE && bus.address <= ADAPTER_END_ADDRESS) {
         if (list) {
             return list_disk_read_word(&cpu->list, devices, &cpu->list_bus.request);
         }

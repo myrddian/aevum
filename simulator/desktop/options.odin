@@ -13,11 +13,14 @@ import "cons32:simulator/machine"
 
 USAGE :: "Usage: cons32-desktop [--once] [--vblanks N] [--frame FILE] [--debug] [--ram-mib N] " +
 	machine.CONFIG_USAGE + " " +
-	"[--listen SOCKET] [--disk FILE [--disk-out FILE | --disk-volatile]] [--symbols KERNEL.o] " +
+	"[--listen SOCKET] [--disk FILE [--disk-out FILE | --disk-volatile]] [--disk N=FILE ...] [--disk-ro N=FILE ...] " +
+	"[--symbols KERNEL.o] " +
 	"[--fast-boot] [--hotspots FILE] PROGRAM.c32n"
 
 Options :: struct {
 	program, frame, disk, disk_out, symbols, listen, hotspots: string,
+	// --disk N=FILE for the I/O adapter's slots 1-9.
+	disk_slots:                                      machine.Disk_Slot_Paths,
 	vblanks, ram_bytes:                              u32,
 	once, volatile_disk, fast_boot:                  bool,
 	// Open the debugger at start, paused before the first instruction.
@@ -83,7 +86,7 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 				return Options{message = message}, false
 			}
 			index += 1
-		case "--frame", "--disk", "--disk-out", "--symbols", "--listen", "--hotspots":
+		case "--frame", "--disk", "--disk-ro", "--disk-out", "--symbols", "--listen", "--hotspots":
 			if index == len(args) || !set_file_option(&options, arg, args[index]) {
 				return {}, false
 			}
@@ -100,6 +103,9 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 		return Options{message = message}, false
 	}
 	options.config = config
+	if !explicit_ram && config == machine.V2_CONFIG {
+		options.ram_bytes = machine.V2_RAM_BYTES
+	}
 	// --once is a batch run and cannot offer interactive debugging or attach.
 	return options, options.program != "" && (options.once || options.vblanks == 0) &&
 	                (options.disk != "" || options.disk_out == "" && !options.volatile_disk) &&
@@ -136,8 +142,8 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 	}
 	slot := &options.frame
 	switch arg {
-	case "--disk":
-		slot = &options.disk
+	case "--disk", "--disk-ro":
+		return machine.disk_option(&options.disk, &options.disk_slots, path, arg == "--disk-ro")
 	case "--disk-out":
 		slot = &options.disk_out
 	case "--symbols":
@@ -170,7 +176,7 @@ load_options :: proc(system: ^machine.Machine, options: Options) -> bool {
 	if options.disk != "" && !machine.mount_disk_file(system, options.disk, options.disk_out, options.volatile_disk) {
 		return false
 	}
-	return load_image(system, options.program)
+	return load_image(system, options.program) && machine.mount_disk_slots(system, options.disk_slots)
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

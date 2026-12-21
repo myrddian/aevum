@@ -47,6 +47,15 @@ static I32 RowPrefix(class Pane *p, I32 g, U8 *cell)
     U16 *cells = (U16 *)cell;
     I32 n = p->columns - 1;
     U32 last = cells[n];
+    U32 pair = last | (last << 16);
+    if (n && ((U32)(cells + n) & 3) && cells[n - 1] == last) {
+        n--;
+    }
+    if (!((U32)(cells + n) & 3)) {
+        while (n >= 2 && *(U32 *)(cells + n - 2) == pair) {
+            n -= 2;
+        }
+    }
     while (n && cells[n - 1] == last) {
         n--;
     }

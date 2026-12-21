@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 /* The descriptor queue (spec/abi/libgfx-v1.md#blitter-v2, peripherals v11), which is the V1
  * driver's: under the V2 driver each call branches to v2_queue.c. Entries are clipped
@@ -21,6 +22,11 @@ static volatile uint32_t *descriptor(uint32_t index)
 /* Writes `command` as the descriptor at `d`, linked to the one after it. */
 void gfx_descriptor_store(volatile uint32_t *d, const GfxCommand *command)
 {
+    volatile uint32_t *target = d;
+    uint32_t packed[12];
+    if (program_limit() == 0xF0000000u && gfx2_upload_direct((const uint8_t *)packed, sizeof packed)) {
+        d = packed;
+    }
     d[0] = command->source.base;
     d[1] = command->destination.base;
     d[2] = command->source.xy;
@@ -32,7 +38,10 @@ void gfx_descriptor_store(volatile uint32_t *d, const GfxCommand *command)
     d[8] = command->mode;
     d[9] = command->end;
     d[10] = command->operation;
-    d[11] = (uint32_t)(d + GFX_DESCRIPTOR_BYTES / 4u);
+    d[11] = (uint32_t)(target + GFX_DESCRIPTOR_BYTES / 4u);
+    if (d == packed) {
+        (void)__builtin_movew(target, packed, 12);
+    }
 }
 
 /* Writes descriptor `index`, linked to the next one. Submit ends the chain. */

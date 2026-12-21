@@ -139,8 +139,8 @@ cmd 'run FSCK --' "$FSCK_CLOCKS"
 finish
 
 expect_lines 1 '/> run FSCK' '/>' "fsck: 0 problems" "exit 0"
-expect_lines 2 '/> run FSCK -x' '/>' "usage: fsck" "exit 1"
-expect_lines 3 '/> run FSCK /' '/>' "usage: fsck" "exit 1"
+expect_lines 2 '/> run FSCK -x' '/>' "usage: fsck [0-9]" "exit 1"
+expect_lines 3 '/> run FSCK /' '/>' "usage: fsck [0-9]" "exit 1"
 expect_lines 4 '/> run FSCK --' '/>' "fsck: 0 problems" "exit 0"
 
 start damaged

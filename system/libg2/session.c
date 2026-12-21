@@ -160,7 +160,8 @@ static void session_begin(uint32_t mode, uint32_t flags)
     g2_state.free_running = false;
     g2_state.owner = TaskId();
     g2_state.mode = mode;
-    g2_state.raster = mode == CONS32_G2_1024 ? 1u : 0u;
+    g2_state.truecolour = (flags & CONS32_G2_TRUECOLOUR) != 0;
+    g2_state.raster = (mode == CONS32_G2_1024 ? 1u : 0u) | (g2_state.truecolour ? 2u : 0u);
     g2_state.display_mode = 0;
     if (flags & CONS32_G2_HIDDEN) {
         g2_state.display_mode = 1u;
@@ -171,6 +172,7 @@ static void session_begin(uint32_t mode, uint32_t flags)
     g2_assets_reset();
     g2_atlas_reset();
     g2_font_reset();
+    g2_tc_reset();
 }
 
 /* Kernel ABI v9's four exports, required since plan Task 14 (ruling N6 ended). */
@@ -193,8 +195,9 @@ static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool manag
     if (!gfx2_target_allowed() || (*CONS32_SYSTEM_FEATURES & G2_SYSTEM_V2) == 0) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
-    if (mode > CONS32_G2_640 || flags > CONS32_G2_HIDDEN ||
-        (flags != 0 && mode == CONS32_G2_1024)) {
+    uint32_t display = flags & ~CONS32_G2_TRUECOLOUR;
+    if (mode > CONS32_G2_640 || display > CONS32_G2_HIDDEN ||
+        (display != 0 && mode == CONS32_G2_1024)) {
         return CONS32_DEVICE_INVALID;
     }
     if (__builtin_rdctx(7) == 0 || g2_state.open) {
@@ -211,7 +214,9 @@ static Cons32DeviceStatus open_session(uint32_t mode, uint32_t flags, bool manag
         return CONS32_DEVICE_BUSY;
     }
     bool single_raster = (*CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP) != 0;
-    if (single_raster && (flags & CONS32_G2_TEXT_OVERLAY)) {
+    bool truecolour = single_raster && (*CONS32_GFX2_PP_CAPS & CONS32_GFX2_CAP_TRUECOLOUR);
+    if ((single_raster && (flags & CONS32_G2_TEXT_OVERLAY)) ||
+        ((flags & CONS32_G2_TRUECOLOUR) && !truecolour)) {
         return CONS32_DEVICE_FAULT_UNAVAILABLE;
     }
     Cons32DeviceStatus status = GraphicsAcquire();

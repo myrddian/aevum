@@ -124,11 +124,74 @@ inputs.
 ### Optional protected CPU profile
 
 The [stack-v6-mmu control ABI](../../fpga/processor/split/mmu.md#cpu-control-abi)
-adds privileged selectors 24–29. ROOT installs a physical page directory.
+adds privileged selectors 24–30. ROOT installs a physical page directory.
 CTRL bit 0 arms user entry and bit 1 requests TLB invalidation. WRCTX 25
-enters the 32-bit user address space or takes trap 11 if disarmed.
-Only use this microcode with a split native CPU that implements the MMU.
-Ordinary stack-v6 keeps these selectors reserved.
+enters the 32-bit user address space or takes trap 11 if disarmed. WRCTX 30
+is RESUME, below. Only use this microcode with a split native CPU that
+implements the MMU. Ordinary stack-v6 keeps selectors 24–30 reserved and
+leaves opcode `52` unset, so it gives `Dispatch_Missing`.
+
+[ADR 0069](../../archive/adr/0069-resumable-protected-entry.md) makes every exit
+from user mode resumable. A user exit is any trap delivered while user mode
+is active: a fault, a privileged or illegal instruction, an interrupt, a stack
+trap or SYSCALL. Delivery follows the [v3 rules](native-v3.md#trap-delivery)
+with these differences, and a supervisor trap is unchanged.
+
+- The frame is 340 bytes. Offsets 0–76 keep their v5.1 meaning. Delivery
+  writes the live operand count n, 0–64, at offset 80, then the operands in
+  the [SAVE](../microcode/format-v4.md#explicit-frames) order: the oldest
+  at offset 84 and TOS at 80 + 4n. Words above 80 + 4n are unchanged. The
+  operand file is then empty and the handler runs on the trap stack.
+- Offset 44 holds the user's IE. Leaving user mode clears IE, so this is
+  the IE value that the last ENTER or RESUME established.
+- PC is the instruction to retry for a faulting access, the restricted
+  instruction for a privilege trap and the pending instruction for an
+  interrupt. The [MMU status](../../fpga/processor/split/mmu.md#cpu-control-abi)
+  distinguishes them. A user interrupt is reason 12 with status 0x97.
+- All frame accesses keep `FAULT_VECTOR` clear, so a bus error on the frame
+  stops the machine. A trap while the frame is busy halts as a double fault.
+
+| Hex opcode | Name | Behaviour |
+|---|---|---|
+| 52 | SYSCALL | No operand. In user mode, deliver reason 16 with PC and NPC both the following instruction. In supervisor mode, trap with reason 11 at the SYSCALL itself. |
+
+SYSCALL leaves user mode through the trap path. The MMU status reports 6,
+so only the frame's REASON identifies a system call. The live operands are
+the call's arguments and service number. Reason 16 with no handler set
+halts with `TRAP 16`.
+
+`WRCTX 30` (RESUME) consumes a frame address. If CTRL ENABLE is clear it
+takes trap 11 before popping, as ENTER does. Otherwise it discards any
+other live operands, then reloads the count and operands from offsets
+80–339, RS_LIMIT, RS_BASE, RSP, FP, DS_LIMIT, DS_BASE and DSP from offsets
+36, 40, 20, 24, 28, 32 and 16, and IE from bit 0 of offset 44. It writes 0
+to STATUS and enters user mode at the PC word. A count above 64 traps with
+reason 2 before any operand is pushed. `FAULT_VECTOR` is clear from the
+pop until STATUS is written, so a bus error while RESUME reads or frees the
+frame stops the machine. Interrupts are first sampled at the user PC.
+
+| PC word on RESUME | Continuation |
+|---|---|
+| As delivered | Retry the faulting instruction once the kernel has repaired the mapping |
+| Copied from NPC | Continue after the kernel performed or emulated the instruction |
+| Another user address | Start a handler such as a signal or task exit path |
+
+The kernel edits the count and operands to return results. Retry is safe
+for an instruction with a single memory access, such as LOAD, STORE, the
+byte loads and stores and the halfword loads, and for CONS, STOREH, ENTER,
+LEAVE, CALL, CALLI and RET, whose accesses cannot fault after a first one
+succeeded. SAVE and RESTORE touch both ends of their frame before any
+operand moves, as the [explicit frame rules](../microcode/format-v4.md#explicit-frames)
+describe, so a retry is also exact for them. Block and rectangle
+operations are restartable as the [progress rules](#stack-exchange) below
+describe. Every user instruction can therefore be retried at PC once the
+kernel has repaired the mapping
+([ADR 0073](../../archive/adr/0073-user-mode-default-and-restartable-instructions.md)).
+
+User addresses are not bounded by the installed RAM size. In user mode the
+checks that compare an address with the RAM end, in SAVE, RESTORE, OUTW
+and the rectangle blocks, compare with 4 GiB instead, and the page
+tables alone limit the address. Supervisor checks are unchanged.
 
 ## Stack exchange
 
@@ -183,8 +246,11 @@ Measured clocks (`make bench-xch`), straight-line from RAM with the entries on c
   chunk replays it exactly.
 - **Faults.** A conventional bus error (reason 12) or a strict refusal (reason 14) inside a chunk
   leaves the operands as they were at that chunk's start. The units before the failing access are
-  stored, the failing unit is not, and the fault address latch names the failing access. Faulting
-  tasks are killed, so nothing resumes from the exact unit.
+  stored, the failing unit is not, and the fault address latch names the failing access. In user
+  mode of the stack-v6-mmu image a data fault inside a MOVEW or MOVEB chunk instead commits the
+  units before the failing one, exactly as a chunk end would: the operands then address the
+  failing unit and a retry at PC continues from it. A fill replays its chunk, which stores the
+  same values again, and OUTW never reaches a mapped port in user mode.
 - **Flagged refusals** still consume the three operands and return the exact number of units
   outstanding, as in v5.1.
 
@@ -312,7 +378,10 @@ next chunk end overwrites words 0, 1, 5 and 6.
 
 **Faults and refusals.** A bus error or strict refusal inside a chunk leaves the descriptor as
 the chunk started, and the fault address latch names the failing access, as for the block
-operations. A flagged refusal ends the instruction with the exact count of units outstanding,
+operations. A retry replays the chunk, which is exact because no source row may share a byte
+with a destination row.
+When the descriptor crosses a page, the entry first stores words 6 and 0 back unchanged, so a
+chunk end's progress stores cannot fault after one of them succeeded. A flagged refusal ends the instruction with the exact count of units outstanding,
 the refused unit included. The descriptor keeps the chunk start, and the latest own reply still
 names the refusal. Counting units from the descriptor's next unit, the refused unit is the one
 at index `total − result`, where `total` is the units the descriptor describes.

@@ -5,6 +5,7 @@
  */
 
 #include "list_internal.h"
+#include "cons32_devices.h"
 #include "list_sample.h"
 #include "list_system_console.h"
 #include "list_system_disk.h"
@@ -19,6 +20,9 @@ static uint32_t copy_address(const ListChannel *channel, bool write)
 {
     bool device_source = channel->desc[3] != 0;
     uint32_t base = channel->desc[write != device_source ? 1 : 0];
+    if (channel->system_kind == LIST_SYSTEM_DISK && write != device_source) {
+        return base + 4 * (channel->progress % (CONS32_SECTOR_BYTES / 4));
+    }
     return base + 4 * channel->progress;
 }
 
@@ -241,7 +245,11 @@ void list_complete(ListEngine *engine, const ListRequest *request, uint64_t repl
     case LIST_PHASE_COPY_WRITE:
         channel->copy_word = 0;
         channel->progress++;
-        if (channel->progress == channel->desc[2]) {
+        if (channel->system_kind == LIST_SYSTEM_DISK && (channel->config.system_target & LIST_DISK_ADAPTER) &&
+            channel->progress % (CONS32_SECTOR_BYTES / 4) == 0 &&
+            (!channel->desc[3] || channel->progress != channel->desc[2])) {
+            channel->phase = LIST_PHASE_DISK_WAIT;
+        } else if (channel->progress == channel->desc[2]) {
             if (channel->system_kind != LIST_SYSTEM_NONE) {
                 list_terminal(engine, index, LIST_DONE, 0, 0);
             } else {

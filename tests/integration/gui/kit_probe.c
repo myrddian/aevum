@@ -146,6 +146,38 @@ static void check_icon(void)
     report("icon_draws", ok, "icon pixels");
 }
 
+/* An icon cut by the clip and the canvas edges draws only its visible part, from the right rows and
+ * columns of the bitmap, and a disabled one keeps its pattern relative to the icon. */
+static void check_icon_clipped(void)
+{
+    static uint8_t bitmap[256];
+    for (int i = 0; i < 256; i++) {
+        bitmap[i] = (uint8_t)(i % 7 + 1);
+    }
+    KitCanvas c = canvas_for((KitRect){2, 1, 12, 12});
+    theme.icons = bitmap;
+    theme.icon_count = 1;
+    kit_icon(&c, -3, -5, 0, false);
+    bool ok = true;
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 16; x++) {
+            bool in = x >= 2 && x < 13 && y >= 1 && y < 11;
+            ok = ok && pixels[y * 16 + x] == (in ? bitmap[(y + 5) * 16 + x + 3] : 0);
+        }
+    }
+    c = canvas_for((KitRect){0, 0, 16, 16});
+    kit_icon(&c, 9, 8, 0, true);
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 16; x++) {
+            bool lit = x >= 9 && y >= 8 && !((x - 9 + y - 8) & 1);
+            ok = ok && pixels[y * 16 + x] == (lit ? theme.role[KIT_ROLE_DARK] : 0);
+        }
+    }
+    theme.icons = 0;
+    theme.icon_count = 0;
+    report("icon_clipped", ok, "clipped icon pixels");
+}
+
 static bool decoded(uint32_t word, KitEventKind kind, int32_t x, int32_t y, uint32_t code, bool pressed)
 {
     KitEvent e;
@@ -209,7 +241,8 @@ static int check_theme_event(void)
         return 1;
     }
     bool ok = kit_theme_load(&w, &before) == 0 && before.role[KIT_ROLE_FACE] == 75 &&
-              before.role[KIT_ROLE_INK] == 64 && before.icons && before.icon_count == 21;
+              before.role[KIT_ROLE_INK] == 64 && before.icons && before.icon_count == 21 &&
+              before.has_text;
     report("theme_load", ok, "Friendly roles or toolbar icons");
     Print("READY\n");
     ok = theme_waited(&w) && kit_theme_load(&w, &after) == 0 && after.stamp != before.stamp &&
@@ -239,6 +272,9 @@ int main(int argc, char **argv)
     if (argc > 1 && strcmp(argv[1], "sizing") == 0) {
         return check_sizing();
     }
+    if (argc > 1 && strcmp(argv[1], "expose") == 0) {
+        return check_expose();
+    }
     check_create_unknown();
     check_register_create();
     check_fill_clips();
@@ -246,6 +282,7 @@ int main(int argc, char **argv)
     check_text_clips();
     check_text_cut();
     check_icon();
+    check_icon_clipped();
     check_decode_words();
     check_theme_no_desktop();
     check_containers();
@@ -253,6 +290,7 @@ int main(int argc, char **argv)
     check_views();
     check_routing();
     check_tiny_place();
+    check_styled();
     return 0;
 }
 

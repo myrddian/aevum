@@ -48,7 +48,16 @@ typedef struct LispCollector {
     LispTraceShape shape;
 } LispCollector;
 
+/* Short symbol hints live only for this heap. Intern buckets keep
+ * their symbols alive, including across a sweep. */
+typedef struct LispNameHint {
+    LispValue symbol;
+    uint32_t package, length;
+    char bytes[16];
+} LispNameHint;
+
 struct LispHeap {
+    LispNameHint names[LISP_INTERN_BUCKETS];
     uint32_t pages, pair_free, free_pairs, owner_count, debt_limit;
     uint8_t *owners;
     LispMarks pairs;

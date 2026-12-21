@@ -93,6 +93,18 @@ int memcmp(const void *a, const void *b, size_t n)
     const unsigned char *x = a;
     const unsigned char *y = b;
 
+    if (word_aligned(a, b, n)) {
+        const unsigned *xw = a;
+        const unsigned *yw = b;
+
+        /* Equal words are passed a word at a time; the bytes of the first that differs decide. */
+        for (; n >= 4u && *xw == *yw; n -= 4u) {
+            xw++;
+            yw++;
+        }
+        x = (const unsigned char *)xw;
+        y = (const unsigned char *)yw;
+    }
     for (; n > 0; n--, x++, y++) {
         if (*x != *y) {
             return *x < *y ? -1 : 1;

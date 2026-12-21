@@ -24,6 +24,15 @@ def glyph(font, ch, ink, paper):
                  for row in font[start:start + 16] for bit in range(8))
 
 
+def await_glyph(machine, font, x, y, letter, ink, paper):
+    expected = glyph(font, letter, ink, paper)
+    for _ in range(8):
+        if pixels(machine, x, y, 8, 16) == expected:
+            return
+        machine.step(1_000_000)
+    raise AssertionError(f"Missing glyph {letter} at {x},{y}")
+
+
 def logo(machine, font):
     machine.await_prompt("/>")
     machine.line("cd bin")
@@ -31,15 +40,10 @@ def logo(machine, font):
     app = Logo(machine, "shell")
     assert pixels(machine, 88, 24, 8, 16) == glyph(font, "F", 11, 1)
     app.send('HT LABEL "A\n')
-    assert pixels(machine, 320, 208, 8, 16) == glyph(font, "A", 0, 7)
+    await_glyph(machine, font, 320, 208, "A", 0, 7)
 
     def selected(x, letter):
-        expected = glyph(font, letter, 10, 1)
-        for _ in range(8):
-            if pixels(machine, x, 24, 8, 16) == expected:
-                return
-            machine.step(1_000_000)
-        raise AssertionError(f"Missing selected menu label {letter}")
+        await_glyph(machine, font, x, 24, letter, 10, 1)
 
     app.click(76, 14)
     selected(140, "B")

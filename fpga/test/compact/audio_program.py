@@ -83,15 +83,15 @@ if "--alias" in sys.argv:
 pcm=0xf005b000
 channel=pcm+256
 synth=pcm+1024
-put(pcm,0)
+put(pcm,0x3ffff0)
 # The readback must distinguish the two beats of a 16-bit SDRAM burst.
 for sample in (0x12342000, 0x20002000, 0x20002000, 0x20002000):
     put(pcm+4,sample)
-put(pcm,0)
+put(pcm,0x3ffff0)
 read(pcm+4,2)
-put(channel,0)
-put(channel+4,7)
-put(channel+8,0)
+put(channel,0x1ffff8)
+put(channel+4,0x1fffff)
+put(channel+8,0x1ffff8)
 put(channel+16,65536)
 put(channel+20,128)
 put(channel+24,0)

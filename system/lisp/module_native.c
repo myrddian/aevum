@@ -82,10 +82,21 @@ bool module_decode(const ModuleView *module, uint32_t pc, ModuleInstruction *ins
         *inst = (ModuleInstruction){field, MODULE_LONG, module_word(code + MODULE_SLOT)};
         return true;
     }
-    if (!module_opcode(op) || op == MODULE_JMP || (!module_operand(op) && field != 0)) {
-        return false;
+    /* Decode the common literal and stack forms without classifying the
+     * same opcode three times. JMP is legal only in the long form. */
+    if (module_operand(op)) {
+        if (op == MODULE_JMP) {
+            return false;
+        }
+        inst->operand = short_operand(op, field, pc);
+    } else {
+        if (field != 0 || !module_opcode(op)) {
+            return false;
+        }
+        inst->operand = 0;
     }
-    *inst = (ModuleInstruction){op, MODULE_SLOT, short_operand(op, field, pc)};
+    inst->opcode = op;
+    inst->size = MODULE_SLOT;
     return true;
 }
 

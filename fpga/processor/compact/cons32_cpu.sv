@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 (* altera_attribute = "-name ALLOW_ANY_RAM_SIZE_FOR_RECOGNITION ON" *)
 module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
-        WRITEBACK = 0, parameter integer RAM_BITS=24) (
+        WRITEBACK = 0, TIMEBASE = 0, parameter integer RAM_BITS=24) (
 	input logic clk, reset, host_hold,
 	input logic control_we, dispatch_we,
 	input logic [11:0] program_addr,
-	input logic [63:0] program_data,
+	input logic [63:0] program_data, edge_time,
 	output logic program_accepted,
 	input logic bus_ready, bus_error, bus_refused, irq, deny_own, deny_prefetch,
 	input logic [7:0] refusal_reason,
@@ -33,6 +33,7 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	logic [2:0] flags, native_length;
 	logic [3:0] fault;
 	logic [63:0] clocks, mir;
+	wire [63:0] ctx_clock = TIMEBASE ? edge_time : clocks; // Clock context reads the machine timebase.
 	logic [31:0] npc, ir_address, operand, tos, nos, dsp, rsp, rs_limit, rs_base;
 	logic [31:0] fault_address, fault_pc, fault_count, fault_first, fault_kind, fault_reply, fault_cause;
 	logic [31:0] clock_high_latch;
@@ -199,9 +200,10 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	wire ctx_wr=retire && space_write && dest==29 && !user_mode;
 	wire enter_op=PROTECTED && space_write && dest==29 && a_addr==25;
 	wire entering=ctx_wr && enter_op && enabled;
+	wire root_write=PROTECTED && ctx_wr && a_addr==24;
 	generate if (PROTECTED) begin : protected_cpu
 		cons32_mmu #(.RAM_BITS(RAM_BITS)) mmu (
-			.clk,.reset,.root_write(ctx_wr && a_addr==24),.ctrl_write(ctx_wr && a_addr==29),
+			.clk,.reset,.root_write,.ctrl_write(ctx_wr && a_addr==29),
 			.enabled,.enter(entering),.leave,.control_value(writeback),
 			.front,.data_va,.need_head,.need_tail,.redirect(flush),.data_access,.storing,
 			.walk_accept,.walk_done,.walk_error(bus_error || bus_refused),.walk_data(fetch_data),
@@ -222,7 +224,8 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 		.response_valid,.response_data,.data_hit,.store_hit,.replace_dirty,.cache_dirty,.probe_dirty,.cached_data,.local_addr,
 		.victim_addr,.fetch_data,.probe_tag,.probe_mask,.probe_data,.refill_mask,.refill_data);
 	// Retry after invalidation so a queued eviction cannot overwrite a newer DMA store.
-	wire issue = data_status==0 && issue_bus && !(WRITEBACK && snoop_line && replace_dirty) && at_poll && !memory_error && !poll_ok && !await_operand && free_after_sample && !deny_own;
+	wire issue = data_status==0 && issue_bus && !(WRITEBACK && snoop_line && replace_dirty) &&
+		at_poll && !memory_error && !poll_ok && !await_operand && free_after_sample && !deny_own;
 	assign retire_fault = taken && seq == DISPATCH && index_overflow ? 3 :
 		taken && seq == DISPATCH && indexed_missing ? 4 : ((taken && seq == TRAP) || (enter_op && !enabled)) ? 8 : 0;
 	assign retire = at_poll && !memory_error && poll_ok && retire_fault == 0;
@@ -254,7 +257,8 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	wire [2:0] file_destination=pipe_commit ? 3'd1 : destination;
 	wire [31:0] file_value=pipe_commit ? pipe_value : writeback;
 	cons32_operand_file operands (.clk,.reset,.retire(file_commit),.operation(file_operation),.read_need(file_need),
-		.indexed(file_indexed),.depth,.destination(file_destination),.value(file_value),.tos,.nos,.deep_value,.live,.fault(reg_fault));
+		.indexed(file_indexed),.depth,.destination(file_destination),.value(file_value),
+		.tos,.nos,.deep_value,.live,.fault(reg_fault));
 	assign stack_vector = reg_fault!=0 ? {1'b0,reg_fault} :
 		rpop && rsp==rs_base ? 3 : rpush && rsp==rs_limit ? 4 : 0;
 
@@ -312,28 +316,34 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	cons32_fetch #(.PIPELINE(PIPELINE),.RAM_BITS(RAM_BITS)) fetch_unit (
 		.user_mode,.entering,.leave,.head_pa,.tail_pa,.head_status,.tail_status,.front,.need_head,.need_tail,.fetch_reason,
 		.defer_event(pipe_pending), .abort_native(vector_memory || vector_stack || wake),
-		.clk, .reset, .set_npc(entering || (retire && (writes_npc || branch_zero))),
+		.clk, .reset, .root_write, .set_npc(entering || (retire && (writes_npc || branch_zero))),
 		.new_npc(fast_jz ? operand : direct_return ? read_data : writeback), .dispatch(native_step && !entering),
 		.discard_operand(vector_memory || vector_stack || wake || fatal || sleep_irq || (retire && (m_sel == 21 || halt))),
-		.sleep(sleep_irq), .interrupt_pending(ie_after && irq), .snoop(cpu_snoop), .snoop_addr(response_valid ? local_addr : bus_addr),
+		.sleep(sleep_irq), .interrupt_pending(ie_after && irq),
+		.snoop(cpu_snoop), .snoop_addr(response_valid ? local_addr : bus_addr),
 		.snoop_length(32'd4), .external_write,
 		.external_addr(CSC ? {external_addr[31:4],4'd0} : external_addr), .external_length, .fetching,
-		.arriving(prefetch_done), .bus_addr, .bus_rdata(fetch_data), .refill_data, .refill_mask, .bus_error(failed), .entry_missing(native_missing),
+		.arriving(prefetch_done), .bus_addr, .bus_rdata(fetch_data),
+		.refill_data, .refill_mask, .bus_error(failed), .entry_missing(native_missing),
 		.request(prefetch_request), .request_addr(prefetch_addr), .dispatch_index(native_index),
 		.admitted, .bad_slot, .take_irq, .flush, .dispatch_fault, .fault_addr(fetch_fault_address), .dispatch_pc,
 		.native_mode, .operand_valid, .npc, .ir, .ir_address, .operand, .queued, .native_count, .native_length
 	);
 	cons32_context context_unit (
 		.clk, .reset, .retire, .ctx_write(space_write && dest == 29), .read_clock_lo(m_sel == 30 && a_addr == 15),
-		.explicit_reply((explicit_reply && !evicting) || ((data_hit || store_hit) && mem!=0)), .refused, .store(bus_command == 2), .vector_memory, .fetch_memory_fault(fetch_memory_fault || user_fetch),
+		.explicit_reply((explicit_reply && !evicting) || ((data_hit || store_hit) && mem!=0)), .refused,
+		.store(bus_command == 2), .vector_memory,
+		.fetch_memory_fault(fetch_memory_fault || user_fetch),
 		.selector(a_addr), .reason(refusal_reason), .value(writeback), .address(report_addr),
-		.ir_address, .fetch_fault_pc(dispatch_pc), .fetch_fault_address, .clocks, .ctx_value(legacy_ctx), .fault_count,
+		.ir_address, .fetch_fault_pc(dispatch_pc), .fetch_fault_address, .clocks(ctx_clock),
+		.ctx_value(legacy_ctx), .fault_count,
 		.fault_first, .fault_kind, .fault_control, .fault_reply, .fault_cause, .fault_address, .fault_pc, .clock_high_latch
 	);
 	wire busy_next;
 	assign next_busy = busy_next;
 	// Cached fetch cannot issue on a refill edge. Only the stream chains reads.
-	assign continue_fetch = CSC && !PIPELINE && !user_mode && !entering && prefetch_done && busy_next && !start_own && !flush && !failed;
+	assign continue_fetch = CSC && !PIPELINE && !user_mode && !entering && prefetch_done &&
+		busy_next && !start_own && !flush && !failed;
 	assign next_edge = clocks[31:0] + 1'b1;
 	assign stopping = halt || fatal;
 	assign walk_accept=walk_request && !host_hold && !deny_own && bus_command==0 &&
@@ -341,7 +351,9 @@ module cons32_cpu #(parameter bit ARBITRATED_BUS = 0, CSC = 0, PIPELINE = 0,
 	cons32_cpu_bus #(.ARBITRATED_BUS(ARBITRATED_BUS),.HOLD_IDLE(PIPELINE)) bus_unit (
 		.clk, .reset, .host_hold, .ready(bus_ready && !host_hold), .bus_error, .bus_refused, .refusal_reason, .fault_control,
 		.halt_bus(stopped || halt || sleep_irq || fatal), .cancel_prefetch(flush || leave),
-		.allow_prefetch(!(WRITEBACK && at_poll && own_needed && fetching) && !deny_prefetch && !leave && !reset_fill && (phase != IRQ_WAIT || wake)), .want_prefetch(prefetch_request),
+		.allow_prefetch(!(WRITEBACK && at_poll && own_needed && fetching) && !deny_prefetch &&
+		!leave && !reset_fill && (phase != IRQ_WAIT || wake)),
+		.want_prefetch(prefetch_request),
 		.start_own, .prefetch_addr,.start_walk(walk_accept),.walk_addr,.walking,.walk_done,
 		.address(evict ? victim_addr : data_pa), .m_data(evict ? cached_data : rpush ? effective : m),
 		.mem, .rpush, .evict,

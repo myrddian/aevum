@@ -59,7 +59,7 @@ static void video_valid_rejects_render_state(uint8_t *state)
 static void video_valid_accepts_any_vram(uint8_t *state)
 {
     uint32_t random = 0x62d07fb1;
-    for (uint32_t i = CONS32_HIRES_OFFSET; i < CONS32_DEVICE_BYTES; i++) {
+    for (uint32_t i = CONS32_HIRES_OFFSET; i < CONS32_ADAPTER_OFFSET; i++) {
         if (i >= CONS32_VIDEO_EXTENSION_OFFSET && i < CONS32_COPPER_PALETTE_OFFSET) {
             continue;
         }

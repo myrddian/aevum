@@ -28,6 +28,7 @@
 bool load_score(const char *path);
 bool check_load(void);
 bool check_transport(void);
+bool check_timed_fallback(void);
 
 #endif
 

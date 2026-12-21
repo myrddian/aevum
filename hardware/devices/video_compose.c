@@ -151,6 +151,15 @@ static void display_moves(const uint8_t *state, VideoCopperCursor *cursor, uint3
     }
 }
 
+/* A true-colour page (ADR 0071): little-endian XRGB words, shown as the scaler shows them, with
+ * no palette, Copper or plane. */
+static void compose_truecolour(const uint8_t *page, uint8_t *rgb, uint32_t pixels)
+{
+    for (uint32_t i = 0; i < pixels; i++) {
+        video_store_rgb(rgb + 3 * i, page + 4 * i);
+    }
+}
+
 /* Build 51 has a single indexed raster. The palette snapshot is selected
  * only for Copper scans. Text remains a separate machine output mode. */
 static void compose_compact(const uint8_t *state, const uint8_t *raster, uint8_t *rgb,
@@ -216,7 +225,7 @@ uint32_t cons32_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capac
                               uint32_t *width, uint32_t *height)
 {
     bool console = graphics_is_compact(state) && reg_read(state, MODE) != 0;
-    bool hires = !console && video_read(state, VIDEO_RASTER) == 1;
+    bool hires = !console && (video_read(state, VIDEO_RASTER) & 1) != 0;
     uint32_t w = hires ? CONS32_HIRES_WIDTH : CONS32_SCREEN_WIDTH;
     uint32_t h = hires ? CONS32_HIRES_HEIGHT : CONS32_SCREEN_HEIGHT;
     if (capacity < 3 * w * h) {
@@ -226,7 +235,9 @@ uint32_t cons32_video_compose(const uint8_t *state, uint8_t *rgb, uint32_t capac
     uint32_t mode = console ? 1 : reg_read(state, MODE);
     if (hires || mode != 1) {
         const uint8_t *raster = front_raster(state, hires);
-        if (raster != NULL && graphics_is_compact(state)) {
+        if (raster != NULL && gfx2_truecolour(state)) {
+            compose_truecolour(raster, rgb, w * h);
+        } else if (raster != NULL && graphics_is_compact(state)) {
             compose_compact(state, raster, rgb, w, h);
         } else if (raster != NULL) {
             compose_planes(state, raster, rgb, w, h);

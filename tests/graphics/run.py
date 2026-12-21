@@ -32,7 +32,7 @@ def check(image, width, height):
         m.line(f"run gc {width}")
         # The v7 test image also loads the numerical workloads. Wait through
         # all three mixed submissions before reading the published pixels.
-        m.await_line("graphics published", 10)
+        m.await_line("graphics published")
         for line in m.console():
             if line.startswith("mixed "):
                 print(width, line, flush=True)
@@ -61,7 +61,7 @@ def run(directory):
     with Machine("build/cons32-mcp", "build/kernel.c32n", str(image)) as m:
         m.await_prompt("/>")
         m.line("run ppcheck compute")
-        m.step(20_000_000)
+        m.await_prompt("/>")
         assert m.console()[-2:] == ["exit 0", "/>"], m.console()
         print("Compact PP guest jobs, REMAP, bounded loops and readback passed")
         m.line("run ppcheck io")

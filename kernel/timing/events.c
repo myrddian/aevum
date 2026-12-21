@@ -7,6 +7,7 @@
 #include "../timing.h"
 
 #include "../gfx_device.h"
+#include "../graphics_locks.h"
 #include "../seq_internal.h"
 
 /* The ready-queue link is free while a task waits for a frame or the Blitter. The single sound
@@ -279,6 +280,7 @@ void device_interrupts(uint32_t pending)
     }
     if ((pending & CONS32_IRQ_VBLANK) != 0) {
         frame_interrupt();
+        graphics_lost_poll(); /* kernel v15: a device LOST, at most a frame late */
     }
     if ((pending & CONS32_IRQ_FRAME_PUBLISHED) != 0) {
         publish_interrupt();

@@ -172,13 +172,13 @@ if [ "${GRAPHICS_ARGS:-}" = "--graphics emulator_2" ]; then
     exit 0
 fi
 
-# A scene pane: SCENEPANE's scene is 320 x 240 of backdrop 00ff00 with a red ff0000 sprite of 8 x 8
+# A scene pane: SCENEHW's scene is 320 x 240 of backdrop 00ff00 with a red ff0000 sprite of 8 x 8
 # at (16, 16). Outside the scene, (912, 332) is not the scene. After close, task_list has no
-# SCENEPANE, and a second scene pane leases the scene engine again. close, then Up Up recalling
+# SCENEHW, and a second scene pane leases the scene engine again. close, then Up Up recalling
 # the scene command, in 11 events, which console_send delivers as one chunk of 16 and so the GUI
 # takes in one event drain: the third scene pane is not refused (ruling R21).
 start scene
-cmdline "scene /BIN/TST/SCENEPANE pane"
+cmdline "scene /BIN/TST/SCENEHW pane"
 clocks "$LOAD_CLOCKS"
 for at in "612 132" "812 232" "531 51" "912 332"; do
     # shellcheck disable=SC2086
@@ -191,7 +191,7 @@ read_at 612 132
 closed=$n
 call task_list
 tasks=$calls
-cmdline "scene /BIN/TST/SCENEPANE pane"
+cmdline "scene /BIN/TST/SCENEHW pane"
 clocks "$LOAD_CLOCKS"
 read_at 612 132
 again=$n
@@ -204,15 +204,15 @@ cells 1
 log=$n
 finish "$gui_img"
 
-has_line "$log" 'GUI open 1 4 /BIN/TST/SCENEPANE'
+has_line "$log" 'GUI open 1 4 /BIN/TST/SCENEHW'
 is "$scene" 00ff00
 is $((scene + 1)) 00ff00
 is $((scene + 2)) ff0000
 isnt $((scene + 3)) 00ff00
 has_line "$log" 'GUI close 1'
 isnt "$closed" 00ff00
-result "$tasks" | jq -e '[.tasks[] | select(.name | test("SCENEPANE"))] == []' >/dev/null ||
-    fail "SCENEPANE outlived close: $(result "$tasks" | jq -c .tasks)"
+result "$tasks" | jq -e '[.tasks[] | select(.name | test("SCENEHW"))] == []' >/dev/null ||
+    fail "SCENEHW outlived close: $(result "$tasks" | jq -c .tasks)"
 [ "$(result "$log" | jq '.lines | map(select(test("^GUI scene [0-9]+ [0-9]+$"))) | length')" -eq 3 ] ||
     fail "three scene panes should each lease the scene engine: $(result "$log" | jq -c .lines)"
 is "$again" 00ff00

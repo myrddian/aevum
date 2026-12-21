@@ -31,21 +31,26 @@ want_skipped=$(grep -c '^    { ".*, V1_ONLY },' "$main_test")
 [ "$want_skipped" -gt 0 ] || fail "no test is marked V1_ONLY in $main_test"
 
 sh "$here/kernel/fat.sh" prepare "$disk_tool" "$system_img" "$scratch/disk.img"
-status=0
-"$monitor" --native "$test_kernel" --graphics emulator_2 --max-clocks 1200000000 --text "$scratch/screen.txt" \
-    --disk "$scratch/disk.img" --disk-out "$scratch/disk-out.img" \
-    >"$scratch/run.out" 2>"$scratch/run.err" || status=$?
-[ "$status" -eq 0 ] || fail "test kernel run failed: $(cat "$scratch/run.err") $(cat "$scratch/screen.txt")"
-grep -q '^Halted at ' "$scratch/run.out" || fail "test kernel did not halt: $(cat "$scratch/screen.txt")"
-if grep -q '^FAIL ' "$scratch/screen.txt"; then
-    fail "test kernel failures: $(cat "$scratch/screen.txt")"
-fi
-if grep -q '^TRAP task [0-9]* kernel:' "$scratch/screen.txt"; then
-    fail "the kernel task trapped: $(cat "$scratch/screen.txt")"
-fi
-grep -q "^SKIPPED $want_skipped on V2 *\$" "$scratch/screen.txt" ||
-    fail "the kernel did not skip $want_skipped V1 tests: $(cat "$scratch/screen.txt")"
-grep -q "^TESTS $want_tests FAILED 0 *\$" "$scratch/screen.txt" ||
-    fail "test kernel summary is not TESTS $want_tests FAILED 0: $(cat "$scratch/screen.txt")"
-grep -q ' TOS=0000600D$' "$scratch/run.out" || fail "test kernel did not halt with 600D"
-echo "kernel v2: $want_tests tests, $want_skipped skipped on V2, the rest passed"
+run_kernel() {
+    status=0
+    "$monitor" --native "$test_kernel" --graphics emulator_2 --max-clocks 1200000000 --text "$scratch/screen.txt" \
+        "$@" \
+        >"$scratch/run.out" 2>"$scratch/run.err" || status=$?
+    [ "$status" -eq 0 ] || fail "test kernel run failed: $(cat "$scratch/run.err") $(cat "$scratch/screen.txt")"
+    grep -q '^Halted at ' "$scratch/run.out" || fail "test kernel did not halt: $(cat "$scratch/screen.txt")"
+    if grep -q '^FAIL ' "$scratch/screen.txt"; then
+        fail "test kernel failures: $(cat "$scratch/screen.txt")"
+    fi
+    if grep -q '^TRAP task [0-9]* kernel:' "$scratch/screen.txt"; then
+        fail "the kernel task trapped: $(cat "$scratch/screen.txt")"
+    fi
+    grep -q "^SKIPPED $want_skipped on V2 *\$" "$scratch/screen.txt" ||
+        fail "the kernel did not skip $want_skipped V1 tests: $(cat "$scratch/screen.txt")"
+    grep -q "^TESTS $want_tests FAILED 0 *\$" "$scratch/screen.txt" ||
+        fail "test kernel summary is not TESTS $want_tests FAILED 0: $(cat "$scratch/screen.txt")"
+    grep -q ' TOS=0000600D$' "$scratch/run.out" || fail "test kernel did not halt with 600D"
+    echo "kernel v2: $want_tests tests, $want_skipped skipped on V2, the rest passed"
+}
+run_kernel --disk "$scratch/disk.img" --disk-out "$scratch/disk-out.img"
+"$disk_tool" "$scratch/boot.img" format
+run_kernel --disk "$scratch/boot.img" --disk-volatile --disk "1=$scratch/disk.img"

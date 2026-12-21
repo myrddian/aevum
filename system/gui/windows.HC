@@ -6,7 +6,8 @@
 
 // One floating frame. Stack slots are pane numbers, back to front.
 // A hidden window keeps its console, shared image and place in the task strip.
-#define DESK_BOTTOM (GUI_CMDLINE_ROW * GUI_CELL_H)
+static I32 desk_bottom = GUI_CMDLINE_ROW * GUI_CELL_H; // the taskbar's top on the V2 display (GuiStart)
+#define DESK_BOTTOM desk_bottom
 #define DESK_MIN_W 192
 #define DESK_MIN_H 80
 #define DESK_BUTTON 24
@@ -20,11 +21,24 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
-// Window textures to release at the next desktop frame. A slot holds at most one: the compositor
-// allocates a window's next texture only after releasing all of them, so a pane with a live
-// texture never has one pending as well.
+// Window textures to release at the next frame. retired holds at most one a slot: the compositor
+// allocates a window's next texture only after releasing all of them, so a pane with a live texture
+// never has one pending there. retired_start holds the texture GpuStart replaced (draw_gpu.HC), which
+// a pane with a live texture may have pending: the two never overwrite each other, so a window that
+// closes in the same turn as its first GPU list leaks neither.
 static CoreResource retired[GUI_PANES_MAX];
+static CoreResource retired_start[GUI_PANES_MAX];
 static I32 desk_textures; // window textures allocated and not yet released
+
+// Has the pane's texture released when the next frame starts, DESKTOP or tiled (TexturesRelease).
+// Close may arrive while another program owns the graphics device.
+static U0 TextureRetire(class Pane *p, I32 slot)
+{
+    if (p->texture) {
+        retired[slot] = p->texture;
+        p->texture = 0;
+    }
+}
 
 static I32 DeskClamp(I32 n, I32 low, I32 high)
 {
@@ -106,12 +120,31 @@ static U0 DeskRaise(class GuiState *g, I32 slot)
     }
 }
 
+// Puts window slot just below window under in the stack, or at the bottom when under is in none.
+static U0 DeskBelow(class GuiState *g, I32 slot, I32 under)
+{
+    I32 at = 0;
+
+    DeskRemove(slot);
+    for (I32 z = 0; z < stack_size; z++) {
+        if (stack_order[z] == under) {
+            at = z;
+        }
+    }
+    for (I32 z = stack_size; z > at; z--) {
+        stack_order[z] = stack_order[z - 1];
+    }
+    stack_order[at] = slot;
+    stack_size++;
+    WindowDamage(g, &g->panes[slot]);
+}
+
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
 {
     I32 slot = PaneSlot(g);
     // Keep 68 x 20 client cells inside the compact desktop frame.
-    I32 w = CompactDisplay() ? 560 : 544;
-    I32 h = CompactDisplay() ? 352 : 336;
+    I32 w = DESK_TEXT_W;
+    I32 h = DESK_TEXT_H;
     if (slot < 0 || stack_size >= DESK_LIMIT) {
         CmdlineMessage(g, "Close a window first", "");
         return -1;
@@ -125,7 +158,9 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
         h = 96;
     }
     I32 x = DeskClamp(144 + 112 * (stack_size % 4), 0, GUI_WIDTH - w);
-    I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, DESK_BOTTOM - h);
+    // Windows open where they did above the bottom rows, so a tall one still opens at the top.
+    I32 low = DeskClamp(GUI_CMDLINE_ROW * GUI_CELL_H - h, 16, DESK_BOTTOM - h);
+    I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, low);
     if (PaneOpen(&g->panes[slot], slot, path, args, x, y, w, h, &g->opening) != 0) {
         return -1;
     }
@@ -140,10 +175,7 @@ static U0 DeskClose(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
     class GuiFrame *f = &g->frames[p->frame];
-    if (p->texture) {
-        // Close may arrive while another program owns the graphics device.
-        retired[slot] = p->texture;
-    }
+    TextureRetire(p, slot);
     if (p->events == capture_port) {
         capture_port = 0;
     }

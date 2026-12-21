@@ -7,7 +7,7 @@
 #ifndef CONS32_SOUND_INTERNAL_H
 #define CONS32_SOUND_INTERNAL_H
 
-#include "internal.h"
+#include "graphics_layout.h"
 
 enum sound_word {
     SOUND_SRAM_ADDR = 0,
@@ -105,9 +105,17 @@ static inline int16_t clamp_i16(int32_t value)
     return (int16_t)value;
 }
 
+/* Compact PCM has its own region after VRAM. Keep the legacy sample area and
+ * the compact register and DSP offsets stable across all configurations. */
+static inline uint32_t sound_sram_offset(const uint8_t *state)
+{
+    return graphics_is_compact(state) ? gfx2_offset_vram(state) + reg_read(state, VRAM_BYTES)
+                                      : SOUND_RAM_OFFSET;
+}
+
 static inline uint8_t sound_sram_byte(const uint8_t *state, uint32_t address)
 {
-    return state[SOUND_RAM_OFFSET + address];
+    return state[sound_sram_offset(state) + address];
 }
 
 void sound_reset(uint8_t *state);
@@ -118,7 +126,7 @@ void sound_tick_ingress(uint8_t *state, uint32_t packed);
 void sound_mix_add(SoundMix *mix, int32_t value, uint32_t pan, bool filtered);
 int16_t sound_mix_side(int32_t sum, uint32_t master);
 
-enum { COMPACT_PCM_BYTES = 0x40000, COMPACT_PCM_CHANNELS = 12 };
+enum { COMPACT_PCM_BYTES = CONS32_COMPACT_PCM_BYTES, COMPACT_ROW_OFFSET = 0x40000, COMPACT_PCM_CHANNELS = 12 };
 void sound_compact_reset(uint8_t *state);
 bool sound_compact_valid(const uint8_t *state);
 uint32_t sound_compact_read(const uint8_t *state, uint32_t channel, uint32_t reg);

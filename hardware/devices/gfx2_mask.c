@@ -22,7 +22,7 @@ static uint32_t surface_extents(const uint8_t *state, const uint8_t *set, Gfx2Ex
 }
 
 /* The two pages of each valid display pair of slot 0. An invalid pair contributes nothing. */
-static uint32_t frame_extents(const uint8_t *set, Gfx2Extent *extents)
+static uint32_t frame_extents(const uint8_t *state, const uint8_t *set, Gfx2Extent *extents)
 {
     uint32_t flags = gfx2_slot_word(set, 0, 5);
     uint32_t count = 0;
@@ -30,7 +30,7 @@ static uint32_t frame_extents(const uint8_t *set, Gfx2Extent *extents)
         if (!(flags & (GFX2_RASTER_VALID << pair))) {
             continue;
         }
-        uint32_t bytes = pair == 0 ? GFX2_RASTER_PAGE_BYTES : GFX2_SCENE_PAGE_BYTES;
+        uint32_t bytes = pair == 0 ? gfx2_raster_page_bytes(state) : GFX2_SCENE_PAGE_BYTES;
         for (uint32_t page = 0; page < 2; page++) {
             extents[count].first = gfx2_slot_word(set, 0, 2 * pair + page);
             extents[count].bytes = bytes;
@@ -42,7 +42,7 @@ static uint32_t frame_extents(const uint8_t *set, Gfx2Extent *extents)
 
 uint32_t gfx2_set_extents(const uint8_t *state, const uint8_t *set, Gfx2Extent *extents)
 {
-    uint32_t count = frame_extents(set, extents);
+    uint32_t count = frame_extents(state, set, extents);
     return count + surface_extents(state, set, extents + count);
 }
 
@@ -82,7 +82,7 @@ bool gfx2_page_wait(const uint8_t *state, const uint8_t *set)
         if (gfx2_slot_word(set, 0, 5) & (GFX2_RASTER_VALID << pair)) {
             return true;
         }
-        uint32_t bytes = pair == 0 ? GFX2_RASTER_PAGE_BYTES : GFX2_SCENE_PAGE_BYTES;
+        uint32_t bytes = pair == 0 ? gfx2_raster_page_bytes(state) : GFX2_SCENE_PAGE_BYTES;
         for (uint32_t page = 0; page < 2; page++) {
             if (gfx2_set_touches(state, set, gfx2_slot_word(ready, 0, 2 * pair + page), bytes)) {
                 return true;

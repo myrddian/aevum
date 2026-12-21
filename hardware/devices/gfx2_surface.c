@@ -45,9 +45,9 @@ static uint32_t role_pair(uint32_t role)
     return (role - 1) & 1u;
 }
 
-static uint32_t role_page_bytes(uint32_t role)
+static uint32_t role_page_bytes(const uint8_t *state, uint32_t role)
 {
-    return role_pair(role) == 0 ? GFX2_RASTER_PAGE_BYTES : GFX2_SCENE_PAGE_BYTES;
+    return role_pair(role) == 0 ? gfx2_raster_page_bytes(state) : GFX2_SCENE_PAGE_BYTES;
 }
 
 /* The exclusive end of the extent, in 64 bits. The surface has width and height of at least 1. */
@@ -110,7 +110,8 @@ static uint32_t space_bytes(const uint8_t *state, uint32_t space)
 }
 
 /* Whether the bytes [first, end) intersect a page of a valid pair of slot 0. */
-static bool hits_display_page(const uint8_t *set, uint64_t first, uint64_t end)
+static bool hits_display_page(const uint8_t *state, const uint8_t *set, uint64_t first,
+                              uint64_t end)
 {
     uint32_t flags = gfx2_slot_word(set, 0, 5);
     for (uint32_t page = 0; page < 4; page++) {
@@ -118,7 +119,7 @@ static bool hits_display_page(const uint8_t *set, uint64_t first, uint64_t end)
             continue;
         }
         uint64_t start = gfx2_slot_word(set, 0, page);
-        uint64_t bytes = page < 2 ? GFX2_RASTER_PAGE_BYTES : GFX2_SCENE_PAGE_BYTES;
+        uint64_t bytes = page < 2 ? gfx2_raster_page_bytes(state) : GFX2_SCENE_PAGE_BYTES;
         if (first < start + bytes && start < end) {
             return true;
         }
@@ -132,13 +133,13 @@ static uint32_t bounds_code(const uint8_t *state, const uint8_t *set, const Gfx2
 {
     uint64_t end = surface_end(surface);
     if (surface->role != GFX2_ROLE_NONE) {
-        return end > role_page_bytes(surface->role) ? GFX2_BOUNDS : GFX2_VALID;
+        return end > role_page_bytes(state, surface->role) ? GFX2_BOUNDS : GFX2_VALID;
     }
     uint32_t space = surface->managed ? GFX2_SPACE_VRAM : surface->space;
     if (end > space_bytes(state, space)) {
         return GFX2_BOUNDS;
     }
-    if (space == GFX2_SPACE_VRAM && hits_display_page(set, surface->base, end)) {
+    if (space == GFX2_SPACE_VRAM && hits_display_page(state, set, surface->base, end)) {
         return GFX2_BOUNDS;
     }
     return GFX2_VALID;

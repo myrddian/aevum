@@ -12,6 +12,9 @@
 #include <string.h>
 
 #define GUI_SERVICE "gui.v1"
+/* The task name of /BIN/TERM's watcher thread (system/term/wait.c), which the desktop does not take
+ * for TERM's program (system/gui/task_tree.HC). */
+#define GUI_TERM_WATCHER "TERMWAKE"
 #define GUI_OPEN 1u
 #define GUI_PRESENT 2u
 #define GUI_CLOSE 3u
@@ -24,10 +27,14 @@
 #define GUI_CLIP_CLEAR 10u
 #define GUI_PRESENT_RECT 11u
 /* No payload. The reply carries GUI_THEME_ROLES role bytes, each a palette index, then the theme's
- * 32-bit stamp, which changes at each theme switch. */
+ * 32-bit stamp, which changes at each theme switch, then GUI_THEME_TEXT bytes: the console colour
+ * map, attribute colour i to its palette index. A client that reads only the first
+ * GUI_THEME_REPLY_BYTES bytes sees the older reply. */
 #define GUI_THEME_GET 12u
 #define GUI_THEME_ROLES 16u
 #define GUI_THEME_REPLY_BYTES (GUI_THEME_ROLES + 4u)
+#define GUI_THEME_TEXT 16u
+#define GUI_THEME_REPLY_TEXT_BYTES (GUI_THEME_REPLY_BYTES + GUI_THEME_TEXT)
 /* The one-way event word posted to every pixel window's events port after a theme switch. */
 #define GUI_EVENT_THEME 0x0C000000u
 /* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */
@@ -36,9 +43,12 @@
 #define GUI_SURFACE 14u
 /* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
 #define GUI_EVENT_RESIZE 0x0B000000u
-/* The largest body a desktop window has, the zoomed window under its 16 pixel title. */
+/* The largest body a resizable window has: a tile the height of a V2 tiled frame, which reaches the
+ * foot of the screen, under its 16 pixel title: V2's limit. A V2 desktop window stops above the
+ * taskbar on the screen's last row, at a body of 1024 x 720, and the obsolete emulator_2 one at
+ * 1024 x 688; a window opened taller is told that body at once with GUI_EVENT_RESIZE. */
 #define GUI_KIT_W_MAX 1024
-#define GUI_KIT_H_MAX 688
+#define GUI_KIT_H_MAX 736
 /* A GuiMenuSet request: the window's menu tree, read from a shared range, replaces the last one. */
 #define GUI_MENU_SET 15u
 /* Posted to a window when the user chooses one of its menu items: the item's 24-bit command. */
@@ -87,10 +97,33 @@ typedef struct {
     uint32_t where;
 } GuiClass;
 
+/* A GuiDraw request: run a list of drawlist commands (system/drawlist/drawlist.h) into the window's
+ * image. list is a range of the window's command allocation, GUI_DRAW_BYTES made on first use. */
+#define GUI_DRAW 17u
+#define GUI_DRAW_BYTES 16384u
+/* Set on every list of a step but the last: the desktop shows the step only after the last list. */
+#define GUI_DRAW_CONTINUES 1u
+/* Posted to a window that has sent a draw list when the desktop loses its image: redraw it all. */
+#define GUI_EVENT_EXPOSE 0x0F000000u
+
+/* The window's current handle and the byte offset of its writable image, as present rectangle
+ * passes, then the list's range and the flags. */
+typedef struct GuiDraw {
+    int32_t window;
+    uint32_t page;
+    KSharedRange list;
+    uint32_t flags;
+} GuiDraw;
+
 typedef struct GuiPatch {
     KSharedRange page;
     int32_t x, y, width, height;
 } GuiPatch;
+
+typedef struct GuiPatchPair {
+    KSharedRange page;
+    int32_t rects[8];
+} GuiPatchPair;
 
 typedef struct GuiClipOffer {
     int32_t handle;

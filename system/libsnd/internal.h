@@ -111,6 +111,7 @@ void snd_backend_upload(uint32_t address, const uint8_t *data, uint32_t length);
 #endif
 bool snd_backend_channel_playing(uint32_t channel);
 uint32_t snd_backend_channel_position(uint32_t channel);
+bool snd_can_output_words(const uint8_t *data, uint32_t words);
 void snd_backend_channel_stop(uint32_t channel);
 void snd_backend_channel_segment(uint32_t channel, const SndSamplePlay *play, uint32_t address);
 bool snd_backend_channel_format(uint32_t channel, uint32_t control);

@@ -8,10 +8,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # G2 driver v1 · Trusted V2 writes
 
 The [CORE backend](../../system/libgfxcore/backend.c) calls the immediate
-driver defined in [cons32_g2_driver.h](../../compiler/runtime/include/cons32_g2_driver.h).
-Use `build/libg2-driver.o` or `/SYS/LIB/LIBG2DRV.O` for the driver and its
-session operations. Both require V2. Use `build/compat/libg2-driver.o` for `emulator_2`. Link one G2 implementation per program. Existing
-[LIBG2 v1](libg2-v1.md) builds keep their checked raw entry points.
+driver defined in [cons32_g2_driver.h](../../compiler/runtime/include/cons32_g2_driver.h). Use
+`build/libg2-driver.o` or `/SYS/LIB/LIBG2DRV.O` for the driver and its session operations. Both
+require V2. Use `build/compat/libg2-driver.o` only for the obsolete `emulator_2` profile. Link one
+G2 implementation per program. Existing [LIBG2 v1](libg2-v1.md) builds keep their checked raw entry
+points.
 
 ## Ownership
 
@@ -40,6 +41,7 @@ or other memory before any device refusal.
 
 | Call | Required arguments and effect |
 | --- | --- |
+| `g2_driver_upload_rows(asset, offset, bytes, width, rows, stride, done)` | Upload packed rows at the specified byte pitch and report the completed byte count. |
 | `g2_driver_words(first, words, count)` | Write a consecutive run in the 1,024-word list, with first at most 1,024 and count at most 1,024 minus first. |
 | `g2_driver_slot(slot, words)` | Write all 16 words of slot 1–254. A surface write updates tracking for upload and asset lifetime checks. |
 | `g2_driver_patch(patches, count)` | Write an array of `Cons32G2Patch` triples in order. Use slots 32–254 and word offsets 0–15. Repeated writes to a word take effect in order. |

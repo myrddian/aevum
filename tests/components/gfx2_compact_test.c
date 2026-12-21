@@ -11,11 +11,11 @@
 
 static uint8_t *compact_machine(void)
 {
-    uint8_t *state = calloc(GFX2_MIN_BYTES, 1);
+    uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, GFX2_MIN_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
-                                    GFX2_MIN_VRAM) == GFX2_MIN_BYTES);
+                                    GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     assert(gfx2_reg(state, 0x308) == 0x400);
     return state;
@@ -117,9 +117,9 @@ static void page_wait(void)
     assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
     /* Skip quiet spans during inheritance and metadata, checking against
      * the ordinary guest ticks on an independent machine. */
-    uint8_t *copy = malloc(GFX2_MIN_BYTES);
+    uint8_t *copy = malloc(GFX2_COMPACT_BYTES);
     assert(copy != NULL);
-    memcpy(copy, state, GFX2_MIN_BYTES);
+    memcpy(copy, state, GFX2_COMPACT_BYTES);
     gfx2_ticks(copy, 4096);
     for (uint32_t left = 4096; left > 0;) {
         uint32_t quiet = device_quiet_edges(state);
@@ -132,7 +132,7 @@ static void page_wait(void)
             left--;
         }
     }
-    assert(memcmp(state, copy, GFX2_MIN_BYTES) == 0);
+    assert(memcmp(state, copy, GFX2_COMPACT_BYTES) == 0);
     free(copy);
     assert(gfx2_commit_state(state) == GFX2_COMMIT_PENDING);
     gfx2_run_frame(state);

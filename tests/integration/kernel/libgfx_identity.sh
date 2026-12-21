@@ -135,11 +135,17 @@ identical copper "$kernel" "$scratch/copper.img" 16
 identical copper-minimum --minimum "$kernel" "$scratch/copper.img" 16
 echo "libgfx identity: identity_scene_copper and the Display Copper passed on both sizes"
 
-# identity_lease: separate owner and lessee programs share one working set.
+# Protected clients publish a damaged RAM surface through its owner.
+identity_disk surface
+identical surface "$kernel" "$scratch/surface.img" 4
+identical surface-minimum --minimum "$kernel" "$scratch/surface.img" 4
+
+# Preserve the raw palette handshake and direct lessee doorbell checks
+# separately. They intentionally require supervisor device access.
 identity_disk lease
 "$disk_tool" "$scratch/lease.img" put "$programs/lessee" /BIN/TST/LESSEE
-identical lease "$kernel" "$scratch/lease.img" 4
-identical lease-minimum --minimum "$kernel" "$scratch/lease.img" 4
+identical lease "$SUPERVISOR" "$scratch/lease.img" 4
+identical lease-minimum --minimum "$SUPERVISOR" "$scratch/lease.img" 4
 echo "libgfx identity: identity_lease passed on both sizes"
 
 # identity_display (plan ruling N4): one disk whose session, launch, runs the LIBGFX twin on the

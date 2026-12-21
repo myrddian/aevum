@@ -82,7 +82,8 @@ module cp_store (
 			inherit <= 0;
 		end else begin
 			edit <= begin_edit || (edit && host_req && !host_commit);
-			inherit <= copying && !begin_edit && !edit && !inherit;
+			// A swap restarts the copy: read word 0 before the first mirror.
+			inherit <= copying && !swap && !begin_edit && !edit && !inherit;
 			if (!initialized || inherit) begin
 				pos <= pos + 1'b1;
 				if (pos == 5119) begin

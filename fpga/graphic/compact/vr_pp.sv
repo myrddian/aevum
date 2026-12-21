@@ -123,8 +123,9 @@ module vr_pp (
 	);
 	assign shade_fwd = {credit,completed || state == RESULT,terminal,result};
 
-	// The CP admits only surfaces contained in their address space. A lookup
-	// can still fall outside its binding (e.g. a tile index from a map).
+	// Nothing checks a binding against its address space (ADR 0070). A lookup
+	// outside its binding is transparent. A managed read wraps inside VRAM, and
+	// a local read past its RAM faults the scratch reply, which loses the device.
 	logic [23:0] origin;
 	wire [23:0] binding_base = state == TEXTURED ? bases[req_slot] : origin;
 	logic [24:0] length;
@@ -145,15 +146,6 @@ module vr_pp (
 		wire [24:0] count = kind == 1 ? 25'd2 : 25'd1;
 		assign active[k] = mask[k] && {1'b0,off}+count <= binding_size;
 		assign absolute[k*24+:24] = first;
-`ifdef VERILATOR
-		// Keep the previous physical guard as an integration assertion.
-		// REMAP has its own table and never accesses a bound surface.
-		wire [24:0] limit = external_read ? 25'd16777216 :
-			kind == 1 ? 25'd16384 : 25'd65536;
-		always_ff @(posedge clk)
-			if (!reset && state == SAMPLE && kind != 2 && active[k])
-				assert ({1'b0,origin} + {1'b0,off} <= limit - count);
-`endif
 		// SAMPLE registers the absolute address for both local and managed reads.
 		wire [15:0] local_address = requested[k*24+:16];
 		assign payload[k*16+:16] = kind == 1 ?

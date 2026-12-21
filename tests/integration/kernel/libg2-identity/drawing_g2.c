@@ -132,6 +132,11 @@ int32_t main(int argc, char **argv)
             return 1;
         }
     }
+    /* Both children returned their claims at exit. The parent sends
+     * the final checkpoint only after acquiring its own display. */
+    if (GraphicsAcquire() != 0) {
+        return 1;
+    }
     gfx_checkpoints_end();
     Print("GFXID drawing_g2 done\n");
     return 0;

@@ -64,10 +64,29 @@ uint32_t compact_graphics_edges(uint32_t address)
     return 0;
 }
 
+/* GFX_CONTROL keeps STOP and ONCE. Bit 2 acknowledges a device LOST and bit 3, which only the
+ * emulator has, raises one, so software can test its recovery (ADR 0070 prototype). Neither is
+ * kept; the acknowledgement wins when both are written. The model has no severe fault of its
+ * own, so LOST changes nothing else. */
+static uint64_t control_write(uint8_t *state, uint32_t data)
+{
+    uint32_t strobes = GFX2_CONTROL_LOST_ACK | GFX2_CONTROL_LOST_TEST;
+
+    if (data & ~(GFX2_CONTROL_STOP | GFX2_CONTROL_ONCE | strobes)) {
+        return BUS_REFUSAL(VALUE);
+    }
+    if (data & strobes) {
+        gfx2_word_write(state, GFX2_LOST, (data & GFX2_CONTROL_LOST_ACK) == 0);
+    }
+    gfx2_word_write(state, GFX2_CONTROL, data & ~strobes);
+    return CONS32_BUS_READY;
+}
+
 static uint32_t status(const uint8_t *state)
 {
     return gfx2_word(state, GFX2_FRAME_STATE) | gfx2_word(state, GFX2_COMMIT_STATE) << 4 |
-           gfx2_word(state, GFX2_DEFERRED) << 8 | gfx2_word(state, GFX2_RASTER_FRONT) << 12 |
+           gfx2_word(state, GFX2_DEFERRED) << 8 | gfx2_word(state, GFX2_LOST) << 11 |
+           gfx2_word(state, GFX2_RASTER_FRONT) << 12 |
            (graphics_is_compact(state) ? 0x400u | gfx2_word(state, GFX2_LIST_ERROR) << 9
                                        : gfx2_word(state, GFX2_SCENE_FRONT) << 13);
 }
@@ -137,11 +156,7 @@ uint64_t gfx2_register_access(uint8_t *state, uint32_t offset, bool write, uint3
     if (offset != GFX_CONTROL_REG) {
         return BUS_REFUSAL(DIRECTION);
     }
-    if (data & ~(GFX2_CONTROL_STOP | GFX2_CONTROL_ONCE)) {
-        return BUS_REFUSAL(VALUE);
-    }
-    gfx2_word_write(state, GFX2_CONTROL, data);
-    return CONS32_BUS_READY;
+    return control_write(state, data);
 }
 
 /* The V1 registers peripherals v14 keeps. Every other V1 offset below 300 is retired. */

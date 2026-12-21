@@ -83,8 +83,14 @@ static int32_t upload_next_room(void)
     CHECK(after.state == CONS32_GFX_PREPARED_DONE && after.words == ROOM_TILE_WORDS);
     OK(gfx_prepared_close(job));
     CHECK(gfx_prepared_status(job, &after) == CONS32_DEVICE_INVALID);
-    for (uint32_t i = 0; i < ROOM_TILE_WORDS; i++) {
-        CHECK(tiles[i] == tile_word(i));
+    /* Read the result independently of the source buffer. Keep every
+     * comparison while using one protected transfer per 128 words. */
+    static uint32_t observed[128];
+    for (uint32_t i = 0; i < ROOM_TILE_WORDS; i += 128) {
+        CHECK(!__builtin_movew(observed, tiles + i, 128));
+        for (uint32_t j = 0; j < 128; j++) {
+            CHECK(observed[j] == tile_word(i + j));
+        }
     }
     CHECK(tiles[ROOM_TILE_WORDS] == GUARD_WORD);
     Print("Tile upload overlapped room planning (%u words)\n", overlapped);
@@ -196,8 +202,16 @@ static int32_t reject_late_change(void)
     return 0;
 }
 
-int32_t main(void)
+int32_t main(int argc, char **argv)
 {
+    /* Let the integration test sample the sequencer after the loader's
+     * own disk COPY jobs and before the first graphics submission. */
+    if (argc == 2 && argv[1][0] == '@') {
+        Print("Prepared graphics ready\n");
+        if (GetChar() != '+') {
+            return 1;
+        }
+    }
     if (gfx_open(CONS32_GFX_BUFFERED_640, CONS32_GFX_TEXT_OVERLAY) != CONS32_DEVICE_OK) {
         Print("Could not open the prepared graphics example\n");
         return 1;

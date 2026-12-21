@@ -17,6 +17,17 @@ void *cons32_scalar_fill(void *dst, int value, size_t length);
 #define OVERLAP_MIN 16u
 #define FILL_MIN 24u
 
+/* A protected program has its own copy of libc. Its data stack has fixed
+ * virtual bounds, so ordinary bulk copies need no privileged reads. */
+static uint32_t user_low;
+static uint32_t user_high;
+
+void __cc_user_bounds(uint32_t low, uint32_t high)
+{
+    user_low = low;
+    user_high = high;
+}
+
 /* Block operations exclude live data-stack homes. Keep the entire reserved
  * data-stack interval on the scalar path, including homes pushed by the call.
  * Normal C locals live on the return stack and may still use the block path. */
@@ -29,9 +40,9 @@ static int ordinary_range(uint32_t address, size_t length, uint32_t ram,
 
 static int can_copy(const void *dst, const void *src, size_t length)
 {
-    uint32_t ram = *CONS32_RAM_SIZE;
-    uint32_t limit = __builtin_rdctx(2);
-    uint32_t base = __builtin_rdctx(3);
+    uint32_t ram = user_high ? 0xF0000000u : *CONS32_RAM_SIZE;
+    uint32_t limit = user_high ? user_low : __builtin_rdctx(2);
+    uint32_t base = user_high ? user_high : __builtin_rdctx(3);
 
     return ordinary_range((uint32_t)dst, length, ram, limit, base) &&
            ordinary_range((uint32_t)src, length, ram, limit, base);
@@ -110,8 +121,7 @@ void *memset(void *dst, int value, size_t length)
     unsigned char *d = dst;
     unsigned char byte = (unsigned char)value;
 
-    if (length < FILL_MIN || !ordinary_range((uint32_t)dst, length, *CONS32_RAM_SIZE,
-                                              __builtin_rdctx(2), __builtin_rdctx(3))) {
+    if (length < FILL_MIN || !can_copy(dst, dst, length)) {
         return cons32_scalar_fill(dst, value, length);
     }
     while (((uint32_t)d & 3u) != 0) {

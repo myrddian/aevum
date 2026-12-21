@@ -32,6 +32,7 @@ static uint32_t io(uint32_t addr, bool wr = false, uint32_t val = 0, unsigned re
     dut.writing = wr;
     dut.offset = addr;
     dut.data = val;
+    dut.shape_word = val;
     edge();
     dut.accept = 1;
     dut.eval();

@@ -43,6 +43,7 @@ passes_debug=${18}
 release=${19}
 debug_library=${20}
 text=${21}
+supervisor=${22}
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -99,12 +100,14 @@ start v2
 keys 'run /BIN/TST/G2SESS\n'
 clocks 100000000
 call video_inspect
+call mailbox_receive
 call mailbox_send '{"word":1196949505}'
 clocks 50000000
 screen
 keys 'run /BIN/TST/G2SESS 640\n'
 clocks 100000000
 call video_inspect
+call mailbox_receive
 call mailbox_send '{"word":1196949506}'
 clocks 50000000
 screen
@@ -120,13 +123,20 @@ page() {
     jq -r -s --argjson id "$1" 'map(select(.id == $id))[0].result.structuredContent |
         "\(.device) \(.v2.raster_page)"' "$out"
 }
+result() {
+    jq -cs --argjson id "$((2000 + $1))" 'map(select(.id == $id))[0].result.structuredContent' "$out"
+}
+# Drain the outbound slot before acknowledging. A full mailbox correctly
+# refuses the next user-mode checkpoint store.
+result 2 | jq -e '.present and .word == 1196949505' >/dev/null || fail "first checkpoint missing"
+result 5 | jq -e '.present and .word == 1196949506' >/dev/null || fail "second checkpoint missing"
 case $(page 2001) in
     "2 0" | "2 786432") ;;
     *) fail "open_close's display page: $(page 2001)" ;;
 esac
-case $(page 2003) in
+case $(page 2004) in
     "2 2228224" | "2 3014656") ;;
-    *) fail "open_640's display page: $(page 2003)" ;;
+    *) fail "open_640's display page: $(page 2004)" ;;
 esac
 echo "libg2: open_close, open_640 and close_irq_off passed"
 
@@ -174,8 +184,9 @@ echo "libg2: palette and display calls passed"
 
 # The assets: asset_heap, asset_page, surface_rules, upload_lock with free_busy, upload_guard and
 # upload_and_read, as the boot session. The host reads both of upload_and_read's 4,100-byte transfers from
-# VRAM, the last section of a snapshot (spec/snapshots/format-v19.md), at 800000.
+# VRAM, the section of a snapshot before the adapter part (spec/snapshots/format-v21.md), at 800000.
 VRAM_BYTES=16777216
+ADAPTER_BYTES=1280 # the adapter part after VRAM (spec/snapshots/format-v21.md)
 cp "$system_img" "$scratch/assets.img"
 "$disk_tool" "$scratch/assets.img" put "$assets" /BIN/TST/G2ASSET
 printf 'SESSION=/BIN/TST/G2ASSET\n' >"$scratch/boot.cfg"
@@ -187,7 +198,7 @@ printf 'SESSION=/BIN/TST/G2ASSET\n' >"$scratch/boot.cfg"
 grep -F -q 'LIBG2 asset checks passed' "$scratch/assets.txt" ||
     fail "the asset probe did not pass: $(grep -v '^ *$' "$scratch/assets.txt")"
 snapshot_bytes=$(wc -c <"$scratch/assets.c32s" | tr -d '[:space:]')
-read_vram=$(od -An -v -tx1 -j "$((snapshot_bytes - VRAM_BYTES + 0x800000))" -N 8200 \
+read_vram=$(od -An -v -tx1 -j "$((snapshot_bytes - ADAPTER_BYTES - VRAM_BYTES + 0x800000))" -N 8200 \
     "$scratch/assets.c32s" | tr -d '[:space:]')
 expected=$(awk 'BEGIN {
     for (i = 0; i < 4100; i++) printf "%02x", (3 + 7 * i + int(i / 256)) % 256
@@ -214,6 +225,11 @@ pixel() {
 }
 [ "$(pixel 0 0)" = 12ab34 ] && [ "$(pixel 15 15)" = 12ab34 ] && [ "$(pixel 16 0)" != 12ab34 ] ||
     fail "raw_once: the fill is not on screen: $(pixel 0 0) $(pixel 15 15) $(pixel 16 0)"
+# The same client exercises the direct COMMIT window only under DI.
+"$monitor" --native "$supervisor" --disk "$scratch/raw.img" --disk-volatile --graphics emulator_2 \
+    --tram-input-kib 512 --tram-map-kib 64 --vblanks 600 --text "$scratch/irq.txt" >"$scratch/irq.log"
+grep -F -q 'LIBG2 raw checks passed' "$scratch/irq.txt" ||
+    fail "the supervisor raw probe did not pass: $(grep -v '^ *$' "$scratch/irq.txt")"
 echo "libg2: raw list mode passed"
 
 # The draw list: list_rules, list_changed, walk_bound, sixty_hertz and front_source, as the boot session.
@@ -270,6 +286,11 @@ echo "libg2: the release build's refusals passed"
 # untouched_glyphs_seen and text_irq_off, as the boot session.
 boot_probe text "$text" 'LIBG2 text checks passed' 1500
 echo "libg2: text commands and the atlas passed"
+
+# Keep the physical DI and direct upload-window assertions as well.
+kernel=$supervisor
+boot_probe passes-irq "$passes" 'LIBG2 passes checks passed' 3000
+boot_probe text-irq "$text" 'LIBG2 text checks passed' 1500
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

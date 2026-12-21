@@ -16,7 +16,6 @@ typedef int32_t (*StatusFn)(uint32_t, SeqStatusInfo *);
 typedef int32_t (*WaitFn)(uint32_t, uint32_t, uint32_t, SeqStatusInfo *);
 typedef int32_t (*StopStatusFn)(uint32_t, SeqStatusInfo *);
 #define SEQ_FEATURES ((const volatile uint32_t *)0xf005e018u)
-#define SEQ_STATE(handle) ((const volatile uint32_t *)(0xf005e128u + 0x80u * ((handle) & 3u)))
 #define SEQ_TERMINAL_STATE 9u
 #endif
 #if SND_SEQ_RESIDENT_TRIAL
@@ -99,7 +98,13 @@ bool snd_seq_stop_sample(uint32_t handle, SeqStatusInfo *out)
 
 bool snd_seq_terminal(uint32_t handle)
 {
-    return (*SEQ_STATE(handle) & 0xffu) >= SEQ_TERMINAL_STATE;
+    int32_t state = DriverRequest(DRIVER_SEQUENCER, SEQ_REQUEST_STATE, handle, 0, 0);
+
+    if (state == KERR_NO_SERVICE) {
+        SeqStatusInfo status;
+        return snd_seq_status(handle, &status) && status.state >= SEQ_TERMINAL_STATE;
+    }
+    return state >= (int32_t)SEQ_TERMINAL_STATE;
 }
 
 int32_t snd_seq_wait_result(uint32_t handle, uint32_t timeout_ms)

@@ -239,6 +239,12 @@ static int32_t text_irq_off(void)
     uint32_t sequence = *COMMIT_SEQ;
     fence = 0;
     __builtin_di();
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        CHECK(__builtin_rdctx(7));
+        __builtin_ei();
+        OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+        return 0;
+    }
     *UPLOAD_DEST = info.vram;
     *UPLOAD_LENGTH = 64u;
     *UPLOAD_CONTROL = UPLOAD_OPEN;

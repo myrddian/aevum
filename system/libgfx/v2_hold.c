@@ -5,6 +5,7 @@
  */
 
 #include "v2_hold.h"
+#include "../include/address_limit.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -46,14 +47,15 @@ static bool preserve(Store *store, uint32_t index)
     if (!saved.front || store->version[index] == saved.version) {
         return true;
     }
-    if (!store->prior && __builtin_rdctx(7) != 0) {
+    if (!store->prior && GFX_CAN_SLEEP()) {
         store->prior = (uint8_t *)PagesTake(STORE_PAGES);
     }
     if (!store->prior) {
         return false;
     }
     uint32_t offset = index * CHUNK;
-    if (__builtin_moveb(store->prior + offset, store->data + offset, CHUNK) != 0) {
+    if (__builtin_movew((uint32_t *)(store->prior + offset),
+                        (const uint32_t *)(store->data + offset), CHUNK / 4u) != 0) {
         return false;
     }
     store->version[index] = saved.version;
@@ -72,7 +74,7 @@ static void remember(uint32_t address, const uint8_t *bytes, uint32_t length)
         if (n > length) {
             n = length;
         }
-        if (!store->data && __builtin_rdctx(7) != 0) {
+        if (!store->data && GFX_CAN_SLEEP()) {
             store->data = (uint8_t *)PagesTake(STORE_PAGES);
         }
         if (!store->data || (store->used[index] && !preserve(store, index))) {
@@ -118,18 +120,41 @@ void gfx2_hold_palette(uint32_t bank, uint32_t index, uint32_t rgb)
     saved.palette[bank][index] = 0x80000000u | rgb;
 }
 
-void gfx2_hold_scene(const Gfx2Scene *scene)
+void gfx2_hold_scene(Gfx2Scene *scene)
 {
-    if (!saved.front && __builtin_rdctx(7) != 0) {
+    if (!saved.front && GFX_CAN_SLEEP()) {
         saved.front = (Front *)PagesTake((sizeof(Front) + 4095u) / 4096u);
     }
     if (!saved.front || ++saved.version == 0) {
         saved.full = true;
         return;
     }
-    if (__builtin_moveb((uint8_t *)&saved.front->scene, (const uint8_t *)scene, sizeof(*scene)) != 0) {
+    Gfx2Scene *front = &saved.front->scene;
+    /* Snapshot the control words every time. Disabled sprites need no
+     * payload until the setter enables them again. Only a successful
+     * submit consumes the change mask, including edits from a failed one. */
+    uint32_t words = ((uint32_t)scene->sprites - (uint32_t)scene) / 4u;
+    if (__builtin_movew((uint32_t *)front, (const uint32_t *)scene, words)) {
         saved.full = true;
         return;
+    }
+    for (uint32_t w = 0; w < GFX2_SPRITES / 32u; w++) {
+        uint32_t pending = scene->changed[w] & scene->enabled[w];
+        for (uint32_t i = w * 32u; pending; i++, pending >>= 1) {
+            if (!(pending & 1u)) {
+                continue;
+            }
+            if (__builtin_movew(front->sprites[i], scene->sprites[i], GFX2_SPRITE_WORDS)) {
+                saved.full = true;
+                return;
+            }
+            front->kind[i] = scene->kind[i];
+            front->cost[i] = scene->cost[i];
+            front->rows[i] = scene->rows[i];
+            front->source[i] = scene->source[i];
+            front->end[i] = scene->end[i];
+        }
+        scene->changed[w] = 0;
     }
     gfx2_copy_copper(&saved.front->copper);
 }
@@ -162,9 +187,77 @@ void gfx2_hold_close(void)
     gfx2_history_reset();
 }
 
+bool gfx2_submit_once(uint32_t part, uint32_t flip, uint32_t *result)
+{
+    if (!gfx_state.opened || gfx_state.scene || saved.lost || program_limit() != 0xF0000000u ||
+        gfx_state.owner != program_task_id()) {
+        return false;
+    }
+    result[0] = gfx2_state.scene_size;
+    return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SUBMIT, part | (flip << 2), saved.epoch,
+                         (uint32_t)result) == 1;
+}
+
+int32_t gfx2_session_settle(void)
+{
+    if (program_limit() != 0xF0000000u || !gfx_state.opened || gfx_state.scene || saved.lost ||
+        gfx_state.owner != program_task_id()) {
+        return 0;
+    }
+    uint32_t flags = (gfx_state.raster << 2) | (gfx_state.mode << 8);
+    return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SETTLE, gfx2_state.commit_seq, saved.epoch, flags);
+}
+
+bool gfx2_session_take(uint32_t flags)
+{
+    if (program_limit() != 0xF0000000u || !gfx_state.opened || gfx_state.scene ||
+        gfx2_state.settling || saved.lost || gfx_state.owner != program_task_id()) {
+        return false;
+    }
+    flags |= (gfx_state.raster << 2) | (gfx_state.mode << 8);
+    return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_TAKE, gfx2_state.issued, saved.epoch, flags) == 1;
+}
+
+bool gfx2_session_current(void)
+{
+    uint32_t flags = 3u | (gfx_state.raster << 2) | (gfx_state.mode << 8);
+    return !saved.lost &&
+           DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, gfx_state.owner, saved.epoch, flags) == 0;
+}
+
+/* An open batch with enough room can reserve without a second
+ * protected transition to read the commit slot. */
+Cons32DeviceStatus gfx2_session_slot(void)
+{
+    uint32_t flags = 3u | GFX_SESSION_SLOT | (gfx_state.raster << 2) | (gfx_state.mode << 8);
+    if (saved.lost) {
+        return CONS32_DEVICE_CONFLICT;
+    }
+    int32_t status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, gfx_state.owner, saved.epoch, flags);
+    return !status || status == CONS32_DEVICE_BUSY ? status : CONS32_DEVICE_CONFLICT;
+}
+
+/* A live owner polling a settled frame can check its binding and the
+ * fence from one snapshot. Never reuse that answer across a wait. */
+Cons32DeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event)
+{
+    if (saved.lost || gfx_state.owner != program_task_id()) {
+        return CONS32_DEVICE_CONFLICT;
+    }
+    uint32_t flags = GFX_POLL_ROUTE | (gfx_state.raster << 2) | (gfx_state.mode << 8);
+    if (event == CONS32_GFX_FRAME_PUBLISHED) {
+        flags |= GFX_POLL_PUBLISHED;
+    }
+    return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, stamp, saved.epoch, flags);
+}
+
 /* Also tested inside each replay write span, including the upload and COMMIT spans. */
 bool gfx2_epoch_current(void)
 {
+    if (program_limit() == 0xF0000000u) {
+        return !saved.lost &&
+               DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, gfx_state.owner, saved.epoch, 1) == 0;
+    }
     return GraphicsOwned() && GraphicsEpoch() == saved.epoch && !saved.lost;
 }
 
@@ -216,6 +309,12 @@ static void restore_palette(void)
  * incomplete log, or a failure with the same epoch, needs a close and a new session. */
 Cons32DeviceStatus gfx2_recover(bool sleeps)
 {
+    /* A stable protected session needs one snapshot of task, claim and
+     * epoch. The slow path still rechecks everything before a replay. */
+    if (program_limit() == 0xF0000000u &&
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, gfx_state.owner, saved.epoch, 1) == 0) {
+        return saved.lost ? CONS32_DEVICE_LOST : CONS32_DEVICE_OK;
+    }
     uint32_t enabled = gfx_irq_save();
     uint32_t epoch = GraphicsEpoch();
     if (!GraphicsOwned()) {

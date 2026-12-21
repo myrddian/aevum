@@ -29,7 +29,7 @@ CPU, MMU → physical CPU port ⇄ CSC arbiter ⇄ list 0, list 1
 
 | Link | Forward direction | MHz | Out | Back | Total |
 |---|---|---:|---:|---:|---:|
-| CPU | CPU → CSC | 32 | 219 | 175 | 394 |
+| CPU | CPU → CSC | 32 | 220 | 175 | 395 |
 | MEM | CSC → MEM | 32 | 168 | 131 | 299 |
 | MMIO | CSC → ALL_SLOTS | 32 | 53 | 0 | 53 |
 | SLOT0 | CSC → GFX | 32 | 1 | 34 | 35 |
@@ -40,7 +40,8 @@ CPU, MMU → physical CPU port ⇄ CSC arbiter ⇄ list 0, list 1
 | SND_AUX | CSC → SND | 32 | 0 | 1 | 1 |
 | DISK_AUX | CSC → DISK | 32 | 1 | 1 | 2 |
 | SYS_AUX | CSC → SYS | 32 | 7 | 1 | 8 |
-| PCM | SND → MEM | 96 | 50 | 34 | 84 |
+| TIME | SYS → CPU | 32 | 64 | 0 | 64 |
+| PCM | SND → MEM | 96 | 54 | 34 | 88 |
 | SEQ0 | CSC → SEQ0 | 32 | 74 | 103 | 177 |
 | SEQ1 | CSC → SEQ1 | 32 | 74 | 103 | 177 |
 | BOOT | LOADER → CSC | 32 | 70 | 2 | 72 |
@@ -105,8 +106,8 @@ Data loads retain their existing scalar semantics.
 
 ### Installed main RAM width
 
-The tables and CSV describe the default 16 MiB build (RAM_BITS=24).
-The 32 MiB profile sets RAM_BITS=25. CPU, MMIO, DMA, loader and fault
+The tables and CSV describe the default 32 MiB build (RAM_BITS=25).
+The smaller 16 MiB test profile sets RAM_BITS=24. CPU, MMIO, DMA, loader and fault
 addresses remain 32 bits. Only a decoded main RAM access may select the
 local RAM tag. Instructions in boot ROM keep a distinct tag. A memory
 profile change requires a cold reset and a backing store large enough
@@ -118,13 +119,13 @@ the tag with its nine-bit word index and two zero byte bits on the same
 probe edge. Ordinary victim writes use the same format. No handshake,
 reset behaviour, latency or external pin changes. The 32 MiB profile
 widens only this field from 13 to 14 bits. CPU to CSC totals 220 bits,
-the reverse path 175, the CPU wrapper 480 and the CSC adds one input.
+the reverse path 175, the CPU wrapper 544 including TIME and the CSC adds one input.
 The private D-cache victim port and CPU probe output each add one bit.
 The ordinary buses carry no extra capacity signals.
 
 ### Write-back coherence
 
-At 16 MiB the split CPU adds 147 bits toward CSC and three in the reverse direction.
+At 32 MiB the split CPU adds 148 bits toward CSC and three in the reverse direction.
 These signals stay inside the CPU port. No device link or board pin changes.
 The four banks return one line per probe so a COPY can keep its existing
 source read schedule.
@@ -253,7 +254,7 @@ The controller gets three M cycles per new guest cycle, down from eight. A bus t
 
 MEM owns initialization, refresh and physical transfers. The C side holds a request until acknowledgement. The [96 MHz controller](../memory/compact/cons32_psx96.sv) uses CL2 with BL2 reads and single-column writes. Capture initialized for boot supervision. MEM done on a successful write transfers irrevocable responsibility to the memory controller. Keep its accepted queue and all data beats alive through guest reset. Service older writes before a later read or BOOT access. If that cannot be guaranteed, delay MEM done until both beats drain. Only cold reinitialization may discard them.
 
-**PCM.** SND is also a master on the CSC memory service's independent M-clock sample port. Only this port maps the separate 256 KiB sample partition. On a rising M edge with valid and accept take one 16-bit word index (32-bit data at byte offset word × 4) plus write and data. Source holds them until accept. A write completes at accept. A read waits for one reply with valid rdata. Ignore the controller's auxiliary reply after writes. Keep one read outstanding. Sample RAM is beyond the 16 MiB main RAM and before ROM backing. No CPU alias. Preserve refresh and bounded sample service while guest MMIO waits, including a sound request waiting for its own sample data. No bus lock may hold this port off. Verify worst sample deadline under continuous CPU and list traffic.
+**PCM.** SND is also a master on the CSC memory service's independent M-clock sample port. Only this port maps the separate 4 MiB sample partition. On a rising M edge with valid and accept take one 20-bit word index (32-bit data at byte offset word × 4) plus write and data. Source holds them until accept. A write completes at accept. A read waits for one reply with valid rdata. Ignore the controller's auxiliary reply after writes. Keep one read outstanding. Sample RAM is at physical SDRAM offsets 02000000–023FFFFF after 32 MiB of main RAM. ROM backing occupies 02400000–0241FFFF. The production build requires at least 36.125 MiB of usable storage with the dual-chip SDRAM layout. PCM addresses are 22-bit byte offsets or 21-bit indices for 16-bit samples. The 32-bit upload port wraps only after offset 003FFFFC. No CPU alias. Preserve refresh and bounded sample service while guest MMIO waits, including a sound request waiting for its own sample data. No bus lock may hold this port off. Verify worst sample deadline under continuous CPU and list traffic.
 
 **BOOT.** Firmware uploaders own file parsing. Supervisor drains guest traffic, blocks grants and selects BOOT in the C-side memory mux. Require MEM initialized. Only the ROM uploader may set rom_upload and then only for a full FFFE0000–FFFFFFFF address. Other BOOT writes target main RAM. Sample one beat on req and done. A continuous req with changed payload after done denotes a new beat, including native clearing. Fault aborts boot. Retain exclusivity until the last write drains, even after download drops. Sweep cache valid bits before CPU release. Loader file strobes at C must become exactly one control or dispatch RAM write at C. Hold one word through acceptance and apply host backpressure. No guest MMIO path to the loader.
 
@@ -280,10 +281,10 @@ The CSV enumerates the actual transaction and event ports. Below are the additio
 
 | Wrapper | Link bits | Additional bits and direction | Total |
 |---|---:|---|---:|
-| CPU | 394 | in clk_c, guest_reset, boot_hold, control_we, dispatch_we, program_addr[12], program_data[64]. Out program_accepted, phase[3] to board status only | 479 |
-| MEM | 299 + 84 | in clk_c, clk_m, clk_pin, cold, guest_reset, local age[2]. Out SDRAM clock, RAS, CAS, WE, CS, A[13], BA[2]. Inout DQ[16] | 426 |
+| CPU | 395 + 64 TIME | in clk_c, guest_reset, boot_hold, control_we, dispatch_we, program_addr[12], program_data[64]. Out program_accepted, phase[3] to board status only | 544 |
+| MEM | 299 + 88 | in clk_c, clk_m, clk_pin, cold, guest_reset, local age[2]. Out SDRAM clock, RAS, CAS, WE, CS, A[13], BA[2]. Inout DQ[16] | 430 |
 | GFX | 88 + 4 | in clk_c, clk_g, cold, guest_reset, ddram_rev[66], scaler_rev[2]. Out ddram_fwd[112], scaler_fwd[77] | 353 |
-| SND | 88 + 1 + 84 | in clk_c, clk_g, clk_m, guest_reset. Out left[16], right[16] | 209 |
+| SND | 88 + 1 + 88 | in clk_c, clk_g, clk_m, guest_reset. Out left[16], right[16] | 213 |
 | DISK | 88 + 2 | in clk_c, guest_reset, mount, readonly_image, image_bytes[64], ack, buffer_wr, buffer_addr[8], buffer_data[16]. Out sd_lba[32], sd_rd, sd_wr, buffer_q[16] | 234 |
 | SYS | 88 + 8 | in clk_c, guest_reset, video_clk, push, event_word[32]. Out text_selected, hs, vs, de, rgb[24] | 160 |
 | Each SEQ | 177 | in clk_c, guest_reset | 179 |
@@ -314,6 +315,8 @@ finishes on the same edge. The output holds a stalled pixel until it
 is consumed or cancelled.
 
 GFX_AUX carries the graphics startup indication and IRQ events. SND_AUX and DISK_AUX carry IRQ events. DISK_AUX and SYS_AUX advance are C-domain run enables for disk and SYS. SYS derives the local timer tick from its run enable. CSC collects the six external event bits and forwards them on SYS_AUX. SYS owns the IRQ registers and returns the enabled IRQ level. See [event ordering](csc-map.md#sound-interrupt-and-lists). Internal SYS paths to the five functions are private. The text mirror receives one successful text write and the board mux receives text_selected.
+
+TIME carries the machine timebase ([ADR 0072](../../archive/adr/0072-machine-timebase.md)). SYS counts its timer ticks in a 64-bit register and drives it to the CPU. Only the CPU clock context reads it. It is registered and carries no transaction state, so the CPU transaction rules above still hold.
 
 The combined loader's initialized input comes from MEM and the supervisor incorporates hold_cpu into boot_hold. A supervisor port budget for this function is 14 bits. Inputs are clk_c, cold, warm, download, native_dl, rom_dl, hold_cpu, loaded, sup_quiesced and sup_start_ready. Outputs are sup_quiesce, guest_reset, boot_hold and the host wait contribution. The board combines the latter with loader stall. The supervisor keeps this boot status flow separate from guest MMIO. LOADER produces address, data and both programming strobes and consumes program_accepted. For graphics the packed DDR3 and scaler member lists are unchanged in [v2_review_pkg](../graphic/compact/v2_review_pkg.sv#L292-L318). Host SD, keyboard, stereo and video payloads retain the [board protocols](compact/cons32_machine.sv). Input push samples one event at C, disk data uses the SD acknowledgement window, audio publishes stereo on sample ticks and the video mux changes selection in blank. These data paths never enter the physical CPU read mux.
 

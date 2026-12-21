@@ -37,8 +37,15 @@ bool rm_glyph_row(int col, int row, int width, int ink, int paper, bool transpar
 {
     uint32_t cells[128];
     int length = (int)strlen(text);
-    for (int i = 0; i < width; i++) {
-        cells[i] = gfx_glyph_cell(i < length ? (uint8_t)text[i] : ' ', ink, paper, transparent);
+    uint32_t style = gfx_glyph_cell(0, ink, paper, transparent);
+    if (length > width) {
+        length = width;
+    }
+    for (int i = 0; i < length; i++) {
+        cells[i] = style | (uint8_t)text[i];
+    }
+    if (length < width) {
+        __builtin_fillw(cells + length, style | ' ', width - length);
     }
     return rm_cells(col, row, cells, (uint32_t)width) == CONS32_DEVICE_OK;
 }

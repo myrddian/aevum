@@ -76,7 +76,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Compact board port contract
 
 The table covers the hierarchy rooted at `cons32_machine` and the wrapper's
-[board synchronizers](../../docs/adr/0056-mister-wrapper.md).
+[board synchronizers](../../archive/adr/0056-mister-wrapper.md).
 Each row counts all bits in one direction, including clocks, resets and
 packed fields. Bidirectional pins appear once. Repeated instances with
 identical ports share a row. The counts describe module boundaries and
@@ -102,5 +102,6 @@ if __name__ == "__main__":
     if len(sys.argv) == 4:
         expanded = extract(ElementTree.parse(sys.argv[3]).find("netlist"), "cons32_machine")
         check_expansion(machine, expanded)
+        machine = expanded
     machine.update(sync)
     report(machine)

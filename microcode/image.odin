@@ -53,7 +53,8 @@ image_bytes :: proc(program: ^Program) -> [IMAGE_SIZE]byte {
 
 // Parses a C32U v4 image. It rejects a wrong header or length, any microword that decode
 // refuses and any dispatch entry above 4096, so nothing invalid reaches a machine.
-read_image :: proc(data: []byte) -> (Program, bool) {
+// protected accepts the protected profile's context selectors (decode).
+read_image :: proc(data: []byte, protected := false) -> (Program, bool) {
 	if len(data) != IMAGE_SIZE || string(data[:len(IMAGE_HEADER)]) != IMAGE_HEADER {
 		return {}, false
 	}
@@ -64,7 +65,7 @@ read_image :: proc(data: []byte) -> (Program, bool) {
 		for index in 0..<8 {
 			word |= u64(data[offset + index]) << u32(8 * index)
 		}
-		if _, valid := decode(word); !valid {
+		if _, valid := decode(word, protected); !valid {
 			return {}, false
 		}
 		offset += 8

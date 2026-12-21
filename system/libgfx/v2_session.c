@@ -5,6 +5,7 @@
  */
 
 #include "v2_hold.h"
+#include "../include/address_limit.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -27,6 +28,9 @@ bool gfx2_route_current(void)
         return gfx_scene_owned() == CONS32_DEVICE_OK &&
                (*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) != 0;
     }
+    if (gfx_state.opened && program_limit() == 0xF0000000u) {
+        return gfx2_session_current();
+    }
     if ((*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) == 0 ||
         *CONS32_VIDEO_RASTER != gfx_state.raster || *CONS32_MODE != gfx_state.mode) {
         return false;
@@ -44,7 +48,8 @@ static Cons32DeviceStatus waiting(void)
  * window leaves the commit state VALIDATING until the window ends. */
 static Cons32DeviceStatus await(uint32_t stamp, uint32_t event)
 {
-    if (!gfx2_route_current()) {
+    /* gfx2_wait checks a live session itself before each poll. */
+    if (!gfx_state.opened && !gfx2_route_current()) {
         return CONS32_DEVICE_CONFLICT;
     }
     Cons32DeviceStatus status = gfx2_wait(stamp, event, 0);
@@ -137,6 +142,7 @@ Cons32DeviceStatus gfx2_open(uint32_t mode)
     gfx_state.detached = true;
     gfx_state.text_step = gfx2_text_step;
     gfx2_batch_reset();
+    gfx2_upload_init();
     gfx2_stage_reset();
     gfx2_queue_reset();
     gfx2_scene_reset();
@@ -173,7 +179,7 @@ static Cons32DeviceStatus open_step(GfxJob *job)
     status = await(job->epoch, CONS32_GFX_FRAME_PUBLISHED);
     if (status == CONS32_DEVICE_OK) {
         /* The GraphicsRestores and PagesGive kernel calls return with interrupts on. */
-        if (__builtin_rdctx(7) == 0) {
+        if (!GFX_CAN_SLEEP()) {
             return gfx_waiting(CONS32_GFX_WAIT_NONE);
         }
         session_opened();
@@ -238,7 +244,7 @@ static Cons32DeviceStatus close_step(GfxJob *job)
         }
     }
 
-    if (__builtin_rdctx(7) == 0) {
+    if (!GFX_CAN_SLEEP()) {
         return gfx_waiting(CONS32_GFX_WAIT_NONE);
     }
     release();

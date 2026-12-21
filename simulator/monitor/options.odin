@@ -8,14 +8,15 @@ package monitor
 
 import "core:fmt"
 import "core:io"
-import "core:os"
-import "cons32:simulator/hostfile"
 import "cons32:simulator/machine"
 import cpu "cons32:simulator/bindings"
 
 Options :: struct {
 	program, native_program, restore, save, rom: string,
 	frame, wav, disk, disk_out, text, profile, hotspots, symbols: string,
+	// --mmu FILE: the protected profile with these native handlers, such as stack-v6-mmu.
+	mmu_handlers: string,
+	disk_slots: machine.Disk_Slot_Paths, // --disk N=FILE for the I/O adapter's slots 1-9
 	clocks, max_clocks, vblanks, ram_bytes:     u32,
 	// The Graphics V2 timeline exports (--gfx-timeline, --gfx-timeline-detail, --gfx-timeline-event).
 	gfx_timeline, gfx_timeline_detail, gfx_profile, tram_trace: string,
@@ -81,8 +82,8 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		case "--trace-micro":
 			options.trace_micro = true
 			continue
-		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-out",
-		     "--text", "--profile", "--hotspots", "--symbols", "--gfx-timeline",
+		case "--rom", "--restore", "--save", "--native", "--frame", "--wav", "--disk", "--disk-ro", "--disk-out",
+		     "--text", "--profile", "--hotspots", "--symbols", "--gfx-timeline", "--mmu",
 		     "--gfx-profile", "--tram-trace", "--bank-trace", "--refill-trace", "--gfx-timeline-detail":
 			if index == len(args) || args[index] == "" {
 				return {}, "Expected a non-empty file path"
@@ -105,7 +106,7 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		}
 		index += 1
 	}
-	return finish_options(options, config_parse)
+	return finish_options(options, config_parse, explicit_ram)
 }
 
 set_budget :: proc(options: ^Options, arg: string, rest: []string) -> string {
@@ -142,7 +143,7 @@ set_budget :: proc(options: ^Options, arg: string, rest: []string) -> string {
 	return ""
 }
 
-finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (Options, string) {
+finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse, explicit_ram: bool) -> (Options, string) {
 	options := parsed
 	config, message := machine.config_finish(config_parse)
 	if message != "" {
@@ -155,6 +156,9 @@ finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (
 		return {}, "Snapshot v20 requires --graphics emulator_1 or --graphics emulator_2"
 	}
 	options.config = config
+	if !explicit_ram && config == machine.V2_CONFIG && options.restore == "" {
+		options.ram_bytes = machine.V2_RAM_BYTES
+	}
 	options.config_explicit = machine.config_explicit(config_parse)
 	return validate_options(options)
 }
@@ -207,6 +211,9 @@ validate_options :: proc(options: Options) -> (Options, string) {
 	if options.program != "" && options.native_program != "" {
 		return {}, "Specify one microprogram or native image"
 	}
+	if message := protected_options_error(&options); message != "" {
+		return {}, message
+	}
 	if (options.profile != "" || options.hotspots != "") && options.max_clocks == 0 && options.vblanks == 0 &&
 	   !options.explicit_clocks && !options.trace_micro {
 		options.max_clocks = max(u32)
@@ -223,12 +230,14 @@ set_file_option :: proc(options: ^Options, arg, path: string) -> bool {
 		slot = &options.save
 	case "--native":
 		slot = &options.native_program
+	case "--mmu":
+		slot = &options.mmu_handlers
 	case "--frame":
 		slot = &options.frame
 	case "--wav":
 		slot = &options.wav
-	case "--disk":
-		slot = &options.disk
+	case "--disk", "--disk-ro":
+		return machine.disk_option(&options.disk, &options.disk_slots, path, arg == "--disk-ro")
 	case "--disk-out":
 		slot = &options.disk_out
 	case "--text":
@@ -304,95 +313,6 @@ parse_vblanks :: proc(arg: string) -> (u32, bool) {
 		}
 	}
 	return value, value != 0
-}
-
-load_native_file :: proc(system: ^machine.Machine, path: string) -> bool {
-	data, err := make([]byte, machine.NATIVE_IMAGE_CAPACITY + 1)
-	if err != nil {
-		fmt.eprintln("Could not allocate a native image buffer")
-		return false
-	}
-	defer delete(data)
-	count, ok := machine.read_host_file(path, data)
-	if !ok {
-		return false
-	}
-	if !machine.load_native(system, data[:count]) {
-		fmt.eprintfln("%s: %s", path, machine.native_load_error(system, data[:count]))
-		return false
-	}
-	return true
-}
-
-load_rom_file :: proc(system: ^machine.Machine, path: string) -> bool {
-	data: [cpu.ROM_BYTES + 1]byte
-	count, ok := machine.read_host_file(path, data[:])
-	if !ok {
-		return false
-	}
-	if !machine.load_rom(system, data[:count]) {
-		fmt.eprintfln("%s: ROM exceeds %d bytes", path, cpu.ROM_BYTES)
-		return false
-	}
-	return true
-}
-
-restore_file :: proc(system: ^machine.Machine, path: string) -> bool {
-	// One byte more than a snapshot of this machine, so that a larger file is rejected by its length.
-	data, err := make([]byte, machine.snapshot_size(system) + 1)
-	if err != nil {
-		fmt.eprintln("Could not allocate a snapshot read buffer")
-		return false
-	}
-	defer delete(data)
-
-	count, ok := machine.read_host_file(path, data)
-	if !ok {
-		return false
-	}
-	if !machine.restore_snapshot(system, data[:count]) {
-		if message := machine.snapshot_ram_mismatch(system, data[:count]); message != "" {
-			fmt.eprintfln("%s: %s", path, message)
-		} else if message := machine.snapshot_config_mismatch(system, data[:count]); message != "" {
-			fmt.eprintfln("%s: %s", path, message)
-		} else {
-			fmt.eprintfln("%s: invalid CONS-32 snapshot", path)
-		}
-		return false
-	}
-	return true
-}
-
-// The machine configuration of the snapshot at path, read from its header, for a restore that
-// names no --graphics (Stage 6 ruling N3). A file without a valid configuration yields V1, so
-// that restore_file reports the file itself.
-restore_config :: proc(path: string) -> (machine.Machine_Config, bool) {
-	header: [machine.SNAPSHOT_CONFIG_START + 20]byte
-	count, ok := machine.read_host_file(path, header[:])
-	if !ok {
-		return {}, false
-	}
-	config, valid := machine.snapshot_config(header[:count])
-	return config if valid else machine.EMULATOR_1_CONFIG, true
-}
-
-save_file :: proc(system: ^machine.Machine, path: string) -> bool {
-	data, allocation_error := make([]byte, machine.snapshot_size(system))
-	if allocation_error != nil {
-		fmt.eprintln("Could not allocate a snapshot write buffer")
-		return false
-	}
-	defer delete(data)
-	if !machine.save_snapshot(system, data) {
-		return false
-	}
-
-	err := hostfile.write_replace(path, data)
-	if err != nil {
-		fmt.eprintfln("%s: %s", path, os.error_string(err))
-		return false
-	}
-	return true
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

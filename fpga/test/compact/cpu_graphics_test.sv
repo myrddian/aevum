@@ -41,13 +41,14 @@ module cpu_graphics_test;
 	wire clk, initialized, loaded, cs_n, ras_n, cas_n, we_n;
 	bit native_dl, rom_dl;
 	wire file_wait;
-	bit input_push, mount, readonly_image, ack, buffer_wr;
+	bit input_push, readonly_image, buffer_wr;
+	bit [9:0] mount, ack;
 	bit [31:0] event_word;
 	bit [63:0] image_bytes;
 	bit [7:0] buffer_addr;
 	bit [15:0] buffer_data;
 	wire [31:0] sd_lba;
-	wire sd_rd, sd_wr;
+	wire [9:0] sd_rd, sd_wr;
 	wire [15:0] buffer_q;
 	wire [2:0] phase;
 	wire signed [15:0] audio_left, audio_right;
@@ -56,7 +57,7 @@ module cpu_graphics_test;
 	tri [15:0] dq;
 	wire [31:0] architectural_a2 = machine.soc.cpu.a_valid[2] ? machine.soc.cpu.a_regs[2] : 32'd0;
 	reg [7:0] bytes [0:34823];
-	cons32_machine #(.RAM_BITS(24), .SOUND_BITS(18), .ROM_BITS(17)) machine (
+	cons32_machine #(.RAM_BITS(24), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.PSX96(1), .CHIP(0), .RAM_BITS(25)) chip0 (.*);
@@ -158,6 +159,7 @@ module cpu_graphics_test;
 			assert(machine.sys_aux_advance && !(machine.slot0_status==1));
 		end
 		assert(sample_writes==4 && last_tick>0);
+		assert(machine.pcm_word == 20'hffffc);
 		assert(machine.soc.cpu.a_regs[2]=='h12342000);
 		test_hold = 0;
 		pcm_progress=1;
@@ -248,7 +250,7 @@ module cpu_graphics_test;
 		do @(posedge cpu_clk); while(!machine.cpu_done);
 		assert(!machine.slot0_sel && machine.cpu_fault);
 		assert(architectural_a2==2 && acks==3);
-		assert(machine.soc.cpu.a_regs[4]==31 && machine.soc.cpu.a_regs[6]==0);
+		assert(machine.soc.cpu.a_regs[4]==63 && machine.soc.cpu.a_regs[6]==0); // caps bit 5, ADR 0071
 		$display("PASS CPU read of graphics version, PP caps and FIFO level before unmapped F0 fault");
 		$finish;
 	end

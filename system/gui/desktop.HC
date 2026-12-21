@@ -6,8 +6,10 @@
 
 // Desktop input and glyph-plane chrome. The task strip uses slot order
 // so buttons stay put even when a click changes the stacking order.
-// The taskbar on row 46: the MAIN and DESKTOP switch, DESKTOP pressed as it is shown, then a button
-// for each window, from cell 16, every 18 cells. MAIN takes x 0 to 47 and DESKTOP 48 to 119.
+// The taskbar on TaskRow, row 46, or the screen's last row on the V2 display, which has no bottom
+// rows (rows_gone): the MAIN and DESKTOP switch, DESKTOP pressed as it is shown, then a button for
+// each window, from cell 16, every 18 cells. MAIN takes x 0 to 47 and DESKTOP 48 to 119. Windows
+// stay above it (DESK_BOTTOM); the System corner's window list (syscorner.HC) lists them too.
 #define DESK_TASK_WIDTH 18
 #define DESK_TASK_FIRST 16
 #define DESK_SWITCH_END 48
@@ -86,10 +88,10 @@ static U0 DeskTasks(class GuiState *g)
     Bool styled = Workstation(t);
     if (styled) {
         __builtin_fillw(chrome_row, COMPACT_EMPTY, GUI_COLUMNS);
-        ScreenFill(0, GUI_DOC_ROW * 16, GUI_WIDTH, 16, 68);
-        ArtButton(0, GUI_DOC_ROW * 16, DESK_SWITCH_END, false);
+        ScreenFill(0, TaskRow() * 16, GUI_WIDTH, 16, 68);
+        ArtButton(0, TaskRow() * 16, DESK_SWITCH_END, false);
         ArtText(1, "MAIN", 64);
-        ArtButton(DESK_SWITCH_END, GUI_DOC_ROW * 16, 72, true);
+        ArtButton(DESK_SWITCH_END, TaskRow() * 16, 72, true);
         ArtText(7, "DESKTOP", 64);
     } else {
         RowClear(t->bar_text, t->bar);
@@ -117,7 +119,7 @@ static U0 DeskTasks(class GuiState *g)
             RowText(x + 3, label, fg, bg, t->upper);
         }
     }
-    RowPut(GUI_DOC_ROW);
+    RowPut(TaskRow());
 }
 
 static U0 DeskLabels(class GuiState *g)
@@ -217,7 +219,7 @@ static U0 DeskPress(class GuiState *g, I32 slot)
     I32 x = g->pointer_x;
     I32 y = g->pointer_y;
     CmdlineFocus(g, false);
-    if (y / 16 == GUI_DOC_ROW) {
+    if (y / 16 == TaskRow()) {
         I32 first = 8 * DESK_TASK_FIRST;
         if (x < DESK_SWITCH_END) {
             FrameSwitch(g, "MAIN");
@@ -295,7 +297,7 @@ static Bool DeskPointer(class GuiState *g, U32 event)
         return false;
     }
     I32 row = g->pointer_y / 16;
-    if (row == GUI_BAR_ROW || row == GUI_CMDLINE_ROW) {
+    if (row == GUI_BAR_ROW || (row == GUI_CMDLINE_ROW && !rows_gone)) {
         return false;
     }
     I32 slot = DeskHit(g);

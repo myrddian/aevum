@@ -148,13 +148,19 @@ initial begin
         assert(contested>2000);
         $display("TURN %s both_pending=%0d initial_line_lead=%0d",tag,contested,first_lead);
     end
-    $display("COPY %s overlap_hits=%0d deferred=%0d max_cpu_response=%0d",tag,hit_replies,deferred_requests,peak_cpu_wait);
+    $display("COPY %s overlap_hits=%0d deferred=%0d ",
+        tag,hit_replies,deferred_requests,
+        "max_cpu_response=%0d",
+        peak_cpu_wait);
     assert(transactions==required-7*wide_writes);
     for (int b=0;b<banks;b++) assert(completed[b]==(skew ? 0 : swapped ? 3 : 1024));
     assert(wide_reads==wide_writes);
     assert(wide_reads==banks*(skew ? 0 : swapped ? 3 : 1024));
 `endif
-    $display("PASS %s CPU=%0d list=%0d commits=%0d max_gap=%0d line_R=%0d line_W=%0d ACT=%0d RD=%0d WR=%0d REF=%0d",tag,ticks,last-first,transactions,max_gap,wide_reads,wide_writes,act,rc,wc,rf);
+    $display("PASS %s CPU=%0d list=%0d commits=%0d max_gap=%0d ",
+        tag,ticks,last-first,transactions,max_gap,
+        "line_R=%0d line_W=%0d ACT=%0d RD=%0d WR=%0d REF=%0d",
+        wide_reads,wide_writes,act,rc,wc,rf);
     $display("TIMING %s shared_wait=%0d read=%0d to_write=%0d write=%0d snoop=%0d to_read=%0d",
         tag,peak_unserved,read_busy,to_write,write_busy,snoop_ticks,to_read);
     $finish;
@@ -241,7 +247,9 @@ always @(posedge cpu_clk) if (!machine.reset && !finished) begin
         units+=`A.copy_done ? 8 : 1;
 `endif
     end
-    if(phase==3 || phase==4 || machine.cpu_fault || machine.cpu_reason!=0) $fatal(1,"bad cpu phase %d pc=%h fault %d reason %d",phase,`C.ir_address,machine.cpu_fault,machine.cpu_reason);
+    if(phase==3 || phase==4 || machine.cpu_fault || machine.cpu_reason!=0)
+        $fatal(1,"bad cpu phase %d pc=%h fault %d reason %d",
+            phase,`C.ir_address,machine.cpu_fault,machine.cpu_reason);
     if(`C.ir==8'h3e) tracking=1;
     if(tracking && `C.ir!=8'h3e)begin
         tracking=0;

@@ -138,6 +138,10 @@ grep -qx 'Lisp band restored: /SYS/LISP/WORLD.A generation 1' "$scratch/after-fu
 
 # A cold save must validate the whole previous world before selecting a target.
 cp "$scratch/damaged-graph.img" "$scratch/cold-bad.img"
+# These three cold-save probes install a physical pair cursor with PAIRSET
+# and read privileged RDCTX 8..10. All ordinary boot sessions stay protected.
+protected=$kernel
+kernel=$SUPERVISOR
 mode_file "$scratch/cold-bad.img" C
 monitor_boot "$scratch/cold-bad.img" "$scratch/cold-replaced" 200000000
 grep -qx 'Lisp band rejected: /SYS/LISP/WORLD.B' "$scratch/cold-replaced.txt"
@@ -159,6 +163,7 @@ cp "$scratch/cold-bad.img" "$scratch/cold-uncertain.img"
 mode_file "$scratch/cold-uncertain.img" N
 monitor_boot "$scratch/cold-uncertain.img" "$scratch/cold-refused"
 cmp "$scratch/cold-uncertain.img" "$scratch/cold-refused.img"
+kernel=$protected
 
 source_free_session() {
     boot_program "$1" /BIN/LISP

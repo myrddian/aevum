@@ -88,14 +88,11 @@ uint32_t lisp_native_return(LispWorld *world, LispFrame *frame, uint32_t index)
     return world->error == NULL ? LISP_RETURN : LISP_ERROR;
 }
 
-static bool native_stack_room(void)
-{
 #ifdef LISP_HOST_COMPILER
-    return false;
+#define NATIVE_STACK_ROOM() false
 #else
-    return __builtin_stackroom() != 0;
+#define NATIVE_STACK_ROOM() (__builtin_stackroom() != 0)
 #endif
-}
 
 static void transfer_call(LispWorld *world, LispProcess *process, LispFrame *frame)
 {
@@ -128,7 +125,7 @@ void lisp_native_step(LispWorld *world, LispProcess *process, LispFrame *frame)
         lisp_error(world, "program-error: invalid native continuation");
         return;
     }
-    if (!native_stack_room()) {
+    if (!NATIVE_STACK_ROOM()) {
         lisp_error(world, "storage-condition: native stack reserve");
         return;
     }

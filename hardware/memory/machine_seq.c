@@ -32,7 +32,7 @@ uint32_t cons32_machine_seq_peek(const void *state, const uint8_t *devices, uint
     const Cpu *cpu = state;
     if (graphics_is_compact(devices)) {
         if (address == LIST_CONTROL_BASE + 0x18) {
-            *value = 8;
+            *value = 8u | 16u; /* Graphics V2 and the I/O adapter, as bus.c answers */
             return 1;
         }
         return cpu->list_bus.enabled && compact_list_peek(&cpu->list, address, value);

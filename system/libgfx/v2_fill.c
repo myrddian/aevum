@@ -175,7 +175,7 @@ Cons32DeviceStatus gfx2_bands(const Cons32GfxBand *bands, uint32_t count)
 {
     BandWalk walk = {false, 0, 0};
 
-    if (__builtin_rdctx(7) != 0) {
+    if (GFX_CAN_SLEEP()) {
         return bands_walk(bands, count, NULL);
     }
     (void)bands_walk(bands, count, &walk);

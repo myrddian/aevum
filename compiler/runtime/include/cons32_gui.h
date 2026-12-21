@@ -24,6 +24,8 @@ typedef struct GuiWindow {
     uint32_t server;
     uint8_t *base;
     uint32_t offset;
+    int32_t draw;       /* the command allocation, made by the first gui_draw */
+    uint8_t *draw_base;
 } GuiWindow;
 
 int32_t gui_open(GuiWindow *window, const char *title, int32_t width, int32_t height);
@@ -32,18 +34,32 @@ uint8_t *gui_pixels(GuiWindow *window);
 int32_t gui_present(GuiWindow *window);
 /* Copy this part of the writable page to the front. The writable page stays put. */
 int32_t gui_present_rect(GuiWindow *window, int32_t x, int32_t y, int32_t width, int32_t height);
+/* Two disjoint updates in one handoff, two consecutive x, y, width, height tuples. */
+int32_t gui_present_pair(GuiWindow *window, const int32_t *rects);
 /* Returns 1 for an event, 0 for empty, or a negative KERR, including KERR_NOT_FOUND
  * when the session or window closed. Motion coordinates are local to the pane body. */
 int32_t gui_poll(GuiWindow *window, uint32_t *event);
+/* As gui_poll; with wait it blocks until a message arrives. An empty post from any task but the GUI,
+ * such as the wake gui_wake sends from another thread of the program, returns 0. */
+int32_t gui_receive(GuiWindow *window, uint32_t *event, bool wait);
+/* Posts that wake to the window's port, from another thread of the program that owns it. */
+int32_t gui_wake(GuiWindow *window);
 int32_t gui_close(GuiWindow *window);
 
 /* A resizable window on DESKTOP, which the GUI shows first if MAIN is showing. The body is at
- * most 1024 x 688 and at least min_w x min_h. When the user changes the body the window gets the
- * event 0x0B000000 | height << 11 | width; gui_resize then gives it an image of that size. */
+ * most 1024 x 736 (GUI_KIT_H_MAX, a V2 tile's limit; a desktop window, above the taskbar, is at
+ * most 1024 x 720, and one opened taller is told that at once) and at least min_w x min_h. When
+ * the body changes the window gets the event 0x0B000000 | height << 11 | width; gui_resize then
+ * gives it an image of that size. */
 int32_t gui_open_kit(GuiWindow *window, const char *title, int32_t width, int32_t height, int32_t min_w,
                      int32_t min_h);
 /* Replaces the images with blank ones of the new size. Reacquire gui_pixels afterwards. */
 int32_t gui_resize(GuiWindow *window, int32_t width, int32_t height);
+
+/* Runs count words of drawlist commands (system/drawlist/drawlist.h) into the window's image. PIXELS
+ * and KEYED read the writable page. count is 0 to 4096. Set continues on every list of a step but
+ * the last: the GUI shows the step after the last. Returns 0, or KERR_INVALID for a malformed list. */
+int32_t gui_draw(GuiWindow *window, const uint32_t *words, int32_t count, bool continues);
 
 /* Launch a normal GUI-owned text pane. A NULL path starts the shell, a NULL out
  * leaves all control with the desktop. The pane survives the launcher's exit.
@@ -82,6 +98,8 @@ int32_t gui_clip_copy(const GuiClipPart *parts, uint32_t count);
 int32_t gui_clip_list(GuiClipFormat *formats, uint32_t capacity);
 /* Returns the byte count. Pass NULL for a size query. No partial copies. */
 int32_t gui_clip_read(uint32_t type, void *dst, uint32_t capacity);
+/* Copies the first min(size, capacity) bytes and returns that count; dst may be NULL only for 0. */
+int32_t gui_clip_read_head(uint32_t type, void *dst, uint32_t capacity);
 int32_t gui_clip_clear(void);
 
 #endif

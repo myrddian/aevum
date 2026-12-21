@@ -8,6 +8,9 @@
 
 #include "con_record.h"
 #include "input.h"
+#include <string.h>
+
+void (*console_unmap)(uint32_t id);
 
 /* The console calls (spec/abi/kernel-v5.md#the-console-calls) and the consoles' part in a task's
  * start and end; vcon_create.c makes a console. A console made by ConCreate belongs to the task
@@ -31,8 +34,7 @@ const ConHistory *ConScrollback(int32_t id)
         if (!c->history) {
             c->history = (ConHistory *)PagesAlloc(HISTORY_PAGES);
             if (c->history) {
-                c->history->serial = 0;
-                c->history->count = 0;
+                memset(c->history, 0, HISTORY_PAGES * PAGE_SIZE);
             }
         }
         history = c->history;
@@ -98,6 +100,9 @@ void vcon_free(VConsole *c)
         if (i % 16u == 15u) {
             kernel_window(); /* c is still open, and each task's console is a live one */
         }
+    }
+    if (console_unmap) {
+        console_unmap(id);
     }
     vcon_close(c);
     input_console_close(id);

@@ -282,7 +282,9 @@ int main(int argc, char **argv)
               steal_after_prefix(sample) &&
               (!delegated || (refuse_list(sample) && recover_after_prefix(sample))) &&
               shutdown_playing(sample) && snd_shutdown() == OK;
-    *CONS32_IRQ_ENABLE = irq;
+    if (force_cpu) {
+        *CONS32_IRQ_ENABLE = irq;
+    }
     if (ok) {
         Print("snd-sample-clip lifecycle passed\n");
     }

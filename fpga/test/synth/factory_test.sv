@@ -6,6 +6,7 @@ module factory_test;
 	logic clk=0, reset=1, tick=0, accept=0, writing=0;
 	logic [11:0] offset=0;
 	logic [31:0] data=0;
+	wire [31:0] shape_word = data;
 	wire [31:0] q;
 	wire [2:0] refusal;
 	wire signed [21:0] left, right, send;

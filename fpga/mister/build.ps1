@@ -60,6 +60,12 @@ if ($CompactV2) {
     if ($SplitNative) {
         $qsf += [Environment]::NewLine + 'set_global_assignment -name VERILOG_MACRO "CONS32_SPLIT_NATIVE=1"'
     }
+    # Keep the memory, video, graphics and CPU clocks on global networks.
+    # On a regional clock, the SDRAM I/O registers cannot pack into their pin cells.
+    foreach ($clock in 0..3) {
+        $qsf += [Environment]::NewLine + 'set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" ' +
+            "-to `"emu:emu|altera_pll:mem_pll|outclk_wire[$clock]`""
+    }
     # Keep the pinned template intact. Change only the generated project's placement seed.
     $seed = 'set_global_assignment -name SEED'
     if (($qsf -split "\r?\n") -notcontains "$seed 1") {throw "Pinned template lacks the expected placement seed"}

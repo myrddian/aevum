@@ -18,12 +18,26 @@ WIDTH :: 8
 MAX_SOURCE_BYTES :: 1 << 20
 
 main :: proc() {
-	binary := len(os.args) == 3 && os.args[1] == "--bin"
-	if len(os.args) != 2 && !binary {
-		fmt.eprintln("Usage: cons32-fontgen [--bin] FONT.txt > font8x16.h (or font8x16.bin)")
-		os.exit(2)
+	binary, smooth := false, false
+	for arg in os.args[1:len(os.args) - 1] {
+		switch arg {
+		case "--bin":
+			binary = true
+		case "--smooth":
+			smooth = true
+		case:
+			usage()
+		}
 	}
-	font, ok := load_font(os.args[len(os.args) - 1])
+	if len(os.args) < 2 {
+		usage()
+	}
+	path := os.args[len(os.args) - 1]
+	if smooth {
+		write_smooth(path, binary)
+		return
+	}
+	font, ok := load_font(path)
 	if !ok {
 		os.exit(1)
 	}
@@ -32,6 +46,11 @@ main :: proc() {
 	} else {
 		write_header(&font)
 	}
+}
+
+usage :: proc() {
+	fmt.eprintln("Usage: cons32-fontgen [--smooth] [--bin] FONT.txt > font.h (or font.bin)")
+	os.exit(2)
 }
 
 // The raw table: GLYPHS x ROWS bytes, one per row, bit 7 leftmost.
@@ -45,24 +64,34 @@ write_binary :: proc(font: ^[GLYPHS * ROWS]u8) {
 // Reads the text art. Blank lines and lines starting with ';' are ignored. Each glyph is
 // its code as two hex digits, then ROWS lines of WIDTH characters: '#' set, '.' clear.
 load_font :: proc(path: string) -> (font: [GLYPHS * ROWS]u8, ok: bool) {
+	text, read_ok := read_source(path)
+	if !read_ok {
+		return font, false
+	}
+	defer delete(text)
+	return parse_font(path, string(text))
+}
+
+// The whole source file, or false after a message. The caller deletes the result.
+read_source :: proc(path: string) -> (text: []byte, ok: bool) {
 	file, open_error := os.open(path)
 	if open_error != nil {
 		fmt.eprintfln("%s: %s", path, os.error_string(open_error))
-		return font, false
+		return nil, false
 	}
 	defer os.close(file)
 	input, allocation_error := make([]byte, MAX_SOURCE_BYTES + 1)
 	if allocation_error != nil {
 		fmt.eprintln("Could not allocate the input buffer")
-		return font, false
+		return nil, false
 	}
-	defer delete(input)
 	count, read_error := os.read_full(file, input)
 	if (read_error != nil && read_error != io.Error.EOF) || count > MAX_SOURCE_BYTES {
 		fmt.eprintfln("%s: could not read the font source", path)
-		return font, false
+		delete(input)
+		return nil, false
 	}
-	return parse_font(path, string(input[:count]))
+	return input[:count], true
 }
 
 parse_font :: proc(path, text: string) -> (font: [GLYPHS * ROWS]u8, ok: bool) {

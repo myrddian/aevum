@@ -5,9 +5,10 @@
  */
 
 // Keystrokes in the code view redraw only what they change. Drawing the whole window takes about
-// as long as a typist waits between keys, so a keystroke that leaves the scroll, the line count,
-// the selection, the error line and the colours of the following lines alone redraws the rows
-// from the caret's old line to its new one and the status line. Any other keystroke redraws the
+// as long as a typist waits between keys, so a keystroke that leaves the line count, the columns,
+// the selection, the error line and the colours of the following lines alone redraws the rows from
+// the caret's old line to its new one and the status line; when it also scrolled, as the caret
+// left the view, the rows already drawn move first (kit_scroll). Any other keystroke redraws the
 // code view and the status line, as does one the code view took without a change the state shows;
 // changes of layout still redraw the whole window. Another object that takes the key marks its own.
 class CodeState {
@@ -62,14 +63,17 @@ static KitRect CodeLines(I32 a, I32 b)
 }
 
 // Damages what a keystroke changed, from the state a before it to b after it, and the status line,
-// which now reports the caret.
+// which now reports the caret. A keystroke that only scrolled as the caret moved moves the rows
+// already drawn, then marks the caret's old and new rows where they now are.
 static U0 CodeTypedDamage(class CodeState *a, class CodeState *b)
 {
     KitRect r = code_view->area;
-    Bool rows = a->top == b->top && a->offset == b->offset && a->lines == b->lines &&
-                a->selected == b->selected && a->error_line == b->error_line &&
-                (a->length == b->length || a->tail == b->tail);
+    Bool rows = a->offset == b->offset && a->lines == b->lines && a->selected == b->selected &&
+                a->error_line == b->error_line && (a->length == b->length || a->tail == b->tail);
 
+    if (rows && a->top != b->top) {
+        CodeScrolled(a->top);
+    }
     if (rows) {
         r = CodeLines(a->line, b->line);
     }

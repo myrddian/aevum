@@ -25,12 +25,6 @@ static Cons32G2List list;
 static uint32_t logo_asset;
 static bool region_scroll;
 
-static const uint32_t palette[24] = {
-    0x17122d, 0x301b47, 0xfdc799, 0xbbaddd, 0x100d22, 0x93f3f5, 0x93f3f5, 0x251b42,
-    0xffe7a3, 0, 0, 0, 0, 0, 0, 0,
-    0xff7d43, 0xf7c475, 0x526be0, 0x8e88ff, 0xe74472, 0xac427d, 0xa7fff2, 0x37b8b2,
-};
-
 static bool quit_requested(void)
 {
     while (KeyAvail()) {
@@ -46,7 +40,7 @@ static bool quit_requested(void)
 static Cons32DeviceStatus content(void)
 {
     uint32_t fence = 0;
-    Cons32DeviceStatus status = g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, palette, 24u);
+    Cons32DeviceStatus status = demo2_palette();
 
     if (status == CONS32_DEVICE_OK) {
         status = demo2_logo_asset(&logo_asset);

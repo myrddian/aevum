@@ -9,7 +9,7 @@
 /* The Graphics V2 copy window ends on the same edge in a batched run, which skips quiet edges,
  * and in a run stepped edge by edge. */
 
-#define V2_BYTES UINT32_C(53095296)
+#define V2_BYTES UINT32_C(53096576)
 #define COMMIT_STATE_WORD 2
 #define COPY_WINDOW_WORD 16
 

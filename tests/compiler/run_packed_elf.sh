@@ -36,7 +36,7 @@ write_word() {
 run_image() {
     "$monitor" --native "$1" --max-clocks 500000 > "$scratch/run"
     grep -q '^Halted at ' "$scratch/run"
-    grep -q "SP=00F00000 RP=01000000 .*TOS=$2" "$scratch/run"
+    grep -q "SP=01F00000 RP=02000000 .*TOS=$2" "$scratch/run"
 }
 
 # Shell word splitting is intentional for this exact list of repository C sources.

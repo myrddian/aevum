@@ -26,6 +26,10 @@ verilator --binary --timing --assert --top-module psx_test -j 3 -Wno-WIDTH -Wno-
     -Werror-UNOPTFLAT --Mdir "$work/psx" core/memory/cons32_ram_bus.sv core/memory/cons32_psx*.sv \
     "$tests/../sdram_chip.sv" "$tests/psx_test.sv"
 "$work/psx/Vpsx_test"
+verilator --binary --timing --assert --top-module psx_test -GFULL=1 -j 3 -Wno-WIDTH -Wno-TIMESCALEMOD \
+    -Werror-UNOPTFLAT --Mdir "$work/full" core/memory/cons32_ram_bus.sv core/memory/cons32_psx*.sv \
+    "$tests/../sdram_chip.sv" "$tests/psx_test.sv"
+"$work/full/Vpsx_test"
 verilator --binary --timing --assert --top-module fixed_dma_test -j 2 --Mdir "$work/fixed" \
     core/io/cons32_single_dma.sv core/io/cons32_compact_seq.sv "$tests/fixed_dma_test.sv"
 "$work/fixed/Vfixed_dma_test"
@@ -42,7 +46,8 @@ for bits in 24 25; do
         path="$work/csc-$bits-$block"
         verilator --binary --timing --assert --top-module csc_test -I"$tests" -j 2 -Wno-WIDTH -Werror-UNOPTFLAT \
             -GBLOCK="$block" -GRAM_BITS="$bits" --Mdir "$path" core/processor/cons32_csc.sv \
-            core/processor/cons32_csc_decode.sv core/processor/cons32_cache_bank.sv core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv \
+            core/processor/cons32_csc_decode.sv core/processor/cons32_cache_bank.sv \
+            core/io/cons32_compact_seq.sv core/io/cons32_single_dma.sv \
             "$tests/csc_test.sv"
         "$path/Vcsc_test"
     done
@@ -62,7 +67,7 @@ verilator --binary --timing --assert --top-module board_sync_test -j 2 -Wno-TIME
 verilator --binary --timing --assert --top-module profile_probe -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/profile" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/profile_probe.sv"
 "$work/profile/Vprofile_probe"
-diff -u "$root/docs/research/mister-compact-probes.csv" mister-compact-probes.csv
+diff -u "$root/fpga/test/compact/mister-compact-probes.csv" mister-compact-probes.csv
 echo 'PASS compact graphics register replies match build 51'
 verilator --binary --timing --assert --top-module dispatch_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/dispatch" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/vr_control.sv "$tests/dispatch_test.sv"
@@ -154,6 +159,12 @@ verilator --binary --timing --assert --top-module band_hazard_test -j 3 -Wno-fat
 verilator --binary --timing --assert --top-module display_write_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/display" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/display_write_test.sv"
 "$work/display/Vdisplay_write_test"
+verilator --binary --timing --assert --top-module lost_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/lost" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/lost_test.sv"
+"$work/lost/Vlost_test"
+verilator --binary --timing --assert --top-module truecolour_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
+    --Mdir "$work/truecolour" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/truecolour_test.sv"
+"$work/truecolour/Vtruecolour_test"
 sed -i 's/wire terminal=/wire terminal=!cpu_graphics_test.test_hold \&\& /' gfx/vr_control.sv
 sed -i 's/\.machine_reset(guest_reset)/.machine_reset(guest_reset || cpu_graphics_test.test_video_reset)/' \
     core/io/cons32_csc_media.sv

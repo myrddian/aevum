@@ -12,17 +12,21 @@
  * equivalence). Both run gfx2_walk; only the pre-pass checks the frame descriptor and then the
  * surface descriptors (ruling T1), each reporting index 0. */
 
-/* A page word: a multiple of 4, and the page inside VRAM. */
+/* A page word: a multiple of 4, or of 4,096 for a true-colour raster page (ADR 0071), and the
+ * page inside VRAM. */
 static uint32_t page_code(uint32_t address, uint32_t bytes, uint32_t vram, bool bounds)
 {
     if (!bounds) {
-        return (address & 3u) ? GFX2_DESCRIPTOR : GFX2_VALID;
+        uint32_t align = bytes == GFX2_TRUECOLOUR_PAGE_BYTES ? 4095u : 3u;
+        return (address & align) ? GFX2_DESCRIPTOR : GFX2_VALID;
     }
     return (uint64_t)address + bytes > vram ? GFX2_BOUNDS : GFX2_VALID;
 }
 
-static const uint32_t page_bytes[4] = {GFX2_RASTER_PAGE_BYTES, GFX2_RASTER_PAGE_BYTES,
-                                       GFX2_SCENE_PAGE_BYTES, GFX2_SCENE_PAGE_BYTES};
+static uint32_t page_bytes(const uint8_t *state, uint32_t page)
+{
+    return page < 2 ? gfx2_raster_page_bytes(state) : GFX2_SCENE_PAGE_BYTES;
+}
 
 /* The words of slot 0 other than the pages: reserved words, flags and the scene size. */
 static uint32_t frame_words_code(const uint8_t *set, bool compact)
@@ -47,7 +51,7 @@ static uint32_t frame_words_code(const uint8_t *set, bool compact)
 }
 
 /* The pages of valid pairs are mutually disjoint. */
-static uint32_t pages_disjoint_code(const uint8_t *set)
+static uint32_t pages_disjoint_code(const uint8_t *set, const uint8_t *state)
 {
     uint32_t flags = gfx2_slot_word(set, 0, 5);
     for (uint32_t a = 0; a < 4; a++) {
@@ -57,7 +61,8 @@ static uint32_t pages_disjoint_code(const uint8_t *set)
             }
             uint64_t start_a = gfx2_slot_word(set, 0, a);
             uint64_t start_b = gfx2_slot_word(set, 0, b);
-            if (start_a < start_b + page_bytes[b] && start_b < start_a + page_bytes[a]) {
+            if (start_a < start_b + page_bytes(state, b) &&
+                start_b < start_a + page_bytes(state, a)) {
                 return GFX2_BOUNDS;
             }
         }
@@ -76,11 +81,12 @@ uint32_t gfx2_metadata(const uint8_t *set, const uint8_t *state)
     uint32_t code = frame_words_code(set, compact);
     for (uint32_t pass = 0; pass < 2 && code == GFX2_VALID; pass++) {
         for (uint32_t page = 0; page < pages && code == GFX2_VALID; page++) {
-            code = page_code(gfx2_slot_word(set, 0, page), page_bytes[page], vram, pass == 1);
+            code =
+                page_code(gfx2_slot_word(set, 0, page), page_bytes(state, page), vram, pass == 1);
         }
     }
     if (code == GFX2_VALID) {
-        code = pages_disjoint_code(set);
+        code = pages_disjoint_code(set, state);
     }
     return code == GFX2_VALID ? gfx2_surfaces_check(state, set) : code;
 }

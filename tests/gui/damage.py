@@ -5,6 +5,7 @@
 
 """Check desktop repairs against a forced redraw of the same guest state."""
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -163,7 +164,7 @@ def live(m):
 
 with tempfile.TemporaryDirectory() as tmp:
     image = Path(tmp) / "desktop.img"
-    shutil.copyfile("build/gui.img", image)
+    shutil.copyfile(os.environ.get("GUI_DESKTOP_IMAGE", "build/gui.img"), image)
     subprocess.run(["build/cons32-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
     for test in (desktop, patch, painter, live):
         if test == live:

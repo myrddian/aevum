@@ -7,6 +7,7 @@
 #include "video_internal.h"
 
 #include "video_blit.h"
+#include "graphics_layout.h"
 
 #define VIDEO_MAX_RENDER_EDGES                                                                     \
     (VIDEO_RENDER_EDGE_COUNT(2 * CONS32_SCENE_STRIDE * CONS32_SCREEN_HEIGHT,                       \
@@ -41,6 +42,11 @@ static bool sprite_result_valid(uint32_t value)
     uint32_t drawn = value & 0xff;
     uint32_t dropped = (value >> 16) & 0xff;
     return (value & UINT32_C(0xff00ff00)) == 0 && drawn + dropped <= 128;
+}
+
+bool video_raster_valid(const uint8_t *state, uint32_t value)
+{
+    return value <= (graphics_is_compact(state) ? 3u : 1u);
 }
 
 bool video_word_valid(enum video_word word, uint32_t value)

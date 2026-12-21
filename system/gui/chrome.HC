@@ -5,10 +5,11 @@
  */
 
 // The chrome (GUI plan G2): the frame bar on row 0, the desktop under the panes, and the command
-// line, the mouse-documentation line and the who line on rows 45 to 47. Text is glyph-plane
-// cells built in a RAM row and written with ScreenCells. The raster under them is filled with
-// the same colours, so the raster layer shows the chrome too, and the desktop's cells are
-// transparent so its raster, and later the icons drawn there, show through.
+// line, the mouse-documentation line and the who line on rows 45 to 47, which the V2 display does
+// not have (rows_gone): there only DESKTOP's taskbar (desktop.HC) takes the last row. Text is
+// glyph-plane cells built in a RAM row and written with ScreenCells. The raster under them is
+// filled with the same colours, so the raster layer shows the chrome too, and the desktop's cells
+// are transparent so its raster, and later the icons drawn there, show through.
 
 #define CHROME_SPACE 32u
 #define CHROME_TEXT_MAX GUI_COLUMNS
@@ -42,6 +43,38 @@ static U0 RowPut(I32 row)
     ScreenCells(0, row, chrome_row, GUI_COLUMNS);
 }
 
+// Whether the bottom rows are gone, set once as the GUI starts (GuiStart): on the V2 display the
+// panes reach the screen's last row, the command line is the Run box and messages show in the bar
+// (runbox.HC). The V1 and emulator_2 displays keep rows 45 to 47. A variable, not a call, as some
+// of its readers run every frame.
+static Bool rows_gone;
+
+// The rows under the frame bar that panes and the desktop may take.
+static I32 AreaRows()
+{
+    return rows_gone ? GUI_ROWS - GUI_PANE_TOP : GUI_PANE_ROWS;
+}
+
+// DESKTOP's taskbar row (desktop.HC): row 46 between the command line and the who line, or the
+// screen's last row without them.
+static I32 TaskRow()
+{
+    return rows_gone ? GUI_WHO_ROW : GUI_DOC_ROW;
+}
+
+// The rows under the frame bar that the shown frame's panes, or its windows and wallpaper, take.
+// Without the bottom rows a tiled frame reaches the foot of the screen and DESKTOP stops above its
+// taskbar.
+static I32 ShownRows(class GuiState *g)
+{
+#ifdef GUI_V2
+    if (rows_gone && ON_DESK(g)) {
+        return TaskRow() - GUI_PANE_TOP;
+    }
+#endif
+    return AreaRows();
+}
+
 // n in decimal at the end of out, which has room.
 static U0 AppendDecimal(U8 *out, U32 n)
 {
@@ -60,6 +93,8 @@ static U0 AppendDecimal(U8 *out, U32 n)
 }
 
 // The raster under the chrome: the bar, the desktop, the command line, then the two bars below.
+// Without the bottom rows a tiled frame's desktop reaches the screen's last row, and on DESKTOP the
+// taskbar's row is in the bar colour under its cells.
 static U0 ChromeRaster(class Theme *t, class GuiState *g)
 {
     ScreenFill(0, 0, GUI_WIDTH, GUI_CELL_H, t->bar);
@@ -67,7 +102,13 @@ static U0 ChromeRaster(class Theme *t, class GuiState *g)
     if (!ON_DESK(g))
 #endif
     {
-        ScreenFill(0, GUI_PANE_TOP * GUI_CELL_H, GUI_WIDTH, GUI_PANE_ROWS * GUI_CELL_H, t->desktop);
+        ScreenFill(0, GUI_PANE_TOP * GUI_CELL_H, GUI_WIDTH, AreaRows() * GUI_CELL_H, t->desktop);
+    }
+    if (rows_gone) {
+        if (ShownRows(g) < AreaRows()) {
+            ScreenFill(0, TaskRow() * GUI_CELL_H, GUI_WIDTH, GUI_CELL_H, t->bar);
+        }
+        return;
     }
     ScreenFill(0, GUI_CMDLINE_ROW * GUI_CELL_H, GUI_WIDTH, GUI_CELL_H, t->cmdline);
     ScreenFill(0, GUI_DOC_ROW * GUI_CELL_H, GUI_WIDTH, 2 * GUI_CELL_H, t->bar);
@@ -103,12 +144,14 @@ static U0 BarColours(class GuiState *g, I32 i, U32 *fg, U32 *bg)
 // with a blank either side, then a gap. In the large font the cells are 16 x 16, so only the first
 // 64 of the row show.
 #ifdef GUI_V2
-static U0 ArtText(I32 x, U8 *text, U32 ink)
+// Writes text from column x in ink over the raster, as RowText does. Returns the column after it.
+static I32 ArtText(I32 x, U8 *text, U32 ink)
 {
     I32 end = RowText(x, text, ink, 0, false);
     while (x < end) {
         chrome_row[x++] |= COMPACT_TRANSPARENT;
     }
+    return end;
 }
 
 static U0 ArtBar(class GuiState *g)
@@ -126,7 +169,7 @@ static U0 ArtBar(class GuiState *g)
         ArtText(x + 1, g->frames[i].name, 64);
         x += width + 1;
     }
-    if (x < 58) {
+    if (!BarNote(GUI_COLUMNS - 1, 64, -1) && x < 58) {
         ArtEmblem();
         ArtText(61, "CONS-32", 64);
     }
@@ -157,7 +200,22 @@ static U0 ChromeBar(class Theme *t, class GuiState *g)
         x = RowText(x, g->frames[i].name, fg, bg, t->upper);
         x = RowText(x, " ", fg, bg, false) + 1;
     }
+#ifdef GUI_V2
+    // On the V2 DESKTOP the System corner's gear ends the bar in every theme (syscorner.HC), on
+    // transparent cells over its raster button.
+    Bool corner = rows_gone && ON_DESK(g);
+    I32 gear = SYS_GEAR_X / GUI_CELL_W;
+    BarNote(corner ? gear - 1 : GUI_COLUMNS - 1, t->bar_text, t->bar);
+    if (corner) {
+        __builtin_fillw(chrome_row + gear, COMPACT_EMPTY, GUI_COLUMNS - gear);
+    }
     RowPut(GUI_BAR_ROW);
+    if (corner) {
+        SysCornerDraw(g);
+    }
+#else
+    RowPut(GUI_BAR_ROW);
+#endif
 }
 
 // The frame whose frame-bar button holds pixel column x, as ChromeBar lays them out, or -1.
@@ -176,12 +234,13 @@ static I32 ChromeBarFrame(class GuiState *g, I32 x)
     return -1;
 }
 
-// Transparent blank cells over the desktop, so the raster shows.
-static U0 ChromeDesktop()
+// Transparent blank cells over the desktop, so the raster shows. DESKTOP's taskbar row is left to
+// the taskbar.
+static U0 ChromeDesktop(class GuiState *g)
 {
     U32 clear = ScreenCell(CHROME_SPACE, 0, 0, 1);
 #ifdef GUI_V2
-    ScreenGlyphFill(0, GUI_PANE_TOP, GUI_COLUMNS, GUI_PANE_ROWS, clear, clear);
+    ScreenGlyphFill(0, GUI_PANE_TOP, GUI_COLUMNS, ShownRows(g), clear, clear);
 #else
     I32 row;
 
@@ -239,12 +298,22 @@ static U0 ChromeWho(class Theme *t, class GuiState *g)
 }
 
 // Draws the parts that g->dirty names and clears it, and the raster while g->raster_pages asks.
-// The mouse-documentation line is doc.HC's.
+// The mouse-documentation line is doc.HC's. Without the bottom rows a command line change only
+// updates what the bar shows (RunNote), the Run box draws itself (runbox.HC), and of row 46's
+// line only DESKTOP's taskbar is left, on the last row.
 static U0 ChromeDraw(class Theme *t, class GuiState *g)
 {
-    if (g->dirty & (GUI_DIRTY_POINTER | GUI_DIRTY_BAR | GUI_DIRTY_DESKTOP)) {
+    Bool rows = !rows_gone;
+    Bool doc = rows || ShownRows(g) < AreaRows();
+
+    if (rows && (g->dirty & (GUI_DIRTY_POINTER | GUI_DIRTY_BAR | GUI_DIRTY_DESKTOP))) {
         DocCheck(g);
     }
+#ifdef GUI_V2
+    if (!rows && (g->dirty & GUI_DIRTY_CMDLINE)) {
+        RunNote(g);
+    }
+#endif
     if (g->dirty & GUI_DIRTY_PALETTE) {
         ScreenPalette(t);
     }
@@ -252,8 +321,8 @@ static U0 ChromeDraw(class Theme *t, class GuiState *g)
         ChromeRaster(t, g);
     }
 #ifdef GUI_V2
-    if (Workstation(t) && g->raster_pages) {
-        // The bar and task buttons are pixels on the rebuilt page.
+    if ((Workstation(t) || (rows_gone && ON_DESK(g))) && g->raster_pages) {
+        // The bar and task buttons, and the System corner's gear, are pixels on the rebuilt page.
         g->dirty |= GUI_DIRTY_BAR | GUI_DIRTY_DOC;
     }
 #endif
@@ -261,15 +330,15 @@ static U0 ChromeDraw(class Theme *t, class GuiState *g)
         ChromeBar(t, g);
     }
     if (g->dirty & GUI_DIRTY_DESKTOP) {
-        ChromeDesktop();
+        ChromeDesktop(g);
     }
-    if (g->dirty & GUI_DIRTY_CMDLINE) {
+    if (rows && (g->dirty & GUI_DIRTY_CMDLINE)) {
         CmdlineDraw(t, g);
     }
-    if (g->dirty & GUI_DIRTY_DOC) {
+    if (doc && (g->dirty & GUI_DIRTY_DOC)) {
         DocDraw(t, g);
     }
-    if (g->dirty & GUI_DIRTY_WHO) {
+    if (rows && (g->dirty & GUI_DIRTY_WHO)) {
         ChromeWho(t, g);
     }
     g->dirty = 0;

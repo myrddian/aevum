@@ -118,7 +118,7 @@ uint32_t gfx2_cp_state(Gfx2Cp *cp, const uint8_t *state, uint32_t header, const 
         return gfx2_cp_rowtab(cp, header, args[0]);
     case GFX2_OP_VTAB:
     case GFX2_OP_VPAL:
-        return graphics_is_compact(state) ? gfx2_cp_lookup(cp, header) : GFX2_ENCODING;
+        return graphics_is_compact(state) ? gfx2_cp_lookup(cp, state, header) : GFX2_ENCODING;
     case GFX2_OP_RTAB:
         return gfx2_cp_rtab(cp, header);
     default:

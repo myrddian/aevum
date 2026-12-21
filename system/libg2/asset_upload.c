@@ -7,10 +7,12 @@
 
 #include "atlas.h"
 #include "internal.h"
+#include <cons32_g2_driver.h>
 
-/* Classify the whole upload once. Every chunk still needs its own ownership
- * and epoch guard, including every retry after sleeping. */
+/* Classify the whole upload once. A direct upload pushes up to SPAN_CHUNKS chunks, each with its
+ * own OPEN and MOVEW, in one ownership and epoch guard; every retry after sleeping guards again. */
 #define CHUNK_BYTES CONS32_GFX2_UPLOAD_CHUNK
+#define SPAN_CHUNKS 4u
 #define OPEN_RANGE 3u
 #define OPEN_LOCKED 4u
 #define BUSY_YIELDS 1024u
@@ -19,10 +21,7 @@
 /* The caller holds the guard. See spec/devices/mmio-v14-upload.md. */
 static Cons32DeviceStatus push_words(uint32_t vram, const uint8_t *bytes, uint32_t count)
 {
-    *CONS32_GFX2_UPLOAD_DEST = vram;
-    *CONS32_GFX2_UPLOAD_LENGTH = count;
-    *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_OPEN;
-    uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+    uint32_t result = gfx2_upload_open(vram, count);
     if (result) {
         return result == OPEN_RANGE ? CONS32_DEVICE_IO : CONS32_DEVICE_BUSY;
     }
@@ -61,6 +60,38 @@ static Cons32DeviceStatus refused_wait(uint32_t result, uint32_t control, uint32
     return CONS32_DEVICE_OK;
 }
 
+/* Inside the guard: the direct path's next chunks, at most SPAN_CHUNKS. *sent counts each
+ * chunk the device accepted, so a busy window or a refusal stops at a chunk boundary. */
+static Cons32DeviceStatus push_span(uint32_t vram, const uint8_t *bytes, uint32_t length,
+                                    uint32_t *sent)
+{
+    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    for (uint32_t n = 0; n < SPAN_CHUNKS && *sent < length && !status; n++) {
+        uint32_t count = length - *sent > CHUNK_BYTES ? CHUNK_BYTES : length - *sent;
+        status = push_words(vram + *sent, bytes + *sent, count);
+        if (!status) {
+            *sent += count;
+        }
+    }
+    return status;
+}
+
+/* A protected caller can submit one contiguous chunk or up to four
+ * short, equally spaced rows with a single claim and epoch check.
+ * Keep probe hooks on the original per-span path. */
+static uint32_t push_rows(uint32_t vram, const uint8_t *bytes, uint32_t width,
+                          uint32_t rows, uint32_t stride)
+{
+    if (g2_state.probe || g2_state.probe_before || program_limit() != 0xF0000000u ||
+        g2_state.owner != program_task_id()) {
+        return 0;
+    }
+    uint32_t desc[4] = {vram, width, rows, stride};
+    int32_t result = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PUSH, (uint32_t)bytes,
+                                    (uint32_t)desc, g2_state.epoch);
+    return result < 0 ? 0 : result;
+}
+
 /* Pack outside the guard if the block operation cannot read the source.
  * Snapshot a refusal before restoring interrupts. Only a completed chunk
  * advances the caller's progress, so a handover leaves an exact prefix. */
@@ -73,32 +104,47 @@ static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t l
     while (sent < length) {
         uint32_t count = length - sent > CHUNK_BYTES ? CHUNK_BYTES : length - sent;
         uint32_t frames = 0, yields = 0;
+        if (direct && length <= CHUNK_BYTES) {
+            uint32_t pushed = push_rows(vram + sent, bytes + sent, count, 1, count);
+            if (pushed & GFX_PUSH_ERROR) {
+                status = CONS32_DEVICE_REFUSED;
+                break;
+            }
+            if (pushed) {
+                sent += count;
+                continue;
+            }
+        }
         if (!direct) {
             gfx2_pack_begin(vram + sent);
             gfx2_pack_add(bytes + sent, count, 0);
         }
         for (;;) {
             uint32_t enabled = g2_guard_begin(&status);
-            if (!status) {
-                status =
-                    direct ? push_words(vram + sent, bytes + sent, count) : gfx2_pack_send(false);
+            uint32_t before = sent;
+            if (!status && direct) {
+                status = push_span(vram, bytes, length, &sent);
+            } else if (!status && (status = gfx2_pack_send(false)) == CONS32_DEVICE_OK) {
+                sent += count;
             }
             if (status != CONS32_DEVICE_BUSY) {
                 g2_guard_end(enabled);
                 break;
             }
-            uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+            uint32_t result = gfx2_upload_result();
             uint32_t control = *CONS32_GFX2_CONTROL;
             g2_guard_end(enabled);
+            if (sent != before) {
+                frames = yields = 0; /* the waits bound a stall, not the upload */
+            }
             status = refused_wait(result, control, &frames, &yields);
-            if (status) {
+            if (status || sent == length) {
                 break;
             }
         }
         if (status) {
             break;
         }
-        sent += count;
     }
     if (done) {
         *done = sent;
@@ -106,9 +152,64 @@ static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t l
     return status;
 }
 
-Cons32DeviceStatus g2_upload_chunk(uint32_t vram, const uint8_t *bytes, uint32_t count)
+/* A refused OPEN leaves the row untouched. Run the normal bounded wait
+ * starting at that row, never the rows already consumed by PUSH. */
+Cons32DeviceStatus g2_upload_rows(uint32_t vram, const uint8_t *bytes, uint32_t width,
+                                  uint32_t rows, uint32_t stride, uint32_t *sent)
 {
-    return upload(vram, bytes, count, NULL);
+    uint32_t result = push_rows(vram, bytes, width, rows, stride);
+    uint32_t done = result & ~GFX_PUSH_ERROR;
+    *sent += done * width;
+    if (result & GFX_PUSH_ERROR) {
+        return CONS32_DEVICE_REFUSED;
+    }
+    for (uint32_t i = done; i < rows; i++) {
+        Cons32DeviceStatus status = upload(vram + i * stride, bytes + i * width, width, NULL);
+        if (status != CONS32_DEVICE_OK) {
+            return status;
+        }
+        *sent += width;
+    }
+    return CONS32_DEVICE_OK;
+}
+
+/* GFXCORE has a frozen run of packed rows. Validate its entire extent
+ * once. A guarded retry can stop mid-run, so always account for the
+ * exact byte prefix already transferred, including a partial wide row. */
+Cons32DeviceStatus g2_driver_upload_rows(uint32_t asset, uint32_t offset, const uint8_t *bytes,
+                                         uint32_t width, uint32_t rows, uint32_t stride, uint32_t *done)
+{
+    Cons32DeviceStatus status = g2_access();
+    if (status) {
+        return status;
+    }
+    G2Asset *entry = g2_asset_entry(asset);
+    if (!entry || !rows || !width || ((width | stride | offset) & 3u) || stride < width ||
+        offset > entry->bytes || width > entry->bytes - offset ||
+        rows - 1u > (entry->bytes - offset - width) / stride ||
+        !g2_byte_buffer(bytes, rows * width) || !g2_word_buffer(done, sizeof(*done))) {
+        return CONS32_DEVICE_INVALID;
+    }
+    uint32_t sent = 0;
+    uint32_t dst = entry->vram + offset;
+    while (rows && !status) {
+        uint32_t n = rows < GFX_PUSH_ROWS ? rows : GFX_PUSH_ROWS;
+        if (width <= CHUNK_BYTES / GFX_PUSH_ROWS) {
+            status = g2_upload_rows(dst, bytes + sent, width, n, stride, &sent);
+        } else {
+            uint32_t partial = 0;
+            n = 1;
+            status = upload(dst, bytes + sent, width, &partial);
+            sent += partial;
+        }
+        rows -= n;
+        dst += n * stride;
+    }
+    if (sent >= width) {
+        entry->lost = false;
+    }
+    *done = sent;
+    return status;
 }
 
 /* The session first, then the arguments: a call that returns INVALID has sent nothing. *done

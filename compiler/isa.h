@@ -14,6 +14,8 @@
 
 int isa_context_code_valid(int isa, int is_read, uint32_t code);
 const char *isa_context_code_range(int isa, int is_read);
+int isa_mmu_context_code_valid(int isa, int is_read, uint32_t code);
+const char *isa_mmu_context_code_range(int isa, int is_read);
 
 #endif
 

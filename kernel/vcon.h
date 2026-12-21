@@ -156,6 +156,7 @@ int32_t vcon_drawable(int32_t id, bool owner_only, VConsole **out);
  * leaves, and vcon_refusal_hook, a test's stand-in for refusals, NULL outside a test. */
 extern uint32_t (*vcon_refusal_hook)(uint32_t n);
 void vcon_move_words(volatile uint32_t *to, const volatile uint32_t *from, int32_t n);
+int32_t vcon_read_rows(int32_t id, uint8_t *buf, uint32_t len, ConRowsInfo *info, uint32_t *stride);
 void vcon_copy_cells(uint8_t *to, const uint8_t *from, int32_t count);
 void vcon_blank_cells(uint8_t *bytes, uint8_t attr, int32_t count);
 

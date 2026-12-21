@@ -24,9 +24,9 @@ declares every call of this page.
 The default, debug and driver objects target the [V2 hardware](../devices/mister-compact-v2.md).
 V2 has one indexed raster pair and palette Copper. Hardware overlay, glyph,
 scene and region operations are unavailable. Use raster text and PP draws.
-The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies) applies to draw lists.
-Raw commands are explicit. The historical device behavior below applies to
-the compatibility build on `--graphics emulator_2`. See [ADR 0063](../../archive/adr/0063-v2-graphics-sdk.md).
+The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies) applies to draw lists. Raw commands are
+explicit. The historical device behavior below applies to the compatibility build on the obsolete
+`--graphics emulator_2` profile. See [ADR 0063](../../archive/adr/0063-v2-graphics-sdk.md).
 
 ## Names and build
 
@@ -79,7 +79,8 @@ N6, the interim rules before these exports, ended with plan Task 14.
 | `Cons32G2List` | 5 | `first` and four library words |
 
 Constants: `CONS32_G2_1024` 0 and `CONS32_G2_640` 1; the display flags `CONS32_G2_TEXT_OVERLAY` 1
-and `CONS32_G2_HIDDEN` 2; the submit flags `FLIP` 1, `WAIT` 2, `NOWAIT` 4 and `REBUILD` 8; the
+and `CONS32_G2_HIDDEN` 2; the open flag `CONS32_G2_TRUECOLOUR` 4; the submit flags `FLIP` 1,
+`WAIT` 2, `NOWAIT` 4 and `REBUILD` 8; the
 events `STARTED` 1 and `PUBLISHED` 2; `CONS32_G2_FRONT` `FFFFFFFF`; the ops `CLIP` 1, `FILL` 2,
 `COPY` 3, `KEY` 4, `EXPAND` 5, `LINE` 6 and `TEXT` 7, with `CONS32_G2_HIDE` `80` in `mode` and
 `CONS32_G2_OPAQUE` `10000` in an expand's colour; `CONS32_G2_ASSET_PAGE` 1; the surface formats
@@ -144,10 +145,13 @@ committed frame is unpublished, and closes nothing.
   flags of LIBGFX v1's `gfx_open`, with the same values, since MODE is a kept register: 0,
   `CONS32_G2_TEXT_OVERLAY` or `CONS32_G2_HIDDEN`, in the 640 mode only. Any other value, both
   flags (3) included, and any flag in the 1024 mode return INVALID, as LIBGFX v1's do.
+  `CONS32_G2_TRUECOLOUR` (4) may be added in either mode for the [true-colour](#true-colour)
+  raster; without PP_CAPS bit 5 on a compact device it returns FAULT_UNAVAILABLE.
   1. The SDK checks IRQ enable bit 8 before reading SYSTEM_FEATURES, then requires
-     SYSTEM_FEATURES equal to 8 and STATUS bit 10. Other machines return
-     `CONS32_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility
-     object `build/compat/libg2.o` accepts V2 and `emulator_2` and refuses `emulator_1`.
+     SYSTEM_FEATURES equal to 24 and STATUS bit 10. Other machines return
+     `CONS32_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility object
+     `build/compat/libg2.o` accepts V2 and the obsolete `emulator_2` profile and refuses the
+     obsolete `emulator_1` profile.
   2. It returns BUSY if a G2 session is open, interrupts are off or the task already owns
      graphics (`GraphicsOwned()` is 1). This includes a claim taken by LIBGFX.
      Otherwise it takes the kernel claim with `GraphicsAcquire`, as LIBGFX v1 does, and declares
@@ -300,8 +304,10 @@ device write safe (*ruling V16*). No shared file changes for it.
   writes GFX_CONTROL for the library.
 - **Uploads.** Once per upload, the library checks whether a block store can
   read the entire source in place. For aligned RAM outside the data-stack homes, each
-  guard opens the [upload window](../devices/mmio-v14-upload.md) and pushes up
-  to 1,024 bytes with one MOVEW. A refused push aborts the window. Other sources
+  guard pushes up to four chunks: each opens the
+  [upload window](../devices/mmio-v14-upload.md) and pushes up to 1,024 bytes
+  with one MOVEW, so one ownership test covers 4 KiB. A refused push aborts the
+  window, and a busy one ends the span at that chunk. Other sources
   use `gfx2_pack_begin` and `gfx2_pack_add` before the guard, then
   `gfx2_pack_send(false)` inside it. Both paths sample a busy or locked
   window before restoring interrupts. Wait outside the guard with the FRAME
@@ -808,6 +814,36 @@ device does, at COMMIT.
   written again. A descriptor patch leaves that snapshot intact. Only an accepted
   commit advances the history, even when the working surfaces have changed.
 
+## True colour
+
+A session opened with `CONS32_G2_TRUECOLOUR` shows the true-colour raster of
+[ADR 0071](../../archive/adr/0071-true-colour-desktop.md): RASTER is the mode's value plus 2, and
+the raster pages are the 3 MiB pages at VRAM `000000` and `300000`, whose pixels are
+little-endian `0x00RRGGBB` words with a pitch of 4,096 bytes in the 1024 mode and 2,560 in the
+640 mode. The fixed VRAM map's staging and bitmap areas lie inside the second page, so the
+session draws only through these calls, in raw list mode, and `g2_submit` returns
+FAULT_UNAVAILABLE. Assets, uploads and the raw calls work as usual. The palette, the Copper and
+the presentation registers do not affect the picture.
+
+| Call | Result |
+| --- | --- |
+| `g2_tc_fill(x, y, w, h, rgb)` | Adds a fill of the rectangle with `rgb & 0xFFFFFF` |
+| `g2_tc_blit(x, y, w, h, asset, offset, stride, flags)` | Adds a copy of XRGB words from the asset, `stride` bytes a row from `offset` |
+| `g2_tc_commit(flags, fence)` | Writes the batch's list and commits it as `g2_raw_commit` does |
+
+- The first call enters raw mode with `g2_raw_begin`. `g2_raw_end` leaves it.
+- Rectangles are clipped to the screen; an empty one adds nothing and returns OK. A blit reads
+  the clipped part of the source. With `CONS32_G2_TC_REPEAT_ROW` every row reads the first
+  source row, which makes a horizontal gradient from one row of words. Other flags are INVALID.
+- A batch holds at most `CONS32_G2_TC_OPS` (14) operations; one more returns NO_SPACE. The
+  operations draw in order into the back raster page. Commit with `CONS32_G2_RAW_FLIP_RASTER`
+  to show the page at the next blank. Without it the next batch draws on the same page.
+- Each operation is one word band over its rectangle: slots 3 to 16 hold the targets, slots 17 to
+  30 the blit views and slots 160 and 161 the two programs, written again for every batch. A
+  program using these calls keeps its own raw slots out of those ranges.
+- A full-screen operation takes about 200 decoded commands of the frame's 4,096; the device
+  refuses a commit past that cap as for any list.
+
 ## Holds and the epoch
 
 The kernel counts changes of the graphics owner in `GraphicsEpoch` and saves nothing
@@ -858,6 +894,22 @@ the screen, the kernel has published a bind frame for its raster mode, which sho
 its first call returns LOST. The glyph plane is off and the region table is reset, so
 `g2_restore` writes the glyph control word the session kept, and the program sends its regions
 again.
+
+**A device LOST** (prototype, [ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md)
+decision 3; [kernel v15](kernel-v15.md#device-lost)) is a second cause of the epoch change.
+After a severe fault the device resets its engines and sets GFX_STATUS bit 11. The kernel
+acknowledges it, empties its page tracker and raises the epoch, and the session keeps the
+screen: its next call that tests returns `CONS32_DEVICE_LOST`, as above, and a fence from
+before is LOST. What is lost is the same list. The display registers the session set are
+kept, and scanout shows the last published raster. `g2_restore` brings the session back, and
+the program sends its content again, as after a handover. A device LOST queues no type-9
+event: a program learns of it from `CONS32_DEVICE_LOST`.
+
+**The page locks** (prototype, ADR 0070 decisions 4 and 5). Every COMMIT and every upload OPEN
+the library makes goes through the kernel's page tracker
+([kernel v15](kernel-v15.md#the-page-tracker)). An OPEN whose pages a live set holds, the
+library's own or another task's, is not written; the library waits for it as for a refusal
+with result 4, which a device that still tests pages itself may also return.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

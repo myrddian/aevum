@@ -173,7 +173,7 @@ def machine(modules, types, ram_bits):
         for row in csv.DictReader(f):
             signal, bits = row["signal"], int(row["width"])
             if signal == "cpu_probe_tag":
-                bits += ram_bits - 24  # CSV covers the default physical RAM size.
+                bits += ram_bits - 25  # CSV covers the default physical RAM size.
             for end, direction in (("source", "output"), ("sink", "input")):
                 for key in slots if row[end] == "ALL_SLOTS" else (row[end],):
                     if key.startswith("SEQ"):
@@ -312,7 +312,7 @@ if __name__ == "__main__":
     modules = {m.get("origName"): m for m in net.findall("module")}
     types = {i.get("id"): i for i in net.find("typetable")}
     types.update({i.get("name"): i for i in net.findall("module")})
-    machine(modules, types, int(sys.argv[2]) if len(sys.argv) > 2 else 24)
+    machine(modules, types, int(sys.argv[2]) if len(sys.argv) > 2 else 25)
     csc_arbitration(modules["cons32_csc"])
     print("PASS registered CSC priority and isolated memory service")
     cache_response(modules["cons32_cpu"], modules["cons32_data_path"])

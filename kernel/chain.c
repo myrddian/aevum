@@ -5,6 +5,7 @@
  */
 
 #include "fs.h"
+#include "scsi.h"
 
 #include <string.h>
 
@@ -24,6 +25,21 @@ static uint32_t smaller(uint32_t a, uint32_t b)
     return a < b ? a : b;
 }
 
+/* One command covers only consecutive, complete sectors of a validated
+ * chain. A partial edge or a non-word buffer uses the sector helper. */
+static uint32_t contiguous(uint32_t first, const uint8_t *data, uint32_t size)
+{
+    if (!machine_adapter || size < 2u * SECTOR_BYTES || ((uint32_t)data & 3u) || !fat_is_data(first)) {
+        return 1;
+    }
+    uint32_t limit = smaller(size / SECTOR_BYTES, SCSI_MAX_BLOCKS);
+    uint32_t n = 1;
+    while (n < limit && fat_next(first + n - 1) == first + n && fat_is_data(first + n)) {
+        n++;
+    }
+    return n;
+}
+
 /* Stores size bytes of data in the chain from first, zero padding the last cluster. */
 int32_t chain_write(uint32_t first, const uint8_t *data, uint32_t size)
 {
@@ -37,9 +53,17 @@ int32_t chain_write(uint32_t first, const uint8_t *data, uint32_t size)
         if (!fat_is_data(cluster)) {
             return KERR_CORRUPT;
         }
-        memset(work.bytes, 0, SECTOR_BYTES);
-        memcpy(work.bytes, data + done, count);
-        result = disk_write(cluster, &work);
+        uint32_t n = contiguous(cluster, data + done, size - done);
+        if (n > 1) {
+            dir_forget();
+            result = scsi_write(volume_active, cluster, n, (const uint32_t *)(data + done));
+            cluster += n - 1u;
+            done += (n - 1u) * SECTOR_BYTES;
+        } else {
+            memset(work.bytes, 0, SECTOR_BYTES);
+            memcpy(work.bytes, data + done, count);
+            result = disk_write(cluster, &work);
+        }
         if (result != 0) {
             return result;
         }
@@ -81,7 +105,18 @@ int32_t chain_read(uint32_t first, uint8_t *out, uint32_t size, uint32_t offset,
     offset %= SECTOR_BYTES;
     while (done < size) {
         uint32_t count = smaller(SECTOR_BYTES - offset, size - done);
-        int32_t result = read_cluster(cluster, out + done, count, offset, direct);
+        /* A short unpinned read (e.g. an ELF header) is cheaper to copy
+         * immediately than to allocate a channel and reschedule twice. */
+        bool batch = !offset && (direct || size - done >= SCSI_MAX_BLOCKS * SECTOR_BYTES);
+        uint32_t n = batch ? contiguous(cluster, out + done, size - done) : 1;
+        int32_t result;
+        if (n > 1) {
+            result = scsi_read(volume_active, cluster, n, (uint32_t *)(out + done));
+            cluster += n - 1u;
+            count = n * SECTOR_BYTES;
+        } else {
+            result = read_cluster(cluster, out + done, count, offset, direct);
+        }
 
         if (result != 0) {
             return result;

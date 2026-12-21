@@ -69,7 +69,8 @@ void lisp_gc_shade(LispWorld *world, LispValue value)
         return;
     }
     uint32_t address = value - 2u;
-    uint32_t region = lisp_header_region(world, address);
+    uint32_t page = address >> 12;
+    uint32_t region = page < heap->owner_count ? heap->owners[page] : 0;
     if (region != 0) {
         LispArena *arena = &heap->headers[region - FIRST_HEADER_REGION];
         shade_region(gc, &arena->marks, (address - arena->base) / 8u, region);
@@ -79,7 +80,7 @@ void lisp_gc_shade(LispWorld *world, LispValue value)
 void lisp_store(LispWorld *world, LispValue *slot, LispValue value)
 {
     uint32_t tag = value & 7u;
-    if (tag == 1u || tag == 2u) {
+    if ((tag == 1u || tag == 2u) && world->heap && world->heap->gc.phase != GC_IDLE) {
         lisp_gc_shade(world, value);
     }
     *slot = value;
@@ -236,9 +237,16 @@ void lisp_gc_safe_point(LispWorld *world)
 
 void lisp_gc_poll(LispWorld *world)
 {
-    lisp_gc_safe_point(world);
-    release_arena(world->heap);
-    lisp_module_reap(world);
+    LispHeap *heap = world->heap;
+    if (heap->gc.phase != GC_IDLE || heap->gc.debt >= heap->debt_limit) {
+        lisp_gc_safe_point(world);
+    }
+    if (heap->gc.releases) {
+        release_arena(heap);
+    }
+    if (world->retired_modules) {
+        lisp_module_reap(world);
+    }
 }
 
 bool lisp_gc_pending(const LispWorld *world)

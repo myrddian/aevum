@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # CONS-32 sound
 
 For compact V2, use the [GUS and programmable synth](synth/README.md#compact-board).
-It combines twelve PCM voices with the revision 2 DSP or its eight-voice
+It combines 4 MiB of sample memory and twelve PCM voices with the revision 2 DSP or its eight-voice
 factory instrument. The older implementation below remains a test reference.
 
 ## Original sound device

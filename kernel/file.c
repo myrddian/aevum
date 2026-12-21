@@ -349,7 +349,13 @@ int32_t FileDelete(const char *path)
  * is mounted. */
 uint32_t DiskFree(void)
 {
-    return fat_status() == 0 ? fat_free_count() : 0;
+    KPath here;
+    if (fs_begin(".", &here)) {
+        return 0;
+    }
+    uint32_t free = fat_free_count();
+    fs_leave();
+    return free;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

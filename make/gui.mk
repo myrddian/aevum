@@ -10,11 +10,12 @@
 # Compact programs use the console's generated rows from guest RAM.
 SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
-build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT)
+build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x16_smooth.h
 
-LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_poll gui_close \
-               gui_console_open gui_console_focus gui_console_close gui_console_detach \
-               gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
+LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
+               gui_poll gui_close \
+               gui_receive gui_wake gui_console_open gui_console_focus gui_console_close gui_console_detach \
+               gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
 
 build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -o $@ $<
@@ -22,7 +23,10 @@ build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_
 build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	build/cons32cc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/cons32-ld
+build/libgui-wake.o: system/libgui/wake.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
+
+build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/libgui-wake.o build/cons32-ld
 	build/cons32-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
 
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
@@ -36,7 +40,7 @@ build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(
 	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o build/create.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libkit.o build/libgui.o
 
-build/programs/MUSIC: system/music/music.HC $(wildcard system/music/*.HC) system/music/score.h \
+build/programs/MUSIC: system/music/music.HC system/include/cons32_block.h $(wildcard system/music/*.HC) system/music/score.h \
                      system/gui/paint.HC build/libgui.o build/libsnd.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -o build/music.o $<
@@ -63,16 +67,21 @@ build/gui-probe: tests/integration/gui/client.c build/libgui.o build/libc.o buil
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
+build/wake-probe: tests/integration/gui/wake.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
 build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o build/cons32cc build/cons32-ld
 	build/cons32cc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
 # CREATE runs on the V2 desktop (tests/integration/gui/create.py): its frame, resizing and quit prompt
 # (studio), the desktop icon and the game's loan (desktop), typing, focus, the close box and the
-# project checks (input), and a game in each language.
+# project checks (input), and a game in each language. test-create-replay (tests/gui/create_replay.py),
+# the same screens drawn with lists as with pixels, takes about a minute and is in test-slow.
 CREATE_TESTS = test-create-c test-create-hc test-create-lisp test-create-studio test-create-desktop test-create-input \
                test-create-diag
-.PHONY: test-create $(CREATE_TESTS)
+.PHONY: test-create $(CREATE_TESTS) test-create-replay
 test-create: $(CREATE_TESTS)
 
 build/compat/%.img: build/%.img build/compat/lispcart build/compat/libg2-driver.o build/cons32-disk
@@ -85,15 +94,47 @@ $(filter-out test-create-diag,$(CREATE_TESTS)): test-create-%: build/cons32-mcp 
                                 build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/create.py $*
 
+test-create-replay: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/create_replay.py
+
 # DiagParse, the Output pane's diagnostic parser, runs on the host.
 test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	$(CC) $(C17_FLAGS) -o build/diag-test $<
 	build/diag-test
 
+# The drawlist library: a command format for drawing and its software executor. The test runs on the host.
+DRAWLIST_NAMES = dl_clip dl_fill dl_style dl_style_font dl_text dl_copy dl_pixels dl_run dl_draw dl_check
+DRAWLIST_FILES = system/drawlist/drawlist.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
+
+build/drawlist-%.o: system/drawlist/%.c $(DRAWLIST_FILES) build/cons32cc
+	build/cons32cc --isa=7 -I kernel/include -o $@ $<
+
+build/drawlist.o: build/drawlist-encode.o build/drawlist-run.o build/cons32-ld
+	build/cons32-ld --library $(addprefix --export ,$(DRAWLIST_NAMES)) -o $@ $(filter %.o,$^)
+
+.PHONY: test-drawlist
+test: test-drawlist
+test-drawlist: tests/integration/gui/drawlist_test.c system/drawlist/drawlist.h system/drawlist/encode.c system/drawlist/run.c
+	$(CC) $(C17_FLAGS) -o build/drawlist-test $< system/drawlist/encode.c system/drawlist/run.c
+	build/drawlist-test
+
 # What an input event costs CREATE (tests/gui/create_bench.py): a measurement, not a test.
+# A LIBKIT window whose queue is full when the desktop loses its image still gets the expose event.
+.PHONY: test-expose-backlog
+test: test-expose-backlog
+test-expose-backlog: build/kit-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+                     build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/expose_backlog.py
+
 .PHONY: bench-create
 bench-create: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/gui/create_bench.py
+
+# TERM against a text pane (tests/gui/term_bench.py): a measurement, in no test target.
+.PHONY: bench-term
+bench-term: build/cons32-mcp build/kernel.c32n build/cons32-disk build/compat/default.img \
+            build/term-off/compat/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/gui/term_bench.py
 
 .PHONY: test-music
 test-music: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
@@ -104,20 +145,32 @@ test-pixel: build/clip-probe build/cons32-mcp build/kernel.c32n build/cons32-dis
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/pixel.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/studio.py
 
-.PHONY: test-libgui
-test-libgui: build/gui-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img build/gui-v2.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
+# The draw probe runs its lists itself as the reference, so it links the drawlist library.
+build/draw-probe: tests/integration/gui/draw_client.c system/drawlist/drawlist.h system/libgui/protocol.h $(SOFTWARE_FONT) \
+                  build/drawlist.o build/libgui.o build/libc.o build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -I system/libgui -I system/drawlist -I system/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/drawlist.o build/libgui.o
 
-GUI_SOURCES = system/libgui/protocol.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
+# LIBGUI's calls and checks on both desktops, then draw lists (type 17) on the V2 desktop.
+.PHONY: test-libgui
+# draw.py boots TERM=OFF (R14): its smooth-pool tests need all five shade pairs free, and the boot
+# TERMs hold one.
+test-libgui: build/font8x16_smooth.bin build/kernel-supervisor.c32n build/gui-probe build/wake-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
+             build/gui-v2.img build/term-off/compat/default.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
+	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \
+	    python3 -B tests/integration/gui/draw.py
+
+GUI_SOURCES = system/include/cons32_block.h system/libgui/protocol.h system/drawlist/drawlist.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
 GUI_THEMES = $(wildcard system/themes/*.THM)
 
 build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -o $@ system/gui/gui.HC
 
-build/programs/GUI: build/system-objs/GUI.o build/compat/libgfx.o build/libc.o build/cons32-ld
+build/programs/GUI: build/system-objs/GUI.o build/compat/libgfx.o build/drawlist.o build/libc.o build/cons32-ld
 	mkdir -p $(@D)
-	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o
+	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/drawlist.o
 
 build/desk_art.h: system/gui/workstation.py
 	mkdir -p $(@D)
@@ -128,7 +181,7 @@ build/system-objs/GUI2.o: $(GUI_SOURCES) build/desk_art.h $(KERNEL_HEADERS) $(CO
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -o $@ system/gui/gui_v2.HC
 
-GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o
+GUI_V2_LIBS = build/libdraw.o build/libgfxcore.o build/compat/libg2-driver.o build/drawlist.o
 build/programs/GUI2: build/system-objs/GUI2.o $(GUI_V2_LIBS) build/libc.o build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32-ld --libc build/libc.o -o $@ $< $(GUI_V2_LIBS)
@@ -142,7 +195,7 @@ build/TOOLBAR.ICN: system/libkit/icons.py
 
 build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLBAR.ICN build/cons32-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nTERM=OFF\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	build/cons32-disk $@.tmp mkdir /SYS/ICONS
@@ -151,9 +204,21 @@ build/gui-v1.img build/gui-v2.img: build/gui%.img: build/system%.img build/TOOLB
 
 build/desktop-v2.img: build/gui-v2.img build/cons32-disk
 	cp $< $@.tmp
-	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\n' > $@.cfg
+	printf 'SESSION=/BIN/GUI\nUSER=USER\nTHEME=FRIENDLY\nDESKTOP=ON\nTERM=ON\n' > $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
+	mv $@.tmp $@
+
+# A copy of a desktop image with TERM=OFF (ruling R14), whose console windows are text panes. Only
+# the suites that compare the desktop's exact geometry, pixels or rates, or that need GPU resources
+# the boot TERMs hold, boot it; each says why beside its rule. The defaults stay TERM=ON.
+build/term-off/%.img: build/%.img build/cons32-disk
+	mkdir -p $(@D)
+	cp $< $@.tmp
+	build/cons32-disk $@.tmp get /SYS/BOOT.CFG $@.cfg
+	sed 's/^TERM=ON$$/TERM=OFF/' $@.cfg > $@.off
+	build/cons32-disk $@.tmp write $@.off /SYS/BOOT.CFG
+	rm -f $@.cfg $@.off
 	mv $@.tmp $@
 
 .PHONY: run-gui-v1 run-gui-v2 run-gui-v2-tiled run-shell
@@ -177,13 +242,24 @@ run-gui-v2-tiled: build/cons32-desktop build/kernel.c32n build/gui-v2.img
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
-             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame
+             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame test-gui-v2-term-tile test-gui-v2-kit-tall
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
 test-gui-v2-menus: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/default.img \
                    build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
+
+# The tallest resizable windows on the compact desktop, above its taskbar, with the LIBGUI probe.
+.PHONY: test-gui-v2-kit-tall
+test-gui-v2-kit-tall: build/gui-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/default.img
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/kit_tall.py
+
+# A LIBKIT window that fills a tile of the tiled MAIN frame: the menu probe as /BIN/TERM (make/kit.mk).
+.PHONY: test-gui-v2-term-tile
+test-gui-v2-term-tile: build/menu-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img \
+                       build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term_tile.py
 
 # CREATE's chrome, read back from the raster, draws with the theme's 16 roles only, under FRIENDLY and WORK.
 .PHONY: test-gui-v2-frame
@@ -212,10 +288,12 @@ DRAG_DEPS = build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui.img
 bench-gui-drag: $(DRAG_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py $(DRAG_ARGS)
 
-test-gui-drag: $(DRAG_DEPS) build/gui-probe
+# damage.py boots TERM=OFF (R14): it compares the boot window's exact geometry, console size and the
+# damage it leaves. drag.py writes its own BOOT.CFG, with no TERM= line, so it has text panes too.
+test-gui-drag: $(DRAG_DEPS) build/gui-probe build/term-off/gui.img
 	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --check
 	PYTHONPATH=tests/integration python3 -B tests/gui/drag.py --live --check
-	PYTHONPATH=tests/integration python3 -B tests/gui/damage.py
+	GUI_DESKTOP_IMAGE=build/term-off/gui.img PYTHONPATH=tests/integration python3 -B tests/gui/damage.py
 
 test-gui-v2: test-gui-drag
 
@@ -227,19 +305,26 @@ build/gui-console-load: build/gui-console-load.o build/libc.o build/cons32-ld
 
 COMPACT_GUI_DEPS = build/cons32-mcp build/kernel.c32n build/default.img build/cons32-disk build/gui-console-load
 .PHONY: test-compact-gui bench-compact-gui
-test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin
-	PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
-	PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
+# compact.py and scrollback.py boot TERM=OFF (R14): compact.py compares the boot window's geometry,
+# console size and raster, and scrollback.py drives the text pane's own scrollback. shadows.py and
+# compact_handoff.py run on default.img, TERM=ON, and assert that no GPU upload is refused.
+test-compact-gui: $(COMPACT_GUI_DEPS) build/font8x16.bin build/term-off/default.img
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration python3 -B tests/gui/compact.py
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration python3 -B tests/gui/scrollback.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/shadows.py
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_handoff.py
 
 bench-compact-gui: $(COMPACT_GUI_DEPS)
 	PYTHONPATH=tests/integration python3 -B tests/gui/compact_bench.py
 
-# Keep the historical glyph-plane checks alongside the raster-only session.
+# Keep the historical glyph-plane checks alongside the raster-only session. Its desktop run boots
+# TERM=OFF (R14): it compares the boot window's titles, console ids and sizes, and pixels, at exact
+# places. The shell image's launch of the desktop runs with TERM=ON.
 .PHONY: test-gui-v2-desktop
-test-gui-v2-desktop: test-compact-gui build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/desktop.py
+test-gui-v2-desktop: test-compact-gui build/cons32-mcp build/kernel.c32n $(DESKTOP_IMAGES) build/shell.img \
+                     build/term-off/default.img
+	GUI_DESKTOP_IMAGE=build/term-off/default.img PYTHONPATH=tests/integration \
+	    python3 -B tests/integration/gui/desktop.py
 
 $(GUI_V2_TESTS): test-gui-v2-%: build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img
 	GRAPHICS_ARGS="--graphics emulator_2" sh tests/integration/gui/$*.sh \

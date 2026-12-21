@@ -5,6 +5,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Emulating the compact MiSTer machine
 
+(Later: V2, the `--graphics v2` profile, became the only graphics hardware. `emulator_1` and `emulator_2` (once
+called full V2) are obsolete simulator profiles, and "compact" here means V2. See
+[ADR 0059](../adr/0059-hardware-canonical-v2.md).)
+
 The target is CONS-32 build 51, local source revision `792bd08b`, 15 December 2026.
 [ADR 0059](../adr/0059-hardware-canonical-v2.md) makes V2 the default for the C17 emulator's Odin hosts. Select `--graphics
 emulator_2` for the second historical emulator. The [V2 specification](../../spec/devices/mister-compact-v2.md)

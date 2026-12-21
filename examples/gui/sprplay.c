@@ -19,6 +19,31 @@ typedef struct {
 static Header art;
 static uint32_t atlas[1024];
 static bool arrows[4];
+static uint32_t pixels[8][64 * 64 / 4];
+
+/* Unpack each 8x8 tile once. Each input nibble covers a 2x2 raster square. */
+static void expand(void)
+{
+    uint32_t stride = art.side * 2;
+    uint32_t tile = 0;
+    for (uint32_t frame = 0; frame < art.frames; frame++) {
+        uint8_t *out = (uint8_t *)pixels[frame];
+        for (uint32_t y = 0; y < art.side; y += 8) {
+            for (uint32_t x = 0; x < art.side; x += 8) {
+                for (uint32_t v = 0; v < 8; v++) {
+                    uint32_t row = atlas[tile++];
+                    uint8_t *dst = out + 2 * ((y + v) * stride + x);
+                    for (uint32_t u = 0; u < 16; u += 2) {
+                        uint8_t colour = row & 15;
+                        dst[u] = dst[u + 1] = colour;
+                        dst[stride + u] = dst[stride + u + 1] = colour;
+                        row >>= 4;
+                    }
+                }
+            }
+        }
+    }
+}
 
 /* Use the project's timing, and the separate, device-ready tile bytes. */
 static bool load(const char *path)
@@ -49,19 +74,13 @@ static bool setup(void)
         0x384464, 0x1d2b53, 0x7e2553, 0x008751, 0xab5236, 0x5f574f, 0xc2c3c7, 0xfff1e8,
         0xff004d, 0xffa300, 0xffec27, 0x00e436, 0x29adff, 0x83769c, 0xff77a8, 0xffccaa,
     };
-    Cons32GfxComposition view = {3, 0, 0, {0, 0, 640, 480}, 0};
+    expand();
     for (uint32_t i = 0; i < 16; i++) {
-        if (gfx_scene_palette_set(i, palette[i]) != CONS32_DEVICE_OK) {
+        if (gfx_palette_set(i, palette[i]) != CONS32_DEVICE_OK) {
             return false;
         }
     }
-    return gfx_fill(0, 0, 640, 480, 0) == CONS32_DEVICE_OK &&
-           gfx_present(NULL) == CONS32_DEVICE_OK &&
-           gfx_scene_size(320, 240, 0) == CONS32_DEVICE_OK &&
-           gfx_scene_compose(&view) == CONS32_DEVICE_OK &&
-           gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK &&
-           gfx_tile_upload(0, (const uint8_t *)atlas, art.frames * art.side * art.side / 2) ==
-               CONS32_DEVICE_OK;
+    return true;
 }
 
 static bool input(void)
@@ -87,26 +106,22 @@ static int move(int pos, int delta, int limit)
 
 static bool play(void)
 {
-    Cons32GfxSprite hero = {0};
-    hero.flags = CONS32_GFX_SPRITE_ENABLE;
-    hero.width = hero.height = art.side / 8;
-    hero.x = 160 - art.side / 2;
-    hero.y = 120 - art.side / 2;
+    int x = 160 - art.side / 2;
+    int y = 120 - art.side / 2;
+    uint32_t side = 2 * art.side;
     uint32_t frame = 0;
     uint32_t start = TimeMs();
     while (input()) {
-        uint32_t fence;
         uint32_t now = TimeMs();
         if (now - start >= 50u * art.ticks[frame]) {
             start = now;
             frame = (frame + 1) % art.frames;
         }
-        hero.tile = frame * hero.width * hero.height;
-        hero.x = move(hero.x, arrows[0] - arrows[1], 320 - art.side);
-        hero.y = move(hero.y, arrows[2] - arrows[3], 240 - art.side);
-        if (gfx_scene_sprite(0, &hero) != CONS32_DEVICE_OK ||
-            gfx_scene_submit(&fence) != CONS32_DEVICE_OK ||
-            gfx_scene_wait(fence) != CONS32_DEVICE_OK) {
+        x = move(x, arrows[0] - arrows[1], 320 - art.side);
+        y = move(y, arrows[2] - arrows[3], 240 - art.side);
+        if (gfx_fill(0, 0, 640, 480, 0) != CONS32_DEVICE_OK ||
+            gfx_raster_copy(2 * x, 2 * y, (const uint8_t *)pixels[frame], side, side, side) != CONS32_DEVICE_OK ||
+            gfx_present(NULL) != CONS32_DEVICE_OK) {
             return false;
         }
     }

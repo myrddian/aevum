@@ -12,6 +12,9 @@ static void detach(GuiWindow *w)
     if (w->handle > 0) {
         ShmClose(w->handle);
     }
+    if (w->draw > 0) {
+        ShmClose(w->draw);
+    }
     PortClose(w->events);
     memset(w, 0, sizeof(*w));
 }
@@ -215,6 +218,56 @@ int32_t gui_present_rect(GuiWindow *w, int32_t x, int32_t y, int32_t width, int3
     }
     GuiPatch patch = {{w->handle, w->offset, w->width * w->height}, x, y, width, height};
     return call(w, GUI_PRESENT_RECT, &patch, sizeof patch);
+}
+
+int32_t gui_present_pair(GuiWindow *w, const int32_t *rects)
+{
+    if (!w || !w->base || !rects) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    GuiPatchPair pair = {{w->handle, w->offset, w->width * w->height}, {0}};
+    memcpy(pair.rects, rects, sizeof pair.rects);
+    return call(w, GUI_PRESENT_RECT, &pair, sizeof pair);
+}
+
+/* The command allocation lives as long as the window, through resizes, and gui_close frees it. */
+static int32_t draw_buffer(GuiWindow *w)
+{
+    if (w->draw) {
+        return 0;
+    }
+    int32_t handle = ShmCreate(GUI_DRAW_BYTES);
+    if (handle < 0) {
+        return handle;
+    }
+    w->draw_base = ShmMap(handle, 0, GUI_DRAW_BYTES);
+    if (!w->draw_base) {
+        ShmClose(handle);
+        return KERR_NOT_FOUND;
+    }
+    w->draw = handle;
+    return 0;
+}
+
+int32_t gui_draw(GuiWindow *w, const uint32_t *words, int32_t count, bool continues)
+{
+    if (!w || !w->base || count < 0 || count > (int32_t)(GUI_DRAW_BYTES / 4) || (count && !words)) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    int32_t status = draw_buffer(w);
+    if (status != 0) {
+        return status;
+    }
+    memcpy(w->draw_base, words, (uint32_t)count * 4);
+    uint32_t flags = continues ? GUI_DRAW_CONTINUES : 0;
+    GuiDraw request = {w->handle, w->offset, {w->draw, 0, (uint32_t)count * 4}, flags};
+    return call(w, GUI_DRAW, &request, sizeof request);
 }
 
 int32_t gui_poll(GuiWindow *w, uint32_t *event)

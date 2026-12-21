@@ -4,6 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../include/address_limit.h"
 #include "internal.h"
 
 #include <string.h>
@@ -46,7 +47,7 @@ static bool nodes_valid(const Cons32G2List *list, uint32_t limit)
 
 static uint32_t node_limit(void)
 {
-    return *CONS32_RAM_SIZE - sizeof(Cons32G2Cmd);
+    return program_limit() - sizeof(Cons32G2Cmd);
 }
 
 /* A command that is not hidden, checked first in the debug build, as its transfers. */

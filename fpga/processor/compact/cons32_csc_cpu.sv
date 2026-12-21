@@ -5,6 +5,8 @@
 // Waited restarts at zero for a new beat, even at an identical address.
 module cons32_csc_cpu #(parameter integer RAM_BITS=24) (
 	input wire clk_c, guest_reset, boot_hold, control_we, dispatch_we,
+	// Context 15 and 16 read the machine timebase, which also steps the timers.
+	input wire [63:0] edge_time,
 	input wire [11:0] program_addr,
 	input wire [63:0] program_data,
 	output wire program_accepted,
@@ -74,11 +76,13 @@ module cons32_csc_cpu #(parameter integer RAM_BITS=24) (
 `else
 	localparam bit SPLIT=0;
 `endif
-	cons32_cpu #(.ARBITRATED_BUS(1),.CSC(1),.PIPELINE(SPLIT),.WRITEBACK(SPLIT),.RAM_BITS(RAM_BITS)) cpu (
+	cons32_cpu #(.ARBITRATED_BUS(1),.CSC(1),.PIPELINE(SPLIT),.WRITEBACK(SPLIT),.TIMEBASE(1),.RAM_BITS(RAM_BITS))
+		cpu (.edge_time,
 		.clk(clk_c),.reset(guest_reset),.host_hold(parked || cpu_snoop_valid),.irq(cpu_irq),
 		.control_we,.dispatch_we,.program_addr,.program_data,.program_accepted,
 		.bus_ready(own_reply),.bus_error(cpu_fault),.bus_refused(|cpu_reason),
-		.refusal_reason({5'd0,cpu_reason}),.bus_rdata(cpu_rdata),.bus_extra(cpu_extra_rdata),.bus_mask(cpu_line_mask),.deny_own(deny),.deny_prefetch(deny),
+		.refusal_reason({5'd0,cpu_reason}),.bus_rdata(cpu_rdata),.bus_extra(cpu_extra_rdata),
+		.bus_mask(cpu_line_mask),.deny_own(deny),.deny_prefetch(deny),
 		.next_edge(),.next_busy(),.stopping(),.continue_fetch,.external_write(merging_now),
 		.probe(cpu_probe),.probe_clean(cpu_probe_clean),.snoop_line(cpu_snoop_line),
 		.probe_mask(cpu_probe_mask),.probe_data(cpu_probe_data),.probe_tag(cpu_probe_tag),

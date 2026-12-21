@@ -79,7 +79,7 @@ snapshot_restores_the_composed_glyph_plane :: proc(t: ^testing.T) {
 	defer delete(snapshot)
 	testing.expect(t, save_snapshot(&system, snapshot))
 	testing.expect_value(t, string(snapshot[:8]), SNAPSHOT_HEADER)
-	testing.expect_value(t, SNAPSHOT_SIZE, 57_250_784)
+	testing.expect_value(t, SNAPSHOT_SIZE, 57_252_064)
 	if !testing.expect(t, restore_snapshot(&fork, snapshot)) {
 		return
 	}

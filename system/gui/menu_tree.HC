@@ -8,11 +8,19 @@
 // GUI_MENU_SET, kept with the window's event port, so it lapses when the slot holds another window.
 // Each set takes a new generation from one counter, so a drop-down can tell that its tree was
 // replaced. A window without a tree, and every other pane, shows the desktop's own Desktop menu,
-// whose Show items list every frame but DESKTOP, rebuilt when the frames change (MenuDesktopUpdate).
-// The system corner's tree (syscorner.HC) is the drop-down's pane MENU_SYSTEM.
+// rebuilt when the frames change (MenuDesktopUpdate): Run..., which opens the Run box as F10 does
+// (runbox.HC), New Shell, New Frame, disabled once every frame is in use, Close Pane, Arrange
+// Windows and a Show item for every frame but DESKTOP. Close
+// Pane stays enabled with nothing focused, when it does nothing, as close does: a menu that followed
+// the focus would be rebuilt, and the bar redrawn, whenever the focus came or went, which cost a
+// minimise a refresh (archive/research/perf-log.md, "Desktop menu items"). The system corner's tree
+// (syscorner.HC) is the drop-down's pane MENU_SYSTEM.
 
 #define MENU_NEW_SHELL 1
 #define MENU_ARRANGE 2
+#define MENU_NEW_FRAME 3
+#define MENU_CLOSE 4
+#define MENU_RUN 5
 #define MENU_FRAME 16 // Show the frame numbered command - MENU_FRAME
 #define MENU_SYSTEM -2
 
@@ -41,6 +49,13 @@ static U0 MenuRecord(class MenuTree *t, U8 depth, U8 *label, I32 command)
     strcpy(item->label, label);
 }
 
+// Records an item, disabled when off is set.
+static U0 MenuItem(class MenuTree *t, U8 *label, I32 command, Bool off)
+{
+    MenuRecord(t, 1, label, command);
+    t->items[t->count - 1].flags = off ? GUI_MENU_DISABLED : 0;
+}
+
 // Builds the Desktop menu for the frames there are, and replaces the shown one, with a new
 // generation, only when it differs, so that an open Desktop menu closes when a frame comes or goes.
 // MenuCheck calls this every frame. Frames are only ever added, never renamed or removed, so an
@@ -57,7 +72,11 @@ static U0 MenuDesktopUpdate(class GuiState *g)
     menu_frames = g->frame_count;
     t->count = 0;
     MenuRecord(t, 0, "&Desktop", 0);
+    MenuRecord(t, 1, "Run...", MENU_RUN);
+    strcpy(t->items[t->count - 1].key, "F10");
     MenuRecord(t, 1, "New Shell", MENU_NEW_SHELL);
+    MenuItem(t, "New Frame", MENU_NEW_FRAME, g->frame_count >= GUI_FRAMES_MAX);
+    MenuRecord(t, 1, "Close Pane", MENU_CLOSE);
     MenuRecord(t, 1, "Arrange Windows", MENU_ARRANGE);
     for (I32 i = 0; i < g->frame_count && t->count < GUI_MENU_MAX; i++) {
 #ifdef GUI_V2
