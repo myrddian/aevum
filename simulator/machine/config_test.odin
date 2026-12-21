@@ -35,8 +35,8 @@ config_sizes :: proc(t: ^testing.T) {
 @(test)
 compact_hardware :: proc(t: ^testing.T) {
 	system: Machine
-	testing.expect(t, !init(&system, ram_bytes = 32 * 1_048_576, config = V2_CONFIG))
-	if !testing.expect(t, init(&system, config = V2_CONFIG)) {
+	testing.expect(t, !init(&system, ram_bytes = 64 * 1_048_576, config = V2_CONFIG))
+	if !testing.expect(t, init(&system, ram_bytes = V2_RAM_BYTES, config = V2_CONFIG)) {
 		return
 	}
 	defer destroy(&system)

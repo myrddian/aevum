@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 `timescale 1ns/1fs
-module compact_test #(parameter integer RAM_BITS=24);
+module compact_test #(parameter integer RAM_BITS=25);
 	import v2_review_pkg::*;
 	bit gfx_clk;
 	initial begin
@@ -51,7 +51,7 @@ module compact_test #(parameter integer RAM_BITS=24);
 	wire [1:0] ba;
 	tri [15:0] dq;
 	reg [7:0] bytes [0:34823];
-	cons32_machine #(.RAM_BITS(RAM_BITS), .SOUND_BITS(18), .ROM_BITS(17)) machine (
+	cons32_machine #(.RAM_BITS(RAM_BITS), .ROM_BITS(17)) machine (
 		.*, .SDRAM_CLK(clk), .SDRAM_nCS(cs_n),
 		.SDRAM_nRAS(ras_n), .SDRAM_nCAS(cas_n), .SDRAM_nWE(we_n), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_DQ(dq));
 	sdram_chip #(.PSX96(1), .CHIP(0), .RAM_BITS(RAM_BITS+1)) chip0 (.*);

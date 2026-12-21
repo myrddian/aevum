@@ -85,7 +85,7 @@ destination line are invalidated before the sequencer proceeds. The port
 does not combine MMIO, boot writes or PCM into lines. The 16 MHz reference
 emulator keeps its own bus timing.
 
-The [compact board](../../docs/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM and VRAM each hold 16 MiB. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
+The [compact board](../../docs/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM holds 32 MiB at `00000000–01FFFFFF`. VRAM holds 16 MiB. The [physical SDRAM layout](../../fpga/mister/csc-io.md) places private PCM storage and ROM backing after main RAM. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
 The size register at `F005C368` reports one bank (32,768 bytes).
 
 Guest time stays at 16 MHz ([ADR 0072](../../docs/adr/0072-machine-timebase.md)). The system
@@ -236,7 +236,7 @@ targeting earlier hardware must use operand zero.
 Build 51 implements the sound interface below. The [programmable synthesizer](synth-dsp-v1.md)
 is specified for the next MiSTer audio revision. Check its boot signature before accessing DSP registers.
 
-Use [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) for the sound and list registers. The sample store is 256 KiB. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
+Use [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) for the sound and list registers. The sample store holds 4 MiB. Byte offsets span `000000–3FFFFF`. The last aligned word starts at `3FFFFC` and advances the cursor to zero. The current and queued voice pointers count sample points up to `3FFFFF` for 8-bit PCM or `1FFFFF` for 16-bit PCM. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
 
 Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is 262143 for 8-bit or 131071 for 16-bit. Stop before changing the active pointers.
 

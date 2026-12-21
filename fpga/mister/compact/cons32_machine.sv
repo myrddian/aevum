@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BITS = 17) (
+module cons32_machine #(parameter integer RAM_BITS = 25, ROM_BITS = 17) (
 	input logic gfx_clk,
 	input wire video_clk,
 	output wire hs,vs,de,
@@ -93,7 +93,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	wire sys_aux_irq;
 	wire pcm_valid;
 	wire pcm_write;
-	wire [15:0] pcm_word;
+	wire [19:0] pcm_word;
 	wire [31:0] pcm_wdata;
 	wire pcm_accept;
 	wire pcm_reply;
@@ -255,7 +255,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		else if (age!=2) age<=age+1'b1;
 	end
 	assign initialized=mem_initialized;
-	cons32_psx_port #(.RAM_BITS(RAM_BITS),.SOUND_BITS(SOUND_BITS),.ROM_BITS(ROM_BITS)) ram (
+	cons32_psx_port #(.RAM_BITS(RAM_BITS),.SOUND_BITS(22),.ROM_BITS(ROM_BITS)) ram (
 		.clk_mem,.clk_pin,.cpu_clk,.power_reset(cold),.cpu_reset(guest_reset && !boot_req),
 		.burst(mem_burst),.extra_wdata(mem_extra_wdata),.extra_rdata(mem_extra_rdata),
 		.rom_upload(mem_rom_upload),.age,.initialized(mem_initialized),

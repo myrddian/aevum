@@ -15,7 +15,7 @@
 
 /* Only for spec/devices/mister-compact-v2.md. The global SOUND_* and synth
  * registers are shared. The reference CHANNEL_LENGTH and loop fields are not. */
-#define CONS32_COMPACT_SAMPLE_BYTES 262144u
+#define CONS32_COMPACT_SAMPLE_BYTES 4194304u
 #define CONS32_COMPACT_VOICES 12u
 #define CONS32_COMPACT_RAMP_STATUS ((__device uint32_t *)0xF005B01Cu)
 #define CONS32_COMPACT_PCM(n, off) ((__device uint32_t *)(0xF005B100u + 64u * (n) + (off)))

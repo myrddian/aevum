@@ -102,5 +102,6 @@ if __name__ == "__main__":
     if len(sys.argv) == 4:
         expanded = extract(ElementTree.parse(sys.argv[3]).find("netlist"), "cons32_machine")
         check_expansion(machine, expanded)
+        machine = expanded
     machine.update(sync)
     report(machine)

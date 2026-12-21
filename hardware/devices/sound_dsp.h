@@ -6,10 +6,9 @@
 
 #include "sound_internal.h"
 
-/* Keep the outer device ABI unchanged. Compact samples occupy 256 KiB and
- * their twelve register rows occupy the next 768 bytes. This private storage
+/* The twelve compact register rows occupy 768 bytes. This private storage
  * is unreachable from the sample port or the synth instruction address space. */
-#define DSP_BASE (SOUND_RAM_OFFSET + COMPACT_PCM_BYTES + 1024u)
+#define DSP_BASE (SOUND_RAM_OFFSET + COMPACT_ROW_OFFSET + 1024u)
 #define DSP_MAJOR_2 UINT32_C(0x80000000)
 
 enum dsp_word {

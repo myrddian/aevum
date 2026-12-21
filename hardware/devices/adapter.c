@@ -9,12 +9,13 @@
 #include "disk.h"
 #include "graphics_layout.h"
 
-/* The adapter part follows every other part of the payload, so it starts after VRAM on a V2
+/* The adapter part follows every other part of the payload, so it starts after VRAM and any PCM store on a V2
  * machine and after the sequencer words on a V1 machine. */
 uint32_t adapter_offset(const uint8_t *state)
 {
     if (graphics_is_v2(state)) {
-        return gfx2_offset_vram(state) + reg_read(state, VRAM_BYTES);
+        uint32_t pcm = graphics_is_compact(state) ? CONS32_COMPACT_PCM_BYTES : 0;
+        return gfx2_offset_vram(state) + reg_read(state, VRAM_BYTES) + pcm;
     }
     return CONS32_ADAPTER_OFFSET;
 }

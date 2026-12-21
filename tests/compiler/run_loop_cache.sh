@@ -33,7 +33,7 @@ for mode in ordinary cached; do
     compile "$fixture" "$mode" "$mode"
     "$monitor" --native "$scratch/$mode.c32n" --max-clocks 500000         --profile "$scratch/$mode.json" > "$scratch/$mode.run"
     grep -q 'Halted at' "$scratch/$mode.run"
-    grep -q 'SP=00F00000 RP=01000000 .*TOS=0000002A' "$scratch/$mode.run"
+    grep -q 'SP=01F00000 RP=02000000 .*TOS=0000002A' "$scratch/$mode.run"
 done
 
 # The cache has both shallow read forms, a real exit cleanup and retained frame stores.

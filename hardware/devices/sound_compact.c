@@ -6,8 +6,7 @@
 
 #include "sound_internal.h"
 
-/* Build 51 gus12 rows. The compact profile has only 256 KiB behind its sample port.
- * Use the next 768 bytes of the old 2 MiB allocation to keep snapshot offsets fixed.
+/* Keep the build 51 gus12 rows in the legacy allocation, separate from PCM.
  * The unmapped +0x0c holds the divider. +0x20 reads CURRENT without owning a copy. */
 enum compact_word {
     FIRST, LAST, CURRENT, DIVIDER, RATE, VOLUME, PAN, PCM_MODE,
@@ -21,10 +20,10 @@ enum compact_mode {
 enum compact_ramp { ENABLE = 1, DOWN = 2, REPEAT = 4, BOUNCE = 8, RAMP_IRQ = 16 };
 enum compact_swap { ONCE = 1, RESTART = 2, SILENCE = 3 };
 
-#define ROW_BASE ((SOUND_RAM_OFFSET + COMPACT_PCM_BYTES - SOUND_STATE_OFFSET) / 4)
+#define ROW_BASE ((SOUND_RAM_OFFSET + COMPACT_ROW_OFFSET - SOUND_STATE_OFFSET) / 4)
 #define REVERSE UINT32_C(0x10000)
 
-_Static_assert(COMPACT_PCM_BYTES + 4 * ROW_WORDS * COMPACT_PCM_CHANNELS <= CONS32_SOUND_RAM_BYTES,
+_Static_assert(COMPACT_ROW_OFFSET + 4 * ROW_WORDS * COMPACT_PCM_CHANNELS <= CONS32_SOUND_RAM_BYTES,
                "Compact PCM state fits the sound allocation");
 
 static uint32_t row_index(uint32_t channel)
@@ -55,7 +54,7 @@ uint32_t sound_compact_read(const uint8_t *state, uint32_t channel, uint32_t reg
 static bool valid_play(const uint32_t *row, uint32_t mode)
 {
     return row[CURRENT] <= row[LAST] && (!(mode & LOOP) || row[LAST] >= row[FIRST] + 7) &&
-           (!(mode & WIDE) || (row[FIRST] < 0x20000 && row[LAST] < 0x20000));
+           (!(mode & WIDE) || (row[FIRST] < COMPACT_PCM_BYTES / 2 && row[LAST] < COMPACT_PCM_BYTES / 2));
 }
 
 static bool valid_swap(const uint32_t *row, uint32_t swap)
@@ -69,7 +68,8 @@ static bool valid_swap(const uint32_t *row, uint32_t swap)
     if (swap == SILENCE) {
         return true;
     }
-    if ((row[PCM_MODE] & WIDE) && (row[NEXT_FIRST] >= 0x20000 || row[NEXT_LAST] >= 0x20000)) {
+    if ((row[PCM_MODE] & WIDE) &&
+        (row[NEXT_FIRST] >= COMPACT_PCM_BYTES / 2 || row[NEXT_LAST] >= COMPACT_PCM_BYTES / 2)) {
         return false;
     }
     return row[NEXT_POS] <= row[NEXT_LAST] &&

@@ -76,12 +76,50 @@ CRC32 `a660eb37`. After the second automatic launch, the shell changed directory
 launcher exercised the boot indices without F1/F2 actions. This test did not
 capture the relative timing of the host transfers.
 
+### 32 MiB RAM and 4 MiB PCM board check
+
+The split-native build with eight PP groups and placement seed 8 booted the
+protected desktop on the DE10-Nano. The launcher `CONS32-Auto3204.mgl`
+selects `CONS32_Mem3204.rbf` and the separate `CS32M3204` disk set.
+The RBF SHA-256 is
+`21c491ddf2e5aa2d5b5baf33bafa884a25eb615b2d8adf2815b23c8414b6b439`.
+
+| Quartus 23.1 fitting result | Previous seed 8 | 32 MiB + 4 MiB |
+| --- | ---: | ---: |
+| ALMs | 38,692 | 38,704 |
+| Registers | 35,007 | 35,079 |
+| M10Ks | 502 | 502 |
+| DSP blocks | 68 | 68 |
+| Pins | 145 | 145 |
+
+Worst setup was +0.043 ns and worst hold was +0.070 ns. Pin, SDRAM
+and audio checks passed. The build script still returns failure from
+the isolation audit. It reports the [four known pairs](../../docs/GAPS.md#hardware-evidence-and-remaining-audit-findings)
+at four corners for both setup and hold. Minimum slack was +3.427 ns
+from lists to the native loader, +3.648 ns to the ROM loader, +2.391 ns
+to RAM and +2.363 ns from the CPU snoop merge to interrupts.
+
+The board verified the ROMs, RBF, launcher, mount records and three fresh
+disk images by SHA-256 before launch. The protected RAMTEST returned 0
+after checking 32 sample words and cursor wrap. The shell reported
+32 MiB RAM, with 24,380 KiB free in the 29,160 KiB page pool.
+Both 1024×768 framebuffers had CRC32 `3b3034f3` after the test.
+
 ### CPU profile
 
 For the integrated [CPU MMU](../processor/split/mmu.md), pass
 `-CompactV2 -SplitNative` to [build.ps1](build.ps1). This enables the split
 execution unit, CPU caches and page walker together. The board defaults to
-16 MiB RAM, 32 MHz CPU and CSC, 96 MHz SDRAM and eight PP groups.
+32 MiB RAM, 4 MiB PCM sample storage, 32 MHz CPU and CSC, 96 MHz SDRAM
+and eight PP groups. The [SDRAM layout](csc-io.md) needs 36.125 MiB
+including ROM backing on the dual-chip module. A 32 MiB module is too small.
+
+Build the protected memory test with `make build/compact-ramprobe`. Install it
+as `/BIN/TST/RAMTEST` on a test system image. With audio idle, run
+`run /bin/tst/ramtest` in the shell. It checks RAM_SIZE, reserves the full
+sample store through LIBSND and tests both ends of each 256 KiB window
+through the PCM port. It restores the tested words and the byte cursor.
+
 Build the matching image with `make build/native-stack-v6-mmu.c32u`.
 Load it as Native.uco only on this CPU profile. The bitstream contains the
 hardware. The host supplies the trusted microcode separately. The existing

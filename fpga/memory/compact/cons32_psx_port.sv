@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One ordered CSC slot across related 32/96 MHz clocks. Posted stores
 // are committed once the controller owns a stable copy of all beats.
-module cons32_psx_port #(parameter integer RAM_BITS=24, SOUND_BITS=18, ROM_BITS=17,
+module cons32_psx_port #(parameter integer RAM_BITS=25, SOUND_BITS=22, ROM_BITS=17,
     parameter integer CLEAR_BYTES=(1<<RAM_BITS)+(1<<SOUND_BITS)+(1<<ROM_BITS)) (
     input wire clk_mem, clk_pin, cpu_clk, power_reset, cpu_reset, rom_upload,
     input wire [1:0] age, command,
@@ -15,7 +15,7 @@ module cons32_psx_port #(parameter integer RAM_BITS=24, SOUND_BITS=18, ROM_BITS=
     output wire ready, error,
     output wire [31:0] rdata,
     input wire aux_valid, aux_write,
-    input wire [15:0] aux_word,
+    input wire [19:0] aux_word,
     input wire [31:0] aux_data,
     output wire aux_accept, aux_reply,
     output wire [31:0] aux_q,
@@ -78,7 +78,7 @@ module cons32_psx_port #(parameter integer RAM_BITS=24, SOUND_BITS=18, ROM_BITS=
     wire [26:0] guest_byte=slot_addr[31:17]==15'h7fff ?
         27'(ROM_START)+{10'b0,slot_addr[16:0]} : slot_addr[26:0];
     wire [26:0] target=speculate ? {predicted,4'b0} : clearing ? clear_address : pcm ?
-        (27'd1<<RAM_BITS)+{9'b0,aux_word,2'b00} : guest_byte;
+        (27'd1<<RAM_BITS)+{5'b0,aux_word,2'b00} : guest_byte;
     wire accepted, read_valid, idle;
     wire [127:0] result;
     assign aux_accept=accepted && pcm;

@@ -20,7 +20,7 @@ GFX, SND, DISK and SYS are slots 0, 1, 2 and 3. The local fields below are deriv
 
 | Physical bytes or aligned offsets | Link and local field | Operation at the local terminal edge |
 |---|---|---|
-| 00000000–00FFFFFF | MEM addr=A | Physical 16 MiB RAM. Cached reads, write through once, any nonzero lanes. |
+| 00000000–01FFFFFF | MEM addr=A | Physical 32 MiB RAM. Cached reads, write through once, any nonzero lanes. |
 | FFFE0000–FFFFFFFF | MEM addr=A | 128 KiB ROM. Guest reads only. Only BOOT can authorize upload. |
 | F0051000 + 0,4,8 | SYS / INPUT regno=A[3:2] | Read count, front and pop once, or dropped count. Zero-extend. Writes refuse 1. FIFO owns empty behaviour and simultaneous push. |
 | F0052000 and F0052010 + 0,4,8 | SYS / TIMER unit=A[4], regno=A[3:2] | Period RW, remaining RO, pending read or acknowledge on write. A write loads period. An expiry wins over a simultaneous clear. Count one legacy timer unit per two advancing C edges. A pending timer write or ACK waits for the next enabled timer edge and commits once. |

@@ -42,7 +42,9 @@ uint32_t cons32_devices_bytes(uint32_t graphics, uint32_t tram_input, uint32_t t
         bool zero = (tram_input | tram_map | tram_output | vram) == 0;
         return zero ? CONS32_DEVICE_BYTES : 0;
     }
+    uint32_t pcm = 0;
     if (graphics == CONS32_GRAPHICS_COMPACT) {
+        pcm = CONS32_COMPACT_PCM_BYTES;
         if (tram_input != TRAM_INPUT_MIN || tram_map != TRAM_MAP_MIN ||
             tram_output != TRAM_OUTPUT_MIN || vram != VRAM_MIN) {
             return 0;
@@ -55,7 +57,8 @@ uint32_t cons32_devices_bytes(uint32_t graphics, uint32_t tram_input, uint32_t t
         !power_in(vram, VRAM_MIN, VRAM_MAX)) {
         return 0;
     }
-    return CONS32_DEVICE_V2_BASE_BYTES + tram_input + tram_map + 2 * tram_output + vram + CONS32_ADAPTER_BYTES;
+    return CONS32_DEVICE_V2_BASE_BYTES + tram_input + tram_map + 2 * tram_output + vram +
+           pcm + CONS32_ADAPTER_BYTES;
 }
 
 uint32_t cons32_devices_configure(uint8_t *state, uint32_t capacity, uint32_t graphics,

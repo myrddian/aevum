@@ -24,11 +24,11 @@ static const uint32_t colour[3] = {0x00112233, 0x00a0b0c0, 0x00ff0102};
 
 static uint8_t *tc_machine(void)
 {
-    uint8_t *state = calloc(GFX2_MIN_BYTES, 1);
+    uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, GFX2_MIN_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
-                                    GFX2_MIN_VRAM) == GFX2_MIN_BYTES);
+                                    GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     return state;
 }

@@ -832,6 +832,11 @@ build/compact-fill: fpga/test/compact/pp_fill.c build/libg2.o build/libc.o \
 	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
 	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libg2.o
 
+build/compact-ramprobe: fpga/test/compact/ramprobe.c build/libsnd.o build/libc.o \
+                        $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
+	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
+	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libsnd.o
+
 build/compact-probe: fpga/test/compact/probe.c build/libgfx.o build/libg2.o build/libsnd.o build/libc.o \
                      $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
 	build/cons32cc --isa=7 -I kernel/include -o $@.o $<

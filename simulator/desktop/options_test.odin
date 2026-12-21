@@ -17,6 +17,7 @@ desktop_options :: proc(t: ^testing.T) {
 	plain, plain_ok := parse_options({"--once", "p.c32n"})
 	testing.expect(t, plain_ok)
 	testing.expect_value(t, plain.config, machine.V2_CONFIG)
+	testing.expect_value(t, plain.ram_bytes, machine.V2_RAM_BYTES)
 
 	legacy, legacy_ok := parse_options({"--graphics", "emulator_1", "--once", "p.c32n"})
 	testing.expect(t, legacy_ok)

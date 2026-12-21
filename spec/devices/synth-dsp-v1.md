@@ -45,7 +45,7 @@ No external firmware, implementation or instruction encoding is required.
                    filter, master, stereo out
 ```
 
-Keep [the PCM scanner](../../fpga/sound/compact/gus12.sv), its 256 KiB sample allocation, interpolation,
+Keep [the PCM scanner](../../fpga/sound/compact/gus12.sv), its 4 MiB sample allocation, interpolation,
 loops, ramps, IRQ 5, SDRAM adapter and timing. Only the synthesis contribution changes.
 The DSP has no master port, CPU memory address, DMA request, video link or sample-RAM access.
 A list can issue ordinary CPU-bus stores with the same acceptance semantics as the CPU.

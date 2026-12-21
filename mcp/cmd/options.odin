@@ -87,6 +87,9 @@ parse_options :: proc(args: []string) -> (options: Options, message: string) {
 		return {}, finish_message
 	}
 	options.config = config
+	if !explicit_ram && config == machine.V2_CONFIG {
+		options.ram_bytes = machine.V2_RAM_BYTES
+	}
 	if options.disk == "" && (options.disk_out != "" || options.volatile_disk) {
 		return {}, "--disk-out and --disk-volatile need --disk"
 	}

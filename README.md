@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 CONS-32 is a fictional 32-bit microprogrammable personal computer. Its long-term goal is a machine that boots into native HolyC32 and Lisp, lets people and agents change its microcode, and runs the same software in an emulator and on an FPGA.
 
-This checkout implements the CPU v1 microprocessor with interrupts, a virtual machine with 16 MiB of RAM by default, and the Phase 5a personal computer platform with later sound and graphics extensions. It provides an indexed display with text mode and a tile and sprite scene engine, stereo sound, an interrupt controller and console access for hosts and agents. The [native stack ISA v6](spec/isa/native-v6.md) packs two instruction slots into each fetch word. The C17 CPU dispatches instructions to microcode and caches the top of the data stack on chip. Simple cached operations such as alternating `DUP` and `DROP` sustain one instruction per clock. Odin owns machine scheduling, the tools, the desktop and MCP. See the [coding standard](docs/coding-standard.md) for formatting and implementation rules.
+This checkout implements the CPU v1 microprocessor with interrupts, a virtual machine with 32 MiB of RAM by default, and the Phase 5a personal computer platform with later sound and graphics extensions. It provides an indexed display with text mode and a tile and sprite scene engine, stereo sound, an interrupt controller and console access for hosts and agents. The [native stack ISA v6](spec/isa/native-v6.md) packs two instruction slots into each fetch word. The C17 CPU dispatches instructions to microcode and caches the top of the data stack on chip. Simple cached operations such as alternating `DUP` and `DROP` sustain one instruction per clock. Odin owns machine scheduling, the tools, the desktop and MCP. See the [coding standard](docs/coding-standard.md) for formatting and implementation rules.
 
 The [MiSTer compact V2 reference](fpga/mister/README.md#pp64-reference)
 is PP64. It uses one four-lane pixel processor with eight groups, 64 KiB
@@ -1193,7 +1193,8 @@ desktop and standalone MCP server share the same selection.
 | `--graphics emulator_1` | Obsolete first emulator, including its sprite engine | 1 |
 | `--graphics emulator_2` | Obsolete second emulator, including scene and glyph planes | 2 |
 
-V2 has 16 MiB each of RAM and VRAM, 64 KiB input TRAM, 16 KiB map RAM and
+V2 defaults to 32 MiB of CPU RAM, 4 MiB of PCM sample memory,
+16 MiB of VRAM, 64 KiB input TRAM, 16 KiB map RAM and
 two 32 KiB output banks. The [alignment notes](docs/research/mister-emulator-alignment.md)
 describe timing estimates. V2 is the only hardware. Both other profiles are obsolete software
 experiments kept in the simulator.
@@ -1323,7 +1324,7 @@ See [the attach decision record](docs/adr/0019-desktop-attach.md).
 
 ### Start a headless machine
 
-Configure the client to launch the absolute path to `build/cons32-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics emulator_2` for the configurable reference machine. The default V2 machine uses 16 MiB of RAM. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
+Configure the client to launch the absolute path to `build/cons32-mcp` as a stdio server. Each process owns a fresh machine. Optionally pass a `PROGRAM.c32u` or `PROGRAM.c32n` path at launch, and `--disk FILE` to load a disk image as the monitor does, and `--ram-mib N` to set the RAM size, and `--graphics emulator_2` for the configurable reference machine. The default V2 machine uses 32 MiB of RAM. Use `--ram-mib 16` for the smaller V2 test configuration. With `--symbols build/kernel.o`, the kernel-aware tools also know the kernel's functions and objects that it does not export, as the [debugger](#the-debugger) does. A mounted disk saves in place by default. `--disk-out FILE` chooses a separate destination
 and `--disk-volatile` makes the session disposable. It implements the MCP `2025-11-25` handshake, `ping`, `tools/list` and `tools/call`. Clocks and retirement counts refer to the microarchitecture. With a native image, `state.native` reports the next PC, data SP, return SP and the on-chip TOS (see `buffered`; 0 when nothing is on chip, whereas the monitor summary falls back to RAM), and A3 holds the heap cursor.
 
 | Tool | Arguments and effect |

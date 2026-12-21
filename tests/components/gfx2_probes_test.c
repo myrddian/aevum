@@ -106,11 +106,11 @@ static void render_to_texture(uint8_t *state)
 
 void test_compact_probes(void)
 {
-    uint8_t *state = calloc(GFX2_MIN_BYTES, 1);
+    uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, GFX2_MIN_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
-                                    GFX2_MIN_VRAM) == GFX2_MIN_BYTES);
+                                    GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     FILE *file = fopen("docs/research/mister-compact-probes.csv", "r");
     assert(file != NULL);

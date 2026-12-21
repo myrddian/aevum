@@ -38,7 +38,7 @@ static int check_sound(void)
     SndSamplePlay play = {0, 2, 11, 2, 8, 0, 127, 128, 0};
 
     CHECK(snd_init() == CONS32_DEVICE_OK);
-    CHECK(snd_sample_begin(262145, SND_SAMPLE_S8, &handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_begin(CONS32_COMPACT_SAMPLE_BYTES + 1u, SND_SAMPLE_S8, &handle) == CONS32_DEVICE_INVALID);
     CHECK(snd_sample_upload(data, sizeof(data), SND_SAMPLE_S16, &play.sample) == CONS32_DEVICE_OK);
     CHECK(snd_sample_play(&play, 1, &handle) == CONS32_DEVICE_OK);
     CHECK(snd_sample_position(handle, &position) == CONS32_DEVICE_OK && position == 0);

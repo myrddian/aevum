@@ -130,7 +130,7 @@ init :: proc(
 	if cpu.cons32_cpu_abi_version() != cpu.ABI_VERSION || !ram_size_valid(ram_bytes) {
 		return false
 	}
-	if config == V2_CONFIG && ram_bytes != cpu.RAM_BYTES {
+	if config == V2_CONFIG && ram_bytes != cpu.RAM_BYTES && ram_bytes != V2_RAM_BYTES {
 		return false
 	}
 	device_bytes := config_device_bytes(config)

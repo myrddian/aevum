@@ -12,7 +12,7 @@ module cons32_audio_endpoint (
 	output wire [31:0] rdata,
 	output wire signed [15:0] left, right,
 	output wire aux_valid, aux_write,
-	output wire [15:0] aux_word,
+	output wire [19:0] aux_word,
 	output wire [31:0] aux_data,
 	input logic aux_accept, aux_reply,
 	input logic [31:0] aux_q

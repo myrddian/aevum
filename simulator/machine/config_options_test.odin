@@ -38,7 +38,7 @@ config_v2_minimum :: proc(t: ^testing.T) {
 	parse, config, message := run_options({{"--graphics", "v2"}})
 	testing.expect_value(t, message, "")
 	testing.expect_value(t, config, V2_CONFIG)
-	testing.expect_value(t, config_device_bytes(config), 53_096_576)
+	testing.expect_value(t, config_device_bytes(config), 57_290_880)
 	testing.expect(t, config_explicit(parse))
 	_, v1, _ := run_options({{"--graphics", "emulator_1"}})
 	testing.expect_value(t, v1, EMULATOR_1_CONFIG)

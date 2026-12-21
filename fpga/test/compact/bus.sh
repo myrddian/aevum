@@ -26,6 +26,10 @@ verilator --binary --timing --assert --top-module psx_test -j 3 -Wno-WIDTH -Wno-
     -Werror-UNOPTFLAT --Mdir "$work/psx" core/memory/cons32_ram_bus.sv core/memory/cons32_psx*.sv \
     "$tests/../sdram_chip.sv" "$tests/psx_test.sv"
 "$work/psx/Vpsx_test"
+verilator --binary --timing --assert --top-module psx_test -GFULL=1 -j 3 -Wno-WIDTH -Wno-TIMESCALEMOD \
+    -Werror-UNOPTFLAT --Mdir "$work/full" core/memory/cons32_ram_bus.sv core/memory/cons32_psx*.sv \
+    "$tests/../sdram_chip.sv" "$tests/psx_test.sv"
+"$work/full/Vpsx_test"
 verilator --binary --timing --assert --top-module fixed_dma_test -j 2 --Mdir "$work/fixed" \
     core/io/cons32_single_dma.sv core/io/cons32_compact_seq.sv "$tests/fixed_dma_test.sv"
 "$work/fixed/Vfixed_dma_test"

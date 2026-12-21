@@ -27,6 +27,7 @@ Machine_Config :: struct {
 EMULATOR_1_CONFIG :: Machine_Config{graphics = cpu.GRAPHICS_V1}
 
 // The hardware profile fixes both the memory geometry and the device set.
+V2_RAM_BYTES :: u32(32 * 1_048_576)
 V2_CONFIG :: Machine_Config{cpu.GRAPHICS_COMPACT, 65_536, 16_384, 32_768, 16_777_216}
 
 // The second historical emulator with its minimum sizes.

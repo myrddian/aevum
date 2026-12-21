@@ -103,6 +103,9 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 		return Options{message = message}, false
 	}
 	options.config = config
+	if !explicit_ram && config == machine.V2_CONFIG {
+		options.ram_bytes = machine.V2_RAM_BYTES
+	}
 	// --once is a batch run and cannot offer interactive debugging or attach.
 	return options, options.program != "" && (options.once || options.vblanks == 0) &&
 	                (options.disk != "" || options.disk_out == "" && !options.volatile_disk) &&

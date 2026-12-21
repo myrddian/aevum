@@ -106,7 +106,7 @@ parse_options :: proc(args: []string) -> (Options, string) {
 		}
 		index += 1
 	}
-	return finish_options(options, config_parse)
+	return finish_options(options, config_parse, explicit_ram)
 }
 
 set_budget :: proc(options: ^Options, arg: string, rest: []string) -> string {
@@ -143,7 +143,7 @@ set_budget :: proc(options: ^Options, arg: string, rest: []string) -> string {
 	return ""
 }
 
-finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (Options, string) {
+finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse, explicit_ram: bool) -> (Options, string) {
 	options := parsed
 	config, message := machine.config_finish(config_parse)
 	if message != "" {
@@ -156,6 +156,9 @@ finish_options :: proc(parsed: Options, config_parse: machine.Config_Parse) -> (
 		return {}, "Snapshot v20 requires --graphics emulator_1 or --graphics emulator_2"
 	}
 	options.config = config
+	if !explicit_ram && config == machine.V2_CONFIG && options.restore == "" {
+		options.ram_bytes = machine.V2_RAM_BYTES
+	}
 	options.config_explicit = machine.config_explicit(config_parse)
 	return validate_options(options)
 }

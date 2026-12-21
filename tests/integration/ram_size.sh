@@ -33,7 +33,8 @@ cat > "$scratch/ram-size.s32" <<'PROGRAM'
     HALT
 PROGRAM
 "$native" asm "$scratch/ram-size.s32" > "$scratch/ram-size.c32n"
-"$monitor" --native "$scratch/ram-size.c32n" | grep -q ' TOS=01000000$'
+"$monitor" --native "$scratch/ram-size.c32n" | grep -q ' TOS=02000000$'
+"$monitor" --ram-mib 16 --native "$scratch/ram-size.c32n" | grep -q ' TOS=01000000$'
 "$monitor" --graphics emulator_1 --ram-mib 32 --native "$scratch/ram-size.c32n" --save "$scratch/ram32.c32s" | grep -q ' TOS=02000000$'
 # Snapshot v20 of a V1 machine stores 40,473,568 bytes of machine state plus installed RAM.
 test "$(wc -c < "$scratch/ram32.c32s" | tr -d ' ')" -eq 74029280
