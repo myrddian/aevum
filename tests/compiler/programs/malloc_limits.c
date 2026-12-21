@@ -10,8 +10,11 @@
 //  2 coalescing: a, b, c freed in the order a, c, b become one block that holds 300 bytes at a
 //  3 realloc keeps the contents when it moves, grows or shrinks, and realloc(p, 0) frees
 //  4 calloc clears, and rejects a count * size that overflows
-//  5 sizes the heap cannot hold return NULL, and 10 MiB succeeds once but not twice
-//  6 after freeing the 10 MiB block it can be allocated again
+//  5 sizes the heap cannot hold return NULL, and half the RAM succeeds once but not twice
+//  6 after freeing that block it can be allocated again
+// The sizes follow RAM_SIZE, because the heap ends below the stacks at the top of RAM
+// (spec/isa/native-v4.md): 16 MiB on emulator_2 and 32 MiB on the V2 profile.
+#include <cons32.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -95,19 +98,21 @@ static int clearing(void)
 
 static int limits(void)
 {
+    uint32_t ram = *CONS32_RAM_SIZE;
+    uint32_t half = ram / 2u;
     char *big;
 
-    if (malloc(0x01000000u) != 0 || malloc(0xFFFFFFFFu) != 0 || malloc(0xFFFFFFF9u) != 0) {
+    if (malloc(ram) != 0 || malloc(0xFFFFFFFFu) != 0 || malloc(0xFFFFFFF9u) != 0) {
         return 5;
     }
-    big = malloc(10u * 1024u * 1024u);
-    if (big == 0 || malloc(10u * 1024u * 1024u) != 0) {
+    big = malloc(half);
+    if (big == 0 || malloc(half) != 0) {
         return 5;
     }
     big[0] = 1;
-    big[10u * 1024u * 1024u - 1u] = 2;
+    big[half - 1u] = 2;
     free(big);
-    big = malloc(10u * 1024u * 1024u);
+    big = malloc(half);
     return big == 0 ? 6 : 0;
 }
 

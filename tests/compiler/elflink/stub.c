@@ -11,7 +11,7 @@
  * does before main, calls __cc_entry and halts with its result as TOS:
  *
  *       LIT bss_start; LIT 0; LIT bss_end - bss_start; CALL memset; DROP
- *       LIT heap_start; LIT 00E00000; CALL cons32_heap_init
+ *       LIT heap_start; RDCTX 2; CALL cons32_heap_init
  *       CALL cons32_console_init
  *       CALL __cc_entry; HALT
  *
@@ -25,7 +25,10 @@
  *   __cc_libc_init: RET
  */
 
-#define HEAP_END 0x00E00000u
+/* The heap ends where start.c ends it, at the reset DS_LIMIT T - 2 MiB that RDCTX 2 reads
+ * (spec/isa/native-v4.md#memory-layout), so it follows the RAM size. A short instruction is
+ * its opcode in the low byte and its immediate in the high byte. */
+#define HEAP_END_SLOT (OP_RDCTX | (2u << 8))
 
 const char *const stub_target_names[STUB_TARGETS] = { "memset", "cons32_heap_init",
                                                       "cons32_console_init", "__cc_entry" };
@@ -67,7 +70,7 @@ static void emit_start(Emitter *e, const StubLayout *l)
     op_imm(e, OP_CALL, l->target[STUB_MEMSET]);
     op(e, OP_DROP);
     op_imm(e, OP_LIT, l->heap_start);
-    op_imm(e, OP_LIT, HEAP_END);
+    op(e, HEAP_END_SLOT);
     op_imm(e, OP_CALL, l->target[STUB_HEAP_INIT]);
     op_imm(e, OP_CALL, l->target[STUB_CONSOLE_INIT]);
     op_imm(e, OP_CALL, l->target[STUB_ENTRY]);

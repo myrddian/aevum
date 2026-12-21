@@ -29,7 +29,8 @@
 #                        passed before FILE to the compile and to the -S compile. Such a program
 #                        is not repeated as an ELF object, whose code is native ISA v2.
 # The run is `MONITOR --native out.c32n --max-clocks 50000000 --text screen.txt` and must halt
-# with that one word on the data stack and the return stack empty.
+# with that one word on the data stack and the return stack empty: SP and RP back at the reset
+# tops of the profile's RAM size (spec/isa/native-v4.md), which reset_stacks reads.
 # Every program is also compiled with -S, and `NATIVE asm` of that text must reproduce the image
 # byte for byte.
 #
@@ -81,6 +82,23 @@ trap 'exit 1' HUP INT TERM
 
 passed=0
 failed=0
+
+# Prints " SP=X RP=Y " of a fresh machine of graphics profile $1 (empty: the monitor default),
+# the stack tops a balanced run halts at. They follow the profile's RAM size
+# (spec/isa/native-v4.md): 32 MiB on v2, 16 MiB on emulator_2.
+reset_stacks() {
+    printf '.version 7\nHALT\n' > "$scratch/halt.s32"
+    "$native" asm "$scratch/halt.s32" > "$scratch/halt.c32n" &&
+        "$monitor" ${1:+--graphics "$1"} --native "$scratch/halt.c32n" |
+        sed -n 's/^PC=[0-9A-F]* \(SP=[0-9A-F]* RP=[0-9A-F]*\) .*/ \1 /p'
+}
+default_stacks=$(reset_stacks)
+v2_stacks=$(reset_stacks v2)
+emulator_2_stacks=$(reset_stacks emulator_2)
+if [ -z "$default_stacks" ] || [ -z "$v2_stacks" ] || [ -z "$emulator_2_stacks" ]; then
+    echo "FAIL harness: could not read the reset stack tops" >&2
+    exit 1
+fi
 
 fail() {
     echo "FAIL $1: $2" >&2

@@ -199,10 +199,12 @@ Exactly one of the objects must be a program object, in any position on the comm
 
 ```text
 LIT __bss_start; LIT 0; LIT __bss_end - __bss_start; CALL memset; DROP
-LIT __heap_start; LIT 00C00000; CALL cons32_heap_init
+LIT __heap_start; RDCTX 2; CALL cons32_heap_init
 CALL cons32_console_init
 CALL __cc_entry; HALT
 ```
+
+`RDCTX 2` reads the reset DS_LIMIT, `T − 200000h` for a RAM size `T` ([native ISA v4 layout](../isa/native-v4.md#memory-layout)), so the heap ends where `start.c` ends it.
 
 It also defines the symbols that `start.c` supplies to the runtime: `abort` (halt with TOS `DEADBEEF`), `exit` (halt with the status as TOS) and `abs`, `TaskArgv` (`LIT 0; SWAP; STORE; LIT none; RET; none: 0`), which stores argc 0 and returns an argv whose one entry is NULL, so `argv[argc]` is NULL, and `__cc_libc_init` (`RET`), which every program object's entry calls, together with the layout names `__bss_start`, `__bss_end` and `__heap_start`. With no program object or with more than one, `elflink` fails with a message that lists the objects concerned. A global defined twice is an error. So is an undefined symbol that no object defines, and the message names it. `elflink` links one program, so `main` and `__cc_entry` are never shared beyond it.
 
