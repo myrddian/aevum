@@ -35,6 +35,11 @@ static Cons32DeviceStatus glyph_session(void)
 /* Native block moves in batches that gfx_copy_bytes can stage from data-stack homes. */
 static Cons32DeviceStatus copy_in(volatile uint8_t *target, const uint8_t *source, uint32_t length)
 {
+    if (length && length <= 1024u && !(((uint32_t)target | length) & 3u) &&
+        program_limit() == 0xF0000000u && gfx2_upload_direct(source, length)) {
+        return __builtin_movew((volatile uint32_t *)target, (const uint32_t *)source, length / 4u) ?
+               CONS32_DEVICE_REFUSED : CONS32_DEVICE_OK;
+    }
     while (length != 0) {
         uint32_t count = length < GLYPH_COPY_BATCH ? length : GLYPH_COPY_BATCH;
         Cons32DeviceStatus status = gfx_copy_bytes(target, source, count);

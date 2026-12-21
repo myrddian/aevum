@@ -10,6 +10,7 @@
 /* Protected programs on stack-v6-mmu. See spec/abi/kernel-v18.md. */
 
 #include "../kernel.h"
+#include "../elf.h"
 #include "probe.h"
 
 /* Words of the protected profile's 340-byte trap frame (spec/isa/native-v6.md). Words 0 to 19
@@ -69,6 +70,7 @@ enum {
 #define PVA_STUBS (SHIM_BLOCK_START + PAGE_SIZE)
 #define PVA_IMAGE 0x00010000u
 #define PVA_PARAMS 0x00300000u
+#define PVA_TASK_ID 0x00310000u
 #define PVA_PAIRS 0x00320000u
 #define PVA_DS_LIMIT 0x00380000u
 #define PVA_RS_LIMIT 0x003C0000u
@@ -87,9 +89,10 @@ enum {
 typedef struct PRun {
     uint32_t base;
     uint32_t end;
+    bool code;
 } PRun;
 
-/* One protected process: a single thread, its tables and its saved user continuation. It lives
+/* A thread's private root, stacks and continuation. Its leader owns the shared runs. It lives
  * in the first page of a run the task owns, so the task's end frees it with its other pages. */
 typedef struct PProcess {
     uint32_t frame[PFRAME_WORDS]; /* the continuation RESUME enters, kernel memory */
@@ -98,9 +101,17 @@ typedef struct PProcess {
     uint32_t leaf;                /* the physical leaf table of the first 4 MiB */
     uint32_t pairs[3];          /* virtual base, HP and exclusive limit, outside the trap frame */
     Task *task;
+    struct PProcess *space;
+    struct PProcess *lock_owner;
+    uint32_t threads;
     uint32_t image, data, image_end;
     uint32_t backing, initialized;
     uint32_t locks, count;
+    uint32_t saved_hp, text_bytes;
+    uint32_t reply_pc;
+    bool rejected;
+    KTrapGuard guard;
+    KTrapResult caught;
     PRun runs[PHEAP_RUNS];
     uint16_t resident[1024]; /* dynamic frames per leaf */
 } PProcess;
@@ -148,11 +159,43 @@ extern const PService protected_file_services[];
 extern const uint32_t protected_file_service_count;
 
 /* process.c: starts a protected program from an ELF program object in kernel memory. */
+#define SURFACE_VA(id) (0x34000000u + ((id) - 1u) * 0x100000u)
+#define HISTORY_VA(id) (0x38000000u + ((id) - 1u) * 0x10000u)
+bool protected_view(uint32_t va, uint32_t pa, uint32_t bytes, uint32_t flags);
+void protected_unmap(PProcess *process, uint32_t va, uint32_t bytes);
+#define PVA_THREAD_EXIT (PVA_SLOTS + 2048u)
+int32_t protected_spawn(const uint32_t *args);
+void protected_thread_start(void);
+PProcess *protected_parent(void);
+uint32_t protected_thread_target(void);
+void protected_join(PProcess *p, PProcess *leader);
+void protected_depart(PProcess *p);
+void protected_cancel(uint32_t id);
+void protected_publish(PProcess *leader, uint32_t va);
+bool protected_pinned(PProcess *leader, uint32_t va);
+bool protected_try_lock(bool acquire);
+void protected_unlock_all(PProcess *p);
+
+#define PVA_ARGS 0x00340000u
+#define PVA_STRINGS (PVA_PARAMS + 256u)
 int32_t protected_init(void);
+int32_t protected_prepare(Task *self, const ElfObject *object, const char *name, int32_t priority,
+                          uint32_t pages, const TaskArgs *args, Task **out);
+extern const PService protected_print_services[];
+extern const uint32_t protected_print_count;
+extern const PService protected_ipc_services[];
+extern const uint32_t protected_ipc_count;
+extern const PService protected_console_services[];
+extern const uint32_t protected_console_count;
+extern const PService protected_native_services[];
+extern const uint32_t protected_native_count;
+extern const PService protected_launch_services[];
+extern const uint32_t protected_launch_count;
 int32_t protected_run(const uint32_t *object, uint32_t bytes, const char *name,
                       const uint32_t *params, uint32_t count);
 
 /* image.c: places, links and maps the program, and builds the stub pages. */
+int32_t protected_place(PProcess *process, ElfObject *object, uint32_t *entry);
 int32_t protected_load(PProcess *process, const uint32_t *object, uint32_t bytes, uint32_t *entry);
 uint32_t protected_slot_of(const void *export);
 void protected_stubs_build(uint32_t *slots, uint32_t *stubs);
@@ -180,6 +223,7 @@ int32_t user_string_in(char *dst, uint32_t va, uint32_t max);
 void protected_frame_init(uint32_t *frame);
 void protected_attach(PProcess *process);
 PProcess *protected_current(void);
+int32_t protected_task_info(int32_t id, KTaskInfo *info);
 void protected_tables_changed(void);
 void protected_enter(PProcess *process);
 void ProtectedExit(void);
@@ -188,7 +232,12 @@ void ProtectedExit(void);
 void protected_syscall(PProcess *process);
 bool protected_grow(PProcess *process, uint32_t va);
 bool protected_repair(PProcess *process);
+bool protected_seal(PProcess *process);
+bool protected_recover(PProcess *process);
 bool protected_fast_syscall(uint32_t *frame);
+int32_t protected_glyph_rows(const uint32_t *a);
+int32_t protected_submit(const uint32_t *args);
+int32_t protected_push_rows(const uint32_t *args);
 
 /* vxd.c and vxd_sound.c: trapped devices. A driver owns bytes of device addresses from base and
  * performs a word access there for process, or refuses it by returning false. */
@@ -198,10 +247,13 @@ typedef struct PDriver {
     bool (*load)(PProcess *process, uint32_t va, uint32_t *value);
     bool (*store)(PProcess *process, uint32_t va, uint32_t value);
 } PDriver;
+const PDriver *protected_legacy(uint32_t va);
 extern const PDriver protected_drivers[];
 extern const uint32_t protected_driver_count;
+bool protected_fast_device(PProcess *process);
 bool protected_device(PProcess *process);
 /* vxd_graphics.c: the graphics driver's pages, searched after protected_drivers. */
+enum { GFX_REG_DRIVER = 2, GFX_LIST_DRIVER = 5, GFX_MAP_DRIVER = 8 };
 extern const PDriver protected_graphics_drivers[];
 extern const uint32_t protected_graphics_driver_count;
 
@@ -212,6 +264,9 @@ extern const uint32_t protected_system_driver_count;
 const PDriver *protected_driver_of(uint32_t va);
 bool protected_read(PProcess *process, uint32_t va, uint32_t width, uint32_t *value);
 bool protected_write(PProcess *process, uint32_t va, uint32_t width, uint32_t value);
+bool protected_word(PProcess *process, uint32_t op);
+int32_t protected_row(PProcess *p, uint32_t dst, uint32_t src, uint32_t units, uint32_t width, bool fill);
+bool protected_short_move(PProcess *p, uint32_t op);
 bool protected_scalar(PProcess *process, uint32_t opcode);
 bool protected_block(PProcess *process, uint32_t opcode);
 bool protected_rectangle(PProcess *process, uint32_t opcode);

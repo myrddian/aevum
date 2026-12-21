@@ -154,9 +154,12 @@ void gfx2_append(const Gfx2Transfer *transfer, uint32_t charge)
  * A wait that ends in CONFLICT found the earlier commit discarded and nothing more will start it:
  * by a refusal already reported, after which the session draws on, or by a release, which
  * gfx2_route_current sees once the wait is over. */
-static Cons32DeviceStatus batch_take(bool sleeps)
+static Cons32DeviceStatus take_slots(bool sleeps)
 {
-    GfxBox box;
+    if (!gfx_single_raster() && !batch.surfaces && gfx2_session_take(0)) {
+        gfx2_scene_withdrawn();
+        return CONS32_DEVICE_OK;
+    }
     Cons32DeviceStatus status =
         gfx2_wait(gfx2_state.issued, CONS32_GFX_FRAME_STARTED, sleeps ? NO_LIMIT : 0);
     if (status == CONS32_DEVICE_OK) {
@@ -184,6 +187,16 @@ static Cons32DeviceStatus batch_take(bool sleeps)
         }
     } else {
         gfx2_scene_withdraw();
+    }
+    return CONS32_DEVICE_OK;
+}
+
+static Cons32DeviceStatus batch_take(bool sleeps)
+{
+    GfxBox box;
+    Cons32DeviceStatus status = take_slots(sleeps);
+    if (status) {
+        return status;
     }
     batch.copies.used = 0;
     batch.copies.fill = 0;
@@ -235,7 +248,7 @@ Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, ui
 {
     bool raster = (flip & 1u) != 0;
 
-    Cons32DeviceStatus status = gfx2_owner_slot(!step && __builtin_rdctx(7) != 0);
+    Cons32DeviceStatus status = gfx2_owner_slot(!step && GFX_CAN_SLEEP());
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -262,7 +275,7 @@ Cons32DeviceStatus gfx2_batch_commit(uint32_t part, uint32_t flip, bool step, ui
  * drawing, and every such frame flips, so its drawing shows (ruling G3). */
 static Cons32DeviceStatus flush(uint32_t flags, bool step, uint32_t *fence)
 {
-    bool sleeps = !step && __builtin_rdctx(7) != 0;
+    bool sleeps = !step && GFX_CAN_SLEEP();
     /* What is left of a submitted queue goes into a batch first, so the flush commits it and
      * its fence is the queue's last frame (v2_queue.c). */
     Cons32DeviceStatus status = gfx2_queue_drain(sleeps);
@@ -307,7 +320,7 @@ Cons32DeviceStatus gfx2_flush_full(bool sleeps)
     if (!gfx2_route_current()) {
         return CONS32_DEVICE_CONFLICT;
     }
-    return gfx2_batch_commit(GFX2_PART_OWNER, 0, !(sleeps && __builtin_rdctx(7) != 0), &stamp);
+    return gfx2_batch_commit(GFX2_PART_OWNER, 0, !(sleeps && GFX_CAN_SLEEP()), &stamp);
 }
 
 static bool fits(uint32_t transfers, uint32_t cost)
@@ -327,7 +340,12 @@ static bool fits(uint32_t transfers, uint32_t cost)
  * time. */
 Cons32DeviceStatus gfx2_reserve(uint32_t transfers, uint32_t cost, bool sleeps)
 {
-    sleeps = sleeps && __builtin_rdctx(7) != 0;
+    sleeps = sleeps && GFX_CAN_SLEEP();
+    if (batch.open && transfers && gfx_state.opened && !gfx_state.scene &&
+        program_limit() == 0xF0000000u && fits(transfers, cost)) {
+        Cons32DeviceStatus slot = gfx2_session_slot();
+        return slot == CONS32_DEVICE_BUSY ? gfx2_owner_slot(sleeps) : slot;
+    }
     if (!gfx2_route_current()) {
         return CONS32_DEVICE_CONFLICT;
     }

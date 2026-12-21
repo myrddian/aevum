@@ -7,6 +7,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Status: proposed. Extends [0069](0069-resumable-protected-entry.md).
 
+## Acceptance proposal
+
+The three prerequisites below have been exercised with the protected default.
+The MMU model and compact RTL suites pass with 16 and 32 MiB of RAM, including
+the protected kernel. The protected GUI, graphics, audio and input run through
+the driver services. Pair storage and its cursor belong to the process.
+[Kernel v19](../../spec/abi/kernel-v19.md) specifies the launch boundary and
+shared address space of threads with private stacks. The supervisor fixture
+is reserved for checks that deliberately require physical or interrupt access.
+
 ## Context
 
 [ADR 0069](0069-resumable-protected-entry.md) made user exits resumable and added RESUME and
@@ -158,5 +168,5 @@ result with an uninterrupted run:
 - The [protected kernel test](../../tests/kernel/protected/ptest.c) runs a real program whose
   locals, `FILLW` and `MOVEW` fault on untouched stack pages that kernel v17 maps.
 
-Without rule 3 all six moves fail, and without rule 4 the MOVER and MOVEK guests fail. Not yet
-covered: a block reaching an unmapped device page.
+Without rule 3 all six moves fail, and without rule 4 the MOVER and MOVEK guests fail.
+The protected device tests also exercise trapped block transfers.

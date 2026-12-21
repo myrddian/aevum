@@ -11,8 +11,7 @@ from objects import boot, Desktop, IMAGE
 def run(machine):
     d = Desktop(machine)
     d.click(60, 468)
-    for _ in range(3):
-        machine.step(50_000_000)
+    d.wait_listener()
 
     def evaluate(form, expected):
         d.send(text=form + "\n", clocks=45_000_000)

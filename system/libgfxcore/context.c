@@ -5,6 +5,7 @@
  * redistribution.
  */
 
+#include "../include/address_limit.h"
 #include "storage.h"
 
 #include <cons32.h>
@@ -50,7 +51,7 @@ bool gc_bytes(const void *ptr, uint32_t bytes)
     }
 #ifdef __CONS32__
     uint32_t address = (uint32_t)ptr;
-    uint32_t limit = *CONS32_RAM_SIZE;
+    uint32_t limit = program_limit();
     return address != 0 && address < limit && bytes <= limit - address;
 #else
     return ptr != NULL;
@@ -84,7 +85,7 @@ uint32_t gc_output(void)
 
 bool gc_context(CoreContext ctx)
 {
-    return ctx != 0 && ctx == gc_state.id && gc_state.owner == TaskId();
+    return ctx != 0 && ctx == gc_state.id && gc_state.owner == program_task_id();
 }
 
 bool gc_frame(CoreFrame *frame)

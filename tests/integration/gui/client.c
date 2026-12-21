@@ -32,8 +32,9 @@ static void stranger(void)
 static bool arguments_visible(void)
 {
     const char *text = "ARGV 3 /BIN/TST/ARGV first second";
-    uint8_t cells[128];
-    if (TaskWait(console.task) < 0 || ConCells(console.console, cells, sizeof cells) < 128) {
+    uint8_t cells[129];
+    cells[128] = 0xA5;
+    if (TaskWait(console.task) < 0 || ConCells(console.console, cells, 128) < 128 || cells[128] != 0xA5) {
         return false;
     }
     for (uint32_t i = 0; text[i]; i++) {
@@ -108,11 +109,19 @@ static int patches(void)
         gui_present_rect(&window, 0x7fffffff, 0, 2, 1) != KERR_INVALID) {
         return 12;
     }
+    int32_t rects[] = {0, 0, 2, 2, 63, 31, 2, 1};
+    if (gui_present_pair(&window, rects) != KERR_INVALID || gui_pixels(&window) != page) {
+        return 15;
+    }
     bad.x = 0;
     bad.page.offset = GUI_HEADER_BYTES + 64 * 32;
     if (!rejected(GUI_PRESENT_RECT, &bad, sizeof bad, KERR_INVALID) ||
         gui_present_rect(&window, 3, 4, 5, 2) || gui_pixels(&window) != page) {
         return 13;
+    }
+    int32_t pair[] = {3, 4, 3, 2, 6, 4, 2, 2};
+    if (gui_present_pair(&window, pair) || gui_pixels(&window) != page) {
+        return 16;
     }
     memset(page, 12, 64 * 32);
     if (gui_present_rect(&window, 63, 31, 1, 1)) {

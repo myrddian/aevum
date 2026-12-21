@@ -39,6 +39,14 @@ class Logo:
         for i in range(0, len(data), count):
             self.m.tool("console_send", id=1, events=data[i:i + count])
             self.m.step(clocks if i + count >= len(data) else 6_000_000)
+            if self.window and i + count < len(data):
+                # Wait until the editor has drained this chunk before
+                # putting another six characters in the eight-slot mailbox.
+                for _ in range(60):
+                    tasks = self.m.tool("task_list")["tasks"]
+                    if any(t["name"] == "LOGO" and t["state"] == "sleeping" for t in tasks):
+                        break
+                    self.m.step(500_000)
 
     def click(self, x, y):
         motion = 0x02000000 | ((self.y + y) << 10) | (self.x + x)

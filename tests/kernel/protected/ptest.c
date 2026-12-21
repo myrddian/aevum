@@ -217,7 +217,8 @@ static int32_t check_refusals(const uint32_t *params)
     if (unknown() != KERR_NO_SERVICE || (int32_t)RawUnknown() != KERR_NO_SERVICE) {
         return 40;
     }
-    if (PagesTakeCode(1) != (uint32_t)KERR_REFUSED || TaskKill(1) != KERR_REFUSED) {
+    if (TrapGuardDevice(NULL) != KERR_REFUSED || DeviceFaultStrict(0) != KERR_REFUSED ||
+        TaskKill(1) != KERR_REFUSED) {
         return 41;
     }
     if (task_id_one(5) != KERR_INVALID) {
@@ -232,7 +233,10 @@ static int32_t check_devices(void)
 {
     volatile uint32_t *resonance = (volatile uint32_t *)PTEST_SOUND_RESONANCE;
 
-    if (SoundAcquire() != 0) {
+    if (DriverRequest(DRIVER_SEQUENCER, SEQ_REQUEST_STATE, 0, 0, 0) != KERR_INVALID ||
+        DriverRequest(DRIVER_SOUND, SOUND_REQUEST_STEP, 0, 0, 0) != KERR_REFUSED ||
+        DriverRequest(DRIVER_SOUND, SOUND_REQUEST_STEP, 8, 0, 0) != KERR_INVALID ||
+        SoundAcquire() != 0) {
         return 60;
     }
     *resonance = 9u;

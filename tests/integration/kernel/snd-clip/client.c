@@ -145,7 +145,9 @@ int main(int argc, char **argv)
     bool ok = snd_init() == OK && reject_invalid() && replace_after_prefix(false, delegated) &&
               replace_after_prefix(true, delegated) && (!delegated || recover_after_overlap()) &&
               snd_shutdown() == OK;
-    *CONS32_IRQ_ENABLE = irq;
+    if (force_cpu) {
+        *CONS32_IRQ_ENABLE = irq;
+    }
     if (ok) {
         Print("snd-clip lifecycle passed\n");
     }

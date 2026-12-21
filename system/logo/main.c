@@ -62,7 +62,9 @@ static const uint32_t palette[16] = {0,        0x1d2b53, 0x7e2553, 0x008751, 0xa
  * for the window in that case, leaving the desktop's sixteen colours alone. */
 static void window_colours(uint32_t *pixels)
 {
-    if (CONS32_PALETTE[7] != CONS32_PALETTE[0] && CONS32_PALETTE[7] != CONS32_PALETTE[1]) {
+    int32_t ink = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_DESKTOP_RGB, 7, 0, 0);
+    if (ink >= 0 && ink != DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_DESKTOP_RGB, 0, 0, 0) &&
+        ink != DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_DESKTOP_RGB, 1, 0, 0)) {
         return;
     }
     for (int i = 0; i < 16; i++) {

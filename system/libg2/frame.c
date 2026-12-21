@@ -18,6 +18,12 @@
  * start between the two reads is seen as a start. (As poll in system/libgfx/v2_fence.c.) */
 static Cons32DeviceStatus poll(uint32_t fence, uint32_t event)
 {
+    if (program_limit() == 0xF0000000u) {
+        if (GFX2_REACHED(gfx2_state.base, fence)) {
+            return CONS32_DEVICE_OK;
+        }
+        return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_FENCE, fence, event != CONS32_G2_STARTED, 0);
+    }
     uint32_t status = *CONS32_GFX2_STATUS;
     uint32_t commit = CONS32_GFX2_COMMIT_STATE(status);
 
@@ -37,14 +43,21 @@ Cons32DeviceStatus g2_slot_wait(bool sleeps)
     if (g2_state.probe_wait != NULL) {
         g2_state.probe_wait();
     }
-    sleeps = sleeps && __builtin_rdctx(7) != 0;
+    sleeps = sleeps && g2_interrupts_enabled();
     uint32_t first = *CONS32_VIDEO_FRAME;
     for (;;) {
-        Cons32DeviceStatus status = g2_access();
-        if (status == CONS32_DEVICE_OK) {
-            status = poll(gfx2_state.issued, CONS32_G2_STARTED);
-            if (status == CONS32_DEVICE_OK && gfx2_slot_busy()) {
-                status = CONS32_DEVICE_PENDING;
+        Cons32DeviceStatus status;
+        if (program_limit() == 0xF0000000u && g2_state.owner == program_task_id() && g2_state.open &&
+            !GFX2_REACHED(gfx2_state.base, gfx2_state.issued)) {
+            status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, gfx2_state.issued, g2_state.epoch,
+                                   GFX_POLL_SLOT);
+        } else {
+            status = g2_access();
+            if (status == CONS32_DEVICE_OK) {
+                status = poll(gfx2_state.issued, CONS32_G2_STARTED);
+                if (status == CONS32_DEVICE_OK && gfx2_slot_busy()) {
+                    status = CONS32_DEVICE_PENDING;
+                }
             }
         }
         if (status != CONS32_DEVICE_PENDING) {
@@ -78,17 +91,23 @@ Cons32DeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeou
         return CONS32_DEVICE_INVALID;
     }
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
+    bool guarded = program_limit() == 0xF0000000u && !GFX2_REACHED(gfx2_state.base, fence);
     bool publication = timeout_ms == FOREVER && event == CONS32_G2_PUBLISHED;
     bool starting = event == CONS32_G2_STARTED && timeout_ms != 0;
     for (;;) {
         /* Both waits compare against the publication count from before the fence poll. */
         uint32_t published = publication || starting ? *CONS32_GFX2_FRAME_PUBLISHED : 0;
         bool blocked = starting && gfx2_start_blocked(published);
-        status = poll(fence, event);
+        if (guarded) {
+            status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, fence, g2_state.epoch,
+                                   event == CONS32_G2_PUBLISHED ? GFX_POLL_PUBLISHED : 0);
+        } else {
+            status = poll(fence, event);
+        }
         if (status != CONS32_DEVICE_PENDING || timeout_ms == 0) {
             return status;
         }
-        if (__builtin_rdctx(7) == 0) {
+        if (!g2_interrupts_enabled()) {
             return CONS32_DEVICE_BUSY;
         }
         if (timeout_ms != FOREVER && GFX2_REACHED(*CONS32_VIDEO_FRAME, deadline)) {
@@ -101,9 +120,11 @@ Cons32DeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeou
         } else {
             gfx_wait(starting ? CONS32_GFX_WAIT_NONE : CONS32_GFX_WAIT_FRAME);
         }
-        status = g2_access();
-        if (status != CONS32_DEVICE_OK) {
-            return status;
+        if (!guarded) {
+            status = g2_access();
+            if (status != CONS32_DEVICE_OK) {
+                return status;
+            }
         }
     }
 }

@@ -39,7 +39,7 @@ static Cons32DeviceStatus settle(bool sleeps)
  * before it, which has started, and the next commit does not wait on it. */
 Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
+    bool sleeps = g2_interrupts_enabled();
     Cons32DeviceStatus status;
 
     for (;;) {
@@ -108,7 +108,7 @@ Cons32DeviceStatus g2_wait_published(uint32_t stamp)
         if (gfx2_list_error(*CONS32_GFX2_STATUS, stamp)) {
             return CONS32_DEVICE_INVALID;
         }
-        if (__builtin_rdctx(7) == 0) {
+        if (!g2_interrupts_enabled()) {
             return CONS32_DEVICE_BUSY;
         }
         gfx_wait(CONS32_GFX_WAIT_FRAME);

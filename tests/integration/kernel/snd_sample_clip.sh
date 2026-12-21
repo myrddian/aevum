@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: snd_sample_clip.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND
+# Usage: snd_sample_clip.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND SUPERVISOR
 set -eu
 
 mcp=$1
@@ -30,17 +30,16 @@ STEP_CLOCKS=30000000
 "$ld" --libc "$libc" -o "$scratch/SNDPCM" "$scratch/client.o" "$libsnd"
 cp "$system_img" "$scratch/clip.img"
 "$disk_tool" "$scratch/clip.img" put "$scratch/SNDPCM" /BIN/SNDPCM
-start clip
-cmd 'run sndpcm'
-cmd 'run sndpcm cpu'
-finish "$scratch/clip.img"
-
 for run in 1 2; do
     command='run sndpcm'
     if [ "$run" -eq 2 ]; then
         command='run sndpcm cpu'
+        kernel=$9  # Only the forced CPU case masks the hardware IRQ.
     fi
-    expect "$run" "/> $command" 'any(.[]; . == "exit 85") and
+    start "clip$run"
+    cmd "$command"
+    finish "$scratch/clip.img"
+    expect 1 "/> $command" 'any(.[]; . == "exit 85") and
         any(.[]; . == "snd-sample-clip lifecycle passed")'
 done
 echo 'snd-sample-clip: validation, pinning, retrigger, stealing, refusal and suffix recovery passed'

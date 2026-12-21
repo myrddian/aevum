@@ -118,6 +118,7 @@ class Pane {
     I32 node;
     Bool inset;    // text client inside a floating window frame
     Bool focused;  // its title is drawn in inverse video
+    Bool resize_deferred; // live resize to perform during raster publication
     Bool resize_pending; // ConResize failed; PaneCheck tries again
     I32 console;   // its console id, made by the GUI
     I32 task;      // the program's task id, or a negative error from TaskRunWith
@@ -142,6 +143,7 @@ class Pane {
     I32 cursor_x;  // the cell the cursor is drawn in, or -1
     I32 cursor_y;
     U8 *cells;
+    I32 capacity; // shadow cells, including a spare title row
 #ifdef GUI_V2
     // The final run of matching packed glyphs in each shadow row, before edge transparency.
     U32 tail[PANE_ROWS_MAX];

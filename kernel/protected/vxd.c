@@ -32,7 +32,28 @@ static const PDriver *find_driver(const PDriver *drivers, uint32_t count, uint32
 /* The driver that owns va, or NULL: sound (vxd_sound.c), graphics and system. */
 const PDriver *protected_driver_of(uint32_t va)
 {
-    const PDriver *driver = find_driver(protected_drivers, protected_driver_count, va);
+    const PDriver *driver;
+
+    if ((va >> 12) == 0xF005Cu) {
+        return &protected_graphics_drivers[GFX_REG_DRIVER];
+    }
+    if (va >= 0xF0260000u && va < 0xF0265000u) {
+        return &protected_graphics_drivers[GFX_LIST_DRIVER];
+    }
+    if (va < 0xF0000000u) {
+        return NULL;
+    }
+    if ((va >> 12) == 0xF005Bu) {
+        return &protected_drivers[0];
+    }
+    if (va >= 0xF02A0000u && va < 0xF02AC000u) {
+        return &protected_graphics_drivers[GFX_MAP_DRIVER];
+    }
+    driver = protected_legacy(va);
+
+    if (driver == NULL) {
+        driver = find_driver(protected_drivers, protected_driver_count, va);
+    }
 
     if (driver == NULL) {
         driver = find_driver(protected_graphics_drivers, protected_graphics_driver_count, va);
@@ -50,6 +71,40 @@ static uint32_t opcode_at(const PProcess *process)
     uint32_t code = protected_translate(process, process->frame[PFRAME_PC], PTE_V | PTE_U | PTE_X);
 
     return code != 0 ? *(const uint8_t *)code : 0u;
+}
+
+/* Only a single bounded driver operation may run on the exit stack.
+ * There is no scheduling, user copy or page allocation on this path.
+ * Leave a refused transaction for termination without replaying it. */
+bool protected_fast_device(PProcess *p)
+{
+    uint32_t va = p->frame[PFRAME_FAULT_ADDRESS];
+    uint32_t op;
+
+    if (va < 0xF0000000u ||
+        (p->status & ~MMU_STATUS_WRITE) != (MMU_STATUS_USER | MMU_KIND_ABSENT)) {
+        return false;
+    }
+    op = opcode_at(p);
+    if ((op == 0x3Eu || op == 0x40u) && protected_short_move(p, op)) {
+        protected_stats.devices++;
+        return true;
+    }
+    if (op != 0x0Cu && op != 0x0Du && op != 0x18u && op != 0x19u && op != 0x1Bu && op != 0x1Cu) {
+        return false;
+    }
+    if (op == 0x0Cu || op == 0x0Du) {
+        return protected_word(p, op);
+    }
+    if (!protected_driver_of(va)) {
+        return false;
+    }
+    if (!protected_scalar(p, op)) {
+        p->rejected = true;
+        return false;
+    }
+    protected_stats.devices++;
+    return true;
 }
 
 /* The decoder of each operation owns the frame edits on success. */

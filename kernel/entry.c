@@ -69,7 +69,7 @@ bool entry_name_equal(const uint8_t *a, const uint8_t *b)
     uint32_t i;
 
     for (i = 0; i < NAME_BYTES; i++) {
-        if (fold(a[i]) != fold(b[i])) {
+        if (a[i] != b[i] && fold(a[i]) != fold(b[i])) {
             return false;
         }
     }

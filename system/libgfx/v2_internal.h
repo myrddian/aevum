@@ -16,40 +16,7 @@ bool gfx2_target_allowed(void);
 #define GFX2_RASTER_STAGING 0x400000u
 #define GFX2_BITMAP_BASE 0x500000u
 
-/* The list bank: a one-word gate before each part, and END in the last word. */
-#define GFX2_OWNER_GATE 0u
-#define GFX2_OWNER_FIRST 1u
-#define GFX2_SCENE_GATE 512u
-#define GFX2_SCENE_FIRST 513u
-#define GFX2_LIST_END 1023u
-#define GFX2_JUMP(target) (0x01000000u | (uint32_t)(target))
-#define GFX2_FENCE 0x40000000u
-
-/* The descriptor bank's slots. */
-#define GFX2_SLOT_FRAME 0u
-#define GFX2_SLOT_RASTER 1u
-#define GFX2_SLOT_RASTER_FRONT 2u
-#define GFX2_SLOT_OWNER_SURFACES 3u /* to 15 */
-#define GFX2_OWNER_SURFACES 13u
-#define GFX2_SLOT_SCENE_SURFACES 16u /* to 31 */
-#define GFX2_SLOT_SPRITES 32u /* to 159 */
-#define GFX2_SLOT_PROGRAMS 160u /* to 164 */
-#define GFX2_SLOT_UNIFORMS 165u
-#define GFX2_SLOT_SCENE_TRANSFERS 166u /* to 191 */
-#define GFX2_SLOT_OWNER_TRANSFERS 192u /* to 254 */
-#define GFX2_SLOT_GATES 255u
-#define GFX2_SCENE_WRITER 4u /* task that last used the scene stores and TRAM, zero for owner */
-#define GFX2_SCENE_AUTHOR 5u /* lessee of an armed scene, zero for owner */
-#define GFX2_OWNER_WIDE 6u /* owner batch has borrowed scene transfer slots */
-#define GFX2_PREVIOUS_SIZE 7u /* scene size before an armed flip */
-
-/* The frame descriptor: two raster pages, two scene pages, SCENE_SIZE and the flags. */
-#define GFX2_FRAME_SCENE_SIZE 4u
-#define GFX2_FRAME_FLAGS 5u
-#define GFX2_FRAME_RASTER_VALID 0x01u
-#define GFX2_FRAME_SCENE_VALID 0x02u
-#define GFX2_FRAME_FLIP_RASTER 0x10u
-#define GFX2_FRAME_FLIP_SCENE 0x20u
+#include <gfx_working_set.h>
 
 /* The fixed VRAM map's display pages: the 1024 raster pair and the scene pair. */
 #define GFX2_RASTER_1024_0 0x000000u
@@ -78,14 +45,6 @@ bool gfx2_target_allowed(void);
 #define GFX2_PART_COST 8000000u
 #define GFX2_OWNER_SLOTS 63u /* transfer slots 192 to 254, */
 #define GFX2_SCENE_SLOTS 160u /* and 32 to 191 while the batch has no scene and no lessee */
-
-/* Sequence numbers wrap: a has reached b when (a - b) mod 2^32 is below 2^31. */
-#define GFX2_REACHED(a, b) ((uint32_t)((a) - (b)) < 0x80000000u)
-
-/* The parts of a commit. GFX2_PART_BOTH arms the owner part and the scene part in one span, for
- * a scene that joins the batch's frame: its flip argument has the raster flip in bit 0 and the
- * scene flip in bit 1. */
-enum { GFX2_PART_OWNER, GFX2_PART_SCENE, GFX2_PART_BOTH };
 
 /* The session's side of the working set. Stamps and fences are COMMIT_SEQ values. */
 typedef struct {
@@ -146,13 +105,15 @@ bool gfx2_started(uint32_t stamp);
 bool gfx2_published(uint32_t stamp);
 bool gfx2_list_error(uint32_t status, uint32_t stamp);
 void gfx2_fences_note(void);
+void gfx2_fences_observe(uint32_t published, uint32_t started);
+bool gfx2_submit_once(uint32_t part, uint32_t flip, uint32_t *result);
 Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms);
 Cons32DeviceStatus gfx2_idle(void);
 void gfx2_frame_status(Cons32GfxFrame *out);
 
 /* Yield for a slot when scheduling is possible. Preserve the masked caller's BUSY path. */
 #define GFX2_WAIT_HINT()                                                                           \
-    (gfx2_state.settling || (__builtin_rdctx(7) != 0 && gfx2_slot_busy()) ? CONS32_GFX_WAIT_NONE   \
+    (gfx2_state.settling || (GFX_CAN_SLEEP() && gfx2_slot_busy()) ? CONS32_GFX_WAIT_NONE   \
                                                                           : CONS32_GFX_WAIT_FRAME)
 
 /* v2_session.c: sessions under the V2 driver. gfx2_open and gfx2_close begin the operation that
@@ -295,6 +256,7 @@ Cons32DeviceStatus gfx2_upload_step(uint32_t vram, const uint8_t *bytes, uint32_
 Cons32DeviceStatus gfx2_upload_rows(uint32_t vram, const uint8_t *source, uint32_t stride,
                                     uint32_t width, uint32_t rows, uint32_t pitch);
 Cons32DeviceStatus gfx2_uploads_drained(void);
+void gfx2_upload_init(void);
 bool gfx2_upload_direct(const uint8_t *bytes, uint32_t length);
 void gfx2_pack_begin(uint32_t vram);
 uint32_t gfx2_pack_room(void);

@@ -119,7 +119,9 @@ static U0 DeskMove(class Pane *p, I32 slot, I32 x, I32 y, I32 w, I32 h)
     CoreRect old = Bounds(p);
     PaneMove(p, slot, x, y, w, h);
     LayoutDamage(Bounds(p));
-    LayoutDamage(old);
+    if (x != old.x || y != old.y || w < old.w || h < old.h) {
+        LayoutDamage(old);
+    }
 }
 
 static U0 DeskFocus(class GuiState *g, I32 slot)

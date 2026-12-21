@@ -60,15 +60,19 @@ static bool waiting(LispProcessState state)
 
 /* Requeues every waiting process that is due. Processes only start waiting inside a quantum,
  * which sets execution->waiting, so the scan is skipped while no process waits. */
-void lisp_wake_waiters(LispWorld *world)
+void lisp_wake_waiters(LispWorld *world, uint32_t edge)
 {
     LispExecution *execution = world->execution;
     if (!execution->waiting) {
         return;
     }
-    WakeClock clock = {false, false, 0, 0};
-    bool still_waiting = false;
-    for (uint32_t i = 0; i < LISP_PROCESS_LIMIT; i++) {
+    WakeClock clock = {false, edge != 0, 0, edge};
+    uint32_t pending = execution->waiting;
+    execution->waiting = 0;
+    for (uint32_t i = 0; pending; i++, pending >>= 1) {
+        if (!(pending & 1u)) {
+            continue;
+        }
         LispProcess *process = &execution->processes[i];
         if (!waiting(process->state)) {
             continue;
@@ -77,10 +81,9 @@ void lisp_wake_waiters(LispWorld *world)
             process->state = LISP_READY;
             lisp_enqueue(execution, i);
         } else {
-            still_waiting = true;
+            execution->waiting |= 1u << i;
         }
     }
-    execution->waiting = still_waiting;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

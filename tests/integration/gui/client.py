@@ -78,7 +78,10 @@ def run(machine):
         machine.step(50_000_000)
     consoles = machine.tool("console_list")["consoles"]
     machine.tool("console_send", id=3, text="run /WORK/PROBE\n")
-    machine.step(45_000_000)
+    for _ in range(4):
+        machine.step(30_000_000)
+        if "exit 0" in lines(machine, 3):
+            break
     expect(machine, "exit 0" in lines(machine, 3))
     machine.tool("console_send", id=3, text="run /DEMO/SWATCHES\n")
     machine.step(35_000_000)

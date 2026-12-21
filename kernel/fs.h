@@ -149,6 +149,7 @@ int32_t dir_scan(uint32_t dir, DirVisit visit, void *context, DirSlot *slot);
 int32_t dir_visit_other(const uint8_t *raw, void *context);
 int32_t dir_read_slot(uint32_t dir, uint32_t index, DirEntry *entry, uint8_t *first);
 int32_t dir_open(KPath *path, uint32_t count, uint32_t *dir);
+void dir_forget(void);
 int32_t dir_find(uint32_t dir, const uint8_t *name, DirSlot *slot, DirEntry *entry);
 int32_t dir_has_slot(uint32_t dir, bool *has_slot);
 int32_t dir_add(uint32_t dir, const DirEntry *entry);

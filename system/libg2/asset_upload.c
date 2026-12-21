@@ -7,6 +7,7 @@
 
 #include "atlas.h"
 #include "internal.h"
+#include <cons32_g2_driver.h>
 
 /* Classify the whole upload once. A direct upload pushes up to SPAN_CHUNKS chunks, each with its
  * own OPEN and MOVEW, in one ownership and epoch guard; every retry after sleeping guards again. */
@@ -75,6 +76,22 @@ static Cons32DeviceStatus push_span(uint32_t vram, const uint8_t *bytes, uint32_
     return status;
 }
 
+/* A protected caller can submit one contiguous chunk or up to four
+ * short, equally spaced rows with a single claim and epoch check.
+ * Keep probe hooks on the original per-span path. */
+static uint32_t push_rows(uint32_t vram, const uint8_t *bytes, uint32_t width,
+                          uint32_t rows, uint32_t stride)
+{
+    if (g2_state.probe || g2_state.probe_before || program_limit() != 0xF0000000u ||
+        g2_state.owner != program_task_id()) {
+        return 0;
+    }
+    uint32_t desc[4] = {vram, width, rows, stride};
+    int32_t result = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PUSH, (uint32_t)bytes,
+                                    (uint32_t)desc, g2_state.epoch);
+    return result < 0 ? 0 : result;
+}
+
 /* Pack outside the guard if the block operation cannot read the source.
  * Snapshot a refusal before restoring interrupts. Only a completed chunk
  * advances the caller's progress, so a handover leaves an exact prefix. */
@@ -87,6 +104,17 @@ static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t l
     while (sent < length) {
         uint32_t count = length - sent > CHUNK_BYTES ? CHUNK_BYTES : length - sent;
         uint32_t frames = 0, yields = 0;
+        if (direct && length <= CHUNK_BYTES) {
+            uint32_t pushed = push_rows(vram + sent, bytes + sent, count, 1, count);
+            if (pushed & GFX_PUSH_ERROR) {
+                status = CONS32_DEVICE_REFUSED;
+                break;
+            }
+            if (pushed) {
+                sent += count;
+                continue;
+            }
+        }
         if (!direct) {
             gfx2_pack_begin(vram + sent);
             gfx2_pack_add(bytes + sent, count, 0);
@@ -124,9 +152,64 @@ static Cons32DeviceStatus upload(uint32_t vram, const uint8_t *bytes, uint32_t l
     return status;
 }
 
-Cons32DeviceStatus g2_upload_chunk(uint32_t vram, const uint8_t *bytes, uint32_t count)
+/* A refused OPEN leaves the row untouched. Run the normal bounded wait
+ * starting at that row, never the rows already consumed by PUSH. */
+Cons32DeviceStatus g2_upload_rows(uint32_t vram, const uint8_t *bytes, uint32_t width,
+                                  uint32_t rows, uint32_t stride, uint32_t *sent)
 {
-    return upload(vram, bytes, count, NULL);
+    uint32_t result = push_rows(vram, bytes, width, rows, stride);
+    uint32_t done = result & ~GFX_PUSH_ERROR;
+    *sent += done * width;
+    if (result & GFX_PUSH_ERROR) {
+        return CONS32_DEVICE_REFUSED;
+    }
+    for (uint32_t i = done; i < rows; i++) {
+        Cons32DeviceStatus status = upload(vram + i * stride, bytes + i * width, width, NULL);
+        if (status != CONS32_DEVICE_OK) {
+            return status;
+        }
+        *sent += width;
+    }
+    return CONS32_DEVICE_OK;
+}
+
+/* GFXCORE has a frozen run of packed rows. Validate its entire extent
+ * once. A guarded retry can stop mid-run, so always account for the
+ * exact byte prefix already transferred, including a partial wide row. */
+Cons32DeviceStatus g2_driver_upload_rows(uint32_t asset, uint32_t offset, const uint8_t *bytes,
+                                         uint32_t width, uint32_t rows, uint32_t stride, uint32_t *done)
+{
+    Cons32DeviceStatus status = g2_access();
+    if (status) {
+        return status;
+    }
+    G2Asset *entry = g2_asset_entry(asset);
+    if (!entry || !rows || !width || ((width | stride | offset) & 3u) || stride < width ||
+        offset > entry->bytes || width > entry->bytes - offset ||
+        rows - 1u > (entry->bytes - offset - width) / stride ||
+        !g2_byte_buffer(bytes, rows * width) || !g2_word_buffer(done, sizeof(*done))) {
+        return CONS32_DEVICE_INVALID;
+    }
+    uint32_t sent = 0;
+    uint32_t dst = entry->vram + offset;
+    while (rows && !status) {
+        uint32_t n = rows < GFX_PUSH_ROWS ? rows : GFX_PUSH_ROWS;
+        if (width <= CHUNK_BYTES / GFX_PUSH_ROWS) {
+            status = g2_upload_rows(dst, bytes + sent, width, n, stride, &sent);
+        } else {
+            uint32_t partial = 0;
+            n = 1;
+            status = upload(dst, bytes + sent, width, &partial);
+            sent += partial;
+        }
+        rows -= n;
+        dst += n * stride;
+    }
+    if (sent >= width) {
+        entry->lost = false;
+    }
+    *done = sent;
+    return status;
 }
 
 /* The session first, then the arguments: a call that returns INVALID has sent nothing. *done

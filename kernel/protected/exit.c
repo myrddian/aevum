@@ -55,13 +55,28 @@ static void detach_process(Task *task)
 
     if (process) {
         processes[task->entry->id] = NULL;
-        protected_destroy(process);
+        protected_depart(process);
+    } else {
+        protected_cancel(task->entry->id);
+    }
+}
+
+static void unmap_console(uint32_t id)
+{
+    for (uint32_t i = 0; i < TASK_CAPACITY; i++) {
+        if (processes[i]) {
+            if (!vcon_retains_surface(i)) {
+                protected_unmap(processes[i], SURFACE_VA(id), 0x100000u);
+            }
+            protected_unmap(processes[i], HISTORY_VA(id), 0x10000u);
+        }
     }
 }
 
 void protected_attach(PProcess *process)
 {
     process_release = &detach_process;
+    console_unmap = &unmap_console;
     process->task = sched_current();
     processes[process->task->entry->id] = process;
 }
@@ -73,6 +88,33 @@ PProcess *protected_current(void)
     PProcess *process = processes[task->entry->id];
 
     return process != NULL && process->task == task ? process : NULL;
+}
+
+/* Count virtual heap reservations while the task is pinned. The kernel
+ * entry in the public task table is never a user-callable address. */
+int32_t protected_task_info(int32_t id, KTaskInfo *info)
+{
+    int32_t result;
+    uint32_t i;
+
+    kernel_lock();
+    result = TaskInfo(id, info);
+    if (result == 0) {
+        PProcess *process = processes[id];
+
+        info->entry = 0;
+        if (process && process->space) {
+            process = process->space;
+            info->heap_pages = 0;
+            for (i = 0; i < process->count; i++) {
+                PRun *run = &process->runs[i];
+
+                info->heap_pages += (run->end - run->base) / PAGE_SIZE;
+            }
+        }
+    }
+    kernel_unlock();
+    return result;
 }
 
 /* After any edit of any process's tables: the next entry writes ROOT, which empties both TLBs,
@@ -124,11 +166,21 @@ static void protected_serve(void)
     uint32_t kind = process->status & MMU_STATUS_KIND;
 
     PPROBE(PPROBE_SERVE);
+    if (process->rejected) {
+        terminate(process);
+    }
     if (kind == MMU_KIND_TRAP && process->frame[PFRAME_REASON] == TRAP_SYSCALL) {
         protected_syscall(process);
     } else if (kind == MMU_KIND_IRQ) {
         protected_stats.interrupts++; /* served when this context enabled interrupts */
-    } else if (!protected_device(process) && !protected_instruction(process) && !protected_repair(process)) {
+        /* sched_restart drops the user lock directly. Give a partially
+         * drained input FIFO the same fresh IRQ span as kernel_unlock.
+         * A user loop might never read input or take another slow call. */
+        if (input_paused) {
+            input_resume_open();
+        }
+    } else if (!protected_device(process) && !protected_instruction(process) && !protected_repair(process) &&
+               !protected_seal(process) && !protected_recover(process)) {
         terminate(process);
     }
     protected_enter(process);
@@ -169,6 +221,12 @@ void ProtectedExit(void)
         PPROBE(PPROBE_RESUME);
         pprobe_finish();
         __builtin_wrctx_mmu(MMU_RESUME, (uint32_t)process->frame);
+    }
+    if (process && (status & MMU_STATUS_USER) && process->task == sched_current()) {
+        process->status = status;
+        if (protected_fast_device(process) || protected_instruction(process)) {
+            __builtin_wrctx_mmu(MMU_RESUME, (uint32_t)process->frame);
+        }
     }
     exit_to_task(process, status);
 }

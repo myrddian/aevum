@@ -11,7 +11,7 @@
 
 #define LISP_PROCESS_LIMIT 8u
 #define LISP_FRAME_LIMIT 1024u
-#define LISP_FRAME_INLINE 12u
+#define LISP_FRAME_INLINE 16u
 #define LISP_NATIVE_SLOTS 288u
 #define LISP_NO_PROCESS LISP_PROCESS_LIMIT
 #define LISP_NO_SLOT 0xffffffffu
@@ -91,7 +91,7 @@ struct LispExecution {
     uint32_t ready[LISP_PROCESS_LIMIT];
     uint32_t first, count, next_id, active;
     /* Set when a quantum leaves a process waiting; lisp_wake_waiters clears it. */
-    bool waiting;
+    uint32_t waiting; /* one bit per waiting process */
 };
 
 LispFrame *lisp_push_frame(LispWorld *, LispProcess *, LispFrameKind, uint32_t);
@@ -107,11 +107,13 @@ void lisp_drop_frames(LispWorld *, LispProcess *);
 
 bool lisp_execution_init(LispWorld *);
 bool lisp_run_ready(LispWorld *);
+bool lisp_run_ready_at(LispWorld *, uint32_t edge);
 bool lisp_workers_pending(const LispWorld *);
+LispValue lisp_apply_values(LispWorld *, LispValue function, LispValue arguments);
 LispValue lisp_wait_eval(LispWorld *);
 void lisp_queue_top(LispWorld *);
 void lisp_enqueue(LispExecution *, uint32_t);
-void lisp_wake_waiters(LispWorld *);
+void lisp_wake_waiters(LispWorld *, uint32_t edge);
 void lisp_dispatch_frame(LispWorld *, LispProcess *, LispFrame *);
 void lisp_eval_step(LispWorld *, LispProcess *, LispFrame *);
 bool lisp_next_form(LispWorld *, LispFrame *, LispValue *, const char *);

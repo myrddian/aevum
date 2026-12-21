@@ -5,6 +5,7 @@
  */
 
 #include "protected.h"
+#include "../fs.h"
 
 /* The file system calls of protected programs (kernel ABI v17, Files). A path is copied in and
  * checked to fit DIR_PATH_MAX. A data buffer is staged in kernel pages, so the file system sees
@@ -207,7 +208,20 @@ static int32_t call_dir_change(const uint32_t *a)
     return call_path(&DirChange, a);
 }
 
+/* FSCK reads one sector. DiskRead never receives a user pointer. */
+static int32_t call_sector(const uint32_t *a)
+{
+    Sector sector;
+    int32_t result = user_check(a[1], SECTOR_BYTES, true);
+
+    if (result == 0) {
+        result = DiskRead(a[0], sector.bytes);
+    }
+    return result ? result : user_copy_out(a[1], sector.bytes, SECTOR_BYTES);
+}
+
 const PService protected_file_services[] = {
+    { &DiskRead, 2, false, false, &call_sector },
     { &FileRead, 3, false, false, &call_file_read },
     { &FileReadAt, 4, false, false, &call_file_read_at },
     { &FileWrite, 3, false, false, &call_file_write },

@@ -6,6 +6,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 #include <cons32_g2_driver.h>
 
 /* These entry points accept resolved arguments. Protect each device write against
@@ -19,10 +20,16 @@
  * epoch after this observation. A discarded stamp still needs the full poll. */
 static Cons32DeviceStatus writable(void)
 {
-    if (!g2_state.probe_wait && !gfx2_slot_busy() && gfx2_started(gfx2_state.issued)) {
-        return CONS32_DEVICE_OK;
+    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+
+    if (g2_state.probe_wait || (!g2_state.writable &&
+        (gfx2_slot_busy() || !gfx2_started(gfx2_state.issued)))) {
+        status = g2_slot_wait(true);
     }
-    return g2_slot_wait(true);
+    /* Protected callers cannot ring COMMIT behind the VxD. Recheck
+     * ownership and epoch at every span, even on this path. */
+    g2_state.writable = !status && g2_state.raw && program_limit() == 0xF0000000u;
+    return status;
 }
 
 Cons32DeviceStatus g2_driver_words(uint32_t first, const uint32_t *words, uint32_t count)
@@ -47,6 +54,19 @@ Cons32DeviceStatus g2_driver_slot(uint32_t slot, const uint32_t *words)
     return status;
 }
 
+/* The protected driver accepts the same transfer slots in checked groups.
+ * A short tail still fits directly in the commit guard. */
+static Cons32DeviceStatus patch_group(const Cons32G2Patch *patches, uint32_t n)
+{
+    uint32_t pairs[2 * GFX_PATCH_MAX];
+
+    for (uint32_t i = 0; i < n; i++) {
+        pairs[2 * i] = patches[i].slot * CONS32_GFX2_SLOT_WORDS + patches[i].word;
+        pairs[2 * i + 1] = patches[i].value;
+    }
+    return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PATCH, (uint32_t)pairs, n, g2_state.epoch);
+}
+
 static Cons32DeviceStatus patch_runs(const Cons32G2Patch *patches, uint32_t count,
                                      uint32_t *written)
 {
@@ -56,11 +76,19 @@ static Cons32DeviceStatus patch_runs(const Cons32G2Patch *patches, uint32_t coun
         uint32_t run = left < RUN_WORDS ? left : RUN_WORDS;
         uint32_t enabled = g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
-            left -= run;
-            do {
-                CONS32_GFX2_SLOT(patches->slot)[patches->word] = patches->value;
-                patches++;
-            } while (--run);
+            if (program_limit() == 0xF0000000u) {
+                status = patch_group(patches, run);
+                if (!status) {
+                    left -= run;
+                    patches += run;
+                }
+            } else {
+                left -= run;
+                do {
+                    CONS32_GFX2_SLOT(patches->slot)[patches->word] = patches->value;
+                    patches++;
+                } while (--run);
+            }
         }
         g2_guard_end(enabled);
     }
@@ -200,7 +228,7 @@ static void committed(uint32_t stamp, uint32_t flags)
 Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t count,
                                           uint32_t flags, uint32_t *fence, uint32_t *written)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
+    bool sleeps = g2_interrupts_enabled();
     bool was_free = false;
     if (g2_state.single_raster && (g2_raw_has_scene() || (flags & CONS32_G2_RAW_FLIP_SCENE))) {
         *written = 0;
@@ -209,7 +237,7 @@ Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t
     /* Keep at most thirteen trailing patches in the guard that writes
      * the frame flags, CONTROL and COMMIT. A BUSY retry writes no tail. */
     uint32_t tail = count % RUN_WORDS;
-    if (tail > RUN_WORDS - 3u) {
+    if (tail > RUN_WORDS - 3u || (tail && program_limit() == 0xF0000000u)) {
         tail = 0;
     }
     Cons32DeviceStatus status;
@@ -221,6 +249,7 @@ Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t
         status = writable();
     }
     while (status == CONS32_DEVICE_OK) {
+        g2_state.writable = false;
         status = commit_start(flags, &was_free, patches, tail);
         if (status != CONS32_DEVICE_BUSY || !sleeps) {
             break;

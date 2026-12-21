@@ -15,6 +15,24 @@
 
 static Sector work;
 
+/* A successful path repeatedly statted between streamed reads. Keep only
+ * the slot location. Re-read its sector even on a hit to observe media
+ * changes. Any write or remount invalidates the chain and slot hints. */
+typedef struct DirHint {
+    uint32_t dir;
+    DirSlot slot;
+    uint8_t name[NAME_BYTES];
+} DirHint;
+
+static DirHint hints[8];
+
+void dir_forget(void)
+{
+    for (uint32_t i = 0; i < 8; i++) {
+        hints[i].name[0] = 0;
+    }
+}
+
 /* The sector of a directory's nth sector, or 0 past its end. */
 static uint32_t nth_sector(uint32_t dir, uint32_t n)
 {
@@ -96,10 +114,26 @@ static int32_t visit_name(const uint8_t *raw, void *context)
  * error. */
 int32_t dir_find(uint32_t dir, const uint8_t *name, DirSlot *slot, DirEntry *entry)
 {
+    DirHint *hint = &hints[(dir ^ name[0] ^ (name[1] >> 1)) & 7u];
+    if (hint->name[0] && hint->dir == dir && entry_name_equal(hint->name, name)) {
+        DirSlot saved = hint->slot;
+        int32_t status = disk_read(saved.sector, &work);
+        if (status) {
+            return status;
+        }
+        const uint8_t *raw = work.bytes + saved.index * ENTRY_BYTES;
+        if (hint->name[0] && visit_name(raw, (void *)name)) {
+            *slot = saved;
+            entry_decode(raw, entry);
+            return 1;
+        }
+    }
     int32_t result = dir_scan(dir, &visit_name, (void *)name, slot);
-
     if (result == 1) {
         entry_decode(&work.bytes[ENTRY_BYTES * slot->index], entry);
+        hint->dir = dir;
+        hint->slot = *slot;
+        memcpy(hint->name, entry->name, NAME_BYTES);
     }
     return result;
 }

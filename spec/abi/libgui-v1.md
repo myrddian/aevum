@@ -281,6 +281,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_pixels(&w)` | Writable back image, or NULL for an empty window or one closed by the user |
 | `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
 | `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
+| `gui_present_pair(&w, rects)` | Copy two rectangles from the same writable page in a single message |
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
 | `gui_close(&w)` | 0 after closing and releasing local resources, including after a user close |
 
@@ -312,6 +313,11 @@ outside the rectangle on that page can be stale. Rebuild the full page
 before a subsequent full swap. Invalid rectangles return KERR_INVALID
 without changing either page. An older GUI that does not recognise the
 request also returns KERR_INVALID.
+
+A paired update takes eight signed words, two consecutive sets of x, y, width
+and height. The server checks both rectangles before copying either. The same
+page ownership and reply rules apply. A server that accepts only a single
+rectangle rejects the longer message with KERR_INVALID.
 
 The GUI can read its front image again after a resize, frame switch or
 screen loan. Both replies acknowledge acceptance. They make no guarantee
@@ -452,7 +458,7 @@ other direction as a one-way post with the event word in `type`.
 | 8, clipboard get | Type |
 | 9, clipboard list | Empty |
 | 10, clipboard clear | Empty |
-| 11, present rectangle | Same `KSharedRange` as type 2 followed by signed x, y, width and height |
+| 11, present rectangle | Same `KSharedRange` as type 2 followed by one or two signed x, y, width, height tuples |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated

@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 static uint32_t active_fence;
 static bool fence_live;
@@ -19,6 +20,18 @@ bool gfx_signed_half(int32_t value)
  * own to wait for. */
 Cons32DeviceStatus gfx_scene_guard(void)
 {
+    if (!gfx_state.scene && !gfx_state.detached && program_limit() == 0xF0000000u) {
+        int32_t route = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_ROUTE, gfx_state.flips,
+                                      gfx_state.raster | (gfx_state.mode << 8),
+                                      gfx_state.route | (gfx_state.front ? 256u : 0u) | 16u);
+        if (route < 0) {
+            return CONS32_GFX_REFUSED;
+        }
+        if (route == 2) {
+            return CONS32_DEVICE_BUSY;
+        }
+        return route == 1 ? CONS32_DEVICE_OK : CONS32_DEVICE_CONFLICT;
+    }
     Cons32DeviceStatus status = gfx_scene_owned();
     if (status == CONS32_DEVICE_OK && !gfx_state.scene) {
         status = gfx_guard(false);

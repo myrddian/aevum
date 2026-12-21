@@ -9,6 +9,7 @@ set -eu
 
 mcp=$1
 kernel=$2
+supervisor=${5:-}
 system_img=$3
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -83,7 +84,7 @@ test_bootstrap() {
     cmd ':quit'
     finish
 
-    expect_lines 1 'LISP>' 'Lisp pool has 288 arena pages and 20 metadata pages.'
+    expect_lines 1 'LISP>' 'Lisp reserved 288 arena pages and 275 sparse metadata pages.'
     expect_lines 2 ':quit' '/>' 'Lisp pool returned to baseline.' 'exit 0'
     STEP_CLOCKS=20000000
     start seed
@@ -178,6 +179,9 @@ test_runtime() {
     finish
 
     expect_lines 2 '/> run /BIN/TST/LISPPROC' '/>' 'Lisp logical frames, worker isolation and native dispatch passed.' 'exit 0'
+    # These two latency probes mask preemption and sample RDCTX 15.
+    user_kernel=$kernel
+    kernel=$supervisor
     start collection
     cmd 'run /BIN/TST/LISPGC' 50000000
     clocks 50000000
@@ -197,6 +201,7 @@ test_runtime() {
     jq -er 'select(.id == 1002) | .result.structuredContent.lines[] |
         select(startswith("Lisp GC "))' "$out"
 
+    kernel=$user_kernel
     start option
     # Loading LISP, with LIBGFX linked in, takes about 105 million clocks.
     keys 'run lisp --pair-pages 0\n'

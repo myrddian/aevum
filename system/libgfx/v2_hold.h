@@ -20,13 +20,18 @@ typedef struct {
 
 void gfx2_copy_copper(SceneCopper *copy);
 SceneCopper *gfx2_exchange_copper(SceneCopper *replacement);
-void gfx2_hold_scene(const Gfx2Scene *scene);
+void gfx2_hold_scene(Gfx2Scene *scene);
 Cons32DeviceStatus gfx2_replay_scene(Gfx2Scene *scene);
 
 /* The only session with persistent raster pages is the V2 hardware owner. */
 void gfx2_hold_open(void);
 void gfx2_hold_close(void);
 bool gfx2_epoch_current(void);
+bool gfx2_session_current(void);
+int32_t gfx2_session_settle(void);
+bool gfx2_session_take(uint32_t flags);
+Cons32DeviceStatus gfx2_session_slot(void);
+Cons32DeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event);
 Cons32DeviceStatus gfx2_recover(bool sleeps);
 void gfx2_rebind(void);
 void gfx2_hold_palette(uint32_t bank, uint32_t index, uint32_t rgb);

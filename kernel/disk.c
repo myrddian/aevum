@@ -164,6 +164,7 @@ int32_t disk_read_words(uint32_t lba, uint32_t *out)
 
 int32_t disk_write(uint32_t lba, const Sector *sector)
 {
+    dir_forget();
     int32_t result;
     uint32_t i;
 

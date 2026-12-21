@@ -45,6 +45,10 @@ def shift(key):
 
 def counter(m):
     settle(m, 8)
+    for _ in range(4):
+        if top(m) == "CONS" and fps(m) == 0:
+            break
+        settle(m, 1)
     assert top(m) == "CONS" and fps(m) == 0
     published = settle(m)["v2"]["frame_published"]
     assert settle(m)["v2"]["frame_published"] == published, "idle feedback loop"

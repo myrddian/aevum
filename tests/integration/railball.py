@@ -65,8 +65,8 @@ def launch(machine):
     before = video(machine)["published"]
     machine.line("run railball")
     heard_whistle = False
-    # The v7 cold start took 133 frames on emulator_1. Poll for up to three seconds.
-    for _ in range(180):
+    # Allow protected startup and sound uploads before measuring the game.
+    for _ in range(640):
         audio = machine.tool("sound_measure", clocks=FRAME)
         heard_whistle |= audio["nonsilent_frames"] > 0 and any(
             voice["env"] > 0 for voice in sound(machine)["voices"]

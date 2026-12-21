@@ -30,7 +30,7 @@ static bool install(PProcess *process, uint32_t va, uint32_t flags, uint32_t sou
 {
     uint32_t *dir = (uint32_t *)process->root;
     uint32_t index = va >> 22;
-    uint32_t frame = empty_page();
+    uint32_t frame = source ? PagesAlloc(1) : empty_page();
     uint32_t *leaf;
 
     if (!frame) {
@@ -51,6 +51,7 @@ static bool install(PProcess *process, uint32_t va, uint32_t flags, uint32_t sou
     leaf = (uint32_t *)(dir[index] & PTE_FRAME);
     leaf[(va >> 12) & 1023u] = frame | flags | PTE_V | PTE_U;
     process->resident[index]++;
+    protected_publish(process, va);
     protected_tables_changed();
     return true;
 }
@@ -69,13 +70,20 @@ static bool in_heap(PProcess *process, uint32_t va)
     return false;
 }
 
-bool protected_page(PProcess *process, uint32_t va, uint32_t access)
+static bool fault_page(PProcess *process, uint32_t va, uint32_t access)
 {
     uint32_t flags = PTE_W;
     uint32_t source = 0;
-    bool result;
 
+    PProcess *caller = process;
+
+    process = process->space;
     va &= PTE_FRAME;
+    if (protected_translate(process, va, PTE_V | PTE_U | access)) {
+        /* A view held only by the leader cannot repair this thread's
+         * fault. Retrying it would loop indefinitely at the same PC. */
+        return protected_translate(caller, va, PTE_V | PTE_U | access) != 0;
+    }
     if (va >= process->image && va < process->image_end) {
         uint32_t offset = va - process->image;
 
@@ -89,8 +97,15 @@ bool protected_page(PProcess *process, uint32_t va, uint32_t access)
     if ((flags & access) != access) {
         return false;
     }
+    return install(process, va, flags, source);
+}
+
+bool protected_page(PProcess *process, uint32_t va, uint32_t access)
+{
+    bool result;
+
     kernel_lock();
-    result = install(process, va, flags, source);
+    result = fault_page(process, va, access);
     kernel_unlock();
     return result;
 }
@@ -121,6 +136,7 @@ static void release_pages(PProcess *process, uint32_t va, uint32_t end)
         }
         if (index && leaf && !process->resident[index]) {
             dir[index] = 0;
+            protected_publish(process, index << 22);
             PagesFree((uint32_t)leaf, 1);
         }
         va = limit;
@@ -128,20 +144,60 @@ static void release_pages(PProcess *process, uint32_t va, uint32_t end)
     protected_tables_changed();
 }
 
+/* PAIRSET in native v5 validates the tuple against RAM_TOP. Keep a
+ * separate low virtual window for explicitly bindable arenas. These
+ * are still demand-paged frames of the user, never physical addresses. */
+static uint32_t pair_space(PProcess *process, uint32_t pages)
+{
+    uint32_t end = 0x00800000u;
+    uint32_t bytes = pages * PAGE_SIZE;
+    uint32_t i;
+    uint32_t j;
+
+    if (!pages || pages > 1024u || process->count == PHEAP_RUNS) {
+        return 0;
+    }
+    for (i = 1; i < process->count; i++) {
+        if (process->runs[i].base >= RUN_FIRST) {
+            continue;
+        }
+        if (end - process->runs[i].end >= bytes) {
+            break;
+        }
+        end = process->runs[i].base;
+    }
+    if (end - bytes < 0x00400000u) {
+        return 0;
+    }
+    kernel_lock();
+    for (j = process->count; j > i; j--) {
+        process->runs[j] = process->runs[j - 1u];
+    }
+    process->runs[i].code = false;
+    process->runs[i].base = end - bytes;
+    process->runs[i].end = end;
+    process->count++;
+    kernel_unlock();
+    return end - bytes;
+}
+
 /* Keep runs sorted, highest first. The first is libc's non-returnable
  * arena. Give back only complete later runs, never individual frames. */
-uint32_t protected_reserve(PProcess *process, uint32_t pages)
+static uint32_t reserve(PProcess *process, uint32_t pages)
 {
     uint32_t bytes;
     uint32_t end = RUN_END;
     uint32_t i = 0;
     uint32_t j;
 
+    if (pages & PAGES_FOR_PAIRS) {
+        return pair_space(process, pages & ~PAGES_FOR_PAIRS);
+    }
     if (!pages || pages > (RUN_END - RUN_FIRST) / PAGE_SIZE || process->count == PHEAP_RUNS) {
         return 0;
     }
     bytes = pages * PAGE_SIZE;
-    while (i < process->count && end - process->runs[i].end < bytes) {
+    while (i < process->count && process->runs[i].base >= RUN_FIRST && end - process->runs[i].end < bytes) {
         end = process->runs[i].base;
         i++;
     }
@@ -152,6 +208,7 @@ uint32_t protected_reserve(PProcess *process, uint32_t pages)
     for (j = process->count; j > i; j--) {
         process->runs[j] = process->runs[j - 1u];
     }
+    process->runs[i].code = false;
     process->runs[i].end = end;
     process->runs[i].base = end - bytes;
     process->count++;
@@ -159,23 +216,34 @@ uint32_t protected_reserve(PProcess *process, uint32_t pages)
     return end - bytes;
 }
 
+uint32_t protected_reserve(PProcess *process, uint32_t pages)
+{
+    uint32_t base;
+
+    kernel_lock();
+    base = reserve(process->space, pages);
+    kernel_unlock();
+    return base;
+}
+
 void protected_release(PProcess *process, uint32_t base)
 {
     uint32_t i;
 
+    process = process->space;
+    kernel_lock();
     for (i = 1; i < process->count; i++) {
-        if (process->runs[i].base == base) {
-            kernel_lock();
+        if (process->runs[i].base == base && !protected_pinned(process, base)) {
             release_pages(process, base, process->runs[i].end);
             process->count--;
             while (i < process->count) {
                 process->runs[i] = process->runs[i + 1u];
                 i++;
             }
-            kernel_unlock();
-            return;
+            break;
         }
     }
+    kernel_unlock();
 }
 
 void protected_destroy(PProcess *process)

@@ -125,7 +125,7 @@ static Cons32DeviceStatus may_wait(void)
 {
     Cons32DeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && __builtin_rdctx(7) == 0) {
+    if (status == CONS32_DEVICE_OK && !g2_interrupts_enabled()) {
         status = CONS32_DEVICE_BUSY;
     }
     return status;

@@ -33,8 +33,46 @@ static bool create_pressure(KMemInfo *state, uint32_t *runs, uint32_t *count)
     return true;
 }
 
+/* In a sparse address space reserving the largest physical run puts no
+ * pressure on the allocator. Leave exactly one free reservation slot.
+ * Pair pages must be returned when the metadata reservation fails.
+ * Warm the code and BSS before comparing physical pool statistics. */
+static bool sparse_arenas_return(void)
+{
+    uint32_t runs[62];
+    KTaskInfo original, held, restored;
+    KMemInfo before, after;
+    uint32_t count = 0;
+    bool ok;
+
+    if (TaskInfo(TaskId(), &original)) {
+        return false;
+    }
+    while (count < 62) {
+        uint32_t base = PagesTake(1);
+
+        if (!base) {
+            break;
+        }
+        runs[count++] = base;
+    }
+    ok = count == 62 && !lisp_init_with_pages(&world, 16) &&
+         TaskInfo(TaskId(), &held) == 0 && held.heap_pages == original.heap_pages + count &&
+         MemInfo(&before) == 0 && !lisp_init_with_pages(&world, 16) &&
+         world.pair_base == 0 && world.object_base == 0 && MemInfo(&after) == 0 &&
+         after.pool_pages_used == before.pool_pages_used &&
+         after.pool_largest_free_run == before.pool_largest_free_run;
+    while (count) {
+        PagesGive(runs[--count]);
+    }
+    return ok && TaskInfo(TaskId(), &restored) == 0 && original.heap_pages == restored.heap_pages;
+}
+
 static bool partial_arenas_return(void)
 {
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        return sparse_arenas_return();
+    }
     KMemInfo original, held, failed, restored;
     uint32_t runs[32], count = 0;
     if (MemInfo(&original) != 0 || original.pool_largest_free_run <= 16u) {

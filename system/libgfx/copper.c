@@ -64,7 +64,16 @@ Cons32DeviceStatus gfx_copper_begin(uint32_t domain)
 
 Cons32DeviceStatus gfx_copper_move(uint32_t line, uint32_t target, uint32_t value)
 {
-    Cons32DeviceStatus status = gfx_copper_idle(gfx_copper_draft.domain);
+    /* Only the private draft changes here. For an idle display session
+     * validate the caller locally. Commit still requires a live claim,
+     * epoch and free bank before any device write. */
+    Cons32DeviceStatus status;
+    if (gfx_copper_draft.domain == CONS32_GFX_COPPER_DISPLAY && gfx_state.opened &&
+        !gfx_state.scene && !gfx_state.pane && gfx_state.job.kind == GFX_NONE && !gfx_state.queue_job) {
+        status = gfx_access();
+    } else {
+        status = gfx_copper_idle(gfx_copper_draft.domain);
+    }
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -129,7 +138,11 @@ static Cons32DeviceStatus write_list(uint32_t domain, uint32_t bank, uint32_t re
         }
         uint32_t enabled = gfx_irq_save();
         Cons32DeviceStatus status = gfx_copper_check_bank(domain, requested, next);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == CONS32_DEVICE_OK && enabled == 2u && domain == CONS32_GFX_COPPER_DISPLAY) {
+            if (__builtin_movew(target + offset, gfx_copper_draft.words + offset, end - offset)) {
+                status = CONS32_DEVICE_REFUSED;
+            }
+        } else if (status == CONS32_DEVICE_OK) {
             for (uint32_t i = offset; i < end; i++) {
                 target[i] = gfx_copper_draft.words[i];
             }

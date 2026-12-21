@@ -193,6 +193,9 @@ typedef struct TaskArgs {
     bool packed;
 } TaskArgs;
 
+extern void (*console_unmap)(uint32_t id);
+bool vcon_retains_surface(uint32_t id);
+
 /* exports.c */
 extern const KExport kernel_exports[];
 extern const uint32_t kernel_export_count;
@@ -329,6 +332,7 @@ extern uint32_t kernel_crash_record[CRASH_RECORD_WORDS];
 void trap_init(void);
 void KernelTrap(void);
 void trap_task_release(Task *task);
+bool trap_text_starts(uint32_t block, uint32_t size, uint32_t first, uint32_t second);
 void trap_line_release(const Task *task);
 #if __CONS32_PROFILE__
 bool trap_guard_device_matches(const Task *task, uint32_t address, uint32_t kind);

@@ -15,6 +15,10 @@
 /* CORE can rebind a closed managed session for the same task and mode. */
 Cons32DeviceStatus g2_driver_open(uint32_t mode, uint32_t flags);
 
+/* Packed source rows into a strided range in one allocation. */
+Cons32DeviceStatus g2_driver_upload_rows(uint32_t asset, uint32_t offset, const uint8_t *bytes,
+                                         uint32_t width, uint32_t rows, uint32_t stride, uint32_t *done);
+
 /* Trusted V2 writes in an active raw session. The caller owns every bound,
  * pointer and flag. See spec/abi/libg2-driver-v1.md before using these calls. */
 Cons32DeviceStatus g2_driver_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells,

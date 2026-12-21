@@ -63,7 +63,13 @@ static uint32_t start(const Request *request)
 
 static void copy_out(uint32_t *out, uint32_t words)
 {
-    for (uint32_t i = 0; i < words; i++) {
+    uint32_t first = 0;
+#if __CONS32_PROFILE__
+    if (!((uint32_t)out & 3u) && !fs_check_buffer(out, words * 4u)) {
+        first = words - __builtin_movew(out, buffer, words);
+    }
+#endif
+    for (uint32_t i = first; i < words; i++) {
         out[i] = buffer[i];
     }
 }

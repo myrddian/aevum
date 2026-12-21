@@ -96,8 +96,8 @@ static void score_note(uint32_t handle, const Score *s, int t, uint8_t note)
     if (note == HOLD) {
         return;
     }
-    snd_voice_gate(handle, 0);
     if (!note || !s->level[t]) {
+        snd_voice_gate(handle, 0);
         return;
     }
     SndVoiceSpec spec = {0};
@@ -107,8 +107,10 @@ static void score_note(uint32_t handle, const Score *s, int t, uint8_t note)
     spec.sustain_release = s->wave[t] == 3 ? 0x01 : 0x94;
     spec.volume = s->level[t] * 8;
     spec.pan = 88 + 26 * t;
-    if (!snd_voice_freq_note(note, &spec.frequency) && !snd_voice_configure(handle, &spec)) {
-        snd_voice_gate(handle, 1);
+    // Finish the pitch calculation before beginning the gate transition.
+    int32_t result = snd_voice_freq_note(note, &spec.frequency);
+    if (result || snd_voice_trigger(handle, &spec)) {
+        snd_voice_gate(handle, 0);
     }
 }
 

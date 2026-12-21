@@ -352,6 +352,14 @@ I32 main()
     while (true) {
         if (gui.lent) {
             WaitFrame();
+#ifdef GUI_V2
+        } else if (!gui.presented && held_window >= 0 && !CompactDisplay() &&
+                   !(sizing ? live_size : live_move)) {
+            // The outline lives on the independent glyph plane. Waiting
+            // a whole blank after a motion can leave no time to restore
+            // the previous outline and capture the next one.
+            TaskSleep(10);
+#endif
         } else if (!gui.presented) {
             ScreenWait();
         }

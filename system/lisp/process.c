@@ -5,6 +5,7 @@
  */
 
 #include "execution.h"
+#include "heap.h"
 #include "transfer.h"
 #include "condition.h"
 #include "device_bridge.h"
@@ -12,7 +13,7 @@
 #include <kernel.h>
 #include <stdlib.h>
 
-#define PROCESS_QUANTUM 8u
+#define PROCESS_QUANTUM 32u
 
 bool lisp_execution_init(LispWorld *world)
 {
@@ -104,7 +105,11 @@ static void step(LispWorld *world, LispProcess *process)
         lisp_transfer_step(world, process);
         return;
     }
-    lisp_dispatch_frame(world, process, frame);
+    if (frame->kind == FRAME_NATIVE) {
+        lisp_native_step(world, process, frame);
+    } else {
+        lisp_dispatch_frame(world, process, frame);
+    }
 }
 
 static void quantum(LispWorld *world, LispProcess *process, uint32_t index)
@@ -127,7 +132,9 @@ static void quantum(LispWorld *world, LispProcess *process, uint32_t index)
         if (process->yield) {
             break;
         }
-        if (i + 1u < PROCESS_QUANTUM && process->state == LISP_RUNNING && lisp_gc_pending(world)) {
+        LispHeap *heap = world->heap;
+        if (i + 1u < PROCESS_QUANTUM && process->state == LISP_RUNNING &&
+            (heap->gc.phase != GC_IDLE || heap->gc.debt >= heap->debt_limit)) {
             lisp_gc_safe_point(world);
         }
     }
@@ -144,20 +151,28 @@ static void quantum(LispWorld *world, LispProcess *process, uint32_t index)
     if (process->state == LISP_RUNNING) {
         process->state = LISP_READY;
     } else if (process->state != LISP_READY && process->state != LISP_DONE) {
-        world->execution->waiting = true;
+        world->execution->waiting |= 1u << index;
     }
 }
 
 bool lisp_run_ready(LispWorld *world)
+{
+    return lisp_run_ready_at(world, 0);
+}
+
+bool lisp_run_ready_at(LispWorld *world, uint32_t edge)
 {
     LispExecution *execution = world->execution;
     if (execution == NULL || execution->active != LISP_NO_PROCESS || world->root_count != 0) {
         return false;
     }
 #ifdef LISP_DEVICE_BRIDGE
-    lisp_device_service(world);
+    if (lisp_device_pending(world)) {
+        edge = 0;
+        lisp_device_service(world);
+    }
 #endif
-    lisp_wake_waiters(world);
+    lisp_wake_waiters(world, edge);
     if (execution->count == 0) {
         return false;
     }
@@ -217,7 +232,7 @@ static void run_exclusive(LispWorld *world, LispProcess *process)
     }
 }
 
-LispValue lisp_eval(LispWorld *world, LispValue form, LispValue environment, uint32_t depth)
+static LispValue run_top(LispWorld *world, LispFrameKind kind, LispValue form, LispValue environment, uint32_t depth)
 {
     if (depth >= LISP_DEPTH || !lisp_execution_init(world)) {
         return lisp_error(world, "storage-condition: evaluation nesting limit");
@@ -226,10 +241,22 @@ LispValue lisp_eval(LispWorld *world, LispValue form, LispValue environment, uin
     if (execution->active != LISP_NO_PROCESS || execution->processes[0].state != LISP_FREE) {
         return lisp_error(world, "program-error: nested evaluator request");
     }
-    if (!start(world, 0, 0, FRAME_EVAL, form, environment)) {
+    if (!start(world, 0, 0, kind, form, environment)) {
         return LISP_NIL;
     }
     return lisp_wait_eval(world);
+}
+
+LispValue lisp_eval(LispWorld *world, LispValue form, LispValue environment, uint32_t depth)
+{
+    return run_top(world, FRAME_EVAL, form, environment, depth);
+}
+
+/* For native callers with values already in hand. Use the same top-level
+ * dynamic bindings and error handling as an interpreted call. */
+LispValue lisp_apply_values(LispWorld *world, LispValue function, LispValue arguments)
+{
+    return run_top(world, FRAME_APPLY, function, arguments, 0);
 }
 
 void lisp_queue_top(LispWorld *world)

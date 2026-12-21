@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 /* Runs of words and bytes between RAM and block RAM (spec/abi/libg2-v1.md#guarded-spans): each
  * run of at most 16 palette, region, glyph or Display Copper words is one guarded span, so a
@@ -22,8 +23,15 @@ Cons32DeviceStatus g2_copy_words(volatile uint32_t *to, const volatile uint32_t 
         uint32_t run = count < RUN_WORDS ? count : RUN_WORDS;
         uint32_t enabled = g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
-            for (uint32_t i = 0; i < run; i++) {
-                to[i] = from[i];
+            if (program_limit() == 0xF0000000u &&
+                gfx2_upload_direct((const uint8_t *)from, run * 4u)) {
+                if (__builtin_movew(to, (const uint32_t *)from, run)) {
+                    status = CONS32_DEVICE_REFUSED;
+                }
+            } else {
+                for (uint32_t i = 0; i < run; i++) {
+                    to[i] = from[i];
+                }
             }
         }
         g2_guard_end(enabled);
@@ -43,8 +51,15 @@ Cons32DeviceStatus g2_copy_bytes(volatile uint8_t *to, const volatile uint8_t *f
         uint32_t run = count < RUN_BYTES ? count : RUN_BYTES;
         uint32_t enabled = g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
-            for (uint32_t i = 0; i < run; i++) {
-                to[i] = from[i];
+            if (program_limit() == 0xF0000000u &&
+                gfx2_upload_direct((const uint8_t *)from, run * 1u)) {
+                if (__builtin_moveb(to, (const uint8_t *)from, run)) {
+                    status = CONS32_DEVICE_REFUSED;
+                }
+            } else {
+                for (uint32_t i = 0; i < run; i++) {
+                    to[i] = from[i];
+                }
             }
         }
         g2_guard_end(enabled);

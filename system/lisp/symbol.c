@@ -124,10 +124,21 @@ static LispValue intern(LispWorld *world, const char *name, uint32_t length, uin
         hash = 33u * hash + (uint8_t)name[i];
     }
     LispValue *bucket = &world->interned[hash % LISP_INTERN_BUCKETS];
+    LispNameHint *hint = &world->heap->names[hash % LISP_INTERN_BUCKETS];
+    if (hint->package == package && hint->length == length && length <= sizeof(hint->bytes) &&
+        !memcmp(hint->bytes, name, length)) {
+        return hint->symbol;
+    }
     LispValue cursor = *bucket, entry;
     while (lisp_take(world, &cursor, &entry)) {
         LispValue *symbol = lisp_object(world, entry, LISP_SYMBOL);
         if (symbol[LISP_SYM_PACKAGE] == package && name_matches(world, entry, name, length)) {
+            if (length <= sizeof(hint->bytes)) {
+                hint->package = package;
+                hint->length = length;
+                hint->symbol = entry;
+                memcpy(hint->bytes, name, length);
+            }
             return entry;
         }
     }

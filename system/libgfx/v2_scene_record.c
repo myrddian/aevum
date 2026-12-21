@@ -54,6 +54,7 @@ static void measure(Gfx2Scene *scene, uint32_t index)
     uint32_t tiles = (1u + ((words[2] >> 16) & 0x3fu)) * (1u + ((words[2] >> 24) & 0x3fu));
     uint32_t rows;
 
+    scene->changed[index / 32u] |= 1u << (index & 31u);
     scene->cost[index] = gfx2_sprite_box(words, scene->size, &rows);
     scene->rows[index] = (uint16_t)rows;
     scene->kind[index] = (uint8_t)(((words[3] >> 4) & 3u) | ((words[3] & 2u) << 1));

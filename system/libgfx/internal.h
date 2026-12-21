@@ -13,6 +13,15 @@
 #include <kernel.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "../include/address_limit.h"
+
+/* User tasks always run with interrupts enabled. Reading the privileged
+ * IE register would trap for every sleep check in a draw call. */
+#ifdef __CONS32__
+#define GFX_CAN_SLEEP() (program_limit() == 0xF0000000u || __builtin_rdctx(7) != 0)
+#else
+#define GFX_CAN_SLEEP() (__builtin_rdctx(7) != 0)
+#endif
 
 #define GFX_BATCH 32u
 #define GFX_BLIT_FILL_THRESHOLD 128u

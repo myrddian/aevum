@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "v2_hold.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -49,6 +50,12 @@ bool gfx2_list_error(uint32_t status, uint32_t stamp)
  * start between the two reads is seen as a start. */
 static Cons32DeviceStatus poll(uint32_t stamp, uint32_t event)
 {
+    if (program_limit() == 0xF0000000u) {
+        if (GFX2_REACHED(gfx2_state.base, stamp)) {
+            return CONS32_DEVICE_OK;
+        }
+        return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_FENCE, stamp, event != CONS32_GFX_FRAME_STARTED, 0);
+    }
     uint32_t status = *CONS32_GFX2_STATUS;
     uint32_t commit = CONS32_GFX2_COMMIT_STATE(status);
 
@@ -94,24 +101,37 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
     if (!GFX2_REACHED(gfx2_state.issued, stamp) || !GFX2_REACHED(stamp, gfx2_state.base)) {
         return CONS32_DEVICE_INVALID;
     }
-    uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
+    bool combined = gfx_state.opened && GFX_V2() && !gfx_state.scene &&
+                    !GFX2_REACHED(gfx2_state.base, stamp) && program_limit() == 0xF0000000u;
+    bool timed = timeout_ms != 0 && timeout_ms != 0xffffffffu;
+    uint32_t deadline = timed ? *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms) : 0;
     bool starting = event == CONS32_GFX_FRAME_STARTED && timeout_ms != 0;
     for (;;) {
-        if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
+        bool quick = combined && !gfx2_state.settling;
+        Cons32DeviceStatus status;
+        if (quick) {
+            status = gfx2_session_poll(stamp, event);
+            if (status != CONS32_DEVICE_PENDING || !timeout_ms) {
+                return status;
+            }
+        } else if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
             return CONS32_DEVICE_CONFLICT;
         }
         uint32_t published = starting ? *CONS32_GFX2_FRAME_PUBLISHED : 0;
         bool blocked = starting && gfx2_start_blocked(published);
-
-        /* A commit made without sleeping still needs its PENDING span before a frame starts. */
-        Cons32DeviceStatus status = gfx2_commit_settle();
-        if (status == CONS32_DEVICE_OK || status == CONS32_DEVICE_PENDING) {
-            status = poll(stamp, event);
+        if (quick && blocked) {
+            /* A start may have filled the latch since the quick poll. */
+            status = gfx2_session_poll(stamp, event);
+        } else if (!quick) {
+            status = gfx2_commit_settle();
+            if (status == CONS32_DEVICE_OK || status == CONS32_DEVICE_PENDING) {
+                status = poll(stamp, event);
+            }
         }
-        if (status != CONS32_DEVICE_PENDING || timeout_ms == 0 || __builtin_rdctx(7) == 0) {
+        if (status != CONS32_DEVICE_PENDING || timeout_ms == 0 || !GFX_CAN_SLEEP()) {
             return status;
         }
-        if (timeout_ms != 0xffffffffu && GFX2_REACHED(*CONS32_VIDEO_FRAME, deadline)) {
+        if (timed && GFX2_REACHED(*CONS32_VIDEO_FRAME, deadline)) {
             return status;
         }
         if (gfx2_state.settling) {
@@ -137,13 +157,13 @@ Cons32DeviceStatus gfx2_wait(uint32_t stamp, uint32_t event, uint32_t timeout_ms
 Cons32DeviceStatus gfx2_idle(void)
 {
     while (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
-        if (__builtin_rdctx(7) == 0) {
+        if (!GFX_CAN_SLEEP()) {
             return CONS32_DEVICE_BUSY;
         }
         gfx_wait(CONS32_GFX_WAIT_NONE);
     }
     while (CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_FRAME_IDLE) {
-        if (__builtin_rdctx(7) == 0) {
+        if (!GFX_CAN_SLEEP()) {
             return CONS32_DEVICE_BUSY;
         }
         gfx_wait(CONS32_GFX_WAIT_FRAME);
@@ -155,9 +175,13 @@ Cons32DeviceStatus gfx2_idle(void)
  * belong to this session. Ignore intervening stamps issued by another session. */
 void gfx2_fences_note(void)
 {
-    uint32_t stamps[3] = {gfx2_state.oldest, gfx2_state.prior, gfx2_state.issued};
     uint32_t published = *CONS32_GFX2_PUBLISHED_COMMIT;
-    uint32_t started = *CONS32_GFX2_FRAME_COMMIT;
+    gfx2_fences_observe(published, *CONS32_GFX2_FRAME_COMMIT);
+}
+
+void gfx2_fences_observe(uint32_t published, uint32_t started)
+{
+    uint32_t stamps[3] = {gfx2_state.oldest, gfx2_state.prior, gfx2_state.issued};
 
     for (uint32_t i = 0; i < 3u; i++) {
         if (GFX2_REACHED(started, stamps[i])) {

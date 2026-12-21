@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -31,6 +32,12 @@ typedef struct {
 } ChunkBuffer;
 
 static ChunkBuffer buffer;
+
+/* Resolve the ABI before entering any timed COMMIT to OPEN span. */
+void gfx2_upload_init(void)
+{
+    (void)program_limit();
+}
 
 /* One chunk. Returns the result of its OPEN, 0 for accepted. A refused push ends the upload it
  * opened, which the device then drains as far as it went. */
@@ -90,7 +97,7 @@ static Cons32DeviceStatus send(uint32_t vram, const uint32_t *words, uint32_t by
 {
     uint32_t idle = 0;
 
-    sleeps = sleeps && __builtin_rdctx(7) != 0;
+    sleeps = sleeps && GFX_CAN_SLEEP();
     for (;;) {
         uint32_t result = chunk(vram, words, bytes);
         if (result == 0) {
@@ -126,8 +133,24 @@ static Cons32DeviceStatus send(uint32_t vram, const uint32_t *words, uint32_t by
 static bool block_readable(const uint8_t *bytes, uint32_t length)
 {
     uint32_t address = (uint32_t)bytes;
-    uint32_t base = __builtin_rdctx(3);
-    uint32_t limit = __builtin_rdctx(2);
+    if (program_limit() != 0xF0000000u) {
+        uint32_t top = __builtin_rdctx(3);
+        uint32_t bottom = __builtin_rdctx(2);
+
+        return !(address < top && (address >= bottom || length > bottom - address));
+    }
+    static uint32_t user_base;
+    static uint32_t user_limit;
+    uint32_t base = user_base;
+    uint32_t limit = user_limit;
+
+    if (!base) {
+        base = __builtin_rdctx(3);
+        limit = __builtin_rdctx(2);
+        /* Each user thread has identical virtual stack bounds. */
+        user_limit = limit;
+        user_base = base;
+    }
 
     return !(address < base && (address >= limit || length > limit - address));
 }

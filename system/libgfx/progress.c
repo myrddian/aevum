@@ -4,6 +4,7 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../include/address_limit.h"
 #include "v2_hold.h"
 
 #include <string.h>
@@ -13,7 +14,7 @@ GfxState gfx_state;
 bool gfx_input_pointer(const uint8_t *pointer, uint32_t length)
 {
     uint32_t address = (uint32_t)pointer;
-    uint32_t limit = *CONS32_RAM_SIZE;
+    uint32_t limit = program_limit();
     return length == 0 || (address != 0 && address < limit && length <= limit - address);
 }
 
@@ -29,7 +30,7 @@ bool gfx_word_pointer(const void *pointer)
 
 Cons32DeviceStatus gfx_access(void)
 {
-    if (gfx_state.owner == 0 || gfx_state.owner != TaskId()) {
+    if (gfx_state.owner == 0 || gfx_state.owner != program_task_id()) {
         return CONS32_DEVICE_INVALID;
     }
     return CONS32_DEVICE_OK;
@@ -39,7 +40,7 @@ Cons32DeviceStatus gfx_access(void)
  * bitmaps or Blitter, so every call that asks this is refused there. */
 Cons32DeviceStatus gfx_idle(void)
 {
-    if (!gfx_state.opened || gfx_state.owner != TaskId()) {
+    if (!gfx_state.opened || gfx_state.owner != program_task_id()) {
         return CONS32_DEVICE_INVALID;
     }
     if (gfx_state.scene) {
@@ -61,7 +62,7 @@ Cons32DeviceStatus gfx_admit(bool sleeps)
     if (sleeps || !GFX_V2() || gfx_state.scene) {
         return gfx_idle();
     }
-    if (!gfx_state.opened || gfx_state.owner != TaskId()) {
+    if (!gfx_state.opened || gfx_state.owner != program_task_id()) {
         return CONS32_DEVICE_INVALID;
     }
     return gfx_state.job.kind == GFX_NONE ? gfx2_recover(false) : CONS32_DEVICE_BUSY;
@@ -127,7 +128,7 @@ static Cons32DeviceStatus advance(const uint8_t *slice)
 
 Cons32DeviceStatus gfx_step(const uint8_t *slice, uint32_t length, uint32_t *result)
 {
-    if (gfx_state.job.kind == GFX_NONE || gfx_state.owner != TaskId() ||
+    if (gfx_state.job.kind == GFX_NONE || gfx_state.owner != program_task_id() ||
         (result && !gfx_word_pointer(result))) {
         return CONS32_DEVICE_INVALID;
     }
@@ -173,7 +174,7 @@ Cons32DeviceStatus gfx_run(const uint8_t *bytes, uint32_t *result)
         const uint8_t *slice = next.length ? bytes + next.offset : NULL;
         status = gfx_step(slice, next.length, result);
         if (status == CONS32_DEVICE_PENDING && gfx_state.job.wait != CONS32_GFX_WAIT_NONE) {
-            if (__builtin_rdctx(7) != 0) {
+            if (GFX_CAN_SLEEP()) {
                 gfx_wait(gfx_state.job.wait);
             } else if (gfx_state.job.kind == GFX_DRAW2 && !gfx_state.job.admitted) {
                 /* The V2 driver's drawing waits for a frame, which a caller with interrupts off

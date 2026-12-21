@@ -4,6 +4,7 @@
 
 #include <kernel.h>
 #include <cons32_dsp.h>
+#include "../include/address_limit.h"
 
 typedef uint32_t (*DspVersionFn)(void);
 
@@ -48,11 +49,14 @@ static Cons32DeviceStatus command(uint32_t code, uint32_t expected)
      * clock and a missing command completion. Interrupts remain enabled. */
     uint32_t start = *CONS32_DSP_FRAME;
     for (uint32_t i = 0; i < 4096; i++) {
+        // A protected task can be preempted between these reads.
+        // Always sample completion after the clock used for timeout.
+        uint32_t elapsed = *CONS32_DSP_FRAME - start;
         uint32_t status = *CONS32_DSP_STATUS;
         if ((status >> 16) != sequence && !(status & DSP_PENDING)) {
             return (status & DSP_STATE) == expected ? 0 : CONS32_DEVICE_IO;
         }
-        if (*CONS32_DSP_FRAME - start >= 64) {
+        if (elapsed >= 64) {
             break;
         }
     }
@@ -96,9 +100,20 @@ static Cons32DeviceStatus install(const uint32_t *h)
         __builtin_mmio_write32(CONS32_DSP_PATCH, h[2])) {
         return CONS32_DEVICE_REFUSED;
     }
-    for (uint32_t i = 0; i < h[5]; i++) {
-        if (__builtin_mmio_write32(CONS32_DSP_IMAGE, h[8+i])) {
+#if __CONS32_PROFILE__
+    /* One OUTW retains the exact residual count on a rejected word.
+     * The VxD rechecks the sound claim for every bounded port burst. */
+    if (program_limit() == 0xF0000000u && snd_can_output_words((const uint8_t *)(h + 8), h[5])) {
+        if (__builtin_outw(CONS32_DSP_IMAGE, h + 8, h[5])) {
             return CONS32_DEVICE_REFUSED;
+        }
+    } else
+#endif
+    {
+        for (uint32_t i = 0; i < h[5]; i++) {
+            if (__builtin_mmio_write32(CONS32_DSP_IMAGE, h[8+i])) {
+                return CONS32_DEVICE_REFUSED;
+            }
         }
     }
     status = command(DSP_COMMIT, DSP_STOPPED);

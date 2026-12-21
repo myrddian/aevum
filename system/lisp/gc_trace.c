@@ -78,7 +78,10 @@ bool lisp_gc_trace_step(LispWorld *world, LispCollector *gc)
     } else if (gc->shape == TRACE_GAP && field != 0) {
         field++;
     }
-    lisp_gc_shade(world, gc->trace[field]);
+    LispValue value = gc->trace[field];
+    if ((value & 7u) == 1u || (value & 7u) == 2u) {
+        lisp_gc_shade(world, value);
+    }
     return true;
 }
 

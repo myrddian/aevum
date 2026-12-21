@@ -16,6 +16,7 @@ static int32_t task_memory(const uint32_t *args)
     if (args[0] != process->task->entry->id) {
         return KERR_REFUSED;
     }
+    process = process->space;
     mem.heap_base = process->runs[0].base;
     mem.heap_pages = (process->runs[0].end - mem.heap_base) / PAGE_SIZE;
     mem.code_base = process->image;
@@ -38,8 +39,29 @@ static int32_t give(const uint32_t *args)
     return 0;
 }
 
-/* A protected address space has one thread. Retain the lock contract
- * without letting a user task disable scheduling. */
+/* The exit vector runs with interrupts masked. Only a contended or
+ * invalid request needs the scheduling and termination paths below. */
+bool protected_try_lock(bool acquire)
+{
+    PProcess *p = protected_current();
+
+    if (acquire) {
+        if (p->locks == 16u || (p->space->lock_owner && p->space->lock_owner != p)) {
+            return false;
+        }
+        p->space->lock_owner = p;
+        p->locks++;
+    } else if (!p->locks) {
+        return false;
+    } else if (--p->locks == 0) {
+        p->space->lock_owner = NULL;
+    }
+    return true;
+}
+
+/* The program lock serializes libc heap work between siblings. Never
+ * return to user mode holding the scheduler lock. Sleeping for a tick
+ * allows a lower-priority holder to run. */
 static int32_t enter(const uint32_t *args)
 {
     PProcess *process = protected_current();
@@ -48,7 +70,15 @@ static int32_t enter(const uint32_t *args)
     if (process->locks == 16u) {
         TaskExit(KERR_INVALID);
     }
+    kernel_lock();
+    while (process->space->lock_owner && process->space->lock_owner != process) {
+        kernel_unlock();
+        TaskSleep(1);
+        kernel_lock();
+    }
+    process->space->lock_owner = process;
     process->locks++;
+    kernel_unlock();
     return 0;
 }
 
@@ -60,8 +90,22 @@ static int32_t leave(const uint32_t *args)
     if (!process->locks) {
         TaskExit(KERR_INVALID);
     }
-    process->locks--;
+    kernel_lock();
+    if (--process->locks == 0) {
+        process->space->lock_owner = NULL;
+    }
+    kernel_unlock();
     return 0;
+}
+
+void protected_unlock_all(PProcess *p)
+{
+    kernel_lock();
+    if (p->space->lock_owner == p) {
+        p->space->lock_owner = NULL;
+        p->locks = 0;
+    }
+    kernel_unlock();
 }
 
 const PService protected_memory_services[] = {

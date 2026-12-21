@@ -61,7 +61,7 @@ SeqJob *seq_find(uint32_t handle)
 
     if (job->owner != sched_current() || job->generation == 0 ||
         job->handle_generation != handle >> 2 ||
-        job->generation != seq_bank_read(seq_channel_of(job), SQ_GENERATION)) {
+        job->generation != seq_bank_read(handle & 3u, SQ_GENERATION)) {
         return NULL;
     }
     return job;

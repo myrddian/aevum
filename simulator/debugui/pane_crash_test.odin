@@ -101,7 +101,7 @@ crash_rows_name_the_crashed_program_not_a_later_one :: proc(t: ^testing.T) {
 crash_rows_of_the_real_badptr :: proc(t: ^testing.T) {
 	b: Bench
 	defer bench_close(&b)
-	if !bench_open(t, &b, "build/kernel.c32n", with_disk = true) {
+	if !bench_open(t, &b, "build/kernel-supervisor.c32n", with_disk = true) {
 		return
 	}
 	// Boot, mount the disk and load /BIN/SHELL, as tests/integration/kernel/debug.sh does.

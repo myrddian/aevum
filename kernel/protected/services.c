@@ -101,7 +101,7 @@ static int32_t call_task_info(const uint32_t *a)
     int32_t result = user_check(a[1], sizeof info, true);
 
     if (result == 0) {
-        result = TaskInfo((int32_t)a[0], &info);
+        result = protected_task_info((int32_t)a[0], &info);
     }
     if (result == 0) {
         result = user_copy_out(a[1], &info, sizeof info);
@@ -156,16 +156,13 @@ static int32_t call_put_at(const uint32_t *a)
 /* Copies a pair of words out to the two user pointers at a, both checked first. */
 static int32_t pair_out(const uint32_t *a, int32_t first, int32_t second)
 {
-    int32_t result = user_check(a[0], 4u, true);
-
-    if (result == 0) {
-        result = user_check(a[1], 4u, true);
+    if ((a[0] && user_check(a[0], 4u, true)) || (a[1] && user_check(a[1], 4u, true))) {
+        return KERR_FAULT;
     }
-    if (result == 0) {
-        user_copy_out(a[0], &first, 4u);
-        user_copy_out(a[1], &second, 4u);
+    if ((a[0] && user_copy_out(a[0], &first, 4u)) || (a[1] && user_copy_out(a[1], &second, 4u))) {
+        return KERR_FAULT;
     }
-    return result;
+    return 0;
 }
 
 static int32_t call_size(const uint32_t *a)
@@ -254,6 +251,31 @@ void protected_services_init(void)
         for (j = 0; j < sizeof services / sizeof services[0]; j++) {
             if (services[j].export == kernel_exports[i].target) {
                 protected_services[i] = &services[j];
+            }
+        }
+        for (j = 0; j < protected_print_count; j++) {
+            if (protected_print_services[j].export == kernel_exports[i].target) {
+                protected_services[i] = &protected_print_services[j];
+            }
+        }
+        for (j = 0; j < protected_ipc_count; j++) {
+            if (protected_ipc_services[j].export == kernel_exports[i].target) {
+                protected_services[i] = &protected_ipc_services[j];
+            }
+        }
+        for (j = 0; j < protected_console_count; j++) {
+            if (protected_console_services[j].export == kernel_exports[i].target) {
+                protected_services[i] = &protected_console_services[j];
+            }
+        }
+        for (j = 0; j < protected_native_count; j++) {
+            if (protected_native_services[j].export == kernel_exports[i].target) {
+                protected_services[i] = &protected_native_services[j];
+            }
+        }
+        for (j = 0; j < protected_launch_count; j++) {
+            if (protected_launch_services[j].export == kernel_exports[i].target) {
+                protected_services[i] = &protected_launch_services[j];
             }
         }
         for (j = 0; j < protected_memory_count; j++) {

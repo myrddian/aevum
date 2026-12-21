@@ -214,7 +214,9 @@ static int32_t lent(void)
         TaskSleep(10);
     }
     CHECK(id > 0 && borrowed == 1);
-    CHECK(g2_palette_set(0, 9u, &one, 1u) == CONS32_DEVICE_CONFLICT && RASTER_PALETTE[9] == entry);
+    bool user = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
+    CHECK(g2_palette_set(0, 9u, &one, 1u) == CONS32_DEVICE_CONFLICT);
+    CHECK(RASTER_PALETTE[9] == (user ? 0 : entry));
     CHECK(g2_region_set(0, &r) == CONS32_DEVICE_CONFLICT);
     CHECK(g2_palette_set(2u, 0, &one, 1u) == CONS32_DEVICE_CONFLICT);
     CHECK(g2_glyph_read(0, (uint8_t *)&one, 4u) == CONS32_DEVICE_CONFLICT);

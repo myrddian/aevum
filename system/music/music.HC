@@ -9,6 +9,7 @@
 #include <cons32_gui.h>
 #include <string.h>
 #include "score.h"
+#include "../include/cons32_block.h"
 
 #define WIDTH 488
 #define HEIGHT 596

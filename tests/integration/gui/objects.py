@@ -36,6 +36,15 @@ class Desktop:
         for _ in range(3):
             machine.step(50_000_000)
 
+    def wait_listener(self):
+        # The native compiler cold-starts on a sparse image. Wait for
+        # the actual prompt, with a bounded failure for a stuck guest.
+        for _ in range(12):
+            self.m.step(25_000_000)
+            if self.lines(5)[-1:] == ["LISP>"]:
+                return
+        raise AssertionError(self.lines(5))
+
     def send(self, *events, text="", clocks=16_000_000):
         words = list(events) + [0x07000000 | ord(c) for c in text]
         self.m.tool("console_send", id=1, events=words)
@@ -76,8 +85,7 @@ def create(image):
         d.expect(18, "LINK1")
         d.expect(22, "pixel")
         d.click(464, 440)
-        for _ in range(3):
-            machine.step(50_000_000)
+        d.wait_listener()
         d.expect(9, "LISP LISTENER")
         assert '("LINK1" "shadow" "/HOME/USER/DESKTOP/LINK1.OBJ")' in d.lines(5), d.lines(5)
         d.send(text="(read-text-file (car (cdr (cdr *object*))))\n", clocks=40_000_000)
@@ -145,8 +153,7 @@ def users(image):
         d.expect(20, "PIXEL.OBJ")
         d.dismiss()
         d.click(60, 468)
-        for _ in range(3):
-            machine.step(50_000_000)
+        d.wait_listener()
         d.send(text="(+ 20 22)\n")
         assert "42" in d.lines(5), d.lines(5)
         d.click(60, 148)
@@ -216,8 +223,7 @@ def folders(image):
         # Lisp changes a descriptor while the GUI still holds its old revision.
         d.send(0x01010043, text="desktop\n")
         d.click(60, 468)
-        for _ in range(3):
-            machine.step(50_000_000)
+        d.wait_listener()
         d.send(text='(write-text-file "/HOME/USER/DESKTOP/MUSIC.OBJ" "changed")\n', clocks=40_000_000)
         assert "0" in d.lines(5), d.lines(5)
         d.drag(308, 548)

@@ -31,7 +31,12 @@ def run(m):
         return [line for line in m.tool("console_cells", id=3)["lines"] if line]
 
     def check(x, y, colour):
-        rows = m.tool("frame_read", layer="raster", x=532 + 16*x, y=80 + 16*y, w=1, h=1)["rows"]
+        for attempt in range(9):
+            if attempt:
+                m.step(10_000_000)
+            rows = m.tool("frame_read", layer="raster", x=532 + 16*x, y=80 + 16*y, w=1, h=1)["rows"]
+            if rows == [f"{colour:02x}"]:
+                break
         assert rows == [f"{colour:02x}"], (x, y, rows, colour, shell()[-4:])
 
     for _ in range(3):

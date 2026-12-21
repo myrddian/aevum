@@ -68,7 +68,7 @@ static Run *extend(void)
             break;
         }
     }
-    if (!base && n < RUN_LIMIT && __builtin_rdctx(7) != 0) {
+    if (!base && n < RUN_LIMIT && GFX_CAN_SLEEP()) {
         base = (uint8_t *)PagesTake(RUN_PAGES);
     }
     if (!base) {

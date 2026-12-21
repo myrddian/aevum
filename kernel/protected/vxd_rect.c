@@ -24,17 +24,8 @@ static uint32_t unit_size(const uint32_t *d, uint32_t opcode)
     return opcode == MOVEK || (bits & 3u) ? 1u : 4u;
 }
 
-static bool transfer(PProcess *process, uint32_t *d, uint32_t op, uint32_t size)
+static void advance(uint32_t *d, uint32_t op, uint32_t size)
 {
-    uint32_t value = (d[SRC] & 255u) * 0x01010101u;
-
-    if (op != FILLR && !protected_read(process, d[SRC], size, &value)) {
-        return false;
-    }
-    if ((op != MOVEK || value != (d[KEY] & 255u)) &&
-        !protected_write(process, d[DST], size, value)) {
-        return false;
-    }
     d[DST] += size;
     if (op != FILLR) {
         d[SRC] += size;
@@ -48,6 +39,20 @@ static bool transfer(PProcess *process, uint32_t *d, uint32_t op, uint32_t size)
             d[SRC] += d[SRC_PITCH] - d[WIDTH];
         }
     }
+}
+
+static bool transfer(PProcess *process, uint32_t *d, uint32_t op, uint32_t size)
+{
+    uint32_t value = (d[SRC] & 255u) * 0x01010101u;
+
+    if (op != FILLR && !protected_read(process, d[SRC], size, &value)) {
+        return false;
+    }
+    if ((op != MOVEK || value != (d[KEY] & 255u)) &&
+        !protected_write(process, d[DST], size, value)) {
+        return false;
+    }
+    advance(d, op, size);
     return true;
 }
 
@@ -81,11 +86,24 @@ bool protected_rectangle(PProcess *process, uint32_t op)
         uint32_t rows = d[ROWS];
         uint32_t max_rows = budget == 16u ? 2u : 8u;
 
-        for (uint32_t i = 0; i < budget && (op != MOVEK || rows - d[ROWS] < max_rows); i++) {
-            if (!transfer(process, d, op, size)) {
+        for (uint32_t i = 0; i < budget && (op != MOVEK || rows - d[ROWS] < max_rows);) {
+            uint32_t available = (d[WIDTH] - d[COLUMN]) / size;
+            uint32_t run = available < budget - i ? available : budget - i;
+            int32_t moved = op == MOVEK ? 0 : protected_row(process, d[DST], d[SRC], run, size, op == FILLR);
+
+            if (moved < 0) {
                 return false;
             }
-            done++;
+            if (!moved) {
+                if (!transfer(process, d, op, size)) {
+                    return false;
+                }
+                moved = 1;
+            } else {
+                advance(d, op, size * moved);
+            }
+            done += moved;
+            i += moved;
             if (d[ROWS] == 0) {
                 *top = 0;
                 frame[PFRAME_PC] += 2u;

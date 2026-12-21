@@ -15,6 +15,9 @@
 #include <cons32_g2.h>
 #include <cons32_gfx2.h>
 
+/* User-mode IE is always set. Supervisor clients still need RDCTX. */
+bool g2_interrupts_enabled(void);
+
 #define G2_PASS_TRANSFERS 223u
 #define G2_PASS_WORDS (G2_PASS_TRANSFERS + GFX2_COPY_VIEWS / 2 * (GFX2_COPY_WORDS - 1))
 #define G2_ASSET_BASE 0x800000u /* the asset heap runs to VRAM_SIZE - 1 */
@@ -59,6 +62,7 @@ typedef struct {
     uint32_t raster; /* RASTER and MODE as the session set them */
     uint32_t display_mode;
     uint32_t epoch; /* the graphics epoch the session holds the device in */
+    bool writable; /* a protected raw bank has settled since the last commit */
     bool raw; /* raw list mode (raw.c): the program owns the list bank and slots 1 to 254 */
     bool free_running; /* a raw list committed with REPEAT runs, with STOP and ONCE clear */
     /* MODE, RASTER and the five presentation registers as the open found them. */

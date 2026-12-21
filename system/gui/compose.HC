@@ -11,6 +11,23 @@ static Bool covered[GUI_PANES_MAX], patching;
 // The original stride is retained, including for a partial bottom edge.
 static U0 ClipRows(I32 z, I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
 {
+    // Intersect the original run with the disjoint damage first, before
+    // higher windows can split it into many fragments outside the patch.
+    if (patching) {
+        CoreRect row = {x * 8, y * 16, w * 8, h * 16};
+        patching = false;
+        for (I32 i = 0; i < glyph_damage.count && !failure; i++) {
+            CoreRect hit;
+            if (Intersect(row, glyph_damage.area[i], &hit)) {
+                I32 left = hit.x / 8;
+                I32 top = hit.y / 16;
+                U32 *src = words + (top - y) * stride + left - x;
+                ClipRows(z, left, top, src, stride, hit.w / 8, hit.h / 16);
+            }
+        }
+        patching = true;
+        return;
+    }
     while (!failure && z < stack_size) {
         class Pane *p = &clip_gui->panes[stack_order[z++]];
         if (p->hidden) {
@@ -37,29 +54,18 @@ static U0 ClipRows(I32 z, I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
         }
         return;
     }
-    if (!failure && patching) {
-        CoreRect row = {x * 8, y * 16, w * 8, h * 16};
-        for (I32 i = 0; i < glyph_damage.count && !failure; i++) {
-            CoreRect hit;
-            if (Intersect(row, glyph_damage.area[i], &hit)) {
-                I32 left = hit.x / 8;
-                I32 top = hit.y / 16;
-                U32 *src = words + (top - y) * stride + left - x;
-                DisplayRows(left, top, src, stride, hit.w / 8, hit.h / 16);
-            }
-        }
-    } else if (!failure) {
+    if (!failure) {
         DisplayRows(x, y, words, stride, w, h);
     }
 }
 
 // A clipped replay of a retained ring must not scroll or fill outside
 // the patch. Normal console changes still reach all visible rows.
-static Bool Touches(CoreRect r)
+static Bool Touches(class GuiState *g, I32 z, CoreRect r)
 {
     CoreRect hit;
     for (I32 i = 0; i < glyph_damage.count; i++) {
-        if (Intersect(glyph_damage.area[i], r, &hit)) {
+        if (Intersect(glyph_damage.area[i], r, &hit) && (z + 1 == stack_size || Repair(g, stack_size - 1, hit, z))) {
             return true;
         }
     }
@@ -103,15 +109,28 @@ static U0 DeskGlyphs(class GuiState *g, Bool repaint)
     } else if (glyph_damage.count) {
         ClearExposed(g);
     }
-    for (I32 z = 0; z < stack_size; z++) {
+    // Lower panes already clip to every window above them. Repair
+    // the front window first, even when another console is scrolling.
+    for (I32 z = stack_size - 1; z >= 0; z--) {
         I32 slot = stack_order[z];
         class Pane *p = &g->panes[slot];
         if (p->hidden || covered[slot]) {
             continue;
         }
-        Bool exposed = glyph_damage.count && Touches(Bounds(p));
+        // Keep the covered windows and their pending text intact while
+        // moving the outline. Apply changes on the release repaint.
+        if (preview && slot != top && !repaint && !glyph_damage.count && !p->title_dirty) {
+            continue;
+        }
+        Bool exposed = glyph_damage.count && ((slot == top && p->title_dirty) || Touches(g, z, Bounds(p)));
         Bool text = p->kind == PANE_TEXT;
-        Bool changed = text && (p->inks != pane_inks || ConChanged(p->console) != p->changed);
+        // While the top window moves, expose the last complete rows of
+        // lower consoles. Keep their stamps so the next stationary pass
+        // picks up every intervening write, including a ring rotation.
+        Bool retained = held_window == top && slot != top && !repaint && glyph_damage.count &&
+                        text && p->cells && p->inks == pane_inks && !p->title_dirty && !p->scroll;
+        Bool changed = text && !retained && (p->title_dirty || p->inks != pane_inks ||
+                                             ConChanged(p->console) != p->changed);
         if (!repaint && !exposed && !changed && !p->title_dirty) {
             continue;
         }
@@ -123,7 +142,10 @@ static U0 DeskGlyphs(class GuiState *g, Bool repaint)
             clip_gui = g;
             clip_start = z + 1;
         }
-        if (text) {
+        if (retained) {
+            DeskTitle(p, &g->theme);
+            ReplayRows(p);
+        } else if (text) {
             TextPaneDraw(p, &g->theme, repaint || exposed);
         } else {
             DeskTitle(p, &g->theme);
@@ -265,6 +287,15 @@ static Bool DeskDraw(class GuiState *g)
     g->presented = false;
     if (!CompactDisplay()) {
         ScreenSubmit();
+        // Finish live text resizes before repainting the glyph plane. Even
+        // if the release ended the drag this frame, the console gets its event.
+        if (live_console >= 0) {
+            class Pane *p = &g->panes[live_console];
+            if (p->used && p->resize_deferred && p->columns) {
+                PaneConsoleResize(p, live_console);
+            }
+            live_console = -1;
+        }
         // Keep the old text and preview until the matching raster is ready.
         if (force || glyph_damage.count) {
             ScreenPublish(g);

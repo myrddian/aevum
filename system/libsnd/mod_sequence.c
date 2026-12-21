@@ -24,7 +24,6 @@
 #define SEQ_FEATURES ((const __device uint32_t *)0xf005e018u)
 #define SEQ_FEATURE_TIMED_SAMPLE 4u
 #define SEQ_WAIT_EDGE 0x20000005u
-#define SEQ_STATE(handle) ((const __device uint32_t *)(0xf005e128u + 0x80u * ((handle) & 3u)))
 
 typedef int32_t (*StopStatusFn)(uint32_t, SeqStatusInfo *);
 
@@ -286,7 +285,7 @@ bool snd_mod_seq_wait(const SndEdge *deadline, const SndEdge *distance)
 void snd_mod_seq_refresh(const SndEdge *now)
 {
     if (sequence != NULL && sequence->handle != 0 &&
-        (*SEQ_STATE(sequence->handle) & 0xffu) >= 9u &&
+        snd_seq_terminal(sequence->handle) &&
         snd_edge_compare(now, &sequence->service) < 0) {
         sequence->service = *now;
     }

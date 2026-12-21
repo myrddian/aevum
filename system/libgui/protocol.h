@@ -29,6 +29,11 @@ typedef struct GuiPatch {
     int32_t x, y, width, height;
 } GuiPatch;
 
+typedef struct GuiPatchPair {
+    KSharedRange page;
+    int32_t rects[8];
+} GuiPatchPair;
+
 typedef struct GuiClipOffer {
     int32_t handle;
     uint32_t count;

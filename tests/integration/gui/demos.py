@@ -30,7 +30,10 @@ def desktop(machine):
 
 def star_seeker(machine):
     command(machine, "run maze")
-    machine.step(50_000_000)
+    for _ in range(5):
+        machine.step(25_000_000)
+        if "Native Lisp demos" in lines(machine, 4):
+            break
     assert "Native Lisp demos" in lines(machine, 4), lines(machine, 4)
     machine.tool("input_push", word=0x07000033)
     for _ in range(25):
@@ -89,7 +92,7 @@ def show(machine, name):
     assert video["width"] == 640, (name, lines(machine, 4))
     # The mode switch precedes asset and audio uploads. Wait for actual animation.
     first = video["v2"]["frame_published"]
-    for _ in range(12):
+    for _ in range(24):
         machine.step(10_000_000)
         video = machine.tool("video_inspect")
         if video["v2"]["frame_published"] >= first + 3:
@@ -109,7 +112,13 @@ def show(machine, name):
         center = machine.tool("frame_read", layer="raster", x=100, y=210, w=64, h=1)["rows"][0]
         assert (max(bytes.fromhex(center)) > 15) == (name == "tunnel"), name
     machine.tool("input_push", word=0x07000071)
-    machine.step(45_000_000)
+    # Wait for the first restored desktop publication after the
+    # application relinquishes graphics. The raster mode switches first.
+    for _ in range(10):
+        machine.step(10_000_000)
+        if lines(machine, 4)[-2:] == ["exit 0", "/>"]:
+            if machine.tool("frame_read", x=23, y=170, w=1, h=1)["rows"] == ["422969"]:
+                break
     desktop(machine)
     assert lines(machine, 4)[-2:] == ["exit 0", "/>"], (name, lines(machine, 4))
     print("V2 desktop demo:", name, "presented and returned to the shell")

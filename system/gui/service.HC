@@ -127,7 +127,9 @@ static I32 ClientPatch(class Pane *p, GuiPatch *patch)
     }
     I32 at = y * stride + x;
     U8 *src = p->shared_base + patch->page.offset;
-    if (w == stride) {
+    if (w == stride && !(w & 3)) {
+        __builtin_movew((U32 *)(p->surface + at), (U32 *)(src + at), w * h / 4);
+    } else if (w == stride) {
         __builtin_moveb(p->surface + at, src + at, w * h);
     } else if (!((x | w) & 3)) {
         for (I32 row = 0; row < h; row++) {
@@ -152,6 +154,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
 {
     KSharedRange range;
     GuiPatch patch;
+    GuiPatchPair pair;
     I32 i;
     class Pane *p;
     U32 bytes;
@@ -161,6 +164,9 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
     }
     if (msg->type == GUI_CLOSE && msg->size == sizeof(I32)) {
         memcpy(&range.handle, msg->data, sizeof(I32));
+    } else if (msg->type == GUI_PRESENT_RECT && msg->size == sizeof(pair)) {
+        memcpy(&pair, msg->data, sizeof(pair));
+        range = pair.page;
     } else if (msg->type == GUI_PRESENT_RECT && msg->size == sizeof(patch)) {
         memcpy(&patch, msg->data, sizeof(patch));
         range = patch.page;
@@ -188,6 +194,20 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
             return KERR_INVALID;
         }
         if (msg->type == GUI_PRESENT_RECT) {
+            if (msg->size == sizeof(pair)) {
+                // Validate both before changing the front page.
+                I32 *r = pair.rects + 4;
+                if (r[0] < 0 || r[1] < 0 || r[2] < 1 || r[3] < 1 ||
+                    r[0] > p->surface_w - r[2] || r[1] > p->surface_h - r[3]) {
+                    return KERR_INVALID;
+                }
+                patch.page = range;
+                memcpy(&patch.x, pair.rects, 4 * sizeof(I32));
+                if (ClientPatch(p, &patch)) {
+                    return KERR_INVALID;
+                }
+                memcpy(&patch.x, r, 4 * sizeof(I32));
+            }
             return ClientPatch(p, &patch);
         }
         memset(p->patch, 0, sizeof(p->patch));

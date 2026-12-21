@@ -11,10 +11,13 @@
  * merge a byte into a command register, an upload port or a pop FIFO. */
 static bool partial_store(uint32_t word)
 {
-    return (word >= 0xF0050000u && word < 0xF0051000u) ||
-           (word >= 0xF0258000u && word < 0xF025C000u) ||
+    return (word >= 0xF0059000u && word < 0xF005A000u) || protected_legacy(word) != NULL ||
+           (word >= 0xF0050000u && word < 0xF0051000u) ||
+           (word >= 0xF0252000u && word < 0xF0252400u) ||
+           (word >= 0xF0254000u && word < 0xF025C000u) ||
            (word >= 0xF0260000u && word < 0xF0265000u) ||
            (word >= 0xF02A0000u && word < 0xF02AC000u) ||
+           (word >= 0xF02B0000u && word < 0xF02B8000u) ||
            word == 0xF005B010u || word == 0xF005B014u;
 }
 
@@ -66,6 +69,38 @@ bool protected_write(PProcess *process, uint32_t va, uint32_t width, uint32_t va
     return ok;
 }
 
+/* Aligned words use one driver lookup on the exit vector. Never send
+ * these operands through the general user-copy path on the exit stack. */
+bool protected_word(PProcess *process, uint32_t op)
+{
+    uint32_t *frame = process->frame;
+    uint32_t count = frame[PFRAME_COUNT];
+    uint32_t va = frame[PFRAME_FAULT_ADDRESS];
+    const PDriver *driver = protected_driver_of(va);
+    bool store = op == 0x0Du;
+    uint32_t *top;
+
+    if (!driver || (va & 3u) || count < (store ? 2u : 1u) ||
+        store != ((process->status & MMU_STATUS_WRITE) != 0)) {
+        return false;
+    }
+    top = &frame[PFRAME_OPERANDS + count - 1u];
+    if (*top != va) {
+        return false;
+    }
+    if (store ? !driver->store(process, va, top[-1]) : !driver->load(process, va, top)) {
+        process->rejected = true;
+        return false;
+    }
+    if (store) {
+        frame[PFRAME_COUNT] = count - 2u;
+    }
+    process->reply_pc = frame[PFRAME_NPC];
+    frame[PFRAME_PC] = frame[PFRAME_NPC];
+    protected_stats.devices++;
+    return true;
+}
+
 /* LOADH reads the aligned word. For a byte access the reported address
  * can be the aligned bus address. TOS retains the actual lane. */
 bool protected_scalar(PProcess *process, uint32_t op)
@@ -101,6 +136,9 @@ bool protected_scalar(PProcess *process, uint32_t op)
         }
         ops[count - 1u] = value;
     }
+    /* The compiler samples the reply immediately after the access.
+     * Only an accepted access can reach the sample. */
+    process->reply_pc = frame[PFRAME_NPC];
     frame[PFRAME_PC] = frame[PFRAME_NPC];
     return true;
 }

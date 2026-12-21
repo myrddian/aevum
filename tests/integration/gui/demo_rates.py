@@ -64,7 +64,14 @@ def winner():
     with launch("maze") as m:
         m.step(50_000_000)
         key(m, "2")
+        # Native Lisp and the program image page in before first play.
+        # Start measuring moves only when the winner picture is visible.
         seconds(m, 9)
+        for _ in range(12):
+            if m.tool("video_inspect")["width"] == 640:
+                break
+            seconds(m, 1)
+        seconds(m, 4)
         for moves, limit in ((32, 140), (4, 24)):
             if moves == 4:
                 # Reclaim the display from the same listener, with the original stride.
@@ -86,7 +93,9 @@ def winner():
             # The first exit also loads COMP.B2 after releasing the display.
             # Keep the display deadline independent of the listener startup.
             if moves == 32:
-                for _ in range(4):
+                # The protected cold load needs a fifth quarter-second on the
+                # minimum V2 machine. Only the first prompt gets this allowance.
+                for _ in range(5):
                     if lines(m, 4)[-1:] == ["LISP>"]:
                         break
                     m.step(4_000_000)

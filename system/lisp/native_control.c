@@ -181,6 +181,10 @@ static void list_length_step(LispWorld *world, LispProcess *process, LispFrame *
     }
     if (lisp_list_scan_step(world, frame, "type-error: DOLIST requires a proper list")) {
         lisp_return_frame(world, process, lisp_fixnum((int32_t)frame->limit));
+    } else if (!(frame->limit & 7u)) {
+        /* A long validation walks both cursors and dispatches through
+         * APPLY for each cell. Yield at eight cells even in native code. */
+        process->yield = true;
     }
 }
 

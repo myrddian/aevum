@@ -19,7 +19,10 @@
  * task_end frees them (load_task_end) and nothing is left behind. */
 
 /* What a run gives the new task: its name, arguments, priority and heap size. */
+ProgramPrepare program_prepare;
+
 typedef struct LoadRequest {
+    bool privileged;
     char name[TASK_NAME_SIZE];
     TaskArgs args;
     int32_t priority;
@@ -189,6 +192,33 @@ static uint32_t take_block(Task *self, uint32_t bytes)
     return block;
 }
 
+/* The child takes the file run before it becomes runnable. No physical
+ * code address or symbols are published for a user program. */
+static int32_t start_user(Task *self, const ElfObject *object, const LoadRequest *request)
+{
+    Task *task;
+    int32_t id = KERR_INVALID;
+
+    kernel_lock();
+    if (pipe_bindable(self, request->pipe_input, request->pipe_output)) {
+        id = program_prepare(self, object, request->name, request->priority, request->heap_pages,
+                             &request->args, &task);
+    }
+    if (id >= 0) {
+        if (request->wait_on_exit) {
+            self->waiting_for = id;
+        }
+        pipe_bind(task, request->pipe_input, request->pipe_output);
+        if (task->pipe_suspended) {
+            task->entry->state = TASK_BLOCKED;
+        } else {
+            task_start(task);
+        }
+    }
+    kernel_unlock();
+    return id;
+}
+
 /* Places, links and starts the object at self->load_file. The heap is the larger of the
  * caller's and the program's request, so a request above the pool fails with -3 as the
  * caller's own would. */
@@ -208,6 +238,9 @@ static int32_t link_program(Task *self, uint32_t size, LoadRequest *request)
     asked = heap_request(&object);
     if (asked > request->heap_pages) {
         request->heap_pages = asked;
+    }
+    if (program_prepare && !request->privileged) {
+        return start_user(self, &object, request);
     }
     image = reloc_image_size(&object);
     if (image == 0 || image > pool_pages() * PAGE_SIZE) {
@@ -310,7 +343,8 @@ static int32_t run_text(const char *path, const char *args, LoadRequest *request
 int32_t TaskRunWith(const char *path, const char *args, int32_t priority, uint32_t heap_pages)
 {
     LoadRequest request = {0};
-    request.priority = priority;
+    request.privileged = (priority & TASK_RUN_PRIVILEGED) != 0;
+    request.priority = priority & ~TASK_RUN_PRIVILEGED;
     request.heap_pages = heap_pages == 0 ? DEFAULT_HEAP_PAGES : heap_pages;
     return run_text(path, args, &request);
 }

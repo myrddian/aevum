@@ -131,13 +131,8 @@ static void sprite_slot(Gfx2Build *build, uint32_t index)
     const uint32_t *words = scene->sprites[index];
     volatile uint32_t *slot = CONS32_GFX2_SLOT(GFX2_SLOT_SPRITES + index);
 
-    slot[0] = words[0];
-    slot[1] = words[1];
-    slot[2] = words[2];
-    slot[3] = words[3];
-    for (uint32_t word = 4; (words[3] & SPRITE_AFFINE) != 0 && word < GFX2_SPRITE_WORDS; word++) {
-        slot[word] = words[word];
-    }
+    uint32_t count = (words[3] & SPRITE_AFFINE) ? GFX2_SPRITE_WORDS : 4u;
+    __builtin_movew(slot, words, count);
 }
 
 /* `n` accepted sprites, from the last of `order` to its first: a PROG where the kind changes
@@ -146,7 +141,7 @@ static void sprite_slot(Gfx2Build *build, uint32_t index)
 void gfx2_build_sprites(Gfx2Build *build, const uint8_t *order, uint32_t n)
 {
     Gfx2Scene *scene = build->scene;
-    volatile uint32_t *list = CONS32_GFX2_LIST;
+    uint32_t *list = gfx2_scene_draft;
     uint32_t word = build->part.word, programs = 0;
 
     for (; n > 0 && word < GFX2_PART_LAST; n--) {

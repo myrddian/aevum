@@ -211,10 +211,10 @@ live_is "$as_work" 0 15 "$(printf '%-123sLogo' '  MAIN')" false
 live_is "$back" 6 1 "$(friendly_bar '   MAIN')" true
 
 if [ "${GRAPHICS_ARGS:-}" != "--graphics emulator_2" ]; then
-    # A scene pane through a switch: its composition key follows the body colour, so SCENEPANE's
+    # A scene pane through a switch: its composition key follows the body colour, so SCENEHW's
     # backdrop, 00ff00, still shows in the pane body at (612, 132) after theme WORK.
     start scene
-    cmdline "scene /BIN/TST/SCENEPANE pane"
+    cmdline "scene /BIN/TST/SCENEHW pane"
     clocks "$LOAD_CLOCKS"
     at 612 132
     scene_friendly=$n

@@ -12,7 +12,7 @@ SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT)
 
-LIBGUI_NAMES = gui_open gui_pixels gui_present gui_present_rect gui_poll gui_close \
+LIBGUI_NAMES = gui_open gui_pixels gui_present gui_present_rect gui_present_pair gui_poll gui_close \
                gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_clear
 
@@ -36,7 +36,7 @@ build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(
 	build/cons32cc --isa=7 -I kernel/include -o build/create.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libgui.o
 
-build/programs/MUSIC: system/music/music.HC $(wildcard system/music/*.HC) system/music/score.h \
+build/programs/MUSIC: system/music/music.HC system/include/cons32_block.h $(wildcard system/music/*.HC) system/music/score.h \
                      system/gui/paint.HC build/libgui.o build/libsnd.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -o build/music.o $<

@@ -35,7 +35,13 @@ def run(m):
     def console_size():
         return next(((c["w"], c["h"]) for c in m.tool("console_list")["consoles"] if c["id"] == 4), None)
 
+    # A protected kernel starts the session before its first shell
+    # finishes paging in. Wait for the actual prompt and its next draw.
     send(clocks=90)
+    for _ in range(10):
+        if m.tool("console_cells", id=4)["lines"][1].startswith("/>") and 6 in tile(152, 112):
+            break
+        send(clocks=8)
     assert "GUI frame DESKTOP" in m.console() and console_size() == (68, 20)
     shell = tile(152, 112)
     assert 6 in shell and 1 in shell, "shell text missing from raster"

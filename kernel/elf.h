@@ -43,6 +43,12 @@ typedef struct ElfObject {
     uint32_t text_align; /* where reloc.c starts .data: 0 for the next word, or a power of two */
 } ElfObject;
 
+/* The normal kernel installs a user launcher. Supervisor-only diagnostic
+ * kernels leave it unset. */
+typedef int32_t (*ProgramPrepare)(Task *, const ElfObject *, const char *, int32_t, uint32_t,
+                                  const TaskArgs *, Task **);
+extern ProgramPrepare program_prepare;
+
 typedef struct ElfSymbol {
     const char *name;
     uint32_t value;

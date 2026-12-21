@@ -67,8 +67,8 @@ int32_t ShmCreate(uint32_t bytes)
     kernel_unlock();
 
     /* Keep each block instruction short, as for a virtual console's pixel surface. */
-    for (uint32_t at = 0; at < bytes; at += 1024u) {
-        uint32_t left = bytes - at;
+    for (uint32_t at = 0; at < pages * PAGE_SIZE; at += 1024u) {
+        uint32_t left = pages * PAGE_SIZE - at;
         memset((void *)(base + at), 0, left < 1024u ? left : 1024u);
     }
     kernel_lock();

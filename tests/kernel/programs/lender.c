@@ -25,7 +25,7 @@
 
 static volatile uint32_t *const window = (volatile uint32_t *)CONS32_HIRES_FRAMEBUFFER;
 static volatile uint32_t *const scratch = (volatile uint32_t *)CONS32_BLIT_SCRATCH;
-static volatile int32_t started, go, pages_ok, direct;
+static volatile int32_t started, go, pages_ok, direct, restored;
 static volatile uint32_t stamp, progress;
 
 static void wait_frames(int32_t (*done)(void))
@@ -87,6 +87,7 @@ static void borrower(void)
         window[PROGRESS_WORD] = progress++;
         stamp = TimeEdges();
     }
+    restored = scratch[100] == 0x5A5A0001u && CONS32_PALETTE[200] == 0x00ABCDEFu;
     pages_ok = page_holds(0xD0000000u);
     if (!direct) {
         flip();
@@ -149,10 +150,10 @@ int main(int argc, char **argv)
     resume_edges = TimeEdges();
     resumed = GraphicsResume(child);
     resume_edges = TimeEdges() - resume_edges;
-    cons32_print("LENDER resume %d restored %d\n", resumed,
-                 scratch[100] == 0x5A5A0001u && CONS32_PALETTE[200] == 0x00ABCDEFu);
     go = 1;
-    cons32_print("LENDER child %d pages %d\n", TaskWait(child), pages_ok);
+    int32_t result = TaskWait(child);
+    cons32_print("LENDER resume %d restored %d\n", resumed, restored);
+    cons32_print("LENDER child %d pages %d\n", result, pages_ok);
     cons32_print("LENDER edges save %u restore %u\n", saved, resume_edges);
     return 0;
 }

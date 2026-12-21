@@ -101,14 +101,14 @@ static int32_t call_sym_lookup(const uint32_t *a)
 
 const PService protected_graphics_services[] = {
     { &GraphicsAcquire, 0, false, false, &call_acquire },
-    { &GraphicsOwned, 0, false, false, &call_owned },
-    { &GraphicsEpoch, 0, false, false, &call_epoch },
+    { &GraphicsOwned, 0, false, true, &call_owned },
+    { &GraphicsEpoch, 0, false, true, &call_epoch },
     { &GraphicsRestores, 1, false, false, &call_restores },
     { &GraphicsWait, 1, false, false, &call_wait },
     { &WaitFrame, 0, false, false, &call_frame },
-    { &SceneLessee, 0, false, false, &call_lessee },
+    { &SceneLessee, 0, false, true, &call_lessee },
     { &GraphicsCommit, 0, false, false, &call_commit },
-    { &GraphicsUploadOpen, 2, false, false, &call_upload_open },
+    { &GraphicsUploadOpen, 2, false, true, &call_upload_open },
     { &DriverRequest, 5, false, false, &call_request },
     { &SymLookup, 1, false, false, &call_sym_lookup },
 };

@@ -5,9 +5,15 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 uint32_t gfx_irq_save(void)
 {
+    /* Protected DI and EI are no-ops. Keep ownership checks in both
+     * the library and the driver without three privileged exits. */
+    if (program_limit() == 0xF0000000u) {
+        return 2; /* Sleep is allowed. Only a saved supervisor IE of 1 needs EI. */
+    }
     uint32_t enabled = __builtin_rdctx(7);
     __builtin_di();
     return enabled;
@@ -15,7 +21,7 @@ uint32_t gfx_irq_save(void)
 
 void gfx_irq_restore(uint32_t enabled)
 {
-    if (enabled != 0) {
+    if (enabled == 1u) {
         __builtin_ei();
     }
 }
@@ -52,6 +58,10 @@ bool gfx_epoch_current(void)
     uint32_t route = gfx_state.route;
     const volatile uint32_t *flips = raster ? CONS32_RASTER_FLIPS_1024 : CONS32_RASTER_FLIPS_640;
     uint32_t expected = gfx_state.flips;
+    if (program_limit() == 0xF0000000u) {
+        return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_ROUTE, expected, raster | (gfx_state.mode << 8),
+                             route | (gfx_state.front ? 256u : 0u)) == 1;
+    }
     if (*flips != expected) {
         return false;
     }
@@ -68,10 +78,21 @@ Cons32DeviceStatus gfx_guard(bool blit)
     if (gfx_state.detached) {
         return gfx_detached_guard();
     }
-    if (!gfx_epoch_current()) {
+    int32_t route;
+    if (program_limit() == 0xF0000000u) {
+        route = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_ROUTE, gfx_state.flips,
+                              gfx_state.raster | (gfx_state.mode << 8),
+                              gfx_state.route | (gfx_state.front ? 256u : 0u) | 32u);
+    } else {
+        if (!gfx_epoch_current()) {
+            return CONS32_DEVICE_CONFLICT;
+        }
+        route = (*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) ? 2 : 1;
+    }
+    if (route < 1) {
         return CONS32_DEVICE_CONFLICT;
     }
-    if ((*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) != 0) {
+    if (route == 2) {
         gfx_state.job.wait = CONS32_GFX_WAIT_BLIT;
         return CONS32_DEVICE_PENDING;
     }

@@ -126,6 +126,7 @@ static int32_t load(void)
  * cannot hold, or -5. Until a mount succeeds, every file call fails with its result. */
 int32_t fat_mount(void)
 {
+    dir_forget();
     problem = NULL;
     mounted = load();
     return mounted;

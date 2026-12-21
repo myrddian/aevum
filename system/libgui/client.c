@@ -123,6 +123,19 @@ int32_t gui_present_rect(GuiWindow *w, int32_t x, int32_t y, int32_t width, int3
     return call(w, GUI_PRESENT_RECT, &patch, sizeof patch);
 }
 
+int32_t gui_present_pair(GuiWindow *w, const int32_t *rects)
+{
+    if (!w || !w->base || !rects) {
+        return KERR_INVALID;
+    }
+    if (closed(w)) {
+        return KERR_NOT_FOUND;
+    }
+    GuiPatchPair pair = {{w->handle, w->offset, w->width * w->height}, {0}};
+    memcpy(pair.rects, rects, sizeof pair.rects);
+    return call(w, GUI_PRESENT_RECT, &pair, sizeof pair);
+}
+
 int32_t gui_poll(GuiWindow *w, uint32_t *event)
 {
     KMessage msg;

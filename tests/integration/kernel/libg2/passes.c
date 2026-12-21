@@ -222,7 +222,9 @@ static int32_t no_sleep(uint32_t flags, bool off)
 /* submit_irq_off: with interrupts off, and with CONS32_G2_NOWAIT with them on. */
 static int32_t submit_irq_off(void)
 {
-    int32_t result = no_sleep(CONS32_G2_FLIP, true);
+    /* Under the MMU only the explicit NOWAIT flag suppresses sleep. */
+    bool user = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
+    int32_t result = user ? 0 : no_sleep(CONS32_G2_FLIP, true);
 
     return result != 0 ? result : no_sleep(CONS32_G2_FLIP | CONS32_G2_NOWAIT, false);
 }

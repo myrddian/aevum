@@ -64,6 +64,19 @@ static Bool PackParts(class Pane *p, I32 *rects, I32 n)
         w += rects[i * 4 + 2];
         h = rects[i * 4 + 3] > h ? rects[i * 4 + 3] : h;
     }
+    // Stack short and tall patches when side-by-side packing
+    // would upload mostly unused rows of the shorter one.
+    I32 across = 0;
+    I32 down = 0;
+    for (I32 i = 0; i < n; i++) {
+        across = rects[i * 4 + 2] > across ? rects[i * 4 + 2] : across;
+        down += rects[i * 4 + 3];
+    }
+    Bool vertical = across * down < w * h;
+    if (vertical) {
+        w = across;
+        h = down;
+    }
     if (packed_client || h < 8 || w * h > sizeof(packed_patch)) {
         return false;
     }
@@ -84,11 +97,12 @@ static Bool PackParts(class Pane *p, I32 *rects, I32 n)
     for (I32 i = 0; i < n; i++) {
         I32 *r = rects + i * 4;
         U8 *src = p->surface + r[1] * p->surface_w + r[0];
+        I32 offset = vertical ? column * w / 4 : column / 4;
         for (I32 row = 0; row < r[3]; row++) {
-            __builtin_movew(packed_patch + row * (w / 4) + column / 4, (U32 *)src, r[2] / 4);
+            __builtin_movew(packed_patch + row * (w / 4) + offset, (U32 *)src, r[2] / 4);
             src += p->surface_w;
         }
-        column += r[2];
+        column += vertical ? r[3] : r[2];
     }
     if (!failure) {
         failure = core_upload(display, patch_buffer, 0, (U8 *)packed_patch, w * h, NULL);
@@ -96,9 +110,9 @@ static Bool PackParts(class Pane *p, I32 *rects, I32 n)
     column = 0;
     for (I32 i = 0; i < n && !failure && ScreenDraft(); i++) {
         I32 *r = rects + i * 4;
-        CoreRect from = {column, 0, r[2], r[3]};
+        CoreRect from = {vertical ? 0 : column, vertical ? column : 0, r[2], r[3]};
         failure = draw_copy(&draft, p->image, r[0], r[1], patch_view, from, 0);
-        column += r[2];
+        column += vertical ? r[3] : r[2];
     }
     packed_client = p;
     return true;

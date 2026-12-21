@@ -6,6 +6,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 #include <cons32_g2_driver.h>
 #include <string.h>
 
@@ -91,7 +92,10 @@ static void stop(uint32_t token)
 Cons32DeviceStatus g2_driver_job_finish(uint32_t token, uint32_t first, uint32_t bytes,
                                         uint8_t *out, uint32_t bank)
 {
-    bool dma = bank < 2;
+    /* In user mode the kernel owns the FIFO. Use its bounded DOWNLOAD
+     * loop for aligned whole words, including ordinary CPU readbacks. */
+    bool dma = bank < 2 || (bytes && !(((uint32_t)out | bytes) & 3u) &&
+                            program_limit() == 0xF0000000u && gfx2_upload_direct(out, bytes));
     bool fixed = false;
     bool requested = false;
     uint32_t block[16];

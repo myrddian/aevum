@@ -4,10 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "kernel.h"
+#include "protected/protected.h"
 
 void KernelMain(void)
 {
+    if (protected_init() != 0) {
+        Panic("cannot initialize protected launch");
+    }
+    program_prepare = &protected_prepare;
     kernel_run_session();
 }
 

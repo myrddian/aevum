@@ -56,8 +56,8 @@ static uint32_t page_part(uint32_t va, uint32_t bytes)
     return bytes < left ? bytes : left;
 }
 
-/* Revoke and page recycling use the same scheduler lock. All other
- * mappings stay valid for the duration of a syscall on this task. */
+/* Siblings can release heap pages during a copy. Translate and move
+ * one bounded chunk under the scheduler lock before allowing revocation. */
 static int32_t transfer(void *buffer, uint32_t va, uint32_t bytes, bool write)
 {
     PProcess *process = protected_current();
@@ -66,10 +66,10 @@ static int32_t transfer(void *buffer, uint32_t va, uint32_t bytes, bool write)
 
     while (result == 0 && bytes) {
         uint32_t part = page_part(va, bytes);
-        bool job = (va >> 22) == (PVA_JOBS >> 22);
+        bool revocable = va >= PVA_LEAF_END;
         uint32_t address;
 
-        if (job) {
+        if (revocable) {
             if (part > 128u) {
                 part = 128u;
             }
@@ -83,7 +83,7 @@ static int32_t transfer(void *buffer, uint32_t va, uint32_t bytes, bool write)
         } else {
             memcpy(p, (const void *)address, part);
         }
-        if (job) {
+        if (revocable) {
             kernel_unlock();
         }
         p += part;
@@ -113,6 +113,9 @@ int32_t user_string_in(char *dst, uint32_t va, uint32_t max)
 
     while (length + 1u < max) {
         uint32_t part = page_part(va, max - 1u - length);
+        if (part > 128u) {
+            part = 128u;
+        }
         if (user_copy_in(dst + length, va, part) != 0) {
             return KERR_FAULT;
         }

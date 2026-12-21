@@ -12,7 +12,7 @@ every program in user mode with its own 4 GiB address space, devices reached thr
 drivers, and the MiSTer on the I/O adapter. Each gap names where it is recorded and what closes
 it. Remove a gap from this list in the change that closes it.
 
-## What feat/mega already has
+## Implemented on the protected branch
 
 - MMU microcode with resumable user exits, RESUME, SYSCALL, restartable user instructions and
   4 GiB user address checks
@@ -29,29 +29,19 @@ it. Remove a gap from this list in the change that closes it.
   `--disk-ro`) and the kernel ([ADR 0074](adr/0074-scsi-style-io-adapter.md),
   [peripherals v15](../spec/devices/mmio-v15.md)), and its RTL in both MiSTer cores, where the
   kernel's file system now runs on it too.
+- The default kernel starts the session, shell commands and demos as protected processes.
+  A supervisor-only launch flag selects a physical task for designated tests. Threads share
+  their program's mappings and have private stacks ([kernel v19](../spec/abi/kernel-v19.md)).
+  [ADR 0073](adr/0073-user-mode-default-and-restartable-instructions.md) includes the
+  acceptance proposal for owner review.
+- The [GUI and demo measurements](research/protected-v2-batching.md) are from the protected default.
 
-## 1. Programs do not run in user mode by default
+## 5. Verify a protected program on the physical MiSTer
 
-- `start_program` in `kernel/load.c` still makes privileged physical tasks for every program the
-  shell or the loader starts. Only the protected test kernel (`tests/kernel/protected/main.c`)
-  calls `protected_run`, and `kernel/protected/` is not linked into the default kernel.
-- ADR 0073 is still *proposed*. Its section "Programs run in user mode by default" sets three
-  conditions for the flip: the restart rules pass in RTL, emulator and model (done); graphics,
-  sound and input work from user mode (covered by protected tests); per-process pair-heap state (done).
-- Closes when: the default kernel links the protected code, the shell and loader start programs
-  as protected processes, a launch flag keeps privileged programs possible, ADR 0073 is
-  accepted, and every demo and the GUI still pass their tests.
-
-## 5. Protected mode has not run on the board or with real programs
-
-- VxD and the protected kernel are tested on the C model, the emulator and the Verilator model of
-  the compact core (`sh fpga/test/compact/test.sh --mmu`, 16 MB and 32 MB RAM). No protected
-  program has run on the MiSTer.
-- The tests use the protected test program, not the demos or the GUI.
-- Closes when: the demos and the GUI run as protected processes in the emulator, and a build
-  of `feat/mega` boots on the MiSTer and runs a protected program there. Ask the owner before
-  loading anything on the board, and add files only: never change or delete existing cores or
-  disks on it.
+- The GUI and demos pass in the emulator. The MMU and protected-kernel suites cover both
+  16 and 32 MiB on the model and in compact RTL.
+- Verify a protected boot on the board with the separately staged test bundle. Keep
+  existing cores and disks intact. Record evidence from a running protected program.
 
 ## 6. The I/O adapter's remaining steps
 

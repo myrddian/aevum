@@ -53,20 +53,43 @@ class Studio:
         return [s for s in self.m.tool("console_cells", id=3)["lines"] if s][-5:]
 
     def check_tab(self, i):
+        for _ in range(6):
+            if self.pixel(12 + 80*i, 8) == "0a":
+                return
+            self.m.step(10_000_000)
         assert self.pixel(12 + 80*i, 8) == "0a", (i, self.shell())
+
+    def path_chunk(self, text, size):
+        self.send(text)
+        # The input mailbox has eight slots. Wait for the path caret to
+        # advance before sending the next chunk or the Import click.
+        for _ in range(12):
+            if self.pixel(16 + size * 8, 438) == "0a":
+                return
+            self.m.step(5_000_000)
+        assert self.pixel(16 + size * 8, 438) == "0a", (text, self.shell())
 
     def assets(self):
         self.send(events=key(60))
         self.check_tab(2)
         self.click(168, 300)
         for path, x in [("S.SPR", 160), ("T.TIL", 60), ("M.MUS", 300)]:
-            self.send("/WORK/")
-            self.send(path)
+            self.path_chunk("/WORK/", 6)
+            self.path_chunk(path, 6 + len(path))
             self.click(x, 482)
         self.send(events=key(59))
+        self.check_tab(1)
         self.send(events=[point(68, 128), 0x03010001, point(164, 128), 0x03000001])
+        for _ in range(6):
+            if self.pixel(60, 120) == self.pixel(108, 120) == "0c":
+                break
+            self.m.step(10_000_000)
         assert self.pixel(60, 120) == self.pixel(108, 120) == "0c"
         self.send("z")
+        for _ in range(10):
+            if self.pixel(60, 120) != "0c":
+                break
+            self.m.step(5_000_000)
         assert self.pixel(60, 120) != "0c"
         self.click(68, 128)
 
@@ -121,6 +144,13 @@ class Studio:
         self.m.tool("input_push", word=0x07000071)
         self.m.step(45_000_000)
 
+    def await_shell(self):
+        for _ in range(12):
+            if self.shell()[-1:] == ["/>"]:
+                return
+            self.m.step(5_000_000)
+        raise AssertionError(self.shell())
+
     def run(self, lang):
         self.send("create test " + lang + "\n", clocks=50_000_000)
         self.check_tab(1)
@@ -136,7 +166,7 @@ class Studio:
         self.play(win=lang == "hc")
         self.check_tab(0)
         self.send(events=key(41))
-        assert self.shell()[-1] == "/>", self.shell()
+        self.await_shell()
         self.send("create test\n", clocks=50_000_000)
         self.check_tab(1)
         assert self.pixel(60, 120) == "0c"
@@ -145,7 +175,7 @@ class Studio:
             self.play("/WORK/TEST/PLAY\n")
         elif lang == "lisp":
             self.play("/SYS/LIB/LISPCART /WORK/TEST\n")
-        assert self.shell()[-1] == "/>", self.shell()
+        self.await_shell()
 
 
 def test(lang):
@@ -197,6 +227,10 @@ def desktop_game():
             assert "PLAY" not in tasks() and "CREATE" in tasks(), log()
             assert loan.replace("lent", "returned") in log(), log()
             assert m.tool("video_inspect")["width"] == 1024
+            for _ in range(6):
+                if studio.rgb(50, 380) == "1d2b53":
+                    break
+                m.step(10_000_000)
             assert studio.rgb(50, 380) == "1d2b53"
             assert len(m.tool("console_list")["consoles"]) == consoles
         push(*key(41))

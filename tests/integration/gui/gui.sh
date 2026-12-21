@@ -12,7 +12,9 @@
 # Boot, the mount, loading /BIN/GUI with LIBGFX, its first frames and the rescue SHELL on
 # console 2.
 BOOT_CLOCKS=${BOOT_CLOCKS:-150000000}
-STEP_CLOCKS=${STEP_CLOCKS:-10000000}
+# Allow an independent ELF load, lazy faults and its first repaint.
+# The focused latency checks below use their own clock budgets.
+STEP_CLOCKS=${STEP_CLOCKS:-30000000}
 
 # The Friendly bar has 64 cells. Its last seven hold the turtle icon and " LOGO ".
 friendly_bar() {

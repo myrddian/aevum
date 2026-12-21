@@ -44,6 +44,9 @@ void protected_stubs_build(uint32_t *slots, uint32_t *stubs)
     uint32_t i;
 
     memset(slots, 0, PAGE_SIZE);
+    /* A void thread entry returns to LIT 0 then a long JMP to TaskExit. */
+    slots[PSERVICES * 2u] = 0x0EFE0001u;
+    slots[PSERVICES * 2u + 1u] = protected_slot_of(&TaskExit);
     for (i = 0; i < PSERVICES; i++) {
         const PService *service = i < kernel_export_count ? protected_service(i) : NULL;
         bool is_void = service != NULL && service->is_void;
@@ -94,7 +97,7 @@ static uint32_t entry_of(const ElfObject *object)
 
 /* Relocate the initialized bytes into a private backing run. No user
  * mapping exists yet. Full BSS pages need no backing storage. */
-static int32_t place(PProcess *process, ElfObject *object, uint32_t *entry)
+int32_t protected_place(PProcess *process, ElfObject *object, uint32_t *entry)
 {
     uint32_t image;
     uint32_t pages;
@@ -103,10 +106,11 @@ static int32_t place(PProcess *process, ElfObject *object, uint32_t *entry)
 
     object->text_align = PAGE_SIZE;
     image = reloc_image_size(object);
-    if (image == 0 || image > 0x40000000u - PVA_BIG_IMAGE) {
+    if (image == 0 || image > 0x30000000u - PVA_BIG_IMAGE) {
         return KERR_NO_SPACE;
     }
     process->image = image <= PVA_PARAMS - PVA_IMAGE ? PVA_IMAGE : PVA_BIG_IMAGE;
+    process->text_bytes = object->length[ELF_TEXT];
     process->image_end = process->image + pages_for(image) * PAGE_SIZE;
     process->data = reloc_section_base(object, process->image, ELF_DATA);
     process->initialized = reloc_section_base(object, 0, ELF_BSS);
@@ -132,6 +136,15 @@ static int32_t place(PProcess *process, ElfObject *object, uint32_t *entry)
     return 0;
 }
 
+/* Embedded test images have not passed through the file loader. */
+static int32_t parse_private(PProcess *process, uint8_t *file, uint32_t bytes, uint32_t *entry)
+{
+    ElfObject parsed;
+    int32_t result = elf_parse(file, bytes, &parsed, file + bytes, elf_scratch_bytes(bytes));
+
+    return result == 0 ? protected_place(process, &parsed, entry) : result;
+}
+
 /* Loads the program object of bytes bytes at object into process, whose task is the caller. The
  * object is copied into a scratch run first, since linking writes final addresses into it, so the
  * same object can start any number of processes. */
@@ -139,7 +152,6 @@ int32_t protected_load(PProcess *process, const uint32_t *object, uint32_t bytes
 {
     uint32_t scratch = elf_scratch_bytes(bytes);
     uint32_t file;
-    ElfObject parsed;
     int32_t result;
 
     if (bytes == 0 || scratch > UINT32_MAX - bytes - PAGE_SIZE) {
@@ -150,10 +162,7 @@ int32_t protected_load(PProcess *process, const uint32_t *object, uint32_t bytes
         return KERR_NO_SPACE;
     }
     memcpy((void *)file, object, bytes);
-    result = elf_parse((uint8_t *)file, bytes, &parsed, (uint8_t *)file + bytes, scratch);
-    if (result == 0) {
-        result = place(process, &parsed, entry);
-    }
+    result = parse_private(process, (uint8_t *)file, bytes, entry);
     PagesGive(file);
     return result;
 }

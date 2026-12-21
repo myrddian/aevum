@@ -15,7 +15,7 @@ G2_DRIVER_NAMES = g2_driver_open g2_glyphs g2_driver_glyph_rows g2_driver_glyph_
                   g2_copper_commit g2_copper_disable \
                   g2_open g2_close g2_restore g2_caps g2_palette_set g2_font_read \
                   g2_frame_wait g2_frame_status g2_asset_alloc g2_asset_info g2_asset_free \
-                  g2_asset_upload g2_raw_begin g2_raw_stop g2_raw_result g2_raw_end
+                  g2_asset_upload g2_driver_upload_rows g2_raw_begin g2_raw_stop g2_raw_result g2_raw_end
 
 # The legacy list submitter and atlas uploader aren't called
 # by the immediate driver. Export controls visibility but retains entire objects.
@@ -25,6 +25,7 @@ G2_DRIVER_SOURCES = $(filter-out system/libg2/atlas_upload.c system/libg2/submit
 G2_DRIVER_HEADERS = $(wildcard system/libg2/*.h system/libgfx/*.h kernel/*.h kernel/include/*.h system/include/*.h)
 
 # Keep the two target policies separate while sharing the same analysed driver.
+build/libg2-driver-all.o: build/font8x16.h
 build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_RUNTIME) build/cons32cc make/graphics-core.mk
 	$(LIBGFX_CC) --compile-all -c -o $@ $(G2_DRIVER_SOURCES)
 

@@ -206,7 +206,9 @@ static int32_t lender(void)
         result = lost_then_restored(fence, asset);
     }
     CHECK(TaskWait(child) == 0);
-    if (result == 0) {
+    /* The device LOST injection bit belongs to the supervisor test.
+     * Normal handover and stale-session checks also run in user mode. */
+    if (result == 0 && !DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0)) {
         result = epoch_device_lost(asset);
     }
     return result != 0 ? result : raw_lost(asset);

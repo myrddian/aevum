@@ -107,6 +107,7 @@ int32_t FileRename(const char *from, const char *to);
 /* Programs (spec/abi/elf-v1.md): runs the program object at path as a new task. TaskRunWith also
  * gives it args, split at runs of spaces after argv[0], the path, and a heap of heap_pages pool
  * pages, 16 for 0 (spec/abi/kernel-v1.md#programs). TaskArgv gives the caller its own. */
+#define TASK_RUN_PRIVILEGED 0x100 /* supervisor launches only */
 int32_t TaskRun(const char *path, int32_t priority);
 int32_t TaskRunWith(const char *path, const char *args, int32_t priority, uint32_t heap_pages);
 /* Packed arguments are consecutive NUL-terminated strings. Zero endpoints select the console. */
@@ -241,6 +242,8 @@ int32_t TaskMem(int32_t id, KTaskMem *out);
  * for 0 pages, when no run fits or when the program holds 64 runs, its first heap run and its
  * argument run included. PagesGive returns one, and ends the caller with exit code -11 for a base
  * that PagesTake did not give the program. The runs are freed when the program ends. */
+/* Request a pair arena below the architectural PAIRSET limit. */
+#define PAGES_FOR_PAIRS 0x40000000u
 uint32_t PagesTake(uint32_t pages);
 void PagesGive(uint32_t base);
 
@@ -410,21 +413,10 @@ const char *SessionPath(void);
 /* Symbols (spec/abi/kernel-v1.md#symbol-calls). */
 uint32_t SymLookup(const char *name);
 
-/* Kernel v17 (ADR 0076): operation op of driver number driver, with three argument words.
- * KERR_NO_SERVICE for an unknown driver or operation. */
+/* Driver requests (ADR 0076) return KERR_NO_SERVICE for an unknown driver or operation. */
 int32_t DriverRequest(uint32_t driver, uint32_t op, uint32_t a, uint32_t b, uint32_t c);
 
-/* The graphics driver's operations. PROBE returns 1 for a protected caller and 0 otherwise.
- * UPLOAD(src, words) pushes words from src into the open upload and returns the count pushed.
- * RESULT(out) writes COMMIT_RESULT and COMMIT_SEQ, read together, to out[0] and out[1].
- * DOWNLOAD(out, words) pops up to words words of PP job data into out as the PP makes them
- * available and returns how many, or KERR_BUSY when none arrived. All but PROBE need the graphics
- * claim, or return KERR_REFUSED. */
-#define DRIVER_GRAPHICS 1u
-#define GFX_REQUEST_PROBE 0u
-#define GFX_REQUEST_UPLOAD 1u
-#define GFX_REQUEST_RESULT 2u
-#define GFX_REQUEST_DOWNLOAD 3u
+#include "driver_ops.h"
 const char *SymName(uint32_t address, uint32_t *offset);
 
 #endif

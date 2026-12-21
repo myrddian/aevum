@@ -38,12 +38,32 @@ int32_t probe_display_is(const uint32_t *expected)
     return 0;
 }
 
+/* The user cannot inspect a previous owner's display. This harness
+ * starts in reset text mode. Check all hidden values before acquisition,
+ * and compare against the actual reset clip after the library closes. */
+static int32_t original(uint32_t *words)
+{
+    probe_display_read(words);
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        for (uint32_t i = 0; i < DISPLAY_WORDS; i++) {
+            CHECK(!words[i]);
+        }
+        words[0] = 1;
+        words[5] = (768u << 16) | 1024u;
+    }
+    return 0;
+}
+
 /* After a close: the device stopped and idle, and no call has a session. */
 static int32_t closed(void)
 {
     Cons32G2Caps caps;
 
-    CHECK((*GFX_CONTROL & 1u) != 0 && (*GFX_STATUS & 3u) == 0);
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1 && !GraphicsOwned()) {
+        CHECK(*GFX_CONTROL == 0 && (*GFX_STATUS & 3u) == 0);
+    } else {
+        CHECK((*GFX_CONTROL & 1u) != 0 && (*GFX_STATUS & 3u) == 0);
+    }
     CHECK(g2_caps(&caps) == CONS32_DEVICE_INVALID && g2_close() == CONS32_DEVICE_INVALID);
     return 0;
 }
@@ -87,12 +107,12 @@ static int32_t open_close(void)
 {
     uint32_t found[DISPLAY_WORDS], before[DISPLAY_WORDS];
 
-    probe_display_read(found);
+    CHECK(original(found) == 0);
     *CONS32_PRESENT_ORIGIN = 0x00030005u;
     *CONS32_PRESENT_CLIP_ORIGIN = 0x00020001u;
     *CONS32_PRESENT_CLIP_SIZE = 0x00C80140u;
     *CONS32_PRESENT_KEY = 7u;
-    probe_display_read(before);
+    CHECK(original(before) == 0);
     CHECK(*FRAME_PUBLISHED == 0 && *COMMIT_SEQ == 0 && closed() == 0);
 
     CHECK(g2_open(CONS32_G2_1024, CONS32_G2_TEXT_OVERLAY) == CONS32_DEVICE_INVALID);
@@ -121,7 +141,7 @@ static int32_t open_640(void)
 {
     uint32_t before[DISPLAY_WORDS];
 
-    probe_display_read(before);
+    CHECK(original(before) == 0);
     OK(g2_open(CONS32_G2_640, CONS32_G2_TEXT_OVERLAY));
     CHECK(*CONS32_VIDEO_RASTER == 0 && *CONS32_MODE == 2u);
     CHECK(bound(0x00220000u, 0x002E0000u, 640u, 480u) == 0);
@@ -138,15 +158,25 @@ static int32_t close_irq_off(void)
     uint32_t before[DISPLAY_WORDS], stamp = 0;
     Cons32G2Caps caps;
 
-    probe_display_read(before);
+    CHECK(original(before) == 0);
     OK(g2_open(CONS32_G2_1024, 0));
     uint32_t published = *FRAME_PUBLISHED;
+    bool user = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
     __builtin_di();
+    uint32_t enabled = __builtin_rdctx(7);
     Cons32DeviceStatus committed = g2_commit(0, 0, &stamp);
     Cons32DeviceStatus busy = g2_close();
     uint32_t unpublished = *FRAME_PUBLISHED;
     uint32_t control = *GFX_CONTROL;
     __builtin_ei();
+    if (user) {
+        /* User DI leaves the frame interrupt enabled. Close must wait
+         * for publication and terminate the session successfully. */
+        CHECK(enabled && committed == CONS32_DEVICE_OK && busy == CONS32_DEVICE_OK);
+        CHECK(unpublished == published + 1u && stamp == *COMMIT_SEQ);
+        CHECK(probe_display_is(before) == 0 && closed() == 0);
+        return 0;
+    }
     CHECK(committed == CONS32_DEVICE_OK && busy == CONS32_DEVICE_BUSY && unpublished == published);
     CHECK(stamp == *COMMIT_SEQ && control == 3u);
     OK(g2_caps(&caps));

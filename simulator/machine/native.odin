@@ -14,15 +14,26 @@ import cpu "cons32:simulator/bindings"
 
 NATIVE_MICROCODE :: #load("../../build/native-stack-v6.c32u", []byte)
 
-// Loads a C32N v7 image with the native handlers, stack-v6 unless a host passes another C32U
-// image such as stack-v6-mmu.
+MMU_MICROCODE :: #load("../../build/native-stack-v6-mmu.c32u", []byte)
+USER_KERNEL :: "CONS32:MMU:USER1"
+
+// The boot image carries a constant in its payload tail. This selects the
+// handlers even when a host renames the image. It grants no user privileges.
 load_native :: proc(machine: ^Machine, image: []byte, handlers: []byte = NATIVE_MICROCODE) -> bool {
 	code, version := native.unpack(image)
 	if version != native.VERSION_V7 || native.validate_v6(code, code_limit(machine)) != .Valid {
 		return false
 	}
 
-	program, parsed := microcode.read_image(handlers, protected(machine))
+	selected := handlers
+	if len(code) >= len(USER_KERNEL) && string(code[len(code) - len(USER_KERNEL):]) == USER_KERNEL &&
+	   !protected(machine) {
+		if !configure_mmu(machine) {
+			return false
+		}
+		selected = MMU_MICROCODE
+	}
+	program, parsed := microcode.read_image(selected, protected(machine))
 	if !parsed || !load_program(machine, &program) {
 		return false
 	}

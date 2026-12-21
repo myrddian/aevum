@@ -176,7 +176,11 @@ static int32_t upload_lock(void)
     __builtin_di();
     Cons32DeviceStatus busy = g2_asset_upload(named, 0, image, 1024, &done);
     __builtin_ei();
-    CHECK(busy == CONS32_DEVICE_BUSY && done == 0);
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        CHECK(busy == CONS32_DEVICE_OK && done == 1024u && __builtin_rdctx(7));
+    } else {
+        CHECK(busy == CONS32_DEVICE_BUSY && done == 0);
+    }
     OK(g2_asset_upload(named, 0, image, 2048, &done));
     CHECK(done == 2048u && *UPLOAD_REFUSALS + page_stat(CONS32_LOCKS_SKIPPED) > 0 &&
           page_stat(CONS32_LOCKS_MISSED) == 0);

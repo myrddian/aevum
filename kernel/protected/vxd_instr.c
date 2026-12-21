@@ -9,9 +9,8 @@
 /* Privileged instructions a protected program's libraries use for themselves, emulated so that
  * code written for a privileged task runs unchanged (ADR 0076, Guards in protected mode):
  *
- * - DI and EI do nothing. A protected process has one thread and no handler of its own, so its
- *   interrupts-off spans guard only against the kernel taking a device away, and each trapped
- *   device access checks that itself. Interrupts stay on in user mode.
+ * - DI and EI do nothing. Each trapped access checks the task's claim.
+ *   ProgramLock serializes sibling heap operations. Interrupts stay on in user mode.
  * - RDCTX 7 pushes the user's IE from the frame, 1, so a library that sleeps only with
  *   interrupts on sleeps. RDCTX 2 and 3 push the data stack's limit and base from the frame.
  *
@@ -76,6 +75,11 @@ static bool context(const uint32_t *frame, uint32_t code, uint32_t *value)
     case CTX_DS_BASE:
         *value = frame[PFRAME_DS_BASE];
         return true;
+    case 8u:
+    case 9u:
+    case 10u:
+        *value = protected_current()->pairs[code - 8u];
+        return true;
     case CTX_IE:
         *value = frame[PFRAME_IE] & 1u;
         return true;
@@ -101,6 +105,12 @@ bool protected_instruction(PProcess *process)
     }
     if ((opcode == OP_DI || opcode == OP_EI) && extension == 0) {
         /* nothing to do: see above */
+    } else if (opcode == OP_RDCTX && extension == 18u && count < OPERAND_MAX && pc == process->reply_pc) {
+        /* The device driver accepted the preceding word. Never sample
+         * a supervisor bus reply. */
+        frame[PFRAME_OPERANDS + count] = 0;
+        frame[PFRAME_COUNT] = count + 1u;
+        process->reply_pc = 0;
     } else if (rdctx_selector(process, pc, &value) && count < OPERAND_MAX && context(frame, value, &value)) {
         frame[PFRAME_OPERANDS + count] = value;
         frame[PFRAME_COUNT] = count + 1u;

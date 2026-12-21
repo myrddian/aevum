@@ -25,7 +25,22 @@
 
 static bool owner(const PProcess *process)
 {
-    return gfx_device_v2 && graphics_owned(process->task);
+    return graphics_owned(process->task);
+}
+
+/* A V1 lease covers tile, map, sprite, palette, scene Copper and
+ * submit state only. The display and raster stay with the lender. */
+static bool legacy_scene(uint32_t va)
+{
+    if (gfx_device_v2 || SceneLessee() != TaskId()) {
+        return false;
+    }
+    return (va >= 0xF0200000u && va < 0xF0252400u) ||
+           (va >= 0xF0254000u && va < 0xF0258000u) ||
+           (va >= 0xF005C000u && va <= 0xF005C00Cu) ||
+           (va >= 0xF005C014u && va <= 0xF005C024u) ||
+           (va >= 0xF005C040u && va < 0xF005C080u) ||
+           va == 0xF005C094u || va == 0xF005C098u;
 }
 
 /* Whether a store of value to the register page at va is one a protected program may make. */
@@ -47,8 +62,25 @@ static bool register_store_allowed(uint32_t va, uint32_t value)
 
 static bool graphics_load(PProcess *process, uint32_t va, uint32_t *value)
 {
-    if (!owner(process)) {
+    if (!owner(process) && !legacy_scene(va)) {
+        /* A pane uses PaletteSet for the non-system entries. */
+        if ((va >= 0xF0050040u && va < 0xF0050400u) ||
+            (!gfx_device_v2 && va == 0xF005C010u && SceneLessee() == TaskId())) {
+            return __builtin_mmio_read32((volatile uint32_t *)va, value) == 0;
+        }
+        /* Frame counters stay readable during an epoch transition. */
+        if (va == 0xF005C008u || (gfx_device_v2 && va == (uint32_t)CONS32_GFX2_FRAME_PUBLISHED)) {
+            return __builtin_mmio_read32((volatile uint32_t *)va, value) == 0;
+        }
+        /* LIBG2 must be able to select the right register set before
+         * GraphicsAcquire. Only expose static capabilities. */
         *value = 0;
+        if (gfx_device_v2 && va == (uint32_t)CONS32_GFX2_STATUS) {
+            *value = *CONS32_GFX2_STATUS & CONS32_GFX2_INLINE_CP;
+        }
+        if (gfx_device_v2 && va == (uint32_t)CONS32_GFX2_PP_CAPS) {
+            *value = *CONS32_GFX2_PP_CAPS;
+        }
         return true;
     }
     return __builtin_mmio_read32((volatile uint32_t *)va, value) == 0;
@@ -68,18 +100,43 @@ static bool graphics_store(PProcess *process, uint32_t va, uint32_t value)
     if ((va & ~(PAGE_SIZE - 1u)) == 0xF005C000u && !register_store_allowed(va, value)) {
         return false;
     }
-    if (!owner(process)) {
+    if (!owner(process) && !legacy_scene(va)) {
         return true; /* dropped */
     }
     return __builtin_mmio_write32((volatile uint32_t *)va, value) == 0;
 }
 
+/* Historical emulator graphics memory. The scratch window overlaps the
+ * V2 list and upload windows. Select the driver before resolving them. */
+static const PDriver legacy[] = {
+    { 0xF0000000u, 0x4B000u, &graphics_load, &graphics_store },
+    { 0xF0100000u, 0xC0000u, &graphics_load, &graphics_store },
+    { 0xF0200000u, 0x52400u, &graphics_load, &graphics_store },
+    { 0xF0254000u, 0x4000u, &graphics_load, &graphics_store },
+    { 0xF0260000u, 0x40000u, &graphics_load, &graphics_store },
+};
+
+const PDriver *protected_legacy(uint32_t va)
+{
+    if (!gfx_device_v2) {
+        for (uint32_t i = 0; i < sizeof legacy / sizeof legacy[0]; i++) {
+            if (va >= legacy[i].base && va - legacy[i].base < legacy[i].bytes) {
+                return &legacy[i];
+            }
+        }
+    }
+    return NULL;
+}
+
 const PDriver protected_graphics_drivers[] = {
     { 0xF0050000u, PAGE_SIZE, &graphics_load, &graphics_store },        /* palette */
+    { 0xF0056000u, 12u, &graphics_load, &graphics_store },              /* mode and cursor */
     { 0xF005C000u, PAGE_SIZE, &graphics_load, &graphics_store },        /* registers */
-    { 0xF0258000u, 4u * PAGE_SIZE, &graphics_load, &graphics_store },   /* Copper banks */
+    { 0xF0252000u, 1024u, &graphics_load, &graphics_store },             /* scene palette */
+    { 0xF0254000u, 8u * PAGE_SIZE, &graphics_load, &graphics_store },    /* Copper banks */
     { 0xF0260000u, 5u * PAGE_SIZE, &graphics_load, &graphics_store },   /* slots and list */
     { 0xF0270000u, 16u * PAGE_SIZE, &window_load, &graphics_store },    /* upload window */
+    { 0xF02B0000u, 8u * PAGE_SIZE, &graphics_load, &graphics_store },   /* glyph bitmap */
     { 0xF02A0000u, 12u * PAGE_SIZE, &graphics_load, &graphics_store },  /* glyph map */
 };
 

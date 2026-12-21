@@ -75,7 +75,11 @@ def sample(app):
     start = glyphs(app, 376, 270)
     for _ in range(4):
         step(app)
+        # A turn paints intermediate frames and can sleep between them.
+        # Wait for the debugger panel itself before sending another F6.
+        app.expect(385, 5, 12)
     app.expect(56, 330, 10)
+    app.expect(277, 270, 10)
     assert glyphs(app, 116, 394) == start
     assert glyphs(app, 376, 270) != start
     app.send(events=key(64))
