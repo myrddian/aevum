@@ -87,6 +87,9 @@ static int32_t check_refusals(void)
     if (!refused(copy_list, 3u, disk)) {
         return 21;
     }
+    if (GraphicsLocks(1, NULL) != KERR_REFUSED || GraphicsLocks(0, NULL) != 0) {
+        return 23;
+    }
     return refused(copy_list, 3u, past) ? 0 : 22;
 }
 

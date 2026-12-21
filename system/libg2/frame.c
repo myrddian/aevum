@@ -90,6 +90,16 @@ Cons32DeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeou
     if ((event != CONS32_G2_STARTED && event != CONS32_G2_PUBLISHED) || !fence_issued(fence)) {
         return CONS32_DEVICE_INVALID;
     }
+    /* A compact list commonly starts before the first wait. The guarded
+     * poll covers both claim and epoch. Read the display clocks and
+     * publication latch only if a sleep might actually be needed. */
+    if (event == CONS32_G2_STARTED && g2_state.single_raster && program_limit() == 0xF0000000u &&
+        !GFX2_REACHED(gfx2_state.base, fence)) {
+        status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, fence, g2_state.epoch, 0);
+        if (status != CONS32_DEVICE_PENDING || timeout_ms == 0) {
+            return status;
+        }
+    }
     uint32_t deadline = *CONS32_VIDEO_FRAME + gfx_timeout_frames(timeout_ms);
     bool guarded = program_limit() == 0xF0000000u && !GFX2_REACHED(gfx2_state.base, fence);
     bool publication = timeout_ms == FOREVER && event == CONS32_G2_PUBLISHED;

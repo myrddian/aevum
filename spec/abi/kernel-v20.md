@@ -28,6 +28,11 @@ Before using its next cluster the kernel refreshes capacity, reports the media c
 and reloads its FAT. A change during a transfer aborts the operation without replaying
 writes. A swap does not reassign the system root.
 
+On a machine with system COPY, the driver waits for a terminal event and checks the
+final word count. A terminal SeqStatus or SeqWait result for a completed COPY includes
+its final progress, even when the last word moves during the bank reads. The driver
+never submits a second transfer to compensate for a partial status sample.
+
 ## Images
 
 `make CC=clang split-images` builds the native disk loader boot0.rom, MMU microcode

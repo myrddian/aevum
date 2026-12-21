@@ -7,7 +7,7 @@
 #ifndef CONS32_KERNEL_GRAPHICS_LOCKS_H
 #define CONS32_KERNEL_GRAPHICS_LOCKS_H
 
-/* The graphics page tracker and device LOST (spec/abi/kernel-v15.md, a prototype of ADR 0070
+/* The graphics page tracker and device LOST (spec/abi/kernel-v15.md, ADR 0070
  * decisions 3 to 5). The tracker keeps, for every set committed through it by any task, the
  * set's VRAM reference mask, and holds back an upload OPEN that touches a page a live set holds,
  * as the device's page locks do (spec/devices/mmio-v14-upload.md). A device LOST empties it.

@@ -74,6 +74,17 @@ static Cons32DeviceStatus patch_runs(const Cons32G2Patch *patches, uint32_t coun
     uint32_t left = count;
     while (left && status == CONS32_DEVICE_OK) {
         uint32_t run = left < RUN_WORDS ? left : RUN_WORDS;
+        /* PATCH checks this task's claim and epoch in the same masked
+         * call as the write. Keep the explicit guards for probe hooks. */
+        if (g2_state.single_raster && g2_state.open && program_limit() == 0xF0000000u &&
+            g2_state.owner == program_task_id() && !g2_state.probe_before && !g2_state.probe) {
+            status = patch_group(patches, run);
+            if (!status) {
+                left -= run;
+                patches += run;
+            }
+            continue;
+        }
         uint32_t enabled = g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
             if (program_limit() == 0xF0000000u) {
@@ -216,7 +227,6 @@ static Cons32DeviceStatus commit_settle(uint32_t flags, bool was_free, bool slee
 /* An accepted commit is the session's newest fence, and its surfaces the newest named set. */
 static void committed(uint32_t stamp, uint32_t flags)
 {
-    gfx2_fences_note();
     gfx2_state.oldest = gfx2_state.prior;
     gfx2_state.prior = gfx2_state.issued;
     gfx2_state.issued = stamp;
@@ -248,7 +258,21 @@ Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t
         *written = 0;
         status = writable();
     }
-    while (status == CONS32_DEVICE_OK) {
+    uint32_t result[3];
+    int32_t sent = 0;
+    if (status == CONS32_DEVICE_OK && g2_state.single_raster && g2_state.raw &&
+        !(flags & CONS32_G2_RAW_REPEAT) && program_limit() == 0xF0000000u &&
+        !g2_state.probe_before && !g2_state.probe && g2_state.owner == program_task_id()) {
+        sent = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RAW, (flags & CONS32_G2_RAW_FLIP_RASTER) != 0,
+                             g2_state.epoch, (uint32_t)result);
+        if (sent > 0) {
+            gfx2_state.commit_seq = result[0];
+            was_free = g2_state.free_running;
+            g2_state.free_running = false;
+            g2_state.writable = false;
+        }
+    }
+    while (sent <= 0 && status == CONS32_DEVICE_OK) {
         g2_state.writable = false;
         status = commit_start(flags, &was_free, patches, tail);
         if (status != CONS32_DEVICE_BUSY || !sleeps) {
@@ -262,7 +286,14 @@ Cons32DeviceStatus g2_driver_patch_commit(const Cons32G2Patch *patches, uint32_t
     }
     *written = count;
     uint32_t stamp = gfx2_state.commit_seq;
-    status = commit_settle(flags, was_free, sleeps);
+    if (sent == 2) {
+        gfx2_fences_observe(result[1], result[2]);
+    } else {
+        status = commit_settle(flags, was_free, sleeps);
+        if (status == CONS32_DEVICE_OK) {
+            gfx2_fences_note();
+        }
+    }
     if (status == CONS32_DEVICE_OK) {
         committed(stamp, flags);
         *fence = stamp;

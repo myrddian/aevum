@@ -21,6 +21,22 @@ Cons32DeviceStatus g2_copy_words(volatile uint32_t *to, const volatile uint32_t 
 
     while (count != 0 && status == CONS32_DEVICE_OK) {
         uint32_t run = count < RUN_WORDS ? count : RUN_WORDS;
+        uint32_t offset = (uint32_t)to - (uint32_t)CONS32_GFX2_SLOT(0);
+        if (offset < 0x5000u && !(offset & 3u) && g2_state.raw && g2_state.single_raster &&
+            !g2_state.probe_before && !g2_state.probe && program_limit() == 0xF0000000u &&
+            g2_state.owner == program_task_id()) {
+            int32_t sent = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, (uint32_t)from,
+                                         (run << 16) | (offset >> 2), g2_state.epoch);
+            if (sent < 0) {
+                return CONS32_DEVICE_REFUSED;
+            }
+            if (sent) {
+                to += run;
+                from += run;
+                count -= run;
+                continue;
+            }
+        }
         uint32_t enabled = g2_guard_begin(&status);
         if (status == CONS32_DEVICE_OK) {
             if (program_limit() == 0xF0000000u &&

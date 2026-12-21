@@ -99,6 +99,28 @@ static int32_t call_sym_lookup(const uint32_t *a)
     return 0;
 }
 
+/* Return the name of a callable shim in the thread's read-only page.
+ * A pointer result must never contain a kernel address or an error code. */
+static int32_t call_sym_name(const uint32_t *a)
+{
+    uint32_t delta = a[0] - PVA_SLOTS;
+    uint32_t index = delta / SHIM_SIZE;
+    uint32_t offset = delta % SHIM_SIZE;
+    uint32_t va = PVA_TASK_ID + sizeof(uint32_t);
+
+    if (index >= kernel_export_count || !protected_service(index)) {
+        return 0;
+    }
+    uint32_t pa = protected_translate(protected_current(), va, PTE_V);
+    const char *name = kernel_exports[index].name;
+    uint32_t size = strlen(name) + 1u;
+    if (!pa || size > SYMBOL_MAX || (a[1] && user_copy_out(a[1], &offset, sizeof offset))) {
+        return 0;
+    }
+    memcpy((void *)pa, name, size);
+    return (int32_t)va;
+}
+
 const PService protected_graphics_services[] = {
     { &GraphicsAcquire, 0, false, false, &call_acquire },
     { &GraphicsOwned, 0, false, true, &call_owned },
@@ -111,6 +133,7 @@ const PService protected_graphics_services[] = {
     { &GraphicsUploadOpen, 2, false, true, &call_upload_open },
     { &DriverRequest, 5, false, false, &call_request },
     { &SymLookup, 1, false, false, &call_sym_lookup },
+    { &SymName, 2, false, false, &call_sym_name },
 };
 
 const uint32_t protected_graphics_service_count =

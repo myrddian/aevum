@@ -181,6 +181,17 @@ static int32_t check_patch(void)
         return 98;
     }
     *slot = 0;
+    uint32_t seq = *CONS32_GFX2_COMMIT_SEQ;
+    uint32_t src = (uint32_t)sprite;
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, src, (1u << 16) | 3072u, epoch - 1u) ||
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, src, (2u << 16) | 4095u, epoch) ||
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, src, (2u << 16) | 5119u, epoch) ||
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_BANK, src, (17u << 16) | 3072u, epoch) ||
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RAW, 1u, epoch, 0xfffffffcu) ||
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_RAW, 0, epoch - 1u, src) ||
+        *slot || *CONS32_GFX2_COMMIT_SEQ != seq || sprite[0] != 1u) {
+        return 98;
+    }
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PATCH, (uint32_t)pairs, 2, epoch) != KERR_INVALID ||
         !DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PATCH, (uint32_t)pairs, 1, epoch - 1u) || *slot) {
         return 98;
@@ -249,7 +260,9 @@ int32_t ptest_graphics(const uint32_t *params)
     if (result != 0 || params[PTEST_GRAPHICS] == 0) {
         return result;
     }
-    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, GFX2_PART_OWNER, 1, 0) || GraphicsAcquire() != 0) {
+    if (GraphicsLocks(1, NULL) != KERR_REFUSED ||
+        DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, GFX2_PART_OWNER, 1, 0) || GraphicsAcquire() != 0 ||
+        GraphicsLocks(0, NULL) != 0) {
         return 92;
     }
     result = check_patch();

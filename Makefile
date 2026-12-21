@@ -2090,10 +2090,12 @@ build/device-profile: build/device-profile.o build/libc.o build/compat/libgfx.o 
                       build/libsnd.o build/cons32-ld
 	build/cons32-ld --libc build/libc.o -o $@ $< build/compat/libgfx.o build/libsnd.o
 
-test-device-profile: build/cons32-mcp-v1 build/kernel.c32n build/shell.img build/device-profile
-	sh tests/integration/kernel/device_profile.sh build/cons32-mcp-v1 build/kernel.c32n \
+test-device-profile: build/kernel-supervisor.c32n build/cons32-mcp-v1 build/kernel.c32n build/shell.img build/device-profile
+	for kernel in build/kernel.c32n build/kernel-supervisor.c32n; do \
+	    sh tests/integration/kernel/device_profile.sh build/cons32-mcp-v1 $$kernel \
 	    build/cons32-disk build/shell.img build/device-profile build/libc.o \
-	    build/libgfx.o build/libsnd.o build/programs/LISP
+	    build/libgfx.o build/libsnd.o build/programs/LISP || exit 1; \
+	done
 
 
 LISP_PACKED_MODULE_SOURCES = system/lisp/module_buffer.c system/lisp/module_native.c \
@@ -2358,8 +2360,8 @@ test-device-abi: $(KERNEL_DEPS) build/libc.o
 
 # The kernel scripts that together take over 60 seconds: the shell, session boot, the page pool and
 # the compiler and linker on CONS-32.
-test-kernel-slow: $(KERNEL_DEPS) build/libc.o
-	sh tests/integration/kernel_slow.sh build/cons32-mcp build/cons32-monitor build/cons32cc \
+test-kernel-slow: build/kernel-supervisor.c32n $(KERNEL_DEPS) build/libc.o
+	SUPERVISOR=build/kernel-supervisor.c32n sh tests/integration/kernel_slow.sh build/cons32-mcp build/cons32-monitor build/cons32cc \
 		build/kernel.c32n build/cons32-ld build/cons32-disk build/shell.img kernel/exports.c build/libc.o
 
 test-sound-software: build/cons32-mcp build/kernel.c32n build/shell.img $(SOUND_DEMO_IMAGES)
@@ -2821,8 +2823,10 @@ test-lisp-device-band: test-lisp-band build/lisp-device.img
 	sh tests/integration/lisp_devices.sh build/cons32-mcp build/kernel.c32n build/cons32-disk \
 	    build/lisp-device.img build/lisp-band.img
 
-test-lisp-band: build/cons32-monitor build/cons32-mcp build/kernel.c32n build/cons32-disk build/shell.img
-	sh tests/integration/lisp_band.sh build/cons32-monitor build/cons32-mcp build/kernel.c32n \
+test-lisp-band: build/kernel-supervisor.c32n build/cons32-monitor build/cons32-mcp build/kernel.c32n \
+                build/cons32-disk build/shell.img
+	SUPERVISOR=build/kernel-supervisor.c32n sh tests/integration/lisp_band.sh \
+	    build/cons32-monitor build/cons32-mcp build/kernel.c32n \
 	    build/cons32-disk build/shell.img build/lisp-band.img
 
 test-all: test test-slow test-desktop $(LISP_DESKTOP_TEST) test-lisp-av test-lisp-av-desktop test-lisp-media-native

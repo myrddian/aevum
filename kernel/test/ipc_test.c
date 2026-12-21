@@ -200,18 +200,32 @@ static void server(void)
     /* Exit with the request unanswered. */
 }
 
+/* Preemption can return us to the test before the server has opened its port. */
+static bool server_waiting(int32_t id)
+{
+    KTaskInfo info;
+    for (uint32_t i = 0; i < 8; i++) {
+        if (id <= 0 || TaskInfo(id, &info) != 0) {
+            return false;
+        }
+        if (info.state == TASK_BLOCKED) {
+            return inbox > 0 && PortFind("server") == inbox;
+        }
+        TaskYield();
+    }
+    return false;
+}
+
 bool test_ipc_exit(void)
 {
     KMessage msg = {0};
     int32_t id = spawn(server);
-    TaskYield();
-    if (id <= 0 || PortFind("server") != inbox || MsgSend(inbox, &msg, &msg) != KERR_NOT_FOUND ||
+    if (!server_waiting(id) || MsgSend(inbox, &msg, &msg) != KERR_NOT_FOUND ||
         TaskWait(id) != 0 || PortFind("server") != KERR_NOT_FOUND) {
         return false;
     }
     id = spawn(server);
-    TaskYield();
-    return id > 0 && TaskKill(id) == 0 && PortFind("server") == KERR_NOT_FOUND;
+    return server_waiting(id) && TaskKill(id) == 0 && PortFind("server") == KERR_NOT_FOUND;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

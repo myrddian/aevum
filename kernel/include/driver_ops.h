@@ -40,6 +40,8 @@
 #define GFX_REQUEST_SUBMIT 17u /* part | flip << 2, epoch, in/out triplet */
 #define GFX_REQUEST_GLYPH_ROWS 18u /* position, {source, stride}, epoch */
 #define GFX_REQUEST_SETTLE 19u /* sequence, epoch, binding */
+#define GFX_REQUEST_RAW 20u /* raster flip, epoch, stamp triplet */
+#define GFX_REQUEST_BANK 21u /* source, count:word offset, epoch */
 #define GFX_TAKE_SCENE 1u
 #define GFX_TAKE_PUBLISHED 2u
 #define GFX_POLL_PUBLISHED 1u

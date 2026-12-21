@@ -119,6 +119,12 @@ static bool fast_graphics(const uint32_t *a, int32_t *result)
     case GFX_REQUEST_TAKE:
         *result = gfx_take_part(a[2], a[3], a[4]);
         return true;
+    case GFX_REQUEST_BANK:
+        *result = protected_bank(a + 2);
+        return true;
+    case GFX_REQUEST_RAW:
+        *result = protected_raw(a + 2);
+        return true;
     case GFX_REQUEST_SUBMIT:
         *result = protected_submit(a + 2);
         return true;

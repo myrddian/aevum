@@ -3,11 +3,11 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v15 · Graphics page tracker and device LOST (prototype)
+# CONS-32 kernel ABI v15 · Graphics page tracker and device LOST
 
-**Prototype.** This records the interface of the prototype for
-[ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md) decisions 3 to 5. It may change
-before the ADR is accepted.
+The kernel implements [ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md)
+decisions 3 to 5. The compact core relies on the kernel for page exclusion.
+The full reference machine retains independent page checks for comparison.
 
 This extension to [kernel v14](kernel-v14.md) appends three exports at profile indices 126 to
 128, after `GraphicsYieldOnAcquire`. Earlier indices are unchanged.
@@ -40,12 +40,15 @@ own result has been published. The newest started set is kept, since clearing ST
 again. The tracker reads COMMIT_SEQ, FRAME_COMMIT, PUBLISHED_COMMIT, GFX_STATUS and GFX_CONTROL
 to decide.
 
-`GraphicsUploadOpen` writes the OPEN without a page test when the device is busy (an upload open
-or draining, or a commit validating), since the device refuses that OPEN itself. It also writes
-it when a COMMIT_SEQ the tracker did not record belongs to a live set: a program that writes
-COMMIT itself bypasses the tracker, and the device, or nothing, decides
-(ADR 0070 accepts the loss). Otherwise an OPEN of a valid range that touches a page a live set
-holds returns 4 and writes nothing.
+On compact hardware, every OPEN is checked against the page masks, including an OPEN
+made while a previous upload is draining. The device could become idle before the write.
+A valid request overlapping a held page, or a request while a live mask is unknown,
+returns 4 without writing OPEN. Unknown masks count as both UNKNOWN and SKIPPED.
+The full reference machine can adjudicate busy requests and unknown masks itself.
+
+Only the current graphics owner may call GraphicsLocks from user mode. A non-owner or
+a request for shadow mode on compact hardware receives KERR_REFUSED. Changing the epoch
+clears shadow mode. Counters are cumulative.
 
 The kernel's bind frame is committed through the tracker too. On a device that still tests
 pages, such as the emulator, the device's result is compared with the prediction:
@@ -57,7 +60,7 @@ pages, such as the emulator, the device's result is compared with the prediction
 | 2 MISSED | Predicted free, refused by the device with 4 |
 | 3 CONFIRMED | Shadow mode: predicted locked, refused with 4 |
 | 4 FALSE_BLOCKS | Shadow mode: predicted locked, accepted |
-| 5 UNKNOWN | A set committed around the tracker was live, so the device decided |
+| 5 UNKNOWN | A live set had no known mask |
 | 6 COMMITS | Sets recorded |
 | 7 LOSTS | Device LOSTs acknowledged |
 

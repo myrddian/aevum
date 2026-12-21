@@ -172,6 +172,26 @@ static void report_missing(const ElfObject *object, const char *missing, const c
     console_print("TaskRun: unresolved symbol %s\n", missing);
 }
 
+/* Resolve the public contract before allocating a task ID. The child
+ * relocates into its own pages later. Private symbols need no space
+ * in the global export table, but may not replace kernel services. */
+static int32_t check_private(const ElfObject *object, const char *name)
+{
+    for (uint32_t i = object->first_global; i < object->symbol_count; i++) {
+        ElfSymbol symbol;
+        elf_symbol(object, i, &symbol);
+        if (symbol.section == ELF_SHN_UNDEF && !SymLookup(symbol.name)) {
+            report_missing(object, symbol.name, name);
+            return KERR_UNRESOLVED;
+        }
+        if (exported(&symbol) && SymLookup(symbol.name)) {
+            console_print("TaskRun: symbol %s is exported already\n", symbol.name);
+            return KERR_EXISTS;
+        }
+    }
+    return 0;
+}
+
 /* The pages that hold bytes, at least one. */
 static uint32_t pages_for(uint32_t bytes)
 {
@@ -240,7 +260,8 @@ static int32_t link_program(Task *self, uint32_t size, LoadRequest *request)
         request->heap_pages = asked;
     }
     if (program_prepare && !request->privileged) {
-        return start_user(self, &object, request);
+        result = check_private(&object, request->name);
+        return result ? result : start_user(self, &object, request);
     }
     image = reloc_image_size(&object);
     if (image == 0 || image > pool_pages() * PAGE_SIZE) {

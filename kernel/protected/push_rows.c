@@ -10,6 +10,7 @@
 #include "../seq_internal.h"
 #include <cons32_gfx2.h>
 #include <cons32_device.h>
+#include <gfx_working_set.h>
 
 /* A single resident page, translated while the exit vector holds IRQs off.
  * A crossing or absent page declines the optimisation before any OPEN. */
@@ -85,6 +86,58 @@ int32_t protected_submit(const uint32_t *a)
     out[1] = *CONS32_GFX2_PUBLISHED_COMMIT;
     out[2] = *CONS32_GFX2_FRAME_COMMIT;
     return 1;
+}
+
+/* A checked working-bank span replaces separate SESSION and MOVEW
+ * exits. Stop at the descriptor/list boundary and never touch MMIO
+ * outside those two arrays. A missing source falls back before writing. */
+int32_t protected_bank(const uint32_t *a)
+{
+    PProcess *p = protected_current();
+    uint32_t offset = a[1] & 0xffffu;
+    uint32_t words = a[1] >> 16;
+    uint32_t slots = CONS32_GFX2_SLOTS * CONS32_GFX2_SLOT_WORDS;
+    uint32_t end = offset < slots ? slots : slots + CONS32_GFX2_LIST_WORDS;
+
+    if (!machine_compact || !gfx_device_v2 || !words || words > 16u || offset + words > end ||
+        !graphics_owned(p->task) || a[2] != GraphicsEpoch() || SceneLessee()) {
+        return 0;
+    }
+    uint32_t src = resident(p, a[0], words * 4u);
+    if (!src) {
+        return 0;
+    }
+    return __builtin_movew(CONS32_GFX2_SLOT(0) + offset, (const uint32_t *)src, words) ? -1 : 1;
+}
+
+/* Compact raw lists have no scene gates. Claim, slot and destination
+ * checks precede all writes. A refusal here is safe to retry through
+ * the ordinary guarded path. Once submitted, never replay the list. */
+int32_t protected_raw(const uint32_t *a)
+{
+    PProcess *p = protected_current();
+    uint32_t va = a[2];
+    if (!machine_compact || !gfx_device_v2 || a[0] > 1u || (va & 3u) ||
+        (va & (PAGE_SIZE - 1u)) > PAGE_SIZE - 12u || !graphics_owned(p->task) ||
+        a[1] != GraphicsEpoch() || SceneLessee()) {
+        return 0;
+    }
+    uint32_t *out = (uint32_t *)protected_translate(p, va, PTE_V | PTE_U | PTE_W);
+    uint32_t state = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
+    if (!out || state == CONS32_GFX2_COMMIT_VALIDATING || state == CONS32_GFX2_COMMIT_PENDING ||
+        CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) != CONS32_GFX2_UPLOAD_IDLE) {
+        return 0;
+    }
+    CONS32_GFX2_SLOT(0)[GFX2_FRAME_FLAGS] = GFX2_FRAME_RASTER_VALID | (a[0] ? GFX2_FRAME_FLIP_RASTER : 0);
+    *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+    out[0] = GraphicsCommit();
+    if (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_COMMIT_PENDING) {
+        return 1;
+    }
+    *CONS32_GFX2_CONTROL = CONS32_GFX2_ONCE;
+    out[1] = *CONS32_GFX2_PUBLISHED_COMMIT;
+    out[2] = *CONS32_GFX2_FRAME_COMMIT;
+    return 2;
 }
 
 /* A maximum of eight glyph rows and 256 words on the masked exit

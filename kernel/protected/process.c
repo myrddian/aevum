@@ -221,7 +221,9 @@ int32_t protected_prepare(Task *self, const ElfObject *object, const char *name,
     int32_t id;
     uint32_t bytes = args_bytes(args);
 
-    if (bytes > PVA_DS_LIMIT - PVA_ARGS || (pages & PAGES_FOR_PAIRS)) {
+    /* The initial libc arena must fit the machine. Later PagesTake
+     * reservations can span the full sparse virtual heap. */
+    if (bytes > PVA_DS_LIMIT - PVA_ARGS || pages > pool_pages()) {
         return KERR_NO_SPACE;
     }
     id = task_prepare(&protected_start, (uint32_t)&protected_start, name, priority, 0, args, out);
@@ -233,6 +235,9 @@ int32_t protected_prepare(Task *self, const ElfObject *object, const char *name,
         request->object = (const uint32_t *)self->load_file;
         memcpy(&images[id], object, sizeof *object);
         request->heap = pages;
+        /* Publish the initial reservation to the debugger. Backing
+         * frames remain demand allocated in the private page table. */
+        task->entry->heap_pages = pages;
         request->arg_bytes = bytes;
         task->load_file = self->load_file;
         task->load_file_pages = self->load_file_pages;

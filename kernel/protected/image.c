@@ -125,7 +125,7 @@ int32_t protected_place(PProcess *process, ElfObject *object, uint32_t *entry)
     reloc_place(object, block);
     missing = reloc_resolve(object, process->image, &resolve_slot, NULL);
     if (missing != NULL) {
-        console_print("protected: unresolved symbol %s\n", missing);
+        console_print("TaskRun: unresolved symbol %s\n", missing);
         return KERR_UNRESOLVED;
     }
     reloc_apply(object, block);

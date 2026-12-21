@@ -89,6 +89,15 @@ uint32_t seq_status_read(const SeqJob *job, SeqStatusInfo *out)
 {
     uint32_t channel = seq_channel_of(job);
 
+    /* A COPY can finish between bank reads. Observe events before
+     * state and state before progress, so a terminal observation never
+     * carries a partial count. Catch a transition between the first
+     * two reads before the waiter acknowledges the event. */
+    uint32_t live = seq_bank_read(channel, SQ_EVENTS);
+    uint32_t status = seq_bank_read(channel, SQ_STATUS);
+    if (seq_terminal(status & 0xffu)) {
+        live |= seq_bank_read(channel, SQ_EVENTS);
+    }
     out->generation = job->generation;
     out->pc = seq_bank_read(channel, SQ_PC);
     out->progress = seq_bank_read(channel, SQ_PROGRESS);
@@ -96,10 +105,8 @@ uint32_t seq_status_read(const SeqJob *job, SeqStatusInfo *out)
     out->stream_head = seq_bank_read(channel, SQ_HEAD);
     out->stream_tail = seq_bank_read(channel, SQ_TAIL);
     out->stream_capacity = seq_bank_read(channel, SQ_CAPACITY);
-    uint32_t status = seq_bank_read(channel, SQ_STATUS);
     out->state = status & 0xffu;
     out->error = status >> 8;
-    uint32_t live = seq_bank_read(channel, SQ_EVENTS);
     out->events = job->events | live;
     return live;
 }

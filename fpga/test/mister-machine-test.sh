@@ -15,7 +15,11 @@ if ! iverilog -g2012 -s mister_machine_test -o "$work/test" "$fpga/processor"/*.
 fi
 root=${REF_ROOT:-$(cd "$fpga/.." && pwd)}
 make -s -C "$root" CC="${CC:-clang}" ODIN="${ODIN:-odin}" build/cons32-microasm build/libcons32.a
-"$root/build/cons32-microasm" "$tests/sound-demo.uasm" > "$work/tone.uco"
+"$root/build/cons32-microasm" "$tests/sound-demo.uasm" > "$work/tone-current.uco"
+if [ "$#" -eq 0 ]; then
+    "$root/build/cons32-microasm" "$root/examples/memory.uasm" >"$work/current.c32u"
+fi
+python3 -I "$tests/legacy/fixtures.py" sound "$work" "${1:-$work/current.c32u}"
 "${CC:-clang}" -std=c17 -Wall -Wextra -Werror -I"$root/hardware/include" -I"$root/hardware/devices" \
     "$tests/sound_cpu_trace.c" "$root/build/libcons32.a" -o "$work/oracle"
 "$work/oracle" "$work/tone.uco" > "$work/edges"
@@ -41,4 +45,4 @@ vvp "$work/external" "+image=$work/local.c32u" "+trace=$work/local-edges" +write
 vvp "$work/external" "+image=$work/scratch.c32u" "+trace=$work/scratch-edges"
 vvp "$work/test" "+image=$work/copy.c32u" "+copy_trace=$work/copy-edges"
 vvp "$work/test" "+trace=$work/edges" "+tone=$work/tone.uco" \
-    "+image=${1:?supply the assembled examples/memory.uasm image}"
+    "+image=$work/memory.c32u"

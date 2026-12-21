@@ -48,6 +48,13 @@ alive. Ending the leader cancels all its threads and returns all shared pages.
 `TaskInfo` hides kernel entry addresses and reports all virtual heap pages reserved
 by a protected program. `TaskMem` still refuses another task's layout.
 
+## Shell monitor
+
+PEEK and POKE require supervisor mode. SymLookup resolves callable export slots.
+SymName accepts an address in a callable slot, writes its byte offset if requested
+and returns the name at 0x00310004 in the calling thread's read-only page.
+The next successful lookup replaces the name. An unknown address returns null.
+
 ## Additional mappings
 
 | Virtual interval, end excluded | Purpose |
@@ -87,6 +94,20 @@ Driver 1 retains operations 0 through 3 and adds the following operations.
 | 17 SUBMIT | part and flips, epoch, triplet address | Prepare the gates and issue one commit |
 | 18 GLYPH_ROWS | position, descriptor, epoch | Write up to eight resident glyph rows |
 | 19 SETTLE | sequence, epoch, binding | Release a pending owner commit |
+| 20 RAW | raster flip, epoch, output triplet | Submit a compact raster list once |
+| 21 BANK | source, count and offset, epoch | Write one compact working-bank span |
+
+RAW and BANK require the current compact owner with no lessee. Both check the epoch
+and a resident aligned single-page buffer under the exit guard. Zero declines before
+any write, allowing a guarded retry. BANK packs 1 to 16 words in the high half and
+the starting word in the low half. Descriptors occupy words 0 to 4095, the list 4096
+to 5119. No span crosses this boundary. One means complete and -1 means a device refusal.
+RAW takes a flip bit and writes the sequence returned by the lock tracker to word zero.
+One requires the caller to settle that sequence. Two means ONCE was released and
+words one and two contain the published and started stamps. Never replay either result.
+
+The initial libc arena must fit the total pool size. The task table reports the initial
+reservation even before first touch. Later PagesTake reservations may exceed RAM.
 
 SESSION flag bit 0 checks the epoch. Bit 1 also requires ONCE, the raster in bit 2
 and the video mode in bits 8 to 31. Bit 3 returns BUSY if the session is current

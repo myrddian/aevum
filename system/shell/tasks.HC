@@ -148,7 +148,7 @@ static U0 CmdKill(I32 argc, U8 **argv)
         return;
     }
     result = TaskKill(id);
-    if (result == KERR_INVALID) {
+    if (result == KERR_INVALID || (result == KERR_REFUSED && (id == 0 || id == 1))) {
         "error: task %d is the %s task; it cannot be killed\n", id, id == 0 ? "idle" : "kernel";
     } else if (result < 0) {
         "error: no task %d\n", id;

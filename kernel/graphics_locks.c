@@ -11,14 +11,13 @@
 #include <cons32_gfx2.h>
 #include <string.h>
 
-/* The page tracker's table (spec/abi/kernel-v15.md, a prototype). One table serves every task,
+/* The page tracker's table (spec/abi/kernel-v15.md). One table serves every task,
  * so a set the kernel console, a lender, a lessee or any program committed through LIBGFX or
  * LIBG2 locks the pages for all of them. A set's mask is kept until the device's registers show
  * that the set can no longer be pending, active or awaiting presentation. An OPEN whose pages a
  * live set holds is not written: the caller sees result 4, OPEN_LOCKED, and takes its usual
  * wait. A COMMIT_SEQ the tracker did not record is a set committed around it, by a program that
- * writes the registers itself: while one is live the OPEN is written and the device decides, as
- * ADR 0070 accepts for programs that bypass the libraries. */
+ * writes registers itself. Only the full reference device can check those pages. */
 
 #define LOCK_SETS 8u
 #define OPEN_LOCKED 4u
@@ -195,7 +194,9 @@ static uint32_t predict(uint32_t vram, uint32_t bytes)
     uint32_t seq = *CONS32_GFX2_COMMIT_SEQ;
     DeviceLook d;
 
-    if (device_busy()) {
+    /* On compact, draining can finish between this read and OPEN. Always check
+     * the mask there, even when the device would currently refuse the request. */
+    if (!machine_compact && device_busy()) {
         return PREDICT_FREE;
     }
     if (seq != locks.own && seq != locks.seen) {
@@ -207,7 +208,7 @@ static uint32_t predict(uint32_t vram, uint32_t bytes)
     }
     look(&d);
     retire(&d);
-    if (locks.has_unknown && hold(&d, locks.unknown) != HOLD_NONE) {
+    if (locks.has_unknown && hold(&d, locks.unknown) != HOLD_NONE && range_valid(vram, bytes)) {
         return PREDICT_UNKNOWN;
     }
     if (!held(vram, bytes, &d) || !range_valid(vram, bytes)) {
@@ -247,6 +248,11 @@ uint32_t GraphicsUploadOpen(uint32_t vram, uint32_t bytes)
     uint32_t predicted = predict(vram, bytes);
 
     locks.stats[CONS32_LOCKS_CHECKS]++;
+    if (machine_compact && predicted == PREDICT_UNKNOWN) {
+        locks.stats[CONS32_LOCKS_UNKNOWN]++;
+        locks.stats[CONS32_LOCKS_SKIPPED]++;
+        return OPEN_LOCKED;
+    }
     if (predicted == PREDICT_LOCKED && !locks.shadow) {
         locks.stats[CONS32_LOCKS_SKIPPED]++;
         return OPEN_LOCKED;
@@ -262,6 +268,9 @@ uint32_t GraphicsUploadOpen(uint32_t vram, uint32_t bytes)
 /* Kernel v15, for probes. stats may be NULL. */
 int32_t GraphicsLocks(uint32_t shadow, uint32_t *stats)
 {
+    if (shadow && machine_compact) {
+        return KERR_REFUSED;
+    }
     locks.shadow = shadow != 0;
     if (stats != NULL) {
         memcpy(stats, locks.stats, sizeof(locks.stats));

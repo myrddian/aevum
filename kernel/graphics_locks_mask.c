@@ -39,9 +39,14 @@ static void mark(uint32_t *mask, uint32_t first, uint32_t bytes)
         memset(mask, 0xff, LOCK_MASK_WORDS * 4u);
         return;
     }
-    for (; page <= last; page++) {
-        uint32_t bit = page & (MASK_PAGES - 1u);
-        mask[bit >> 5] |= 1u << (bit & 31u);
+    /* Fill the covered bits of one mask word at a time. Fold only
+     * the word index so a range may also cross the end of the mask. */
+    while (page <= last) {
+        uint32_t end = page | 31u;
+        uint32_t top = end < last ? end : last;
+        uint32_t bits = (0xffffffffu << (page & 31u)) & (0xffffffffu >> (31u - (top & 31u)));
+        mask[(page >> 5) & (LOCK_MASK_WORDS - 1u)] |= bits;
+        page = end + 1u;
     }
 }
 
@@ -71,8 +76,8 @@ static void mark_surfaces(uint32_t *mask, uint32_t vram)
     for (uint32_t slot = 1; slot < SURFACE_SLOTS; slot++) {
         volatile uint32_t *words = CONS32_GFX2_SLOT(slot);
         uint32_t word3 = words[3];
-        bool vram_space = ((word3 >> 4) & 7u) == SPACE_VRAM || (word3 & WORD3_MANAGED) != 0;
-        if (!(word3 & WORD3_VALID) || !vram_space || ((word3 >> 12) & 7u) != 0) {
+        if (!(word3 & WORD3_VALID) || ((word3 >> 12) & 7u) != 0 ||
+            (((word3 >> 4) & 7u) != SPACE_VRAM && !(word3 & WORD3_MANAGED))) {
             continue;
         }
         uint32_t base = words[0];

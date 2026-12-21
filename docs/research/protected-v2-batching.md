@@ -9,13 +9,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The protected default kernel passes all four original limits in
 [demo_rates.py](../../tests/integration/gui/demo_rates.py). These counts are emulator measurements.
-The test uses the minimum V2 memory configuration and a 60 Hz display.
+The test uses the minimum V2 memory configuration and a 60 Hz display. The results here
+include the compact upload lock checks and the sequencer completion fix. The profiles
+below preserve the earlier intermediate measurements.
 
 | Workload | Result | Required |
 | --- | --- | --- |
-| Maze 3D winner | 32 moves in 129 refreshes, second run 4 in 20 | 32 in 140 |
-| Robo Maze, seed 217 | 263 flips and 76 decisions in 600 refreshes | 250 and 75 |
-| Lisp AV workers | 1,376 flips in 1,800 refreshes | 1,350 |
+| Maze 3D winner | 32 moves in 129 refreshes, second run 4 in 19 | 32 in 140 |
+| Robo Maze, seed 217 | 264 flips and 76 decisions in 600 refreshes | 250 and 75 |
+| Lisp AV workers | 1,401 flips in 1,800 refreshes | 1,350 |
 | TUNNEL | 600 flips in 600 refreshes | 600 |
 
 Protected driver calls batch uploads, ownership checks and polling as described below.

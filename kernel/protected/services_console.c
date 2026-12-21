@@ -140,6 +140,13 @@ static int32_t take(const uint32_t *a)
 static int32_t locks(const uint32_t *a)
 {
     uint32_t stats[CONS32_LOCKS_STATS];
+
+    if (!GraphicsOwned()) {
+        return KERR_REFUSED;
+    }
+    if (a[1] && user_check(a[1], sizeof stats, true)) {
+        return KERR_FAULT;
+    }
     int32_t result = GraphicsLocks(a[0], stats);
 
     if (!result && a[1]) {

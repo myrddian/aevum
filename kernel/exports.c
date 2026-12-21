@@ -24,7 +24,7 @@
  * then shared memory at 119 to 121 (kernel v10) and GraphicsReturn at 122 (kernel v11).
  * ConScrollback follows at 123 (kernel v12) and SoundDspVersion at 124 (kernel v13).
  * GraphicsYieldOnAcquire follows at 125 (kernel v14), and the page tracker's GraphicsCommit,
- * GraphicsUploadOpen and GraphicsLocks at 126 to 128 (kernel v15, a prototype), and DriverRequest
+ * GraphicsUploadOpen and GraphicsLocks at 126 to 128 (kernel v15), and DriverRequest
  * at 129 (kernel v17, ADR 0076). These indices
  * include profile_exports.h.
  * The kernel exports kernel calls only: the string functions,
