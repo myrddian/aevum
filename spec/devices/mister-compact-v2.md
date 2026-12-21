@@ -206,7 +206,7 @@ memory-mapped I/O. A grant presents a single full-word bus transaction.
 The addressed device cannot distinguish a CPU write from a DMA write.
 List ownership remains internal to arbitration and CPU store snooping.
 
-The kernel leaves list programming to the application. It acknowledges IRQ 8 and leaves EVENTS for the programmer to poll and clear. The four-channel kernel job protocol and its global pending register are unavailable.
+The kernel owns both banks and runs checked sequencer jobs ([kernel v17](../abi/kernel-v17.md#sequencer-jobs), [ADR 0075](../../archive/adr/0075-sequencer-jobs-on-compact-dma.md)). A program that stores to START directly is terminated. The full machine's four-channel engine and its global pending register are absent.
 
 The two independently started banks are at `F005E100` and `F005E180`. Use aligned full-word transfers. Offsets 00, 04, 08 and 0C select list base, pair count, descriptor base and descriptor count. Write 1 to 24 to launch or 2 to stop. Read 28 for status, 30 for events, 38 for PC, 3C for progress and 40 for the fault address. Acknowledge events at 34. Lists share IRQ 8. The CPU has priority. A stalled transfer retains ownership. Ready lists alternate on completed words.
 
@@ -238,7 +238,7 @@ is specified for the next MiSTer audio revision. Check its boot signature before
 
 Use [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) for the sound and list registers. The sample store holds 4 MiB. Byte offsets span `000000–3FFFFF`. The last aligned word starts at `3FFFFC` and advances the cursor to zero. The current and queued voice pointers count sample points up to `3FFFFF` for 8-bit PCM or `1FFFFF` for 16-bit PCM. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
 
-Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is 262143 for 8-bit or 131071 for 16-bit. Stop before changing the active pointers.
+Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is `3FFFFF` for 8-bit or `1FFFFF` for 16-bit. Stop before changing the active pointers.
 
 | Offset | Operation |
 |---|---|

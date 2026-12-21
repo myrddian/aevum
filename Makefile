@@ -1496,9 +1496,9 @@ $(LOADER_BENCH_OBJECTS):
 $(eval $(call kernel_image,kernel-loader-bench,$(KERNEL_CORE_SOURCES) tests/kernel/loader_bench.c \
                             $(LOADER_BENCH_OBJECTS)))
 
-# Protected programs (ADR 0069, spec/abi/kernel-v16.md) are built only into kernels that ask for
-# them, so the default kernel keeps booting physical on the stock microcode. The test kernel runs
-# the embedded ptest program on stack-v6-mmu (fpga/test/compact/test.sh --mmu).
+# The default kernel includes the protected sources (ADR 0069, spec/abi/kernel-v16.md) and runs
+# programs protected. The test kernel runs the embedded ptest program on stack-v6-mmu
+# (fpga/test/compact/test.sh --mmu).
 KERNEL_PROTECTED_SOURCES = $(wildcard kernel/protected/*.c)
 PTEST_SOURCES = tests/kernel/protected/ptest.c tests/kernel/protected/ptest_graphics.c \
                 tests/kernel/protected/ptest_transfers.c tests/kernel/protected/ptest_raw.HC

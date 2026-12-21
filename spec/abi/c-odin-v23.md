@@ -90,7 +90,7 @@ uint32_t cons32_adapter_slot(const uint8_t *state, uint32_t target, uint32_t *se
                              uint32_t *flags);
 ```
 
-All four return 0 on a machine without the adapter, the compact MiSTer profile.
+Every machine has the adapter, the compact MiSTer profile included.
 
 - **Mount** gives slot `target`, 0 to 9, a host medium of `sectors` blocks of 512 bytes, read-only
   when `flags` is `CONS32_MEDIUM_READ_ONLY`, and latches a unit attention on it. With `sectors`
