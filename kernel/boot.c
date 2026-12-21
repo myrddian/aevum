@@ -10,6 +10,8 @@
 
 #include "cons32.h"
 #include "fs.h"
+#include "gfx_device.h"
+#include "seq_internal.h"
 #include "vcon.h"
 
 /* Kernel start (spec/abi/kernel-v2.md#boot). The boot stage places the kernel object with its BSS
@@ -27,7 +29,7 @@ static uint32_t boot_context[CONTEXT_WORDS];
  * is reported with the boot block field that failed. */
 static void mount(void)
 {
-    int32_t result = fat_mount();
+    int32_t result = volume_boot();
     const char *problem = fat_problem();
 
     if (result != 0 && problem != NULL) {
@@ -62,6 +64,12 @@ static void boot(void)
     trap_init();
     Print("boot: %u kernel exports, debugger info and traps ready\n", symbols_count());
     Print("boot: mounting FAT-simple disk\n");
+#if __CONS32_PROFILE__
+    /* Probe the IRQ aperture before any filesystem traffic. The
+     * scheduler enables interrupts only after the mount completes. */
+    seq_init();
+    gfx_device_init();
+#endif
     mount();
     Print("boot: starting scheduler and console input\n");
     input_init();

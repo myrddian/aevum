@@ -6,9 +6,10 @@
 
 #include "cpu_list_bus_test.h"
 
-#include "../../hardware/devices/disk.h"
+#include "../../hardware/devices/adapter.h"
 #include "../../hardware/devices/internal.h"
 #include "list_system_disk.h"
+#include <string.h>
 
 #define DESTINATION UINT32_C(0x4000)
 #define TEST_LBA UINT32_C(7)
@@ -294,8 +295,45 @@ static void invalid_starts_preserve_device(void)
     bench_free(&bench);
 }
 
+/* One job owns the window across all 32 blocks. Each block has a
+ * distinct pattern so a repeated first sector cannot pass. */
+static void adapter_round_trip(void)
+{
+    Bench bench;
+    disk_bench_init(&bench);
+    Cpu *cpu = bench.cpu;
+    ListChannel *job = &cpu->list.channels[0];
+    uint32_t bytes = ADAPTER_MAX_BLOCKS * CONS32_SECTOR_BYTES;
+    uint32_t target = LIST_DISK_ADAPTER | TEST_LBA;
+    uint8_t *data = bench.ram + DESTINATION;
+    for (uint32_t i = 0; i < bytes; i++) {
+        data[i] = (uint8_t)(i + 13u * (i / CONS32_SECTOR_BYTES));
+    }
+    configure(&bench, 0, DESTINATION, target | LIST_DISK_WRITE);
+    assert(write_word(&bench, CHANNEL_BASE + 0x14, bytes + CONS32_SECTOR_BYTES) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == VALUE_REPLY);
+    assert(write_word(&bench, CHANNEL_BASE + 0x14, bytes) == CONS32_BUS_READY);
+    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    hard_run(&bench, 50000);
+    assert(job->generation == 1 && job->state == LIST_DONE && job->progress == bytes / 4);
+    assert(adapter_read(bench.devices, ADAPTER_STATE) == ADAPTER_DONE);
+    assert(memcmp(data, sector(&bench), bytes) == 0);
+    assert(write_word(&bench, ADAPTER_ISSUE_ADDRESS, ISSUE_RELEASE) == CONS32_BUS_READY);
+    assert(write_word(&bench, CHANNEL_BASE + 0x50, target) == CONS32_BUS_READY);
+    memset(data, 0, bytes);
+    assert(write_word(&bench, CONTROL, 4) == CONS32_BUS_READY);
+    hard_run(&bench, 50000);
+    assert(job->generation == 2 && job->state == LIST_DONE && job->progress == bytes / 4);
+    assert(adapter_read(bench.devices, ADAPTER_RESIDUE) == 0);
+    for (uint32_t i = 0; i < bytes; i++) {
+        assert(data[i] == (uint8_t)(i + 13u * (i / CONS32_SECTOR_BYTES)));
+    }
+    bench_free(&bench);
+}
+
 void test_cpu_list_disk(void)
 {
+    adapter_round_trip();
     sector_edges_and_state();
     claim_and_cancel();
     timed_move_overtakes_a_disk_write();

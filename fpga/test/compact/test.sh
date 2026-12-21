@@ -10,7 +10,7 @@ root=$(cd "$tests/../../.." && pwd)
 images=${GUEST_BUILD:-"$root/build"}
 boot=${1:-}
 case "$boot" in
-    ""|--boot|--profile) ;;
+    ""|--boot|--disk-boot|--profile) ;;
     --ipc|--ipc74|--fixed|--fixed74|--ram32|--mmu|--contention)
         images=$(realpath "$images")
         case "$boot" in
@@ -23,7 +23,8 @@ case "$boot" in
         fi
         ;;
     *)
-        echo "usage: sh test.sh [--boot|--profile|--ipc|--ipc74|--fixed|--fixed74|--ram32|--mmu|--contention]" >&2
+        echo "usage: test.sh [--boot|"\
+"--disk-boot|--profile|--ipc|--ipc74|--fixed|--fixed74|--ram32|--mmu|--contention]" >&2
         exit 2 ;;
 esac
 work=$(mktemp -d)
@@ -219,6 +220,15 @@ if [ "$boot" = --profile ] || [ "$boot" = --fixed ] || [ "$boot" = --fixed74 ] |
     fi
     echo 'WORKLOAD kernel'
     "$work/profile/Vcompact_test" "$@" +shell "+kernel=$images/kernel.c32n" "+stop=${PROFILE_CLOCKS:-2500000}"
+    exit 0
+fi
+if [ "$boot" = --disk-boot ]; then
+    quick_memory
+    simulate mounted -DTEST_PROTECTION -DCONS32_SPLIT_NATIVE -DTEST_DISK_BOOT
+    cp "$images/shell.img" "$work/boot0.vhd"
+    "$images/cons32-disk" "$work/boot0.vhd" put "$images/kernel.o" /KERNEL
+    "$work/mounted/Vcompact_test" +shell "+disk=$work/boot0.vhd" \
+        "+micro=$images/boot1.rom" "+kernel=$images/boot0.rom"
     exit 0
 fi
 if [ "$boot" = --boot ]; then

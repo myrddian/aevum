@@ -7,6 +7,7 @@
 #include "scsi.h"
 
 #include "fs.h"
+#include "seq_internal.h"
 
 /* The adapter's driver. A command runs from the idle state under the disk lock, waits for each
  * state change with the disk IRQ wait, moves blocks through the shared buffer at each data state,
@@ -148,8 +149,48 @@ static int32_t outcome(const Request *request, uint32_t state)
     return scsi_sense.key == SENSE_ILLEGAL_REQUEST ? KERR_INVALID : KERR_IO;
 }
 
-/* Runs request under the disk lock with the v9 controller idle, once more after a unit
- * attention, and leaves the adapter idle. */
+/* Only the file owner may wait on a DMA job. The scheduler defers
+ * teardown through fs_leave. Before acceptance a busy channel may
+ * fall back to the CPU. Never replay a command after acceptance. */
+static int32_t submit(const Request *request)
+{
+#if __CONS32_PROFILE__
+    if (request->blocks >= 2 && seq_system_available(SEQ_AUTH_DISK) &&
+        sched_can_block_locked() && fs_call_active(sched_current())) {
+        uint32_t cdb = request->cdb[1];
+        uint32_t lba = ((cdb & 255u) << 8) | ((cdb >> 8) & 255u);
+        uint32_t target = 0x80000000u | (request->target << 16) | lba;
+        uint32_t data = (uint32_t)request->out;
+        if (request->in) {
+            data = (uint32_t)request->in;
+            target |= 0x40000000u;
+        }
+        int32_t handle = KERR_INVALID;
+        if (request->target < SCSI_DISKS && !(request->cdb[0] >> 16)) {
+            handle = seq_system_open(SEQ_AUTH_DISK, target, data, request->blocks * SECTOR_BYTES);
+        }
+        if (handle > 0) {
+            SeqStatusInfo status;
+            uint32_t events = SEQ_EVENT_DONE | SEQ_EVENT_CANCELLED | SEQ_EVENT_ERROR;
+            kernel_unlock();
+            int32_t wait = SeqWait(handle, events, 0xffffffffu, &status);
+            kernel_lock();
+            SeqClose(handle);
+            uint32_t state = disk_settle(CONS32_SCSI_STATE);
+            if (wait || status.state != 9 || status.progress != request->blocks * BLOCK_WORDS) {
+                if (state != STATE_DONE || *CONS32_SCSI_STATUS == STATUS_GOOD) {
+                    return KERR_IO;
+                }
+            }
+            return outcome(request, state);
+        }
+    }
+#endif
+    return outcome(request, transfer(request));
+}
+
+/* Runs request under the disk lock with the v9 controller idle, retrying only discovery
+ * commands after a unit attention, and leaves the adapter idle. */
 static int32_t run(const Request *request)
 {
     if (!machine_adapter) {
@@ -162,11 +203,17 @@ static int32_t run(const Request *request)
         *CONS32_SCSI_ISSUE = ISSUE_RELEASE;
     }
     scsi_sense.key = 0;
+    if (request->blocks && volume_stale(request->target)) {
+        result = KERR_IO;
+    }
     if (result == 0) {
-        result = outcome(request, transfer(request));
+        result = submit(request);
     }
     if (result != 0 && scsi_sense.key == SENSE_UNIT_ATTENTION) {
-        result = outcome(request, transfer(request));
+        volume_changed(request->target);
+        if (!request->blocks) {
+            result = outcome(request, transfer(request));
+        }
     }
     *CONS32_SCSI_ISSUE = ISSUE_RELEASE;
     disk_unlock(acquired);

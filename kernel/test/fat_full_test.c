@@ -106,13 +106,14 @@ static bool disk_read_mounted(void)
 {
     uint8_t *buf = data + 1;
 
-    CHECK(DiskRead(0, buf) == 0 && memcmp(buf, "C32F", 4) == 0 && buf[4] == 3 && buf[5] == 0);
+    CHECK(DiskRead(DISK_ROOT, 0, buf) == 0 && memcmp(buf, "C32F", 4) == 0 && buf[4] == 3 && buf[5] == 0);
     CHECK(disk_read(0, &saved) == 0 && memcmp(buf, saved.bytes, SECTOR_BYTES) == 0);
-    CHECK(DiskRead(disk_sectors() - 1u, buf) == 0);
-    CHECK(DiskRead(disk_sectors(), buf) == KERR_INVALID);
-    CHECK(DiskRead(0xFFFFFFFFu, buf) == KERR_INVALID);
-    CHECK(DiskRead(0, NULL) == KERR_INVALID);
-    return fat_check(DiskRead(0, (uint8_t *)(RAM_END - SECTOR_BYTES + 1)) == KERR_INVALID, __FILE__,
+    CHECK(DiskRead(DISK_ROOT, disk_sectors() - 1u, buf) == 0);
+    CHECK(DiskRead(DISK_ROOT, disk_sectors(), buf) == KERR_INVALID);
+    CHECK(DiskRead(DISK_ROOT, 0xFFFFFFFFu, buf) == KERR_INVALID);
+    CHECK(DiskRead(DISK_ROOT, 0, NULL) == KERR_INVALID);
+    return fat_check(DiskRead(DISK_ROOT, 0, (uint8_t *)(RAM_END - SECTOR_BYTES + 1)) == KERR_INVALID,
+                     __FILE__,
                      __LINE__);
 }
 
@@ -164,7 +165,7 @@ bool test_fat_corrupt(void)
     /* The boot block is restored without a mount, and the next mount sees the damaged table. */
     CHECK(damage(0, 0, &magic, 1) && fat_mount() == KERR_CORRUPT && fat_status() == KERR_CORRUPT);
     CHECK(FileSize("/A.TXT") == KERR_CORRUPT && DirMake("/D") == KERR_CORRUPT);
-    CHECK(DiskRead(0, data) == KERR_CORRUPT && DiskRead(disk_sectors(), data) == KERR_INVALID);
+    CHECK(DiskRead(DISK_ROOT, 0, data) == KERR_CORRUPT && DiskRead(DISK_ROOT, disk_sectors(), data) == KERR_INVALID);
     CHECK(fat_problem() == NULL && disk_write(0, &saved) == 0);
     CHECK(layout_refused(8, disk_sectors() - 1u, "total sectors"));
     CHECK(layout_refused(20, fat_geometry.root_start - 1u, "root start"));

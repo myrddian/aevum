@@ -7,7 +7,7 @@
 # Usage: sampled_profile.sh MCP KERNEL.c32n KERNEL.o SYSTEM-IMG
 # The default sampled profile of a kernel boot with --symbols names the functions it samples. The
 # boot loads programs from disk and settles in the idle loop, so the idle loop (the static boot),
-# disk_read_words (the sector transfer loop) and count_free are among the hottest, and every edge
+# copy_out (the adapter sector transfer loop) and count_free are among the hottest, and every edge
 # counts toward a sample. The boot takes more than one 45,000,000-clock run_until to reach the idle
 # loop, so the profile spans two. The programs the boot loads have no symbols in the kernel object,
 # so each of their sampled addresses is its own unnamed entry below the kernel, and a loop whose
@@ -55,7 +55,7 @@ if ! jq -e -s --argjson size "$text_bytes" '
     (.functions | map(select(.address >= $base and .address < $base + $size)) | .[0:3]) as $hot |
     .mode == "sampled" and .period == 1000 and .samples == 90000 and .unplaced == 0 and
     ($base > 0 and ($hot | length) == 3 and ($hot | all(.symbol != null))) and
-    ($names | index("boot") != null and index("disk_read_words") != null and index("count_free") != null)' \
+    ($names | index("boot") != null and index("copy_out") != null and index("count_free") != null)' \
     "$scratch/out" >/dev/null; then
     echo "sampled_profile: the sampled boot profile does not name its hot functions" >&2
     jq -s -c 'map(select(.id == 4))[0].result' "$scratch/out" >&2

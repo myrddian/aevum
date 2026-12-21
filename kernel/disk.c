@@ -111,7 +111,7 @@ void disk_unlock(bool acquired)
 int32_t disk_read(uint32_t lba, Sector *sector)
 {
     if (machine_adapter) {
-        return scsi_read(0, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
+        return scsi_read(volume_active, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
     }
 #if __CONS32_PROFILE__
     /* Keep the scalar access and fault behavior for destinations outside an aligned RAM span. */
@@ -143,7 +143,7 @@ int32_t disk_read(uint32_t lba, Sector *sector)
 int32_t disk_read_words(uint32_t lba, uint32_t *out)
 {
     if (machine_adapter) {
-        return scsi_read(0, lba, 1, out) == 0 ? 0 : KERR_IO;
+        return scsi_read(volume_active, lba, 1, out) == 0 ? 0 : KERR_IO;
     }
     bool acquired = disk_lock();
     int32_t result = disk_idle_locked();
@@ -169,7 +169,7 @@ int32_t disk_write(uint32_t lba, const Sector *sector)
     uint32_t i;
 
     if (machine_adapter) {
-        return scsi_write(0, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
+        return scsi_write(volume_active, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
     }
     bool acquired = disk_lock();
     result = disk_idle_locked();
@@ -187,7 +187,7 @@ int32_t disk_write(uint32_t lba, const Sector *sector)
 /* The medium's size in sectors, its read-only SECTORS register. */
 uint32_t disk_sectors(void)
 {
-    return *CONS32_DISK_SECTORS;
+    return machine_adapter ? volume_sectors() : *CONS32_DISK_SECTORS;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

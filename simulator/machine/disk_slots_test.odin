@@ -66,6 +66,9 @@ disk_slot_serves_and_saves :: proc(t: ^testing.T) {
 		return
 	}
 	defer destroy(&system)
+	if !testing.expect(t, load_native(&system, PAIRS_IMAGE)) {
+		return
+	}
 	testing.expect(t, !mount_disk_slot(&system, 2, odd, false))
 	testing.expect(t, !mount_disk_slot(&system, 0, path, false))
 	testing.expect(t, mount_disk_slot(&system, 2, path, false))
@@ -73,6 +76,19 @@ disk_slot_serves_and_saves :: proc(t: ^testing.T) {
 	testing.expect_value(t, command(t, &system, 2, {0, 0, 0}), 2) // the mount's unit attention
 	testing.expect_value(t, command(t, &system, 2, {0x25, 0, 0}), 2)
 	testing.expect_value(t, buffer_word(&system), 0x0300_0000)
+
+	// A host hold ends immediately before a fresh batch. No intervening
+	// guest edge is needed to notice the already posted read.
+	system.adapter_hold = true
+	testing.expect_value(t, command(t, &system, 2, {0x28, 0x0300, 0x01}), 1)
+	held, _, _ := batch_edges(&system, 10)
+	testing.expect_value(t, held, 10)
+	testing.expect(t, adapter_pending(&system))
+	system.adapter_hold = false
+	resumed, _, _ := batch_edges(&system, 10)
+	testing.expect_value(t, resumed, 10)
+	testing.expect(t, !adapter_pending(&system))
+	testing.expect_value(t, buffer_word(&system), 0x3C)
 
 	// READ(10) of block 3, then WRITE(10) of a marked buffer to block 1.
 	testing.expect_value(t, command(t, &system, 2, {0x28, 0x0300, 0x01}), 2)

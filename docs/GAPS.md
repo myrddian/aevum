@@ -35,6 +35,10 @@ it. Remove a gap from this list in the change that closes it.
   [ADR 0073](adr/0073-user-mode-default-and-restartable-instructions.md) includes the
   acceptance proposal for owner review.
 - The [GUI and demo measurements](research/protected-v2-batching.md) are from the protected default.
+- [Kernel v20](../spec/abi/kernel-v20.md) selects mounted volumes, exposes a target to DiskRead,
+  and remounts on UNIT ATTENTION. The full model uses system COPY for multi-block I/O.
+  Compact hardware uses the same adapter handshake with the CPU moving each block.
+  The data link and v9 removal remain deferred by owner request.
 
 ## 5. Verify a protected program on the physical MiSTer
 
@@ -42,26 +46,10 @@ it. Remove a gap from this list in the change that closes it.
   16 and 32 MiB on the model and in compact RTL.
 - Verify a protected boot on the board with the separately staged test bundle. Keep
   existing cores and disks intact. Record evidence from a running protected program.
-
-## 6. The I/O adapter's remaining steps
-
-- The kernel uses target 0 only, one block per command (`kernel/scsi.c`, `kernel/disk.c`).
-  Mounting each ready target at its own mount point, the boot0/system0/user0 split and a target
-  argument for `DiskRead` are ADR 0074 step 6.
-- Multi-block transfers through the COPY channel (ADR 0074, "A small command set"; peripherals
-  v15 "later step").
-- A "media changed" notice so the kernel remounts after UNIT ATTENTION: wanted by the owner, not
-  yet built.
-- The adapter RTL is in both cores (ADR 0074 step 7, `fpga/io/cons32_adapter*.sv`), but no board
-  has run it. To check there: the boot ROM indices (`boot0.rom` to the native loader at index 00,
-  `boot1.rom` to the microcode loader at index 40) are unconfirmed; the board must boot from a
-  folder holding only `boot0.vhd`, `system0.vhd` and `user0.vhd`. Then the v9 alias at
-  `F0054200` goes. Until S0 is mounted, target 0 and the alias have no medium (mmio-v15 R8).
-- The compact profile is now detected by SYSTEM_FEATURES == 24 (mmio-v15 R7). Software built
-  against the old value 8 must be rebuilt. A mask test of the low bits moved `timer_arm` into a
-  fetch slot where the kernel alarm timing test fails: that test is sensitive to code layout.
-- The data link on target 15, the UART and PPP (ADR 0074 step 8).
-- The owner ruled out snapshot support for new devices: do not add it.
+- Check the host sends boot0.rom at index 0x00 and boot1.rom at 0x40 and mounts S0, SC1
+  and SC2 from the [split bundle](../fpga/mister/README.md#protected-disk-boot).
+  The cold S0 RTL test booted from FAT, ran the shell in user mode and answered `ver`.
+  Only a physical boot can confirm MiSTer host delivery and remembered disk selection.
 
 ## 7. Smaller items
 

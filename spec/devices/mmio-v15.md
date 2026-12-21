@@ -136,8 +136,8 @@ time, from the CDB's LBA upwards. RESIDUE holds 512 times the blocks not yet mov
   first block from the buffer as it is. After the last block STATE becomes done with GOOD. After
   an earlier block STATE becomes data, and the buffer is free for the next block.
 - **Data.** Software moves one block, out of the buffer for READ or into it for WRITE, and writes
-  ISSUE 2. STATE becomes busy and the next block step starts on that edge's tick. The COPY
-  channel will drive the same handshake for whole transfers, a later step of ADR 0074.
+  ISSUE 2. STATE becomes busy and the next block step starts on that edge's tick. The system
+  COPY channel drives this handshake for a whole command when available.
 - **Release.** ISSUE 3 in data abandons the rest of the transfer. Blocks already written stay
   written. In every state but busy, ISSUE 3 sets STATE idle and changes nothing else.
 - **Failure.** A backend failure ends the command with CHECK CONDITION and MEDIUM ERROR. RESIDUE
@@ -164,6 +164,22 @@ The host mounts and ejects media between edges, never while STATE is busy or dat
 latches a unit attention on its target. An eject leaves the slot empty. Reset preserves every
 slot and its pending attention, as it preserves the medium.
 
+## System disk COPY
+
+On a sequencer with the privileged disk channel, bit 31 of SYSTEM_TARGET selects the adapter.
+Bit 30 requests a write. Bits 29–20 are zero, bits 19–16 select target 0–9 and bits 15–0
+are the starting LBA. DATA_BASE is word aligned and DATA_BYTES is 1–32 whole sectors.
+The list and descriptor windows are empty. Only the kernel may delegate this operation.
+The channel issues one READ(10) or WRITE(10) and copies words through the existing sector
+window, staging the first write before ISSUE 1. It acknowledges intermediate blocks with
+ISSUE 2 and waits for the terminal status before releasing the buffer. A failed transfer
+can have changed earlier blocks. Software must check the result before using the data.
+With bit 31 clear the legacy one-sector system read is unchanged.
+
+The compact sequencer has no privileged system disk channel. The kernel uses the adapter's
+ordinary 512-byte window there and when a channel is unavailable. The CPU moves one block
+at each handshake, including within a multi-block command.
+
 ## The v9 alias
 
 The v9 registers address target 0's resident medium, with their own status, as in v9 and v13.
@@ -171,8 +187,8 @@ The adapter and the v9 controller share the buffer and exclude each other: a v9 
 COMMAND write is refused Busy while STATE is busy or data, and ISSUE 1 is refused while the v9
 status is busy. SECTORS still reads 65,536. The kernel's file system and program loader use the
 adapter wherever SYSTEM_FEATURES reports it, which is every machine now, and the v9 registers
-only on a machine without the register; the sequencer's system disk copy still drives the v9
-controller. The alias goes once the COPY channel replaces that copy, as ADR 0074 decides.
+only on a machine without the register. The v9 alias remains available for compatibility
+pending board verification and the owner's removal decision.
 
 ## The RTL
 

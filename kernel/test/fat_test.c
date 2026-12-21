@@ -5,6 +5,7 @@
  */
 
 #include "test.h"
+#include "../fs.h"
 
 #include <string.h>
 
@@ -132,10 +133,14 @@ bool test_fat_dirs(void)
     CHECK(FileDelete("/MANY/F3") == 0 && fat_write_pattern("/MANY/G", 20, 5) == 0);
     CHECK(fat_lists("/MANY", "F0\nF1\nF2\nG\nF4\nF5\nF6\nF7\nF8\nF9\nF10\nF11\nF12\nF13\nF14\n",
                     15));
-    CHECK(fat_lists("/",
-                    "BIN/\nDEMO/\nMUSIC/\nLISP/\nREADME.TXT\nSYS/\nSRC/\n"
-                    "HOME/\nWORK/\nBIG.DAT\nA.TXT\nZ.TXT\nB.TXT\nUSR/\nMANY/\n",
-                    15));
+    static const char root[] = "BIN/\nDEMO/\nMUSIC/\nLISP/\nREADME.TXT\nSYS/\nSRC/\n"
+                               "HOME/\nWORK/\nBIG.DAT\nA.TXT\nZ.TXT\nB.TXT\nUSR/\nMANY/\n";
+    char listing[sizeof root + 6];
+    memcpy(listing, root, sizeof root);
+    if (volume_name(0)) {
+        memcpy(listing + sizeof root - 1u, "BOOT/\n", 7u);
+    }
+    CHECK(fat_lists("/", listing, volume_name(0) ? 16 : 15));
     CHECK(fat_lists("/USR/BIN", "DEEP/\n", 1));
     CHECK(DirList("/", out, 10) == KERR_NO_SPACE);
 

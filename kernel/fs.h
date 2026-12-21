@@ -68,6 +68,7 @@ typedef struct DirSlot {
 /* A resolved path: the names from the root. creatable is false when the path's last component
  * is . or .., or the path is the root, so it cannot name a new entry. */
 typedef struct KPath {
+    uint32_t target; /* mount selected after resolving . and .. */
     uint32_t count;
     bool creatable;
     uint8_t names[PATH_DEPTH][NAME_BYTES];
@@ -86,7 +87,7 @@ typedef struct Geometry {
 
 /* disk.c: one sector command each, with a disk IRQ wait for scheduled file calls, and the
  * medium's size from its SECTORS register. Where the I/O adapter exists (machine_adapter) the
- * commands go to its target 0 through scsi.c; the v9 registers serve a machine without
+ * commands go to the active target through scsi.c; the v9 registers serve a machine without
  * SYSTEM_FEATURES. Both reach the same medium, and a failure of either is KERR_IO. */
 int32_t disk_read(uint32_t lba, Sector *sector);
 int32_t disk_idle_locked(void);
@@ -118,6 +119,17 @@ int32_t stamp_take(uint32_t *stamp);
 
 /* fat.c: the allocation table, cached in memory and written through. */
 int32_t fat_mount(void);
+
+/* A single write-through FAT cache, switched only under the file lock. */
+extern uint32_t volume_root, volume_active;
+int32_t volume_boot(void);
+int32_t volume_select(uint32_t target);
+void volume_changed(uint32_t target);
+bool volume_stale(uint32_t target);
+uint32_t volume_sectors(void);
+uint32_t volume_target(const uint8_t *name);
+const char *volume_name(uint32_t target);
+void volume_resolve(KPath *path);
 int32_t fat_status(void);
 const char *fat_problem(void);
 uint32_t fat_free_count(void);

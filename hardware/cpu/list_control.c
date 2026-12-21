@@ -178,6 +178,13 @@ static uint64_t control_command(ListEngine *engine, uint8_t *devices, uint32_t i
         if (list_channel_active(channel)) {
             list_terminal(engine, index, LIST_CANCELLED, 0, 0);
         }
+        /* Closing the adapter job drops the private inline descriptor.
+         * Generation, committed progress and completion remain visible. */
+        if (channel->system_kind == LIST_SYSTEM_DISK && (channel->config.system_target & LIST_DISK_ADAPTER)) {
+            channel->system_kind = LIST_SYSTEM_NONE;
+            channel->flags = 0;
+            channel->pair[0] = 0;
+        }
         return CONS32_BUS_READY;
     case 3:
         if (!pcm_open(channel) || channel->pcm_final != 0) {

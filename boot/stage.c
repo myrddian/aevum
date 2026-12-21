@@ -24,8 +24,14 @@
 #define PAGE_BYTES 4096u
 #define LAYOUT_NAMES 5u
 
+#ifdef CONS32_DISK_LOADER
+extern uint32_t kernel_object_words[];
+extern uint32_t kernel_object_bytes;
+int32_t boot_read_kernel(const char *name);
+#else
 extern uint32_t kernel_object_words[]; /* writable: reloc_resolve keeps addresses in place */
 extern const uint32_t kernel_object_bytes;
+#endif
 extern char __heap_start[];
 
 /* The names a kernel object may import, and their values once the kernel's place is known. */
@@ -101,7 +107,7 @@ static uint32_t place_kernel(const ElfObject *object, uint32_t ram)
     return start;
 }
 
-int main(void)
+static int boot_kernel(void)
 {
     ElfObject object;
     uint32_t ram = *CONS32_RAM_SIZE;
@@ -111,9 +117,6 @@ int main(void)
     uint32_t scratch_size = elf_scratch_bytes(kernel_object_bytes);
     uint8_t *scratch;
 
-    cons32_console_init();
-    CONS32_PALETTE[0] = 0x000000u;
-    CONS32_PALETTE[7] = 0xAAAAAAu;
     Print("boot: validating kernel image\n");
     Print("boot: native ISA 7, %u MiB RAM, kernel ELF %u bytes\n", ram >> 20,
           kernel_object_bytes);
@@ -149,6 +152,28 @@ int main(void)
     reloc_apply(&object, start);
     Print("boot: transferring control to kernel\n");
     return ((int (*)(void))start)();
+}
+
+int main(void)
+{
+    cons32_console_init();
+    CONS32_PALETTE[0] = 0x000000u;
+    CONS32_PALETTE[7] = 0xAAAAAAu;
+#ifdef CONS32_DISK_LOADER
+    for (uint32_t pass = 0; pass < 2; pass++) {
+        const char *name = pass ? "KERNEL.OLD" : "KERNEL";
+        Print("boot: loading %s from target 0\n", name);
+        int32_t result = boot_read_kernel(name);
+        if (result) {
+            Print("boot: %s read error %d\n", name, result);
+        } else {
+            boot_kernel();
+        }
+    }
+    return BOOT_TOS;
+#else
+    return boot_kernel();
+#endif
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

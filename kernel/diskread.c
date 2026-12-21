@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-/* DiskRead, the one raw view of the medium (spec/abi/kernel-v2.md#disk), for a checker such as
+/* DiskRead, the one raw view of the medium (spec/abi/kernel-v20.md#disk), for a checker such as
  * fsck. It takes the file system lock, so a sector never shows a file call half done, and every
  * file call writes the table through before it returns, so the medium holds what the kernel uses.
  * It reads one sector into the lock's own buffer and copies it out, so buf needs no alignment.
@@ -16,15 +16,22 @@
 
 static Sector sector;
 
-int32_t DiskRead(uint32_t lba, uint8_t *buf)
+int32_t DiskRead(uint32_t target, uint32_t lba, uint8_t *buf)
 {
-    int32_t result = lba >= disk_sectors() ? KERR_INVALID : fs_check_buffer(buf, SECTOR_BYTES);
-
-    if (result != 0) {
-        return result;
+    if (fs_check_buffer(buf, SECTOR_BYTES)) {
+        return KERR_INVALID;
     }
     fs_enter();
-    result = fat_status() == 0 ? disk_read(lba, &sector) : KERR_CORRUPT;
+    if (target == DISK_ROOT) {
+        target = volume_root;
+    }
+    int32_t result = volume_select(target);
+    if (target == volume_active && lba >= disk_sectors()) {
+        result = KERR_INVALID;
+    }
+    if (!result) {
+        result = disk_read(lba, &sector);
+    }
     if (result == 0) {
         memcpy(buf, sector.bytes, SECTOR_BYTES);
     }

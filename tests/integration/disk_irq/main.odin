@@ -92,6 +92,7 @@ main :: proc() {
 		}
 	}
 	assert(delivered, "file contents did not reach the shell")
+	assert(on_screen(&system, "target 0 media changed, remounting"))
 	fmt.println("File read slept through 200 ms of media delay, restored, and resumed on disk IRQ")
 }
 

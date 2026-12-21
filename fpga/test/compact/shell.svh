@@ -134,7 +134,11 @@
 	end
 	reg [7:0] kernel[0:524287];
 	int calls, characters;
+	`ifdef TEST_DISK_BOOT
+	string expected="boot: loading KERNEL from target 0";
+	`else
 	string expected="boot: validating kernel image";
+	`endif
 	always @(posedge cpu_clk) if(!machine.reset) begin
 `ifdef CPU_PROFILE
 		// A guest that must stop the machine reports the CPU fault code instead of a result.
@@ -270,6 +274,10 @@
 			screen();
 			report_reads();
 			$display("PASS guest processed ver from input FIFO");
+			`ifdef TEST_DISK_BOOT
+			assert(observed_user && observed_trap && observed_walk);
+			$display("PASS disk-loaded shell executed in user mode");
+			`endif
 			if($test$plusargs("probe")) begin
 				wait(tested);
 				report_reads();

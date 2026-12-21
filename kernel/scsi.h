@@ -14,7 +14,7 @@
  * disks of 512-byte blocks, target 0 the boot disk. Each call takes the disk lock, so it never
  * meets a v9 command or a file call half done, and returns 0 or a KERR code: KERR_NOT_FOUND for no
  * adapter, no target or no medium, KERR_INVALID for a request the target refuses, KERR_BUSY, and
- * KERR_IO for every other failure. A unit attention is retried once. scsi_sense holds the sense
+ * KERR_IO for every other failure. Only probes retry a unit attention. scsi_sense holds the sense
  * the last call met with CHECK CONDITION, and a zero key when it met none. */
 #define SCSI_DISKS 10u
 #define SCSI_MAX_BLOCKS 32u

@@ -247,11 +247,13 @@ int32_t TaskMem(int32_t id, KTaskMem *out);
 uint32_t PagesTake(uint32_t pages);
 void PagesGive(uint32_t base);
 
-/* Copies sector lba of the mounted disk, 512 bytes, into buf (spec/abi/kernel-v2.md#disk). Returns
+/* DiskRead takes a physical adapter target, or DISK_ROOT for the boot-selected
+ * system volume (kernel ABI v20). Copies one 512-byte sector. Returns
  * 0, -4 for a sector at or past the disk's end or a buf outside RAM, -8 when no disk is mounted or
  * -5 for a failed transfer. It holds the file system lock, so it never sees a file call half done.
  * It is read-only: there is no raw write. */
-int32_t DiskRead(uint32_t lba, uint8_t *buf);
+#define DISK_ROOT 0xffffffffu
+int32_t DiskRead(uint32_t target, uint32_t lba, uint8_t *buf);
 
 /* Kernel v3 page and pair services (spec/abi/kernel-v3.md#page-and-pair-services). */
 uint32_t PagesTakeCode(uint32_t pages);

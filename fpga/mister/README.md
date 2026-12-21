@@ -15,6 +15,32 @@ two timers, input events, a mounted disk, one CPU-local command list and the
 
 ## Compact V2
 
+### Protected disk boot
+
+Build the [kernel v20 split](../../spec/abi/kernel-v20.md#images) with
+`make CC=clang split-images`. Use a fresh directory for the two ROMs and three
+disks. Never rebuild over an active user disk.
+
+| Build file | Core input | Guest role |
+| --- | --- | --- |
+| boot0.rom | Native loader, index 0x00 | Read and relocate the kernel |
+| boot1.rom | Microcode, index 0x40 | MMU execution |
+| boot0.vhd | S0 | /BOOT with /KERNEL and optional /KERNEL.OLD |
+| system0.vhd | SC1 | / with /BIN and /SYS |
+| user0.vhd | SC2 | /HOME |
+
+The core decodes these indices. Automatic delivery by the MiSTer host and persistence of
+SC1 and SC2 across reloads still require board verification. With S0 alone, put /KERNEL
+on a copy of the system disk. S0 then supplies / as well. The native loader polls TEST UNIT READY
+until the host mounts S0. The kernel probes the remaining slots during startup.
+
+Run `CC=clang sh fpga/test/compact/test.sh --disk-boot` for a cold S0 boot in Verilator.
+The test reads the kernel from FAT, issues `ver` via the input FIFO and checks both the
+reply and execution in user mode. Run `make CC=clang test-volumes` for the three-target
+boot, fallback to /KERNEL.OLD, protected FSCK and per-volume writes in the emulator.
+
+### CPU profile
+
 For the integrated [CPU MMU](../processor/split/mmu.md), pass
 `-CompactV2 -SplitNative` to [build.ps1](build.ps1). This enables the split
 execution unit, CPU caches and page walker together. The board defaults to

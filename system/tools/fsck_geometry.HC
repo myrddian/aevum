@@ -25,7 +25,8 @@ static U32 fsck_data_end; // one past the last data cluster
 // Whether the medium has exactly sectors sectors. buf takes one sector.
 static Bool FsckMediumIs(U32 sectors, U8 *buf)
 {
-    return sectors != 0 && DiskRead(sectors - 1, buf) == 0 && DiskRead(sectors, buf) == KERR_INVALID;
+    return sectors != 0 && DiskRead(fsck_target, sectors - 1, buf) == 0 &&
+           DiskRead(fsck_target, sectors, buf) == KERR_INVALID;
 }
 
 // Checks the total and the table against the medium. Returns the field that fails, or NULL.

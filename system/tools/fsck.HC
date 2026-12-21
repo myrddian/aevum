@@ -23,7 +23,8 @@
 // A failed DiskRead ends the check with an error line and exit 1.
 #include "tool.HC"
 
-#define FSCK_USAGE "fsck"
+#define FSCK_USAGE "fsck [0-9]"
+static U32 fsck_target = DISK_ROOT;
 #define FSCK_SECTOR 512
 #define FSCK_TABLE_PER_SECTOR 256 // FSCK_SECTOR / 2
 #define FSCK_END 0xFFFF
@@ -56,7 +57,7 @@ static U0 FsckProblem(U8 *text)
 // Reads sector into buf, or ends the check: a disk that cannot be read cannot be checked.
 static U0 FsckRead(U32 sector, U8 *buf)
 {
-    I32 result = DiskRead(sector, buf);
+    I32 result = DiskRead(fsck_target, sector, buf);
 
     if (result < 0) {
         ToolFail("read", fsck_path, result);
@@ -201,8 +202,12 @@ I32 main(I32 argc, U8 **argv)
 {
     U32 flags;
 
-    if (ToolOptions(argc, argv, "", &flags) != argc) {
-        return ToolUsage(FSCK_USAGE);
+    I32 first = ToolOptions(argc, argv, "", &flags);
+    if (first != argc) {
+        if (first < 0 || first + 1 != argc || argv[first][0] < '0' || argv[first][0] > '9' || argv[first][1]) {
+            return ToolUsage(FSCK_USAGE);
+        }
+        fsck_target = argv[first][0] - '0';
     }
     strcpy(fsck_path, "/");
     if (FsckBoot()) {

@@ -212,16 +212,16 @@ static int32_t call_dir_change(const uint32_t *a)
 static int32_t call_sector(const uint32_t *a)
 {
     Sector sector;
-    int32_t result = user_check(a[1], SECTOR_BYTES, true);
+    int32_t result = user_check(a[2], SECTOR_BYTES, true);
 
     if (result == 0) {
-        result = DiskRead(a[0], sector.bytes);
+        result = DiskRead(a[0], a[1], sector.bytes);
     }
-    return result ? result : user_copy_out(a[1], sector.bytes, SECTOR_BYTES);
+    return result ? result : user_copy_out(a[2], sector.bytes, SECTOR_BYTES);
 }
 
 const PService protected_file_services[] = {
-    { &DiskRead, 2, false, false, &call_sector },
+    { &DiskRead, 3, false, false, &call_sector },
     { &FileRead, 3, false, false, &call_file_read },
     { &FileReadAt, 4, false, false, &call_file_read_at },
     { &FileWrite, 3, false, false, &call_file_write },

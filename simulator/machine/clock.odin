@@ -79,6 +79,9 @@ batch_segment :: proc(
 	limit: u32,
 	stop_at_terminal, breakpoints: bool,
 ) -> (u32, u32, cpu.Event, bool) {
+	// A previous batch may have posted the request on its last edge. A
+	// pending request at C entry otherwise looks like a host-held medium.
+	serve_adapter(machine)
 	if breakpoints || machine.samples.active || machine.gfx_profile != nil {
 		return watched_edges(machine, limit, stop_at_terminal, breakpoints)
 	}

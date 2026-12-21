@@ -5,6 +5,7 @@
  */
 
 #include "fs.h"
+#include "scsi.h"
 #include "seq_internal.h"
 #include "seq_policy.h"
 
@@ -65,7 +66,9 @@ void disk_file_unpin(void)
  * destination write. Leave the scheduler unlocked during the wait so the idle task can park. */
 int32_t disk_read_file(uint32_t lba, uint8_t *out)
 {
-    if (!seq_disk_preferred()) {
+    /* The v9 job always selects target zero. Adapter runs are submitted
+     * by scsi.c with an explicit target, including in the trial kernel. */
+    if (machine_adapter || !seq_disk_preferred()) {
         return disk_read_words(lba, (uint32_t *)out);
     }
     kernel_lock();
