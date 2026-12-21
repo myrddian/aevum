@@ -9,7 +9,7 @@
 static CoreRect original, target, shown;
 static Bool live_move, live_size, visible;
 static I32 live_console = -1;
-static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_PANE_ROWS], east[GUI_PANE_ROWS];
+static U32 upper[GUI_COLUMNS], lower[GUI_COLUMNS], west[GUI_ROWS], east[GUI_ROWS];
 
 static U0 DragBegin(class Pane *p, I32 slot, Bool resize, I32 x, I32 y)
 {
@@ -137,8 +137,8 @@ static U0 DeskDrag(class GuiState *g)
     I32 w = p->w;
     I32 h = p->h;
     if (sizing) {
-        w = DeskClamp(x, DESK_MIN_W, GUI_WIDTH - p->x);
-        h = DeskClamp(y, DESK_MIN_H, DESK_BOTTOM - p->y);
+        w = DeskClamp(x, SurfaceLeastW(p), GUI_WIDTH - p->x);
+        h = DeskClamp(y, SurfaceLeastH(p), DESK_BOTTOM - p->y);
         x = p->x;
         y = p->y;
     } else {
@@ -163,6 +163,9 @@ static U0 DragEnd(class GuiState *g)
         DeskDrag(g);
         if (preview) {
             DragApply(g);
+        }
+        if (sizing) {
+            SurfaceResized(&g->panes[held_window]);
         }
     }
 }

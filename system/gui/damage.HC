@@ -117,7 +117,11 @@ static U0 WindowDamage(class GuiState *g, class Pane *p)
 static U0 DeskMove(class Pane *p, I32 slot, I32 x, I32 y, I32 w, I32 h)
 {
     CoreRect old = Bounds(p);
+    Bool cached = !p->title_dirty && w == old.w && h == old.h && p->kind == PANE_TEXT && !p->inset;
     PaneMove(p, slot, x, y, w, h);
+    if (cached) {
+        p->title_dirty = false; // moving the whole window reuses its saved title
+    }
     LayoutDamage(Bounds(p));
     if (x != old.x || y != old.y || w < old.w || h < old.h) {
         LayoutDamage(old);

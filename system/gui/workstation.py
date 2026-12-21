@@ -155,6 +155,25 @@ def listener(x):
             box(x + 31 - i // 2, 11 + i, 4, 1, 1)
 
 
+def turtle(x):
+    """Logo's turtle from above: legs, head and tail round a green shell of plates."""
+    disc(x + 30, 28, 17, 31)
+    for dx, dy in [(13, 15), (41, 15), (13, 37), (41, 37)]:
+        disc(x + dx, dy, 5, 28)
+        disc(x + dx, dy - 1, 3, 29)
+    box(x + 26, 41, 3, 4, 28)
+    disc(x + 27, 8, 6, 28)
+    disc(x + 27, 7, 5, 29)
+    dot(x + 25, 5, 0)
+    dot(x + 29, 5, 0)
+    disc(x + 27, 26, 16, 28)
+    disc(x + 27, 25, 14, 29)
+    disc(x + 27, 24, 7, 30)
+    for dx, dy in [(19, 17), (35, 17), (19, 32), (35, 32)]:
+        disc(x + dx, dy, 3, 30)
+    box(x + 24, 19, 3, 1, 7)
+
+
 def arrow(x):
     for i in range(16):
         w = min(i + 1, 13) if i < 13 else 16 - i
@@ -167,10 +186,26 @@ def arrow(x):
             box(x + 5 + i // 2, 43 + i, 3, 1, 7)
 
 
+# The atlas rows below the title strips, as (left, right) columns, one entry per picture. The icons'
+# eight 56-pixel slots, the task buttons, the emblem and the pointers must not overlap: an arrow once
+# sat inside the Logo slot, and each was drawn with the other's pixels.
+ICONS_END = 8 * 56
+ARROW_X = 984
+BADGES_X = 888
+
+
+def check_layout():
+    pictures = [(0, ICONS_END), (448, 856), (864, 880), (BADGES_X, BADGES_X + 6 * 16), (ARROW_X, ARROW_X + 16)]
+    pictures.sort()
+    for (_, right), (left, _) in zip(pictures, pictures[1:]):
+        assert right <= left, ("atlas pictures overlap", pictures)
+    assert pictures[-1][1] <= WIDTH, ("atlas picture past the edge", pictures)
+
+
 def pointers():
     # Keep the tip and 16 x 19 damage rectangle identical for every action.
-    print("#define POINTER_ARROW 400")
-    arrow(400)
+    print(f"#define POINTER_ARROW {ARROW_X}")
+    arrow(ARROW_X)
     badges = [
         ("MOVE", 16, (8, 28, 42, 127, 42, 28, 8)),
         ("SIZE", 16, (112, 96, 80, 8, 5, 3, 7)),
@@ -180,7 +215,7 @@ def pointers():
         ("CLOSE", 23, (0, 99, 54, 28, 54, 99, 0)),
     ]
     for i, (action, face, rows) in enumerate(badges):
-        x = 888 + i * 16
+        x = BADGES_X + i * 16
         print(f"#define POINTER_{action} {x}")
         arrow(x)
         bevel(x + 5, 40, 11, 11, face, 0, 0)
@@ -191,6 +226,7 @@ def pointers():
                     dot(x + 7 + dx, 42 + y, 0)
 
 
+check_layout()
 titles()
 # Use local icon coordinates below the two title strips.
 atlas, pixels = pixels, pixels[32 * WIDTH:]
@@ -205,6 +241,7 @@ listener(280)
 bevel(349, 4, 30, 39, 6)
 for y in range(12, 38, 5):
     box(354, y, 19, 2, 3)
+turtle(392)
 atlas[32 * WIDTH:] = pixels
 pixels = atlas
 pointers()

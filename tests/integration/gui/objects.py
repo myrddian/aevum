@@ -33,17 +33,10 @@ def boot(image, *options):
 class Desktop:
     def __init__(self, machine):
         self.m = machine
-        for _ in range(3):
+        # The boot shells are TERM windows (TERM=ON), which this obsolete emulator_2 profile draws in
+        # software: the GUI is busy with their first frames for about 300M clocks.
+        for _ in range(7):
             machine.step(50_000_000)
-
-    def wait_listener(self):
-        # The native compiler cold-starts on a sparse image. Wait for
-        # the actual prompt, with a bounded failure for a stuck guest.
-        for _ in range(12):
-            self.m.step(25_000_000)
-            if self.lines(5)[-1:] == ["LISP>"]:
-                return
-        raise AssertionError(self.lines(5))
 
     def send(self, *events, text="", clocks=16_000_000):
         words = list(events) + [0x07000000 | ord(c) for c in text]
@@ -64,6 +57,16 @@ class Desktop:
     def lines(self, number):
         return [s for s in self.m.tool("console_cells", id=number)["lines"] if s]
 
+    def until(self, number, text, tries=12):
+        """Steps until console number shows a line with text in it: a Listener or other console
+        window starts in a TERM, which loads its program and types the Listener's form to it."""
+        for _ in range(tries):
+            if any(c["id"] == number for c in self.m.tool("console_list")["consoles"]) and any(
+                    text in line for line in self.lines(number)):
+                return
+            self.m.step(50_000_000)
+        raise AssertionError((text, self.lines(number)))
+
     def inspect(self, index, kind):
         self.click(60, 68 + 80 * index, 3)
         self.expect(14, "OBJECT INSPECTOR")
@@ -73,6 +76,39 @@ class Desktop:
         self.send(0x01010029, 0x01000029)
 
 
+def logo_object():
+    # Logo's way in on the desktop, now that the bar's right end is the System Settings corner.
+    with boot(IMAGE, "--disk-volatile") as machine:
+        d = Desktop(machine)
+        d.expect(36, "LOGO")
+        d.inspect(6, "program")
+        d.expect(24, "/BIN/LOGO")
+        d.dismiss()
+        d.click(60, 548)
+        for _ in range(4):
+            machine.step(50_000_000)
+        assert sum(t["name"] == "LOGO" for t in machine.tool("task_list")["tasks"]) == 1
+        d.expect(9, "LOGO")
+
+
+def double_click():
+    # A double click opens an object once; a click after the double-click time opens it again.
+    with boot(IMAGE, "--disk-volatile") as machine:
+        d = Desktop(machine)
+        press = [0x02000000 | (228 << 10) | 60, 0x03010001, 0x03000001]
+        d.send(*press, *press)
+        for _ in range(3):
+            machine.step(50_000_000)
+
+        def pixels():
+            return sum(t["name"] == "PIXEL" for t in machine.tool("task_list")["tasks"])
+        assert pixels() == 1, machine.tool("task_list")
+        d.click(60, 228)
+        for _ in range(3):
+            machine.step(50_000_000)
+        assert pixels() == 2, machine.tool("task_list")
+
+
 def create(image):
     with boot(IMAGE, "--disk-out", image) as machine:
         d = Desktop(machine)
@@ -80,24 +116,24 @@ def create(image):
         d.expect(19, DESK[:-1])
         d.expect(24, "/BIN/PIXEL")
         d.click(320, 440)
-        d.expect(36, "PIXEL")
-        d.inspect(6, "shadow")
+        d.expect(41, "PIXEL")
+        d.inspect(7, "shadow")
         d.expect(18, "LINK1")
         d.expect(22, "pixel")
         d.click(464, 440)
-        d.wait_listener()
+        for _ in range(3):
+            machine.step(50_000_000)
+        d.until(5, '("LINK1" "shadow" "/HOME/USER/DESKTOP/LINK1.OBJ")')
         d.expect(9, "LISP LISTENER")
-        assert '("LINK1" "shadow" "/HOME/USER/DESKTOP/LINK1.OBJ")' in d.lines(5), d.lines(5)
         d.send(text="(read-text-file (car (cdr (cdr *object*))))\n", clocks=40_000_000)
         assert "TARGET=pixel" in d.lines(5), d.lines(5)
         d.send(text='(write-text-file "/HOME/USER/DESKTOP/TEST FILE.TXT" "hello from Lisp")\n', clocks=40_000_000)
         d.send(0x01010043, text="desktop\n")
-        d.inspect(7, "document")
+        d.click(48, 696)  # Logo fills the first page, so the document is first on the second
+        d.inspect(0, "document")
         d.expect(18, "@TEST FILE.TXT")
         d.send(text="o")
-        for _ in range(5):
-            machine.step(50_000_000)
-        assert "hello from Lisp" in d.lines(6), d.lines(6)
+        d.until(6, "hello from Lisp")
 
 
 def rename(image):
@@ -105,14 +141,16 @@ def rename(image):
     write(image, DESK + "ART.OBJ", "ID=pixel\nCLASS=program\nNAME=Brush\nICON=paint\nTARGET=/BIN/PIXEL\n")
     with boot(image, "--disk-volatile") as machine:
         d = Desktop(machine)
-        # FAT moves a renamed entry to the next free slot.
-        d.expect(41, "BRUSH")
+        # FAT moves a renamed entry to the next free slot, the first on the second page.
+        d.click(48, 696)
+        d.expect(6, "BRUSH")
+        d.click(48, 696)
         d.send(0x01010043, text="desktop link1\n")
         d.expect(17, "shadow")
         d.expect(23, "pixel")
         d.expect(24, "/BIN/PIXEL")
         d.dismiss()
-        d.click(60, 468)
+        d.click(60, 548)
         machine.step(40_000_000)
         d.expect(9, "PIXEL")
         assert machine.tool("frame_read", x=272, y=180, w=1, h=1)["rows"] == ["ffec27"]
@@ -131,12 +169,13 @@ def invalid(image):
         d.click(60, 228)
         d.expect(23, "Malformed object")
         d.dismiss()
-        d.click(60, 548)
+        d.click(60, 628)
         d.expect(23, "Missing target")
         d.dismiss()
         d.click(48, 696)
+        # The second page starts with the document, then the four shadows.
         for i in range(4):
-            d.inspect(i, "shadow")
+            d.inspect(i + 1, "shadow")
             d.expect(23, "Shadow cycle" if i < 2 else "Duplicate ID")
             d.dismiss()
         d.click(48, 696)
@@ -153,14 +192,14 @@ def users(image):
         d.expect(20, "PIXEL.OBJ")
         d.dismiss()
         d.click(60, 468)
-        d.wait_listener()
+        d.until(5, "Starting native Lisp")  # the Listener's TERM window has the focus
         d.send(text="(+ 20 22)\n")
-        assert "42" in d.lines(5), d.lines(5)
+        d.until(5, "42")
         d.click(60, 148)
         machine.step(40_000_000)
         assert "PIXEL" in d.lines(6), d.lines(6)
         d.click(60, 68)
-        assert any("CONS-32 shell" in s for s in d.lines(7)), d.lines(7)
+        d.until(7, "CONS-32 shell")
     disk(image, "mkdir", "/HOME/ADA")
     disk(image, "mkdir", "/HOME/ADA/DESKTOP")
     with boot(image, "--disk-volatile") as machine:
@@ -175,8 +214,8 @@ def folders(image):
         d.click(60, 712)
         d.expect(45, "desktop mkdir")
         d.send(text="Projects\n")
-        d.expect(36, "PROJECTS")
-        d.send(0x02000000 | (228 << 10) | 60, 0x03010001, 0x02000000 | (548 << 10) | 60)
+        d.expect(41, "PROJECTS")
+        d.send(0x02000000 | (228 << 10) | 60, 0x03010001, 0x02000000 | (628 << 10) | 60)
         d.expect(45, "Release to move into   Projects")
         d.send(0x03000001)
         d.expect(1, "[Up] PROJECTS")
@@ -186,7 +225,7 @@ def folders(image):
         d.inspect(2, "shadow")
         d.expect(21, DESK + "Projects")
         d.dismiss()
-        d.click(60, 548)
+        d.click(60, 628)
         d.send(0x01010043, text="desktop mkdir Art Files\n")
         d.expect(11, "ART FILES")
         d.drag(68, 148)
@@ -212,7 +251,7 @@ def folders(image):
         d.send(0x01010043, text="desktop link1\n")
         d.expect(21, DESK + "Projects")
         d.dismiss()
-        d.click(60, 548)
+        d.click(60, 628)
         # Moving Pixel up reuses the first vacant slot in Projects.
         d.expect(6, "PIXEL")
         d.expect(11, "ART FILES")
@@ -223,10 +262,10 @@ def folders(image):
         # Lisp changes a descriptor while the GUI still holds its old revision.
         d.send(0x01010043, text="desktop\n")
         d.click(60, 468)
-        d.wait_listener()
+        d.until(5, "Starting native Lisp")
         d.send(text='(write-text-file "/HOME/USER/DESKTOP/MUSIC.OBJ" "changed")\n', clocks=40_000_000)
-        assert "0" in d.lines(5), d.lines(5)
-        d.drag(308, 548)
+        d.until(5, "0")
+        d.drag(308, 628)
         d.expect(45, "Desktop changed")
         d.send(0x01010043, text="desktop\n")
         d.click(60, 308)
@@ -266,6 +305,8 @@ def folders(image):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         saved = Path(directory) / "session.img"
+        logo_object()
+        double_click()
         create(saved)
         rename(saved)
         invalid(saved)

@@ -36,8 +36,11 @@ class GuiCommand {
 
 static I32 CommandSplit(class GuiState *g, U8 *args)
 {
-    I32 pane = PaneSplit(g, g->focus >= 0 ? &g->panes[g->focus] : NULL, GUI_SHELL, NULL);
+    I32 pane = TermShell(g, g->focus >= 0 ? &g->panes[g->focus] : NULL, false);
 
+    if (pane == COMMAND_NO_PANE) {
+        return pane;
+    }
     if (pane < 0) {
         return COMMAND_FAILED;
     }
@@ -48,6 +51,7 @@ static I32 CommandSplit(class GuiState *g, U8 *args)
 static I32 CommandClose(class GuiState *g, U8 *args)
 {
     if (g->focus >= 0) {
+        TermTileClosed(g, g->focus);
         PaneClose(g, g->focus);
     }
     return COMMAND_NO_PANE;
@@ -196,19 +200,54 @@ static Bool CommandProgram(class GuiState *g, U8 *name, U8 *path)
     return false;
 }
 
+// Whether path names program, compared without case.
+static Bool CommandIs(U8 *path, U8 *program)
+{
+    return strlen(path) == strlen(program) && CompleteSame(path, program, strlen(path));
+}
+
+// Starts TERM with args, its own arguments, in the tile a split of the focused pane makes, or as a
+// floating window on DESKTOP (TermStart), whether or not console windows open as TERM.
+static I32 CommandTerm(class GuiState *g, class Pane *focused, U8 *args)
+{
+    I32 used = 0;
+    I32 pane;
+
+    if (!TermWords(&used, args, 0)) {
+        CmdlineMessage(g, "too long: ", GUI_TERM);
+        return COMMAND_FAILED;
+    }
+    pane = TermStart(g, focused, used, false);
+    if (pane == TERM_NOT_STARTED) {
+        CmdlineMessage(g, "could not start: ", GUI_TERM);
+        return COMMAND_FAILED;
+    }
+    return pane;
+}
+
 // Runs path with args in a new pane split from the focused one, which gets the focus. The pane is
 // of the kind g->opening names, or a pixel pane of the listed size when it names a text pane and
-// /SYS/PIXELS.TXT lists path.
+// /SYS/PIXELS.TXT lists path. TERM itself, and a program for a text pane when console windows open
+// as TERM, runs in TERM's window instead (term_open.HC), which has no pane yet on DESKTOP:
+// COMMAND_NO_PANE.
 static I32 CommandOpen(class GuiState *g, U8 *path, U8 *args)
 {
     class Pane *focused = g->focus >= 0 ? &g->panes[g->focus] : NULL;
     I32 pane;
 
     if (g->opening.kind == PANE_TEXT) {
-        if (strlen(path) == strlen(GUI_LOGO) && CompleteSame(path, GUI_LOGO, strlen(path))) {
+        if (CommandIs(path, GUI_LOGO)) {
             return LaunchLogo(g);
         }
-        PixelsListed(path, &g->opening);
+        if (CommandIs(path, GUI_TERM)) {
+            return CommandTerm(g, focused, args);
+        }
+        if (!PixelsListed(path, &g->opening) && !g->opening.spawn) {
+            pane = TermOpen(g, focused, path, args, g->opening.arg_bytes);
+            if (pane != TERM_NOT_STARTED) {
+                return pane;
+            }
+        }
     }
     pane = PaneSplit(g, focused, path, *args ? args : NULL);
     g->opening.kind = PANE_TEXT;

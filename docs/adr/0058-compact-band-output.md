@@ -5,6 +5,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # 0058. Keep automatic band output on compact MiSTer
 
+(Later: V2, the `--graphics v2` profile, became the only graphics hardware. `emulator_1` and `emulator_2` (once
+called full V2) are obsolete simulator profiles, and "compact" in this record means V2. See
+[ADR 0059](0059-hardware-canonical-v2.md).)
+
 ## Context
 
 The [V2 command list](../../spec/graphics/command-list-v1.md) has two ways

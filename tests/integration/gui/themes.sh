@@ -15,6 +15,8 @@
 #   black line with square ones in Workstation;
 # - a live switch keeps the panes' console cells, recolours their glyph cells by the textmap and
 #   turns the large-font frame bar band off in Workstation and on again in Friendly;
+# - GUI_THEME_GET gives the toolkit roles: black and white only in Workstation, the workstation
+#   colours in Friendly, and a new stamp for each switch;
 # - a scene pane keeps showing its scene after theme WORK, as its key follows the body colour;
 # - theme NOSUCH given live keeps the current theme and reports it (Review Focus 4, ruling R5);
 # - a missing theme file at boot (THEME=NOSUCH) falls back to the Workstation colours and logs the
@@ -207,7 +209,7 @@ for n in "$as_work" "$back"; do
         fail "the switch changed console 3: $(result "$n" | jq -c .lines)"
 done
 live_is "$before" 6 1 "$(friendly_bar '   MAIN')" true
-live_is "$as_work" 0 15 "$(printf '%-123sLogo' '  MAIN')" false
+live_is "$as_work" 0 15 '  MAIN' false
 live_is "$back" 6 1 "$(friendly_bar '   MAIN')" true
 
 if [ "${GRAPHICS_ARGS:-}" != "--graphics emulator_2" ]; then
@@ -227,6 +229,51 @@ if [ "${GRAPHICS_ARGS:-}" != "--graphics emulator_2" ]; then
     is "$scene_work" 00ff00
 
 fi
+
+# Toolkit roles over gui.v1: THEMEGET asks with GUI_THEME_GET after theme WORK and after theme
+# FRIENDLY and prints THEME TAG, the 16 role bytes in role order and stamp N. Workstation's roles
+# are only black (0) and white (15); Friendly's map onto the workstation colours from 64. Each
+# switch gives a new stamp.
+ROLE_NAMES='ink face light dark bar chip pane pane_ink select select_ink status status_ink error go stop accent'
+
+# roles TAG: the console 3 line THEMEGET printed for TAG, as role.NAME=INDEX words and stamp=N.
+roles() {
+    result "$roles_cells" | jq -r --arg tag "THEME $1 " '.lines[] | select(startswith($tag))' |
+        awk -v names="$ROLE_NAMES" '{
+            split(names, name, " ")
+            for (i = 1; i <= 16; i++) printf "role.%s=%s ", name[i], $(i + 2)
+            printf "stamp=%s\n", $20
+        }'
+}
+
+start roles
+cmdline "theme WORK"
+type_gui "/BIN/TST/THEMEGET W"
+clocks "$LOAD_CLOCKS"
+cmdline "theme FRIENDLY"
+type_gui "/BIN/TST/THEMEGET F"
+clocks "$LOAD_CLOCKS"
+cells 3
+roles_cells=$n
+finish "$gui_img"
+
+work_roles=$(roles W)
+friendly_roles=$(roles F)
+[ -n "$work_roles" ] && [ -n "$friendly_roles" ] ||
+    fail "THEMEGET printed no roles: $(result "$roles_cells" | jq -c .lines)"
+for word in $(printf '%s\n' "$work_roles" | tr ' ' '\n' | grep '^role\.'); do
+    case ${word#*=} in
+    0 | 15) ;;
+    *) fail "Workstation's $word is not black or white: $work_roles" ;;
+    esac
+done
+for word in role.face=75 role.light=76 role.dark=74 role.bar=68 role.chip=69 role.ink=64 role.pane=1 \
+    role.pane_ink=6 role.status=65 role.status_ink=69 role.error=2 role.select=75 role.select_ink=64; do
+    printf '%s\n' "$friendly_roles" | tr ' ' '\n' | grep -qx "$word" ||
+        fail "Friendly's roles lack $word: $friendly_roles"
+done
+[ "${work_roles##*stamp=}" != "${friendly_roles##*stamp=}" ] ||
+    fail "theme FRIENDLY kept the stamp: $work_roles / $friendly_roles"
 
 # A missing theme file at boot: Workstation colours, and the problem logged.
 gui_disk nosuch NOSUCH
@@ -278,7 +325,7 @@ for i in 0 1 2; do
         fail "console $((3 + i)) differs between the themes: $(result $((first + i)) | jq -c .lines)"
 done
 grep -q 'THEMES' "$scratch/friendly-2.json" || fail "pane 2 shows no listing: $(cat "$scratch/friendly-2.json")"
-echo "gui themes: switching live, icons, borders, a switch over pane content, a missing theme, labels and the same cells passed"
+echo "gui themes: switching live, icons, borders, a switch over pane content, toolkit roles, a missing theme, labels and the same cells passed"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

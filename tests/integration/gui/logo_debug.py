@@ -35,7 +35,8 @@ def step(app):
 
 
 def debug(app, base):
-    app.expect(240, 192, base + 11)
+    # On V2 the desktop's shell is a TERM window, which passes the typed LOGO on once it has started.
+    app.expect(240, 192, base + 11, tries=200)
     app.send(events=key(65))
     app.send(events=key(59))
     app.send('MAKE "SIDE 20\nREPEAT 4 [\nFD :SIDE\nRT 90\nMAKE "SIDE :SIDE + 10\n]\n')
@@ -106,7 +107,8 @@ def sample(app):
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     # These two images are the outputs of plain make. Launch in the floating
-    # shell, minimise the window and restore the same drawing from the bar.
+    # shell, minimise the window and restore the same drawing from Logo's
+    # desktop object, the seventh.
     for target in ("shell", "default"):
         check_binary("build/" + target + ".img", root / target)
     with boot("build/default.img", "v2", "--disk-out", str(root / "floating.img")) as machine:
@@ -116,7 +118,11 @@ with tempfile.TemporaryDirectory() as directory:
         assert turtle_pixel(app) == "00e436"
         app.click(420, -8)
         assert turtle_pixel(app) == "1d2b53"
-        app.click(960 - app.x, 8 - app.y)
+        app.click(60 - app.x, 548 - app.y)
+        for _ in range(6):
+            if turtle_pixel(app) == "00e436":
+                break
+            machine.step(5_000_000)
         assert turtle_pixel(app) == "00e436"
         assert sum(t["name"] == "LOGO" for t in machine.tool("task_list")["tasks"]) == 1
         app.quit()

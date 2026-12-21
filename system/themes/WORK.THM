@@ -15,6 +15,25 @@ accent=0
 cursor=0
 # Text attribute colours 0 to 15: the dark ones become white paper, the light ones black ink.
 textmap=15 15 15 15 15 15 15 0 15 0 0 0 0 0 0 0
+# Toolkit roles (role.NAME=INDEX): only black (0) and white (15). Faces, bars and the status
+# strip are black with white ink and edges, so a bevel shows as a one-pixel white line; panes
+# are white paper with black ink, and a selection inverts it.
+role.ink=15
+role.face=0
+role.light=15
+role.dark=15
+role.bar=0
+role.chip=0
+role.pane=15
+role.pane_ink=0
+role.select=0
+role.select_ink=15
+role.status=0
+role.status_ink=15
+role.error=0
+role.go=0
+role.stop=0
+role.accent=0
 border=line
 labels=as-is
 # font=large or normal (normal when the key is missing). Workstation's frame bar is a Select

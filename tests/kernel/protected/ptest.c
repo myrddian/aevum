@@ -99,7 +99,7 @@ static int32_t check_copies(const uint32_t *params)
         return 20;
     }
     if (TaskInfo(TaskId(), info) != 0 || (int32_t)info->id != TaskId() ||
-        !same_text(info->name, "PTEST")) {
+        info->entry || !same_text(info->name, "PTEST")) {
         return 21;
     }
     for (i = 0; from[i] != 0; i++) {
@@ -273,6 +273,41 @@ static int32_t check_interrupts(const uint32_t *params)
     return 0;
 }
 
+/* Check both the resident snapshot and a short console delta. The first two
+ * rows cross a page boundary. No byte of the clipped third row may change. */
+static int32_t check_snapshots(void)
+{
+    KTaskInfo task;
+    ConRowsInfo rows;
+    uint8_t *cells = straddle(6);
+    int32_t x = -1, y = -1;
+    int32_t id = ConCreate(4, 3);
+
+    if (TaskInfo(TaskId(), &task) || task.entry || (int32_t)task.id != TaskId() ||
+        TaskInfo(-1, &task) != KERR_INVALID || (int32_t)task.id != TaskId()) {
+        return 101;
+    }
+    if (id < 0 || ConCursor(id, &x, &y) || x || y || ConCursor(-1, &x, &y) != KERR_INVALID) {
+        return 102;
+    }
+    for (uint32_t i = 0; i < 24; i++) {
+        cells[i] = 0xA5;
+    }
+    rows.all = 1;
+    rows.since = 0;
+    if (ConRows(id, cells, 23, &rows) != 24 || rows.rows[0] != 3 || rows.rows[1] ||
+        cells[0] == 0xA5 || cells[8] == 0xA5 || cells[16] != 0xA5 || cells[22] != 0xA5) {
+        return 103;
+    }
+    rows.all = 0;
+    cells[0] = 0xA5;
+    if (ConRows(id, cells, 24, &rows) != 24 || rows.rows[0] || rows.rows[1] ||
+        cells[0] != 0xA5 || ConFree(id)) {
+        return 104;
+    }
+    return 0;
+}
+
 static int32_t run_checks(const uint32_t *params)
 {
     int32_t result = check_scalars();
@@ -282,6 +317,9 @@ static int32_t run_checks(const uint32_t *params)
     }
     if (result == 0) {
         result = check_copies(params);
+    }
+    if (result == 0) {
+        result = check_snapshots();
     }
     if (result == 0) {
         result = check_file_reads(params);

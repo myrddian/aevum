@@ -40,6 +40,7 @@ The LGPLv3 incorporates the terms of the GPLv3.
 - [Text and glyph masks (LIBTEXT)](system/libtext/LICENSE.md)
 - [Guest sound library (LIBSND)](system/libsnd/LICENSE.md)
 - [GUI client library (LIBGUI)](system/libgui/LICENSE.md)
+- [GUI toolkit (LIBKIT)](system/libkit/LICENSE.md)
 
 Assets and files that need to stay byte-for-byte intact carry their notices in
 [REUSE.toml](REUSE.toml). See [source provenance](docs/provenance/sources.md) for
@@ -64,11 +65,12 @@ For persistent work, copy `build/default.img` to a personal disk.
 | `make run-gui` or `make run-gui-v2` | V2 object desktop |
 | `make run-shell` | V2 console on `build/shell.img`. Type `gui` to open the desktop. |
 | `make run-gui-v2-tiled` | V2 tiled MAIN workspace |
-| `make run-gui-v1` | Legacy `emulator_1` GUI |
+| `make run-gui-v1` | GUI on the obsolete `emulator_1` profile |
 
-For an `emulator_1` shell use `build/system-v1.img` and `--graphics emulator_1`. Existing personal images
-keep their installed programs and boot configuration. Back up any work kept on generated
-images before rebuilding.
+V2 is the only graphics hardware. The simulator keeps two obsolete profiles, `emulator_1` and
+`emulator_2`, which are not hardware targets. For an `emulator_1` shell use `build/system-v1.img`
+and `--graphics emulator_1`. Existing personal images keep their installed programs and boot
+configuration. Back up any work kept on generated images before rebuilding.
 
 ### Windows x64
 
@@ -193,8 +195,10 @@ compatibility driver at the [oracle sizes](spec/abi/libgfx-v3.md#residency-and-c
 It counts scene flips separately from total V2 publications and checks the panel's raster flip.
 `make bench-libgfx-scenes` reports device costs for both programs, measures streamed scene
 submission on two TRAM sizes and times bitmap uploads through LIBGFX.
-Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=emulator_1` to measure the legacy device. This scene benchmark uses
-`emulator_1` or `emulator_2` (the default). The [graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
+Use `make bench-bus-idle` for the corresponding bus trace. Set `CONS32_EMULATOR_GRAPHICS=emulator_1`
+to measure the obsolete device. This scene benchmark uses `emulator_1` or `emulator_2`; V2 refuses
+scene operations. The
+[graphics measurements](docs/research/perf-log.md#graphics-v1-against-v2-benchmarks)
 cover both machines and include the guest benchmarks.
 [Proposed reference host and desktop criteria](docs/adr/0025-emulator-realtime.md)
 
@@ -203,7 +207,7 @@ cover both machines and include the guest benchmarks.
 [MiSTer hardware](spec/devices/mister-compact-v2.md) defines V2. The emulator
 defaults to that machine. `make v2-graphics` builds LIBGFX, LIBG2, its debug
 build and the CORE driver for V2. The standard image installs them under
-`/SYS/LIB`. Opening them on `emulator_1` or `emulator_2` returns
+`/SYS/LIB`. Opening them on the obsolete `emulator_1` or `emulator_2` profiles returns
 `CONS32_DEVICE_FAULT_UNAVAILABLE`. For porting and regression comparisons,
 `make compat-graphics` places the old dispatch build in `build/compat/`.
 Several prebuilt programs shared with legacy images still link that build.
@@ -239,7 +243,7 @@ Use `make bench-scene2-pp` for the [1024 × 768 pixel processor trace](docs/rese
 **Bundled demos.** Type `help demos` at the shell prompt on the standard V2
 disk or in the floating shell. Try `run afterglow`, `run liquid`, `run flux2`,
 `run tunnel` or `run duel`. Press Q to return. Use `more /DEMO/README.TXT`
-for the full catalogue. The FLUX renderer for `emulator_1` has its own `make demo-flux-v1` target.
+for the full catalogue. The FLUX renderer for the obsolete `emulator_1` profile has its own `make demo-flux-v1` target.
 Run `make test-gui-demo-rates` to check [visible frame rates on V2 with 64 KiB input TRAM](docs/research/gui-demo-rates-2026-12-13.md).
 
 Type `run gravitas` for [GRAVITAS](examples/graphics/gravitas/README.md) on
@@ -430,7 +434,7 @@ grunt on dashes and checks, and the crowd reacts to knockdowns and goals. An 8-b
 calls “three, two, one” with the rink display, then “go” on the faceoff whistle. A longer
 “goal” cuts through the crowd when either team scores. The PA also counts down the final
 three seconds before the buzzer. **M** mutes the full mix.
-`make test-railball` checks the original game on `emulator_1`.
+`make test-railball` checks the original game on the obsolete `emulator_1` profile.
 `make test-compact-games` checks V2 gameplay and frame cadence.
 
 ### Play Robo Maze
@@ -644,7 +648,7 @@ From the CONS-32 shell, enter `run copblit`. Press Q or Ctrl-C to return to the 
 
 The display Copper draws the sky gradient and splits the screen at the stage. On V2
 the pixel processor takes the projected face boundaries and logo offsets from row
-tables. On `emulator_1` the scene Copper scrolls the logo and the Blitter fills the faces.
+tables. On the obsolete `emulator_1` profile the scene Copper scrolls the logo and the Blitter fills the faces.
 Both paths use the same mesh and edge rounding. For the V2 wireframe version, run
 `run copblit2`.
 
@@ -870,7 +874,9 @@ the GUI command line, **F11** cycles windows and **F12** cycles workspaces.
 Run `make run-gui-v2-tiled` to start on MAIN. In an existing V2 session
 use F9 or enter `desktop` on the GUI command line. To start there on your
 own disk, set `SESSION=/BIN/GUI`, `DESKTOP=ON` and `THEME=FRIENDLY` on separate
-lines in `/SYS/BOOT.CFG`.
+lines in `/SYS/BOOT.CFG`. `TERM=ON`, as the default images set it, opens
+shells and other console programs in TERM windows; `TERM=OFF` keeps the
+older text panes.
 All GUI run targets use volatile copies of the disk.
 
 **Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
@@ -925,15 +931,15 @@ jumps to the oldest line. Shift+End or typing resumes live output.
 Run `run afterglow` in the V2 GUI shell and press **Q** to return
 to the same desktop. A [raster handoff](spec/abi/kernel-v14.md) gives
 full-screen programs exclusive graphics access until they return or exit.
-Use `--graphics emulator_2` for the historical glyph plane, wide title font
+Use the obsolete `--graphics emulator_2` profile for the glyph plane, wide title font
 and hold/resume support. Star Seeker
-still needs the scene compositor on `emulator_1` or `emulator_2`. `make test-compact-games`
+still needs the scene compositor on the obsolete `emulator_1` or `emulator_2` profiles. `make test-compact-games`
 exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
 Run `make test-gui-v2` for both profiles. The reference benchmarks use
 `make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
 `make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
 placement in Workstation. See the [desktop measurements](docs/research/gui-drag.md).
-The `emulator_1` desktop remains available with `make run-gui-v1`.
+The obsolete `emulator_1` desktop remains available with `make run-gui-v1`.
 
 **Application windows.** [LIBGUI](spec/abi/libgui-v1.md) lets a running
 task open a window in the current GUI workspace. It draws into a shared back
@@ -945,11 +951,14 @@ Press **T** to launch a virtual console alongside the pixel window with
 [`gui_console_open`](spec/abi/libgui-v1.md#virtual-console-panes). Click
 Swatches and press **Q** to quit. The new shell stays open.
 [Swatches source](examples/gui/swatches.c) shows the complete client.
-`make test-libgui` exercises the session on `emulator_1` and `emulator_2`.
+`make test-libgui` exercises the session on V2 and the obsolete `emulator_1` and `emulator_2` profiles.
+[LIBKIT](spec/abi/libgui-v1.md) builds on LIBGUI: themed windows with resizing, menus,
+icon bars, trees, tabs, split views, dialogs and a file picker, which CREATE uses.
 
 **[Logo turtle graphics](spec/tools/logo-v1.md).** Type `LOGO` on either
 the legacy or V2 system disk. It opens full screen at the shell and in a window
-when the desktop is running. The desktop also has a **LOGO** button.
+when the desktop is running. The desktop also has a **Logo** object, and F10
+`logo` launches or focuses it.
 
 Press **Step** (F6) on an empty page to try the growing spiral. Watch the
 highlighted word and see `SIDE` change from 20 to 24. Use F3 to see the
@@ -957,7 +966,7 @@ whole drawing, F5 to continue and Escape to stop. F1 opens the illustrated
 book and F2 edits your program. **Learn** offers six drawing challenges.
 
 For a [personal disk](spec/tools/logo-v1.md#keeping-your-work) use
-`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for `emulator_1`. Both modes
+`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for the obsolete `emulator_1` profile. Both modes
 share **My work** (Ctrl+G) on the same graphics version. Wait for the green
 save light before closing the simulator. The general-purpose `run-gui`
 targets discard changes on exit. `make test-logo` checks both graphics devices.
@@ -965,12 +974,18 @@ The [Logo roadmap](docs/superpowers/plans/2026-12-13-logo-roadmap.md) tracks
 the seven milestones from personal workspaces to games, music and language support.
 
 **[CREATE game studio](spec/tools/create-v1.md).** Start `make run-gui-v2`
-and enter `create QUEST lisp` in MAIN for a native Lisp game. Use
-`create ROBOT hc` for HolyC32 or `create` for C. Edit syntax-highlighted
-source with F1, paint the map with F2 and import PIXEL art or MUSIC scores
-with F3. F5 builds and runs the game on LIBGFXCORE, LIBSCENE2, LIBDRAW
-and LIBTEXT. Use arrows or WASD to collect gems and Q to return. F6 saves
-in `/WORK`. The launch target is volatile. For a persistent project,
+and open CREATE from its desktop icon, or enter `create QUEST lisp` in a
+shell on the desktop for a native Lisp game. Use `create ROBOT hc` for
+HolyC32 or `create` for C. CREATE is a Developer Studio-style editor built
+on [LIBKIT](system/libkit/): its menus appear in the desktop's global bar
+and an icon toolbar sits over the project tree and the documents. Documents
+are tabs that can be split side by side: syntax-highlighted source, the map
+painter, and sprite, tile and music views whose Import... buttons and
+Project menu open a file picker. F5 builds and runs the game on LIBGFXCORE,
+LIBSCENE2, LIBDRAW and LIBTEXT. A failed build fills the Output pane with
+diagnostics, and a double click or Enter on one jumps to that line. Use
+arrows or WASD to collect gems and Q to return. Ctrl+S saves in `/WORK`.
+The launch target is volatile. For a persistent project,
 [use a personal copy of the V2 disk](spec/tools/create-v1.md).
 Run `make -j3 test-create` to exercise all three languages.
 
@@ -987,7 +1002,8 @@ is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
 The run target
 uses a volatile disk. To keep files between launches, copy `build/default.img`
 once to a personal disk image and run `build/cons32-desktop --disk my.img build/kernel.c32n`
-with that copy. `make test-pixel` checks editing and clipboard transfers on `emulator_1` and `emulator_2`.
+with that copy. `make test-pixel` checks editing and clipboard transfers on the obsolete
+`emulator_1` and `emulator_2` profiles.
 
 **[MUSIC piano roll](spec/tools/music-v1.md).** Enter `music` in the MAIN
 shell for a starter tune, or `music /WORK/LEVEL1.MUS` for a new score.
@@ -1159,7 +1175,12 @@ build/cons32-monitor --graphics emulator_2 --clocks 5 --save build/pending.c32s 
 build/cons32-monitor --restore build/pending.c32s
 ```
 
-Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On `emulator_1` and `emulator_2` the monitor, the desktop and MCP take `--ram-mib N` for a RAM of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The [memory map](spec/bus/memory-v5.md) defines addresses and wait states. The [snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
+Use `--rom FILE` when starting a new machine to load up to 128 KiB of raw ROM bytes. On the obsolete
+`emulator_1` and `emulator_2` profiles the monitor, the desktop and MCP take `--ram-mib N` for a RAM
+of N MiB, from 16 (the default) to 256, which the guest reads from `RAM_SIZE` at `F005D000`. The
+[memory map](spec/bus/memory-v5.md) defines addresses and wait states. The
+[snapshot specification](spec/snapshots/format-v16.md) covers the CPU block, validation and the devices. A
+snapshot restores only into a machine with the same RAM size. Earlier versions are rejected.
 
 ### Graphics profiles
 
@@ -1169,12 +1190,13 @@ desktop and standalone MCP server share the same selection.
 | Launch option | Machine | Guest graphics version |
 | --- | --- | --- |
 | `--graphics v2` or omit the option | V2, one indexed raster with palette Copper | 2 |
-| `--graphics emulator_1` | First historical emulator, including its sprite engine | 1 |
-| `--graphics emulator_2` | Second historical emulator, including scene and glyph planes | 2 |
+| `--graphics emulator_1` | Obsolete first emulator, including its sprite engine | 1 |
+| `--graphics emulator_2` | Obsolete second emulator, including scene and glyph planes | 2 |
 
 V2 has 16 MiB each of RAM and VRAM, 64 KiB input TRAM, 16 KiB map RAM and
 two 32 KiB output banks. The [alignment notes](docs/research/mister-emulator-alignment.md)
-describe timing estimates. Both historical profiles are software experiments.
+describe timing estimates. V2 is the only hardware. Both other profiles are obsolete software
+experiments kept in the simulator.
 Only `emulator_2` accepts `--tram-input-kib`, `--tram-map-kib`,
 `--tram-output-kib` and `--vram-mib`.
 

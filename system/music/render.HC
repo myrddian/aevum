@@ -294,7 +294,9 @@ static I32 Draw(U8 *page)
             return KERR_NOT_FOUND;
         }
         DrawRoll((bar + 1) % song.bars);
-        __builtin_movew((U32 *)page, roll, WIDTH * HEIGHT / 4);
+        // Only these rows are sent by the staged-bar path. The transport
+        // and footer notice stay on the front page across the switch.
+        __builtin_movew((U32 *)(page + 112 * WIDTH), roll + 112 * WIDTH / 4, WIDTH * (560 - 112) / 4);
         staged_bar = prepared_bar;
     }
     return result;

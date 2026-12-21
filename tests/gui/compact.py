@@ -5,6 +5,8 @@
 
 """Exercise the compact desktop via the hardware mouse and indexed scanout."""
 
+import os
+
 from lisp_demos import Machine
 
 DOWN, UP, ESC = 0x03010001, 0x03000001, 0x0700001B
@@ -69,21 +71,22 @@ def run(m):
     assert tile(152, 112) == shell
     send(motion(643, 103), DOWN, UP)
     assert tile(576, 304) == cat
-    send(motion(139, 744), DOWN, UP)
+    # The shell's taskbar button, the first on the screen's last row, raises it.
+    send(motion(139, 760), DOWN, UP)
     assert tile(152, 112) == shell
     send(motion(667, 103), DOWN, UP)
-    assert console_size() == (126, 42), console_size()
+    assert console_size() == (126, 44), console_size()  # zoomed down to the taskbar
     send(motion(988, 24), DOWN, UP)
     assert console_size() == (68, 20)
     send(motion(687, 103), DOWN, UP)
     assert console_size() is None and tile(576, 304) == cat
     send(motion(1023, 767))
     assert tile(1023, 767, 1, 1) == bytes([64]), "mouse cannot reach bottom right"
-    print("V2 GUI passed raster text, Pixel, retained moves, Escape, task restore, zoom and edge input")
+    print("V2 GUI passed raster text, Pixel, retained moves, Escape, a restore from the taskbar, zoom and edge input")
 
 
 if __name__ == "__main__":
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
+    with Machine("build/cons32-mcp", "build/kernel.c32n", os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"),
                  "--disk-volatile", "--graphics", "v2") as guest:
         run(guest)
 

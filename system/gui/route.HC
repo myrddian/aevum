@@ -5,16 +5,16 @@
  */
 
 // Input routing and focus (GUI plan G2 Task 3). Every event of console 1, the GUI's own, comes
-// here. F10 focuses the command line, F11 the next pane and F12 shows the next frame, which, like
-// a click on the frame bar, gives the typing back to the frame's pane. While the command line has
-// the focus, characters and key presses go to it (cmdline.HC), and a key's release goes where its
-// press went; every other key and character event goes to the focused pane's console with
-// ConPush, in the frame it is taken. A left press on the frame bar shows that frame, on the
-// command line focuses it, on a divider starts a drag and on a pane focuses that pane. Text panes
-// never get pointer events (Global Constraints ruling): motion and buttons over a pixel or scene
-// pane's body go to its console too, motion in pane-local pixels. Type-9 events, and characters
-// while the End/Keep question of a held program waits, go to fullscreen.HC; while a full-screen
-// program has the screen nothing else is taken.
+// here. F10 focuses the command line, which on the V2 display opens the Run box, F11 the next pane
+// and F12 shows the next frame, which, like a click on the frame bar, gives the typing back to the
+// frame's pane. While the command line has the focus, characters and key presses go to it
+// (cmdline.HC), and a key's release goes where its press went; every other key and character event
+// goes to the focused pane's console with ConPush, in the frame it is taken. A left press on the
+// frame bar shows that frame, on the command line focuses it, on a divider starts a drag and on a
+// pane focuses that pane. Text panes never get pointer events (Global Constraints ruling): motion
+// and buttons over a pixel or scene pane's body go to its console too, motion in pane-local pixels.
+// Type-9 events, and characters while the End/Keep question of a held program waits, go to
+// fullscreen.HC; while a full-screen program has the screen nothing else is taken.
 
 #define ROUTE_KEY 1u
 #define ROUTE_MOTION 2u
@@ -28,11 +28,32 @@
 #define ROUTE_LEFT 1u
 #define ROUTE_GRAB 4 // a press this many pixels either side of a divider takes it
 
+#include "client_input.HC"
+
+// The focused pane loses the keyboard to the command line, or gets it back.
+static U0 CmdlineFocus(class GuiState *g, Bool on)
+{
+    if (on != g->cmdline_focus) {
+        FocusPost(g, g->focus, !on);
+    }
+    g->cmdline_focus = on;
+    g->dirty |= GUI_DIRTY_CMDLINE;
+}
+
 // Gives the shown frame's pane number pane the focus, or none for -1, and logs GUI focus P when it
 // moves. The focused pane's title is drawn in inverse video, and the who line shows its task.
 static U0 FocusSet(class GuiState *g, I32 pane)
 {
     Bool moved = pane != g->focus;
+
+    if (moved && pane >= 0) {
+        TermFocusMoved();
+    }
+
+    if (moved && !g->cmdline_focus) {
+        FocusPost(g, g->focus, false);
+        FocusPost(g, pane, true);
+    }
 
 #ifdef GUI_V2
     if (moved && ON_DESK(g)) {
@@ -79,67 +100,7 @@ static U0 FocusNext(class GuiState *g)
             break;
         }
     }
-    g->cmdline_focus = false;
-    g->dirty |= GUI_DIRTY_CMDLINE;
-}
-
-static U0 CmdlineFocus(class GuiState *g, Bool on)
-{
-    g->cmdline_focus = on;
-    g->dirty |= GUI_DIRTY_CMDLINE;
-}
-
-// Keep only the latest motion between buttons or keys. A full client queue
-// must not leave a pen down, even if the pointer leaves the window.
-static I32 capture_port;
-
-static Bool PostInput(class Pane *p, U32 event)
-{
-    KMessage msg;
-
-    msg.type = event;
-    msg.size = 0;
-    return MsgSend(p->events, &msg, NULL) != KERR_BUSY;
-}
-
-static U0 FlushPointer(class Pane *p)
-{
-    if (p->motion && PostInput(p, p->motion)) {
-        p->motion = 0;
-    }
-    if (p->release && !p->motion && PostInput(p, p->release)) {
-        p->release = 0;
-    }
-}
-
-static U0 PaneInput(class Pane *p, U32 event)
-{
-    if (p->kind != PANE_SHARED) {
-        ConPush(p->console, event);
-    } else if (event >> 24 == ROUTE_MOTION) {
-        if (!p->release) {
-            p->motion = event;
-        }
-    } else {
-        FlushPointer(p);
-        if (!p->release && !p->motion && PostInput(p, event) &&
-            event >> 24 == ROUTE_BUTTON && (event & 255) == ROUTE_LEFT && (event & ROUTE_PRESSED)) {
-            capture_port = p->events;
-        }
-    }
-}
-
-static U0 EndStroke(class GuiState *g, U32 event)
-{
-    for (I32 i = 0; i < GUI_PANES_MAX; i++) {
-        class Pane *p = &g->panes[i];
-        if (p->used && p->kind == PANE_SHARED && p->events == capture_port) {
-            p->release = event;
-            FlushPointer(p);
-            break;
-        }
-    }
-    capture_port = 0;
+    CmdlineFocus(g, false);
 }
 
 static U0 RouteToPane(class GuiState *g, U32 event)
@@ -263,16 +224,17 @@ static U0 RoutePress(class GuiState *g)
     I32 row = g->pointer_y / GUI_CELL_H;
     I32 hit;
 
+    if (rows_gone && g->cmdline_focus) {
+        CmdlineFocus(g, false); // a press outside the Run box closes it (RunPointer takes those inside)
+    }
     if (row == GUI_BAR_ROW) {
         hit = ChromeBarFrame(g, g->pointer_x);
         if (hit >= 0) {
             FrameSwitch(g, g->frames[hit].name);
-        } else if (LogoHit(g, g->pointer_x)) {
-            LaunchLogo(g);
         }
         return;
     }
-    if (row == GUI_CMDLINE_ROW) {
+    if (row == GUI_CMDLINE_ROW && !rows_gone) {
         CmdlineFocus(g, true);
         return;
     }
@@ -380,13 +342,16 @@ static U0 RouteEvent(class GuiState *g, U32 event)
     } else if (g->lent) {
         return;
 #ifdef GUI_V2
-    } else if (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event))) {
+    } else if (MenuEvent(g, event) || RunPointer(g, event) ||
+               (ON_DESK(g) && (DragEscape(g, event) || InspectEvent(g, event)))) {
         return;
 #endif
     } else if (type == ROUTE_KEY) {
         RouteKey(g, event);
     } else if (type == ROUTE_CHAR && g->cmdline_focus) {
         CmdlineChar(g, event & 0x1FFFFFu);
+    } else if (type == ROUTE_CHAR && CmdlineEats(event & 0x1FFFFFu)) {
+        return;
     } else if (type == ROUTE_CHAR) {
         RouteToPane(g, event);
     } else if (type == ROUTE_MOTION || type == ROUTE_BUTTON) {

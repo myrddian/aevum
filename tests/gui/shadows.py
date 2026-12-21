@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from compact import ESC
-from compact_bench import DOWN, UP, guest, motion, pixels, send, settle
+from compact_bench import DOWN, IMAGE, UP, guest, motion, pixels, send, settle
 
 
 def act(m, x, y, *buttons):
@@ -55,9 +55,10 @@ def controls(m):
 
 def overlay(m):
     initial = edges(m, 144, 96)
-    assert 80 in pixels(m, 102, 739, 14, 10)
+    # The shell's taskbar button on the screen's last row: its light is mint while it is focused.
+    assert 80 in pixels(m, 134, 755, 14, 10)
     act(m, 643, 103, DOWN, UP)
-    assert 84 in pixels(m, 102, 739, 14, 10)
+    assert 84 in pixels(m, 134, 755, 14, 10), "a minimised window's light is not amber"
     paper = edges(m, 144, 96)
     # First eight columns are shaded. Wallpaper indices are 32..63.
     for y in range(64):
@@ -66,7 +67,8 @@ def overlay(m):
             original = paper[3][i]
             assert 32 <= original <= 63
             assert initial[3][i] == original + (160 if x < 4 else 80 if x < 8 else 0)
-    act(m, 139, 744, DOWN, UP)
+    # Its taskbar button shows it again.
+    act(m, 139, 760, DOWN, UP)
     assert edges(m, 144, 96) == initial
     # Cross the shadow on both pages, then move away. Restoring the
     # cursor must restore the shaded colour, including at odd origins.
@@ -78,18 +80,26 @@ def overlay(m):
     moved = edges(m, 232, 128)
     act(m, 328, 136, UP)
     assert edges(m, 232, 128) == moved, "shadow changed on drop"
-    # Slide to the bottom-right limit. The task and command rows stay intact.
-    chrome = pixels(m, 960, 720, 64, 32)
+    # Slide to the bottom-right limit, above the taskbar on the screen's last row, which stays intact
+    # while the window and its shadow reach the row above it.
+    chrome = pixels(m, 960, 752, 64, 16)
+    above = pixels(m, 960, 736, 64, 16)
     act(m, 328, 136, DOWN)
     act(m, 928, 615)
-    assert pixels(m, 960, 720, 64, 32) == chrome
+    assert pixels(m, 960, 752, 64, 16) == chrome, "the window covers the taskbar"
     act(m, 928, 615, UP)
-    assert pixels(m, 960, 720, 64, 32) == chrome
+    assert pixels(m, 960, 752, 64, 16) == chrome, "the window covers the taskbar"
+    assert pixels(m, 960, 736, 64, 16) != above, "the window stops short of the taskbar"
     assert edges(m, 144, 96)[:2] == paper[:2], "old shadow left a trail"
 
 
 def stack(m):
     act(m, 50, 65, DOWN, UP)
+    # Wait for the new TERM to paint its body over the first shell.
+    for _ in range(6):
+        if set(pixels(m, 704, 225, 8, 64)) == {1}:
+            break
+        settle(m, 1)
     # The second shell covers the first shell's bottom and right shadows.
     assert set(pixels(m, 704, 225, 8, 64)) == {1}
     assert set(pixels(m, 400, 448, 64, 8)) == {1}
@@ -103,13 +113,18 @@ def stack(m):
     # Exercise the maximum stack and the clipper with overlapping shadows.
     for _ in range(4):
         act(m, 50, 65, DOWN, UP)
+    # The shells are TERM windows (TERM=ON), whose consoles TERM makes once its window is open.
+    for _ in range(8):
+        if len(m.tool("console_list")["consoles"]) == 9:
+            break
+        settle(m, 1)
     assert len(m.tool("console_list")["consoles"]) == 9
 
 
 def disabled(build, directory):
     disk = directory / "plain.img"
     cfg = directory / "BOOT.CFG"
-    shutil.copyfile(build / "default.img", disk)
+    shutil.copyfile(IMAGE, disk)
     cfg.write_text("SESSION=/BIN/GUI\nTHEME=FRIENDLY\nDESKTOP=ON\nSHADOWS=OFF\n")
     subprocess.run([build / "cons32-disk", disk, "write", cfg, "/SYS/BOOT.CFG"], check=True)
     with guest(build, disk) as m:
@@ -130,7 +145,7 @@ if __name__ == "__main__":
             check(machine)
     with tempfile.TemporaryDirectory() as tmp:
         disabled(Path("build"), Path(tmp))
-    print("V2 desktop passed pointer badges, task lights, shadows, clipping and six shells")
+    print("V2 desktop passed pointer badges, task lights, shadows, clipping above the taskbar and six shells")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

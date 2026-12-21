@@ -101,7 +101,9 @@ static int32_t call_task_info(const uint32_t *a)
     int32_t result = user_check(a[1], sizeof info, true);
 
     if (result == 0) {
+        kernel_lock();
         result = protected_task_info((int32_t)a[0], &info);
+        kernel_unlock();
     }
     if (result == 0) {
         result = user_copy_out(a[1], &info, sizeof info);

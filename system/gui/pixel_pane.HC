@@ -109,7 +109,12 @@ static U0 PixelPaneDraw(class Pane *p, class Theme *t)
     if (p->title_dirty) {
         PaneTitle(p, t);
     }
+    // A reserved tile (PaneReserve) shows its body until its window comes.
     if (p->surface == NULL) {
+        if (p->pages > 0) {
+            PixelsMargin(p, t);
+            p->pages--;
+        }
         return;
     }
     // A shared page swap damages the image only. Repaint the margin on layout changes.

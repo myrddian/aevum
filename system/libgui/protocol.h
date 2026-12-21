@@ -12,6 +12,9 @@
 #include <string.h>
 
 #define GUI_SERVICE "gui.v1"
+/* The task name of /BIN/TERM's watcher thread (system/term/wait.c), which the desktop does not take
+ * for TERM's program (system/gui/task_tree.HC). */
+#define GUI_TERM_WATCHER "TERMWAKE"
 #define GUI_OPEN 1u
 #define GUI_PRESENT 2u
 #define GUI_CLOSE 3u
@@ -23,6 +26,94 @@
 #define GUI_CLIP_LIST 9u
 #define GUI_CLIP_CLEAR 10u
 #define GUI_PRESENT_RECT 11u
+/* No payload. The reply carries GUI_THEME_ROLES role bytes, each a palette index, then the theme's
+ * 32-bit stamp, which changes at each theme switch, then GUI_THEME_TEXT bytes: the console colour
+ * map, attribute colour i to its palette index. A client that reads only the first
+ * GUI_THEME_REPLY_BYTES bytes sees the older reply. */
+#define GUI_THEME_GET 12u
+#define GUI_THEME_ROLES 16u
+#define GUI_THEME_REPLY_BYTES (GUI_THEME_ROLES + 4u)
+#define GUI_THEME_TEXT 16u
+#define GUI_THEME_REPLY_TEXT_BYTES (GUI_THEME_REPLY_BYTES + GUI_THEME_TEXT)
+/* The one-way event word posted to every pixel window's events port after a theme switch. */
+#define GUI_EVENT_THEME 0x0C000000u
+/* A GuiOpenKit request: a resizable window on DESKTOP. The reply matches GUI_OPEN's. */
+#define GUI_OPEN_KIT 13u
+/* A GuiSurface request: the resizable window's image moves to a new shared range. */
+#define GUI_SURFACE 14u
+/* Posted to a resizable window when the desktop changes its body: height << 11 | width. */
+#define GUI_EVENT_RESIZE 0x0B000000u
+/* The largest body a resizable window has: a tile the height of a V2 tiled frame, which reaches the
+ * foot of the screen, under its 16 pixel title: V2's limit. A V2 desktop window stops above the
+ * taskbar on the screen's last row, at a body of 1024 x 720, and the obsolete emulator_2 one at
+ * 1024 x 688; a window opened taller is told that body at once with GUI_EVENT_RESIZE. */
+#define GUI_KIT_W_MAX 1024
+#define GUI_KIT_H_MAX 736
+/* A GuiMenuSet request: the window's menu tree, read from a shared range, replaces the last one. */
+#define GUI_MENU_SET 15u
+/* Posted to a window when the user chooses one of its menu items: the item's 24-bit command. */
+#define GUI_EVENT_MENU 0x0A000000u
+/* Posted to a resizable window when the user presses its close box: the window stays open until
+ * its client closes it, unless the client is gone or does not answer (spec/abi/libgui-v1.md). */
+#define GUI_EVENT_CLOSE 0x0D000000u
+/* Posted to a pixel window when it gains (bit 0 set) or loses the keyboard. */
+#define GUI_EVENT_FOCUS 0x0E000000u
+#define GUI_MENU_MAX 128
+#define GUI_MENU_LABEL 24
+#define GUI_MENU_KEY 12
+#define GUI_MENU_DISABLED 1u
+#define GUI_MENU_CHECKED 2u
+#define GUI_MENU_SEPARATOR 4u
+#define GUI_MENU_APP 8u /* the first record may name the application, shown in bold */
+
+/* One record of a menu tree. Depth 0 is a menu title, in which & marks the Alt letter, and depth 1
+ * an item of the title before it. key labels the item's shortcut; key_label is 0 in v1. */
+typedef struct {
+    uint8_t depth;
+    uint8_t flags;
+    uint16_t key_label;
+    int32_t command;
+    char label[GUI_MENU_LABEL];
+    char key[GUI_MENU_KEY];
+} GuiMenuItem;
+
+/* The window's current handle, and a range holding a uint32_t count then count GuiMenuItems. */
+typedef struct {
+    int32_t window;
+    KSharedRange tree;
+} GuiMenuSet;
+
+/* A KSharedRange of exactly GUI_CLASS_MAX GuiClass records, which the desktop fills with the object
+ * classes it knows and zeroes after them. The reply's type is the count filled. */
+#define GUI_CLASSES 16u
+#define GUI_CLASS_MAX 32
+#define GUI_CLASS_NAME 16
+#define GUI_CLASS_IN_APP 1u /* the class's code is linked into each application (LIBKIT) */
+
+/* One class: its zero-terminated name, its object table version and where its code runs. */
+typedef struct {
+    char name[GUI_CLASS_NAME];
+    uint32_t version;
+    uint32_t where;
+} GuiClass;
+
+/* A GuiDraw request: run a list of drawlist commands (system/drawlist/drawlist.h) into the window's
+ * image. list is a range of the window's command allocation, GUI_DRAW_BYTES made on first use. */
+#define GUI_DRAW 17u
+#define GUI_DRAW_BYTES 16384u
+/* Set on every list of a step but the last: the desktop shows the step only after the last list. */
+#define GUI_DRAW_CONTINUES 1u
+/* Posted to a window that has sent a draw list when the desktop loses its image: redraw it all. */
+#define GUI_EVENT_EXPOSE 0x0F000000u
+
+/* The window's current handle and the byte offset of its writable image, as present rectangle
+ * passes, then the list's range and the flags. */
+typedef struct GuiDraw {
+    int32_t window;
+    uint32_t page;
+    KSharedRange list;
+    uint32_t flags;
+} GuiDraw;
 
 typedef struct GuiPatch {
     KSharedRange page;
@@ -55,6 +146,26 @@ typedef struct GuiOpenRequest {
     int32_t height;
     char title[GUI_TITLE_BYTES];
 } GuiOpenRequest;
+
+/* GuiOpenRequest with the least body size added. The sizes are 16-bit so that the request keeps
+ * the full title and still fits the 48 bytes of a message. */
+typedef struct GuiOpenKit {
+    int32_t events;
+    int32_t handle;
+    uint16_t width;
+    uint16_t height;
+    uint16_t min_w;
+    uint16_t min_h;
+    char title[GUI_TITLE_BYTES];
+} GuiOpenKit;
+
+/* The window's current handle, the fresh one holding two images of the new size, and the size. */
+typedef struct GuiSurface {
+    int32_t old_handle;
+    int32_t new_handle;
+    int32_t width;
+    int32_t height;
+} GuiSurface;
 
 /* A task ID names a mailbox. Its non-reused port handle identifies this incarnation. */
 static void gui_mailbox(char *name, uint32_t id)

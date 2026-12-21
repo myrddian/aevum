@@ -13,21 +13,32 @@ The standard V2 disk boots the FRIENDLY desktop. On shell.img type GUI.
 On V2 the window image follows the pointer. Other displays use
 an outline by default. Release to apply or press Escape to cancel.
 On the V2 desktop a small symbol beside the pointer shows what a
-title control does. FRIENDLY marks the active task in mint and minimised
-tasks in amber.
+title control does. FRIENDLY's taskbar marks the active task in mint
+and minimised tasks in amber; the gear's window list checks the focused
+window and marks minimised ones with -.
 Live resizing can discard text when the console shrinks.
 Themes: WORK, black and white, and FRIENDLY, the PICO-8 colours. A theme
 file holds key=value lines and # comments: name, palette (16 RRGGBB
 words), the colour roles and textmap (palette indices), border=line or
 round, labels=upper or as-is, font=large or normal (large: the frame bar
 in 16 x 16 glyphs with icons; normal when missing) and icon.NAME (8 rows
-of 8 characters, # for a set pixel). A file that cannot be read, or a bad
-line, gives the built-in WORK colours and logs the line number.
-The frame bar is the top line. The command line, the mouse line (what the
-left, middle and right buttons do over what is under the pointer) and the
-who line (user, theme, the focused pane's task, frame rate and free disk)
-are the bottom three. FPS counts GUI updates per second. A quiet desktop
-settles at zero. Status-only updates do not count.
+of 8 characters, # for a set pixel), and role.NAME=INDEX for the
+toolkit roles that windows draw with (0 to 15 or workstation colours
+64 to 95). A file that cannot be read, or a bad line, gives the
+built-in WORK colours and logs the line number.
+The frame bar is the top line. On V2 the panes reach the bottom of the
+screen: F10, or Run... in the Desktop menu, opens the Run box in the
+middle of the screen, which takes the commands below. Return runs the line
+and Escape closes the box. Messages show at the right of the top line for
+a few seconds. The desktop keeps one row at the bottom, its taskbar: MAIN
+and DESKTOP, then a button for each window; click one to bring the window
+back after minimising it. In every theme the System corner (the gear at
+the right of the desktop's top line) lists the desktop's windows too.
+On obsolete emulator_1 and emulator_2 the command line, the mouse line
+(what the left, middle and right buttons do over what is under the
+pointer) and the who line (user, theme, the focused pane's task, frame
+rate and free disk) are the bottom three. FPS counts GUI updates per
+second. A quiet desktop settles at zero. Status-only updates do not count.
 
 Text consoles retain up to 128 lines above the live screen. Click the
 arrows for one line, click the track for a page, or drag the thumb.
@@ -40,9 +51,10 @@ typing returns to live output. The program keeps running as you read.
 Between them are the shown frame's panes; MAIN starts with one SHELL pane.
 Click LOGO at the top right to open the turtle window or return to it.
 F10 followed by logo and Enter also works when the bar is full.
-Typing goes to the focused pane. F10 focuses the command line, F11 the next
-pane, and F12 shows the next frame. A click focuses a pane or shows a
-frame, and dragging the line between two panes resizes them. Commands:
+Typing goes to the focused pane. F10 focuses the command line (the Run box
+on V2), F11 the next pane, and F12 shows the next frame. A click focuses a
+pane or shows a frame, and dragging the line between two panes resizes
+them. Commands:
   split          split the focused pane and run SHELL in the new half
   close          close the focused pane and end any program it launched
   frame NAME     show the frame NAME, making it if new
@@ -72,7 +84,7 @@ Click Swatches and press Q to quit. The shell stays open. Closing a
 LIBGUI pixel pane signals the application so it can clean up and exit.
 Full-screen programs take the display until they exit. Try run afterglow
 in a V2 shell and press Q to return. V2 cannot hold a program.
-On emulator_1 and emulator_2, Ctrl+Alt+F12 holds it. Press e to end
+On obsolete emulator_1 and emulator_2, Ctrl+Alt+F12 holds it. Press e to end
 the program or k to keep it held for resume.
 Ctrl+Alt+F1 shows the GUI's log, Ctrl+Alt+F2 a rescue SHELL, and
 Ctrl+Alt+F12 the GUI again.

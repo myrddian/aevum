@@ -34,11 +34,45 @@ static int32_t edges(const uint32_t *a)
     return result;
 }
 
+/* Only the bits set by vcon_read_rows name initialized bytes. Pass adjacent
+ * dirty rows in one copy. An omitted row must keep its user contents. */
+static int32_t changed_rows(const uint32_t *a, uint32_t buffer)
+{
+    ConRowsInfo info;
+    uint32_t stride;
+    int32_t result;
+
+    if (user_copy_in(&info, a[3], sizeof info)) {
+        return KERR_FAULT;
+    }
+    result = vcon_read_rows(a[0], (void *)buffer, a[2], &info, &stride);
+    if (result < 0) {
+        return result;
+    }
+    if (user_copy_out(a[3], &info, sizeof info)) {
+        return KERR_FAULT;
+    }
+    for (uint32_t row = 0; row < VCON_MAX_ROWS;) {
+        uint32_t first = row;
+        while (row < VCON_MAX_ROWS && (info.rows[row >> 5] & (1u << (row & 31u)))) {
+            row++;
+        }
+        if (row == first) {
+            row++;
+        } else {
+            uint32_t offset = first * stride;
+            if (user_copy_out(a[1] + offset, (void *)(buffer + offset), (row - first) * stride)) {
+                return KERR_FAULT;
+            }
+        }
+    }
+    return result;
+}
+
 static int32_t grid(const uint32_t *a, bool rows)
 {
     uint32_t bytes = a[2];
     uint32_t buffer;
-    ConRowsInfo info;
     int32_t result = KERR_FAULT;
 
     if (!bytes || bytes > 65536u || user_check(a[1], bytes, true)) {
@@ -48,21 +82,19 @@ static int32_t grid(const uint32_t *a, bool rows)
     if (!buffer) {
         return KERR_NO_SPACE;
     }
+    if (rows) {
+        result = changed_rows(a, buffer);
+        PagesGive(buffer);
+        return result;
+    }
     /* A resize can leave even a prefix untouched. Preserve the
      * caller's bytes for rows the console did not write. */
     if (user_copy_in((void *)buffer, a[1], bytes)) {
         PagesGive(buffer);
         return KERR_FAULT;
     }
-    if (!rows) {
-        result = ConCells(a[0], (void *)buffer, bytes);
-    } else if (!user_copy_in(&info, a[3], sizeof info)) {
-        result = ConRows(a[0], (void *)buffer, bytes, &info);
-        if (result >= 0 && user_copy_out(a[3], &info, sizeof info)) {
-            result = KERR_FAULT;
-        }
-    }
-    /* ConCells and ConRows report the full grid even for short buffers. */
+    result = ConCells(a[0], (void *)buffer, bytes);
+    /* ConCells reports the full grid even for short buffers. */
     if (result >= 0 && user_copy_out(a[1], (void *)buffer, bytes)) {
         result = KERR_FAULT;
     }

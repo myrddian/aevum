@@ -90,31 +90,29 @@ PProcess *protected_current(void)
     return process != NULL && process->task == task ? process : NULL;
 }
 
-/* Count virtual heap reservations while the task is pinned. The kernel
- * entry in the public task table is never a user-callable address. */
+/* Called under the kernel lock or directly on the exit vector with interrupts
+ * disabled. Never copy a supervisor entry address into a user mapping. */
 int32_t protected_task_info(int32_t id, KTaskInfo *info)
 {
-    int32_t result;
-    uint32_t i;
-
-    kernel_lock();
-    result = TaskInfo(id, info);
-    if (result == 0) {
-        PProcess *process = processes[id];
-
-        info->entry = 0;
-        if (process && process->space) {
-            process = process->space;
-            info->heap_pages = 0;
-            for (i = 0; i < process->count; i++) {
-                PRun *run = &process->runs[i];
-
-                info->heap_pages += (run->end - run->base) / PAGE_SIZE;
-            }
+    if ((uint32_t)id >= TASK_CAPACITY) {
+        return KERR_INVALID;
+    }
+    if (kernel_task_table[id].state == TASK_FREE) {
+        return KERR_NOT_FOUND;
+    }
+    KTaskInfo snapshot = kernel_task_table[id];
+    PProcess *process = processes[id];
+    snapshot.entry = 0;
+    if (process && process->space) {
+        process = process->space;
+        snapshot.heap_pages = 0;
+        for (uint32_t i = 0; i < process->count; i++) {
+            PRun *run = &process->runs[i];
+            snapshot.heap_pages += (run->end - run->base) / PAGE_SIZE;
         }
     }
-    kernel_unlock();
-    return result;
+    __builtin_movew((uint32_t *)info, (uint32_t *)&snapshot, sizeof snapshot / 4);
+    return 0;
 }
 
 /* After any edit of any process's tables: the next entry writes ROOT, which empties both TLBs,

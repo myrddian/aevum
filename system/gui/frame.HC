@@ -21,9 +21,13 @@ static I32 FrameFind(class GuiState *g, U8 *name)
     return g->frame_count;
 }
 
-// Shows the frame called name, making it, with one SHELL pane, when there is none, and gives the
-// typing to its focused pane rather than the command line. Logs GUI frame NAME, and refuses a
-// seventeenth frame or a name over 40 characters with GUI frame refused.
+#ifdef GUI_V2
+static U0 DrawShown(class GuiState *g); // draw_service.HC
+#endif
+
+// Shows the frame called name, making it, with one SHELL pane or TERM window (TermShell), when
+// there is none, and gives the typing to its focused pane rather than the command line. Logs GUI
+// frame NAME, and refuses a seventeenth frame or a name over 40 characters with GUI frame refused.
 static U0 FrameSwitch(class GuiState *g, U8 *name)
 {
     I32 i = FrameFind(g, name);
@@ -59,9 +63,33 @@ static U0 FrameSwitch(class GuiState *g, U8 *name)
 #ifdef GUI_V2
         g->frames[i].desktop = strcmp(name, DESK_NAME) == 0;
 #endif
-        g->frames[i].focus = PaneSplit(g, NULL, GUI_SHELL, NULL);
+        I32 shell = TermShell(g, NULL, true);
+        g->frames[i].focus = shell >= 0 ? shell : -1;
     }
     FocusSet(g, g->frames[i].focus);
+#ifdef GUI_V2
+    DrawShown(g);
+#endif
+}
+
+// The Desktop menu's New Frame: makes and shows the first of FRAME2, FRAME3, ... that no frame is
+// called, as frame NAME does. With every frame in use it does nothing but log GUI frame refused.
+static U0 FrameNew(class GuiState *g)
+{
+    U8 name[GUI_NAME_MAX + 1];
+
+    if (g->frame_count >= GUI_FRAMES_MAX) {
+        "GUI frame refused\n";
+        return;
+    }
+    for (I32 n = 2; n <= GUI_FRAMES_MAX + 1; n++) {
+        strcpy(name, "FRAME");
+        AppendDecimal(name, n);
+        if (FrameFind(g, name) == g->frame_count) {
+            break;
+        }
+    }
+    FrameSwitch(g, name);
 }
 
 // F12: the frame after the shown one, round to the first.

@@ -6,7 +6,8 @@
 
 // One floating frame. Stack slots are pane numbers, back to front.
 // A hidden window keeps its console, shared image and place in the task strip.
-#define DESK_BOTTOM (GUI_CMDLINE_ROW * GUI_CELL_H)
+static I32 desk_bottom = GUI_CMDLINE_ROW * GUI_CELL_H; // the taskbar's top on the V2 display (GuiStart)
+#define DESK_BOTTOM desk_bottom
 #define DESK_MIN_W 192
 #define DESK_MIN_H 80
 #define DESK_BUTTON 24
@@ -20,7 +21,24 @@ static Bool sizing, swallow, preview;
 static Bool drag_ready, captured;
 static CoreRect drag_source;
 static I32 offset_x, offset_y;
+// Window textures to release at the next frame. retired holds at most one a slot: the compositor
+// allocates a window's next texture only after releasing all of them, so a pane with a live texture
+// never has one pending there. retired_start holds the texture GpuStart replaced (draw_gpu.HC), which
+// a pane with a live texture may have pending: the two never overwrite each other, so a window that
+// closes in the same turn as its first GPU list leaks neither.
 static CoreResource retired[GUI_PANES_MAX];
+static CoreResource retired_start[GUI_PANES_MAX];
+static I32 desk_textures; // window textures allocated and not yet released
+
+// Has the pane's texture released when the next frame starts, DESKTOP or tiled (TexturesRelease).
+// Close may arrive while another program owns the graphics device.
+static U0 TextureRetire(class Pane *p, I32 slot)
+{
+    if (p->texture) {
+        retired[slot] = p->texture;
+        p->texture = 0;
+    }
+}
 
 static I32 DeskClamp(I32 n, I32 low, I32 high)
 {
@@ -102,12 +120,31 @@ static U0 DeskRaise(class GuiState *g, I32 slot)
     }
 }
 
+// Puts window slot just below window under in the stack, or at the bottom when under is in none.
+static U0 DeskBelow(class GuiState *g, I32 slot, I32 under)
+{
+    I32 at = 0;
+
+    DeskRemove(slot);
+    for (I32 z = 0; z < stack_size; z++) {
+        if (stack_order[z] == under) {
+            at = z;
+        }
+    }
+    for (I32 z = stack_size; z > at; z--) {
+        stack_order[z] = stack_order[z - 1];
+    }
+    stack_order[at] = slot;
+    stack_size++;
+    WindowDamage(g, &g->panes[slot]);
+}
+
 static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
 {
     I32 slot = PaneSlot(g);
     // Keep 68 x 20 client cells inside the compact desktop frame.
-    I32 w = CompactDisplay() ? 560 : 544;
-    I32 h = CompactDisplay() ? 352 : 336;
+    I32 w = DESK_TEXT_W;
+    I32 h = DESK_TEXT_H;
     if (slot < 0 || stack_size >= DESK_LIMIT) {
         CmdlineMessage(g, "Close a window first", "");
         return -1;
@@ -115,9 +152,15 @@ static I32 DeskOpen(class GuiState *g, U8 *path, U8 *args)
     if (g->opening.kind != PANE_TEXT) {
         w = DeskClamp((g->opening.w + 7) & ~7, DESK_MIN_W, GUI_WIDTH);
         h = DeskClamp(((g->opening.h + 15) & ~15) + 16, DESK_MIN_H, DESK_BOTTOM - 16);
+    } else if (g->opening.spawn) {
+        // A pane of the GUI's own text, such as About (syscorner.HC), shows a few lines.
+        w = 400;
+        h = 96;
     }
     I32 x = DeskClamp(144 + 112 * (stack_size % 4), 0, GUI_WIDTH - w);
-    I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, DESK_BOTTOM - h);
+    // Windows open where they did above the bottom rows, so a tall one still opens at the top.
+    I32 low = DeskClamp(GUI_CMDLINE_ROW * GUI_CELL_H - h, 16, DESK_BOTTOM - h);
+    I32 y = DeskClamp(96 + 48 * (stack_size % 5), 16, low);
     if (PaneOpen(&g->panes[slot], slot, path, args, x, y, w, h, &g->opening) != 0) {
         return -1;
     }
@@ -132,10 +175,7 @@ static U0 DeskClose(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
     class GuiFrame *f = &g->frames[p->frame];
-    if (p->texture) {
-        // Close may arrive while another program owns the graphics device.
-        retired[slot] = p->texture;
-    }
+    TextureRetire(p, slot);
     if (p->events == capture_port) {
         capture_port = 0;
     }
@@ -155,6 +195,38 @@ static U0 DeskClose(class GuiState *g, I32 slot)
     }
 }
 
+// How long a client that the close box asked has to present an image before another press of
+// the box closes its window anyway. CREATE can take over a second to draw its save prompt.
+#define CLOSE_WAIT_MS 3000
+
+// The close box. A resizable window's client is asked first, with the close request, and closes
+// its window itself or keeps it, presenting an image as it answers. The window closes at once when
+// it is not resizable or its client's mailbox is gone. A press while a request is outstanding
+// closes the window only once CLOSE_WAIT_MS have passed since the request with no image presented,
+// as a client that has stopped would not present; an earlier press only posts the request again
+// if a full backlog refused it before. A present ends the request, so a later press asks again.
+static U0 DeskCloseBox(class GuiState *g, I32 slot)
+{
+    class Pane *p = &g->panes[slot];
+
+    if (!p->resizable || ClientPort(p->task) != p->events) {
+        PaneClose(g, slot);
+        return;
+    }
+    if (!p->close_asked) {
+        p->close_asked = true;
+        p->close_queued = false;
+        p->close_at = TimeMs();
+    } else if (TimeMs() - p->close_at >= CLOSE_WAIT_MS) {
+        PaneClose(g, slot);
+        return;
+    }
+    if (!p->close_queued) {
+        p->close_queued = PostOrdered(p, GUI_EVENT_CLOSE);
+    }
+    FocusSet(g, slot);
+}
+
 static U0 DeskZoom(class GuiState *g, I32 slot)
 {
     class Pane *p = &g->panes[slot];
@@ -168,6 +240,7 @@ static U0 DeskZoom(class GuiState *g, I32 slot)
         DeskMove(p, slot, p->saved_x, p->saved_y, p->saved_w, p->saved_h);
     }
     p->zoomed = !p->zoomed;
+    SurfaceResized(p);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

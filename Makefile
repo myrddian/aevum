@@ -77,7 +77,7 @@ build/%.o: hardware/%.c $(C_HEADERS) | build
 # The boot font is generated from its text art. Only the object that includes it depends on it.
 build/devices/text.o: build/font8x16.h
 
-build/cons32-fontgen: tools/fontgen/main.odin | build
+build/cons32-fontgen: $(wildcard tools/fontgen/*.odin) | build
 	$(ODIN) build tools/fontgen $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
 
 build/font8x16.h: assets/font8x16.txt build/cons32-fontgen
@@ -85,6 +85,13 @@ build/font8x16.h: assets/font8x16.txt build/cons32-fontgen
 
 build/font8x16.bin: assets/font8x16.txt build/cons32-fontgen
 	build/cons32-fontgen --bin $< > $@.tmp && mv $@.tmp $@
+
+# The smooth font is committed output of tools/fontsmooth/render.py. The build never runs that tool.
+build/font8x16_smooth.h: assets/font8x16-smooth.txt build/cons32-fontgen
+	build/cons32-fontgen --smooth $< > $@.tmp && mv $@.tmp $@
+
+build/font8x16_smooth.bin: assets/font8x16-smooth.txt build/cons32-fontgen
+	build/cons32-fontgen --smooth --bin $< > $@.tmp && mv $@.tmp $@
 
 # The source directories are prerequisites so that adding or removing a file regenerates the list.
 # A directory's time also moves when an editor writes a file in it, so the list is replaced only
@@ -358,9 +365,11 @@ test-mmu-kernel-model: build/cons32-monitor build/native-stack-v6-mmu.c32u build
 	sh tests/integration/mmu-kernel-model.sh build/cons32-monitor build/native-stack-v6-mmu.c32u \
 	    build/kernel-protected-test.c32n build/shell.img
 
-test-native: build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1 build/font8x16.bin
+test-native: build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1 build/font8x16.bin \
+             build/font8x16_smooth.bin build/font8x16_smooth.h
 	$(ODIN) test native $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:build/native-test
-	sh tests/integration/fontbin.sh build/cons32-fontgen assets/font8x16.txt build/font8x16.bin
+	sh tests/integration/fontbin.sh build/cons32-fontgen assets/font8x16.txt build/font8x16.bin \
+		assets/font8x16-smooth.txt build/font8x16_smooth.bin build/font8x16_smooth.h
 	sh tests/integration/native.sh build/cons32-native build/cons32-monitor-v1 build/pairs-demo.c32n build/cons32-mcp-v1
 	sh tests/integration/native-pairs.sh build/cons32-native build/cons32-monitor-v1 build/cons32-mcp-v1
 	sh tests/integration/native-blocks.sh build/cons32-native build/cons32-monitor-v1
@@ -880,7 +889,7 @@ DESKTOP_LISP = system/lisp/desktop/DESKTOP.LSP
 build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) examples/gui/HERO.PX \
                      build/programs/GUI2 build/cart-main.o build/cart-runtime.o build/lispcart build/programs/CREATE \
                      system/create/start.c system/create/start.lsp build/libgfx.o build/libg2.o build/libg2-debug.o build/libscene.o build/programs/COPBLIT2 \
-                     build/programs/LOSTTEST build/programs/TRUECOL build/programs/ROBO2 build/cons32-disk \
+                     build/programs/LOSTTEST build/programs/TRUECOL build/programs/ROBO2 build/programs/TERM build/cons32-disk \
                      $(MANAGED_OBJECTS) build/libg2-driver.o \
                      build/gravitas build/GRAV.DAT \
                      build/patchbay build/BAY.DAT \
@@ -890,13 +899,14 @@ build/system-v2.img: build/system-v1.img build/libmath.o $(DESKTOP_LISP) example
                      build/FLUX2 build/FLUX.DAT build/bench-soccer/DUEL2
 	cp $< $@.tmp
 	cp system/BOOT.CFG $@.cfg
-	printf 'DESKTOP=ON\nTHEME=FRIENDLY\n' >> $@.cfg
+	printf 'DESKTOP=ON\nTHEME=FRIENDLY\nTERM=ON\n' >> $@.cfg
 	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	rm -f $@.cfg
 	build/cons32-disk $@.tmp write build/programs/GUI2 /BIN/GUI
 	build/cons32-disk $@.tmp put $(DESKTOP_LISP) /LISP/DESKTOP.LSP
 	build/cons32-disk $@.tmp put examples/gui/HERO.PX /DEMO/HERO.PX
 	build/cons32-disk $@.tmp put build/programs/CREATE /BIN/CREATE
+	build/cons32-disk $@.tmp put build/programs/TERM /BIN/TERM
 	build/cons32-disk $@.tmp put system/create/start.c /DEMO/START.C
 	build/cons32-disk $@.tmp put system/create/start.lsp /DEMO/START.LSP
 	build/cons32-disk $@.tmp put build/cart-main.o /SYS/LIB/CARTMAIN.O
@@ -1514,6 +1524,8 @@ demo-copper-blitter: build/demo-copper-blitter.c32n build/demo-copper-blitter.o 
 	build/cons32-desktop --disk build/shell.img --symbols build/demo-copper-blitter.o $<
 
 include make/gui.mk
+include make/kit.mk
+include make/term.mk
 include make/logo.mk
 include make/dsp.mk
 
@@ -1643,6 +1655,8 @@ build/tst-objs/%.o: tests/kernel/programs/%.HC $(KERNEL_HEADERS) $(SYSTEM_HEADER
 	build/cons32cc -I kernel/include -I system/include -o $@ $<
 
 build/tst-objs/argvq.o: tests/kernel/programs/argv.c
+# THEMEGET asks the desktop's gui.v1 service for its theme roles (tests/integration/gui/themes.sh).
+build/tst-objs/themeget.o: system/libgui/protocol.h
 
 build/tst-objs/lispseed.o build/tst-objs/lispproc.o build/tst-objs/lispgc.o build/tst-objs/lispgcedge.o \
         build/tst-objs/lispmod.o build/tst-objs/lispfix.o build/tst-objs/lispblock.o: build/tst-objs/%.o: \
@@ -2772,7 +2786,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-kernel-tools test-kernel-make test-vcon test-pixels test-lend test-console-switch test-scene-lease test-scene-lease-v2 test-consoles-mcp \
       test-console-switch-v2 test-gfx-lend-v2 test-libgfx-hold test-libg2-lend test-libg2-lend-all test-system-v2 \
       test-copblit-v2 test-libscene test-libpp test-libdraw test-gfxcore test-scene2 \
-      test-gui test-libgui test-pixel test-music test-logo test-create test-basic test-tools test-tools-text \
+      test-gui test-libgui test-libkit test-pixel test-music test-logo test-create test-basic test-tools test-tools-text \
       test-project-workbench test-emacs test-emacs-editing test-tools-more test-tools-vi \
       test-tools-vi-edit test-tools-vi-undo test-tools-help test-tools-fsck test-block-access test-device-abi \
       test-libgfx-video test-libgfx-video-v2 test-gfx-demos test-gfx-demos-v2 \
@@ -2782,7 +2796,7 @@ test: check test-core test-mcp test-workspace test-guest-run test-developer-work
       test-lisp-media test-lisp-packed-module test-lisp-workbench test-lisp-repl-loops
 
 
-test-slow: test-compact-games test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges
+test-slow: test-create-replay test-compact-games test-robo-maze-guest test-robo-maze-audio test-kernel-slow test-lisp-band test-lisp-demos test-block-lisp-ranges
 
 test-lisp: test-lisp-bootstrap test-lisp-runtime test-lisp-compiler-seed test-lisp-native-cache test-lisp-conditions \
           test-lisp-workbench test-lisp-repl-loops

@@ -69,16 +69,19 @@ static Bool ObjectWrite(I32 parent, U8 *file, U8 *data)
 static U0 ObjectSeed()
 {
     // Only a newly created directory gets defaults. An empty desktop is valid.
-    U8 *files[6] = {"SHELL.OBJ", "FILES.OBJ", "PIXEL.OBJ", "MUSIC.OBJ", "CREATE.OBJ", "LISTEN.OBJ"};
-    U8 *data[6] = {
+    // Logo's object stands in for the Logo button the menu bar's System corner replaced.
+    U8 *files[7] = {"SHELL.OBJ", "FILES.OBJ", "PIXEL.OBJ", "MUSIC.OBJ", "CREATE.OBJ", "LISTEN.OBJ",
+                    "LOGO.OBJ"};
+    U8 *data[7] = {
         "ID=shell\nCLASS=console\nNAME=Shell\nICON=shell\nTARGET=/BIN/SHELL\n",
         "ID=files\nCLASS=folder\nNAME=Files\nICON=files\nTARGET=/BIN\n",
         "ID=pixel\nCLASS=program\nNAME=Pixel\nICON=paint\nTARGET=/BIN/PIXEL\n",
         "ID=music\nCLASS=program\nNAME=Music\nICON=music\nTARGET=/BIN/MUSIC\n",
         "ID=create\nCLASS=program\nNAME=Create\nICON=settings\nTARGET=/BIN/CREATE\n",
-        "ID=listener\nCLASS=listener\nNAME=Listener\nICON=lisp\nTARGET=/BIN/LISP\n"
+        "ID=listener\nCLASS=listener\nNAME=Listener\nICON=lisp\nTARGET=/BIN/LISP\n",
+        "ID=logo\nCLASS=program\nNAME=Logo\nICON=logo\nTARGET=/BIN/LOGO\n"
     };
-    for (I32 i = 0; i < 6; i++) {
+    for (I32 i = 0; i < 7; i++) {
         if (!ObjectWrite(-1, files[i], data[i])) {
             object_problem = "Cannot seed desktop";
             return;

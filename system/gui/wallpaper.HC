@@ -6,7 +6,7 @@
 
 // A four-pixel sunset over the lake. Generate a strip at a time on the
 // guest and retain the finished indexed image in VRAM across window moves.
-#define SKY_ROWS 704
+#define SKY_ROWS (DESK_BOTTOM - GUI_CELL_H) // 704, or 736 on the V2 display, above its taskbar
 #define SKY_FIRST 32
 static U32 sky_colours[] = {
     0x11132f, 0x17193d, 0x211d50, 0x302461, 0x422969, 0x5c3075, 0x793879, 0x98417c,
@@ -42,6 +42,9 @@ static U0 SkyLine(I32 y)
     I32 water = y - 108;
     I32 dy = y - 79;
     I32 colour = water < 0 ? y / 9 : 20 - (water >> 4);
+    if (colour < 16 && water >= 0) {
+        colour = 16; // the deepest water, under row 44 on the V2 display
+    }
     U32 *line = sky_lines[0];
     __builtin_fillw(line, (SKY_FIRST + colour) * 0x01010101u, 256);
     if (y < 68) {
@@ -83,9 +86,7 @@ static U0 SkyPrepare()
     CoreSurface s = {0, GUI_WIDTH, SKY_ROWS, GUI_WIDTH, 8, CORE_VRAM, 0, 0};
     I32 far[17] = {83, 66, 72, 58, 76, 87, 80, 72, 91, 77, 94, 99, 108, 104, 90, 77, 84};
     I32 near[17] = {74, 87, 94, 90, 93, 103, 91, 97, 100, 105, 110, 117, 128, 123, 108, 100, 91};
-    if (!failure) {
-        failure = core_palette(display, 0, SKY_FIRST, sky_colours, 32);
-    }
+    ScreenColours(SKY_FIRST, sky_colours, 32);
     if (failure || (landscape && !core_view_info(display, landscape, &s))) {
         return;
     }

@@ -32,7 +32,8 @@ unchanged. The guest still sees version 2 and CPU bus contract 9.
 This selector is invalid in snapshot v19. The original selectors 1
 and 2 retain their meaning in the following reference specification.
 
-The host names these historical profiles `emulator_1` and `emulator_2`.
+The host names these obsolete profiles `emulator_1` and `emulator_2`. The
+simulator keeps them, but they are not hardware targets.
 The name `v2` selects 51. The hardware defines V2. Numeric selectors,
 device version fields, C ABI identifiers and snapshot payloads keep their
 existing encodings. References to V1 and V2 below describe versions of
@@ -85,7 +86,7 @@ zero selection word means V1 (*ruling A2*).
 called on such a pair.
 
 **Host default.** The desktop, monitor and standalone MCP server select V2 by default.
-The two historical machines require `--graphics emulator_1` or `--graphics emulator_2`.
+The two obsolete machines require `--graphics emulator_1` or `--graphics emulator_2`.
 Only `emulator_2` accepts graphics size overrides.
 A monitor restore without a selection follows the saved configuration. Low-level reset and
 zero initialization retain the V1 contract. See [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md).

@@ -7,11 +7,11 @@
 
 from pathlib import Path
 
-from compact_bench import CLOCK, DOWN, UP, guest, keys, motion, pixels, send, settle
+from compact_bench import CLOCK, DOWN, UP, desk_shell, guest, keys, motion, pixels, send, settle
 
 
 def shell(m):
-    return [line for line in m.tool("console_cells", id=4)["lines"] if line]
+    return [line for line in m.tool("console_cells", id=desk_shell(m))["lines"] if line]
 
 
 def last_event(m):

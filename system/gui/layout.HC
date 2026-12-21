@@ -9,7 +9,8 @@
 // by side or one above the other, at a divider. Rectangles are whole cells. A pane is never
 // smaller than 8 x 4 cells, a title strip over a console of 8 x 3 (Review Focus 2): a split that
 // would make one is refused, and a divider stops where a pane would become one. Every layout
-// change moves the panes (PaneMove resizes their consoles) and redraws the whole pane area.
+// change moves the panes (PaneMove resizes their consoles, and SurfaceResized tells a tiled LIBKIT
+// window's client of its new body) and redraws the whole pane area.
 
 #define PANE_MIN_COLUMNS 8
 #define PANE_MIN_ROWS 4 // the title strip and 3 console rows
@@ -82,6 +83,9 @@ static U0 LayoutNode(class GuiState *g, I32 n, I32 x, I32 y, I32 w, I32 h)
     if (node->kind == NODE_PANE) {
         PaneMove(&g->panes[node->pane], node->pane, x * GUI_CELL_W, y * GUI_CELL_H,
                  w * GUI_CELL_W, h * GUI_CELL_H);
+#ifdef GUI_V2
+        SurfaceResized(&g->panes[node->pane]);
+#endif
         return;
     }
     if (node->kind == NODE_COLUMNS) {
@@ -221,6 +225,37 @@ static I32 PaneSplit(class GuiState *g, class Pane *p, U8 *path, U8 *args)
     return PaneSplitAt(g, p, kind, size / 2, path, args);
 }
 
+// Keeps the tile PaneSplit would make from pane p (a new frame's whole area for NULL) for task's
+// LIBKIT window: an empty shared pane titled with the task's name, which SurfaceOpen gives the
+// first GUI_OPEN_KIT window of task or of a task it started, at the tile's size. SecondChecks
+// closes it when task ends or no window claims it within 5 s (PaneReserveEnded). On DESKTOP there
+// are no tiles: returns -1. Logs GUI reserve P TASK. Returns the pane's number,
+// or -1.
+static I32 PaneReserve(class GuiState *g, class Pane *p, I32 task)
+{
+    KTaskInfo info;
+    I32 slot;
+
+#ifdef GUI_V2
+    if (ON_DESK(g)) {
+        return -1;
+    }
+#endif
+    if (task <= 0 || TaskInfo(task, &info) != 0) {
+        return -1;
+    }
+    g->opening.kind = PANE_SHARED;
+    slot = PaneSplit(g, p, info.name, NULL);
+    g->opening.kind = PANE_TEXT;
+    if (slot < 0) {
+        return -1;
+    }
+    g->panes[slot].reserved_task = task;
+    g->panes[slot].reserved_at = TimeMs();
+    "GUI reserve %d %d\n", slot, task;
+    return slot;
+}
+
 // Give an application's fixed image enough room for its controls. Keep the usual
 // half split when possible, then try the other axis before accepting clipping.
 static I32 PaneFit(class GuiState *g, class Pane *p, U8 *title, I32 width, I32 height)
@@ -281,6 +316,9 @@ static U0 PaneClose(class GuiState *g, I32 pane)
     I32 grand;
     I32 next = -1;
 
+#ifdef GUI_V2
+    TextureRetire(p, pane);
+#endif
     PaneEnd(p, pane);
     NodeFree(g, n);
     g->drag = -1;

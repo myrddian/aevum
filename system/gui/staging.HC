@@ -98,9 +98,11 @@ static Bool PackParts(class Pane *p, I32 *rects, I32 n)
         I32 *r = rects + i * 4;
         U8 *src = p->surface + r[1] * p->surface_w + r[0];
         I32 offset = vertical ? column * w / 4 : column / 4;
-        for (I32 row = 0; row < r[3]; row++) {
-            __builtin_movew(packed_patch + row * (w / 4) + offset, (U32 *)src, r[2] / 4);
-            src += p->surface_w;
+        Cons32Rect part;
+        cons32_rect_set(&part, packed_patch + offset, src, w, p->surface_w, r[2], r[3]);
+        if (cons32_copy_rect(&part)) {
+            failure = KERR_IO;
+            return true;
         }
         column += vertical ? r[3] : r[2];
     }
@@ -159,7 +161,7 @@ static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
     I32 stride = UploadStride(p);
     CoreResource target = p->texture ? p->texture : pixels;
     U8 *src = p->surface + y * p->surface_w + x;
-    U32 offset = p->image_offset + y * stride + x;
+    U32 offset = (p->texture ? 0 : p->image_offset) + y * stride + x;
     if (w == p->surface_w) {
         failure = core_upload(display, target, offset, src, w * h, NULL);
         return;
@@ -201,7 +203,13 @@ static Bool ScreenCopy(class Pane *p, I32 x, I32 y, I32 w, I32 h, I32 *now)
     if (failure) {
         return false;
     }
-    if (p->pages == GUI_RASTER_PAGES - 1) {
+    if (p->texture) {
+        // A tiled pane with a texture (tile_gpu.HC) holds its whole surface there already. On the GPU
+        // path the texture is current and the GUI's copy stale, so nothing is uploaded.
+        if (!p->draw_gpu && now[2] && now[3]) {
+            ScreenUpload(p, now[0], now[1], now[2], now[3]);
+        }
+    } else if (p->pages == GUI_RASTER_PAGES - 1) {
         ScreenImage(p, w, h);
         ScreenUpload(p, x, y, w, h);
     } else if (now[2] && now[3]) {

@@ -12,16 +12,21 @@
 static Bool shadows;
 static CoreProgram shade_program, sampler_program[2];
 static CoreBinding soft_shadow, deep_shadow, right_shadow, bottom_shadow;
+// The remaps of soft_shadow and deep_shadow, and the index a moving shadow shades each entry as.
+static U8 shadow_soft[256], shadow_deep[256], shadow_source[256];
 
 // Both dimensions are snapped to multiples of eight. Bit 2 of the
 // coordinate across the strip selects the outer four pixels. Subtract
-// 80 for that lighter shade. Leave the leading corner unshaded.
+// 80 for that lighter shade. Leave the leading corner unshaded. The
+// shade is of R5, the source remap of the pixel: a smooth text pool entry
+// becomes its pair's paper or ink, every other index itself.
 static I32 ShadowSampler(CoreBinding *binding, Bool right)
 {
-    U32 code[28] = {
-        0x10000000u, 0x38080010u, // TEX R0 | CMPLT R0,16
-        0, 0x04880010u,           // ADD R1,R0,16
-        0, 0x30900000u,           // SEL R1,R1,R0
+    U32 code[30] = {
+        0x10000000u, 0x4a880000u, // TEX R0 | REMAP R5,R0,T0
+        0, 0x38580010u,           // CMPLT R5,16
+        0, 0x04d80010u,           // ADD R1,R5,16
+        0, 0x30950000u,           // SEL R1,R1,R5
         0, 0x55000000u,           // LDX R2
         0, 0x59800000u,           // LDY R3
         0, 0x2a230000u,           // MIN R4,R2,R3
@@ -35,12 +40,13 @@ static I32 ShadowSampler(CoreBinding *binding, Bool right)
         0, 0x5c000000u            // OUT R0
     };
     if (!right) {
-        code[13] = 0x0d380004u;   // AND R2,R3,4
+        code[15] = 0x0d380004u;   // AND R2,R3,4
     }
     I32 status;
     if ((!sampler_program[right] &&
-         (status = core_program(display, CORE_PP_V1, code, 14, &sampler_program[right]))) ||
-        (status = core_bind(display, sampler_program[right], binding))) {
+         (status = core_program(display, CORE_PP_V1, code, 15, &sampler_program[right]))) ||
+        (status = core_bind(display, sampler_program[right], binding)) ||
+        (status = core_bind_remap(display, *binding, 0, shadow_source))) {
         return status;
     }
     return core_bind_surface(display, *binding, 0, done_source);
@@ -54,10 +60,12 @@ static I32 ShadowOpen()
     // DST R0 | REMAP R0,R0,T0 then OUT R0. Overlaps take the darker
     // shade only once, independent of the order of the visible strips.
     U32 code[4] = {0x40000000u, 0x48080000u, 0, 0x5c000000u};
-    U8 soft[256], deep[256];
+    U8 *soft = shadow_soft;
+    U8 *deep = shadow_deep;
     for (I32 i = 0; i < 256; i++) {
         soft[i] = i;
         deep[i] = i;
+        shadow_source[i] = i;
     }
     for (I32 i = 0; i < SHADOW_COLOURS; i++) {
         I32 source = i < 16 ? i : i + 16;
@@ -65,6 +73,7 @@ static I32 ShadowOpen()
         deep[source] = 176 + i;
         deep[96 + i] = 176 + i;
     }
+    SmoothShadowMap(soft, deep, shadow_source);
     I32 status;
     if ((!shade_program && (status = core_program(display, CORE_PP_V1, code, 2, &shade_program))) ||
         (status = core_bind(display, shade_program, &soft_shadow)) ||
@@ -99,7 +108,28 @@ static U0 ShadowPalette(class Theme *t)
         colours[i] = ShadowTint(rgb, 6);
         colours[SHADOW_COLOURS + i] = ShadowTint(rgb, 4);
     }
-    failure = core_palette(display, 0, 96, colours, 2 * SHADOW_COLOURS);
+    ScreenColours(96, colours, 2 * SHADOW_COLOURS);
+}
+
+// After the smooth text pool changes hands: its entries' tints (smooth_text.HC), bound again.
+static U0 ShadowPool()
+{
+    if (!shadows || !soft_shadow) {
+        return;
+    }
+    SmoothShadowMap(shadow_soft, shadow_deep, shadow_source);
+    if (!failure) {
+        failure = core_bind_remap(display, soft_shadow, 0, shadow_soft);
+    }
+    if (!failure) {
+        failure = core_bind_remap(display, deep_shadow, 0, shadow_deep);
+    }
+    if (!failure) {
+        failure = core_bind_remap(display, right_shadow, 0, shadow_source);
+    }
+    if (!failure) {
+        failure = core_bind_remap(display, bottom_shadow, 0, shadow_source);
+    }
 }
 
 static CoreRect ShadowBounds(CoreRect r)
@@ -112,17 +142,32 @@ static CoreRect ShadowBounds(CoreRect r)
     return r;
 }
 
+// Whether area reaches the shadow that rect casts.
+static Bool ShadowReach(CoreRect r, CoreRect area)
+{
+    I32 x = r.x + r.w;
+    I32 y = r.y + r.h;
+    return area.x < x + SHADOW_REACH && area.y < y + SHADOW_REACH && area.x + area.w > r.x &&
+           area.y + area.h > r.y && (area.x + area.w > x || area.y + area.h > y);
+}
+
 static Bool ShadowNear(class Pane *p, CoreRect area)
 {
-    I32 x = p->x + p->w;
-    I32 y = p->y + p->h;
-    return !p->hidden && area.x < x + SHADOW_REACH && area.y < y + SHADOW_REACH &&
-           area.x + area.w > p->x && area.y + area.h > p->y &&
-           (area.x + area.w > x || area.y + area.h > y);
+    return !p->hidden && ShadowReach(Bounds(p), area);
+}
+
+// The card above every window: the open menu's or the Run box's, which are never open together.
+static Bool TopCard(CoreRect *r)
+{
+    return MenuDropRect(r) || RunCard(r);
 }
 
 static Bool ShadowTouches(CoreRect rect)
 {
+    CoreRect card;
+    if (shadows && ON_DESK(&gui) && TopCard(&card) && ShadowReach(card, rect)) {
+        return true;
+    }
     if (shadows && ON_DESK(&gui)) {
         for (I32 z = 0; z < stack_size; z++) {
             if (ShadowNear(&gui.panes[stack_order[z]], rect)) {
@@ -134,14 +179,16 @@ static Bool ShadowTouches(CoreRect rect)
 }
 
 // Clip a strip to the destination and subtract opaque windows above
-// its caster. The inspector card is always above the window stack.
+// its caster. The inspector card, an open menu and the Run box are always above the window stack.
 static I32 ShadowStrip(CoreRect area, CoreRect r, I32 z, CoreBinding shade)
 {
     CoreRect clip;
     if (!Intersect(area, r, &clip)) {
         return 0;
     }
-    while (z < stack_size || (z == stack_size && (captured || inspected >= 0))) {
+    CoreRect card;
+    Bool menu = TopCard(&card);
+    while (z < stack_size || (z == stack_size && (captured || inspected >= 0 || menu))) {
         CoreRect mask = {INSPECT_X * 8, INSPECT_Y * 16, INSPECT_W * 8, (INSPECT_ACTIONS + 1) * 16};
         if (z < stack_size) {
             class Pane *p = &gui.panes[stack_order[z]];
@@ -152,6 +199,8 @@ static I32 ShadowStrip(CoreRect area, CoreRect r, I32 z, CoreBinding shade)
             mask = Bounds(p);
         } else if (captured) {
             mask = target;
+        } else if (inspected < 0) {
+            mask = card;
         }
         z++;
         CoreRect hit;
@@ -225,6 +274,11 @@ static I32 OutputShadows(CoreRect area, Bool moving)
                 return status;
             }
         }
+    }
+    // The open menu's or the Run box's card is above every window, so nothing masks its shadow.
+    CoreRect card;
+    if (TopCard(&card) && ShadowReach(card, area)) {
+        return WindowShadow(area, card, stack_size + 1);
     }
     return 0;
 }

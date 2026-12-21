@@ -136,6 +136,30 @@ static bool fast_graphics(const uint32_t *a, int32_t *result)
     }
 }
 
+/* Like ConChanged, the vector samples the console with interrupts already
+ * disabled. Only use this path when both output words are resident. */
+static bool fast_cursor(uint32_t *frame, int32_t *result)
+{
+    uint32_t x = frame[PFRAME_OPERANDS + 1u], y = frame[PFRAME_OPERANDS + 2u];
+    PProcess *p = protected_current();
+    if (!x || !y || ((x | y) & 3u)) {
+        return false;
+    }
+    x = protected_translate(p, x, PTE_V | PTE_U | PTE_W);
+    y = protected_translate(p, y, PTE_V | PTE_U | PTE_W);
+    if (!x || !y) {
+        return false;
+    }
+    VConsole *c = vcon_get(frame[PFRAME_OPERANDS]);
+    *result = KERR_INVALID;
+    if (c) {
+        *(int32_t *)x = c->cursor_x;
+        *(int32_t *)y = c->cursor_y;
+        *result = 0;
+    }
+    return true;
+}
+
 /* Answers the system call in frame if it needs no task context: an error, or a fast service.
  * Returns false, with frame unchanged, for a call protected_syscall must perform. This is the
  * fast path: the table is read once and only the service, or the error lookup, is called. */
@@ -169,6 +193,20 @@ bool protected_fast_syscall(uint32_t *frame)
                idle_input()) {
         /* No drain, character discard or interrupt state change. */
         result = 0;
+    } else if (service->export == &ConCursor) {
+        if (!fast_cursor(frame, &result)) {
+            return false;
+        }
+    } else if (service->export == &TaskInfo) {
+        uint32_t out = frame[PFRAME_OPERANDS + 1u];
+        if ((out & 3u) || (out & (PAGE_SIZE - 1u)) > PAGE_SIZE - sizeof(KTaskInfo)) {
+            return false;
+        }
+        uint32_t dst = protected_translate(protected_current(), out, PTE_V | PTE_U | PTE_W);
+        if (!dst) {
+            return false;
+        }
+        result = protected_task_info((int32_t)frame[PFRAME_OPERANDS], (KTaskInfo *)dst);
     } else if (service->export == &SeqStatus) {
         uint32_t out = frame[PFRAME_OPERANDS + 1u];
         uint32_t dst = protected_translate(protected_current(), out, PTE_V | PTE_U | PTE_W);

@@ -5,6 +5,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact V2 change list for output TRAM stores
 
+(Later: V2, the `--graphics v2` profile, became the only graphics hardware. `emulator_1` and `emulator_2` (once
+called full V2) are obsolete simulator profiles, and "compact" here means V2. See
+[ADR 0059](../adr/0059-hardware-canonical-v2.md).)
+
 **MiSTer changes since 44d.** Keep automatic band output. Remove explicit guest
 STORE from the compact profile and stop sending completed bands through the
 general blitter's pixel loop. Retain the full V2 command set on the reference

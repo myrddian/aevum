@@ -14,6 +14,8 @@
 #define COMPACT_TRANSPARENT (1u << 28)
 
 static Bool compact_display, compact_present, compact_dirty;
+static Bool compact_caught; // CompactCatchUp has asked for its compose since the last change
+static Bool compact_changed; // a cell changed since CompactCatchUp last looked
 static CoreView composite, raster_page, text_view;
 static CoreResource painted, combined, text_pixels;
 static U32 compact_cells[GUI_COLUMNS * COMPACT_ROWS];
@@ -48,6 +50,9 @@ static I32 CompactSurface(Bool boot, CoreResource *resource, CoreView *view)
 #include "blit_pp.HC"
 #include "tile_fallback.HC"
 #include "tile_text.HC"
+#include "smooth_text.HC"
+
+static I32 TextOpen();
 
 static I32 CompactOpen(Bool boot)
 {
@@ -64,13 +69,21 @@ static I32 CompactOpen(Bool boot)
     if (!status) {
         status = StartPP();
     }
-    return status ? status : TileOpen(boot);
+    if (!status) {
+        status = TileOpen(boot);
+    }
+    if (!status) {
+        status = SmoothOpen(boot);
+    }
+    return status ? status : TextOpen();
 }
 
 static U0 CompactSpan(I32 y, I32 left, I32 width)
 {
     class RasterRow *row = &compact_row[y];
     compact_dirty = true;
+    compact_caught = false;
+    compact_changed = true;
     row->mapped = false;
     if (!row->right || row->left > left) {
         row->left = left;
@@ -188,8 +201,8 @@ static U0 DisplayRows(I32 x, I32 y, U32 *words, I32 stride, I32 w, I32 h)
     }
 }
 
-// Keep the who line separate so a counter change cannot turn a small
-// scroll at the top of the screen into a nearly full-screen pass.
+// Keep the bar's row separate so a message there cannot turn a small
+// scroll at the foot of the screen into a nearly full-screen pass.
 static CoreRect pending_text[2][2];
 static CoreRect raster_patch;
 static Bool compact_activity;
@@ -246,11 +259,11 @@ static U0 CompactCompose()
         class RasterRow *r = &compact_row[y];
         if (r->right) {
             CoreRect rect = {r->left * 8, y * 16, (r->right - r->left) * 8, 16};
-            IncludeArea(&areas[y == GUI_WHO_ROW], rect);
+            IncludeArea(&areas[y == GUI_BAR_ROW], rect);
             r->right = 0;
         }
     }
-    compact_activity = repaint || compact_present || areas[0].w;
+    compact_activity = repaint || compact_present || areas[0].w || areas[1].w;
     if (repaint) {
         CoreRect full = {0, 0, GUI_WIDTH, GUI_HEIGHT};
         areas[0] = full;
@@ -273,6 +286,26 @@ static U0 CompactCompose()
     }
     compact_dirty = false;
     compact_present = false;
+}
+
+// Once a second: after a second with no change, while a page still owes text, one cell is marked
+// changed, once after each change, so that a compose pays the debt while the screen is idle and the
+// next change, typing after a window moved, waits less for the copy. A busy screen pays as it goes.
+// The who line's redraws used to do this. The cell is the last row's last, DESKTOP's taskbar or a
+// tiled pane, which a compose sends again unchanged. A compose asked for with compact_present alone
+// instead had a new window's upload refused (tests/gui/shadows.py, six shells).
+static U0 CompactCatchUp()
+{
+    Bool owed = pending_text[0][0].w || pending_text[0][1].w || pending_text[1][0].w || pending_text[1][1].w;
+
+    if (compact_changed) {
+        compact_changed = false;
+        return;
+    }
+    if (compact_display && owed && !compact_caught) {
+        CompactSpan(GUI_ROWS - 1, GUI_COLUMNS - 1, 1);
+        compact_caught = true;
+    }
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

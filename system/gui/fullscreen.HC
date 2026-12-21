@@ -93,6 +93,8 @@ static U0 ScreenReopen(class GuiState *g)
     }
 #ifdef GUI_V2
     DeskCancel();
+    // The loan may have overwritten the window textures that draw lists keep.
+    DrawLost(g);
 #endif
     // A full-screen program such as GRAVITAS can opt the system console out on exit.
     ConPointer(1, 1);

@@ -24,9 +24,9 @@ declares every call of this page.
 The default, debug and driver objects target the [V2 hardware](../devices/mister-compact-v2.md).
 V2 has one indexed raster pair and palette Copper. Hardware overlay, glyph,
 scene and region operations are unavailable. Use raster text and PP draws.
-The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies) applies to draw lists.
-Raw commands are explicit. The historical device behavior below applies to
-the compatibility build on `--graphics emulator_2`. See [ADR 0063](../../docs/adr/0063-v2-graphics-sdk.md).
+The [copy policy](libgfx-v3-frames.md#v2-bitmap-copies) applies to draw lists. Raw commands are
+explicit. The historical device behavior below applies to the compatibility build on the obsolete
+`--graphics emulator_2` profile. See [ADR 0063](../../docs/adr/0063-v2-graphics-sdk.md).
 
 ## Names and build
 
@@ -149,8 +149,9 @@ committed frame is unpublished, and closes nothing.
   raster; without PP_CAPS bit 5 on a compact device it returns FAULT_UNAVAILABLE.
   1. The SDK checks IRQ enable bit 8 before reading SYSTEM_FEATURES, then requires
      SYSTEM_FEATURES equal to 24 and STATUS bit 10. Other machines return
-     `CONS32_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility
-     object `build/compat/libg2.o` accepts V2 and `emulator_2` and refuses `emulator_1`.
+     `CONS32_DEVICE_FAULT_UNAVAILABLE` before any graphics claim. The compatibility object
+     `build/compat/libg2.o` accepts V2 and the obsolete `emulator_2` profile and refuses the
+     obsolete `emulator_1` profile.
   2. It returns BUSY if a G2 session is open, interrupts are off or the task already owns
      graphics (`GraphicsOwned()` is 1). This includes a claim taken by LIBGFX.
      Otherwise it takes the kernel claim with `GraphicsAcquire`, as LIBGFX v1 does, and declares

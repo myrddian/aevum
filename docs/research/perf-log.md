@@ -4778,7 +4778,631 @@ address setup, SDRAM contention and other renderer work remain unpriced. Test ac
 backpressure and same-word forwarding before relying on the gain. No RTL, guest
 timing, ABI, snapshot or replay format changed. These ratios apply to PP service only.
 
+## LIBKIT whole glyphs
+
+2026-12-17. CREATE's code view draws about 900 characters of the C starter with
+`kit_text`, which wrote each glyph pixel through a clip test. A glyph wholly inside the
+clip and the buffer now writes its 16 rows straight; a cut glyph keeps the per-pixel
+path, and the `text_cut` LIBKIT probe checks that both draw the same pixels. Measured
+from `create studio` in the shell to the first frame with the project tree drawn, on
+the V2 desktop: 96M to 112M cycles with the code view before the change (16M-cycle
+steps), 48M after and 40M for the placeholder label it replaces (1M-cycle steps). No ISA, ABI or
+format changed.
+
+## CREATE keystrokes
+
+2026-12-17. Typing into CREATE's code view lost characters at ordinary rates: with a key
+press, its character and the release for each of 12 letters, 4 were lost at 4 characters a
+second and 5 at 8. LIBKIT redrew and presented the whole 1024 × 688 window after every event
+it handled, and the desktop dropped whatever its 8-word event port could not take. Now the
+desktop keeps up to 64 key, character, button and menu words per pixel window in order until
+the port drains, and a keystroke in the code view damages only the rows from the caret's old
+line to its new one and the status line (`kit_window_scoped`, with up to 4 separate damage
+rectangles). Scrolling, a change of line count, Select All, the error line or a change of
+syntax colour after the line still redraws the code view; layouts still redraw everything.
+
+Measured on the V2 desktop in `create test`, from pushing a letter's three words to the
+letter showing on screen, in 250K-cycle steps, 8 letters typed one at a time into line 10:
+
+| Case | Before | After |
+| --- | ---: | ---: |
+| Cycles from key to letter shown, mean of 8 | 28,000,000 | 2,437,500 |
+| Without damaging the status line (experiment) | | 2,312,500 |
+| Letters lost of 12 at 4, 8 and 16 a second | 4, 5, not run | 0, 0, 0 |
+
+The remaining 2.4M cycles are mostly the path through the desktop: the frame that routes the
+key, CREATE's 10 ms sleep between steps, the present's reply and the next composed frame.
+`make test-create-input` types 12 letters at 6 a second and checks each arrives in order. No
+ISA, image or file format changed.
+
+## Desktop menu rebuild
+
+PR #103's System Settings commit made `MenuCheck`, which runs every GUI frame, rebuild the
+Desktop menu (its records, label copies and a compare against the shown tree) to notice a new
+frame. That per-frame work pushed the desktop's frame just past one refresh, so a flooding
+console updated on every other refresh. Frames are only ever added, never renamed or removed,
+so `MenuDesktopUpdate` now rebuilds only when the frame count changes.
+
+Measured with `tests/gui/compact_bench.py` on `default.img` (changes per second over 5 s at
+60 Hz; guest-clock runs, repeatable to the change):
+
+| Case | Before #103 (22973e49) | After #103 (72917f52) | Fixed |
+| --- | ---: | ---: | ---: |
+| pointer | 60.0 | 59.8 | 60.0 |
+| drag | 29.2 | 29.2 | 29.2 |
+| numbers (FLOOD 600 1 in a shell) | 57.8 | 30.0 | 56.2 |
+| dense | 29.0 | 28.8 | 29.0 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 183, 133, 33, 117, 117 | 167, 133, 33, 117, 117 | 183, 133, 33, 117, 117 |
+
+Bisecting the branch put the halving at a0eefb3c; the commit before it measured 57.8. The
+fixed build stays 1.6 changes/s short of the base. Gating the call at its site instead, and
+counting menu-bar redraws (fewer than 30 in 11 s, so the bar is not redrawn per frame), did
+not move it, so it is not the menu rebuild; the desktop's frame sits at the edge of a refresh,
+where small timing shifts decide which refreshes it makes. No ISA, image or file format changed.
+
+## Desktop menu items
+
+Stage 1 of the desktop's bottom-rows work (docs/superpowers/specs/2026-12-20-desktop-bottom-rows-design.md)
+added New Frame and Close Pane to the Desktop menu, and for a while Resume and End items for held
+programs, which made the menu depend on more than the frame count. Measured with
+`tests/gui/compact_bench.py` on `build/term-off/default.img` against main's GUI (97c7255e), rebuilt
+the same way:
+
+| Case | main | Key built in a local and memcmp'd | Close Pane following the focus | Shipped |
+| --- | ---: | ---: | ---: | ---: |
+| pointer | 60.0 | 60.0 | 60.0 | 60.0 |
+| drag | 44.4 | 29.2 | 44.4 | 44.4 |
+| numbers | 58.0 | 58.0 | 58.0 | 58.0 |
+| dense | 29.4 | 29.4 | 29.4 | 29.4 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 33, 100, 117 | 167, 117, 33, 117, 117 | 167, 117, 33, 117, 117 | 167, 117, 33, 100, 117 |
+
+Building a rebuild key (frame count, held list, waiting End/Keep question) in a local, a memset,
+field copies and a memcmp, every frame halved the drag rate with no rebuild at all, which a log
+line on each rebuild confirmed: the desktop's frame sits at the edge of a refresh. Comparing the
+fields in place restored it. A Close Pane disabled with nothing focused rebuilt the menu and redrew
+the bar whenever the focus came or went, a refresh on a minimise, so Close Pane stays enabled and,
+like `close`, does nothing with nothing focused. The held items were then dropped (no display both
+holds and has a menu bar), so the menu is again rebuilt only when the frame count changes, as
+before. No ISA, image or file format changed.
+
+## Desktop bottom rows
+
+Stage 2 of the desktop's bottom-rows work (docs/superpowers/specs/2026-12-20-desktop-bottom-rows-design.md)
+removed rows 45 to 47 on the V2 display: the command line became the Run box, messages moved to the
+bar, the taskbar's window buttons moved to the System corner, and the panes and wallpaper reach the
+foot of the screen. Measured with `tests/gui/compact_bench.py` on `build/term-off/default.img`
+against the branch before it (61ed4c0a, the same numbers as main), rebuilt the same way:
+
+| Case | before | first version | shipped |
+| --- | ---: | ---: | ---: |
+| pointer | 60.0 | 60.0 | 60.0 |
+| drag | 44.4 | 38.4 | 44.4 |
+| numbers | 58.0 | 59.6 | 59.6 |
+| dense | 29.4 | 29.8 | 29.8 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 33, 100, 117 | 167, 117, 67, 100, 117 | 167, 117, 50, 100, 117 |
+
+The restore case now chooses the shell in the System corner's open menu, where it pressed the
+taskbar button before. The first version's drag lost 6 changes/s to calls that the desktop's frame
+made every frame with the Run box shut: the desktop's bottom had become a function call, which the
+shadows ask for many times a frame, and the box's checks were calls too. The bottom is now a
+variable set at start, as is `rows_gone`, and the box's checks are guarded inline.
+
+The letter case doubled because the who line's redraws in the seconds after a change had been
+paying the text copy that a frame leaves owed to the next output page; without them the first
+keystroke after a window move paid it. Now, after a second with no change, the compositor marks one
+cell changed, once, so that an idle compose pays the debt. That brings the letter back to 50 ms, not
+33. Asking for the compose with `compact_present` alone, in the next frame or once a second, brought
+it to 33 ms but had a new window's upload refused in `tests/gui/shadows.py`'s six-shell stack, and
+marking the cell every second while busy cost numbers 5 changes/s. The frame rate and free disk,
+which only the who line showed, are no longer measured on V2, which saves a `DiskFree` a second.
+No ISA, image or file format changed; the largest desktop window body, `GUI_KIT_H_MAX`, grew from
+688 to 736 pixels.
+
+## Desktop taskbar restored
+
+2026-12-20. The V2 DESKTOP's taskbar came back as one row at the foot of the screen (row 47, in
+every theme; see the design doc's "taskbar restored" revision): desktop windows, the wallpaper and
+shadows stop above it, while MAIN keeps the full height. Measured with `tests/gui/compact_bench.py`
+on `build/term-off/default.img`, main (48577dc7, with its bench, whose restore chooses the shell in
+the System corner's open menu) against the branch, whose restore presses the shell's taskbar button
+again as before Stage 2; each run twice, with the same numbers:
+
+| Case | main | taskbar |
+| --- | ---: | ---: |
+| pointer | 60.0 | 60.0 |
+| drag | 43.2 | 43.6 |
+| numbers | 59.6 | 59.6 |
+| dense | 29.8 | 29.8 |
+| ls and prompt, first move, letter, minimise, restore (ms) | 167, 117, 50, 100, 117 | 167, 117, 50, 100, 117 |
+
+Nothing moved but the drag, by two changes in 300 frames, the better way and not investigated.
+Main measures 43.2 today, under the 44.4 the bottom-rows entry logged for its branch before the
+merge; that gap is not investigated here either. Minimising redraws the taskbar row again and
+restoring from the taskbar costs what restoring from the corner's menu did. No ISA, image or file
+format changed, and `GUI_KIT_H_MAX` stays 736.
+
+## CREATE partial redraws
+
+2026-12-17. Outside the code view's keystrokes, every event a LIBKIT object consumed redrew and
+presented the whole 1024 x 688 studio, which costs CREATE 22M to 28M cycles: a pointer move onto a
+toolbar button, a wheel notch, a press in the project tree or a dab on the map each kept the studio
+busy for about 1.5 s of the 16 MHz clock. Now an object says what it changed with `kit_damage`,
+and the window draws only that when every object that consumed the event, and every owner it
+notified, has said so; anything that says nothing still redraws the whole window. IconBar marks
+the bar and the tooltip's place as it shows or hides (it no longer follows the pointer once shown),
+Tree and List the rows of the old and new selection or their area after a scroll, ScrollBar,
+Button and Split their areas. In CREATE the map marks the cells it painted, the code view its area
+on a wheel notch or a press, the status line when the caret's report or a toolbar hint changes,
+and the tree, tab and Output owners mark nothing for a selection. Menus, layouts, opening a
+document and dialogs still redraw everything.
+
+Measured with `make bench-create` (`tests/gui/create_bench.py`) in `create test`: latency is the
+cycles from the event to the region showing its result, in 250K-cycle steps, the mean of 3 and
+repeatable; work is the cycles a task other than idle ran in the 30M after the event, less an
+event-free window, sampled every 100K cycles and good to about 3M:
+
+| Case | Before (75bbdea5) | After |
+| --- | ---: | ---: |
+| Toolbar hover, work | 25,000,000 | 5,800,000 |
+| Toolbar hover to the next button, work | 27,800,000 | 9,000,000 |
+| Code wheel notch, latency | 26,250,000 | 15,000,000 |
+| Tree selection, latency | 30,666,666 | 4,666,666 |
+| Map press, latency | 35,166,666 | 3,583,333 |
+
+A wheel notch still redraws the whole code view, whose glyphs are most of its cost; scrolling by
+moving the drawn rows would need a way to present pixels without drawing them. The `damage_exact`
+LIBKIT probe checks that each partial redraw of a toolbar, tree, list, bar and split matches a full
+one, and a replay of CREATE through hover, tooltip, code, tree, map and tabs drew the same 13
+screens before and after. LIBKIT gains `kit_damage`; no ISA, gui.v1 protocol or file format
+changed.
+
+## CREATE code scrolling by moving pixels
+
+2026-12-18. A wheel notch, the code view's scroll bar, or a key that takes the caret out of view
+now moves the rows already drawn with `kit_scroll` (LIBKIT's `kit_window_scroll`): the code view's
+text moves within the writable page, only the rows that come into view and the scroll bar are
+drawn, and the view is presented without drawing the rest. Damage marked before the move moves
+with its pixels; under the modal object or an overlay, or for a move as tall as the view, the
+rows are redrawn instead.
+
+The first measurement showed no gain. The new rows and the scroll bar beside them touched, and
+damage that touched joined into its bounds, which is the whole view, so every glyph was still
+drawn. Rectangles now join only when their bounds cover no more pixels than the two apart (one
+holds the other, or they meet along a whole side), and a step presents what it drew and what moved
+as one set, so no part is copied twice.
+
+Cycles per notch in `create test`, from sampled profiles (`profile_start`, period 1,000) over four
+notches, and `make bench-create`'s latency:
+
+| Per wheel notch | main (99147f69) | After |
+| --- | ---: | ---: |
+| CREATE | 8,800,000 | 4,800,000 |
+| Desktop (GUI2) | 5,200,000 | 5,200,000 |
+| Latency, bench | 15,000,000 | 13,500,000 |
+
+What is left is moving and copying the view, not drawing it. CREATE moves 343 KB of rows (0.8M)
+and draws an 800 x 48 band and the 16 x 477 bar; the desktop copies the presented 816 x 477 into
+its surface (`ClientPatch`, 0.9M) and uploads it to video memory (`push_words`, 1.3M, plus the
+upload's bookkeeping). Moving the pixels on the desktop's side too, with a gui.v1 request and a
+copy in video memory, would leave it only the band to upload. Two tries that did not help: filling
+rows under 24 pixels in place rather than through `memset` was slower, and widening presents to
+whole words changed nothing, as the desktop's copy was already word-aligned.
+
+The `scroll_exact` and `scroll_band` LIBKIT probes check that a scrolled image equals a full redraw,
+with damage marked before the move and under an overlay, and that a plain notch draws only the rows
+it uncovers. A replay of a 120-line file through wheel notches, arrow keys past the foot, Page
+Down and the bar's arrow and track drew the same 13 screens as main, and so did the 13 of the
+earlier partial-redraw replay. LIBKIT gains `kit_window_scroll` and `kit_scroll`; no ISA, gui.v1
+protocol or file format changed.
+
+## Draw-command spike
+
+A throwaway spike for the LIBKIT draw-command plan
+(`docs/superpowers/specs/2026-12-18-libkit-draw-commands-design.md`): can the desktop draw a
+100-glyph text row with V2's PP tile program (`tile_text.HC`) into a window's
+texture cheaply? A scratch GUI2, driven from a poked control block, wrote the tile-map entries for
+the row, uploaded them with `core_upload`, loaded the colour pairs with `core_bind_remap` and drew
+the row in a band target over a `core_subview` of CREATE's texture (`p->image`), at texture
+(208, 96), then marked the screen area damaged. The code was not kept.
+
+Two profiles: V2 is `--graphics v2` (what `make bench-create` and the CREATE tests run), and
+`--graphics emulator_2` is obsolete (older entries call it full V2). Desktop cycles are sampled
+profiles (`profile_start`, period 200) of GUI2 over 30 to 60 trigger frames, less the same frames
+with the same damage but no drawing. GPU cost is `core_measure` around the draws; a frame interval
+is about 266,700 edges.
+
+| Per 100-glyph row | Compact | Full V2 |
+| --- | ---: | ---: |
+| Desktop, one row a frame, its own band | 49,000 | 103,000 |
+| Desktop, 10 rows a frame, a band each | 47,000 | 45,000 |
+| Desktop, 10 rows a frame in one band | 13,800 | 14,800 |
+| of which building the map entries | 9,800 | 9,900 |
+| GPU, the row's draw (edges) | 5,848 | 5,848 |
+| Frame with the one row, without it (edges) | 50,700, 44,900 | 39,000, 33,100 |
+| Pixels against `kit_text`, 28 code lines | identical | identical |
+
+LIBKIT's software glyphs cost about 200,000 cycles for the same row, so every variant is cheaper,
+but only the batched one is under the 20,000-cycle go line. A band of its own costs about 35,000
+cycles a draw in LIBGFXCORE: band recording, descriptor flushes and, for each draw, `gc_constant`
+comparing the 64-word remap table with every constant already in the draft (`memcmp`, about
+11,000 by the tenth draw). On `emulator_2` the first tile draw in a frame also adds about 55,000 of
+LIBG2 list and slot writes (`g2_copy_words`, `forward`, `ordinary_range`). Building the entries
+in HolyC costs about 100 cycles a glyph. The GPU side is small: one row is 2 % of a frame, and
+the frames stayed well inside one interval.
+
+Verdict, per profile, against the 20,000-cycle line:
+
+- **Full V2: no-go as specified** (one row, one draw: 103,000), **go when batched** (14,800 a row
+  with 10 rows in one band). Per the plan this goes back to the owner.
+- **Compact: no-go as specified** (49,000), **go when batched** (13,800).
+
+The pixels matched exactly on both profiles: each of code lines 2 to 29 was read back, redrawn
+with the tile program from the decoded glyphs and colour pairs, and compared, after a draw with
+the pairs swapped had first visibly changed the row.
+
+## LIBKIT windows drawn with draw lists
+
+2026-12-18. LIBKIT windows now record each step as gui.v1 draw lists (type 17) and the desktop
+runs them, still in software (`dl_run` into its copy of the window). A scroll goes as a COPY in
+the list instead of moving the client's page, and nothing is presented. `create -pixels` keeps a
+window in pixels, so the two modes run the same build.
+
+`make bench-create` in `create test`, same build, pixels against lists:
+
+| Case | Pixels | Lists |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 750,000 / 6,200,000 | 500,000 / 7,900,000 |
+| Next button, latency / work | 833,333 / 8,000,000 | 750,000 / 7,100,000 |
+| Code wheel notch, latency / work | 13,416,666 / 13,700,000 | 9,333,333 / 7,600,000 |
+| Tree selection, latency / work | 4,666,666 / 4,600,000 | 1,666,666 / 1,700,000 |
+| Map press, latency / work | 3,416,666 / 2,800,000 | 3,666,666 / 3,100,000 |
+
+No gain was expected yet, as the desktop still draws in software, but a wheel notch and a tree
+selection are already cheaper: the client no longer moves the page's rows or presents, and the
+desktop no longer copies a presented rectangle out of the client's page. Work is good to about 3M.
+`tests/gui/create_replay.py` (`make test-create-replay`, in `make test-slow`) checks that 30 screens
+of two CREATE replays are equal in both modes; a whole view of its 120-line file takes two or three
+16 KiB lists.
+
+## Draw lists on the V2 GPU
+
+2026-12-18. GUI2 now records a LIBKIT window's lists into its texture (`system/gui/draw_gpu.HC`):
+FILL and COPY become `draw_fill` and `draw_copy`, PIXELS and KEYED go through a packed staging ring
+of scratch VRAM, and TEXT still runs in software into the desktop's copy, whose glyph cells then go
+the way of PIXELS until the tile program draws them. A lost texture posts the expose event.
+
+`make bench-create` in `create test`, lists before and after:
+
+| Case | Software lists | GPU lists |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 500,000 / 7,900,000 | 666,666 / 5,500,000 |
+| Next button, latency / work | 750,000 / 7,100,000 | 750,000 / 4,800,000 |
+| Code wheel notch, latency / work | 9,333,333 / 7,600,000 | 3,666,666 / 2,900,000 |
+| Tree selection, latency / work | 1,666,666 / 1,700,000 | 1,666,666 / 1,500,000 |
+| Map press, latency / work | 3,666,666 / 3,100,000 | 3,500,000 / 2,400,000 |
+
+A sampled profile of four notches (period 200, GUI2 at 0x66000 and CREATE at 0x182000 by
+`task_list`) puts GUI2 at 1.83M a notch, against about 5.2M when it ran lists in software and
+uploaded the patch, and CREATE at 0.91M. The software glyphs are now most of GUI2's share
+(`glyph_whole` 0.68M), which is what GPU TEXT is for. Recording the lists in a draft of their own,
+submitted ahead of each frame's, cost nothing measurable against sharing the frame's draft once
+the lists use less than half of it, so the simpler rule stays.
+
+## GPU text in draw lists
+
+2026-12-18. GUI2 now draws a LIBKIT list's TEXT on V2 with the tile program
+(`system/gui/dl_text.HC`, `dl_text_band.HC`) instead of software glyphs staged through the ring. Runs
+wait in a batch, grouped by their place on the 8-pixel tile grid and their clip, and a batch is one
+band: a pass that copies the texture's own pixels as the backdrop, since a band's output starts
+undefined and is stored whole, then one tile draw per group. The batch is flushed before a command
+that touches one of its runs, before a STYLE that changes a slot one of them uses, and when full. The
+staged map goes up with the ring's drain, into the same pool slot. A whole code view is one band.
+
+`make bench-create` in `create test`, before and after:
+
+| Case | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Toolbar hover, latency / work | 666,666 / 5,500,000 | 750,000 / 4,100,000 |
+| Next button, latency / work | 750,000 / 4,800,000 | 750,000 / 5,100,000 |
+| Code wheel notch, latency / work | 3,666,666 / 3,000,000 | 2,833,333 / 2,100,000 |
+| Tree selection, latency / work | 1,666,666 / 1,500,000 | 1,666,666 / 1,600,000 |
+| Map press, latency / work | 3,500,000 / 2,400,000 | 3,416,666 / 2,500,000 |
+
+Sampled profiles (period 200, four actions of 40M cycles each, less four idle windows of the same
+length), CREATE plus GUI2 cycles per action:
+
+| Action | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Code wheel notch | 0.55M + 1.07M = 1.62M | 0.61M + 0.66M = 1.27M |
+| Whole code view, Page Down or Up | 0.92M + 7.14M = 8.06M | 1.13M + 0.76M = 1.88M |
+| Select All, then a click that clears it | 2.32M + 5.81M = 8.14M | 2.51M + 0.94M = 3.45M |
+
+`glyph_whole` (4.6M of a whole view) is gone. GUI2's share of a whole view is now spread over
+the batch (`TextEntries` 0.09M, `TextAdd`, `TextGroupFor` and `BoxJoin` about 0.06M each), the map
+upload through LIBG2 (`forward`, `can_copy`, `ordinary_range`, copies: about 0.3M) and LIBGFXCORE.
+Select All stays above 3M because of CREATE's side: it redraws the toolbar, whose `kit_icon` writes
+each pixel through `put` and `visible` (about 1.5M together). Tracking the batch's extent per pixel
+row cost 0.31M a whole view; a list of rows sorted by y replaced it.
+
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
+
+## LIBKIT draw commands
+
+2026-12-18. Summary of the series in the design
+(`docs/superpowers/specs/2026-12-18-libkit-draw-commands-design.md`, decision in
+[ADR 0067](../adr/0067-libkit-draw-commands.md)). LIBKIT records each step as gui.v1 draw lists
+and GUI2 runs them on the V2 GPU: fills and copies as `draw_fill` and `draw_copy`, pixels through a
+staging ring, text as batched tile-program bands. V2 (`--graphics v2`) is the only hardware, and
+every figure here is from it. The per-task sections above give the detail; this one consolidates
+them. Every column but the first is the same `create test` build's `make bench-create`, and the
+last was measured again on the branch head.
+
+| Code wheel notch | main 99147f69 | Pixel scrolling | Lists, software | GPU fills and copies | GPU text | Final |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Latency, bench | 15,000,000 | 13,500,000 | 9,333,333 | 3,666,666 | 2,833,333 | 2,833,333 |
+| Work, bench | | 13,700,000 | 7,600,000 | 2,900,000 | 2,100,000 | 2,100,000 |
+| CREATE, sampled | 8,800,000 | 4,800,000 | | 910,000 | 610,000 | 550,000 |
+| GUI2, sampled | 5,200,000 | 5,200,000 | | 1,830,000 | 660,000 | 530,000 |
+
+The sampled figures are cycles a notch by profile (period 200 over four notches, less four idle
+windows of the same length). The final re-measure came out 0.19M under Task 7's, 1.08M against
+1.27M, which is run-to-run variation in what the idle windows take away, so read the two as one
+result, about 1.1 to 1.3M. The software-lists column was not sampled for CREATE and GUI2 apart.
+
+Whole-view work, CREATE plus GUI2 cycles, from Task 7's profiles (not measured again):
+
+| Action | Software TEXT | GPU TEXT |
+| --- | ---: | ---: |
+| Whole code view, Page Down or Up | 8.06M | 1.88M |
+| Select All, then a click that clears it | 8.14M | 3.45M |
+
+Both targets of the design hold: a wheel notch is at most 3M (1.1 to 1.3M by profile, 2.83M by
+bench latency) and a whole code view is at most 3M (1.88M). Select All is above 3M on CREATE's
+side: it redraws the toolbar, and LIBKIT's `kit_icon` writes each icon pixel through `put` and
+`visible` (about 1.5M together). Drawing icons with a keyed pixel run, or a list command, is the
+next free win. The GPU frame cost of a whole code view (`core_measure`) was not measured: it
+needs a hook in GUI2, and the estimate of about one frame interval (266,700 edges) is unchecked.
+
+## TERM
+
+2026-12-19. TERM (`system/term/`, the LIBKIT terminal) against the text pane it replaces for
+console windows. Every figure is from V2 (`--graphics v2`). The window is DESKTOP's boot console
+window, dragged to (160, 16) and sized to a full-height 80 x 42 cells. It is a TERM on
+`build/compat/default.img` (TERM=ON) and a text pane on its TERM=OFF copy
+(`build/term-off/compat/default.img`), in the same place and with the same console size.
+
+**Method.** `make bench-term` (`tests/gui/term_bench.py`, in no test target) measures two things:
+
+- **Latency:** the cycles from pushing the input to the window's region last changing to the
+  image it settles at, in 50K-cycle steps (about 3 ms).
+- **Work:** sampled profiles (period 200) of a window after each input, less the same window with
+  no input, after the input's undo has settled. Work is split by program symbol into GUI2, TERM,
+  SHELL and kernel. It is good to about 0.1M a window.
+
+The cases are:
+
+- **Echo:** a key press, its character and the release at the prompt, rubbed out again. 16 runs
+  for latency (mean and worst) and 8 for work. A busy run waits 0.2 s before the key, which
+  keeps TERM at its 10 ms turn. An after-idle run waits 1.2 s, past TERM's back-off to 40 ms
+  (ruling R19). Both waits get a 0 to 40 ms jitter so the key lands at different phases.
+- **Scrolled line:** Return at the bottom prompt, with `ls` output on screen.
+- **Whole redraw:** Page Up and Page Down through history (Shift+Page Up in the text pane, a
+  click in TERM's scroll-bar trough, which pages as it should), and a resize by one row and back.
+- **Flood:** `cat` of a 2,000-line file holding `ls /BIN`'s 80-column output, repeated. Its time
+  is to the window's bottom four rows settling, read every 1M cycles. Its work is a profile of a
+  second flood over the same length.
+- **Idle:** 10 s with no input on the boot desktop, with two boot TERMs (MAIN's tile and
+  DESKTOP's window) against two text panes.
+
+Function-level splits of GUI2 come from a raw-PC build of the emulator, with GUI2's functions
+taken from its ELF symbols at its load base (0x7f000, from `task_list`). That build is a local
+tool, not in the tree, and it reports TERM as one program total. Figures from it are marked
+"(raw-PC profiler)" below: they are not reproducible with `make bench-term`.
+
+| Case | Target | Text pane | TERM | Held? |
+| --- | --- | ---: | ---: | --- |
+| Echo latency, busy, mean (worst) | no later than a text pane | 703,125 (800,000) | 1,503,125 (2,000,000) | **Missed** |
+| Echo latency after 1.2 s idle, mean (worst) | no later than a text pane | 693,750 (800,000) | 1,700,000 (2,150,000) | **Missed** |
+| Echo work, busy | no more than a text pane | 0.20M | 0.61M | **Missed** |
+| Echo work after idle | no more than a text pane | 0.23M | 0.60M | **Missed** |
+| One scrolled line, history filling: latency / work | work ≤ 1M | 650,000 / 0.20M | 1,325,000 / 0.72M | Held |
+| One scrolled line, history full: latency / work | work ≤ 1M | 1,212,500 / 0.36M | 1,912,500 / 0.65M | Held |
+| Page Up in history: latency / work | work ≤ 3M | 1,850,000 / 1.02M | 5,000,000 / 2.77M (was 5,850,000 / 3.30M) | Held after the draw_row fix below |
+| Resize by a row: latency / work | work ≤ 3M | 2,950,000 / 1.78M | 3,200,000 / 4.33M | **Missed** |
+| Flood of 2,000 lines: to the last line / work | measured | 118M / 110M | 141M / 115M | Logged |
+| Idle desktop, 10 s, two boot consoles | (R19) | 8.3 % | 13.3 % | Logged |
+
+Work splits, where they matter:
+
+- **Echo, busy:** GUI2 0.48M, TERM 0.08M, kernel 0.05M. The text pane is GUI2 0.17M and kernel
+  0.03M.
+- **Scrolled line, filling:** GUI2 0.51M, TERM 0.13M.
+- **Page Up:** GUI2 0.96M, TERM 2.41M. The text pane's is all GUI2.
+- **Resize:** GUI2 3.27M, kernel 1.17M. TERM's own share came out at zero within noise in the
+  500 ms window, so the GUI side dominates: a new texture and the whole surface uploaded again.
+- **Flood:**
+  - TERM: GUI2 18.9M, TERM 24.9M, SHELL 6.1M, kernel 65.2M.
+  - Text pane: GUI2 36.8M, SHELL 6.2M, kernel 66.6M.
+  - Kernel time is about the same in both, and is likely mostly `cat`'s file and console path; it
+    was not split further.
+- **Idle, 10 s:**
+  - TERM: GUI2 9.33M, the two TERMs 1.60M, kernel 10.30M.
+  - Text pane: GUI2 7.82M, kernel 5.51M.
+  - Most of the difference is in the kernel. It was not split further; TERM's timed sleeps and
+    `ConChanged` polls are the likely part.
+
+**Echo is the plain miss.** A key's echo in TERM reaches the screen about twice as late as in a
+text pane and costs about three times the cycles, busy or idle. The back-off of ruling R19 is not
+the cause: it adds about 0.2M to the mean. Lowering its ceiling cannot close a gap that is already
+0.8M with TERM at its 10 ms turn, so the back-off stays at 10 to 40 ms (ruling R21).
+
+Traced at 50K-cycle steps:
+
+- **Key to console:**
+  - TERM: 0.2M to 0.6M. TERM must wake from its turn's sleep, read the event and call `ConPush`.
+  - Text pane: 0.05M to 0.3M. The text pane's GUI pushes the key itself.
+- **Console to screen:**
+  - TERM: 1.0M to 1.3M. TERM's next poll, its step, then GUI2 running the list with no break for
+    about 0.45M, then the next composed frame.
+  - Text pane: about 0.5M.
+
+GUI2's cycles for one echo, by sampled PCs over 16 keys less 16 empty windows (raw-PC profiler):
+
+| GUI2 per echo | Text pane | TERM |
+| --- | ---: | ---: |
+| LIBGFXCORE list recording and submit (`gc_words`, `dispatch_cost`, `gc_charge`, `flush_descriptor`, ...) | 0.083M | 0.165M |
+| Memory copies and fills (`cons32_scalar_copy`, `forward`, `memset`, `memcpy`, ...) | 0.024M | 0.089M |
+| LIBG2 driver (`g2_copy_words` 0.038M, `check_owner`, `g2_raw_named_write`, ...) | 0.015M | 0.084M |
+| `memcmp`: `gc_constant`'s constant search and the text band's remap check | 0.009M | 0.050M |
+| Text batching and tile drawing (`TextEntries`, `TextFlush`, `SmoothRamp`, `TileUpload`, ...) | 0.008M | 0.037M |
+| List intake and GPU path (`core_drop_view` 0.013M, `styles_ok`, ...) | | 0.024M |
+| Text pane rows (`PaneRows`, `RowPrefix`) | 0.013M | |
+| Compose and present (`CompactCompose`, `DisplayRows`) | 0.017M | about 0 |
+| Other functions, each under 0.005M, and rounding | 0.011M | about 0 (the rows above sum to 0.449M) |
+| **GUI2 in all** | **0.180M** | **0.447M** |
+
+The same overhead comes with every list a TERM step sends. A scrolled line costs GUI2 0.46M to
+0.47M by the same profile (raw-PC profiler), as much as one echoed letter. So the cost is per list, not per glyph.
+
+**What cutting it would buy.** Bring GUI2's share of a TERM list down to the text pane's 0.18M
+and TERM's echo would cost about 0.31M, against the pane's 0.20M, and land about 0.27M (17 ms)
+sooner. That is a third of the 0.8M gap. The rest is TERM's key path: a timed sleep before it
+reads the key, and a 10 ms poll before it sees the echo. Waking TERM on its event port and its
+console's change, instead of on a timer, would need a kernel wait with a timeout or a console
+event, which `MsgReceive` does not give today. The candidates, largest first:
+
+1. LIBGFXCORE's fixed recording and submit per list (0.165M): a draft, a band and its descriptors
+   for a few glyphs.
+2. Block copies and fills (0.089M). Their callers were not traced; `dl_text.HC` clears its colour
+   arrays with `memset` for each batch.
+3. LIBG2's `g2_copy_words` (0.038M) and its guards.
+4. `memcmp` in `gc_constant`, which compares the 64-word remap with every constant in the draft
+   (0.050M). An earlier entry, the draw-command spike, saw the same.
+5. `core_drop_view` (0.013M): a staging view dropped and made again per list.
+
+**Whole redraws miss as well.** Page Up costs TERM itself 2.41M: LIBKIT recording 42 rows of runs
+into lists. A resize is mostly the desktop's: a fresh texture and the surface uploaded again.
+With the whole screen selected, a Page Up costs 6.56M (TERM 6.57M): the selection doubles TERM's
+side; the reason was not traced. Selecting the whole screen by a drag costs 6.08M (TERM 5.94M).
+
+**The selection cost, traced and fixed (final review M6).** `draw_row` (`system/term/view.c`) asked
+`term_select_has` twice for every cell, and each call worked out the selection's ends again, six
+`row_of`s. It now asks once per row for the selected column span (`term_select_span`) and compares
+columns. The redraw cases of `make bench-term` (`tests/gui/term_bench.py redraw`), before and after, TERM
+side:
+
+| Case | Before: TERM / total | After: TERM / total |
+| --- | ---: | ---: |
+| Page Up | 2.42M / 3.28M | 1.85M / 2.77M |
+| Whole screen selected by a drag | 5.71M / 5.94M | 1.32M / 2.46M |
+| Page Up with the whole screen selected | 6.52M / 6.43M | 1.91M / 2.73M |
+| Scrolled line, history filling | 0.14M / 0.67M | 0.12M / 0.74M |
+
+Page Up's latency went from 5,550,000 to 5,000,000 in the same runs. The resize case is unchanged
+(4.66M and 4.38M, within its noise) and still missed: its cost is the desktop's. The drag case's GUI2
+share rose from 0.31M to 1.23M: with TERM's side cheap, more of its lists land inside the 500 ms
+window. The figures are one run each, good to about 0.1M.
+
+**Other items the reviews asked for:**
+
+- **A click in TERM's scroll-bar trough pages through history.** It was checked on screen; the
+  bench's Page Up uses it.
+- **One scrolled line costs the same with history filling as with it full.** GUI2 is 0.469M
+  against 0.460M, and TERM 0.131M against 0.132M, by sampled PCs over 8 Returns each (raw-PC
+  profiler). So the extra
+  row and the scroll bar that a line damages until history's 128 rows fill cost nothing
+  measurable. Latency after the flood is higher in both kinds of window (TERM 1.91M, the pane
+  1.21M) though the work is the same; the reason was not traced.
+- **`TileBegin` in the tiled MAIN frame, by sampled PCs over 2 s (raw-PC profiler).** The tiled pane was getting a
+  letter or a rub-out every 0.1 s.
+  - `core_view_info` costs about 210 cycles per published frame with a TERM tile (0.016M over
+    2 s idle) and 160 with a text pane.
+  - `TileBegin`, `DrawHold` and `TexturesRelease` run every GUI turn, not every published frame,
+    with or without TERM: 0.25M to 0.28M a second in an idle MAIN frame. That cost is the turn's, not
+    TERM's.
+- **`TileUpload`'s `ListWait` (raw-PC profiler).** It costs 4 cycles a frame with TERM's tile, where no text rows
+  change, so `TileUpload` does nothing. With a text pane it costs 73 cycles a frame, plus
+  `core_wait` at 945: about 1K a published frame.
+
+No ISA, gui.v1 protocol or file format changed with this bench, so `spec/abi/libgui-v1.md` is
+unchanged.
+
+### Echo
+
+2026-12-19. Work to bring TERM's echo to a text pane's latency. Same method: `make bench-term echo`
+(16 runs, mean and worst cycles), and GUI2's turn timed with `TimeEdges` stamps in a local build.
+Each row is measured on top of the one before it.
+
+| Change | Busy, mean (worst) | After idle, mean (worst) | GUI2 echo work |
+| --- | ---: | ---: | ---: |
+| Before | 1,453,125 (1,600,000) | 1,765,625 (2,150,000) | 0.51M |
+| TERM yields to SHELL after pushing a key and draws the echo in that turn | 1,381,250 (1,600,000) | 1,643,750 (2,100,000) | 0.49M |
+| `memcmp` compares aligned words a word at a time (`gc_constant`) | 1,278,125 (1,500,000) | 1,465,625 (1,950,000) | 0.45M |
+| TERM blocks on its window's port; a watcher thread wakes it for console output (`gui_receive`, `gui_wake`) | 1,231,250 (1,350,000) | 1,462,500 (1,850,000) | 0.46M |
+| The staging ring waits only for the draft that last read a slot, not a frame every fourth list | 1,231,250 (1,350,000) | 1,400,000 (1,600,000) | 0.38M |
+| GUI2 lets the window it posted input to run in the same turn (`InputFollow`, at most 10 ms) | 965,625 (1,100,000) | 962,500 (1,050,000) | 0.39M |
+| TERM marks only the cells that changed in a row | 965,625 (1,100,000) | 981,250 (1,250,000) | 0.35M |
+| Text pane | 703,125 (800,000) | 693,750 (800,000) | 0.15M to 0.20M |
+
+Still one frame behind. The echo is now drawn in the turn that takes the key: TERM about 124K
+(SHELL's echo 15K, `ConRows` 24K, LIBKIT recording 61K), GUI2's list about 118K, the list's submit
+about 78K, compose about 75K and the frame's submit about 92K. Over 16 echoes the frame's submit
+lands 6K to 99K after the frame boundary, so it publishes a frame after a text pane's. A text pane's
+frame submit costs 20K to 40K: TERM's costs more because the list draft submitted ahead of the
+frame (`DeskBegin`) and the frame's draft rewrite each other's descriptors. One draft for both on
+DESKTOP would save about 130K and close the gap, but compose-time uploads into resources an open
+draft uses are refused (ruling R18); that is left for a decision.
+
+Other targets with all of it: one scrolled line 912,500 cycles and 0.56M of work (was 1,325,000 and
+0.72M), Page Up 2.48M of work (was 2.77M). The idle desktop with two boot TERMs is 12.8% busy (was
+13.3%, text panes 8.4%); TERM's main tasks spend 0.22M in 10 s (was 1.60M), not counting their
+watcher threads. The resize case's 500 ms window sometimes sees a second whole redraw about 4.5M
+cycles after the first; it happens at the previous commit too.
+
+**Fix round (review).** `InputFollow` is dropped. Its 10 ms bound cannot be kept by yielding: a
+yield lets every ready task at the GUI's priority run first, each up to a slice. A version that
+yielded only with one other task ready, before the next tick, read the ready count from the task
+table, and the GUI trapped on that read after a full-screen loan (`compact_handoff.py`). Counting
+with `TaskInfo` instead costs about as much as the follow saved. TERM yields for its program's echo
+again. TERM no longer stays awake for a console change since its last read: its watcher wakes it at
+its next poll, so output that changes no cell cannot make it spin. Final figures, same method:
+
+| Case | Text pane | TERM before this work | TERM now |
+| --- | ---: | ---: | ---: |
+| Echo busy, mean (worst) | 703,125 (800,000) | 1,453,125 (1,600,000) | 1,015,625 (1,600,000) |
+| Echo after idle, mean (worst) | 693,750 (800,000) | 1,765,625 (2,150,000) | 1,115,625 (1,500,000) |
+| Echo work | 0.18M to 0.23M | 0.64M | 0.51M (GUI2 0.37M to 0.39M) |
+| One scrolled line: latency / work | 650,000 / 0.20M | 1,325,000 / 0.72M | 1,250,000 / 0.55M |
+| Page Up work | 1.02M | 2.77M | 2.44M |
+| Idle desktop, 10 s | 8.4 % | 13.3 % | 12.5 % |
+
+The scrolled line and Page Up were measured with the bounded follow in place; neither depends on it.
+In the idle case the two watcher threads spend 0.42M in 10 s and TERM's main tasks 0.26M, 0.68M
+together against the 1.60M the polling main tasks spent. TERM's echo is still about 0.3M, one
+frame, behind a text pane's.
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+## Icons clipped once
+
+2026-12-19. LIBKIT's `kit_icon` wrote each of an icon's 256 pixels through `put`, which clipped
+every pixel with `visible`. It now clips the icon once and writes each visible row of the bitmap
+straight into the canvas, with separate loops for enabled and disabled icons. The image is
+unchanged; probe `icon_clipped` pins icons cut by the clip and the canvas edges.
+
+Sampled profile on V2 in `create test` (period 200), four rounds of Select All by Ctrl+A and a
+click that clears it, 40M cycles each, cycles a round. The idle windows are not taken away, so
+compare the columns with each other, not with the tables above.
+
+| Cycles a round | main 3294c165 | Icons clipped once |
+| --- | ---: | ---: |
+| CREATE | 4.87M | 2.47M |
+| of which `kit_icon`, `put` and `visible` | 2.84M | 0.49M |
+| GUI2 | 1.32M | 1.37M |
+
+`kit_icon` itself is 0.30M; the `visible` left (0.19M) is the other canvas calls' clipping.
