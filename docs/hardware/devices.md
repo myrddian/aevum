@@ -7,18 +7,18 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # System devices, interrupts, storage and input
 
-The system devices are the small peripherals every ÆVUM 32 program relies on: the interrupt controller, two timers, the input event queue, the disk controller, the startup text console and a handful of identity registers. They sit in one memory-mapped input/output (I/O) range below the ROM, and the CPU reaches them with ordinary loads and stores. This page explains how they are laid out, how they talk to the CPU, and how the kernel and the file system build on them. Graphics and sound have their own pages: [graphics](graphics.md) and [sound](sound.md).
+The system devices are the small peripherals every ÆVUM 32 program relies on: the interrupt controller, two timers and the timebase, the input event queue, the I/O adapter for storage, the startup text console and a handful of identity registers. They sit in one memory-mapped input/output (I/O) range below the ROM, and the CPU reaches them with ordinary loads and stores. This page explains how they are laid out, how they talk to the CPU, and how the kernel and the file system build on them. Graphics and sound have their own pages: [graphics](graphics.md) and [sound](sound.md).
 
 ## The device range
 
-Devices occupy `F004B000`–`F005FFFF`. Each device owns a 4 KiB page, so an address names its device by bits 31:12. Addresses inside a page that name no register return a bus ERROR. The CPU addresses the range physically: the memory management unit (MMU) checks a user access before it is issued, and the device sees the physical address.
+Devices occupy `F004B000`–`F005FFFF`. Each device owns a 4 KiB page, so an address names its device by bits 31:12. Addresses inside a page that name no register return a bus ERROR. The CPU addresses the range physically. No user page maps a device, so a program in user mode reaches a device only through the kernel: a user access to a device address is a fault that the kernel's driver for that device checks and performs, or refuses ([kernel v17](../../spec/abi/kernel-v17.md)). The device always sees the physical address.
 
 | Address | Device | Notes |
 | --- | --- | --- |
 | `F0050000`–`F00503FF` | Palette, 256 words | Part of [graphics](graphics.md) |
 | `F0051000`–`F0051008` | [Input FIFO](#input) | Three read-only words |
 | `F0052000`–`F0052018` | [Timers 0 and 1](#timers-and-the-scheduling-tick) | Three words each, 16 bytes apart |
-| `F0054000`–`F005420C` | [Disk controller](#disk-controller) | 512-byte buffer, then four registers |
+| `F0054000`–`F005422C` | [I/O adapter](#the-io-adapter) | 512-byte buffer, the four [v9 registers](#the-v9-registers), then the adapter's seven |
 | `F0055000`–`F0055008` | [Mailbox](#mailbox) | Compatibility profiles only. ERROR on V2 |
 | `F0056000`–`F0056008` | [Startup console](#startup-text-console) controls | MODE, CURSOR, CURSOR_STYLE |
 | `F0057000`–`F00582BF` | Startup console text RAM | 80 × 30 cells of two bytes |
@@ -31,11 +31,11 @@ Devices occupy `F004B000`–`F005FFFF`. Each device owns a 4 KiB page, so an add
 
 Graphics also owns a block-RAM window at `F0250000`–`F02BFFFF`, outside this range. The whole bus map is in [bus memory v9](../../spec/bus/memory-v9.md#address-map).
 
-On the board, the central service controller (CSC) decodes every address once and routes device accesses to four peripheral slots: graphics, sound, disk and system. The system slot holds the input FIFO, timers, console and interrupt controller. The CSC answers fixed values (`RAM_SIZE`, `SYSTEM_FEATURES`), holes and retired windows itself. CPU requests get a registered reply, so the CPU never sees a live device output. The exact decode is in [the CSC map](../../fpga/mister/csc-map.md). See [The CSC serves the bus](../decisions.md#the-csc-serves-the-bus-owner).
+On the board, the central service controller (CSC) decodes every address once and routes device accesses to four peripheral slots: graphics, sound, storage and system. The system slot holds the input FIFO, timers, console and interrupt controller. The CSC answers fixed values (`RAM_SIZE`, `SYSTEM_FEATURES`), holes and retired windows itself. CPU requests get a registered reply, so the CPU never sees a live device output. The exact decode is in [the CSC map](../../fpga/mister/csc-map.md). See [The CSC serves the bus](../decisions.md#the-csc-serves-the-bus-owner).
 
 ### Access rules
 
-- **Registers** take aligned full-word accesses only. **Buffer windows** (disk sector buffer, text RAM, palette) take any of the four byte lanes, like RAM.
+- **Registers** take aligned full-word accesses only. **Buffer windows** (the adapter's buffer, text RAM, palette) take any of the four byte lanes, like RAM.
 - **Timing.** In the reference emulator a device access takes two edges: one to issue and latch, one for READY, with no wait edge. A RAM access takes three. On the board the CSC adds its own service latency, so software must not count edges to a device.
 - **No device pauses another.** A busy device withholds READY only for its own accesses. See [Local backpressure](../decisions.md#local-backpressure).
 - **The C model** holds all device state in one explicitly laid-out little-endian byte array, separate from the SDL host. See [Memory-mapped devices as a byte array](../decisions.md#memory-mapped-devices-as-a-byte-array).
@@ -56,8 +56,8 @@ Refusal codes come from [bus memory v6](../../spec/bus/memory-v6.md):
 | --- | --- | --- |
 | 1 | Direction | Writing PENDING, reading ACK, writing a timer's remaining count |
 | 2 | Width | A byte store to a word register |
-| 3 | Value | Disk COMMAND above 2 |
-| 4 | Busy | Touching the disk buffer while a command runs |
+| 3 | Value | An adapter ISSUE value other than 1, 2 or 3 |
+| 4 | Busy | Touching the adapter's buffer while a command runs |
 | 5 | Full | A second outbound mailbox word before the host took the first |
 | 6 | Locked | An active Copper bank (graphics) |
 | 7 | Sealed | A page held by a pending flip (graphics) |
@@ -99,7 +99,7 @@ The registers are 11 bits wide (mask `7FF`). Higher bits read as zero.
 | 0 | Timer 0 | Edge | Timer 0 expires. The kernel's scheduling tick |
 | 1 | Timer 1 | Edge | Timer 1 expires. Kernel deadlines |
 | 2 | Input FIFO | Level | On every tick while the FIFO holds an event |
-| 3 | Disk | Edge | A command finishes: complete, bad LBA or I/O error |
+| 3 | Disk | Edge | The I/O adapter's STATE becomes done, data or selection timeout, or a v9 command ends |
 | 4 | Mailbox | Level | Host-to-guest word waiting. Tied low on V2 |
 | 5 | Sound | Edge | A PCM voice end or a volume ramp event. See [sound](sound.md) |
 | 6 | Vertical blank | Edge | Every display blank, 60 Hz |
@@ -120,7 +120,7 @@ Bits 9 and 10 are defined by [peripherals v14](../../spec/devices/mmio-v14.md#in
 
 ### How the CPU takes an interrupt
 
-The CPU has one IRQ input and an interrupt-enable bit, IE. It tests both only at a native instruction boundary, where the next instruction would dispatch. So every native instruction either completes or never starts. See [Interrupts at native instruction boundaries](../decisions.md#interrupts-at-native-instruction-boundaries).
+The CPU has one IRQ input and an interrupt-enable bit, IE. It tests both only at a native instruction boundary, where the next instruction would dispatch. So every native instruction either completes or never starts. In supervisor mode the CPU enters vector 6, as below. In user mode the interrupt is a user exit through vector 7 instead: the CPU saves the program's state in a trap frame, the kernel serves the interrupt, and RESUME continues the program at the pending instruction ([cpu](cpu.md#memory-protection-mmu)). See [Interrupts at native instruction boundaries](../decisions.md#interrupts-at-native-instruction-boundaries).
 
 1. With IE and the IRQ sample both set, the CPU enters microcode vector 6 instead of dispatching.
 2. Vector 6 clears IE, pushes the interrupted next-instruction address (NPC) on the return stack and SAVEs the live operand registers ([microcode format v4](../../spec/microcode/format-v4.md#interrupts-and-traps)).
@@ -144,10 +144,12 @@ When the count reaches its last unit the timer sets its expiry bit, raises its i
 
 **Units.** One unit is one edge of the reference machine's 16 MHz clock, 62.5 ns. The board's system slot advances the timers once every two 32 MHz CSC clocks, so a period means the same time on both. See [Timers and mailboxes](../decisions.md#timers-and-mailboxes).
 
+**The timebase.** `RDCTX 15` and `16` read a 64-bit count of the same edges. On the board the system slot keeps it: it advances on the timer step while the guest runs, whatever the CPU is doing, and the CPU reads it over its own 64-bit link. It stops while the guest is in reset, parked, halted or faulted. In the emulator it is the CPU's clock count, which is the same edge count. So the counter and the timers never disagree ([the machine timebase](../../archive/adr/0072-machine-timebase.md)).
+
 **The kernel's use.**
 
 - **Timer 0** is the scheduling tick. The kernel writes a period of 160,000 units, a 10 ms tick. Each tick advances `TimeMs` by 10 and ends the running task's one-tick slice, so tasks of the same priority take turns. See [Preemptive tasks](../decisions.md#preemptive-tasks).
-- **Timer 1** serves deadlines. The kernel keeps a sorted list of alarms in 64-bit CPU clock counts (`RDCTX 15` and `16`) and arms Timer 1 for the earliest one.
+- **Timer 1** serves deadlines. The kernel keeps a sorted list of alarms in timebase edges (`RDCTX 15` and `16`) and arms Timer 1 for the earliest one. On the board the arming takes fewer edges than the kernel allows for, so Timer 1 can expire a few edges early; the alarm handler then re-arms for the remainder.
 
 ## Mailbox
 
@@ -165,11 +167,11 @@ A few read-only registers tell software what machine it runs on. Software probes
 
 | Register | Address | V2 board | Meaning |
 | --- | --- | --- | --- |
-| RAM_SIZE | `F005D000` | `01000000` (16 MiB) | Bytes of RAM. A whole number of MiB, 16 to 256 |
-| SYSTEM_FEATURES | `F005E018` | `00000008` | Feature bits, below |
+| RAM_SIZE | `F005D000` | `02000000` (32 MiB) | Bytes of RAM. A whole number of MiB, 16 to 256 |
+| SYSTEM_FEATURES | `F005E018` | `00000018` (24) | Feature bits, below |
 | GFX_VERSION | `F005C300` | 2 | Graphics contract version |
 | GFX_STATUS bit 10 | `F005C308` | 1 | The command processor checks work inline (V2) |
-| SECTORS | `F005420C` | 65,536 | Disk size in sectors |
+| SECTORS | `F005420C` | 65,536 | Size of the v9 alias's medium, always 65,536. READ CAPACITY gives each target's real size |
 
 | SYSTEM_FEATURES bit | Meaning | V2 |
 | --- | --- | --- |
@@ -177,6 +179,7 @@ A few read-only registers tell software what machine it runs on. Software probes
 | 1 | List engines can copy console rows | 0 |
 | 2 | Timed sample batches | 0 |
 | 3 | The machine has the V2 graphics device | 1 |
+| 4 | The machine has the I/O adapter | 1 |
 
 `RAM_SIZE` never changes while the machine runs. The kernel derives its memory layout from it at boot. See [RAM size is reported](../decisions.md#ram-size-is-reported).
 
@@ -184,7 +187,7 @@ A few read-only registers tell software what machine it runs on. Software probes
 
 1. Write ENABLE with bit 8 set and read it back. The bit sticks only on a machine with list engines.
 2. If it stuck, read `SYSTEM_FEATURES` with the checked `__builtin_mmio_read32`, which returns a status instead of trapping.
-3. Treat the machine as the V2 board profile only when `SYSTEM_FEATURES` is exactly 8 and GFX_STATUS bit 10 is set. `CONS32_COMPACT_PROFILE(features)` in `cons32_compact.h` performs this test. Bit 3 alone is not enough.
+3. Treat the machine as the V2 board profile only when `SYSTEM_FEATURES` is exactly 24 and GFX_STATUS bit 10 is set. `CONS32_COMPACT_PROFILE(features)` in `cons32_compact.h` performs this test. Bit 3 alone is not enough, and a program built against the old value 8 no longer finds the profile.
 
 The graphics memory sizes (`TRAM_INPUT_SIZE` and the rest) are probed the same way; see [graphics](graphics.md).
 
@@ -207,56 +210,91 @@ The info block is not hardware, but it is how host tools find the machine's soft
 
 MCP and the debugger read it before anything else. See [kernel v2](../../spec/abi/kernel-v2.md#info-block).
 
-## Disk controller
+## The I/O adapter
 
-The disk is a fixed 32 MiB medium of 65,536 sectors of 512 bytes. The controller runs one command at a time, asynchronously: a READ or WRITE reserves the sector buffer, the medium decides when it finishes, and every outcome raises IRQ 3. See [A fixed 32 MiB disk](../decisions.md#a-fixed-32-mib-disk) and [Interrupt-driven sector I/O](../decisions.md#interrupt-driven-sector-io).
+Storage is a SCSI-2-style host adapter on the block medium page. It serves ten disk targets, 0 to 9, through one 512-byte buffer. Software writes a target and a command descriptor block (CDB), issues the command, and moves blocks through the buffer at each handshake. Every change to a terminal or data state raises IRQ 3. The adapter exists on every machine, and `SYSTEM_FEATURES` bit 4 reports it. See [the SCSI-style I/O adapter](../../archive/adr/0074-scsi-style-io-adapter.md) and [peripherals v15](../../spec/devices/mmio-v15.md).
 
-![The kernel writes LBA and COMMAND, the controller asks the medium backend, raises IRQ 3 when the sector is ready, and the kernel copies the buffer and acknowledges; below, the FAT v3 layout of boot block, allocation table, root directory and data clusters](../diagrams/disk-and-fat.svg)
+![The kernel writes TARGET, the CDB and ISSUE 1 to the I/O adapter at F0054210; the adapter checks the command and asks the target's medium for one block at a time, raises IRQ 3 when a block is ready, and the kernel copies the buffer and writes ISSUE 2 for the next block or ISSUE 3 to release; below, the FAT v3 layout of boot block, allocation table, root directory and data clusters](../diagrams/disk-and-fat.svg)
 
 | Address | Register | Access | Meaning |
 | --- | --- | --- | --- |
-| `F0054000`–`F00541FF` | Sector buffer | Read/write, byte lanes | The 512 bytes of the current sector |
-| `F0054200` | LBA | Read/write | Sector number, 0 to SECTORS − 1 |
-| `F0054204` | STATUS | Read | 0 idle, 1 busy, 2 complete, 3 bad LBA, 4 I/O error |
-| `F0054208` | COMMAND | Write | 0 acknowledge, 1 read, 2 write |
-| `F005420C` | SECTORS | Read | 65,536 |
+| `F0054000`–`F00541FF` | Buffer | Read/write, byte lanes | The 512 bytes of the current block or the returned data |
+| `F0054210` | TARGET | Read/write | Target of the next command, 0–15 |
+| `F0054214`–`F005421C` | CDB0–CDB2 | Read/write | CDB bytes 0–11, four per word, byte 0 (the opcode) in bits 7–0 of CDB0 |
+| `F0054220` | ISSUE | Write | 1 starts a command, 2 continues a transfer, 3 releases the adapter |
+| `F0054224` | STATE | Read | 0 idle, 1 busy, 2 done, 3 selection timeout, 4 data |
+| `F0054228` | SCSI_STATUS | Read | GOOD `00`, CHECK CONDITION `02` or BUSY `08` |
+| `F005422C` | RESIDUE | Read | Bytes requested but not yet moved |
 
-### A command, step by step
+### Commands
 
-A read:
+| Opcode | Command | Effect |
+| --- | --- | --- |
+| `00` | TEST UNIT READY | GOOD when the target is ready |
+| `03` | REQUEST SENSE | 18 bytes of fixed-format sense, then clears it |
+| `12` | INQUIRY | 36 bytes: a removable direct-access disk, vendor `CONS-32 `, product `DISK` |
+| `25` | READ CAPACITY(10) | The last LBA and the block length 512, big-endian |
+| `28` | READ(10) | Reads 1–32 blocks from a 32-bit LBA |
+| `2A` | WRITE(10) | Writes 1–32 blocks to a 32-bit LBA |
 
-1. Write the sector number to LBA.
-2. Write 1 to COMMAND. STATUS becomes 1 (busy).
-3. Wait for IRQ 3, or poll STATUS. When the medium answers, STATUS becomes 2 and the whole sector is readable in the buffer on that edge.
+The adapter decodes the CDB on the edge after ISSUE 1. A target from 10 to 15 ends in selection timeout. Otherwise a failing check ends the command with CHECK CONDITION and sets the one sense latch, which REQUEST SENSE reads back:
+
+| Condition | Sense key | ASC |
+| --- | --- | --- |
+| Opcode the target does not answer | ILLEGAL REQUEST | `20` |
+| LBA range past the last block | ILLEGAL REQUEST | `21` |
+| More than 32 blocks | ILLEGAL REQUEST | `24` |
+| No medium in the slot | NOT READY | `3A` |
+| First command after a medium is mounted | UNIT ATTENTION | `28` |
+| WRITE to a read-only medium | DATA PROTECT | `27` |
+| Backend failure | MEDIUM ERROR | `11` on a read, `0C` on a write |
+
+INQUIRY and REQUEST SENSE answer whether or not a medium is present, and they neither block on nor consume a pending unit attention.
+
+### A transfer, step by step
+
+A READ(10):
+
+1. Write the target to TARGET and the CDB to CDB0–CDB2.
+2. Write 1 to ISSUE. STATE becomes 1 (busy).
+3. Wait for IRQ 3, or poll STATE. When the first block is in the buffer, STATE becomes 4 (data), or 2 (done) after the last block.
 4. Copy the 512 bytes out of the buffer.
-5. Write 0 to COMMAND. STATUS returns to 0.
+5. In data, write 2 to ISSUE for the next block and go back to step 3. After the last block, write 3 to ISSUE to release the adapter.
 
-A write fills the buffer first, then writes LBA and COMMAND 2. On completion the buffer is free again and the sector is part of the medium.
+A WRITE(10) fills the buffer with the first block before step 2, and fills it with the next block before each ISSUE 2. ISSUE 3 in data abandons the rest of a transfer; blocks already written stay written. A backend failure ends the command with MEDIUM ERROR, and RESIDUE counts the failed block and every block after it.
 
-**Outcomes.** An LBA of SECTORS or more ends at once with status 3 and raises IRQ 3. A medium failure ends with status 4 and leaves the medium's contents intact. Every terminal status needs the acknowledge in step 5 before the next command. Acknowledging the IRQ is separate from acknowledging the controller.
+**While busy** the buffer, TARGET, the CDB, ISSUE 1 and ISSUE 3 refuse with Busy (4), so a command's data cannot be disturbed. ISSUE 2 outside the data state, a TARGET above 15 and any other ISSUE value are refused with Value (3). STATE, SCSI_STATUS and RESIDUE stay readable.
 
-**While busy** the buffer, LBA and COMMAND refuse with Busy (4), so a command's data cannot be disturbed. STATUS and SECTORS stay readable. A COMMAND value above 2 is refused with Value (3).
+**Latency** is not fixed. A block of the emulator's resident medium ends one edge after it starts. A host-served block waits for the host's reply, which on the board means the MiSTer's hard processor system (HPS) and varies widely. Software waits for STATE, never for a time.
 
-**Latency** is not fixed. The emulator's in-memory image answers within two device ticks. The board waits for the MiSTer's hard processor system (HPS) to move the sector, which takes far longer and varies. Software never assumes a time; it waits for the status. [Peripherals v13](../../spec/devices/mmio-v13.md) defines this contract.
+**Reset** clears the registers and the sense and cancels a host request. It keeps every mounted medium and its pending unit attention.
 
-**Reset** cancels a pending command and keeps the medium.
+### The v9 registers
 
-### Where the medium lives
+The older single-sector controller stays as an alias for target 0: LBA at `F0054200`, STATUS at `F0054204` (0 idle, 1 busy, 2 complete, 3 bad LBA, 4 I/O error), COMMAND at `F0054208` (0 acknowledge, 1 read, 2 write) and SECTORS at `F005420C`, which always reads 65,536. It shares the buffer with the adapter, and each refuses with Busy while the other is busy. The kernel uses the adapter on every machine that reports it, which is every current machine ([peripherals v13](../../spec/devices/mmio-v13.md)).
 
-| Machine | Backend |
+### Disks and their sizes
+
+| Machine | Targets |
 | --- | --- |
-| Reference emulator | The whole 33,554,432-byte image is held in device state. The desktop and monitor load it from a host file and publish changes back. A host can instead answer requests itself through `cons32_disk_request` and `cons32_disk_reply` in the C ABI |
-| MiSTer board | An image file on the SD card, mounted from the on-screen display (OSD) as drive S0 ("Mount SCSI disk"). The HPS moves each sector over `hps_io` as 256 16-bit words into a dual-port sector buffer |
+| Reference emulator | Target 0 is the resident 32 MiB medium of 65,536 blocks, held in device state and loaded from `--disk FILE`. Targets 1–9 are host files given with `--disk N=FILE`, or `--disk-ro N=FILE` for a read-only medium. Each is any whole number of 512-byte blocks |
+| MiSTer board | Ten image slots in the on-screen display (OSD): Boot disk `S0` is target 0, and System disk, User disk and Disk 3–9 are `SC1`–`SC9`. Every slot is host-served, so target 0 is empty until an image is mounted in `S0`. The HPS moves each block over `hps_io` |
 
-On the board, SECTORS always reads 65,536. A sector past the end of a smaller image, a write to an image mounted read-only, or a remount during a transfer ends with status 4. The disk LED shows activity.
+The adapter takes a medium of up to 2^32 − 1 blocks on the board and 2^32 in the C model, so the adapter itself no longer limits a disk to 32 MiB. The file system still does: the kernel mounts a FAT v3 volume only when its boot block's total equals the medium's size and is at most 65,536 sectors (below). A larger image mounts in its slot and answers raw block commands, but the kernel refuses its file system.
+
+On the board a slot changes at once when the menu mounts an image, even in the middle of a transfer, and latches a unit attention. A block step underway on that slot ends with MEDIUM ERROR. A block past the end of the image or a write to a read-only image also ends with MEDIUM ERROR. INQUIRY, REQUEST SENSE and READ CAPACITY write their data one word per edge, so STATE stays busy for up to nine edges longer than in the model. The disk LED shows activity.
 
 ### The kernel's driver
 
-The task making a file call owns the controller while it holds the file-system lock; there is no separate file-system task. While a command is busy the kernel enables IRQ 3 and blocks that task so other tasks run; the disk interrupt wakes it. It then copies the buffer with `MOVEW` and acknowledges. Early boot, before scheduling starts, polls STATUS instead. Programs use the file calls; raw sector access is `DiskRead`, bounded by SECTORS ([kernel v3](../../spec/abi/kernel-v3.md#disk)).
+The task making a file call owns the adapter while it holds the disk lock; there is no separate file-system task. A command runs from the idle state, waits for each state change on IRQ 3 so other tasks run, moves each block through the buffer, with `MOVEW` where it can, and releases the adapter before the lock goes. On the full reference machine, whose sequencer has a privileged system disk channel, the kernel moves multi-block transfers with a system COPY instead. The V2 machine has no such channel, so the CPU moves every block there.
+
+At boot the kernel reads the capacity of every target. Target 1 is the root volume when it answers, and target 0 otherwise. Every other ready target appears as a directory in the root: `BOOT` for target 0, `HOME` for target 2 and `DISK3` to `DISK9` for the rest. Before using a volume the kernel sends TEST UNIT READY, and when it sees a unit attention it rereads the capacity and remounts that volume ([kernel v20](../../spec/abi/kernel-v20.md)). Raw block access is `DiskRead`.
 
 ## FAT v3
 
-The file system is FAT-simple version 3, a small FAT-like format with one-sector clusters and 16-bit table entries. Its geometry is recorded in the boot block, and readers check it against the medium before use. See [FAT-simple file system](../decisions.md#fat-simple-file-system) and the full contract in [FAT v3](../../spec/disk/fat-v3.md).
+The file system is FAT-simple version 3, a small FAT-like format with one-sector clusters and 16-bit table entries. Each disk target carries one volume. Its geometry is recorded in the boot block, and readers check it against the medium before use. Because table entries are 16 bits, a volume holds at most 65,536 sectors, 32 MiB, and the kernel refuses a larger total. A smaller volume is valid when its geometry fits. See [FAT-simple file system](../decisions.md#fat-simple-file-system) and the full contract in [FAT v3](../../spec/disk/fat-v3.md).
+
+The layout of a full-size volume, which `cons32-disk format` writes:
 
 | Sectors | Count | Use |
 | --- | ---: | --- |
@@ -272,7 +310,7 @@ The file system is FAT-simple version 3, a small FAT-like format with one-sector
 
 **Directories.** Each 64-byte entry holds a name of up to 40 bytes, attributes, first cluster, size and a change stamp. The root is fixed at 256 entries. A subdirectory is a chain of clusters holding entries of the same form, starting with `.` and `..`, and grows one cluster at a time.
 
-**Checks.** On mount the kernel compares each geometry field with SECTORS and refuses a mismatch with error −8, naming the field (for example `disk: not mounted, error -8: total sectors`). It accepts only version 3. A chain that reaches a free or reserved entry, leaves the data clusters or runs too long is corrupt.
+**Checks.** On mount the kernel compares each geometry field with the medium's size and refuses a mismatch with error −8, naming the field (for example `disk: not mounted, error -8: total sectors`). It accepts only version 3. A chain that reaches a free or reserved entry, leaves the data clusters or runs too long is corrupt.
 
 **Two implementations.** The host tool `cons32-disk` (in `toolchain/disk/`) builds and edits images, and `kernel/fat.c` implements the same format on the machine. Both must produce byte-identical images, stamps and counter included, for the same operations. `cons32-disk IMAGE upgrade` converts v1 and v2 images; `fsck` checks an image on the machine.
 
@@ -332,16 +370,16 @@ No change to the system devices is approved. The hardware specification freezes 
 
 | What | Path |
 | --- | --- |
-| Device contracts | [spec/devices/mmio-v1.md](../../spec/devices/mmio-v1.md) to [mmio-v13.md](../../spec/devices/mmio-v13.md) (each version amends the last), [mmio-v14.md](../../spec/devices/mmio-v14.md) |
+| Device contracts | [spec/devices/mmio-v1.md](../../spec/devices/mmio-v1.md) to [mmio-v13.md](../../spec/devices/mmio-v13.md) (each version amends the last), [mmio-v14.md](../../spec/devices/mmio-v14.md), [mmio-v15.md](../../spec/devices/mmio-v15.md) (the I/O adapter) |
 | V2 board contract | [spec/devices/mister-compact-v2.md](../../spec/devices/mister-compact-v2.md) |
 | Bus map and refusals | [spec/bus/memory-v9.md](../../spec/bus/memory-v9.md), [spec/bus/memory-v6.md](../../spec/bus/memory-v6.md) |
 | Interrupt entry | [spec/microarchitecture/processor-v1.md](../../spec/microarchitecture/processor-v1.md), [spec/microcode/format-v4.md](../../spec/microcode/format-v4.md) |
 | File system | [spec/disk/fat-v3.md](../../spec/disk/fat-v3.md) |
-| C model | [hardware/devices/bus.c](../../hardware/devices/bus.c), [irq.c](../../hardware/devices/irq.c), [devices.c](../../hardware/devices/devices.c), [disk.c](../../hardware/devices/disk.c), [disk_media.c](../../hardware/devices/disk_media.c), [ram_size.c](../../hardware/devices/ram_size.c), [text.c](../../hardware/devices/text.c), [hardware/include/cons32_devices.h](../../hardware/include/cons32_devices.h) |
-| Board RTL | [fpga/io/compact/cons32_csc_system.sv](../../fpga/io/compact/cons32_csc_system.sv), [cons32_irq.sv](../../fpga/io/compact/cons32_irq.sv), [fpga/io/cons32_timer.sv](../../fpga/io/cons32_timer.sv), [cons32_disk.sv](../../fpga/io/cons32_disk.sv), [cons32_sector_buffer.sv](../../fpga/io/cons32_sector_buffer.sv), [cons32_input_fifo.sv](../../fpga/io/cons32_input_fifo.sv), [cons32_keyboard.sv](../../fpga/io/cons32_keyboard.sv), [cons32_mouse.sv](../../fpga/io/cons32_mouse.sv), [cons32_gamepads.sv](../../fpga/io/cons32_gamepads.sv) |
+| C model | [hardware/devices/bus.c](../../hardware/devices/bus.c), [irq.c](../../hardware/devices/irq.c), [devices.c](../../hardware/devices/devices.c), [disk.c](../../hardware/devices/disk.c), [disk_media.c](../../hardware/devices/disk_media.c), [adapter.c](../../hardware/devices/adapter.c), [adapter_command.c](../../hardware/devices/adapter_command.c), [adapter_media.c](../../hardware/devices/adapter_media.c), [ram_size.c](../../hardware/devices/ram_size.c), [text.c](../../hardware/devices/text.c), [hardware/include/cons32_devices.h](../../hardware/include/cons32_devices.h) |
+| Board RTL | [fpga/io/compact/cons32_csc_system.sv](../../fpga/io/compact/cons32_csc_system.sv), [cons32_irq.sv](../../fpga/io/compact/cons32_irq.sv), [fpga/io/cons32_timer.sv](../../fpga/io/cons32_timer.sv), [cons32_disk.sv](../../fpga/io/cons32_disk.sv), [cons32_adapter.sv](../../fpga/io/cons32_adapter.sv), [cons32_adapter_decode.sv](../../fpga/io/cons32_adapter_decode.sv), [cons32_disk_host.sv](../../fpga/io/cons32_disk_host.sv), [cons32_disk_slots.sv](../../fpga/io/cons32_disk_slots.sv), [cons32_sector_buffer.sv](../../fpga/io/cons32_sector_buffer.sv), [cons32_input_fifo.sv](../../fpga/io/cons32_input_fifo.sv), [cons32_keyboard.sv](../../fpga/io/cons32_keyboard.sv), [cons32_mouse.sv](../../fpga/io/cons32_mouse.sv), [cons32_gamepads.sv](../../fpga/io/cons32_gamepads.sv) |
 | Board wiring and decode | [fpga/mister/compact/emu.sv](../../fpga/mister/compact/emu.sv), [fpga/mister/csc-map.md](../../fpga/mister/csc-map.md) |
-| Host | [simulator/machine/devices.odin](../../simulator/machine/devices.odin), [disk_session.odin](../../simulator/machine/disk_session.odin), [disk_file.odin](../../simulator/machine/disk_file.odin), [simulator/desktop/input.odin](../../simulator/desktop/input.odin), [mcp/console.odin](../../mcp/console.odin) |
-| Kernel | [kernel/sched.c](../../kernel/sched.c), [kernel/timing/timer.c](../../kernel/timing/timer.c), [kernel/disk.c](../../kernel/disk.c), [kernel/fat.c](../../kernel/fat.c), [kernel/geometry.c](../../kernel/geometry.c), [kernel/input.c](../../kernel/input.c), [kernel/input_drain.c](../../kernel/input_drain.c), [kernel/info.c](../../kernel/info.c), [kernel/trap_guard.c](../../kernel/trap_guard.c), [kernel/gfx_device.c](../../kernel/gfx_device.c) |
+| Host | [simulator/machine/devices.odin](../../simulator/machine/devices.odin), [disk_session.odin](../../simulator/machine/disk_session.odin), [disk_file.odin](../../simulator/machine/disk_file.odin), [disk_slots.odin](../../simulator/machine/disk_slots.odin), [simulator/desktop/input.odin](../../simulator/desktop/input.odin), [mcp/console.odin](../../mcp/console.odin) |
+| Kernel | [kernel/sched.c](../../kernel/sched.c), [kernel/timing/timer.c](../../kernel/timing/timer.c), [kernel/disk.c](../../kernel/disk.c), [kernel/scsi.c](../../kernel/scsi.c), [kernel/volume.c](../../kernel/volume.c), [kernel/fat.c](../../kernel/fat.c), [kernel/geometry.c](../../kernel/geometry.c), [kernel/input.c](../../kernel/input.c), [kernel/input_drain.c](../../kernel/input_drain.c), [kernel/info.c](../../kernel/info.c), [kernel/trap_guard.c](../../kernel/trap_guard.c), [kernel/gfx_device.c](../../kernel/gfx_device.c) |
 | Guest headers | [compiler/runtime/include/cons32.h](../../compiler/runtime/include/cons32.h), [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) |
 | Disk tool | [toolchain/disk/](../../toolchain/disk/) |
-| Tests | [tests/components/test_devices.c](../../tests/components/test_devices.c), [test_devices_disk.c](../../tests/components/test_devices_disk.c), [cpu_irq_test.c](../../tests/components/cpu_irq_test.c), [cpu_device_refusal_test.c](../../tests/components/cpu_device_refusal_test.c), [kernel/test/fat_test.c](../../kernel/test/fat_test.c), [toolchain/disk/fat_test.odin](../../toolchain/disk/fat_test.odin), [tests/integration/disk.sh](../../tests/integration/disk.sh), [tests/integration/disk_irq/](../../tests/integration/disk_irq/), [simulator/desktop/input_test.odin](../../simulator/desktop/input_test.odin), [fpga/test/io_test.sv](../../fpga/test/io_test.sv), [fpga/test/input_adapters_test.sv](../../fpga/test/input_adapters_test.sv) |
+| Tests | [tests/components/test_devices.c](../../tests/components/test_devices.c), [test_devices_disk.c](../../tests/components/test_devices_disk.c), [test_devices_adapter.c](../../tests/components/test_devices_adapter.c), [kernel/test/scsi_test.c](../../kernel/test/scsi_test.c), [tests/integration/kernel/volumes.sh](../../tests/integration/kernel/volumes.sh), [fpga/test/adapter_test.sv](../../fpga/test/adapter_test.sv), [cpu_irq_test.c](../../tests/components/cpu_irq_test.c), [cpu_device_refusal_test.c](../../tests/components/cpu_device_refusal_test.c), [kernel/test/fat_test.c](../../kernel/test/fat_test.c), [toolchain/disk/fat_test.odin](../../toolchain/disk/fat_test.odin), [tests/integration/disk.sh](../../tests/integration/disk.sh), [tests/integration/disk_irq/](../../tests/integration/disk_irq/), [simulator/desktop/input_test.odin](../../simulator/desktop/input_test.odin), [fpga/test/io_test.sv](../../fpga/test/io_test.sv), [fpga/test/input_adapters_test.sv](../../fpga/test/input_adapters_test.sv) |

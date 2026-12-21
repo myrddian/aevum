@@ -16,9 +16,9 @@ The MiSTer core is ÆVUM 32 built as one FPGA image for the DE10-Nano board with
 | Part | What ÆVUM uses it for |
 |---|---|
 | Cyclone V SoC 5CSEBA6U23I7 | FPGA fabric: 41,910 ALMs, 553 M10K block RAMs, 112 DSP blocks |
-| HPS (hard processor system), dual ARM Cortex-A9 | Runs the MiSTer menu. Sends files and disk sectors to the core over `HPS_BUS`. Owns the DDR3 controller |
+| HPS (hard processor system), dual ARM Cortex-A9 | Runs the MiSTer menu. Sends files and disk blocks to the core over `HPS_BUS`. Owns the DDR3 controller |
 | DDR3, 1 GiB, behind the HPS | 16 MiB VRAM and two XRGB8888 framebuffers, reached through the framework's FPGA-to-SDRAM bridge |
-| MiSTer SDRAM board (XS-DS, 128 MiB) | Two AS4C32M16SB chips on a shared 16-bit bus. Holds main RAM, the 256 KiB sample store and the 128 KiB ROM |
+| MiSTer SDRAM board (XS-DS, 128 MiB) | Two AS4C32M16SB chips on a shared 16-bit bus. Holds the 32 MiB of main RAM, the 4 MiB sample store and the 128 KiB ROM |
 | HDMI output | Driven by the MiSTer scaler from the framebuffer or from the startup console |
 | Audio output | The framework's audio block sends the core's 16-bit stereo to HDMI and the I/O board outputs |
 | 50 MHz board oscillator | Reference for the core PLL. Also clocks the LED synchronisers |
@@ -36,21 +36,21 @@ Inside `cons32_machine`:
 - **Loaders**: `cons32_download` writes microcode into the CPU's control store. Two `cons32_native_loader` instances write the native image into RAM and the ROM image into the ROM region of SDRAM.
 - **Slot 0, graphics** (`cons32_csc_graphics`): the V2 engine with its command processor (CP), pixel processor (PP), blitter, Copper, scanout and DDR3 bridge. See [graphics](graphics.md).
 - **Slot 1, sound** (`cons32_csc_sound`): twelve PCM voices and the programmable synthesizer. See [sound](sound.md).
-- **Slot 2, storage** (`cons32_csc_disk`): the sector window onto the mounted disk image.
-- **Slot 3, system** (`cons32_csc_system`): timers, the input event FIFO, the interrupt controller and the startup text console. See [devices](devices.md).
+- **Slot 2, storage** (`cons32_csc_disk`): the block medium page, with the I/O adapter, the v9 alias and their shared 512-byte buffer, over ten `hps_io` disk slots. See [devices](devices.md#the-io-adapter).
+- **Slot 3, system** (`cons32_csc_system`): timers, the 64-bit machine timebase, the input event FIFO, the interrupt controller and the startup text console. The timebase reaches the CPU over its own 64-bit TIME link. See [devices](devices.md).
 - **SDRAM port** (`cons32_psx_port` and `cons32_psx96`): one ordered request slot to the SDRAM controller, plus a separate port for PCM sample reads.
 
 ### Physical memory on the board
 
 | Region | Size | Where it lives |
 |---|---|---|
-| Main RAM | 16 MiB by default (`RAM_BITS` 24) | SDRAM, from byte 0 |
-| Sample store | 256 KiB (`SOUND_BITS` 18) | SDRAM, after main RAM. Reached only through the sound device |
-| ROM | 128 KiB (`ROM_BITS` 17) | SDRAM, after the sample store. Seen by the CPU at `FFFE0000` |
+| Main RAM | 32 MiB (`RAM_BITS` 25) | SDRAM, `00000000`–`01FFFFFF` |
+| Sample store | 4 MiB (`SOUND_BITS` 22) | SDRAM, `02000000`–`023FFFFF`, after main RAM. Reached only through the sound device |
+| ROM | 128 KiB (`ROM_BITS` 17) | SDRAM, `02400000`–`0241FFFF`, after the sample store. Seen by the CPU at `FFFE0000` |
 | VRAM | 16 MiB | DDR3. Not mapped for the CPU |
 | Framebuffers | Two XRGB8888 buffers | DDR3. Written by scanout, read by the scaler |
 
-On a cold start the SDRAM port clears all three SDRAM regions before it reports ready. The guest-visible map is in [memory and bus](memory-and-bus.md) and [spec/devices/mister-compact-v2.md](../../spec/devices/mister-compact-v2.md).
+The three regions need 36.125 MiB, so the core needs the dual-chip SDRAM board: a 32 MiB module is too small. A 16 MiB RTL profile (`RAM_BITS` 24) remains for simulation. On a cold start the SDRAM port clears all three SDRAM regions before it reports ready. The guest-visible map is in [memory and bus](memory-and-bus.md) and [spec/devices/mister-compact-v2.md](../../spec/devices/mister-compact-v2.md).
 
 ## The build profile
 
@@ -70,10 +70,10 @@ The current board build is
 
 ```powershell
 ./fpga/mister/build.ps1 -Template <Template_MiSTer checkout> -Build <fresh directory> `
-    -Quartus <path to quartus_sh> -CompactV2 -SplitNative -PpGroups 8 -PlacementSeed 4
+    -Quartus <path to quartus_sh> -CompactV2 -SplitNative -PpGroups 8 -PlacementSeed 8
 ```
 
-The split CPU needs the matching MMU microcode, `build/native-stack-v6-mmu.c32u`. Do not load it on a build without `-SplitNative`.
+The split CPU needs the matching MMU microcode, `build/native-stack-v6-mmu.c32u`, which the default system runs in protected user mode. Do not load it on a build without `-SplitNative`.
 
 ## Building the core
 
@@ -92,31 +92,27 @@ The script keeps the RBF but exits nonzero if any check fails. A generated RBF a
 The guest files come from the ordinary Makefile:
 
 ```sh
+make CC=clang split-images
 make build/native-stack-v6-mmu.c32u build/kernel.c32n build/shell.img build/system.img
 ```
+
+`split-images` builds the files of the automatic disk boot: the native disk loader `boot0.rom`, the MMU microcode `boot1.rom`, `boot0.vhd` holding `/KERNEL`, the system disk `system0.vhd` and an empty user disk `user0.vhd`. The second line builds the files for loading the kernel by hand.
 
 There is no Makefile target for the FPGA image itself. The RTL simulations under `fpga/test/compact/` need Verilator 5 and are run by hand (see [Checks](#checks)).
 
 ## Resources and fit
 
-These are the figures for build 86, seed 4, the newest board build ([record](../../archive/mister-builds/compact-86.md)). Quartus Prime Lite 23.1std.1, standard fit, 8 PP groups, split CPU.
+These are the figures for the current board build: the split CPU with 32 MiB of RAM and 4 MiB of PCM, 8 PP groups and placement seed 8 ([record](../../fpga/mister/README.md#32-mib-ram-and-4-mib-pcm-board-check)). Quartus Prime 23.1, standard fit.
 
 | Resource | Used | Of | Share |
 |---|---:|---:|---:|
-| ALMs needed | 41,076 | 41,910 | 98% |
-| ALMs occupied in final placement | 40,944 | 41,910 | 98% |
-| Registers | 37,213 | | |
-| M10K block RAMs | 501 | 553 | 91% |
-| DSP blocks | 70 | 112 | 63% |
+| ALMs | 38,704 | 41,910 | 92% |
+| Registers | 35,079 | | |
+| M10K block RAMs | 502 | 553 | 91% |
+| DSP blocks | 68 | 112 | 61% |
 | Board pins | 145 | | all pass the pin audit |
 
-| Clock domain | Worst setup slack | Worst hold slack |
-|---|---:|---:|
-| CPU and CSC, 32 MHz | +0.551 ns | +0.112 ns |
-| Graphics and audio, 64 MHz | +0.208 ns | +0.059 ns |
-| SDRAM, 96 MHz | +0.031 ns | +0.106 ns |
-
-All four timing corners pass for setup, hold, recovery and removal, and all 128 SDRAM edge relationships pass. The fabric is nearly full: Quartus estimates 834 ALMs of headroom. Any addition needs a complete fit before it is accepted ([decision](../decisions.md#every-boundary-is-registered)).
+The worst setup slack is +0.043 ns and the worst hold slack +0.070 ns. The pin, SDRAM and audio checks pass. Timing closes only for some placement seeds: of five seeds tried for the adapter core, only seed 8 met timing ([evidence](../GAPS.md#hardware-evidence-and-remaining-audit-findings)). Any addition needs a complete fit before it is accepted ([decision](../decisions.md#every-boundary-is-registered)).
 
 ## Clocking
 
@@ -129,10 +125,10 @@ One PLL, `mem_pll` in [emu.sv](../../fpga/mister/compact/emu.sv), makes every co
 | 0 | 96 MHz | `mem_clk` | SDRAM controller and the memory side of the PCM port |
 | 1 | 25.6 MHz | `video_clk` | Startup text console video (`CLK_VIDEO`, 640 × 480) |
 | 2 | 64 MHz | `gfx_clk` | V2 graphics, the DDR3 port (`DDRAM_CLK`) and the synthesizer DSP |
-| 3 | 32 MHz | `cpu_clk` | CPU, CSC, loaders, peripheral slots (including the PCM voices and mixer), input adapters and `hps_io` |
+| 3 | 32 MHz | `cpu_clk` | CPU, CSC, loaders, peripheral slots (including the PCM voices and mixer), the machine timebase, input adapters and `hps_io` |
 | 4 | 96 MHz, +1302 ps | `clk_pin` | Forwarded SDRAM clock only, through an inverting DDR output register |
 
-The reference emulator times the CPU at 16 MHz. The board runs it at 32 MHz ([decision](../decisions.md#clock-and-approved-cpu-upgrades-owner)).
+The reference emulator times the CPU at 16 MHz. The board runs it at 32 MHz ([decision](../decisions.md#clock-and-approved-cpu-upgrades-owner)). Guest time stays at 16 MHz: the system slot's timebase and both timers step on every second CPU clock while the guest runs.
 
 ### The SDRAM pin clock
 
@@ -191,18 +187,21 @@ There is one cold reset and one warm reset.
 | Load microcode | 1 | `.uco` | `cons32_download`: a C32U v4 image into the writable control store and dispatch RAM |
 | Load native image | 2 | `.c3n` | Native loader: a C32N v7 image into main RAM. The rest of RAM is cleared |
 | Load ROM | 3 | `.rom` | ROM loader: a raw 128 KiB image to `FFFE0000` |
-| Mount SCSI disk | S0 | `.img` | Disk slot: the guest's command, LBA, status and 512-byte sector window |
+| Boot disk | S0 | `.img`, `.vhd` | I/O adapter target 0 |
+| System disk, User disk, Disk 3–9 | SC1–SC9 | `.img`, `.vhd` | I/O adapter targets 1–9. MiSTer mounts them again at the next start |
 | Warm reset | `status[0]` | | Warm reset, as above |
+
+At start Main_MiSTer sends `boot0.rom` and `boot1.rom` from the core's folder, as indices `00` and `40`. The core treats them as the native image and the microcode, in that order. It also mounts `boot0.vhd` from the folder in `S0`. A folder holding these three files therefore starts unattended, with the system and user disks the menu remembers.
 
 **Downloads.** The HPS streams 16-bit words with an address. A loader stalls the stream through `ioctl_wait` when SDRAM is busy. The microcode image format is in [spec/microcode/format-v4.md](../../spec/microcode/format-v4.md).
 
-**Disk.** One image slot carries the 32 MiB raw disk. The disk device asks the HPS for one 512-byte sector by LBA (logical block address). The HPS fills or drains the sector buffer, which is published to the guest in one step when complete. Absent media, out-of-range requests, writes to a read-only image and short reads report an error. Host latency varies, so the guest uses the sector interrupt rather than timing.
+**Disks.** Ten image slots carry the I/O adapter's targets 0 to 9. Each slot latches its image's size in whole 512-byte blocks and MiSTer's read-only flag when the menu mounts it, and the mount raises a unit attention for the guest. For each block step the storage slot asks the HPS for one block of one slot by LBA (logical block address). The HPS fills or drains the shared buffer, which is published to the guest in one step when complete. Absent media, blocks past the end of the image, writes to a read-only image, short reads and a remount during a transfer report MEDIUM ERROR. Host latency varies, so the guest waits for IRQ 3 rather than timing.
 
 **Input.** The PS/2 keyboard stream, the mouse and four gamepads (buttons, both sticks and both triggers) each have an adapter on the CPU clock. They share one push into the system slot's event FIFO, with priority keyboard, then mouse, then gamepads. A gamepad port reports itself present on its first change. The event formats are in [devices](devices.md).
 
 **Video and audio out.** The startup console drives the framework's VGA-style input at 25.6 MHz with a 4:3 aspect ratio. V2 scanout writes the framebuffer in DDR3 and sets the scaler's framebuffer registers. The core's signed 16-bit stereo goes to the framework's audio output.
 
-**LEDs.** The user LED lights when the CPU has halted. The disk LED lights during sector transfers.
+**LEDs.** The user LED lights when the CPU has halted. The disk LED lights during block transfers on any slot.
 
 ## Checks
 
@@ -218,7 +217,8 @@ The RTL simulations, run from the repository root with Verilator 5 on Linux:
 |---|---|
 | [memory.sh](../../fpga/test/compact/memory.sh) | SDRAM transactions against a C oracle, both chips, prefetch, PCM traffic, warm reset and ROM upload |
 | [bus.sh](../../fpga/test/compact/bus.sh) | Isolation, the port contract, the SDRAM PHY with a chip model, and the bus with DMA, audio, graphics and interrupts |
-| [test.sh](../../fpga/test/compact/test.sh) | The whole machine. `--boot` loads the native image through the 16-bit loader, mounts the shell disk and waits for `ver` |
+| [test.sh](../../fpga/test/compact/test.sh) | The whole machine. `--boot` loads the native image through the 16-bit loader, mounts the shell disk and waits for `ver`. `--disk-boot` boots cold from `S0` through the disk loader, reads the kernel from FAT and checks that `ver` runs in user mode. `--mmu` runs the protected guests |
+| [system-io-test.sh](../../fpga/test/system-io-test.sh), [mister-machine-test.sh](../../fpga/test/mister-machine-test.sh) | The I/O adapter, native I/O, lists and sound against the model, from versioned full-core fixtures |
 | [phy-delay.sh](../../fpga/test/compact/phy-delay.sh) | The PHY's first-beat training across a sweep of simulated board delays |
 | [scaler_test.py](../../fpga/test/compact/scaler_test.py) | The adapted scaler against the original VHDL, cycle for cycle (needs GHDL) |
 
@@ -226,35 +226,36 @@ None of these measures real setup or hold times. Check placement and TimeQuest b
 
 ## Installing on a MiSTer
 
-The core names itself `CONS32` in its menu string, so the MiSTer menu looks for its files under `games/CONS32`.
+The core names itself `CONS32` in its menu string, so the MiSTer menu looks for its files under `games/CONS32`. Copy `output_files/CONS32.rbf` to `_Computer/CONS32.rbf`, or to another name that starts with `CONS32`. Use a fresh folder for each build, because the kernel, microcode and disks must come from the same software build. Never rebuild over a user disk in use.
 
-| Build output | Copy to the MiSTer SD card as |
-|---|---|
-| `output_files/CONS32.rbf` | `_Computer/CONS32.rbf`, or another name that starts with `CONS32` such as `CONS32_PP64.rbf` |
-| `build/kernel.c32n` | `games/CONS32/Kernel.c3n` |
-| `build/native-stack-v6-mmu.c32u` | `games/CONS32/Native.uco` |
-| `build/shell.img` | `games/CONS32/Shell.img`, the shell disk |
-| `build/system.img` | `games/CONS32/System.img`, the desktop disk |
+**Automatic disk boot.** This is the normal way to run the protected system.
 
-The menu accepts any file name with the right extension. The names above are a convention. Use a fresh folder for each build, because the kernel, microcode and disk must come from the same software build. Then, in the core's menu:
+| Build output | Copy to `games/CONS32` as | Role |
+|---|---|---|
+| `build/boot0.rom` | `boot0.rom` | Native disk loader. Reads `/KERNEL` from target 0, or `/KERNEL.OLD` if that fails |
+| `build/boot1.rom` | `boot1.rom` | The MMU microcode |
+| `build/boot0.vhd` | `boot0.vhd` | Boot disk, mounted in `S0` by itself |
+| `build/system0.vhd` | any name | System disk with `/BIN` and `/SYS`, selected once in the System disk slot |
+| `build/user0.vhd` | any name | User disk, mounted as `/HOME`, selected once in the User disk slot |
 
-1. Mount the disk image.
-2. Load the native image (`Kernel.c3n`).
-3. Load the microcode (`Native.uco`) last. The CPU starts when it is accepted.
+The native loader polls TEST UNIT READY until `S0` holds an image, and the kernel probes the other slots as it starts. With `S0` alone, put `/KERNEL` on a copy of the system disk, which then supplies `/` as well.
+
+**Loading by hand.** Copy `build/kernel.c32n` as `Kernel.c3n`, `build/native-stack-v6-mmu.c32u` as `Native.uco` and `build/shell.img` or `build/system.img` as a disk image. In the core's menu, mount the disk as the Boot disk, load the native image, then load the microcode last. The CPU starts when it is accepted.
 
 Type `ver` in the shell to check the system. *Warm reset* restarts the loaded microcode with memory kept.
 
 ## Limits
 
-- The fabric is 98% full with 8 PP groups and the split CPU. No current fit exists for 12 groups with the split CPU.
-- The post-fit isolation audit fails on four device pairs: the sequencer lists reach the native loader, the ROM loader and RAM, and the private CPU reaches the interrupt controller. Timing closes, but the build script reports these.
+- The fabric is 92% full by ALMs with 8 PP groups and the split CPU, and timing closes only for some placement seeds. No current fit exists for 12 groups with the split CPU.
+- The post-fit isolation audit fails on four device pairs: the sequencer lists reach the native loader, the ROM loader and RAM, and the CPU snoop merge reaches interrupt pending bit 8. All have positive slack, but the build script reports these.
+- The core needs the dual-chip SDRAM board. A 32 MiB module cannot hold main RAM, the sample store and the ROM.
 - The SDC's board delays are assumptions. They have not been measured on a board.
 
 ## Planned
 
 Approved and in progress, not yet in the board build:
 
-- A branch predictor, a radix-4 divider and a five-stage CPU pipeline. The split CPU in build 86 already instantiates a first branch predictor (`cons32_predict.sv`) and radix-4 divider (`cons32_radix4.sv`), but neither upgrade is finished, and the five-stage pipeline is not in the board build. See [fpga/processor/split](../../fpga/processor/split/README.md) and [CPU](cpu.md).
+- A branch predictor, a radix-4 divider and a five-stage CPU pipeline. The board's split CPU already instantiates a first branch predictor (`cons32_predict.sv`) and radix-4 divider (`cons32_radix4.sv`), but neither upgrade is finished, and the five-stage pipeline is not in the board build. See [fpga/processor/split](../../fpga/processor/split/README.md) and [CPU](cpu.md).
 - The hardware specification freezes once the SDRAM work is finished ([decision](../decisions.md#clock-and-approved-cpu-upgrades-owner)).
 
 ## Where it lives
@@ -263,6 +264,7 @@ Approved and in progress, not yet in the board build:
 |---|---|
 | Board hardware contract | [spec/devices/mister-compact-v2.md](../../spec/devices/mister-compact-v2.md) |
 | Board wrapper, PLL and menu | [fpga/mister/compact/emu.sv](../../fpga/mister/compact/emu.sv) |
+| Storage slot and I/O adapter | [fpga/io/compact/cons32_csc_system.sv](../../fpga/io/compact/cons32_csc_system.sv) (`cons32_csc_disk`), [fpga/io/cons32_disk.sv](../../fpga/io/cons32_disk.sv), [fpga/io/cons32_adapter.sv](../../fpga/io/cons32_adapter.sv) |
 | Machine interconnect | [fpga/mister/compact/cons32_machine.sv](../../fpga/mister/compact/cons32_machine.sv) |
 | Board synchronisers | [fpga/mister/compact/cons32_board_sync.sv](../../fpga/mister/compact/cons32_board_sync.sv) |
 | Microcode loader | [fpga/mister/cons32_download.sv](../../fpga/mister/cons32_download.sv) |
@@ -286,5 +288,5 @@ Approved and in progress, not yet in the board build:
 | [fpga/memory](../../fpga/memory) | SDRAM | `compact/` (the PSX-derived 96 MHz controller and its port) and `cons32_ram_bus.sv` |
 | [fpga/graphic](../../fpga/graphic) | V2 graphics | `compact/`, staged as `gfx/` |
 | [fpga/sound](../../fpga/sound) | Sound | `compact/` (PCM voices and the audio endpoint) and `synth/` (the 64 MHz synthesizer) |
-| [fpga/io](../../fpga/io) | Devices and loaders | `compact/` (system slot, disk slot, interrupts, boot console, DMA lists) and the shared disk, input, timer, text and loader files |
+| [fpga/io](../../fpga/io) | Devices and loaders | `compact/` (system slot, storage slot, interrupts, boot console, DMA lists) and the shared I/O adapter, disk, input, timer, text and loader files |
 | [fpga/mister](../../fpga/mister) | Board | `compact/` (wrapper, machine, synchronisers), `cons32_download.sv`, the SDC and the build scripts |

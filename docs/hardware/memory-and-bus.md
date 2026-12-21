@@ -23,7 +23,7 @@ The machine has two pools of memory. No transaction crosses from one pool to the
 
 | Pool | Memory on MiSTer | Holds | Who reaches it | Timing |
 | --- | --- | --- | --- | --- |
-| CPU pool | SDRAM | Main RAM, the sound device's sample RAM and the ROM image | The CPU and the list engines through the CSC. The sound device reads samples through its own PCM port | Fixed by the bus contract |
+| CPU pool | SDRAM | Main RAM, the sound device's 4 MiB sample RAM and the ROM image | The CPU and the list engines through the CSC. The sound device reads samples through its own PCM port | Fixed by the bus contract |
 | VRAM pool | DDR3 | Raster pages, surfaces, tilesets, maps | The graphics engines and the display scanout only | Elastic, bounded by the graphics cost model |
 
 - **No CPU address reaches VRAM.** VRAM has its own byte addresses, from 0 to `VRAM_SIZE − 1`.
@@ -36,7 +36,7 @@ The machine has two pools of memory. No transaction crosses from one pool to the
   FIFO into VRAM through its own DDR3 port. Nothing moves from VRAM back to RAM. Pixels that the CPU
   draws become uploads, and copies inside VRAM use the graphics command processor. See
   [the upload window](../../spec/devices/mmio-v14-upload.md).
-- **Sample RAM is a private partition** of the same SDRAM, 256 KiB, placed after main RAM and before
+- **Sample RAM is a private partition** of the same SDRAM, 4 MiB, placed after main RAM and before
   the ROM image. The CPU fills it through a byte cursor at `F005B000` and a data port at `F005B004`,
   and the twelve PCM voices read it over the PCM port. It has no CPU alias.
 
@@ -74,14 +74,14 @@ The device range `F004B000–F005FFFF` holds these blocks on the board. The
 | `F0050000` | Palette, 256 entries | 0, graphics |
 | `F0051000` | Input event FIFO | 3, system I/O |
 | `F0052000` | Timers 0 and 1 | 3, system I/O |
-| `F0054000` | Disk sector buffer (`F0054000`) and registers (`F0054200`) | 2, disk |
+| `F0054000` | Block medium page: the 512-byte buffer (`F0054000`), the v9 disk registers (`F0054200`) and the I/O adapter (`F0054210`–`F005422C`) | 2, disk |
 | `F0056000` | Startup console mode, cursor and style | 3, system I/O |
 | `F0057000` | Text RAM, 80 × 30 cells | 3, system I/O |
 | `F005A000` | Interrupt controller: pending, enable, acknowledge | 3, system I/O |
 | `F005B000` | Sound: sample cursor, twelve PCM voices, synthesizer | 1, sound |
 | `F005C000` | Graphics V2 registers, Copper control, upload control | 0, graphics |
 | `F005D000` | `RAM_SIZE`, read only | Answered by the CSC |
-| `F005E018` | `SYSTEM_FEATURES`, read only, reads 8 on the board | Answered by the CSC |
+| `F005E018` | `SYSTEM_FEATURES`, read only, reads 24 on the board | Answered by the CSC |
 | `F005E100`, `F005E180` | List engines 0 and 1 | Inside the CSC |
 
 The reference model also has mailboxes at `F0055000`. The board's CSC does not decode them, so they
@@ -106,10 +106,11 @@ CSC refuses them with reason 1 and never routes them to RAM.
 ### RAM size
 
 `RAM_SIZE` at `F005D000` reports the size of main RAM in bytes. It is a whole number of MiB, at
-least 16 MiB, and the C model accepts up to 256 MiB. The board reports 16 MiB (`01000000`). A
-32 MiB board profile exists in the RTL (`RAM_BITS=25`) but is not the default
-([decision](../decisions.md#ram-size-is-reported)). Software never assumes a size: the kernel
-reads `RAM_SIZE` at boot and places its top-of-RAM structures from it.
+least 16 MiB, and the C model accepts up to 256 MiB. The board reports 32 MiB (`02000000`), built
+with `RAM_BITS=25`, and the V2 emulator defaults to the same size. A 16 MiB RTL profile
+(`RAM_BITS=24`) remains for tests ([decision](../decisions.md#ram-size-is-reported)). Software
+never assumes a size: the kernel reads `RAM_SIZE` at boot and places its top-of-RAM structures from
+it. It is physical capacity, never a bound on a user pointer.
 
 ## Kernel memory layout
 
@@ -130,7 +131,31 @@ Placed memory cannot move, so taking code from one end and heaps from the other 
 against fragmentation. The kernel offers only page calls (`PagesTake`, `PagesTakeCode`, `PagesGive`);
 each program's own C library manages its heap. The layout is specified in
 [kernel ABI v2](../../spec/abi/kernel-v2.md#memory-map) and still holds in the current
-[kernel ABI v14](../../spec/abi/kernel-v14.md).
+[kernel ABI v20](../../spec/abi/kernel-v20.md). The page tables of protected programs and the frames
+mapped into them come from the same page pool.
+
+### A program's address space
+
+A program in user mode sees a 4 GiB virtual address space of its own. The MMU maps each of its
+4 KiB pages to a frame of main RAM, so the program's view does not depend on the installed RAM
+size. Every page not listed below is absent, including device addresses, which the kernel's drivers
+handle ([kernel v18](../../spec/abi/kernel-v18.md#address-map),
+[kernel v19](../../spec/abi/kernel-v19.md#additional-mappings)).
+
+| Virtual range, end excluded | Use |
+| --- | --- |
+| `00000000–00002000` | Unmapped guard, page zero included |
+| `00002000–00004000` | Shared read-only executable slots and stubs for kernel calls |
+| `00010000–00300000` | Small image, from the low end |
+| `00300000–00400000` | Parameters, pair heap, arguments and the two bounded stacks |
+| `00400000–00800000` | Pair reservations |
+| `00800000–00C00000` | Sequencer DATA views, 1 MiB per bank |
+| `01000000–30000000` | Large image |
+| `30000000–40000000` | Shared memory, console pixel views and reserved read-only views |
+| `40000000–F0000000` | Private heap reservations, highest address first |
+
+The kernel maps stack pages on first touch and repairs the fault. Threads of one program share its
+mappings and have private stacks.
 
 ## The central service controller
 
@@ -218,7 +243,8 @@ cannot reset or stall the rest of the machine.
 The two list engines are small DMA sequencers inside the CSC
 ([decision](../decisions.md#cpu-priority-and-list-engines)). Each is started on its own and runs a
 list of two-word instructions from RAM. A list write looks like a CPU write to the device that
-receives it.
+receives it. A list reaches any physical address, so the kernel owns both banks. Programs submit
+DMA as kernel sequencer jobs (below).
 
 | Register bank | Base |
 | --- | --- |
@@ -246,9 +272,19 @@ Bits 31–28 of an instruction's first word hold the opcode:
 | 7 | JUMP | Jump to a pair index |
 
 A COPY descriptor holds two byte addresses, a 19-bit word count and a direction bit. A list can hold
-up to 8,191 pairs and 256 descriptors. Both lists share IRQ 8. There is no timed WAIT and no private
-PCM path. The kernel acknowledges IRQ 8 and leaves list programming, and the event register, to the
-application. [MiSTer compact V2](../../spec/devices/mister-compact-v2.md#dma) has the full encoding.
+up to 8,191 pairs and 256 descriptors. Both lists share IRQ 8, and there is no pending register for
+it: the kernel reads the EVENTS register of each bank that holds a job. There is no timed WAIT, no
+private PCM path and no system disk channel. [MiSTer compact V2](../../spec/devices/mister-compact-v2.md#dma)
+has the full encoding.
+
+**Sequencer jobs.** The kernel runs its sequencer jobs (`SeqOpen`, `SeqData`, `SeqWait` and the
+rest) on the two banks, one job per bank. The hardware has no generation, authority or bounds
+registers, so the kernel keeps them in a shadow and checks each job once at open: every opcode and
+jump target, every MOVE target against the job's authority, and every COPY descriptor against the
+job's private DATA allocation and the allowed device endpoints. A job that passes runs at the
+engine's full speed. A program that stores to a bank's START is terminated
+([ADR 0075](../../archive/adr/0075-sequencer-jobs-on-compact-dma.md),
+[kernel v17](../../spec/abi/kernel-v17.md#sequencer-jobs)).
 
 **Software admits COPY.** The hardware moves aligned whole words and has no checks beyond decode.
 Software checks each descriptor's alignment, extent, direction and authority before it starts a list.
@@ -266,6 +302,7 @@ the MiSTer PSX core's SDRAM controller.
 | Property | Value |
 | --- | --- |
 | Clock | 96 MHz, three memory clocks per CPU clock. A phase-shifted 96 MHz output drives the SDRAM pin clock |
+| Layout | SDRAM byte offsets: main RAM at `00000000–01FFFFFF`, sample RAM at `02000000–023FFFFF`, ROM backing at `02400000–0241FFFF`. The 36.125 MiB need the dual-chip SDRAM module |
 | Mode | CAS latency 2, burst length 2, sequential |
 | Line read | Four back-to-back BL2 reads: 16 bytes, low half of each word first |
 | Writes | Single-column writes, up to eight for a 16-byte line; the last command auto-precharges |
@@ -302,9 +339,11 @@ the CSC sees is a physical address: the cache, both list engines and all decode 
 addresses, so protection never slows physical bus service
 ([decision](../decisions.md#memory-protection)). User page zero always faults, and no user mapping
 can reach ROM or devices. The MMU's page-table walker reads its tables over the CPU's own bus port.
-The tables live in main RAM and lists must not touch them. The MMU is in the RTL from build 86, and
-the default software boots in privileged identity mode. [The CPU page](cpu.md) covers translation in
-depth; [the split CPU's MMU notes](../../fpga/processor/split/mmu.md) hold the RTL contract.
+The tables live in main RAM and lists must not touch them. The kernel runs physically in supervisor
+mode and starts every program in user mode in its own address space. [The CPU page](cpu.md) covers
+translation in depth; [the split CPU's MMU notes](../../fpga/processor/split/mmu.md) hold the RTL
+contract and [protected profile v1](../../spec/microarchitecture/protected-profile-v1.md) the C
+model's.
 
 ## Planned
 
@@ -320,9 +359,10 @@ These items are approved and not finished.
 | Part | Path |
 | --- | --- |
 | Bus contract | [spec/bus/memory-v9.md](../../spec/bus/memory-v9.md) |
-| Device map | [spec/devices/mmio-v14.md](../../spec/devices/mmio-v14.md), [spec/devices/mmio-v14-upload.md](../../spec/devices/mmio-v14-upload.md) |
+| Device map | [spec/devices/mmio-v15.md](../../spec/devices/mmio-v15.md), [spec/devices/mmio-v14.md](../../spec/devices/mmio-v14.md), [spec/devices/mmio-v14-upload.md](../../spec/devices/mmio-v14-upload.md) |
 | Board contract | [spec/devices/mister-compact-v2.md](../../spec/devices/mister-compact-v2.md) |
-| Kernel layout | [spec/abi/kernel-v2.md](../../spec/abi/kernel-v2.md), [spec/abi/kernel-v14.md](../../spec/abi/kernel-v14.md), [kernel/memory.c](../../kernel/memory.c), [kernel/slots.c](../../kernel/slots.c) |
+| Kernel layout | [spec/abi/kernel-v2.md](../../spec/abi/kernel-v2.md), [spec/abi/kernel-v18.md](../../spec/abi/kernel-v18.md), [spec/abi/kernel-v19.md](../../spec/abi/kernel-v19.md), [kernel/memory.c](../../kernel/memory.c), [kernel/slots.c](../../kernel/slots.c), [kernel/protected/](../../kernel/protected/) |
+| Kernel DMA jobs | [kernel/seq_bank.c](../../kernel/seq_bank.c), [kernel/seq_admit.c](../../kernel/seq_admit.c) |
 | C model: RAM and ROM | [hardware/memory/bus.c](../../hardware/memory/bus.c), [hardware/include/cons32.h](../../hardware/include/cons32.h) |
 | C model: devices and refresh | [hardware/devices/bus.c](../../hardware/devices/bus.c), [hardware/cpu/refresh.h](../../hardware/cpu/refresh.h) |
 | C model: list engines | [hardware/cpu/list_engine.c](../../hardware/cpu/list_engine.c), [hardware/cpu/list_compact.c](../../hardware/cpu/list_compact.c) |
@@ -331,7 +371,7 @@ These items are approved and not finished.
 | SDRAM RTL | [fpga/memory/compact/cons32_psx96.sv](../../fpga/memory/compact/cons32_psx96.sv), [cons32_psx_port.sv](../../fpga/memory/compact/cons32_psx_port.sv) |
 | Board wiring | [fpga/mister/compact/cons32_machine.sv](../../fpga/mister/compact/cons32_machine.sv) |
 | CSC design notes | [fpga/mister/csc-io.md](../../fpga/mister/csc-io.md), [csc-map.md](../../fpga/mister/csc-map.md), [csc-shared-bus.md](../../fpga/mister/csc-shared-bus.md) |
-| Host | [simulator/machine/config.odin](../../simulator/machine/config.odin), [spec/abi/c-odin-v22.md](../../spec/abi/c-odin-v22.md) |
+| Host | [simulator/machine/config.odin](../../simulator/machine/config.odin), [spec/abi/c-odin-v23.md](../../spec/abi/c-odin-v23.md) |
 | C tests | [tests/components/cpu_memory_test.c](../../tests/components/cpu_memory_test.c), [cpu_refresh_test.c](../../tests/components/cpu_refresh_test.c), [cpu_list_compact_test.c](../../tests/components/cpu_list_compact_test.c) |
 | RTL tests | [fpga/test/compact/csc_test.sv](../../fpga/test/compact/csc_test.sv), [psx_test.sv](../../fpga/test/compact/psx_test.sv), [psx_copy_test.sv](../../fpga/test/compact/psx_copy_test.sv) |
 | Host tests | [simulator/machine/ram_size_test.odin](../../simulator/machine/ram_size_test.odin) |

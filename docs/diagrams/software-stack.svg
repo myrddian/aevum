@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM software stack</title>
-  <desc id="desc">Programs and applications sit on the shells, the GUI desktop and the language systems, which use the libraries and the C library. Everything reaches the kernel through its export table; the kernel runs tasks, the file system, consoles and sessions, and owns the devices. Below it, the boot stage starts the kernel, and the microcode defines the native instruction set that runs on the C17 model or the MiSTer board. On the host, the toolchain builds programs, disk images and microcode.</desc>
+  <desc id="desc">Programs and applications sit on the shells, the GUI desktop and the language systems, which use the libraries and the C library. All of these run in user mode, each program in its own protected address space, and reach the kernel through system calls, trapped device accesses and driver requests. The kernel runs in supervisor mode: it runs processes, threads and tasks, builds the MMU tables, keeps the file system on the volumes of the I/O adapter, the consoles and sessions, and owns the devices through its drivers. Below it, the boot stage starts the kernel, embedded in the native image or read from the boot disk, and the microcode, with its MMU handlers, defines the native instruction set that runs on the C17 model or the MiSTer board. On the host, the toolchain builds programs, disk images and microcode.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -47,8 +47,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
   <!-- Programs -->
   <rect x="40" y="118" width="1120" height="128" rx="14" class="out"/>
-  <text x="64" y="150" class="tag">PROGRAMS AND APPLICATIONS</text>
-  <rect x="64" y="166" width="196" height="60" rx="10" class="gfx"/><text x="162" y="203" class="med mid">CREATE studio</text>
+  <text x="64" y="150" class="tag">PROGRAMS AND APPLICATIONS · USER MODE, ONE ADDRESS SPACE EACH</text>
+  <rect x="64" y="166" width="196" height="60" rx="10" class="gfx"/><text x="162" y="194" class="med mid">CREATE, TERM</text><text x="162" y="216" class="sub mid">LIBKIT windows</text>
   <rect x="276" y="166" width="150" height="60" rx="10" class="gfx"/><text x="351" y="203" class="med mid">EMACS</text>
   <rect x="442" y="166" width="190" height="60" rx="10" class="snd"/><text x="537" y="203" class="med mid">MUSIC, PIXEL</text>
   <rect x="648" y="166" width="230" height="60" rx="10" class="gfx"/><text x="763" y="203" class="med mid">Demos and examples</text>
@@ -59,12 +59,12 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="64" y="294" class="tag">SHELLS, DESKTOP AND LANGUAGES</text>
   <rect x="64" y="310" width="236" height="60" rx="10" class="cpu"/><text x="182" y="338" class="med mid">SHELL</text><text x="182" y="360" class="sub mid">pipes, redirects, jobs</text>
   <rect x="316" y="310" width="236" height="60" rx="10" class="cpu"/><text x="434" y="338" class="med mid">Lisp REPL</text><text x="434" y="360" class="sub mid">a live, compiled world</text>
-  <rect x="568" y="310" width="236" height="60" rx="10" class="gfx"/><text x="686" y="338" class="med mid">GUI desktop</text><text x="686" y="360" class="sub mid">windows, menus, icons</text>
+  <rect x="568" y="310" width="236" height="60" rx="10" class="gfx"/><text x="686" y="338" class="med mid">GUI desktop</text><text x="686" y="360" class="sub mid">Run box, taskbar, objects</text>
   <rect x="820" y="310" width="316" height="60" rx="10" class="cpu"/><text x="978" y="338" class="med mid">BASIC, Logo</text><text x="978" y="360" class="sub mid">interpreters on the machine</text>
 
   <!-- Libraries -->
   <rect x="40" y="406" width="1120" height="150" rx="14" class="out"/>
-  <text x="64" y="438" class="tag">LIBRARIES</text>
+  <text x="64" y="438" class="tag">LIBRARIES · LINKED INTO EACH PROGRAM</text>
   <rect x="64" y="454" width="196" height="40" rx="10" class="gfx"/><text x="162" y="480" class="med mid">LIBKIT, libgui</text>
   <rect x="276" y="454" width="224" height="40" rx="10" class="gfx"/><text x="388" y="480" class="med mid">libgfx, libg2, libpp</text>
   <rect x="516" y="454" width="226" height="40" rx="10" class="gfx"/><text x="629" y="480" class="med mid">libscene, libdraw</text>
@@ -74,23 +74,23 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
   <!-- Kernel -->
   <rect x="40" y="572" width="1120" height="170" rx="14" class="csc"/>
-  <text x="64" y="604" class="tag">KERNEL</text>
-  <rect x="64" y="620" width="1072" height="36" rx="10" class="cpu"/><text x="600" y="644" class="med mid">Export table: the kernel API that every program and library calls</text>
-  <rect x="64" y="668" width="200" height="56" rx="10" class="cpu"/><text x="164" y="694" class="med mid">Tasks</text><text x="164" y="714" class="sub mid">scheduler, ELF loader</text>
-  <rect x="278" y="668" width="200" height="56" rx="10" class="mem"/><text x="378" y="694" class="med mid">Memory</text><text x="378" y="714" class="sub mid">page pool, heap</text>
-  <rect x="492" y="668" width="200" height="56" rx="10" class="io"/><text x="592" y="694" class="med mid">File system</text><text x="592" y="714" class="sub mid">FAT v3, one lock</text>
+  <text x="64" y="604" class="tag">KERNEL · SUPERVISOR MODE</text>
+  <rect x="64" y="620" width="1072" height="36" rx="10" class="cpu"/><text x="600" y="644" class="med mid">130 exports by SYSCALL · trapped devices (VxD) · driver requests</text>
+  <rect x="64" y="668" width="200" height="56" rx="10" class="cpu"/><text x="164" y="694" class="med mid">Tasks</text><text x="164" y="714" class="sub mid">processes, threads</text>
+  <rect x="278" y="668" width="200" height="56" rx="10" class="mem"/><text x="378" y="694" class="med mid">Memory</text><text x="378" y="714" class="sub mid">page pool, MMU tables</text>
+  <rect x="492" y="668" width="200" height="56" rx="10" class="io"/><text x="592" y="694" class="med mid">File system</text><text x="592" y="714" class="sub mid">FAT v3 volumes, lock</text>
   <rect x="706" y="668" width="210" height="56" rx="10" class="io"/><text x="811" y="694" class="med mid">Consoles</text><text x="811" y="714" class="sub mid">sessions, input</text>
-  <rect x="930" y="668" width="206" height="56" rx="10" class="gfx"/><text x="1033" y="694" class="med mid">Devices</text><text x="1033" y="714" class="sub mid">owners, lending</text>
+  <rect x="930" y="668" width="206" height="56" rx="10" class="gfx"/><text x="1033" y="694" class="med mid">Devices</text><text x="1033" y="714" class="sub mid">owners, drivers</text>
 
   <!-- Boot, microcode, hardware -->
   <rect x="40" y="758" width="1120" height="64" rx="14" class="io"/>
-  <text x="64" y="797" class="tag">BOOT</text><text x="160" y="797" class="sub">Reset microcode starts the boot stage, which moves the kernel to the top of RAM; /SYS/BOOT.CFG names the session</text>
+  <text x="64" y="797" class="tag">BOOT</text><text x="160" y="797" class="sub">Reset microcode starts the boot stage; it moves the kernel, embedded or read from the boot disk, to the top of RAM</text>
   <rect x="40" y="838" width="1120" height="64" rx="14" class="cpu"/>
-  <text x="64" y="877" class="tag">MICROCODE</text><text x="200" y="877" class="sub">Writable control store defines native ISA v7, the instruction set all code compiles to</text>
+  <text x="64" y="877" class="tag">MICROCODE</text><text x="200" y="877" class="sub">Writable control store defines native ISA v7; its MMU handlers add user mode and SYSCALL</text>
   <rect x="40" y="918" width="550" height="96" rx="14" class="mem"/>
   <text x="64" y="952" class="tag">C17 REFERENCE MODEL</text><text x="64" y="980" class="sub">Run by the desktop, monitor and MCP server</text><text x="64" y="1000" class="sub">through the versioned C ABI</text>
   <rect x="610" y="918" width="550" height="96" rx="14" class="mem"/>
-  <text x="634" y="952" class="tag">MISTER BOARD</text><text x="634" y="980" class="sub">The FPGA core; same software, disk image</text><text x="634" y="1000" class="sub">mounted from the SD card</text>
+  <text x="634" y="952" class="tag">MISTER BOARD</text><text x="634" y="980" class="sub">The FPGA core; same software, boot, system</text><text x="634" y="1000" class="sub">and user disks mounted from the SD card</text>
 
   <!-- Host toolchain -->
   <rect x="1220" y="118" width="340" height="896" rx="14" class="out"/>

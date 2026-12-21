@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1060" viewBox="0 0 1500 1060" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 sound device</title>
-  <desc id="desc">The CPU reaches the sound device through 32-bit MMIO at F005B000. A cursor and data port fill a private 256 KiB sample store in SDRAM through the PCM engine's own memory port. Twelve PCM voices and the 64 MHz synth DSP, running either the factory instrument or one guest program, produce sums on every 44.1 kHz tick. The mixer routes them dry or through the state-variable filter, applies master volume and drives the board's 16-bit stereo audio; sample and ramp events raise IRQ 5.</desc>
+  <desc id="desc">The CPU reaches the sound device through 32-bit MMIO at F005B000. A cursor and data port fill a private 4 MiB sample store in SDRAM through the PCM engine's own memory port. Twelve PCM voices and the 64 MHz synth DSP, running either the factory instrument or one guest program, produce sums on every 44.1 kHz tick. The mixer routes them dry or through the state-variable filter, applies master volume and drives the board's 16-bit stereo audio; sample and ramp events raise IRQ 5.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -87,8 +87,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
   <rect x="40" y="570" width="280" height="112" rx="12" class="mem"/>
   <text x="180" y="603" class="med mid">Private sample store</text>
-  <text x="180" y="632" class="sub mid">256 KiB in SDRAM</text>
-  <text x="180" y="658" class="sub mid">above the 16 MiB guest RAM</text>
+  <text x="180" y="632" class="sub mid">4 MiB in SDRAM</text>
+  <text x="180" y="658" class="sub mid">above the 32 MiB guest RAM</text>
   <path d="M140 514V568" class="link"/>
   <path d="M220 570V516" class="data"/>
 

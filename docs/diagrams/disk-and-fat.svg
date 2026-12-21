@@ -6,10 +6,10 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160" role="img" aria-labelledby="title desc">
-  <title id="title">ÆVUM 32 disk controller and the FAT v3 layout</title>
-  <desc id="desc">The top half shows the disk controller at F0054000 running one asynchronous command at a time: the kernel writes the LBA and a READ or WRITE command, the medium backend answers in its own time, and the controller raises IRQ 3 before the kernel copies the 512-byte buffer and acknowledges.
-    The backend is a 32 MiB image in the emulator or an image file on the MiSTer SD card served by the HPS.
-    The bottom half shows the FAT v3 layout of the 65,536-sector medium: the boot block with the C32F magic and geometry, the 256-sector allocation table, the 32-sector root directory and the data clusters.</desc>
+  <title id="title">ÆVUM 32 I/O adapter and the FAT v3 layout</title>
+  <desc id="desc">The top half shows a READ(10) on the I/O adapter at F0054210: the kernel writes TARGET and the command descriptor block and writes ISSUE 1, the adapter asks the target's medium for one block at a time and raises IRQ 3 when a block is in the 512-byte buffer, and the kernel copies the block and writes ISSUE 2 for the next one or ISSUE 3 to release the adapter.
+    Target 0 is a resident 32 MiB medium in the emulator and targets 1 to 9 are host files; on the MiSTer all ten targets are image slots served by the HPS.
+    The bottom half shows the FAT v3 layout of a full 65,536-sector volume: the boot block with the C32F magic and geometry, the 256-sector allocation table, the 32-sector root directory and the data clusters.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -41,64 +41,68 @@ See LICENSE for the terms governing use, modification, and redistribution.
     <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
   </defs>
   <rect width="100%" height="100%" fill="#fbfcfe"/>
-  <text x="40" y="56" class="title">ÆVUM 32 disk and FAT v3</text>
-  <text x="42" y="88" class="sub">One asynchronous sector command at a time, on a fixed 32 MiB medium of 65,536 sectors of 512 bytes.</text>
-  <text x="40" y="134" class="tag">A READ, STEP BY STEP</text>
-  <text x="560" y="134" class="tag">DISK CONTROLLER · F0054000</text>
-  <text x="1200" y="134" class="tag">MEDIUM BACKEND</text>
+  <text x="40" y="56" class="title">ÆVUM 32 I/O adapter and FAT v3</text>
+  <text x="42" y="88" class="sub">A SCSI-2-style adapter for ten disk targets. One command at a time, 1 to 32 blocks of 512 bytes, one block per handshake.</text>
+  <text x="40" y="134" class="tag">A READ(10), STEP BY STEP</text>
+  <text x="560" y="134" class="tag">I/O ADAPTER · F0054000</text>
+  <text x="1200" y="134" class="tag">MEDIA, ONE PER TARGET</text>
   <rect x="40" y="150" width="340" height="360" rx="12" class="cpu"/>
-  <text x="60" y="186" class="head">File-system task</text>
-  <text x="60" y="214" class="sub">In the kernel, holding the</text>
-  <text x="60" y="238" class="sub">file-system lock.</text>
-  <text x="60" y="276" class="sub">Sleeps on IRQ 3 while STATUS</text>
-  <text x="60" y="300" class="sub">is BUSY, so other tasks run.</text>
-  <text x="60" y="338" class="sub">Copies the buffer with MOVEW.</text>
-  <text x="60" y="376" class="sub">A WRITE fills the buffer</text>
-  <text x="60" y="400" class="sub">before step 2 and reads</text>
-  <text x="60" y="424" class="sub">nothing back in step 4.</text>
-  <text x="60" y="462" class="sub">Early boot polls STATUS.</text>
+  <text x="60" y="186" class="head">Kernel driver</text>
+  <text x="60" y="214" class="sub">Runs as the task making the</text>
+  <text x="60" y="238" class="sub">file call, holding the disk lock.</text>
+  <text x="60" y="276" class="sub">Sleeps on IRQ 3 while STATE</text>
+  <text x="60" y="300" class="sub">is busy, so other tasks run.</text>
+  <text x="60" y="338" class="sub">Copies each block with MOVEW.</text>
+  <text x="60" y="376" class="sub">A WRITE(10) fills the buffer</text>
+  <text x="60" y="400" class="sub">before ISSUE 1 and before</text>
+  <text x="60" y="424" class="sub">each ISSUE 2.</text>
+  <text x="60" y="462" class="sub">A UNIT ATTENTION remounts.</text>
   <rect x="560" y="150" width="460" height="360" rx="12" class="io"/>
-  <text x="580" y="194" class="pin">F0054000</text>
-  <text x="680" y="194">Sector buffer, 512 bytes</text>
-  <text x="580" y="240" class="pin">F0054200</text>
-  <text x="680" y="240">LBA, 0 to SECTORS − 1</text>
-  <text x="580" y="286" class="pin">F0054204</text>
-  <text x="680" y="286">STATUS (read only)</text>
-  <text x="680" y="310" class="sub">0 idle · 1 busy · 2 complete</text>
-  <text x="680" y="332" class="sub">3 bad LBA · 4 I/O error</text>
-  <text x="580" y="384" class="pin">F0054208</text>
-  <text x="680" y="384">COMMAND (write only)</text>
-  <text x="680" y="408" class="sub">0 acknowledge · 1 read · 2 write</text>
-  <text x="580" y="458" class="pin">F005420C</text>
-  <text x="680" y="458">SECTORS = 65,536 (read only)</text>
-  <text x="790" y="545" class="sub mid">While BUSY, the buffer, LBA and COMMAND refuse with Busy (4).</text>
+  <text x="580" y="186" class="pin">F0054000</text>
+  <text x="680" y="186">Buffer, 512 bytes</text>
+  <text x="580" y="226" class="pin">F0054210</text>
+  <text x="680" y="226">TARGET, 0–15</text>
+  <text x="580" y="262" class="pin">F0054214</text>
+  <text x="680" y="262">CDB0–CDB2, 12 bytes</text>
+  <text x="580" y="298" class="pin">F0054220</text>
+  <text x="680" y="298">ISSUE (write only)</text>
+  <text x="680" y="320" class="sub">1 start · 2 continue · 3 release</text>
+  <text x="580" y="356" class="pin">F0054224</text>
+  <text x="680" y="356">STATE (read only)</text>
+  <text x="680" y="378" class="sub">0 idle · 1 busy · 2 done</text>
+  <text x="680" y="400" class="sub">3 selection timeout · 4 data</text>
+  <text x="580" y="436" class="pin">F0054228</text>
+  <text x="680" y="436">SCSI_STATUS: GOOD or CHECK</text>
+  <text x="580" y="472" class="pin">F005422C</text>
+  <text x="680" y="472">RESIDUE, bytes still to move</text>
+  <text x="790" y="545" class="sub mid">While busy, the buffer, TARGET, the CDB, ISSUE 1 and ISSUE 3 refuse with Busy (4).</text>
   <path d="M380 215H556" class="link"/>
-  <text x="470" y="205" class="sub mid">1  write LBA</text>
+  <text x="470" y="205" class="sub mid">1  TARGET, CDB</text>
   <path d="M380 275H556" class="link"/>
-  <text x="470" y="265" class="sub mid">2  COMMAND 1</text>
+  <text x="470" y="265" class="sub mid">2  ISSUE 1</text>
   <path d="M560 335H384" class="signal"/>
-  <text x="470" y="325" class="sub mid">3  IRQ 3</text>
+  <text x="470" y="325" class="sub mid">3  IRQ 3, data</text>
   <path d="M560 395H384" class="data"/>
   <text x="470" y="385" class="sub mid">4  copy 512 bytes</text>
   <path d="M380 455H556" class="link"/>
-  <text x="470" y="445" class="sub mid">5  COMMAND 0</text>
+  <text x="470" y="445" class="sub mid">5  ISSUE 2 or 3</text>
   <rect x="1200" y="150" width="360" height="360" rx="12" class="out"/>
   <rect x="1220" y="170" width="320" height="140" rx="10" class="mem"/>
   <text x="1240" y="204" class="med">Reference emulator</text>
-  <text x="1240" y="232" class="sub">32 MiB image in device state,</text>
-  <text x="1240" y="256" class="sub">loaded from a host file and</text>
-  <text x="1240" y="280" class="sub">written back to it.</text>
+  <text x="1240" y="232" class="sub">Target 0: resident 32 MiB</text>
+  <text x="1240" y="256" class="sub">medium in device state.</text>
+  <text x="1240" y="280" class="sub">Targets 1–9: --disk N=FILE.</text>
   <rect x="1220" y="330" width="320" height="160" rx="10" class="mem"/>
   <text x="1240" y="364" class="med">MiSTer board</text>
-  <text x="1240" y="392" class="sub">Image file on the SD card,</text>
-  <text x="1240" y="416" class="sub">mounted as S0 from the OSD.</text>
-  <text x="1240" y="440" class="sub">The HPS moves each sector</text>
-  <text x="1240" y="464" class="sub">as 256 halfwords.</text>
+  <text x="1240" y="392" class="sub">Ten OSD slots, S0 and</text>
+  <text x="1240" y="416" class="sub">SC1–SC9, files on the SD card.</text>
+  <text x="1240" y="440" class="sub">The HPS moves each block;</text>
+  <text x="1240" y="464" class="sub">a mount raises UNIT ATTENTION.</text>
   <path d="M1020 260H1196" class="link"/>
-  <text x="1110" y="250" class="sub mid">LBA, command</text>
+  <text x="1110" y="250" class="sub mid">target, LBA</text>
   <path d="M1200 400H1024" class="data"/>
-  <text x="1110" y="390" class="sub mid">sector or error</text>
-  <text x="40" y="604" class="tag">FAT V3 ON THE MEDIUM · SECTOR = CLUSTER</text>
+  <text x="1110" y="390" class="sub mid">block or error</text>
+  <text x="40" y="604" class="tag">FAT V3 ON A FULL 65,536-SECTOR VOLUME · SECTOR = CLUSTER · AT MOST 32 MIB A VOLUME</text>
   <text x="1560" y="604" class="sub edge">Not to scale</text>
   <rect x="40" y="620" width="390" height="90" class="io"/>
   <text x="235" y="656" class="med mid">Boot block</text>
@@ -182,6 +186,6 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1500" y="842" class="sub mid">them</text>
   <path d="M40 1125H100" class="link"/><text x="112" y="1131" class="sub">register write or request</text>
   <path d="M360 1125H420" class="signal"/><text x="432" y="1131" class="sub">interrupt</text>
-  <path d="M560 1125H620" class="data"/><text x="632" y="1131" class="sub">sector data</text>
+  <path d="M560 1125H620" class="data"/><text x="632" y="1131" class="sub">block data</text>
   <path d="M780 1125H840" class="ctl"/><text x="852" y="1131" class="sub">detail of a region</text>
 </svg>

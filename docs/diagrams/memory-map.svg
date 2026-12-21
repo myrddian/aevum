@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1260" viewBox="0 0 1500 1260" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 physical address map</title>
-  <desc id="desc">The 32-bit physical address map, highest address at the top and not to scale. Main RAM starts at 0 and holds the kernel's fixed low pages, one 4 KiB page pool and the kernel, heap and stack slots at the top. Device registers sit in F004B000 to F005FFFF, a small graphics block-RAM window sits at F0250000 and a 128 KiB ROM sits at FFFE0000. VRAM, TRAM and sample RAM are drawn to the side because no CPU address reaches them: the upload window feeds VRAM and the sound registers feed sample RAM.</desc>
+  <desc id="desc">The 32-bit physical address map, highest address at the top and not to scale. Main RAM starts at 0 and holds the kernel's fixed low pages, one 4 KiB page pool and the kernel, heap and stack slots at the top. Device registers sit in F004B000 to F005FFFF, a small graphics block-RAM window sits at F0250000 and a 128 KiB ROM sits at FFFE0000. VRAM, TRAM and the 4 MiB sample RAM are drawn to the side because no CPU address reaches them: the upload window feeds VRAM and the sound registers feed sample RAM. Below them is the virtual address space of one program in user mode, whose pages the MMU maps to frames of main RAM.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -88,7 +88,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="176" y="577">Timers 0 and 1</text>
   <rect class="io" x="444" y="554" width="340" height="34" rx="10"/>
   <text class="pin" x="456" y="577">F0054000</text>
-  <text class="sub" x="544" y="577">Disk sector and registers</text>
+  <text class="sub" x="544" y="577">I/O adapter and buffer</text>
 
   <rect class="io" x="76" y="596" width="352" height="34" rx="10"/>
   <text class="pin" x="88" y="619">F0056000</text>
@@ -123,7 +123,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect class="mem" x="60" y="820" width="740" height="364" rx="12"/>
   <text class="pin" x="80" y="848">00000000–T − 1</text>
   <text class="med" x="290" y="848">Main RAM · 1 wait clock</text>
-  <text class="sub" x="80" y="874">T = RAM_SIZE (16 MiB on MiSTer). Kernel layout:</text>
+  <text class="sub" x="80" y="874">T = RAM_SIZE (32 MiB on MiSTer). Kernel layout:</text>
 
   <rect class="cpu" x="76" y="888" width="708" height="30" rx="10"/>
   <text class="pin" x="92" y="909">T − 100000h</text>
@@ -169,8 +169,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="920" y="558">LOAD is a hint about what to keep</text>
 
   <rect class="snd" x="900" y="620" width="540" height="140" rx="12"/>
-  <text class="med" x="920" y="652">Sample RAM · 256 KiB</text>
-  <text class="sub" x="920" y="680">An SDRAM partition after main RAM</text>
+  <text class="med" x="920" y="652">Sample RAM · 4 MiB</text>
+  <text class="sub" x="920" y="680">SDRAM offsets 02000000–023FFFFF, after main RAM</text>
   <text class="sub" x="920" y="704">Filled through F005B000 and F005B004</text>
   <text class="sub" x="920" y="728">Read by 12 PCM voices over the PCM port</text>
 
@@ -186,6 +186,23 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="962" y="960">Unmapped: the bus answers ERROR</text>
   <path class="data" d="M920 984H950"/>
   <text class="sub" x="962" y="990">Data path into a private memory</text>
+
+  <!-- One program's virtual address space -->
+  <rect class="cpu" x="900" y="1036" width="540" height="196" rx="12"/>
+  <text class="med" x="920" y="1066">A program's virtual address space</text>
+  <text class="pin" x="920" y="1094">00002000</text>
+  <text class="sub" x="1024" y="1094">Kernel-call slots and stubs</text>
+  <text class="pin" x="920" y="1118">00010000</text>
+  <text class="sub" x="1024" y="1118">Small image</text>
+  <text class="pin" x="920" y="1142">00300000</text>
+  <text class="sub" x="1024" y="1142">Parameters, pairs, both stacks</text>
+  <text class="pin" x="920" y="1166">01000000</text>
+  <text class="sub" x="1024" y="1166">Large image, shared and view pages</text>
+  <text class="pin" x="920" y="1190">40000000</text>
+  <text class="sub" x="1024" y="1190">Heap, up to EFFFFFFF</text>
+  <text class="sub" x="920" y="1218">Page zero and device addresses are absent.</text>
+  <path class="ctl" d="M898 1046H788"/>
+  <text class="tag" x="818" y="1036">MMU</text>
 
   <path class="data" d="M800 384H898"/>
   <path class="data" d="M784 655H898"/>

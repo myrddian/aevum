@@ -9,7 +9,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 This page lists the design decisions that hold today, each with its reason. It replaces the architecture decision records (ADRs), which are kept as history in [archive/adr](../archive/adr). Where the code or a specification disagrees with this page, the specification wins and this page is out of date.
 
-The page was condensed on 18 December 2026 from ADRs 0001–0068 and the owner's later rulings. Each ADR was checked against the code at that date. The [ADR index](#adr-index) at the end shows where each old ADR went, so a code comment that cites "ADR 0024" can be followed here.
+The page was condensed on 18 December 2026 from ADRs 0001–0068 and the owner's later rulings. Each ADR was checked against the code at that date. The [ADR index](#adr-index) at the end shows where each old ADR went, so a code comment that cites "ADR 0024" can be followed here. On 22 December 2026 it took in ADRs 0067 (LIBKIT) and 0069–0077, checked against the code and specifications of that date. Two numbers name two ADRs each, 0067 and 0069; the index lists both by file name.
+
+Entries marked **proposed** describe code that is built and tested but whose ADR still awaits the owner's acceptance.
 
 ## Changing a decision
 
@@ -55,7 +57,7 @@ A two-word native instruction queue fetches at NPC whenever the bus is idle, and
 The CPU has one IRQ input and an IE bit. An interrupt is taken only at a NATIVE dispatch boundary, by entering vector 6, which clears IE. Every native instruction therefore either completes or never starts. Polling in microcode would cost about 10% on tight loops.
 
 ### Catchable faults
-When `FAULT_VECTOR` is set, a native-mode Memory_Error enters vector 7 and latches the fault address. `SETTVEC` installs a trap handler and frame, so traps reach the kernel on a separate trap stack. Delivery cannot be resumed, and a double fault halts the CPU. A bad pointer or `1/0` must not take down every task.
+When `FAULT_VECTOR` is set, a native-mode Memory_Error enters vector 7 and latches the fault address. `SETTVEC` installs a trap handler and frame, so traps reach the kernel on a separate trap stack. A supervisor trap cannot be resumed, and a double fault halts the CPU. An exit from user mode can be resumed: see [Resumable user exits and system calls](#resumable-user-exits-and-system-calls). A bad pointer or `1/0` must not take down every task.
 
 ### WAITIRQ
 `WAITIRQ` parks the CPU until an interrupt arrives, while devices and clocks keep advancing. With interrupts masked it does nothing. The kernel's idle task uses it, and the C runner may skip quiet clocks. See [interrupt-wait](../spec/microarchitecture/interrupt-wait.md).
@@ -64,10 +66,19 @@ When `FAULT_VECTOR` is set, a native-mode Memory_Error enters vector 7 and latch
 `MOVEW`, `MOVEB`, `FILLW`, `FILLB` and `OUTW` move or fill memory in bounded chunks of 32 units, so interrupts are taken between chunks. Each operation and direction has its own microcode loop. RAM-only ranges skip the refusal checks, and progress is written back once per chunk. A flagged refusal returns the count still outstanding, and a strict refusal traps. `MOVER`, `FILLR` and `MOVEK` copy, fill or key-copy a 2D rectangle described by an 8-word RAM descriptor. Graphics, sound, libc, Lisp and the GUI all need predictable bulk transfers, and MOVEW had cost about 26 clocks per word against 6 for the bus itself.
 
 ### Clock and approved CPU upgrades (owner)
-On the MiSTer board the CPU and the CSC run at 32 MHz from one PLL output, and graphics and synthesis run at 64 MHz. The reference emulator keeps 16 MHz timing. Approved on 17 December 2026 and in progress: a branch predictor, a radix-4 divider, a five-stage pipeline and the MMU. The hardware specification freezes once the SDRAM problem is solved.
+On the MiSTer board the CPU and the CSC run at 32 MHz from one PLL output, and graphics and synthesis run at 64 MHz. The reference emulator keeps 16 MHz timing, and guest time stays in 16 MHz edges on both (see [One machine timebase](#one-machine-timebase)). Approved on 17 December 2026: a branch predictor, a radix-4 divider, a five-stage pipeline and the MMU. The MMU is built and in use; the rest is in progress. The hardware specification freezes once the SDRAM problem is solved.
+
+### One machine timebase
+The system device owns one 64-bit timebase. On the board it advances every second CPU clock while the guest runs, so it counts 16 MHz edges as the emulator does. Both timers step with it, and `RDCTX 15` and `16` read it. CPU holds, DMA snoops and the CPU clock rate do not affect it. It stops in reset, while the supervisor parks the CPU, and when the CPU halts or faults. `TimeEdges` therefore measures elapsed time, not CPU work: one edge is two CPU clocks on the board. The CPU's own counter had run at 32 MHz and lost counts to every snoop, so a sleep lasted twice as long and Robomaze's music fell out of time from build 67. The timebase runs on the CPU clock, because every board clock comes from one PLL and a separate domain would add crossing logic without accuracy. See [mister-compact-v2](../spec/devices/mister-compact-v2.md).
 
 ### Memory protection
-The MMU checks user accesses before they issue. CSC cache and list addresses stay physical, so protection never slows physical bus service. This replaces the original single privileged flat address space. The MMU is in the board RTL of the split CPU (two 16-entry TLBs, two-level 4 KiB pages), armed by its own microcode. The kernel does not use it yet, and the C model has none. See [the split CPU's MMU notes](../fpga/processor/split/mmu.md).
+The MMU checks user accesses before they issue: a 16-entry code TLB and a 16-entry data TLB over two-level 4 KiB page tables, armed by the `stack-v6-mmu` microcode. Supervisor addresses are physical. CSC cache and list addresses stay physical too, so protection never slows physical bus service. Translations survive ENTER and every user exit. Only reset, a ROOT write, a FLUSH and a CTRL write that clears ENABLE invalidate them, and only a ROOT change clears the branch predictor. A system call or interrupt therefore returns to warm TLBs, while a process switch writes ROOT and flushes. Address-space identifiers wait for a refill measurement. The board RTL and the C model's protected profile implement the MMU, and the default kernel runs programs under it. This replaces the original single privileged flat address space. See [protected-profile-v1](../spec/microarchitecture/protected-profile-v1.md) and [the split CPU's MMU notes](../fpga/processor/split/mmu.md).
+
+### Resumable user exits and system calls
+When vector 7 is taken from user mode, the trap frame, which is kernel memory, keeps the live operand count and all 64 operand words beside PC, NPC, the stacks, the bounds, IE and the fault address. The privileged RESUME (`WRCTX 30`) restores them and enters user mode at the frame's PC word. The kernel leaves that word alone to retry, copies NPC into it to continue after emulating the instruction, or points it at a handler. `SYSCALL` (opcode `52` in the MMU image) delivers reason 16 with PC at the next instruction, and traps with reason 11 in supervisor mode. Each thread's frame grows by 260 bytes. Before this, every user exit discarded the operand file, so a system call could not return a result, a timer could not preempt a user task and the kernel could not emulate an access. See [native-v6](../spec/isa/native-v6.md#optional-protected-cpu-profile).
+
+### Every user instruction is restartable (proposed)
+After any fault in user mode the kernel can repair the cause and RESUME at PC, and the program reaches the state of an uninterrupted run. Progress lives only in architectural state. SAVE stores its count word first and its highest word second, so both pages are proven before any operand pops. RESTORE loads its highest word before it pops. A fault inside a MOVEW or MOVEB loop commits exact progress for the units already done. A rectangle operation whose descriptor crosses a page first writes two descriptor words back, which proves both pages writable. Fills and OUTW replay their chunk, which stores the same values. In user mode the microcode's address checks compare against 4 GiB instead of installed RAM, so only the page tables limit a user address. Supervisor tasks keep the RAM checks. Without restart the kernel could not page, because lazy allocation, stack growth and copy-on-write can fault inside SAVE or a block move. The change is microcode only, and the emulator and C model run the same image. See [format-v4](../spec/microcode/format-v4.md).
 
 ## Instruction set
 
@@ -92,7 +103,7 @@ The data stack is a private 64-entry operand register file with no RAM alias and
 RAM starts at 0 and runs to `RAM_SIZE − 1`, with one wait clock. A 128 KiB read-only ROM sits at `FFFE0000` with two wait clocks. Devices sit just below the ROM in the I/O range, and unmapped addresses return ERROR. These wait clocks are the C model's timing contract. The board is not clock-exact with it, because the CSC's RAM cache makes latency vary. See [memory-v9](../spec/bus/memory-v9.md).
 
 ### RAM size is reported
-`RAM_SIZE` at `F005D000` reports board RAM: a multiple of 1 MiB, at least 16 MiB, and 16 MiB on MiSTer. The power-on layout is derived from it, because the emulator configuration and the board can differ.
+`RAM_SIZE` at `F005D000` reports board RAM: a whole number of MiB from 16 to 256. The emulator defaults to 16 MiB, and the compact MiSTer board has 32 MiB. The power-on layout is derived from it, because the emulator configuration and the board can differ.
 
 ### Fixed ends, one page pool
 The null page, the info block (`00001000`) and the kernel shims (`00002000`) are fixed at the bottom of RAM. The kernel, its 1 MiB system heap and 64 + 64 stack slots sit at the top. Everything in between, from `00004000`, is one pool of 4 KiB pages, with code taken from the low end and heaps from the high end. Placed memory cannot move, so allocating from both ends is the main defence against fragmentation.
@@ -101,7 +112,10 @@ The null page, the info block (`00001000`) and the kernel shims (`00002000`) are
 The CPU owns the SDRAM pool: main RAM and sample RAM. Graphics owns the DDR3 VRAM pool. The CPU cannot address VRAM: data reaches it through an upload FIFO window, and the CPU stays the only master on its own pool. Pixels the CPU draws become uploads, and VRAM-to-VRAM work uses the command processor. This keeps CPU timing deterministic while graphics gets burst access to large DDR3. See [mister-compact-v2](../spec/devices/mister-compact-v2.md).
 
 ### CPU priority and list engines
-The CPU has bus priority. List (DMA) engines take one beat at a time when the CPU leaves a slot free, and a device cannot tell a list write from a CPU write. On MiSTer the CSC runs two independently started lists that share IRQ 8. Each list executes END, MOVE, COPY, SIGNAL, LOOP and JUMP, with no timed WAIT and no PCM ingress, and the kernel leaves list programming to the application. Between 14 and 17% of bus clocks had been idle, and the same lists must run on the C model and the FPGA with very little logic.
+The CPU has bus priority. List (DMA) engines take one beat at a time when the CPU leaves a slot free, and a device cannot tell a list write from a CPU write. On MiSTer the CSC runs two independently started lists that share IRQ 8. Each list executes END, MOVE, COPY, SIGNAL, LOOP and JUMP, with no timed WAIT and no PCM ingress. The kernel owns both lists (see [Sequencer jobs on the compact banks](#sequencer-jobs-on-the-compact-banks-proposed)). Between 14 and 17% of bus clocks had been idle, and the same lists must run on the C model and the FPGA with very little logic.
+
+### Sequencer jobs on the compact banks (proposed)
+The kernel runs its sequencer jobs (`SeqOpen` and the rest) on the two compact DMA banks and supplies in software what the banks lack. GENERATION is a kernel counter per bank, and the job keeps its authority and its DATA and SCRATCH bounds. `SeqOpen` admits every pair once, before the first START: the opcode, the loop and jump targets, a final END, each MOVE target and each COPY endpoint against its authority's list (sound voices and the sample port, or the graphics Copper banks, frame slots, frame list, upload window and PP job registers), and every RAM extent inside the job's DATA. With no pending register for IRQ 8, the handler reads the EVENTS of each bank that holds a job. At most two jobs run at once, and system copies and sample batches stay on the full machine. The owner ruled on 20 December 2026 that no program programs a bank itself, privileged or not, because a list can write any physical address. Admission costs one pass at open, not one per transfer, and a passed job runs at the engine's full speed. See [kernel-v17](../spec/abi/kernel-v17.md#sequencer-jobs). The DMA section of [mister-compact-v2](../spec/devices/mister-compact-v2.md#dma) has not caught up: it still says the jobs are unavailable.
 
 ### Software admits COPY
 Software checks each COPY descriptor's alignment, extent, direction and authority before a list starts. The FPGA moves aligned words only, and only a completed write advances progress. Byte tails and odd lengths stay on the CPU. The hardware then needs only a counter, two addresses and one data word.
@@ -118,13 +132,13 @@ Memory takes one ordered request slot with a registered reply. The PCM port move
 ## Devices
 
 ### Memory-mapped devices as a byte array
-Peripherals live in one I/O range, `F004B000`–`F005FFFF`, just below the ROM, and registers with side effects are full words. The C model holds all device state as an explicitly laid-out little-endian byte array, independent of SDL and the transports. This keeps clocked endpoints independent of the host and gives snapshots a layout that works across hosts. See [mmio-v14](../spec/devices/mmio-v14.md).
+Peripherals live in one I/O range, `F004B000`–`F005FFFF`, just below the ROM, and registers with side effects are full words. The C model holds all device state as an explicitly laid-out little-endian byte array, independent of SDL and the transports. This keeps clocked endpoints independent of the host and gives snapshots a layout that works across hosts. See [mmio-v15](../spec/devices/mmio-v15.md) and [mmio-v14](../spec/devices/mmio-v14.md).
 
 ### Interrupt controller
-`PENDING`, `ENABLE` and `ACK` registers feed the CPU's single IRQ input, which is raised when any enabled source is pending. Sources include the timers, input, disk (3), mailbox, sound (5), blank (6), DMA (8) and frame start and publish (9, 10).
+`PENDING`, `ENABLE` and `ACK` registers feed the CPU's single IRQ input, which is raised when any enabled source is pending. Sources include the timers, input, disk (3), mailbox, sound (5), blank (6), DMA (8) and frame start and publish (9, 10). Graphics LOST also raises source 10. The owner has assigned source 11 to the data link of the I/O adapter, which widens the registers to 12 bits when the link is built.
 
 ### Timers and mailboxes
-Two timers, which can be polled or raise interrupts, remain from the first device set. Timer 0 is the 10 ms scheduling tick, and Timer 1 serves kernel deadlines. The one-word mailboxes exist only in the compatibility profiles: V2 answers ERROR for their page and ties IRQ 4 low.
+Two timers, which can be polled or raise interrupts, remain from the first device set. Timer 0 is the 10 ms scheduling tick, and Timer 1 serves kernel deadlines. Both count 16 MHz edges, on the board from the [machine timebase](#one-machine-timebase). The one-word mailboxes exist only in the compatibility profiles: V2 answers ERROR for their page and ties IRQ 4 low.
 
 ### Startup text console
 The startup console is an 80 × 30 window of 8 × 16 CP437 cells, drawn by hardware rather than the CPU. On V2 it is white on black: attributes can only be read back, there is no text over graphics, and the font ROM is private. Programs that draw a raster use a software font. Drawing glyphs in software had cost about 2.4 million clocks per scroll.
@@ -132,13 +146,19 @@ The startup console is an 80 × 30 window of 8 × 16 CP437 cells, drawn by hardw
 ## Graphics
 
 ### V2 is the only graphics hardware (owner)
-The MiSTer compact RTL contract is what guests see as V2, and hosts default to `--graphics v2`. Graphics version 2 reports `SYSTEM_FEATURES` 8 and STATUS bit 10. RAM and VRAM are 16 MiB each. Input TRAM is 64 KiB, map RAM 16 KiB, and there are two 32 KiB output banks. The V1 raster, scene engine, sprites, glyph plane, raster regions and register Blitter are retired, and the `emulator_1` and `emulator_2` profiles survive only for compatibility builds and differential tests. The emulator had drifted from real hardware, so the hardware became the single source of truth. See [mister-compact-v2](../spec/devices/mister-compact-v2.md).
+The MiSTer compact RTL contract is what guests see as V2, and hosts default to `--graphics v2`. Graphics version 2 reports `SYSTEM_FEATURES` 24 (bit 3 for V2, bit 4 for the I/O adapter) and STATUS bit 10. VRAM is 16 MiB, and main RAM is 32 MiB on the board. Input TRAM is 64 KiB, map RAM 16 KiB, and there are two 32 KiB output banks. The V1 raster, scene engine, sprites, glyph plane, raster regions and register Blitter are retired, and the `emulator_1` and `emulator_2` profiles survive only for compatibility builds and differential tests. The emulator had drifted from real hardware, so the hardware became the single source of truth. See [mister-compact-v2](../spec/devices/mister-compact-v2.md).
 
 ### One raster and palette Copper
-One indexed raster, 640 × 480 or 1024 × 768, feeds the scaler. A display Copper list, double-banked and latched at blank, changes palette entries per raster row. Copper moves to anything other than the palette are refused. A drawn raster is published by a flip at blank.
+One indexed raster, 640 × 480 or 1024 × 768, feeds the scaler. A display Copper list, double-banked and latched at blank, changes palette entries per raster row. Copper moves to anything other than the palette are refused. A drawn raster is published by a flip at blank. The raster may instead be [true colour](#true-colour-raster-owner).
+
+### True-colour raster (owner)
+RASTER bits 2–1 select the format: 0 is the indexed raster, 1 is XRGB8888, and 2 and 3 are reserved. Capability bit 5 of `F005C370` advertises it. A true-colour page holds little-endian `0x00RRGGBB` words and reserves 3 MiB in either resolution. The MiSTer scaler reads the front page from VRAM itself, so scanout composes nothing, and the palette, Copper and blitter take no part. The pixel processor draws the back page as numerical word bands through the existing band store, and publication keeps the raster pair and the flip at blank. LIBG2 opens such a session with `CONS32_G2_TRUECOLOUR`. A desktop wants more than 256 colours, and a VRAM page needs no new write path: buffers in the framebuffer windows would have touched the command processor, blitter, fabric, bridge and scanout. The refit cost was within placement noise. The 8-bit mode is unchanged. RGB565 and the desktop's move to true colour are deferred. See [pp-compute](../spec/graphics/pp-compute.md#true-colour-raster).
 
 ### Free-running command lists
-Software decides how much work a frame holds, and nothing promises that it fits one blank. The renderer switches lists on COMPLETE and the display flips the finished picture at blank, so a partial frame is never shown. On the board, lists are checked as they execute rather than preflighted. V1's throughput guarantee was traded for flexibility, and the FPGA needs no cost-prediction circuit. See [command-list-v1](../spec/graphics/command-list-v1.md).
+Software decides how much work a frame holds, and nothing promises that it fits one blank. The renderer switches lists on COMPLETE and the display flips the finished picture at blank, so a partial frame is never shown. On the board, lists are checked as they execute rather than preflighted (see [Graphics checks live in software](#graphics-checks-live-in-software-owner)). V1's throughput guarantee was traded for flexibility, and the FPGA needs no cost-prediction circuit. See [command-list-v1](../spec/graphics/command-list-v1.md).
+
+### Graphics checks live in software (owner)
+The board checks nothing at COMMIT: the metadata walk, the surface checker and the VALIDATING state are gone, and a COMMIT goes straight to PENDING. A running list still refuses bad commands, drops its frame and reports the code and word index, and a target of width 0, height 0 or height above 4096 is refused. A severe fault loses the device. That is a memory error to an engine, an upload drain fault or a scanout error. The device resets its engines, sets the sticky LOST bit (GFX_STATUS bit 11), raises source 10 once, and refuses COMMIT and upload OPEN until software writes GFX_CONTROL bit 2. The kernel treats LOST as an epoch change, and the libraries rebuild with `g2_restore`. VRAM is not cleared, but nothing in it is promised. The kernel keeps one page tracker for every task (`GraphicsCommit`, `GraphicsUploadOpen`), and `LIBG2D.O` checks descriptors for debugging. The bookkeeping had cost about half a pixel processor: the prototype cut the fit from 40,253 to 37,658 ALMs and raised graphics setup slack from +0.377 to +1.181 ns. A program that bypasses the libraries may lose its pixels or the device, but cannot reach memory outside the graphics windows or stop the machine. The full reference model keeps its COMMIT checks and page locks for comparison. See [kernel-v15](../spec/abi/kernel-v15.md) and [mmio-v14](../spec/devices/mmio-v14.md#compact-prototype-device-lost), which still label LOST a prototype.
 
 ### Managed TRAM is a cache (owner)
 A managed surface names authoritative VRAM, and TRAM caches it as a two-way cache (64 KiB, 64 sets, 512-byte lines on the board). LOAD is advisory: dropping every hint must not change any result, and demand always wins. Explicit scratch keeps its old meaning, and explicit writes reserve their lines. Associativity and line size are invisible to the guest. Explicit residency had caused about tenfold write amplification.
@@ -177,14 +197,17 @@ One programmable synth DSP replaces fixed oscillators. It boots into an eight-vo
 
 ## Storage
 
-### A fixed 32 MiB disk
-The medium is 65,536 sectors of 512 bytes, reported in the read-only `SECTORS` register. Readers take the regions from the boot block and check them, and only `format` and `upgrade` compute a geometry. The earlier 8 MiB disk was 74% full, and 32 MiB is the limit of the current cluster scheme.
+### One SCSI-style adapter for every disk (owner)
+A SCSI-2-style host adapter in the disk page, from `F0054210`, serves targets 0–15 at LUN 0. Software selects a target, writes a command descriptor block of up to 12 bytes and issues it. The command ends with GOOD, CHECK CONDITION or BUSY, a CHECK CONDITION latches SCSI sense, and completion raises IRQ 3. Every target answers TEST UNIT READY, REQUEST SENSE and INQUIRY, and disks add READ CAPACITY(10), READ(10) and WRITE(10) of up to 32 blocks. The adapter checks only the opcode, the LBA against the capacity, the length and write protection, and the kernel builds correct CDBs. Targets 0–9 are disks: `--disk N=FILE` in the emulator and the menu slots S0–S9 on MiSTer. Each disk is sized by its image, so the fixed 32 MiB disk is gone. A UNIT ATTENTION after a mount makes the kernel drop its cached table and remount. One disk with fixed registers could not name a second disk, and nothing moved data in or out of a running board, while one command model serves any number of disks and later devices. Not built yet: the data link on target 15, which the owner has deferred, and multi-block transfers through COPY on the board, where the CPU moves each block. The v9 registers at `F0054200–F005420C` stay as an alias for target 0 until the owner removes them. See [mmio-v15](../spec/devices/mmio-v15.md) and [kernel-v20](../spec/abi/kernel-v20.md).
+
+### The kernel lives on the boot disk (owner)
+The boot stage is a loader. It waits for target 0 to be ready, reads `KERNEL` from its FAT v3 root, relocates the object and calls its entry. When that fails it tries `KERNEL.OLD`, and then halts with `BOOT` and the reasons. It never writes. On MiSTer the core loads `boot0.rom` (the loader) and `boot1.rom` (the MMU microcode, which starts the CPU) by itself, mounts `boot0.vhd` in S0 and remounts the system and user disks it remembers. When target 1 is ready it supplies `/`, target 0 mounts at `/BOOT` and target 2 at `/HOME`, and targets 3–9 mount at `/DISK3`–`/DISK9`. A single disk still boots and mounts at `/`. The board now boots unattended, and a new kernel is installed by copying one file, with `KERNEL.OLD` as the way back.
 
 ### FAT-simple file system
-The disk has a reserved boot block (magic `C32F`), one allocation table held in RAM, a root directory, and subdirectories stored as files. Entries are 64 bytes, with long names and change stamps. The host tool builds images, and its output is cross-checked byte for byte against the kernel. Files can grow in place, and the format stays simple. See [fat-v3](../spec/disk/fat-v3.md).
+The disk has a reserved boot block (magic `C32F`), one allocation table held in RAM, a root directory, and subdirectories stored as files. Entries are 64 bytes, with long names and change stamps. The host tool builds images, and its output is cross-checked byte for byte against the kernel. Files can grow in place, and the format stays simple. One-sector clusters and 16-bit entries still limit a volume to 65,536 sectors, 32 MiB, whatever the disk's size. A successor format is its own decision. See [fat-v3](../spec/disk/fat-v3.md).
 
 ### Interrupt-driven sector I/O
-The disk is a one-command asynchronous block controller. A READ or WRITE reserves the 512-byte buffer, the medium decides when it completes, and every final outcome (complete, bad LBA, I/O error) raises IRQ 3. The task making the file call holds the file-system lock and sleeps while it waits, so other tasks run. A fixed latency did not fit real media or an FPGA backing store. See [mmio-v13](../spec/devices/mmio-v13.md).
+The adapter runs one command at a time, asynchronously. A command reserves the 512-byte buffer, the medium decides when it completes, and every final outcome raises IRQ 3. The task making the file call holds the file-system lock and sleeps while it waits, so other tasks run. A fixed latency did not fit real media or an FPGA backing store. See [mmio-v15](../spec/devices/mmio-v15.md) and [mmio-v13](../spec/devices/mmio-v13.md).
 
 ## Kernel
 
@@ -192,10 +215,19 @@ The disk is a one-command asynchronous block controller. A READ or WRITE reserve
 The kernel is C compiled by `cons32cc`, and it reaches machine operations through `__builtin_…` and `__interrupt` builtins so C mode stays standard. The shell and the programs above it are HolyC32, C and Lisp.
 
 ### Programs are ELF objects linked by the kernel
-Programs are ELF32 relocatable objects (`e_machine` 0xC032) with one absolute-word relocation type. The kernel is the only runtime linker and resolves imports to shims, which are JMP stubs at `00002000 + 8i`, so kernel functions can move. The cost is one JMP per call. See [elf-v1](../spec/abi/elf-v1.md).
+Programs are ELF32 relocatable objects (`e_machine` 0xC032) with one absolute-word relocation type. The kernel is the only runtime linker and resolves imports to shims, which are JMP stubs at `00002000 + 8i`, so kernel functions can move. The cost is one JMP per call. A protected program cannot use the shims. Its stubs push the service number and execute `SYSCALL`, and service *n* is the export at shim index *n*, so there is one numbering. See [elf-v1](../spec/abi/elf-v1.md) and [kernel-v16](../spec/abi/kernel-v16.md#system-calls).
 
 ### Preemptive tasks
 Up to 64 tasks run at three priorities (system, interactive, background), round robin within a level, with preemption on Timer 0. Each task has a fixed data-stack slot and return-stack slot in the top 2 MiB. A task that traps is killed with a crash record, and the system keeps running. The scheduler saves each task's device-refusal and clock-latch context. Tasks start in flagged refusal mode, and a strict mode delivers a trap that names the refused access. See [kernel-v14](../spec/abi/kernel-v14.md).
+
+### Programs run protected by default (proposed)
+The default kernel starts the session, shell commands, pipeline stages and programs launched by path as protected processes in user mode. Each has its own address space, image, globals, heap, stacks and pair page. Stack, image and heap pages are mapped on first touch, which restartable instructions make safe. Supervisor mode is kept for kernel tasks and for designated tests, which a supervisor caller launches with `TASK_RUN_PRIVILEGED`, a flag that no program can inherit or pass on. A bad pointer in a program should end that program and nothing else. The GUI and shell have run this way on the board. See [kernel-v19](../spec/abi/kernel-v19.md#launch) and [kernel-v18](../spec/abi/kernel-v18.md).
+
+### Trapped devices and driver requests
+Protected programs reach devices through kernel drivers in the manner of VxDs, so their code runs unchanged. A single-word load or store to a device page faults, and the driver performs it once for the claim owner and resumes. A block move or rectangle operation that faults on a driver page is finished by the driver. What a trap cannot carry goes through one export, `DriverRequest(driver, op, a, b, c)`: each driver keeps its own operation table, and graphics (driver 1) offers PROBE, UPLOAD, RESULT and DOWNLOAD. In user mode `DI` and `EI` do nothing, and a few `RDCTX` selectors (2, 3, 7 and 8–10) are emulated. Any other privileged instruction ends the program. COMMIT and upload OPEN stay kernel calls through the page tracker. A guarded span is no longer atomic for a protected program, though each access is. A program that loses the screen mid-span keeps running and rebuilds. The kernel is the only party that turns user addresses into the physical extents a device consumes, which is the security boundary. Shadow pages for the descriptor windows wait until trap cost is measured to matter. See [kernel-v17](../spec/abi/kernel-v17.md#trapped-devices) and [kernel-v19](../spec/abi/kernel-v19.md#device-requests-and-shared-views).
+
+### Threads share their program (proposed)
+`TaskSpawnFn` starts a thread in the caller's program. The leader owns the image and heap pages, and every thread shares them, so function pointers and heap objects stay valid. Each thread has its own stacks at the same virtual addresses, its own trap record and its own pair page. A local's address therefore names a different object in another thread, and data passes through globals or the heap. Ending the leader ends every sibling. Music, the graphics, sound and clipboard clients start threads this way. See [kernel-v19](../spec/abi/kernel-v19.md#threads).
 
 ### Pages only, and a libc in every program
 The kernel offers only `PagesTake`, `PagesTakeCode` and `PagesGive`. `ld` links a C library into every program, whose buddy allocator grows arenas by doubling, so heap misuse ends only that program. Allocator policy stays out of the kernel.
@@ -214,6 +246,11 @@ The kernel boots the session named in `BOOT.CFG` and falls back to SHELL, the lo
 
 ### Utilities on the machine
 `/BIN` carries file tools, grep, find, hexdump, fsck, help, a pager, a vi-style editor and more, with tests in `/BIN/TST` and demos in `/DEMO`. The machine should be able to develop software on itself.
+
+## GUI
+
+### LIBKIT sends draw commands
+LIBKIT records each drawing step as a list of commands (fill, copy, pixels, keyed pixels, style and text) and sends it to the GUI as gui.v1 request 17, `gui_draw`. The GUI copies the list before checking it and runs it on the GPU into the window's texture: fills and copies as GPU commands, pixels through a staging ring, and text batched into one PP band. Where it has no GPU path, such as a lent display or a lost image, it runs the same list in software into its copy of the window. A GUI that knows request 17 never refuses a list later. When it loses a window's image it posts an expose that cannot be lost, and the client redraws. A step longer than the 16 KiB command allocation is sent as several lists and composited only after the last, with at most 250 ms of hold. Since 19 December 2026 (owner), lists run on the GPU in every shown frame, desktop or tiled. A list-drawing tiled pane gets a texture at the next frame start, lists for hidden frames are dropped, and a frame shown again is exposed. A wheel notch in CREATE's code view fell from 15.0M to 2.83M cycles of latency, and TERM gets smooth text in a tile. Classic text is identical on both paths, but smooth text is thresholded in software. Nothing caps the VRAM that tiled textures take yet. See [libgui-v1](../spec/abi/libgui-v1.md).
 
 ## Compiler
 
@@ -246,10 +283,10 @@ Lisp links the device libraries through one typed signature table. It converts f
 ## Host, tools and MCP
 
 ### C owns hardware, Odin owns the host
-C17 owns the only authoritative clock transition and keeps its state opaque, in storage the caller provides. Odin owns allocation, machine control, presentation and transports, and talks to the C model through a versioned ABI of plain integers and pointers. The host inspects state only between clocks. Mirroring CPU state in Odin would make struct layout part of the contract. See [c-odin-v22](../spec/abi/c-odin-v22.md).
+C17 owns the only authoritative clock transition and keeps its state opaque, in storage the caller provides. Odin owns allocation, machine control, presentation and transports, and talks to the C model through a versioned ABI of plain integers and pointers. The host inspects state only between clocks. Mirroring CPU state in Odin would make struct layout part of the contract. The C model also holds no disk file: it posts a block request for a host-served disk, and the host answers between edges. See [c-odin-v23](../spec/abi/c-odin-v23.md).
 
 ### Clock-exact snapshots
-A snapshot is a versioned header, the scalar CPU fields including pending bus requests, and raw memory and device payloads, so a restore needs no replay. The V2 graphics profile does not support full-machine snapshots. See [format-v20](../spec/snapshots/format-v20.md).
+A snapshot is a versioned header, the scalar CPU fields including pending bus requests, and raw memory and device payloads, so a restore needs no replay. The V2 graphics profile does not support full-machine snapshots. A machine with the protected profile adds the MMU state. See [format-v21](../spec/snapshots/format-v21.md) and [format-v22](../spec/snapshots/format-v22.md).
 
 ### SDL desktop and headless monitor
 Presentation and input live in an optional SDL2 desktop, and a separate monitor gives reproducible headless runs. The desktop schedules guest clocks per 60 Hz frame and must sustain 16 million guest clocks per second on the reference Mac with no audio underruns. Odin schedules wall-clock time and C runs batched clocks. Hardware code stays free of SDL.
@@ -275,7 +312,10 @@ Every clock-domain and chip boundary is registered, and execution never consumes
 
 These points were not settled when the page was written.
 
-- Whether Timer 1 deadlines run about twice as long on the board. The kernel arms Timer 1 from the CPU clock count, which steps at 32 MHz on the board, while the timers count 16 MHz units.
+- Whether the owner accepts ADRs 0073, 0075 and 0077. Their code is built and tested.
+- Whether snapshots should leave every disk out. ADR 0074 says so, but the C model still keeps target 0's resident medium in device state.
+- How to bound the VRAM that tiled list-drawing panes take.
+- Which UART speeds above 921,600 baud the board's data link can sustain, once the link is built.
 - How far the kernel's V2 raster handoff goes beyond the one-shot offer in [kernel-v14](../spec/abi/kernel-v14.md).
 - The approved CPU upgrades will change branch and divide costs, which the compiler weights do not yet reflect.
 
@@ -305,16 +345,16 @@ These points were not settled when the page was written.
 | 0020 | Partly holds | [Libraries chosen at link time](#libraries-chosen-at-link-time-owner), [Device access from Lisp](#device-access-from-lisp) |
 | 0021 | Holds | [Microcoded block operations](#microcoded-block-operations) |
 | 0022 | Holds | [Preemptive tasks](#preemptive-tasks), [Timers and mailboxes](#timers-and-mailboxes) |
-| 0023 | Holds | [A fixed 32 MiB disk](#a-fixed-32-mib-disk) |
+| 0023 | Superseded by 0074 | [One SCSI-style adapter for every disk](#one-scsi-style-adapter-for-every-disk-owner) |
 | 0024 | Holds | [Packed 8+8 instructions](#packed-88-instructions) |
 | 0025 | Partly holds | [SDL desktop and headless monitor](#sdl-desktop-and-headless-monitor) |
 | 0026 | Holds | [WAITIRQ](#waitirq) |
 | 0027 | Holds | [Virtual consoles](#virtual-consoles-are-the-only-console-model-owner) |
 | 0028 | Partly holds | [Virtual consoles](#virtual-consoles-are-the-only-console-model-owner), [MCP](#mcp); screen lending and scene leases superseded by the [raster handoff](#graphics-ownership-and-the-raster-handoff) |
-| 0029 | Holds | [Microcoded block operations](#microcoded-block-operations) |
+| 0029 | Holds; line moves are precise on user faults by 0073 | [Microcoded block operations](#microcoded-block-operations), [Every user instruction is restartable](#every-user-instruction-is-restartable-proposed) |
 | 0030 | Superseded by V2 | [Startup text console](#startup-text-console) |
 | 0031 | Superseded by V2 | [Free-running command lists](#free-running-command-lists) |
-| 0032 | Partly holds | [CPU priority and list engines](#cpu-priority-and-list-engines) |
+| 0032 | Partly holds; compact backend by 0075 | [CPU priority and list engines](#cpu-priority-and-list-engines), [Sequencer jobs on the compact banks](#sequencer-jobs-on-the-compact-banks-proposed) |
 | 0033 | Holds | [Stack exchange](#stack-exchange) |
 | 0034 | Holds | [Stack-resident locals](#stack-resident-locals) |
 | 0035 (disk) | Holds | [Interrupt-driven sector I/O](#interrupt-driven-sector-io) |
@@ -322,7 +362,7 @@ These points were not settled when the page was written.
 | 0035 (values) | Holds | [Values are tracked by default](#values-are-tracked-by-default-owner) |
 | 0036 | Holds, default changed by 0037 | [SSA by default](#ssa-by-default) |
 | 0037 | Holds | [SSA by default](#ssa-by-default) |
-| 0038 | Holds; dual-device transition finished | [Two memory pools](#two-memory-pools-owner), [Free-running command lists](#free-running-command-lists), [LIBGFX is frozen](#libgfx-is-frozen-owner), [Libraries chosen at link time](#libraries-chosen-at-link-time-owner) |
+| 0038 | Holds; dual-device transition finished; RTL validation of §12 superseded by 0070 | [Two memory pools](#two-memory-pools-owner), [Free-running command lists](#free-running-command-lists), [LIBGFX is frozen](#libgfx-is-frozen-owner), [Libraries chosen at link time](#libraries-chosen-at-link-time-owner) |
 | 0039 | Compatibility build only | [LIBGFX is frozen](#libgfx-is-frozen-owner) |
 | 0040 | Holds | [Three library layers](#three-library-layers) |
 | 0041 | Holds | [Managed TRAM is a cache](#managed-tram-is-a-cache-owner) |
@@ -350,6 +390,17 @@ These points were not settled when the page was written.
 | 0063 | Partly holds | [Libraries chosen at link time](#libraries-chosen-at-link-time-owner) |
 | 0064 | Holds | [Four-lane PP64](#four-lane-pp64) |
 | 0065 | Holds | [Programmable synthesizer](#programmable-synthesizer) |
-| 0066 | Holds; flat address space superseded by the MMU | [Clock and approved CPU upgrades](#clock-and-approved-cpu-upgrades-owner), [The CSC serves the bus](#the-csc-serves-the-bus-owner), [Private operand register file](#private-operand-register-file-owner), [Memory protection](#memory-protection) |
-| 0067 | Holds | [PP64 scheduling](#pp64-scheduling) |
+| 0066 | Holds; flat address space superseded by the MMU, guest time by 0072 | [Clock and approved CPU upgrades](#clock-and-approved-cpu-upgrades-owner), [The CSC serves the bus](#the-csc-serves-the-bus-owner), [Private operand register file](#private-operand-register-file-owner), [Memory protection](#memory-protection) |
+| 0067 ([pp64-evolution](../archive/adr/0067-pp64-evolution.md)) | Holds | [PP64 scheduling](#pp64-scheduling) |
+| 0067 ([libkit-draw-commands](../archive/adr/0067-libkit-draw-commands.md)) | Holds; tiled-frame rule amended by 0069 (draw lists) | [LIBKIT sends draw commands](#libkit-sends-draw-commands) |
 | 0068 | Holds | [Memory traffic costs for v7](#memory-traffic-costs-for-v7) |
+| 0069 ([draw-lists-in-every-frame](../archive/adr/0069-draw-lists-in-every-frame.md)) | Holds (owner) | [LIBKIT sends draw commands](#libkit-sends-draw-commands) |
+| 0069 ([resumable-protected-entry](../archive/adr/0069-resumable-protected-entry.md)) | Holds; first-release limits lifted by 0073 | [Resumable user exits and system calls](#resumable-user-exits-and-system-calls), [Memory protection](#memory-protection), [Trapped devices and driver requests](#trapped-devices-and-driver-requests), [Programs are ELF objects](#programs-are-elf-objects-linked-by-the-kernel) |
+| [0070](../archive/adr/0070-graphics-checks-in-software.md) | Holds (owner); LOST still labelled prototype | [Graphics checks live in software](#graphics-checks-live-in-software-owner) |
+| [0071](../archive/adr/0071-true-colour-desktop.md) | Holds (owner); desktop port and RGB565 deferred | [True-colour raster](#true-colour-raster-owner) |
+| [0072](../archive/adr/0072-machine-timebase.md) | Holds | [One machine timebase](#one-machine-timebase) |
+| [0073](../archive/adr/0073-user-mode-default-and-restartable-instructions.md) | Proposed; built | [Every user instruction is restartable](#every-user-instruction-is-restartable-proposed), [Programs run protected by default](#programs-run-protected-by-default-proposed) |
+| [0074](../archive/adr/0074-scsi-style-io-adapter.md) | Holds (owner); data link and COPY transfers on the board not built | [One SCSI-style adapter for every disk](#one-scsi-style-adapter-for-every-disk-owner), [The kernel lives on the boot disk](#the-kernel-lives-on-the-boot-disk-owner) |
+| [0075](../archive/adr/0075-sequencer-jobs-on-compact-dma.md) | Proposed; built, bank ownership ruled by the owner | [Sequencer jobs on the compact banks](#sequencer-jobs-on-the-compact-banks-proposed) |
+| [0076](../archive/adr/0076-driver-requests.md) | Holds (owner) | [Trapped devices and driver requests](#trapped-devices-and-driver-requests) |
+| [0077](../archive/adr/0077-protected-threads.md) | Proposed; built | [Threads share their program](#threads-share-their-program-proposed), [Trapped devices and driver requests](#trapped-devices-and-driver-requests) |

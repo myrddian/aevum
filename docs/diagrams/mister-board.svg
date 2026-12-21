@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1180" viewBox="0 0 1700 1180" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 on the DE10-Nano: board-level structure</title>
-  <desc id="desc">The Cyclone V SoC holds the ARM hard processor system (HPS) and the FPGA fabric. The HPS runs the MiSTer menu, reads files from the SD card and USB input, and owns the DDR3 controller. In the fabric, the MiSTer framework's hps_io carries downloads, disk sectors and input to the emu wrapper, the sysmem bridge connects graphics to DDR3, and the scaler and audio output drive HDMI and audio. The emu wrapper holds the PLL, the board synchronisers, the input adapters and the ÆVUM 32 machine, whose SDRAM port drives the external SDRAM board.</desc>
+  <desc id="desc">The Cyclone V SoC holds the ARM hard processor system (HPS) and the FPGA fabric. The HPS runs the MiSTer menu, reads files from the SD card and USB input, and owns the DDR3 controller. In the fabric, the MiSTer framework's hps_io carries downloads, disk blocks for ten image slots and input to the emu wrapper, the sysmem bridge connects graphics to DDR3, and the scaler and audio output drive HDMI and audio. The emu wrapper holds the PLL, the board synchronisers, the input adapters and the ÆVUM 32 machine, whose SDRAM port drives the external SDRAM board.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -131,10 +131,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub mid" x="970" y="670">two DMA lists</text>
 
   <rect class="io" x="825" y="705" width="290" height="60" rx="10"/>
-  <text class="med mid" x="970" y="731">Disk slot</text>
-  <text class="sub mid" x="970" y="753">512-byte sectors</text>
+  <text class="med mid" x="970" y="731">Storage slot</text>
+  <text class="sub mid" x="970" y="753">I/O adapter, ten disks</text>
   <path class="data" d="M680 722H821"/>
-  <text class="sub" x="690" y="714">sectors</text>
+  <text class="sub" x="690" y="714">blocks</text>
   <path class="data" d="M825 750H684"/>
 
   <rect class="snd" x="825" y="780" width="290" height="60" rx="10"/>

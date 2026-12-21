@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Programs, shell and desktop
 
-This page covers what you find when you boot ÆVUM 32: the files on the system disk, the console shell, the command-line tools, the applications and the GUI desktop that hosts them, and the demos. Every program here is an ordinary ELF object in `/BIN` or `/DEMO` that the kernel loads as a task. It reaches the machine only through the [kernel API](kernel-api.md) and the [libraries](libraries.md). The only special program is the session program that `/SYS/BOOT.CFG` names. The kernel starts it at boot and starts it again whenever it ends. That program is either the shell or the GUI.
+This page covers what you find when you boot ÆVUM 32: the files on the system disk, the console shell, the command-line tools, the applications and the GUI desktop that hosts them, and the demos. Every program here is an ordinary ELF object in `/BIN` or `/DEMO` that the kernel loads as a protected process, in an address space of its own. It reaches the machine only through the [kernel API](kernel-api.md) and the [libraries](libraries.md). The only special program is the session program that `/SYS/BOOT.CFG` names. The kernel starts it at boot and starts it again whenever it ends. That program is either the shell or the GUI.
 
 ## Disk images
 
@@ -15,13 +15,21 @@ The build produces two standard system disks. Both hold the same files and diffe
 
 | Image | Session | Use |
 | --- | --- | --- |
-| `build/default.img` (also `build/system.img` and `build/gui.img`) | `SESSION=/BIN/GUI`, `USER=USER`, `THEME=FRIENDLY`, `DESKTOP=ON` | Boots the object desktop. `make run-gui` starts it. |
-| `build/shell.img` | `SESSION=/BIN/SHELL` | Boots the console shell. Type `gui` to start the desktop from it. `make run-shell` starts it. |
+| `build/default.img` (also `build/system.img` and `build/gui.img`) | `SESSION=/BIN/GUI`, `USER=USER`, `THEME=FRIENDLY`, `DESKTOP=ON`, `TERM=ON` | Boots the object desktop. `make run-gui` starts it. |
+| `build/shell.img` | `SESSION=/BIN/SHELL`, then `DESKTOP=ON`, `THEME=FRIENDLY`, `TERM=ON` for the GUI | Boots the console shell. Type `gui` to start the desktop from it. `make run-shell` starts it. |
 | `build/liquid.img`, `build/afterglow.img`, `build/overtone.img`, `build/patchbay.img` | As `shell.img` | Copies of the shell disk for the demo targets. The matching `*-demo.img` sets the demo itself as the session program. |
 
 The host tool `build/cons32-disk` formats each image and copies files into it, in the `build/system-v1.img` and `build/system-v2.img` rules of the [Makefile](../../Makefile) and in [make/gui.mk](../../make/gui.mk). The [toolchain page](toolchain.md) describes that tool.
 
-The medium is fixed at 32 MiB: 65,536 sectors of 512 bytes, formatted as FAT v3 (see [A fixed 32 MiB disk](../decisions.md#a-fixed-32-mib-disk) and [the disk controller](../hardware/devices.md#disk-controller)). A disk cannot grow. The emulator and the board both present a medium of exactly that size, so a larger image file would not give you more space. Directories and files use long names, and each entry has a change stamp. The tools print it and `make` compares it.
+`make CC=clang split-images` also builds the board's three-disk set ([make/volumes.mk](../../make/volumes.mk)):
+
+| Image | Target | Mounted at | Holds |
+| --- | --- | --- | --- |
+| `build/boot0.vhd` | 0 | `/BOOT` | Only `/KERNEL`, which the disk loader reads; `/KERNEL.OLD` may be added as a fallback |
+| `build/system0.vhd` | 1 | `/` | A copy of `default.img`: `/BIN`, `/SYS` and the rest |
+| `build/user0.vhd` | 2 | `/HOME` | An empty disk for personal files |
+
+The kernel mounts every disk the I/O adapter reports, up to ten, as described in [boot-and-kernel.md](boot-and-kernel.md#volumes). With one disk, as in the emulator's run targets, everything is on `/`. Each volume is FAT v3 of at most 65,536 sectors of 512 bytes, 32 MiB, and `cons32-disk` formats exactly that size (see [One SCSI-style adapter for every disk](../decisions.md#one-scsi-style-adapter-for-every-disk-owner) and [disks and their sizes](../hardware/devices.md#disks-and-their-sizes)). Directories and files use long names, and each entry has a change stamp. The tools print it and `make` compares it.
 
 ## The disk layout
 
@@ -36,7 +44,7 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/DEMO/LISP` | Sources and compiled modules (`*.LSP`, `*.C32M`) of the Lisp demos. |
 | `/MUSIC` | MOD files for `modplay` (`TEST.MOD`) and RAILBALL's sound bank. |
 | `/LISP` | The Lisp world's files: the compiler seed, compiler, prelude, conditions, media and cache modules, EMACS, and `DESKTOP.LSP` for the desktop Listener. |
-| `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
+| `/SYS/BOOT.CFG` | Boot settings: `SESSION=`, and for the GUI `USER=`, `THEME=`, `DESKTOP=`, `TERM=`, `SHADOWS=`, `DRAG=`, `RESIZE=`, `BENCH=`. |
 | `/SYS/LIB` | Libraries that `ld` links: `LIBC.O`, the graphics stack (`LIBGFX.O`, `LIBG2.O`, `LIBGFXCORE.O`, `LIBG2DRV.O`, `LIBSCENE.O`, `LIBSCENE2.O`, `LIBTEXT.O`, `LIBDRAW.O`, `LIBPP.O`), `LIBMATH.O`, `LIBSND.O`, `LIBGUI.O`, and CREATE's `CART.O`, `CARTMAIN.O` and `LISPCART`. See [libraries](libraries.md). |
 | `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `cons32_block.h` and CREATE's `cart.h`. |
 | `/SYS/HELP` | One help page per program, plus `INDEX.TXT` and `DEMOS.TXT` ([sources](../../system/help/)). |
@@ -45,14 +53,15 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/SYS/SOUND` | Synthesizer programs for `dsp`: `TONE.DSP` and `ECHO.DSP`. |
 | `/SYS/PIXELS.TXT` | Programs that the GUI always runs in a pixel pane, one `PATH W H` line each. |
 | `/SRC/T` | A small C project to try the on-machine toolchain: `cd /SRC/T`, `make`, then `./HELLO`. |
-| `/HOME` | Personal files. The GUI creates `/HOME/<user>/` with `BIN/`, `DESKTOP/`, `COMMANDS.TXT` and `HISTORY.TXT`. |
+| `/HOME` | Personal files. The GUI creates `/HOME/<user>/` with `BIN/`, `DESKTOP/`, `COMMANDS.TXT` and `HISTORY.TXT`. With the split images this is the user disk. |
+| `/BOOT` | With the split images, the boot disk that holds `/KERNEL`. |
 | `/WORK` | The project directory that the host shares through MCP. CREATE, MUSIC, PIXEL and Logo save their work here. |
 
 `/WORK` is reachable from outside the machine. The MCP server's `fs.*` tools read and write it through the guest workspace bridge, which the kernel serves ([workspace-v1](../../spec/abi/workspace-v1.md), [MCP](../decisions.md#mcp)). The host never parses the disk itself. A `lisp --batch` report or a build log written under `/WORK` is therefore the easiest way to get a result back to an agent.
 
 ## The shell
 
-`/BIN/SHELL` is the console shell. It is one HolyC32 translation unit, [system/shell/shell.HC](../../system/shell/shell.HC), with its parts included from the same directory. It prints a prompt, reads one line, runs it and loops. The kernel supervises it as the session program, so it comes back if it ends. In the GUI every text pane and every **Shell** window runs its own copy on its own virtual console (see [Virtual consoles are the only console model](../decisions.md#virtual-consoles-are-the-only-console-model-owner)). The on-machine reference is [SHELL.TXT](../../system/help/SHELL.TXT).
+`/BIN/SHELL` is the console shell. It is one HolyC32 translation unit, [system/shell/shell.HC](../../system/shell/shell.HC), with its parts included from the same directory. It prints a prompt, reads one line, runs it and loops. The kernel supervises it as the session program, so it comes back if it ends. In the GUI every text pane and every **Shell** window runs its own copy on its own virtual console; with `TERM=ON`, the default on the GUI images, that console is shown by [TERM](#term) (see [Virtual consoles are the only console model](../decisions.md#virtual-consoles-are-the-only-console-model-owner)). The on-machine reference is [SHELL.TXT](../../system/help/SHELL.TXT).
 
 ### Finding a command
 
@@ -74,8 +83,8 @@ The built-ins `help`, `cat`, `mkdir`, `rm` and `mem` are small versions of the t
 | `mem` | Runs `/BIN/MEM` |
 | `ver` | Prints the kernel and shell versions |
 | `ps`, `kill id` | Lists the live tasks (id, state, priority, name, heap pages) or kills one |
-| `peek addr [count]`, `poke addr value` | Reads or writes words of RAM. Addresses are hex and must be word aligned and inside RAM. |
-| `sym name\|addr` | Shows the shim address of an exported kernel name, or the symbol and offset an address falls in |
+| `peek addr [count]`, `poke addr value` | Reads or writes words of physical RAM. Addresses are hex and must be word aligned and inside RAM. Only a shell in supervisor mode may use them |
+| `sym name\|addr` | Shows the call address of an exported kernel name, or the export and offset a slot address falls in |
 
 ### Pipelines, redirects and jobs
 
@@ -94,7 +103,7 @@ Inside the GUI the shell uses the [session clipboard](../../spec/abi/libgui-v1.m
 
 ### The monitor
 
-`peek`, `poke` and `sym` make the shell a small machine monitor. All tasks and the kernel share one address space (the kernel does not use the MMU), so `peek` reads live RAM directly. The shell refuses addresses at or above the size that the `RAM_SIZE` register reports, because the device range has side effects. For deeper inspection use the host debugger or the MCP tools, which stop the clock (see [Host debugger](../decisions.md#host-debugger)).
+`peek`, `poke` and `sym` make the shell a small machine monitor. The shell runs as a protected process, so physical RAM is not in its address space: `peek` and `poke` print `error: physical RAM requires supervisor mode` unless the shell was started privileged. They also refuse addresses at or above the size that the `RAM_SIZE` register reports, because the device range has side effects. `sym` works on the export slots of the shell's own address space. For deeper inspection use the host debugger or the MCP tools, which stop the clock and read physical memory (see [Host debugger](../decisions.md#host-debugger)).
 
 ## Command-line tools
 
@@ -116,7 +125,7 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 | `lines FILE FIRST [LAST]` | Prints a numbered range of lines | [LINES.TXT](../../system/help/LINES.TXT) |
 | `cmp [-s] LEFT RIGHT` | Compares two files byte for byte | [CMP.TXT](../../system/help/CMP.TXT) |
 | `hexdump [-r] [-s OFF] [-n COUNT] FILE` | Shows bytes in hex, or ELF sections, symbols and relocations | [HEXDUMP.TXT](../../system/help/HEXDUMP.TXT) |
-| `fsck` | Checks the mounted disk read-only and reports damage. It does not repair. | [FSCK.TXT](../../system/help/FSCK.TXT) |
+| `fsck [0-9]` | Checks the system volume, or the disk in the target given, read-only and reports damage. It does not repair. | [FSCK.TXT](../../system/help/FSCK.TXT) |
 | `mem` | Shows installed RAM, page-pool use, the largest free run, code pages and system heap | [MEM.TXT](../../system/help/MEM.TXT) |
 | `help [NAME]` | Prints a help page, or the index | [HELP.TXT](../../system/help/HELP.TXT) |
 | `vi [FILE]` | A full-screen vi-style editor in HolyC32 | [VI.TXT](../../system/help/VI.TXT) |
@@ -129,6 +138,7 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 | `dsp info\|load\|play\|drop` | Loads and plays programs on the programmable synthesizer | [DSP.TXT](../../system/help/DSP.TXT) |
 | `music`, `pixel`, `create` | The piano roll, the sprite studio and the game studio | [MUSIC.TXT](../../system/help/MUSIC.TXT), [PIXEL.TXT](../../system/help/PIXEL.TXT), [CREATE.TXT](../../system/help/CREATE.TXT) |
 | `gui` | The GUI session program | [GUI.TXT](../../system/help/GUI.TXT) |
+| `term [--classic] [--size WxH] [--type TEXT] [PROGRAM]` | A terminal window on the desktop, running SHELL by default | [TERM.TXT](../../system/help/TERM.TXT) |
 | `shell` | The console shell | [SHELL.TXT](../../system/help/SHELL.TXT) |
 
 `help demos` prints [DEMOS.TXT](../../system/help/DEMOS.TXT), and `help` alone prints [INDEX.TXT](../../system/help/INDEX.TXT).
@@ -138,6 +148,17 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 `find`, `grep -r`, `cmp`, `stat`, `lines`, `search` and the `hexdump` table operations form the workbench ([workbench-v1](../../spec/tools/workbench-v1.md)). They let you develop on the machine itself, and they let an agent and a person work on the same files. `stat` and `search` print the FAT change stamp, which is the same version that MCP `fs.stat` and `fs.read` report. A host edit and a guest edit can therefore be checked against each other. The Lisp REPL adds `:describe` and `:find-definition`, which name the source path, line and stamp of a loaded definition.
 
 ## Applications
+
+### TERM
+
+`term` is the desktop's terminal, a LIBKIT program in [system/term](../../system/term/) ([TERM.TXT](../../system/help/TERM.TXT)). It opens a window, makes a virtual console sized to the window's body (80 × 30 cells by default, at most 128 × 64), runs a program on it, `/BIN/SHELL` unless you name another, and draws the console's cells as LIBKIT draw lists. The console follows the window's size.
+
+- **Font.** The View menu chooses Smooth, the default, or Classic. Smooth is an 8 × 16 font rendered from JetBrains Mono with five shades of coverage, built into the program from [assets/font8x16-smooth.txt](../../assets/font8x16-smooth.txt). Classic is the machine's own 8 × 16 font, and `--classic` starts with it.
+- **Input.** TERM pushes keys to its console with `ConPush`. Ctrl+Shift+C and Ctrl+Shift+V copy the selected cells and paste up to 4,096 bytes of clipboard text; plain Ctrl+C and Ctrl+V go to the program. A small thread, `TERMWAKE`, watches the console and wakes the window when its rows change.
+- **History.** The scroll bar and the wheel show up to 128 lines that scrolled out, from the console's scrollback. A key returns to the live screen.
+- **End.** When the program ends, the status line shows `done` and its exit code, and the window stays until you close it.
+
+With `TERM=ON` in `BOOT.CFG`, the default on the GUI images, the desktop opens its console windows in TERM: each frame's first shell, the shell of `split`, the **Shell** object and command-line programs. In a tiled frame TERM fills the pane; on DESKTOP it is a floating window. If `/BIN/TERM` cannot start, a text pane opens instead. Logo, the programs in `/SYS/PIXELS.TXT` and the rescue console keep their own panes.
 
 ### EMACS and VI
 
@@ -180,30 +201,33 @@ F5 saves, builds with the guest `cc` and `ld` (or with `LISPCART` for Lisp) and 
 1. The kernel reads `SESSION=/BIN/GUI` and runs it at interactive priority as the home task of console input, restarting it if it ends ([kernel/session.c](../../kernel/session.c), [kernel/shell.c](../../kernel/shell.c)).
 2. The GUI creates `/HOME/<user>/`, starts a rescue SHELL on console 2, opens a CORE graphics session with a 1024 × 768 raster, loads the theme and draws its chrome. Its own console, 1, holds one log line per event and receives the keyboard and pointer.
 3. Each frame it drains console 1's events, routes them, serves requests on its ports, redraws only the damaged areas and presents.
-4. **Text panes** are virtual consoles. The GUI starts a program, usually `/BIN/SHELL`, with that console as its input and output, puts keys into the focused console's queue and repaints rows whose change counter moved.
-5. **Pixel windows** belong to LIBGUI clients. A client shares one buffer holding two images with the GUI, draws into the back image and sends *present*. The GUI posts input words to the client's `gui.input.NN` port. Ports and shared RAM are kernel services ([Message ports and shared memory](../decisions.md#message-ports-and-shared-memory)), and the protocol belongs to the GUI.
-6. **Full-screen programs** such as AFTERGLOW, or a CREATE game, open graphics themselves. The GUI offers its raster once, the program claims it, and on exit or `GraphicsReturn` the GUI gets it back and repaints from RAM ([Graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff), [kernel-v14](../../spec/abi/kernel-v14.md)). V2 cannot hold or resume a borrower.
+4. **Console windows** are virtual consoles. With `TERM=ON` the GUI starts TERM, which runs the program, usually `/BIN/SHELL`, on its own console. Otherwise the GUI starts the program on a console of its own, puts keys into the focused console's queue and repaints rows whose change counter moved.
+5. **LIBKIT windows draw with commands.** A LIBKIT client records each step as a draw list of clip, fill, style, text, copy, pixels and keyed-copy commands, copies it into a 16 KiB shared buffer and sends it as a `GUI_DRAW` request. The GUI runs the list on the Graphics V2 GPU in every shown frame, tiled or floating: fills and copies as GPU draw commands, pixels through a staging ring, and text through the PP64 tile program. A list for a hidden frame is dropped, and the GUI later sends the window an expose event so it redraws ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)).
+6. **Pixel windows** belong to plain LIBGUI clients, and to a LIBKIT window whose first list the GUI refused. A client shares one buffer holding two images with the GUI, draws into the back image and sends *present*. The GUI posts input words to the client's `gui.input.NN` port. Ports and shared RAM are kernel services ([Message ports and shared memory](../decisions.md#message-ports-and-shared-memory)), and the protocol belongs to the GUI.
+7. **Full-screen programs** such as AFTERGLOW, or a CREATE game, open graphics themselves. The GUI offers its raster once, the program claims it, and on exit or `GraphicsReturn` the GUI gets it back and repaints from RAM ([Graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff), [kernel-v14](../../spec/abi/kernel-v14.md)). V2 cannot hold or resume a borrower.
 
 Ctrl+Alt+F1 shows the GUI's log, Ctrl+Alt+F2 the rescue SHELL, and Ctrl+Alt+F12 returns to the GUI. A hung GUI can always be escaped this way.
 
 ### Frames, windows and the desktop
 
-The screen has 48 rows of 8 × 16 cells. Row 0 is the frame bar, or the menu bar on DESKTOP. Rows 1 to 44 hold panes. Row 45 is the command line, row 46 the mouse line, which is the taskbar on DESKTOP, and row 47 the who line (user, theme, focused task, frame rate and free disk).
+The screen has 48 rows of 8 × 16 cells. Row 0 is the frame bar, or the menu bar on DESKTOP. On V2 the panes of a tiled frame reach the last row. DESKTOP keeps its last row for the taskbar, so its windows have a body of at most 1024 × 720.
 
-- **Frames** are named layouts. `MAIN` starts with one SHELL pane and splits into tiles. `DESKTOP` holds up to six overlapping windows. F9 toggles between DESKTOP and a tiled frame, F12 shows the next frame, F11 focuses the next pane and F10 focuses the command line. A session has 16 pane slots in all.
+- **Frames** are named layouts. `MAIN` starts with one SHELL pane and splits into tiles. `DESKTOP` holds up to six overlapping windows. F9 toggles between DESKTOP and a tiled frame, F12 shows the next frame, F11 focuses the next pane and F10 opens the Run box. A session has 16 pane slots in all.
 - **Windows** move by their title and resize by `[#]`. `[_]`, `[+]`, `[=]` and `[X]` minimise, maximise, restore and close. On V2 the whole window image follows the pointer, and a two-tone shadow falls to the right and below. Text windows keep 128 lines of scrollback.
-- **The menu bar.** On DESKTOP in the workstation look (FRIENDLY), row 0 shows the menus of the focused window, which LIBKIT sends as a menu tree. A window without menus shows the desktop's own menu: New Shell, Arrange Windows and Show for each other frame.
-- **The top-right corner** is the System Settings corner, a gear at the right end of the menu bar. It lists every theme in `/SYS/THEMES` and an About item that prints the kernel version ([syscorner.HC](../../system/gui/syscorner.HC)).
+- **The menu bar.** On DESKTOP in the workstation look (FRIENDLY), row 0 shows the menus of the focused window, which LIBKIT sends as a menu tree. A window without menus shows the desktop's own menu: Run... (F10), New Shell, New Frame, Close Pane, Arrange Windows, and Show for each other frame.
+- **The top-right corner** is the System Settings corner, a gear at the right end of the menu bar. It lists every theme in `/SYS/THEMES`, then DESKTOP's windows, the focused one checked and minimised ones marked `-`, then an About item that prints the kernel version. Choosing a window raises and focuses it ([syscorner.HC](../../system/gui/syscorner.HC)).
+- **Bar messages.** The desktop's own messages, such as `not found: NAME` or `could not start: /BIN/TERM`, show at the right of the top bar, before the gear, for five seconds. While the Run box is open they show inside it. Only the GUI posts them.
+- **The taskbar** is DESKTOP's last row: a MAIN button, a DESKTOP button, then one button per window. Clicking MAIN shows the MAIN frame. Clicking a window's button focuses it or brings it back from minimised, and minimises it if it already has the focus. FRIENDLY marks the active task in mint and minimised tasks in amber.
 - **Desktop objects** are files in `/HOME/<user>/DESKTOP`. A `.OBJ` descriptor names an `ID`, a `CLASS` (`program`, `console`, `listener`, `folder`, `document`, `sprite` or `shadow`), a `NAME`, an `ICON` and a `TARGET`. A new desktop gets seven: Shell, Files, Pixel, Music, Create, Listener and Logo. Click opens an object and right-click inspects it. A shadow is a link to another object. A Lisp Listener can take over the open action for a class through the `desktop.v1` automation port ([V2 desktop objects](../../spec/abi/libgui-v1.md#v2-desktop-objects)).
-- **The command line** takes `split`, `close`, `frame NAME`, `save NAME`, `forget NAME`, `pixels W H CMD`, `theme NAME`, `desktop`, `held` and `resume ID`. Any other name runs a saved command from `/HOME/<user>/COMMANDS.TXT`, then a program from `/BIN`, `/DEMO` or `/HOME/<user>/BIN`, in a new pane. Tab completes, and history keeps 100 commands in `HISTORY.TXT`.
+- **The Run box** is the command line. F10, or Run... in the Desktop menu, opens it as a card in the middle of the screen; Return runs the line and Escape closes it ([runbox.HC](../../system/gui/runbox.HC)). It takes `split`, `close`, `frame NAME`, `save NAME`, `forget NAME`, `pixels W H CMD`, `scene CMD`, `theme NAME`, `desktop`, `held` and `resume ID`. Any other name runs a saved command from `/HOME/<user>/COMMANDS.TXT`, then a program: a name with `/` is a path, and a bare name is tried in `/BIN`, `/DEMO` and `/HOME/<user>/BIN`. The program opens in a new pane, in TERM when `TERM=ON`. Tab completes, and history keeps 100 commands in `HISTORY.TXT`.
 
 ### Themes
 
-A theme is a text file of `key=value` lines in `/SYS/THEMES`: a 16-colour palette, colour roles, a text map, border style, label case, title font, 8 × 8 icons, and the `role.NAME` indices that LIBKIT draws with. `WORK` is black and white. `FRIENDLY` uses a bright 16-colour palette, graphical buttons and icons, and marks the active task in mint and minimised tasks in amber. `THEME=` in `BOOT.CFG` or `theme NAME` chooses one. A file that does not load falls back to WORK's built-in colours and logs the bad line. Clients read the first 16 palette entries, so a pixel window follows the theme.
+A theme is a text file of `key=value` lines in `/SYS/THEMES`: a 16-colour palette, colour roles, a text map, border style, label case, title font, 8 × 8 icons, and the `role.NAME` indices that LIBKIT draws with. `WORK` is black and white. `FRIENDLY` uses a bright 16-colour palette, graphical buttons and icons, and marks the taskbar's active task in mint and minimised tasks in amber. `THEME=` in `BOOT.CFG` or `theme NAME` chooses one. A file that does not load falls back to WORK's built-in colours and logs the bad line. Clients read the first 16 palette entries, so a pixel window follows the theme.
 
 ### Writing a GUI program
 
-Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link LIBKIT on top for resizable windows, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
+Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link LIBKIT on top for resizable windows that draw with draw lists, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. LIBKIT is built on the host only; CREATE and TERM use it. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
 
 ## Demos and examples
 
@@ -227,6 +251,8 @@ All of these are on both standard images. Type the name at a shell prompt, or `r
 | `copper`, `synth` | The Copper Steps MOD, and a 30-second synth piece | [system/sound](../../system/sound/) |
 | `swatches`, `sprplay` | A LIBGUI palette window, and a sprite player for PIXEL projects | [examples/gui](../../examples/gui/) |
 | `gfxdesk`, `gfxpanel` | Graphics desktop and panel showcases | [examples/graphics/guest](../../examples/graphics/guest/) |
+| `truecol` | The true-colour raster: gradients, panels and text | [system/diag/truecol.c](../../system/diag/truecol.c) |
+| `losttest` | Loses the graphics device on purpose and checks that the program recovers | [system/diag/losttest.c](../../system/diag/losttest.c) |
 
 The sound demos share one sound-device claim, which the kernel releases when the program exits, is killed or traps. `run copper &` plays in the background until `kill N`.
 
@@ -234,13 +260,13 @@ The sound demos share one sound-device claim, which the kernel releases when the
 
 | Limit | Value |
 | --- | --- |
-| Disk | 32 MiB, fixed |
+| Disks | Up to 10 volumes, each FAT v3 of at most 32 MiB |
 | Tasks | 64 |
 | Shell line, history | 512 characters, 32 commands |
 | Pipeline | 8 programs |
 | GUI panes, floating windows | 16 slots, 6 windows on DESKTOP |
 | Desktop objects | 128 cached entries, 8 per page, paths up to 127 bytes |
-| Pixel window | Width a multiple of 4 up to 1024, height up to 768 (688 for a resizable window) |
+| Pixel window | Width a multiple of 4 up to 1024, height up to 768; a resizable window's body up to 1024 × 736, or 1024 × 720 on DESKTOP |
 | Clipboard | One item, up to 4 formats, 2 MiB in total |
 | Text scrollback | 128 lines per console |
 
@@ -257,13 +283,13 @@ These items are approved but not built.
 | What | Path |
 | --- | --- |
 | Help pages and disk tour | [system/help/](../../system/help/), [system/README.TXT](../../system/README.TXT), [system/BOOT.CFG](../../system/BOOT.CFG) |
-| Shell | [system/shell/](../../system/shell/) |
+| Shell, TERM | [system/shell/](../../system/shell/), [system/term/](../../system/term/) |
 | Tools | [system/tools/](../../system/tools/), [system/tools/vi/](../../system/tools/vi/) |
 | GUI session program, themes | [system/gui/](../../system/gui/), [system/themes/](../../system/themes/) |
-| LIBGUI, LIBKIT | [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/) |
+| LIBGUI, LIBKIT, draw lists | [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/drawlist/](../../system/drawlist/) |
 | Applications | [system/create/](../../system/create/), [system/emacs/](../../system/emacs/), [system/music/](../../system/music/), [system/pixel/](../../system/pixel/), [system/logo/](../../system/logo/), [system/basic/](../../system/basic/) |
 | Demos | [examples/](../../examples/), [system/graphics/](../../system/graphics/), [system/sound/](../../system/sound/) |
 | Session start in the kernel | [kernel/session.c](../../kernel/session.c), [kernel/shell.c](../../kernel/shell.c), [kernel/console_switch.c](../../kernel/console_switch.c) |
 | Specs | [spec/abi/libgui-v1.md](../../spec/abi/libgui-v1.md), [spec/abi/workspace-v1.md](../../spec/abi/workspace-v1.md), [spec/abi/kernel-v14.md](../../spec/abi/kernel-v14.md), [spec/tools/](../../spec/tools/), [spec/lang/](../../spec/lang/) |
-| Image build | [Makefile](../../Makefile) (`build/system-v1.img`, `build/system-v2.img`), [make/gui.mk](../../make/gui.mk), [toolchain/disk/](../../toolchain/disk/) |
+| Image build | [Makefile](../../Makefile) (`build/system-v1.img`, `build/system-v2.img`), [make/gui.mk](../../make/gui.mk), [make/term.mk](../../make/term.mk), [make/volumes.mk](../../make/volumes.mk), [toolchain/disk/](../../toolchain/disk/) |
 | Tests | [tests/integration/gui/](../../tests/integration/gui/), [tests/integration/kernel/shell.sh](../../tests/integration/kernel/shell.sh), [tests/integration/kernel/tools.sh](../../tests/integration/kernel/tools.sh), [tests/integration/shell_workbench.py](../../tests/integration/shell_workbench.py), [tests/integration/emacs_editing.py](../../tests/integration/emacs_editing.py) |

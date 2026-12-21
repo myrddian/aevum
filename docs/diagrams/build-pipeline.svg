@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 build pipeline, from source file to running task</title>
-  <desc id="desc">C and HolyC32 sources pass through cons32cc, which writes one ELF object per file. ld merges one program object with library objects and the C library LIBC.O into a relocatable program file on the FAT disk, and make drives cc and ld by comparing change stamps. The kernel's TaskRun checks the file, places its sections, binds imports to kernel shims, applies relocations and starts a task at __cc_entry.
+  <desc id="desc">C and HolyC32 sources pass through cons32cc, which writes one ELF object per file. ld merges one program object with library objects and the C library LIBC.O into a relocatable program file on the FAT disk, and make drives cc and ld by comparing change stamps. The kernel's TaskRun checks the file, places its sections, makes a protected process, binds imports to the slots of kernel exports, applies relocations and starts a task in user mode at __cc_entry.
     The same compiler, linker and make run on the host and on the machine. Lisp, BASIC and Logo run inside interpreter programs that were themselves built by this pipeline, Lisp compiling to native modules at run time.</desc>
   <defs>
     <style>
@@ -139,10 +139,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect x="1230" y="622" width="330" height="210" rx="12" class="snd"/>
   <text x="1250" y="658" class="head">TaskRun</text>
   <text x="1250" y="690" class="sub">1  Read and check the ELF.</text>
-  <text x="1250" y="716" class="sub">2  Place .text, .data, .bss.</text>
-  <text x="1250" y="742" class="sub">3  Bind imports to shims.</text>
+  <text x="1250" y="716" class="sub">2  Place them at 00010000.</text>
+  <text x="1250" y="742" class="sub">3  Bind imports to slots.</text>
   <text x="1250" y="768" class="sub">4  Apply relocations.</text>
-  <text x="1250" y="794" class="sub">5  Start a task at __cc_entry,</text>
+  <text x="1250" y="794" class="sub">5  Enter user mode at __cc_entry,</text>
   <text x="1250" y="816" class="sub">     which calls main.</text>
   <path d="M1500 560 V 618" class="signal"/>
 

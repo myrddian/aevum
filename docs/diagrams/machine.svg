@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 machine overview</title>
-  <desc id="desc">The microcoded CPU sends every request to the central service controller (CSC), which decodes it and answers from a shared RAM cache, the SDRAM controller or one of four peripheral slots: graphics, disk, sound and system devices. Graphics owns its own DDR3 VRAM, and the sound device reads a private sample store through its own SDRAM port. An interrupt controller gathers device events into the CPU's single IRQ line. The MiSTer HPS supplies the disk image and input, and the board's scaler and audio carry the output.</desc>
+  <desc id="desc">The microcoded CPU sends every request to the central service controller (CSC), which decodes it and answers from a shared RAM cache, the SDRAM controller or one of four peripheral slots: graphics, the I/O adapter, sound and system devices. The CPU's MMU runs programs in user mode, each in its own address space. Graphics owns its own DDR3 VRAM, and the sound device reads a private sample store through its own SDRAM port. An interrupt controller gathers device events into the CPU's single IRQ line. The MiSTer HPS supplies up to ten disk images and the input, and the board's scaler and audio carry the output.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -53,7 +53,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="58" y="240">4,096 × 64-bit microwords</text>
   <text class="sub" x="58" y="266">Native ISA v7 stack machine</text>
   <text class="sub" x="58" y="292">64-entry operand register file</text>
-  <text class="sub" x="58" y="318">I and D caches, MMU</text>
+  <text class="sub" x="58" y="318">I and D caches</text>
+  <text class="sub" x="58" y="344">MMU: programs in user mode</text>
 
   <rect class="csc" x="450" y="150" width="360" height="230" rx="14"/>
   <text class="head" x="468" y="184">CSC · 32 MHz</text>
@@ -67,8 +68,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect class="mem" x="890" y="150" width="320" height="230" rx="14"/>
   <text class="head" x="908" y="184">SDRAM</text>
   <text class="sub" x="908" y="214">PSX-derived controller · 96 MHz</text>
-  <text class="sub" x="908" y="240">16 MiB main RAM</text>
-  <text class="sub" x="908" y="266">256 KiB sample store</text>
+  <text class="sub" x="908" y="240">32 MiB main RAM</text>
+  <text class="sub" x="908" y="266">4 MiB sample store</text>
   <text class="sub" x="908" y="292">128 KiB ROM image</text>
 
   <rect class="io" x="1270" y="150" width="290" height="230" rx="14"/>
@@ -76,7 +77,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="1288" y="214">PENDING, ENABLE, ACK</text>
   <text class="sub" x="1288" y="240">11 sources, one IRQ line</text>
   <text class="sub" x="1288" y="266">Taken at instruction</text>
-  <text class="sub" x="1288" y="292">boundaries, vector 6</text>
+  <text class="sub" x="1288" y="292">boundaries, vector 6,</text>
+  <text class="sub" x="1288" y="318">or vector 7 in user mode</text>
 
   <path class="link both" d="M374 265H446"/>
   <path class="link both" d="M814 265H886"/>
@@ -102,11 +104,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="58" y="612">One indexed raster, palette Copper</text>
 
   <rect class="io" x="450" y="470" width="260" height="200" rx="14"/>
-  <text class="head" x="468" y="504">Disk</text>
-  <text class="sub" x="468" y="534">32 MiB, 512-byte sectors</text>
-  <text class="sub" x="468" y="560">One async command</text>
-  <text class="sub" x="468" y="586">IRQ 3 on completion</text>
-  <text class="sub" x="468" y="612">FAT v3 on the medium</text>
+  <text class="head" x="468" y="504">I/O adapter</text>
+  <text class="sub" x="468" y="534">SCSI-2 style, targets 0–9</text>
+  <text class="sub" x="468" y="560">READ/WRITE(10) of blocks</text>
+  <text class="sub" x="468" y="586">IRQ 3 at each handshake</text>
+  <text class="sub" x="468" y="612">FAT v3 volume per disk</text>
 
   <rect class="snd" x="740" y="470" width="320" height="200" rx="14"/>
   <text class="head" x="758" y="504">Sound</text>
@@ -121,6 +123,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="1108" y="560">Input FIFO: keys, characters, pointer</text>
   <text class="sub" x="1108" y="586">RAM_SIZE and SYSTEM_FEATURES</text>
   <text class="sub" x="1108" y="612">Startup text console, 80 × 30</text>
+  <text class="sub" x="1108" y="638">64-bit timebase, 16 MHz edges</text>
 
   <!-- Private sample port and device events -->
   <path class="data dboth" d="M1000 384V466"/>
@@ -141,8 +144,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="sub" x="253" y="876">MiSTer scaler</text>
 
   <rect class="out" x="450" y="790" width="260" height="110" rx="12"/>
-  <text class="med" x="468" y="824">SD card image</text>
-  <text class="sub" x="468" y="852">served by the HPS</text>
+  <text class="med" x="468" y="824">Disk images S0–S9</text>
+  <text class="sub" x="468" y="852">SD card files served</text>
+  <text class="sub" x="468" y="876">by the HPS</text>
 
   <rect class="out" x="740" y="790" width="320" height="110" rx="12"/>
   <text class="med" x="758" y="824">Audio out</text>

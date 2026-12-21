@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Libraries
 
-ÆVUM programs get their services from two places: kernel exports, which every program can call, and library objects, which a program links only when it needs them. A library is one ELF object in `/SYS/LIB` on the system disk with its header in `/SYS/INCLUDE`. `LD` copies it into the program, so there are no shared libraries and nothing is loaded at run time. The C library goes into every program. The graphics, GUI, sound and maths libraries go in only when you name them on the `LD` line. Libraries sit between your code and the hardware. Some call the kernel, some drive a device's registers directly under a kernel claim, and some are plain computation.
+ÆVUM programs get their services from two places: kernel exports, which every program can call, and library objects, which a program links only when it needs them. A library is one ELF object in `/SYS/LIB` on the system disk with its header in `/SYS/INCLUDE`. `LD` copies it into the program, so there are no shared libraries and nothing is loaded at run time. The C library goes into every program. The graphics, GUI, sound and maths libraries go in only when you name them on the `LD` line. Libraries sit between your code and the hardware. Some call the kernel, some drive a device's registers under a kernel claim, and some are plain computation. A program runs as a protected process, so a library's register access traps to the kernel's driver for that device, which performs it for the claim's owner, and bulk device work goes through `DriverRequest` ([trapped devices and driver requests](boot-and-kernel.md#trapped-devices-and-driver-requests)).
 
 ![The ÆVUM library stack: programs on top; LIBKIT, LIBGUI, the frozen LIBGFX, the direct G2 path, the managed V2 stack, LIBPP, LIBMATH and LIBSND in the middle with their link dependencies; the C library and kernel exports below; the graphics, sound and system devices at the bottom](../diagrams/library-layers.svg)
 
@@ -47,7 +47,7 @@ The first four negative values equal the kernel's error codes, so a library can 
 | Text in a console, files, tasks | Nothing extra | `kernel.h`, `cons32.h` | `Print`, the console and the file calls are kernel exports. See [kernel-api.md](kernel-api.md) |
 | Strings and heap memory | Nothing extra (`LIBC.O` is automatic) | `string.h`, `stdlib.h` | [The C library](#the-c-library) |
 | A window on the desktop with your own pixels | `LIBGUI.O` | `cons32_gui.h` | One 8-bit pixel window per task |
-| A desktop app with buttons, lists, menus, dialogs | `LIBKIT.O` + `LIBGUI.O` | `kit.h`, `kit_window.h` | Host build only today. See [LIBKIT](#libkit) |
+| A desktop app with buttons, lists, menus, dialogs | `LIBKIT.O` + `LIBGUI.O` | `kit.h`, `kit_window.h` | Draws with draw lists. Host build only today. See [LIBKIT](#libkit) |
 | Full-screen 2D drawing: fills, lines, copies, text | `LIBDRAW.O` / `LIBTEXT.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `cons32_draw.h`, `cons32_text.h` | The current V2-native path |
 | Tilemaps and sprites | `LIBSCENE2.O` + `LIBGFXCORE.O` + `LIBG2DRV.O` | `cons32_scene2.h` | Mix freely with LIBDRAW and LIBTEXT in one frame |
 | A quick standalone tile-and-sprite game | `LIBSCENE.O` + `LIBG2.O` | `cons32_scene.h` | Owns the whole session. Nothing else can draw |
@@ -74,8 +74,8 @@ The exported names are exactly the `LIBC_NAMES` list in the root `Makefile`. The
 
 How it works:
 
-- **Start-up.** Every program's entry calls `__cc_libc_init` first. It takes the task's first heap run from the kernel (`TaskMem`) and makes it the first arena of a buddy heap.
-- **Heap.** `malloc` and friends grow the heap by taking more page runs with `PagesTake` and give them back with `PagesGive`. Each call holds `ProgramLock`, so a program's threads can share the heap. The heap lives in the program's own memory, so heap damage ends only that program ([pages only, and a libc in every program](../decisions.md#pages-only-and-a-libc-in-every-program)).
+- **Start-up.** Every program's entry calls `__cc_libc_init` first. It finds the first heap run that the loader reserved for the program (`TaskMem`) and makes it the first arena of a buddy heap.
+- **Heap.** `malloc` and friends grow the heap by reserving more page runs with `PagesTake` and give them back with `PagesGive`. A run is a range of the program's own virtual addresses, and the kernel backs each page with a zeroed frame when it is first touched. Each call holds `ProgramLock`, so a program's threads can share the heap. The heap lives in the program's own address space, so heap damage ends only that program ([pages only, and a libc in every program](../decisions.md#pages-only-and-a-libc-in-every-program)).
 - **Misuse.** A double `free` or a `free` of a pointer that is not a live block calls `abort`, which prints `abort` and ends the task with -1. `exit(n)` is `TaskExit(n)`.
 - **Your own definitions win.** A program that defines `memcpy` or `malloc` itself keeps its own. A program that defines `__cc_libc_init` replaces start-up and gets no heap.
 - **Not in libc.** There is no `printf`, no stdio and no floating point. Console output (`Print`, `cons32_puts`, `cons32_putc`) is a kernel export, because the console and its lock belong to the kernel.
@@ -86,7 +86,7 @@ The headers `stdint.h`, `stddef.h`, `stdbool.h`, `stdarg.h`, `limits.h`, `string
 
 | Header | What it gives you |
 | --- | --- |
-| `kernel.h` ([kernel/include/kernel.h](../../kernel/include/kernel.h)) | Every kernel export: tasks, pages, files, consoles, ports, the graphics and sound claims. Calls go through the kernel's JMP shims, so no library is needed. See [kernel-api.md](kernel-api.md) |
+| `kernel.h` ([kernel/include/kernel.h](../../kernel/include/kernel.h)) | Every kernel export: tasks, pages, files, consoles, ports, the graphics and sound claims, driver requests. Calls go through the slots and stubs that every process has, so no library is needed. See [kernel-api.md](kernel-api.md) |
 | `cons32.h` | Device register pointers, and the console output calls `Print`, `cons32_puts` and `cons32_putc`, which the kernel exports to program objects |
 | `cons32_device.h` | The status words above |
 | `cons32_gfx_values.h` | Packed coordinates, scene control words and Copper move words shared by all graphics libraries |
@@ -115,7 +115,7 @@ Rules that apply to every graphics program:
 - **One library per claim.** Graphics ownership belongs to one task at a time ([graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff)). A launcher may link LIBGFX and one G2 implementation for separate claims, but one claim uses one library.
 - **One G2 implementation per program.** `LIBG2.O`, `LIBG2D.O` and `LIBG2DRV.O` all export `g2_open` and the other session calls, so link exactly one.
 - **V2 only.** The standard objects check for the V2 board profile before claiming and return `CONS32_DEVICE_FAULT_UNAVAILABLE` anywhere else. `make compat-graphics` builds `build/compat/libgfx.o`, `libg2.o` and `libg2-driver.o`, whose target check accepts the older compatibility profiles. The only difference is `system/libgfx/compat/target.c`.
-- **The kernel links none of them.** Graphics is entirely a user-space affair, under the kernel's claim and epoch.
+- **The kernel links none of them.** Graphics is a user-space affair, under the kernel's claim and epoch. The libraries' register accesses pass through the kernel's graphics driver, every COMMIT and upload OPEN goes through the kernel's page tracker (`GraphicsCommit`, `GraphicsUploadOpen`), and LIBG2 and LIBGFX use the graphics driver requests for uploads, commits, fences and glyphs ([kernel-api.md](kernel-api.md#driver-requests)).
 
 ### Three layers in the managed stack
 
@@ -206,12 +206,14 @@ Pixel windows, console panes and the clipboard. **Status: current.** Spec: [libg
 
 | Concept | Calls |
 | --- | --- |
-| One pixel window per task: draw 8-bit palette indices into a back image, then present | `gui_open`, `gui_pixels`, `gui_present`, `gui_present_rect`, `gui_poll`, `gui_close` |
+| One pixel window per task: draw 8-bit palette indices into a back image, then present | `gui_open`, `gui_pixels`, `gui_present`, `gui_present_rect`, `gui_present_pair`, `gui_poll`, `gui_close` |
 | Resizable desktop windows | `gui_open_kit`, `gui_resize` |
+| Draw lists: send a window's drawing as commands instead of pixels | `gui_draw` |
+| Events, and waking a window's own wait from another thread | `gui_receive`, `gui_wake` |
 | Console panes: start a program in a GUI text pane | `gui_console_open`, `gui_console_focus`, `gui_console_detach`, `gui_console_close` |
-| Session clipboard with several representations per item | `gui_clip_copy`, `gui_clip_list`, `gui_clip_read`, `gui_clip_clear` |
+| Session clipboard with several representations per item | `gui_clip_copy`, `gui_clip_list`, `gui_clip_read`, `gui_clip_read_head`, `gui_clip_clear` |
 
-Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.
+Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. `gui_draw` copies a list into a 16 KiB buffer it shares with the GUI, made on first use, and sends it as a `GUI_DRAW` request; a longer drawing goes as several lists, all but the last marked to continue. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.
 
 ### LIBKIT
 
@@ -225,9 +227,15 @@ LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's
 | A window that hosts an object tree | `kit_window_open`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
 | Damage: redraw only what changed | `kit_damage`, `kit_window_damage` |
 | Dialogs and the global menu bar | `kit_dialog_open`, `kit_file_dialog`, `kit_menu_begin`, `kit_menu_item`, `kit_menu_send` |
-| Drawing on a themed canvas | `kit_fill`, `kit_bevel`, `kit_text`, `kit_icon`, `kit_theme_load` |
+| Drawing on a themed canvas | `kit_fill`, `kit_bevel`, `kit_text`, `kit_text_styled`, `kit_icon`, `kit_canvas_pixels`, `kit_theme_load`, `kit_theme_parse` |
+| Scrolling a window's contents by a pixel shift | `kit_window_scroll`, `kit_scroll` |
+| How a window reaches the screen | `kit_window_draw_mode`, `kit_window_drawer`, `kit_window_owed` |
 
-Colours come from 16 theme roles (ink, face, light, dark, selection and so on), so a theme change restyles every object. CREATE, the studio, is built on LIBKIT. The headers live in `system/libkit/`, and the build links `build/libkit.o` into CREATE on the host. The system disk carries neither `LIBKIT.O` nor `kit.h`, so a program compiled on the machine cannot use LIBKIT yet.
+Colours come from 16 theme roles (ink, face, light, dark, selection and so on), so a theme change restyles every object. `kit_text_styled` can draw in the smooth font.
+
+**Draw lists.** A LIBKIT window does not send pixels. Each drawing step is recorded as a draw list, a short sequence of commands from [system/drawlist/drawlist.h](../../system/drawlist/drawlist.h): `CLIP`, `FILL`, `STYLE` (colours, and the smooth font), `TEXT`, `COPY`, `PIXELS` and `KEYED`. LIBKIT sends each list with `gui_draw`, and the desktop runs it on the Graphics V2 GPU ([LIBKIT sends draw commands](../decisions.md#libkit-sends-draw-commands)). When the desktop loses a window's image it sends an expose event, and LIBKIT draws the window again. A desktop that refuses the first list gets the window in pixels for its whole life. The draw-list encoder, `build/drawlist.o`, is linked privately into `libkit.o`.
+
+CREATE, the studio, and TERM, the terminal, are built on LIBKIT. The headers live in `system/libkit/`, and the build links `build/libkit.o` into them on the host. The system disk carries neither `LIBKIT.O` nor `kit.h`, so a program compiled on the machine cannot use LIBKIT yet.
 
 ## LIBSND
 
@@ -237,7 +245,7 @@ Sound. **Status: current.** Spec: [libsnd-v1](../../spec/abi/libsnd-v1.md). Sits
 | --- | --- |
 | Session: claim sound from the program's entry task | `snd_init`, `snd_shutdown`, `snd_set_master`, `snd_set_filter` |
 | Samples: upload PCM into sample RAM and play it on a channel | `snd_sample_upload`, `snd_sample_play`, `snd_sample_stop`, `snd_sample_position` |
-| Synth voices: oscillators with envelopes, ring and sync | `snd_voice_reserve`, `snd_voice_start`, `snd_voice_gate`, `snd_voice_stop` |
+| Synth voices: oscillators with envelopes, ring and sync | `snd_voice_reserve`, `snd_voice_start`, `snd_voice_trigger`, `snd_voice_gate`, `snd_voice_stop` |
 | MOD music, loaded cooperatively in steps | `snd_mod_load_begin`, `snd_mod_load_step`, `snd_mod_play`, `snd_mod_pause`, `snd_mod_jump` |
 | Timed effects and clips scheduled against the sound clock | `snd_effect_sample_at`, `snd_synth_clip_at`, `snd_sample_clip_at`, `snd_time`, `snd_wait`, `snd_update` |
 | Programmable synthesis: user DSP patches | `snd_dsp_validate`, `snd_dsp_load`, `snd_dsp_play`, `snd_dsp_apply`, `snd_dsp_stop` |
@@ -299,7 +307,7 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 | --- | --- | --- | --- | --- | --- |
 | libc | `LIBC.O` | `string.h`, `stdlib.h` | [elf-v1](../../spec/abi/elf-v1.md#the-c-library) | Kernel pages, tasks, program lock | Current |
 | LIBGUI | `LIBGUI.O` | `cons32_gui.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | Kernel ports and shared memory, `/BIN/GUI` | Current |
-| LIBKIT | none | `kit.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | LIBGUI | Current, host build only |
+| LIBKIT | none | `kit.h` | [libgui-v1](../../spec/abi/libgui-v1.md) | LIBGUI, draw lists | Current, host build only |
 | LIBGFXCORE | `LIBGFXCORE.O` | `cons32_gfxcore.h` | [libgfxcore-v1](../../spec/abi/libgfxcore-v1.md) | LIBG2DRV | Current |
 | LIBDRAW | `LIBDRAW.O` | `cons32_draw.h` | [libdraw-v1](../../spec/abi/libdraw-v1.md) | CORE | Current |
 | LIBTEXT | `LIBTEXT.O` | `cons32_text.h` | [libtext-v1](../../spec/abi/libtext-v1.md) | CORE | Current |
@@ -316,7 +324,7 @@ From Lisp, the LISP program links the compatibility LIBGFX and LIBSND and expose
 
 | What | Path |
 | --- | --- |
-| Library sources | [system/libgfxcore/](../../system/libgfxcore/), [system/libdraw/](../../system/libdraw/), [system/libtext/](../../system/libtext/), [system/libscene2/](../../system/libscene2/), [system/libpp/](../../system/libpp/), [system/libmath/](../../system/libmath/), [system/libg2/](../../system/libg2/), [system/libscene/](../../system/libscene/), [system/libgfx/](../../system/libgfx/), [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/libsnd/](../../system/libsnd/) |
+| Library sources | [system/libgfxcore/](../../system/libgfxcore/), [system/libdraw/](../../system/libdraw/), [system/libtext/](../../system/libtext/), [system/libscene2/](../../system/libscene2/), [system/libpp/](../../system/libpp/), [system/libmath/](../../system/libmath/), [system/libg2/](../../system/libg2/), [system/libscene/](../../system/libscene/), [system/libgfx/](../../system/libgfx/), [system/libgui/](../../system/libgui/), [system/libkit/](../../system/libkit/), [system/drawlist/](../../system/drawlist/), [system/libsnd/](../../system/libsnd/) |
 | C library source | [compiler/runtime/](../../compiler/runtime/) |
 | Public headers (`/SYS/INCLUDE`) | [compiler/runtime/include/](../../compiler/runtime/include/), [kernel/include/kernel.h](../../kernel/include/kernel.h), [system/include/cons32_block.h](../../system/include/cons32_block.h) |
 | Specs | [spec/abi/](../../spec/abi/) (`lib*-v*.md`, [guest-device-v1](../../spec/abi/guest-device-v1.md), [elf-v1](../../spec/abi/elf-v1.md)) |

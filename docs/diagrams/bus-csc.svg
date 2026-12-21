@@ -119,11 +119,11 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text class="med" x="1216" y="606">Slot 1 · Sound</text>
   <text class="sub" x="1216" y="628">PCM voices and synthesizer</text>
   <rect class="io" x="1200" y="660" width="350" height="60" rx="12"/>
-  <text class="med" x="1216" y="686">Slot 2 · Disk</text>
-  <text class="sub" x="1216" y="708">sector buffer and registers</text>
+  <text class="med" x="1216" y="686">Slot 2 · Storage</text>
+  <text class="sub" x="1216" y="708">I/O adapter, ten disk targets</text>
   <rect class="io" x="1200" y="740" width="350" height="60" rx="12"/>
   <text class="med" x="1216" y="766">Slot 3 · System I/O</text>
-  <text class="sub" x="1216" y="788">input, timers, console, text, IRQ</text>
+  <text class="sub" x="1216" y="788">input, timers, timebase, console, IRQ</text>
 
   <!-- Graphics pool -->
   <rect class="gfx" x="1200" y="140" width="350" height="100" rx="12"/>
@@ -157,7 +157,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
   <rect class="mem" x="420" y="1030" width="480" height="90" rx="12"/>
   <text class="med" x="436" y="1060">SDRAM · CPU pool</text>
-  <text class="sub" x="436" y="1086">16 MiB main RAM · 256 KiB samples · ROM image</text>
+  <text class="sub" x="436" y="1086">32 MiB main RAM · 4 MiB samples · ROM image</text>
 
   <path class="data" d="M1550 610H1575V915H902"/>
   <text class="sub" x="930" y="904">PCM port · 96 MHz · one word per accept</text>

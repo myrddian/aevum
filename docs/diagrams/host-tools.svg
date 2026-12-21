@@ -8,9 +8,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 <svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1010" viewBox="0 0 1700 1010" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM host tools and the development loop</title>
   <desc id="desc">On the host, the source tree feeds four tool groups: cons32cc compiles C and HolyC32 to ELF objects, cons32-ld and cons32-make link programs and the kernel, cons32-disk builds FAT v3 disk images and cons32-microasm assembles the microcode.
-    Their outputs are the kernel image kernel.c32n, the 32 MiB disk images and the C32U microcode image.
-    The simulator hosts (the SDL desktop and the headless monitor) load those images into the C17 model through the versioned C ABI v22, and the monitor saves and restores clock-exact snapshots.
-    An MCP client drives cons32-mcp, which attaches to the running desktop through a socket or runs its own machine, and the same images are copied to the SD card of the MiSTer board.</desc>
+    Their outputs are the kernel image kernel.c32n and the disk loader, the 32 MiB disk images including the split boot, system and user disks, and the plain and MMU C32U microcode images.
+    The simulator hosts (the SDL desktop and the headless monitor) load those images into the C17 model through the versioned C ABI v23, and the monitor saves and restores clock-exact snapshots.
+    An MCP client drives cons32-mcp, which attaches to the running desktop through a socket or runs its own machine, and the split images are copied to the SD card of the MiSTer board, which loads the disk loader and the MMU microcode and reads the kernel from its boot disk.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -88,23 +88,23 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <!-- Column C: images -->
   <rect x="690" y="180" width="290" height="86" rx="12" class="mem"/>
   <text x="835" y="208" class="med mid">Snapshot .c32s</text>
-  <text x="835" y="232" class="sub mid">format v20, clock-exact</text>
+  <text x="835" y="232" class="sub mid">format v21, v22 protected</text>
   <text x="835" y="254" class="sub mid">compatibility profiles only</text>
 
   <rect x="690" y="290" width="290" height="86" rx="12" class="mem"/>
-  <text x="835" y="320" class="pin mid">kernel.c32n</text>
-  <text x="835" y="344" class="sub mid">boot stage + kernel ELF</text>
-  <text x="835" y="366" class="sub mid">native image</text>
+  <text x="835" y="320" class="pin mid">kernel.c32n · boot0.rom</text>
+  <text x="835" y="344" class="sub mid">boot stage + kernel ELF,</text>
+  <text x="835" y="366" class="sub mid">or the disk loader</text>
 
   <rect x="690" y="400" width="290" height="86" rx="12" class="mem"/>
   <text x="835" y="430" class="pin mid">default.img · shell.img</text>
-  <text x="835" y="454" class="sub mid">32 MiB FAT v3 disks</text>
-  <text x="835" y="476" class="sub mid">programs, libraries, files</text>
+  <text x="835" y="454" class="sub mid">32 MiB FAT v3 disks; split</text>
+  <text x="835" y="476" class="sub mid">boot0, system0, user0.vhd</text>
 
   <rect x="690" y="510" width="290" height="86" rx="12" class="mem"/>
   <text x="835" y="540" class="pin mid">native-stack-v6.c32u</text>
   <text x="835" y="564" class="sub mid">C32U microcode image</text>
-  <text x="835" y="586" class="sub mid">-mmu variant for the board</text>
+  <text x="835" y="586" class="sub mid">-mmu: protected programs</text>
 
   <!-- Column D: simulator hosts -->
   <rect x="1040" y="146" width="360" height="560" rx="14" class="out"/>
@@ -113,10 +113,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect x="1060" y="216" width="320" height="90" rx="12" class="io"/>
   <text x="1220" y="246" class="med mid">Odin host</text>
   <text x="1220" y="270" class="sub mid">simulator/machine, bindings</text>
-  <text x="1220" y="292" class="sub mid">scheduling, disk, snapshots</text>
+  <text x="1220" y="292" class="sub mid">scheduling, disks 0–9, snapshots</text>
   <path d="M1180 306V354" class="ctl"/>
   <path d="M1260 354V306" class="data"/>
-  <text x="1290" y="336" class="pin">C ABI v22</text>
+  <text x="1290" y="336" class="pin">C ABI v23</text>
   <rect x="1060" y="356" width="320" height="90" rx="12" class="cpu"/>
   <text x="1220" y="386" class="med mid">C17 model</text>
   <text x="1220" y="410" class="sub mid">build/libcons32.a</text>
@@ -172,8 +172,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect x="690" y="820" width="970" height="160" rx="14" class="gfx"/>
   <text x="712" y="854" class="head">MiSTer board (DE10-Nano)</text>
   <text x="712" y="884" class="sub">Core CONS32.rbf, built and checked by fpga/mister/build.ps1 with Quartus.</text>
-  <text x="712" y="910" class="sub">The HPS menu mounts Shell.img or System.img, loads Kernel.c3n, then Native.uco, which starts the CPU.</text>
-  <text x="712" y="936" class="sub">Kernel, disk and microcode must come from the same build.</text>
+  <text x="712" y="910" class="sub">The host loads boot0.rom, then boot1.rom (MMU microcode); the loader reads /KERNEL from boot0.vhd.</text>
+  <text x="712" y="936" class="sub">system0.vhd is /, user0.vhd /HOME. All must come from the same build.</text>
   <text x="712" y="962" class="sub">See docs/hardware/mister.md.</text>
 
   <!-- Legend -->

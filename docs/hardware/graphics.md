@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Graphics V2
 
-Graphics V2 is the only graphics hardware in ÆVUM 32. The CPU never writes pixels into video memory. It writes command lists, and a command processor runs each list against a 16 MiB video memory (VRAM). A programmable four-lane pixel processor draws into small on-chip band buffers, and each finished band goes to VRAM. The display shows one indexed raster from VRAM through a 256-colour palette, which a Copper list can change per row. The MiSTer board's RTL defines the contract, and the C17 model in `hardware/devices/gfx2_*.c` follows it ([V2 is the only graphics hardware](../decisions.md#v2-is-the-only-graphics-hardware-owner)).
+Graphics V2 is the only graphics hardware in ÆVUM 32. The CPU never writes pixels into video memory. It writes command lists, and a command processor runs each list against a 16 MiB video memory (VRAM). A programmable four-lane pixel processor draws into small on-chip band buffers, and each finished band goes to VRAM. The display shows one indexed raster from VRAM through a 256-colour palette, which a Copper list can change per row, or a 32-bit true-colour raster that the scaler reads directly. The MiSTer board's RTL defines the contract, and the C17 model in `hardware/devices/gfx2_*.c` follows it ([V2 is the only graphics hardware](../decisions.md#v2-is-the-only-graphics-hardware-owner)).
 
 ![Graphics V2 data flow: the CPU writes lists, uploads and Copper banks over the guest bus; the command processor drives the pixel processor and blitter; the pixel processor samples on-chip TRAM, which caches VRAM, and writes output bands that ENDB exports to DDR3 VRAM; the display reads one indexed raster, applies the palette and Copper, and feeds the MiSTer scaler, beside a separate startup text console](../diagrams/graphics-dataflow.svg)
 
@@ -39,7 +39,7 @@ The reference emulator times the CPU at 16 MHz and models the graphics work with
 
 ## Finding the device
 
-Probe before touching any register. `SYSTEM_FEATURES` reads 8 (bit 3 selects V2), `GFX_VERSION` at `F005C300` reads 2, and `GFX_STATUS` bit 10 marks the inline command processor. The pair of `SYSTEM_FEATURES` = 8 and STATUS bit 10 identifies the board layout. The capability word at `F005C370` advertises optional features. The board and the model both read 31, all five bits set:
+Probe before touching any register. `SYSTEM_FEATURES` reads 24 (bit 3 selects V2, bit 4 reports the I/O adapter), `GFX_VERSION` at `F005C300` reads 2, and `GFX_STATUS` bit 10 marks the inline command processor. The pair of `SYSTEM_FEATURES` = 24 and STATUS bit 10 identifies the board layout. The capability word at `F005C370` advertises optional features. The board and the model both read 63, all six bits set:
 
 | Bit | Feature |
 | --- | --- |
@@ -48,6 +48,7 @@ Probe before touching any register. `SYSTEM_FEATURES` reads 8 (bit 3 selects V2)
 | 2 | `VTAB` and `VPAL`: load tables and palettes from VRAM |
 | 3 | DMA list `COPY` may hold its source or destination fixed, so a list can drain the download FIFO or fill the upload window |
 | 4 | Signed and wide `TEX` inputs: signed byte, halfword or word |
+| 5 | The true-colour raster: `RASTER` bit 1 selects 32-bit XRGB8888 raster pages |
 
 The `emulator_1` and `emulator_2` profiles survive only as compatibility builds for differential tests.
 
@@ -58,7 +59,7 @@ The `emulator_1` and `emulator_2` profiles survive only as compatibility builds 
 | `F005C300–F005C36C` | Graphics V2 registers: version, control, status, commit, frame counters, upload and sizes ([mmio-v14](../../spec/devices/mmio-v14.md#register-page)) |
 | `F005C370–F005C38C` | Capability word, compute job and download FIFO ([pp-compute](../../spec/graphics/pp-compute.md#one-shot-compute-and-readback)) |
 | `F005C09C` | `DISPLAY_COPPER`: bit 0 enables, bit 1 selects the bank |
-| `F005C010` | `RASTER`: selects 640 × 480 or 1024 × 768 |
+| `F005C010` | `RASTER`: bit 0 selects 640 × 480 or 1024 × 768, bit 1 the true-colour raster |
 | `F005C0B0` | `GRAPHICS_RELEASE`: stop, discard queued work and abort an upload |
 | `F0258000–F025BFFF` | Display Copper banks 0 and 1 |
 | `F0260000–F0263FFF` | Descriptor bank, the producer slot: 256 slots of 16 words |
@@ -72,14 +73,16 @@ All registers take aligned full-word accesses. The address map is in [bus memory
 Command lists run freely. Software decides how much work a frame holds, and nothing promises that it fits in one blank ([free-running command lists](../decisions.md#free-running-command-lists)).
 
 1. The CPU fills the producer slot with commands and descriptors, then writes 1 to `COMMIT` at `F005C30C`. The slot freezes until the command processor takes it.
-2. When the renderer is free, it starts the committed list on any edge. `FRAME_STARTED` counts up and IRQ 9 rises. The CPU gets back a writable slot holding the bytes it just submitted, so it can edit descriptors in place.
+2. When the renderer is free, it starts the committed list on any edge. `FRAME_STARTED` counts up and IRQ 9 rises. The CPU gets back a writable slot holding the bytes it just submitted, so it can edit descriptors in place. On the board the device copies the running bank into the released one after each start, 5,120 words at two graphics clocks each, and a queued commit starts only when that copy has ended.
 3. The list runs to `END`. The frame state becomes COMPLETE only when the PP and blitter have finished and every write is visible to later readers.
 4. At the next blank the display takes the finished result once, flips the raster pair if the frame asked for it, increments `FRAME_PUBLISHED` and raises IRQ 10. A frame with no flip still counts as published.
 5. IRQ 6 rises at every blank, whether or not anything changed.
 
 There are two list slots: one runs while the CPU fills the other. The display never shows a partial frame, because the flip waits for completion and happens only at blank. A slow frame keeps the previous picture on screen. `FRAME_STARTED` may run two ahead of `FRAME_PUBLISHED`, so wait for a particular frame by comparing `PUBLISHED_COMMIT` with its commit stamp. Upload, display and command processing make progress independently, so a full upload FIFO never freezes the display ([separate graphics MMIO, presentation and dispatch](../decisions.md#separate-graphics-mmio-presentation-and-dispatch)).
 
-**Errors.** The board checks each command as it executes rather than before the list starts. Software therefore checks lists and descriptor ranges before it commits. A list error stops that frame. Status bit 9 is set, `COMMIT_RESULT` holds the error code and the list word index, and the frame is not published, though VRAM writes made before the error stay. `GRAPHICS_RELEASE` or a new commit clears a list error. An engine fault (code 10, ENGINE) is different: it is terminal until machine reset, and `COMMIT` returns Busy until then.
+**Errors.** The board checks each command as it executes rather than before the list starts. Software therefore checks lists and descriptor ranges before it commits. A list error stops that frame. Status bit 9 is set, `COMMIT_RESULT` holds the error code and the list word index, and the frame is not published, though VRAM writes made before the error stay. `GRAPHICS_RELEASE` or a new commit clears a list error.
+
+**Device LOST.** A severe fault on the board, an engine memory error (code 10, ENGINE), an upload drain fault or a scanout fault, loses the device's state instead of needing a machine reset. The device sets `GFX_STATUS` bit 11 (LOST), resets its engines without clearing VRAM, drops the running list, any open upload and replay, and raises IRQ 10 once without a publication. `COMMIT` and an upload open are refused while LOST. Software rebuilds its surfaces, writes `GFX_CONTROL` bit 2 to clear LOST and commits again. The C model never loses the device by itself, but a write of `GFX_CONTROL` bit 3 sets LOST for tests ([mmio-v14](../../spec/devices/mmio-v14.md#compact-prototype-device-lost), [kernel v15](../../spec/abi/kernel-v15.md#device-lost)).
 
 **Stopping.** `GFX_CONTROL` bit 0 (STOP) prevents new starts. Bit 1 (ONCE) makes the next start set STOP, so the list runs exactly once. `GRAPHICS_RELEASE` sets STOP, discards queued work, disables the Copper and aborts an open upload. Work already accepted still completes.
 
@@ -175,7 +178,7 @@ Dropping every hint must not change any result: demand always wins, and a miss o
 
 The upload window is the only path from RAM to VRAM. Write `UPLOAD_DEST` and `UPLOAD_LENGTH` (both multiples of 4), write 1 to `UPLOAD_CONTROL` to open, then push words to `F0270000`. Words fill the range in ascending order, and `UPLOAD_STATUS` moves from OPEN to DRAINING to IDLE. Poll for IDLE before relying on the bytes.
 
-VRAM is locked in 64 KiB pages. An open is refused at once, never delayed, if its range touches a page that the pending list, the running list or the frame awaiting display can reach. Software uploads into a spare region and switches descriptors at its next commit. Backpressure from a full FIFO delays only the write that pushes. The details are in the [upload window](../../spec/devices/mmio-v14-upload.md).
+VRAM is locked in 64 KiB pages: an upload must not touch a page that the pending list, the running list or the frame awaiting display can reach. The board's hardware keeps no locks and never refuses or defers an upload for this. The kernel's lock tracker checks it in software instead, and refuses an upload to a held page ([kernel v15](../../spec/abi/kernel-v15.md)). Software uploads into a spare region and switches descriptors at its next commit. Backpressure from a full FIFO delays only the write that pushes. The details are in the [upload window](../../spec/devices/mmio-v14-upload.md).
 
 ## Display
 
@@ -185,6 +188,8 @@ One packed 8-bit raster in VRAM feeds a 256-entry palette ([one raster and palet
 
 There is no hardware sprite layer, glyph plane, scroll region or text overlay. Programs draw these with the PP.
 
+**True colour.** When `RASTER` bit 1 is set, a raster page holds little-endian XRGB8888 words, `0x00RRGGBB`, with a stride of four bytes per pixel. Each page reserves 3,145,728 bytes and starts on a 4 KiB boundary. The PP draws it with numerical word bands whose target is the raster back page. Publication flips the raster pair as for indexed pages. At blank the display composes nothing: the scaler reads the front page from VRAM directly as 32-bit pixels and switches at its own blank, so the palette and the Copper do not apply. Writing `RASTER` 0 or 1 returns to the indexed display at the next blank ([pp-compute](../../spec/graphics/pp-compute.md#true-colour-raster)).
+
 ## Startup text console
 
 The startup console is separate from Graphics V2. It is an 80 × 30 grid of 8 × 16 CP437 cells, drawn by its own video source in white on black ([startup text console](../decisions.md#startup-text-console)). `MODE`, `CURSOR` and `STYLE` sit at `F0056000`, `F0056004` and `F0056008`, and the 4,800-byte text window at `F0057000`. Mode zero selects graphics, and any other mode shows the text screen. Attributes, cursor and style can only be read back.
@@ -193,7 +198,7 @@ The font ROM is private. Reads of the old font window `F0059000–F0059FFF` are 
 
 ## Ownership
 
-One task owns graphics at a time. When the owner exits or traps, the kernel restores the display and cancels pending work. A full-screen program can borrow the single raster through the ordinary acquire path and hand it back with `GraphicsReturn`, and the lender repaints from RAM ([graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff), [kernel-v14](../../spec/abi/kernel-v14.md)).
+One task owns graphics at a time. When the owner exits or traps, the kernel restores the display and cancels pending work. A program in user mode has no mapping for the graphics registers or windows: its accesses fault, and the kernel's graphics driver checks and performs them for the owner ([kernel v17](../../spec/abi/kernel-v17.md)). A full-screen program can borrow the single raster through the ordinary acquire path and hand it back with `GraphicsReturn`, and the lender repaints from RAM ([graphics ownership and the raster handoff](../decisions.md#graphics-ownership-and-the-raster-handoff), [kernel-v14](../../spec/abi/kernel-v14.md)).
 
 ## Library layers
 

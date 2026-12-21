@@ -7,9 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Sound
 
-The ÆVUM 32 sound device plays sampled audio and synthesized instruments and mixes them into one 44.1 kHz stereo stream. It has two engines. A GUS-style PCM engine (named after the Gravis UltraSound card it resembles) plays twelve sample voices from a private 256 KiB sample store. A programmable synth DSP (digital signal processor) runs either a built-in eight-voice factory instrument or one instrument program loaded by the guest. A shared mixer adds both engines, sends selected voices through a state-variable filter, applies master volume and drives the board's audio output. The CPU controls everything through memory-mapped I/O (MMIO) at `F005B000`, and the device raises IRQ 5 for sample events.
+The ÆVUM 32 sound device plays sampled audio and synthesized instruments and mixes them into one 44.1 kHz stereo stream. It has two engines. A GUS-style PCM engine (named after the Gravis UltraSound card it resembles) plays twelve sample voices from a private 4 MiB sample store. A programmable synth DSP (digital signal processor) runs either a built-in eight-voice factory instrument or one instrument program loaded by the guest. A shared mixer adds both engines, sends selected voices through a state-variable filter, applies master volume and drives the board's audio output. The CPU controls everything through memory-mapped I/O (MMIO) at `F005B000`, and the device raises IRQ 5 for sample events.
 
-![Block diagram of the sound device: the CPU writes MMIO words to the sound endpoint; a cursor and data port in the GUS PCM engine fill a private 256 KiB sample store in SDRAM through its own memory port; the 64 MHz synth DSP runs the factory or a guest instrument; PCM and DSP sums meet in the stereo mixer, pass the filter and master volume and reach the MiSTer audio output; end and ramp events raise IRQ 5](../diagrams/sound.svg)
+![Block diagram of the sound device: the CPU writes MMIO words to the sound endpoint; a cursor and data port in the GUS PCM engine fill a private 4 MiB sample store in SDRAM through its own memory port; the 64 MHz synth DSP runs the factory or a guest instrument; PCM and DSP sums meet in the stereo mixer, pass the filter and master volume and reach the MiSTer audio output; end and ramp events raise IRQ 5](../diagrams/sound.svg)
 
 This page describes the V2 board contract, which the default emulator also implements. See [Private sample store and PCM voices](../decisions.md#private-sample-store-and-pcm-voices) and [Programmable synthesizer](../decisions.md#programmable-synthesizer) for why the device is shaped this way.
 
@@ -18,14 +18,14 @@ This page describes the V2 board contract, which the default emulator also imple
 | Part | What it does | Size |
 |---|---|---|
 | MMIO endpoint | Decodes the 4 KiB sound window, stages DSP and factory accesses, answers the DSP probe | `F005B000–F005BFFF`, aligned 32-bit words only |
-| Sample store | Holds PCM sample data. Only the sound device can address it | 256 KiB (262,144 bytes) |
+| Sample store | Holds PCM sample data. Only the sound device can address it | 4 MiB (4,194,304 bytes) |
 | GUS PCM engine | Twelve voices with loops, queued segment swaps, volume ramps, pan and interpolation. Generates the 44.1 kHz tick | 12 voices |
 | Synth DSP | Factory instrument or one guest program, with its own multipliers, wave tables and delay ring | 8 factory voices, or up to 1,280 instruction issues per tick |
 | Mixer | Adds PCM and DSP contributions once per tick, routes each source dry or to the filter | 22-bit signed internal sums |
 | Filter | One integer state-variable filter (SVF) shared by all routed sources | Low, band and high pass, any combination |
 | Master | Left and right gain, then saturation to signed 16 bits | 0–255 per side |
 
-The sample store is a 256 KiB region of the board's SDRAM, placed directly above the 16 MiB of guest RAM. It is not in the CPU's address space. The CPU reaches it only through the sound device's cursor and data port, and the PCM engine reaches it through a private SDRAM port with one transaction in flight. The CPU's RAM traffic never shares a queue with sample fetches, so CPU timing does not depend on how many voices are playing.
+The sample store is a 4 MiB region of the board's SDRAM, placed directly above the 32 MiB of guest RAM at SDRAM offsets `02000000`–`023FFFFF`. It is not in the CPU's address space. The CPU reaches it only through the sound device's cursor and data port, and the PCM engine reaches it through a private SDRAM port with one transaction in flight. The CPU's RAM traffic never shares a queue with sample fetches, so CPU timing does not depend on how many voices are playing.
 
 The synth DSP has no memory port at all. It cannot read the sample store, CPU RAM or video memory, and it has no audio input except the dry mix of its own voices. A faulty program can silence the synth but cannot block or alter PCM playback.
 
@@ -50,8 +50,8 @@ All offsets are hexadecimal from `F005B000`. Use aligned 32-bit accesses. Includ
 
 | Offset | Name | Access | Meaning |
 |---|---|---|---|
-| `000` | SRAM_ADDR | R/W | Sample cursor: word-aligned byte address in the 256 KiB store |
-| `004` | SRAM_DATA | R/W | Little-endian word at the cursor. Each completed access advances the cursor by 4, wrapping at 256 KiB |
+| `000` | SRAM_ADDR | R/W | Sample cursor: word-aligned byte offset in the 4 MiB store, `000000`–`3FFFFC` |
+| `004` | SRAM_DATA | R/W | Little-endian word at the cursor. Each completed access advances the cursor by 4, wrapping to zero after `3FFFFC` |
 | `008` | MASTER_VOLUME | R/W | Left gain in bits 7–0, right in bits 15–8. Resets to `FFFF` |
 | `00C` | STATUS | R/W1C | Sticky end bits, one per voice (bits 11–0), for voices with end IRQ enabled. Write ones to clear |
 | `010` | FILTER_CUTOFF | R/W | 0–2047 |
@@ -64,7 +64,7 @@ All offsets are hexadecimal from `F005B000`. Use aligned 32-bit accesses. Includ
 
 ### PCM voice registers
 
-Pointers count sample points, not bytes. For 16-bit samples divide the byte address by two. The last valid point is 262,143 for 8-bit data and 131,071 for 16-bit data. END is inclusive.
+Pointers count sample points, not bytes. For 16-bit samples divide the byte address by two. The last valid point is `3FFFFF` (4,194,303) for 8-bit data and `1FFFFF` (2,097,151) for 16-bit data. END is inclusive.
 
 | Offset | Register | Meaning |
 |---|---|---|
@@ -80,7 +80,7 @@ The [V2 board contract](../../spec/devices/mister-compact-v2.md#sound) gives eve
 
 ## Programming model
 
-Sound is a claimed device. In the kernel a task takes ownership with `SoundAcquire`, and LIBSND does this for you in `snd_init`. The claim covers the PCM voices and the synth together. The kernel releases it when the owning task exits, is killed or traps, and it stops playback and disables the filter on the way out. Sample data stays in the store.
+Sound is a claimed device. In the kernel a task takes ownership with `SoundAcquire`, and LIBSND does this for you in `snd_init`. A program in user mode has no mapping for the sound page: each access faults, and the kernel's sound driver performs it while the program holds the claim ([kernel v17](../../spec/abi/kernel-v17.md)). The claim covers the PCM voices and the synth together. The kernel releases it when the owning task exits, is killed or traps, and it stops playback and disables the filter on the way out. Sample data stays in the store.
 
 There are two ways to drive the device. [LIBSND](../../spec/abi/libsnd-v1.md) is the normal one: it allocates sample memory, keeps an eight-channel allocation policy, plays MOD music and schedules timed effects on the CPU. Direct MMIO through `cons32_compact.h` gives a program all twelve voices and every register.
 
@@ -92,7 +92,7 @@ The CPU fills the sample store through the cursor and data port.
 2. Write 32-bit little-endian words to SRAM_DATA (`F005B004`). Each completed write stores one word and advances the cursor by four bytes.
 3. Reads from SRAM_DATA work the same way, so software can verify an upload.
 
-Samples are signed 8-bit or signed 16-bit little-endian. A long upload is fastest with the `OUTW` block store, which writes many words to one port address in a single microcoded instruction (see [Microcoded block operations](../decisions.md#microcoded-block-operations)). LIBSND's `snd_sample_upload` does exactly this in batches of 32 words with interrupts briefly disabled, so no other code moves the cursor mid-batch. `snd_sample_begin`, `snd_sample_write` and `snd_sample_commit` split a large sample across several calls. LIBSND refuses a sample that does not fit in the free part of the 256 KiB store.
+Samples are signed 8-bit or signed 16-bit little-endian. A long upload is fastest with the `OUTW` block store, which writes many words to one port address in a single microcoded instruction (see [Microcoded block operations](../decisions.md#microcoded-block-operations)). LIBSND's `snd_sample_upload` does exactly this in batches of 32 words with interrupts briefly disabled, so no other code moves the cursor mid-batch. `snd_sample_begin`, `snd_sample_write` and `snd_sample_commit` split a large sample across several calls. LIBSND refuses a sample that does not fit in the free part of the 4 MiB store.
 
 ### Start a voice
 
@@ -193,7 +193,7 @@ The C model also contains a reference profile with eight length-based sample cha
 
 ## Limits
 
-- 256 KiB of sample memory in total. LIBSND rejects a sample that does not fit in one free extent.
+- 4 MiB of sample memory in total. LIBSND rejects a sample that does not fit in one free extent.
 - Twelve PCM voices. LIBSND uses eight of them through its allocation policy; direct MMIO can use all twelve.
 - One sample width per voice segment. A queued replacement inherits the active width.
 - Rate up to 8 points per output sample. Faster sources must be resampled in software.
@@ -201,7 +201,7 @@ The C model also contains a reference profile with eight length-based sample cha
 - 512 instructions and 1,280 issues per tick. The DSP has no branches, loops or memory access.
 - One shared filter for all routed sources.
 - PCM output has one tick of latency and synth output two.
-- No audio input, and no DMA into the sample store. Only the CPU (or a list engine's ordinary bus stores) can fill it.
+- No audio input, and no private DMA path into the sample store. It fills only through the data port, from the CPU or from a kernel sequencer job whose COPY targets the port.
 
 ## Where it lives
 

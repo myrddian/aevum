@@ -9,8 +9,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <title id="title">ÆVUM 32 interrupts: eleven sources, one IRQ line, vector 6</title>
   <desc id="desc">Each of eleven interrupt sources sets its sticky bit in the PENDING register at F005A000.
     Each PENDING bit is ANDed with its ENABLE bit at F005A004, and any enabled pending bit raises the CPU's single IRQ line.
-    With IE set, the CPU takes the interrupt at the next native instruction boundary by entering vector 6, which clears IE and saves state;
-    the kernel handler serves each source and writes ones to ACK at F005A008 to clear them, then IRET restores IE.</desc>
+    With IE set, the CPU takes the interrupt at the next native instruction boundary by entering vector 6, which clears IE and saves state, or in user mode through a user exit at vector 7;
+    the kernel handler serves each source and writes ones to ACK at F005A008 to clear them, then IRET, or RESUME for a user program, restores IE.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -45,7 +45,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   </defs>
   <rect width="100%" height="100%" fill="#fbfcfe"/>
   <text x="40" y="56" class="title">ÆVUM 32 interrupts</text>
-  <text x="42" y="88" class="sub">Eleven sources feed one IRQ line. The CPU takes it at an instruction boundary through vector 6.</text>
+  <text x="42" y="88" class="sub">Eleven sources feed one IRQ line. The CPU takes it at an instruction boundary through vector 6, or vector 7 in user mode.</text>
   <text x="40" y="132" class="tag">SOURCE</text>
   <text x="640" y="122" class="tag mid">PENDING</text>
   <text x="640" y="144" class="sub mid">F005A000 · read</text>
@@ -88,7 +88,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <rect x="40" y="352" width="430" height="54" rx="10" class="io"/>
   <text x="66" y="385" class="pin mid">3</text>
   <text x="96" y="375" class="med">Disk</text>
-  <text x="96" y="397" class="sub">Command finished: done, bad LBA, I/O error</text>
+  <text x="96" y="397" class="sub">I/O adapter: done, data or selection timeout</text>
   <path d="M470 379H556" class="signal"/>
   <rect x="560" y="357" width="160" height="44" rx="8" class="io"/>
   <text x="640" y="384" class="pin mid">bit 3</text>
@@ -186,16 +186,16 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1200" y="360" class="sub">Taken only where the next native</text>
   <text x="1200" y="384" class="sub">instruction would dispatch.</text>
   <rect x="1180" y="440" width="380" height="110" rx="12" class="cpu"/>
-  <text x="1200" y="472" class="med">Vector 6</text>
-  <text x="1200" y="500" class="sub">Clears IE, pushes NPC on RSP,</text>
-  <text x="1200" y="524" class="sub">SAVEs the live operand registers.</text>
+  <text x="1200" y="472" class="med">Vector 6, or 7 in user mode</text>
+  <text x="1200" y="500" class="sub">Clears IE, pushes NPC and SAVEs;</text>
+  <text x="1200" y="524" class="sub">a user exit writes a trap frame.</text>
   <rect x="1180" y="590" width="380" height="110" rx="12" class="cpu"/>
   <text x="1200" y="622" class="med">Kernel handler</text>
   <text x="1200" y="650" class="sub">Reads PENDING, serves each source,</text>
   <text x="1200" y="674" class="sub">writes ACK, may switch tasks.</text>
   <rect x="1180" y="740" width="380" height="110" rx="12" class="cpu"/>
-  <text x="1200" y="772" class="med">IRET</text>
-  <text x="1200" y="800" class="sub">RESTOREs the registers, returns</text>
+  <text x="1200" y="772" class="med">IRET, or RESUME</text>
+  <text x="1200" y="800" class="sub">Restores the registers, returns</text>
   <text x="1200" y="824" class="sub">and sets IE again.</text>
   <path d="M1370 270V296" class="link"/>
   <path d="M1370 410V436" class="link"/>

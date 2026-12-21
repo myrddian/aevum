@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1150" viewBox="0 0 1600 1150" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 kernel tasks, scheduler and interrupt handler</title>
-  <desc id="desc">Ready tasks wait on three first-in, first-out queues, one per priority; the scheduler runs the first task of the highest non-empty queue, or the idle task. A running task that sleeps goes to the sleep list and one that waits goes to a blocked list. Every device raises its interrupt into one handler, which serves the sources in a fixed order, makes waiting tasks ready and asks the scheduler to switch. The bottom row shows a file call: the task takes the file-system lock, starts a sector command, blocks, and is made ready again by the disk interrupt.</desc>
+  <desc id="desc">Ready tasks wait on three first-in, first-out queues, one per priority; the scheduler runs the first task of the highest non-empty queue, or the idle task. A running task that sleeps goes to the sleep list and one that waits goes to a blocked list. A protected task in user mode leaves it on a system call, an interrupt or a fault through the user exit, which restarts the task's kernel side on its stack slot or hands an interrupt to the handler. Every device raises its interrupt into one handler, which serves the sources in a fixed order, makes waiting tasks ready and asks the scheduler to switch. The bottom row shows a file call: the task takes the file-system lock, issues a command to the I/O adapter, blocks, and is made ready again by the adapter's interrupt.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -84,16 +84,17 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="620" y="336" class="sub">or the idle task if none</text>
   <path d="M522 280H596" class="link"/>
   <text x="560" y="270" class="sub mid">take</text>
-  <rect x="600" y="450" width="340" height="150" rx="14" class="cpu"/>
+  <rect x="600" y="450" width="340" height="160" rx="14" class="cpu"/>
   <text x="620" y="486" class="head">Running task</text>
   <text x="620" y="516" class="sub">Owns the CPU for one 10 ms</text>
-  <text x="620" y="542" class="sub">slice. Its kernel lock depth</text>
-  <text x="620" y="568" class="sub">is saved with its context</text>
+  <text x="620" y="542" class="sub">slice, in user mode or in the</text>
+  <text x="620" y="568" class="sub">kernel. Its lock depth is saved</text>
+  <text x="620" y="594" class="sub">with its context</text>
   <path d="M770 372V446" class="link"/>
   <text x="784" y="414" class="sub">enter</text>
   <path d="M598 510H524" class="ctl"/>
   <text x="560" y="500" class="sub mid">sleep</text>
-  <path d="M640 602V640H524" class="ctl"/>
+  <path d="M640 612V640H524" class="ctl"/>
   <text x="580" y="664" class="sub mid">block</text>
   <rect x="1020" y="160" width="240" height="600" rx="14" class="cpu"/>
   <text x="1040" y="196" class="head">Interrupt</text>
@@ -101,7 +102,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1040" y="252" class="pin">sched_interrupt</text>
   <text x="1040" y="290" class="sub">Reads PENDING once,</text>
   <text x="1040" y="318" class="sub">then serves in order:</text>
-  <text x="1040" y="346" class="sub">1 disk ready</text>
+  <text x="1040" y="346" class="sub">1 disk adapter</text>
   <text x="1040" y="374" class="sub">2 input FIFO</text>
   <text x="1040" y="402" class="sub">3 Timer 0 tick</text>
   <text x="1040" y="430" class="sub">4 alarms, sound,</text>
@@ -124,8 +125,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1348" y="306" class="sub">IRQ 2 · keys, pointer</text>
   <path d="M1328 286H1264" class="signal"/>
   <rect x="1330" y="338" width="230" height="64" rx="10" class="io"/>
-  <text x="1348" y="366" class="med">Disk controller</text>
-  <text x="1348" y="390" class="sub">IRQ 3 · sector done</text>
+  <text x="1348" y="366" class="med">I/O adapter</text>
+  <text x="1348" y="390" class="sub">IRQ 3 · state change</text>
   <path d="M1328 370H1264" class="signal"/>
   <rect x="1330" y="422" width="230" height="64" rx="10" class="io"/>
   <text x="1348" y="450" class="med">Timer 1</text>
@@ -143,13 +144,21 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1348" y="702" class="med">List engines</text>
   <text x="1348" y="726" class="sub">IRQ 8 · sequencer</text>
   <path d="M1328 706H1264" class="signal"/>
+  <rect x="600" y="736" width="340" height="128" rx="14" class="snd"/>
+  <text x="620" y="768" class="head">User exit</text>
+  <text x="620" y="796" class="sub">SYSCALL, interrupt or fault</text>
+  <text x="620" y="822" class="sub">leaves user mode; the task's</text>
+  <text x="620" y="848" class="sub">kernel side runs on its slot</text>
+  <path d="M900 612V732" class="signal"/>
+  <path d="M942 750H1018" class="signal"/>
+  <text x="980" y="740" class="sub mid">IRQ</text>
   <text x="80" y="906" class="tag">HOW A FILE CALL WAITS FOR THE DISK</text>
   <rect x="80" y="924" width="272" height="136" rx="12" class="mem"/>
   <text x="100" y="958" class="pin">1</text>
   <text x="124" y="958" class="med">Take the lock</text>
   <text x="100" y="988" class="sub">FileRead takes the</text>
   <text x="100" y="1012" class="sub">file-system lock and</text>
-  <text x="100" y="1036" class="sub">writes LBA, COMMAND</text>
+  <text x="100" y="1036" class="sub">issues READ(10)</text>
   <path d="M354 992H380" class="link"/>
   <rect x="382" y="924" width="272" height="136" rx="12" class="cpu"/>
   <text x="402" y="958" class="pin">2</text>
@@ -160,9 +169,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <path d="M656 992H682" class="link"/>
   <rect x="684" y="924" width="272" height="136" rx="12" class="io"/>
   <text x="704" y="958" class="pin">3</text>
-  <text x="728" y="958" class="med">Sector done</text>
-  <text x="704" y="988" class="sub">The disk finishes the</text>
-  <text x="704" y="1012" class="sub">command and raises</text>
+  <text x="728" y="958" class="med">Block ready</text>
+  <text x="704" y="988" class="sub">The adapter has a block</text>
+  <text x="704" y="1012" class="sub">in its buffer and raises</text>
   <text x="704" y="1036" class="sub">IRQ 3</text>
   <path d="M958 992H984" class="link"/>
   <rect x="986" y="924" width="272" height="136" rx="12" class="cpu"/>
@@ -176,8 +185,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
   <text x="1308" y="958" class="pin">5</text>
   <text x="1332" y="958" class="med">Resume</text>
   <text x="1308" y="988" class="sub">When it is highest it</text>
-  <text x="1308" y="1012" class="sub">runs, copies the sector</text>
-  <text x="1308" y="1036" class="sub">and releases the lock</text>
+  <text x="1308" y="1012" class="sub">runs, copies the block,</text>
+  <text x="1308" y="1036" class="sub">then the next or done</text>
   <path d="M80 1104H130" class="link"/>
   <text x="142" y="1110" class="sub">scheduling step</text>
   <path d="M330 1104H380" class="data"/>

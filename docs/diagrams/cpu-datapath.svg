@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1010" viewBox="0 0 1640 1010" role="img" aria-labelledby="title desc">
   <title id="title">ÆVUM 32 CPU datapath</title>
-  <desc id="desc">The microsequencer chooses the next micro-address from the micro-return stack, the dispatch table or a vector, and the control store loads that 64-bit microword into the microinstruction register (MIR). The MIR's fields drive an ALU fed by the A scratchpad, the M scratchpad and the private 64-entry operand file, and the result goes to one destination. The bus interface carries one own transaction per microword and prefetches native code into a two-word queue, whose opcodes index the dispatch table. On the board an MMU translates user addresses, and the interrupt input is tested only at native admission, where it enters vector 6.</desc>
+  <desc id="desc">The microsequencer chooses the next micro-address from the micro-return stack, the dispatch table or a vector, and the control store loads that 64-bit microword into the microinstruction register (MIR). The MIR's fields drive an ALU fed by the A scratchpad, the M scratchpad and the private 64-entry operand file, and the result goes to one destination. The bus interface carries one own transaction per microword and prefetches native code into a two-word queue, whose opcodes index the dispatch table. An MMU translates the addresses of programs in user mode, and the interrupt input is tested only at native admission, where it enters vector 6.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
@@ -116,7 +116,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
   <rect class="cpu" x="1350" y="570" width="210" height="130" rx="12"/>
   <text class="head" x="1366" y="604">MMU</text>
-  <text class="sub" x="1366" y="632">Board, split CPU</text>
+  <text class="sub" x="1366" y="632">Board and C model</text>
   <text class="sub" x="1366" y="656">2 × 16-entry TLBs</text>
   <text class="sub" x="1366" y="680">Page walker</text>
 

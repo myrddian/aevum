@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CPU and microcode
 
-The ÆVUM 32 CPU is a 32-bit microprogrammed processor in the family of the MIT CADR Lisp machine. A small hardware core runs 64-bit microwords from a writable control store, and the microcode defines everything a programmer sees: the native instruction set, the stacks, traps and interrupt entry. The CPU is the only master on main RAM. It reaches memory and devices through the central service controller (CSC), which owns physical decode and the shared RAM cache. The same design exists twice: as a C17 reference model that the simulator and desktop run, and as SystemVerilog RTL that runs on the MiSTer board.
+The ÆVUM 32 CPU is a 32-bit microprogrammed processor in the family of the MIT CADR Lisp machine. A small hardware core runs 64-bit microwords from a writable control store, and the microcode defines everything a programmer sees: the native instruction set, the stacks, traps and interrupt entry. The CPU is the only master on main RAM. It reaches memory and devices through the central service controller (CSC), which owns physical decode and the shared RAM cache. A memory management unit (MMU) gives each program its own address space, and programs run in user mode. The same design exists twice: as a C17 reference model that the simulator and desktop run, and as SystemVerilog RTL that runs on the MiSTer board.
 
 ![Block diagram of the CPU datapath: microsequencer, control store, microinstruction register, A and M banks, ALU, micro-return stack, dispatch table, native fetch queue, operand register file, bus interface and interrupt input](../diagrams/cpu-datapath.svg)
 
@@ -36,7 +36,7 @@ The CPU keeps CADR's arrangement of two operand sources, A and M, feeding one AL
 | Operand register file | 64 × 32 bits | The native data stack. Private, with no RAM alias |
 | Native fetch queue | 2 aligned words | Prefetches at NPC when the bus is idle |
 | Flags | Z, N, C | Committed only by microwords with FLAGS set |
-| Clock counter | 64 bits | Counts every running edge |
+| Clock counter | 64 bits | Counts every running edge. On the board, `RDCTX 15` and `16` read the system timebase instead (see [Timing and clocks](#timing-and-clocks)) |
 
 ### The microinstruction register
 
@@ -76,7 +76,7 @@ A microword applies its effects in a fixed order: read operands, compute, apply 
 
 Microcode ships as a fixed-size `C32U` image of 34,824 bytes: the magic `C32U`, version 4 as a 32-bit little-endian value, 4,096 little-endian control words and 1,024 little-endian 16-bit dispatch targets. Loaders reject a wrong header, length, invalid microword or out-of-range target before changing any state, and load both stores in one validated operation. The image is built from `microcode/native/stack-v6.uasm` by the microassembler; the historical file name is kept, but the output carries version 4. On the board, the MiSTer menu downloads the image into the CPU while it is held. A boot ROM that loads microcode from disk does not exist.
 
-The protected board profile uses a second image, `stack-v6-mmu.uasm`, which adds the MMU context selectors (see [Memory protection](#memory-protection-mmu)). Load it only on a CPU built with the MMU.
+The protected profile uses a second image, `stack-v6-mmu.uasm`. It adds the MMU context selectors, RESUME and SYSCALL (see [Memory protection](#memory-protection-mmu)), and it is the image the default system runs. Load it only on a CPU with the MMU: the board's split CPU, or the C model with the protected profile selected.
 
 ## The native instruction set
 
@@ -140,7 +140,7 @@ Each works in chunks of 32 units. When work remains after a chunk, the microcode
 
 ### Other instructions
 
-`WAITIRQ` (`45`) parks the CPU (below). `NOP` is `43`. `MULH`, `MULQ16` and `MULW` (`4D`–`4F`) give the high word, the Q16.16 product and both words of a signed 32×32 multiply. `RDCTX` and `WRCTX` read and write context registers by selector. `SETTVEC` (`3C`) installs the trap handler. Opcode `44` and `50`–`FD` are free for custom instructions through the writable dispatch table, except where v7 assigns them.
+`WAITIRQ` (`45`) parks the CPU (below). `NOP` is `43`. `MULH`, `MULQ16` and `MULW` (`4D`–`4F`) give the high word, the Q16.16 product and both words of a signed 32×32 multiply. `RDCTX` and `WRCTX` read and write context registers by selector. `SETTVEC` (`3C`) installs the trap handler. `SYSCALL` (`52`) exists only in the protected image: in user mode it leaves through the trap path with reason 16. Opcode `44` and `50`–`FD` are free for custom instructions through the writable dispatch table, except where v7 or the protected image assigns them.
 
 ## Interrupts, traps and faults
 
@@ -154,12 +154,14 @@ Micro-addresses 0–7 are fixed entry points. Entering a vector saves no state; 
 | 1, 2 | Operand file underflow, overflow | Trap reasons 1, 2 |
 | 3, 4 | Return stack underflow, overflow | Trap reasons 3, 4 |
 | 5 | Illegal instruction header | Trap reason 8 |
-| 6 | Interrupt at an admission boundary | Push NPC on the return stack, SAVE the operands and jump to the handler. Trap reason 10 if none is set |
-| 7 | Memory error while `FAULT_VECTOR` is set | Trap reason 12, or 14 for a strict device refusal |
+| 6 | Interrupt at an admission boundary in supervisor mode | Push NPC on the return stack, SAVE the operands and jump to the handler. Trap reason 10 if none is set |
+| 7 | Memory error while `FAULT_VECTOR` is set, or any user exit | Trap reason 12, or 14 for a strict device refusal. In user mode, a user exit (below) |
 
 ### Interrupts
 
 The CPU has one interrupt request (IRQ) input, the OR of the interrupt controller's enabled pending sources, and one interrupt-enable bit (IE). The CPU samples IRQ only at a native admission boundary. If IE and IRQ are both set, it clears IE and enters vector 6 instead of admitting the instruction at NPC. The microcode pushes that NPC on the return stack, performs SAVE, and jumps to the kernel handler. `IRET` requires an empty file, performs RESTORE, returns and sets IE. Polling in microcode would have cost about 10% on tight loops. See [Interrupts at native instruction boundaries](../decisions.md#interrupts-at-native-instruction-boundaries).
+
+In user mode an interrupt is a user exit instead. The CPU leaves user mode through vector 7 with MMU status `97` and trap reason 12, and the frame records the pending instruction. The kernel serves the interrupt and returns with RESUME.
 
 A device event raised on edge *e* is first visible to the CPU on edge *e* + 1, in the C model and the RTL alike.
 
@@ -169,7 +171,7 @@ A device event raised on edge *e* is first visible to the CPU on edge *e* + 1, i
 
 ### Traps and faults
 
-Native traps carry a reason number. The microcode writes a trap frame and enters the handler installed by `SETTVEC` on its own trap stack. With no handler, or while a trap is already being delivered (a double fault), the CPU halts with `Micro_Trap`. Delivery is not resumable: the failed continuation's operands are discarded. See [Catchable faults](../decisions.md#catchable-faults) and [native v3](../../spec/isa/native-v3.md#trap-delivery).
+Native traps carry a reason number. The microcode writes a trap frame and enters the handler installed by `SETTVEC` on its own trap stack. With no handler, or while a trap is already being delivered (a double fault), the CPU halts with `Micro_Trap`. A trap in supervisor mode is not resumable: the failed continuation's operands are discarded. A trap in user mode is a user exit and is always resumable (see [Memory protection](#memory-protection-mmu)). See [Catchable faults](../decisions.md#catchable-faults) and [native v3](../../spec/isa/native-v3.md#trap-delivery).
 
 | Reasons | Meaning |
 |---|---|
@@ -178,11 +180,12 @@ Native traps carry a reason number. The microcode writes a trap frame and enters
 | 8 | Illegal instruction header |
 | 9 | Divide by zero |
 | 10 | Interrupt with no handler |
-| 11 | Invalid context selector, or a disarmed user entry |
+| 11 | Invalid context selector, a disarmed user entry, or SYSCALL in supervisor mode |
 | 12 | Bus error (vector 7) |
 | 13 | Invalid pair descriptor |
 | 14 | Strict device refusal |
 | 15 | Block operation range refusal |
+| 16 | System call (SYSCALL in user mode) |
 
 Microcode-level faults (`Bad_Instruction`, `PC_Overflow`, `Dispatch_Overflow`, `Dispatch_Missing`, micro-return overflow and underflow, `Memory_Error`, `Micro_Trap`) stop the CPU in phase `Faulted`. They indicate broken microcode, not a guest error, except `Memory_Error`, which reaches vector 7 when `SETTVEC` has set `FAULT_VECTOR`. Vector 7 latches the failing address (`FAULT_ADDRESS`) and the instruction's address (`FAULT_PC`).
 
@@ -195,13 +198,17 @@ Microcode-level faults (`Bad_Instruction`, `PC_Overflow`, `Dispatch_Overflow`, `
 | Board graphics and synthesizer | 64 MHz | Separate domains behind the CSC |
 | Board SDRAM controller | 96 MHz | Behind the CSC's registered reply |
 
-The C model counts edges exactly and is the timing contract for software. It does not reproduce the board's cache and SDRAM cycle counts. See [Clock and approved CPU upgrades](../decisions.md#clock-and-approved-cpu-upgrades-owner) and [memory v9](../../spec/bus/memory-v9.md).
+The C model counts edges exactly and is the timing contract for software. It does not reproduce the board's cache and SDRAM cycle counts.
+
+Guest time is 16 MHz on both. On the board the system device keeps one 64-bit timebase that advances on every second CPU clock while the guest runs, and both timers step with it. `RDCTX 15` and `16` read the timebase, not a CPU clock count, so it keeps counting while DMA snoops or stalls hold the CPU. It stops while the guest is in reset, parked, halted or faulted. It measures time, not CPU work. See [mister-compact-v2](../../spec/devices/mister-compact-v2.md#identification-and-memory). See [Clock and approved CPU upgrades](../decisions.md#clock-and-approved-cpu-upgrades-owner) and [memory v9](../../spec/bus/memory-v9.md).
 
 ## Two implementations
 
 ### The C17 reference model
 
-`hardware/cpu/` holds the reference model. Each call advances one clock edge with explicit fixed-width state, and hosts reach it only through the versioned C ABI. It implements the sequencer, the fetch queue and admission, the operand file, the bus unit, faults, and CPU snapshots. Loading a version 4 image selects the private operand file. The model has no MMU: the protected profile runs only on the RTL.
+`hardware/cpu/` holds the reference model. Each call advances one clock edge with explicit fixed-width state, and hosts reach it only through the versioned C ABI. It implements the sequencer, the fetch queue and admission, the operand file, the bus unit, faults, and CPU snapshots. Loading a version 4 image selects the private operand file.
+
+The model also implements the protected profile of the split CPU: privilege, both TLBs, the page walker and the user trap record ([protected profile v1](../../spec/microarchitecture/protected-profile-v1.md)). `cons32_cpu_configure_mmu` in [C ABI v23](../../spec/abi/c-odin-v23.md) selects it for a RAM size. The emulator selects it, with the `stack-v6-mmu` image, when the native image ends with the tag `CONS32:MMU:USER1`, as the default kernel does. Guests see the same results and trap records as on the RTL. Clock counts differ, because the model is the sequential microcoded CPU and not the split pipeline. A snapshot of a protected machine uses [format v22](../../spec/snapshots/format-v22.md).
 
 ### The board CPU
 
@@ -211,23 +218,31 @@ On the MiSTer board the CPU is `cons32_cpu` in `fpga/processor/compact/`, built 
 - **Data cache.** 2 KiB write-back, 512 direct-mapped words, kept coherent with the CSC and the list engines by probes.
 - **Native execution pipe.** `cons32_native_pipe` and `cons32_split_exec` run common handlers (LIT, DUP, arithmetic, comparisons, shifts, products, divides, NOT, JZ) as decoded operations with four ordered result slots, and retire them in order. Other instructions, including CALL, RET, SAVE, RESTORE, MULW and device access, run on the ordinary sequencer.
 - **MMU.** Two TLBs and a page walker (below).
+- **Timebase input.** `RDCTX 15` and `16` read the system device's 64-bit timebase over a 64-bit TIME link from the system slot.
 
 Control-store and dispatch writes are accepted only during reset or while the CPU is halted or faulted, and each control word is checked for a valid encoding first. The CPU sees CSC replies through a registered port, so no live device reply enters execution. See [The CSC serves the bus](../decisions.md#the-csc-serves-the-bus-owner) and [csc-io](../../fpga/mister/csc-io.md).
 
 ## Memory protection (MMU)
 
-The memory management unit (MMU) is part of the board CPU. It is instantiated only in the split profile and is armed only by the `stack-v6-mmu` microcode. The default image keeps its selectors trapped, and supervisor code always uses physical addresses, so CSC caches and list engines stay physical. See [Memory protection](../decisions.md#memory-protection) and [the MMU contract](../../fpga/processor/split/mmu.md).
+The memory management unit (MMU) is part of the board's split CPU and of the C model's protected profile. The `stack-v6-mmu` microcode arms it, and the default system runs that image. The kernel runs in supervisor mode with physical addresses. Programs run in user mode, each in a 4 GiB virtual address space of its own, so the CSC caches and the list engines still see only physical addresses. See [Memory protection](../decisions.md#memory-protection) and [the MMU contract](../../fpga/processor/split/mmu.md).
 
 | Feature | Behaviour |
 |---|---|
-| Translation lookaside buffers (TLBs) | Two, one for instructions and one for data, each 16 direct-mapped entries |
+| Translation lookaside buffers (TLBs) | Two, one for instructions and one for data, each 16 direct-mapped entries. Only user lookups use them |
 | Page tables | Two levels, 10 + 10 index bits, 4 KiB pages, entries in pinned main RAM |
 | Leaf permissions | X, W, U and V bits. W and X together are invalid |
 | Walker | A third owner on the CPU bus, one word read per level |
 | Guards | User page zero always faults. User accesses never reach ROM or devices |
-| Faults | Enter microcode vector 7 with a status code: miss, absent, permission, frame range, bus error, privilege |
+| Faults | Enter microcode vector 7 with a status code: miss, absent, permission, frame range, bus error, privilege or software trap, interrupt |
+| Retention | Translations survive ENTER and every user exit. Only reset, a ROOT write, FLUSH and clearing ENABLE invalidate them |
 
-Software controls it with `RDCTX` and `WRCTX` selectors 24–29: ROOT (page directory base), ENTER (jump to a virtual user PC), the last user exception status, fault address, fault PC and NPC, and CTRL (bit 0 ENABLE, bit 1 FLUSH both TLBs). Context access, HALT, interrupt control, `SETTVEC`, `PAIRSET` and `WAITIRQ` are privileged in user mode. There is no page-in or restart of partly completed block operations; the kernel still runs privileged until it builds page tables and enters user mode.
+Software controls it with `RDCTX` and `WRCTX` selectors 24–30: ROOT (page directory base), ENTER (jump to a virtual user PC), the last user exception status, fault address, fault PC and NPC, CTRL (bit 0 ENABLE, bit 1 FLUSH both TLBs) and RESUME. Context access, HALT, interrupt control, `SETTVEC`, `PAIRSET` and `WAITIRQ` are privileged in user mode.
+
+### User exits and restart
+
+Every trap taken in user mode is a user exit: a fault, a privileged or illegal instruction, an interrupt, a stack trap or SYSCALL. The CPU leaves user mode, latches the MMU status, fault address, PC and NPC, and writes a 340-byte trap frame that holds the user's live operands and IE. `WRCTX 30` (RESUME) reloads a frame and enters user mode at its PC word. The kernel uses this to retry a faulting instruction once it has repaired the mapping, to continue after an instruction it emulated, or to start a handler ([ADR 0069](../../archive/adr/0069-resumable-protected-entry.md)).
+
+Every user instruction can be retried at its PC after a fault. SAVE and RESTORE touch both ends of their frame before any operand moves, and block and rectangle operations record exact progress before the fault is delivered. In user mode the microcode's RAM-end checks compare with 4 GiB, so only the page tables limit a user address ([ADR 0073](../../archive/adr/0073-user-mode-default-and-restartable-instructions.md), [native v6](../../spec/isa/native-v6.md#optional-protected-cpu-profile)). The kernel builds on this to map stack pages on first touch and to emulate device accesses for programs that hold a device claim.
 
 ## Limits
 
@@ -243,7 +258,6 @@ Approved by the owner on 17 December 2026 and in progress. None of these is part
 - **Branch predictor.** A prototype, `cons32_predict`, predicts JZ with 256 two-bit counters and returns with an eight-entry return stack. Every prediction is checked against the real target.
 - **Radix-4 divider.** A prototype, `cons32_radix4`, serves DIV, MOD, DIVU and MODU in the split execution unit.
 - **Five-stage pipeline.** A deeper native pipeline beyond the current split execution slice.
-- **MMU in the operating system.** The kernel does not yet run user tasks in translated address spaces.
 
 The hardware specification freezes once the SDRAM work is complete.
 
@@ -253,14 +267,16 @@ The hardware specification freezes once the SDRAM work is complete.
 |---|---|
 | Microword format and image | [spec/microcode/format-v1.md](../../spec/microcode/format-v1.md), [spec/microcode/format-v4.md](../../spec/microcode/format-v4.md) |
 | Sequencer, vectors and faults | [spec/microarchitecture/processor-v1.md](../../spec/microarchitecture/processor-v1.md) |
+| Protected profile | [spec/microarchitecture/protected-profile-v1.md](../../spec/microarchitecture/protected-profile-v1.md), [fpga/processor/split/mmu.md](../../fpga/processor/split/mmu.md) |
 | Fetch and admission | [spec/microarchitecture/native-fetch-v6.md](../../spec/microarchitecture/native-fetch-v6.md), [spec/microarchitecture/interrupt-wait.md](../../spec/microarchitecture/interrupt-wait.md) |
 | Native ISA | [spec/isa/native-v7.md](../../spec/isa/native-v7.md), [spec/isa/native-v6.md](../../spec/isa/native-v6.md) |
 | Calling convention | [spec/abi/c-calling-v7.md](../../spec/abi/c-calling-v7.md) |
-| C17 model | [hardware/cpu/](../../hardware/cpu/), constants in [hardware/include/cons32.h](../../hardware/include/cons32.h) |
+| C17 model | [hardware/cpu/](../../hardware/cpu/) (the MMU in `mmu.c`, `mmu_walk.c`, `mmu_fetch.c`), constants in [hardware/include/cons32.h](../../hardware/include/cons32.h) |
 | Native microcode | [microcode/native/](../../microcode/native/) (`stack-v6.uasm`, `stack-v6-mmu.uasm`) |
 | Microassembler and image tools | [toolchain/microassembler/](../../toolchain/microassembler/), [microcode/](../../microcode/) |
 | Board CPU RTL | [fpga/processor/compact/](../../fpga/processor/compact/) (`cons32_cpu.sv`, `cons32_mmu.sv`, `cons32_operand_file.sv`) |
 | Split execution and prototypes | [fpga/processor/split/](../../fpga/processor/split/) |
 | Board CPU/CSC port | [fpga/mister/csc-io.md](../../fpga/mister/csc-io.md), [fpga/processor/compact/cons32_csc_cpu.sv](../../fpga/processor/compact/cons32_csc_cpu.sv) |
 | C model tests | [tests/components/](../../tests/components/) (`cpu_*_test.c`) |
-| RTL tests | [fpga/test/compact/private.sh](../../fpga/test/compact/private.sh), [fpga/test/compact/test.sh](../../fpga/test/compact/test.sh) (`--mmu`, `--fixed`), [fpga/test/compact/mmu_test.sv](../../fpga/test/compact/mmu_test.sv) |
+| Model tests of the protected profile | `make test-mmu-model` and `make test-mmu-kernel-model` |
+| RTL tests | [fpga/test/compact/private.sh](../../fpga/test/compact/private.sh), [fpga/test/compact/test.sh](../../fpga/test/compact/test.sh) (`--mmu`, `--fixed`), [fpga/test/compact/mmu_test.sv](../../fpga/test/compact/mmu_test.sv), [mmu_retain_test.sv](../../fpga/test/compact/mmu_retain_test.sv), [timebase.c](../../fpga/test/compact/timebase.c) |
