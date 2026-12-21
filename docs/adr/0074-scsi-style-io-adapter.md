@@ -365,6 +365,8 @@ Decided by the owner on 2026-12-20:
 - The link interrupts on a new source 11. Sources 0–10 are all assigned, so the controller's
   PENDING, ENABLE and ACK widen from 11 to 12 bits. Disk completion stays on source 3.
 
-Not yet confirmed on the board: how `user_io_file_tx` turns `i << 6` into the `ioctl_index` the
-core sees, that the `.vhd` mount always follows the `.rom` loads, and that an `SC` slot mounts
-its remembered image again at core start.
+[Physical boot verification](../../fpga/mister/README.md#protected-board-verification)
+confirmed automatic loader and microcode delivery, S0 mounting and restoration of both
+SC slots across core reloads. The loader polls for readiness, so correctness does not
+depend on whether the host mounts S0 before or after the ROM transfers. The test did
+not instrument that order. The v9 alias remains until the owner requests removal.

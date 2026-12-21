@@ -29,8 +29,9 @@ disks. Never rebuild over an active user disk.
 | system0.vhd | SC1 | / with /BIN and /SYS |
 | user0.vhd | SC2 | /HOME |
 
-The core decodes these indices. Automatic delivery by the MiSTer host and persistence of
-SC1 and SC2 across reloads still require board verification. With S0 alone, put /KERNEL
+The host loads the two ROMs and mounts S0 automatically. Select system0.vhd and
+user0.vhd once in the System disk and User disk slots for the same core name.
+The host remembers those paths. With S0 alone, put /KERNEL
 on a copy of the system disk. S0 then supplies / as well. The native loader polls TEST UNIT READY
 until the host mounts S0. The kernel probes the remaining slots during startup.
 
@@ -38,6 +39,42 @@ Run `CC=clang sh fpga/test/compact/test.sh --disk-boot` for a cold S0 boot in Ve
 The test reads the kernel from FAT, issues `ver` via the input FIFO and checks both the
 reply and execution in user mode. Run `make CC=clang test-volumes` for the three-target
 boot, fallback to /KERNEL.OLD, protected FSCK and per-volume writes in the emulator.
+
+### Protected board verification
+
+The DE10-Nano ran the [seed 8 adapter core](../../docs/GAPS.md#hardware-evidence-and-remaining-audit-findings)
+with software `9367faa` and kernel SHA-256
+`218f5c4afc513babcb625f527fd22dba107f501a918d08e7b3cb88fa85ac4dc6`.
+The host verified the bitstream, ROMs and three fresh disk images by SHA-256 before use.
+The guest writes to the user disk during normal use.
+
+An explicit launcher first selected S0, SC1, SC2, F2 and F1. The host saved the two SC
+paths. For the automatic test a separate set used copies of those slot records pointing
+to its own system and user images. The complete launcher was
+
+```xml
+<mistergamedescription>
+  <setname>CS32U9367</setname>
+  <rbf>_Computer/CONS32_User9367</rbf>
+</mistergamedescription>
+```
+
+On both launches the host opened the three disks under `games/CS32U9367`. The two ROMs
+in that folder supplied the loader and MMU microcode. Both 1024×768 framebuffers had
+CRC32 `17165dfc` at the initial desktop. The shell's `ps` listed GUI as task 2 and the
+active shell as task 5. Running `run /bin/tst/badptr` produced
+
+```text
+TRAP task 6 BADPTR: user status 82 reason 12 at 00010010 address 01000000
+exit -1
+```
+
+In that same shell, `run /bin/tst/hello` printed `HELLO from HolyC32` and exited 0.
+The `ver` command reported kernel and shell 0.1.0+0. Both framebuffers then had
+CRC32 `a660eb37`. After the second automatic launch, the shell changed directory to
+`/BOOT`, then `/HOME`, then `/` and ran HELLO again with exit 0. The automatic
+launcher exercised the boot indices without F1/F2 actions. This test did not
+capture the relative timing of the host transfers.
 
 ### CPU profile
 
@@ -377,8 +414,8 @@ The OSD has ten image slots, one per target of the I/O adapter
 `SC1`–`SC9`, which MiSTer mounts again at the next start. Each takes `.img` or `.vhd`.
 Main_MiSTer mounts `boot0.vhd` from the core folder into `S0` by itself, and sends
 `boot0.rom` and `boot1.rom` as the native image and the microcode, in that order, so a
-folder holding the three boot files should start unattended. The board has not yet
-confirmed the download indices or the order (ADR 0074, Open question). The v9 registers address
+folder holding the three boot files starts unattended with the saved system and user
+slots. See [board verification](#protected-board-verification). The v9 registers address
 target 0. Host sector latency can vary. A complete read publishes the sector in one
 operation. Absent media, out-of-image requests, read-only writes and short host reads
 signal an error, as the C implementation does. The Mac Plus core uses

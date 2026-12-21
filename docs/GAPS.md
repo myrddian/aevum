@@ -7,10 +7,10 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Gaps after feat/mega
 
-This is what still stands between the `feat/mega` branch and the machine the owner asked for:
-every program in user mode with its own 4 GiB address space, devices reached through VxD
-drivers, and the MiSTer on the I/O adapter. Each gap names where it is recorded and what closes
-it. Remove a gap from this list in the change that closes it.
+All seven items in the original list are closed for the requested scope. Normal programs
+run in user mode with a 4 GiB address space per program. VxD services mediate device
+access and the MiSTer boots from the I/O adapter. ADR 0073 awaits owner acceptance.
+The v9 alias and the separate data link decision remain with the owner.
 
 ## Implemented on the protected branch
 
@@ -47,21 +47,16 @@ it. Remove a gap from this list in the change that closes it.
   The I/O trace covers 1,122 lines and 13 host transfers. Native I/O and four lists
   match the model through halt at edge 13,030. Sound matches through 12,000 edges
   with 31 stereo changes. The SDRAM readback and warm restart pass.
-
-## 5. Verify a protected program on the physical MiSTer
-
-- The GUI and demos pass in the emulator. The MMU and protected-kernel suites cover both
-  16 and 32 MiB on the model and in compact RTL.
-- Verify a protected boot on the board with the separately staged test bundle. Keep
-  existing cores and disks intact. Record evidence from a running protected program.
-- Check the host sends boot0.rom at index 0x00 and boot1.rom at 0x40 and mounts S0, SC1
-  and SC2 from the [split bundle](../fpga/mister/README.md#protected-disk-boot).
+- The MMU and protected kernel passed on the model and compact RTL at both 16 and 32 MiB.
   The cold S0 RTL test booted from FAT, ran the shell in user mode and answered `ver`
-  by guest clock 28,332,877. Both test disk layouts contain the same kernel. The
-  single-disk emulator run reached the shell and the split run launched /BIN/GUI.
-  Only a physical boot can confirm MiSTer host delivery and remembered disk selection.
+  by guest clock 28,332,877. The single-disk emulator run reached the shell and the
+  split run launched /BIN/GUI.
+- [Physical MiSTer verification](../fpga/mister/README.md#protected-board-verification)
+  passed on the seed 8 adapter core with the software from `9367faa`. The GUI and
+  shell ran protected. A bad user load ended only its task. HELLO then exited normally.
+  Two automatic launches reopened all three disks and reached the 1024×768 desktop.
 
-### Existing hardware evidence for the board test
+## Hardware evidence and remaining audit findings
 
 The compact seed 8 adapter fit uses 38,692 of 41,910 ALMs, 35,007 registers, 502 of 553
 RAM blocks and 68 of 112 DSP blocks. The minimum reported slack is +0.043 ns. Only

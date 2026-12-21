@@ -188,7 +188,7 @@ COMMAND write is refused Busy while STATE is busy or data, and ISSUE 1 is refuse
 status is busy. SECTORS still reads 65,536. The kernel's file system and program loader use the
 adapter wherever SYSTEM_FEATURES reports it, which is every machine now, and the v9 registers
 only on a machine without the register. The v9 alias remains available for compatibility
-pending board verification and the owner's removal decision.
+pending the owner's removal decision.
 
 ## The RTL
 
