@@ -61,7 +61,7 @@ grep -q 'TOS=F005C304' "$scratch/v1"
 
 # monitor_v2_snapshot
 "$monitor" --graphics emulator_2 --native "$fixture" --vblanks 4 --save "$scratch/s.c32s" > /dev/null
-test "$(wc -c < "$scratch/s.c32s" | tr -d '[:space:]')" = 70051808
+test "$(wc -c < "$scratch/s.c32s" | tr -d '[:space:]')" = 70053088
 test "$(od -An -tu4 -j 12 -N 20 "$scratch/s.c32s" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')" = \
     "2 65536 16384 32768 16777216"
 "$monitor" --restore "$scratch/s.c32s" --vblanks 1 --frame "$scratch/g.ppm" > /dev/null

@@ -41,6 +41,7 @@ or other memory before any device refusal.
 
 | Call | Required arguments and effect |
 | --- | --- |
+| `g2_driver_upload_rows(asset, offset, bytes, width, rows, stride, done)` | Upload packed rows at the specified byte pitch and report the completed byte count. |
 | `g2_driver_words(first, words, count)` | Write a consecutive run in the 1,024-word list, with first at most 1,024 and count at most 1,024 minus first. |
 | `g2_driver_slot(slot, words)` | Write all 16 words of slot 1–254. A surface write updates tracking for upload and asset lifetime checks. |
 | `g2_driver_patch(patches, count)` | Write an array of `Cons32G2Patch` triples in order. Use slots 32–254 and word offsets 0–15. Repeated writes to a word take effect in order. |

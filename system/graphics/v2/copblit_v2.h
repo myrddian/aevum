@@ -28,7 +28,9 @@ Cons32DeviceStatus demo2_logo_asset(uint32_t *asset);
 void demo2_stage_list(Cons32G2List *list, uint32_t logo);
 void demo2_frame_list(Cons32G2List *list, uint32_t logo, uint32_t frame);
 
-/* copblit_v2_copper.c: the display Copper list, committed; the logo's sway for frame `frame`. */
+/* copblit_v2_copper.c: the raster palette, loaded; the display Copper list, committed; the
+ * logo's sway for frame `frame`. */
+Cons32DeviceStatus demo2_palette(void);
 Cons32DeviceStatus demo2_copper(void);
 Cons32DeviceStatus demo2_wobble(uint32_t frame);
 

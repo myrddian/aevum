@@ -61,7 +61,8 @@ class Desktop:
         """Steps until console number shows a line with text in it: a Listener or other console
         window starts in a TERM, which loads its program and types the Listener's form to it."""
         for _ in range(tries):
-            if any(text in line for line in self.lines(number)):
+            if any(c["id"] == number for c in self.m.tool("console_list")["consoles"]) and any(
+                    text in line for line in self.lines(number)):
                 return
             self.m.step(50_000_000)
         raise AssertionError((text, self.lines(number)))
@@ -198,7 +199,7 @@ def users(image):
         machine.step(40_000_000)
         assert "PIXEL" in d.lines(6), d.lines(6)
         d.click(60, 68)
-        assert any("CONS-32 shell" in s for s in d.lines(7)), d.lines(7)
+        d.until(7, "CONS-32 shell")
     disk(image, "mkdir", "/HOME/ADA")
     disk(image, "mkdir", "/HOME/ADA/DESKTOP")
     with boot(image, "--disk-volatile") as machine:

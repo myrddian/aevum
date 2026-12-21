@@ -18,14 +18,16 @@ module handoff;
 	cons32_download #(.IMAGE_VERSION(4)) micro(.clk,.reset,.download(micro_dl),.wr,.accepted(1'b1),
 		.address(file_address),.data(file_data),.loaded,.control_we(cw),.dispatch_we(dw),
 		.program_addr(index),.program_data(word_data));
-	bit mount, ack, buffer_wr, selected;
+	bit buffer_wr, selected;
+	bit [9:0] mount, ack;
 	bit [9:0] offset;
 	bit [31:0] value;
 	bit [1:0] cmd;
 	bit [7:0] buffer_addr;
 	bit [15:0] buffer_data;
 	wire [31:0] sd_lba,q;
-	wire sd_rd,sd_wr,read_failed,read_done;
+	wire [9:0] sd_rd,sd_wr;
+	wire read_failed,read_done;
 	wire [2:0] refusal;
 	cons32_disk disk(.clk,.clk_mem,.reset,.advance(1'b1),.selected,.list_start(1'b0),
 		.list_target(0),.idle(),.read_done,.read_failed,.cmd,.offset,.lanes(4'hf),

@@ -59,7 +59,7 @@ static void limits(uint8_t *state)
     assert(!gfx2_cp_dispatch(&cp, state, BANDS1 | 96, args));
     args[0] = 0;
     args[1] = SIZE(2, 2);
-    assert(gfx2_cp_dispatch(&cp, state, DRAW, args) == GFX2_BOUNDS);
+    assert(gfx2_cp_dispatch(&cp, state, DRAW, args) == GFX2_TRANSFER); /* Any size (ADR 0071). */
     args[1] = SIZE(3, 2);
     assert(gfx2_cp_dispatch(&cp, state, DRAW, args) == GFX2_TRANSFER);
     assert(gfx2_cp_dispatch(&cp, state, ENDB, NULL) == GFX2_STATE);
@@ -172,11 +172,11 @@ static void palette(uint8_t *state)
 void test_compute(void)
 {
     loops();
-    uint8_t *state = calloc(GFX2_MIN_BYTES, 1);
+    uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state);
-    assert(cons32_devices_configure(state, GFX2_MIN_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
-                                    GFX2_MIN_VRAM) == GFX2_MIN_BYTES);
+                                    GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
     cons32_devices_reset(state, CONS32_RAM_BYTES);
     limits(state);
     products(state);

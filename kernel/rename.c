@@ -126,7 +126,8 @@ static int32_t rename_entry(KPath *source, KPath *destination)
         return same_slot(&from.slot, &to.slot) ? rename_in_place(&from, &to) : KERR_EXISTS;
     }
     if (result == 0 && from.entry.is_dir) {
-        result = subtree_fits(from.entry.cluster, PATH_DEPTH - destination->count,
+        uint32_t depth = destination->count + (destination->target != volume_root);
+        result = subtree_fits(from.entry.cluster, PATH_DEPTH - depth,
                               PATH_BYTES - path_length(destination));
     }
     if (result == 0) {
@@ -146,6 +147,9 @@ int32_t FileRename(const char *from, const char *to)
         return result;
     }
     result = path_parse(sched_current()->cwd, to, &destination);
+    if (!result && destination.target != source.target) {
+        result = KERR_INVALID;
+    }
     return fs_end(result == 0 ? rename_entry(&source, &destination) : result);
 }
 

@@ -5,6 +5,7 @@
  */
 
 #include "fs.h"
+#include "scsi.h"
 
 /* The allocation table (spec/disk/fat-v1.md#allocation-table, with the layout of fat-v3.md).
  * Mounting checks the boot block and takes the layout from it (geometry.c), hands it to stamp.c
@@ -111,12 +112,22 @@ static int32_t load(void)
     }
     stamp_mount(&work);
     table_used = (fat_geometry.sectors + ENTRIES_PER_TABLE_SECTOR - 1u) / ENTRIES_PER_TABLE_SECTOR;
-    for (s = 0; s < table_used; s++) {
-        result = disk_read(fat_geometry.table_start + s, table_sector(s));
-        if (result != 0) {
-            return result;
+    for (s = 0; s < table_used;) {
+        uint32_t n = table_used - s;
+        if (!machine_adapter) {
+            n = 1;
+        } else if (n > SCSI_MAX_BLOCKS) {
+            n = SCSI_MAX_BLOCKS;
         }
-        dirty[s] = false;
+        uint32_t lba = fat_geometry.table_start + s;
+        Sector *to = table_sector(s);
+        result = n == 1 ? disk_read(lba, to) : scsi_read(volume_active, lba, n, to->words);
+        if (result != 0) {
+            return KERR_IO;
+        }
+        while (n--) {
+            dirty[s++] = false;
+        }
     }
     count_free();
     return 0;
@@ -126,6 +137,7 @@ static int32_t load(void)
  * cannot hold, or -5. Until a mount succeeds, every file call fails with its result. */
 int32_t fat_mount(void)
 {
+    dir_forget();
     problem = NULL;
     mounted = load();
     return mounted;

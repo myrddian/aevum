@@ -12,10 +12,10 @@
 
 static void config_sizes(void)
 {
-    assert(cons32_devices_bytes(1, 0, 0, 0, 0) == 40294272);
+    assert(cons32_devices_bytes(1, 0, 0, 0, 0) == 40295552);
     assert(cons32_devices_bytes(2, GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                 GFX2_MIN_VRAM) == GFX2_MIN_BYTES);
-    assert(cons32_devices_bytes(2, 1u << 20, 1u << 18, 1u << 18, 1u << 28) == 306441088);
+    assert(cons32_devices_bytes(2, 1u << 20, 1u << 18, 1u << 18, 1u << 28) == 306442368);
     assert(cons32_devices_bytes(1, GFX2_MIN_INPUT, 0, 0, 0) == 0);
     assert(cons32_devices_bytes(2, 3 * GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                 GFX2_MIN_VRAM) == 0);

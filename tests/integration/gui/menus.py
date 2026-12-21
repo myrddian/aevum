@@ -481,8 +481,14 @@ def new_frame(m, name):
     desktop_menu(m)
     click(m, 40, 16 * NEW_FRAME_ROW + 8)
     assert "GUI frame %s" % name in m.console()[-6:], m.console()[-6:]
-    settle(m, 1)
-    shell = max(consoles(m) - before)
+    # A new TERM creates its console after mapping its window.
+    for _ in range(6):
+        settle(m, 1)
+        created = consoles(m) - before
+        if created:
+            break
+    assert len(created) == 1, (name, created, m.console()[-6:])
+    shell = max(created)
     act(m, *tap(F9))
     assert "GUI frame DESKTOP" in m.console()[-6:], m.console()[-6:]
     settle(m, 1)
@@ -540,8 +546,17 @@ def desktop_items(m):
 
 def frame_list(m):
     # A new frame's shell is a TERM in a tile, which logs its reserve, focus and window after the frame.
+    before = consoles(m)
     command(m, "frame OTHER")
     assert "GUI frame OTHER" in m.console()[-6:], m.console()[-6:]
+    # Finish attaching the tiled TERM before sending it the frame switch.
+    for _ in range(6):
+        settle(m, 1)
+        created = consoles(m) - before
+        if created and any("CONS-32 shell" in line for line in
+                           m.tool("console_cells", id=max(created))["lines"]):
+            break
+    assert len(created) == 1, (created, m.console()[-6:])
     act(m, *tap(F9))
     assert "GUI frame DESKTOP" in m.console()[-3:], m.console()[-4:]
     settle(m, 1)
@@ -695,7 +710,7 @@ def main():
                 print("PASS", check.__name__)
             no_menu_pane(m)
             print("PASS no_menu_pane")
-            for check in (corner_windows, taskbar, zoom_above_taskbar, frame_list, desktop_items, alt_passes, stuck_alt, no_logo_button,
+            for check in (corner_windows, taskbar, zoom_above_taskbar, frame_list, alt_passes, stuck_alt, desktop_items, no_logo_button,
                           about_pane, gear_menu):
                 check(m)
                 print("PASS", check.__name__)

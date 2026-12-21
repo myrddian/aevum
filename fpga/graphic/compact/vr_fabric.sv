@@ -89,7 +89,7 @@ module vr_fabric (
 						count <= 1;
 					end else state <= WAIT_REPLY;
 				end
-			end
+			end else state <= PICK; // A reset client withdrew its offer.
 			STREAM: if (accepted) begin
 				count <= count+1'b1;
 				if (count == 15) state <= WAIT_REPLY;

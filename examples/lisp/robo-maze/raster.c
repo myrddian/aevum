@@ -8,6 +8,7 @@
 #include "../../../system/include/software_font.h"
 #include "view.h"
 #include <string.h>
+#include <kernel.h>
 
 enum { GLYPHS = 608, COLS = 128, ROWS = 48 };
 static uint8_t font[GLYPHS][16];
@@ -15,6 +16,7 @@ static uint32_t masks[256][2];
 static uint32_t grid[ROWS][COLS];
 static uint8_t left[ROWS], right[ROWS];
 static bool title_screen;
+static uint32_t map_epoch;
 bool rm_compact;
 
 bool rm_raster_start(bool title)
@@ -27,6 +29,10 @@ bool rm_raster_start(bool title)
     uint32_t mode = rm_compact ? CONS32_GFX_DIRECT_1024 : CONS32_GFX_BUFFERED_1024;
     if (gfx_open(mode, 0) != CONS32_DEVICE_OK) {
         return false;
+    }
+    if (!rm_compact) {
+        map_epoch = GraphicsEpoch();
+        memset(grid, 0xff, sizeof(grid));
     }
     if (rm_compact) {
         title_screen = title;
@@ -86,7 +92,34 @@ Cons32DeviceStatus rm_font_load(uint32_t first, const uint8_t *data, uint32_t by
 Cons32DeviceStatus rm_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count)
 {
     if (!rm_compact) {
-        return gfx_glyph_cells(x, y, cells, count);
+        /* Full-profile glyphs have a separate map. This program is its
+         * only writer. A display handover invalidates all prior cells. */
+        if (x >= COLS || y >= ROWS || count > COLS - x) {
+            return gfx_glyph_cells(x, y, cells, count);
+        }
+        uint32_t epoch = GraphicsEpoch();
+        if (epoch != map_epoch) {
+            memset(grid, 0xff, sizeof(grid));
+            map_epoch = epoch;
+        }
+        uint32_t *row = &grid[y][x];
+        while (count && *row == *cells) {
+            row++;
+            cells++;
+            x++;
+            count--;
+        }
+        while (count && row[count - 1] == cells[count - 1]) {
+            count--;
+        }
+        if (!count) {
+            return CONS32_DEVICE_OK;
+        }
+        Cons32DeviceStatus status = gfx_glyph_cells(x, y, cells, count);
+        if (!status) {
+            memcpy(row, cells, count * 4u);
+        }
+        return status;
     }
     if (y >= ROWS || x >= COLS || count > COLS - x) {
         return CONS32_DEVICE_INVALID;

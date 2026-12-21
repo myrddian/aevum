@@ -11,6 +11,7 @@
 
 /* Called under the scheduler lock before the task's slot can be reused. */
 void ipc_task_end(Task *task);
+bool ipc_poll_empty(int32_t id);
 void shm_task_end(Task *task);
 
 #endif

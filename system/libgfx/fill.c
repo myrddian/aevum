@@ -19,7 +19,8 @@ static uint32_t span_batch(uint32_t address, uint32_t length)
 }
 
 /* The synchronous scalar path keeps validation and progress bookkeeping outside
- * the inner loop. Each protected batch touches at most 32 aligned raster words. */
+ * the inner loop. The VxD can fill a whole aligned row in a single bounded
+ * operation. Scalar and logic batches still touch at most 32 words. */
 static Cons32DeviceStatus fill_scalar(const GfxBox *bounds, uint32_t color)
 {
     for (int32_t y = bounds->top; y < bounds->bottom; y++) {
@@ -29,7 +30,13 @@ static Cons32DeviceStatus fill_scalar(const GfxBox *bounds, uint32_t color)
             uint32_t count = span_batch(address, remaining);
             uint32_t enabled = gfx_irq_save();
             Cons32DeviceStatus status = gfx_guard(false);
-            if (status == CONS32_DEVICE_OK) {
+            if (status == CONS32_DEVICE_OK && enabled == 2u && !(address & 3u) && remaining >= 4u &&
+                gfx_state.logic == CONS32_GFX_REPLACE) {
+                count = remaining & ~3u;
+                if (__builtin_fillw((volatile uint32_t *)address, color * 0x01010101u, count / 4u)) {
+                    status = CONS32_DEVICE_REFUSED;
+                }
+            } else if (status == CONS32_DEVICE_OK) {
                 gfx_span(address, count, color);
             }
             gfx_irq_restore(enabled);

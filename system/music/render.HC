@@ -138,13 +138,40 @@ static I32 drawn_bar = -1, prepared_bar = -1;
 static I32 drawn_step = -1;
 static Bool controls_dirty;
 
+// While playing only the notes and bar buttons change. Rebuild the
+// roll from three scanline templates without repainting every label.
+static U0 NextGrid()
+{
+    U32 pattern[3][STEPS * COL / 4];
+    for (I32 shade = 0; shade < 3; shade++) {
+        U8 *line = (U8 *)pattern[shade];
+        __builtin_fillw(pattern[shade], Solid(shade == 1 ? 1 : 0), STEPS * COL / 4);
+        for (I32 i = 0; i < STEPS; i++) {
+            line[i * COL] = i % 4 ? 5 : 13;
+        }
+    }
+    for (I32 r = 0; r < KEYS; r++) {
+        U8 n = low + KEYS - 1 - r;
+        I32 shade = names[n % 12][1] ? 0 : 1;
+        for (I32 k = 0; k < ROW; k++) {
+            I32 y = GRID_Y + r * ROW + k;
+            __builtin_movew(roll + (y * WIDTH + GRID_X) / 4,
+                            pattern[k == ROW - 1 ? 2 : shade], STEPS * COL / 4);
+        }
+    }
+}
+
 static U0 DrawRoll(I32 measure)
 {
     U8 *page = (U8 *)roll;
     PaintPage(page);
-    __builtin_fillw((U32 *)page, 0, WIDTH * HEIGHT / 4);
-    Transport();
-    Keyboard();
+    if (playing && prepared_bar >= 0 && prepared_bar == drawn_bar && measure != drawn_bar) {
+        NextGrid();
+    } else {
+        __builtin_fillw((U32 *)page, 0, WIDTH * HEIGHT / 4);
+        Transport();
+        Keyboard();
+    }
     for (I32 t = 0; t < TRACKS; t++) {
         if (t != track) {
             Notes(t, measure);
@@ -163,26 +190,33 @@ static U0 Head(U8 *page, I32 i)
         I32 x = GRID_X + i * COL;
         Box(x, 112, COL, 24, 11);
         Number(x + 4 + (i % 2) * 2, 116, i + 1, 2, 0, 11);
-        U8 *p = page + GRID_Y * WIDTH + x;
-        for (I32 r = 0; r < ROW * KEYS; r++) {
-            p[0] = 11;
-            p[1] = 11;
-            p += WIDTH;
-        }
+        Cons32Rect stripe;
+        cons32_rect_set(&stripe, page + GRID_Y * WIDTH + x, NULL, WIDTH, 0, 2, ROW * KEYS);
+        stripe.src = 11;
+        cons32_fill_rect(&stripe);
     }
 }
 
 // A patch keeps the writable page. Rebuild the entire submitted rectangle
 // from the clean score, including both the old and new playhead columns.
+static Bool button_sent;
+static I32 staged_bar = -1;
+
 static I32 HeadPatch(U8 *page, I32 first, I32 last, I32 step)
 {
     I32 x = (GRID_X + first * COL) & ~3;
     I32 end = (GRID_X + (last + 1) * COL + 3) & ~3;
-    for (I32 y = 112; y < GRID_Y + KEYS * ROW; y++) {
-        I32 at = (y * WIDTH + x) / 4;
-        __builtin_movew((U32 *)page + at, roll + at, (end - x) / 4);
-    }
+    Cons32Rect patch;
+    I32 at = 112 * WIDTH + x;
+    cons32_rect_set(&patch, page + at, (U8 *)roll + at, WIDTH, WIDTH, end - x, GRID_Y + KEYS * ROW - 112);
+    cons32_copy_rect(&patch);
     Head(page, step);
+    if (controls_dirty && !button_sent) {
+        Button(0, 6, playing ? "LIVE" : "PLAY", 0, 11);
+        I32 rects[8] = {x, 112, end - x, GRID_Y + KEYS * ROW - 112, 4, 6, 56, 26};
+        button_sent = true;
+        return gui_present_pair(&window, rects);
+    }
     return gui_present_rect(&window, x, 112, end - x, GRID_Y + KEYS * ROW - 112);
 }
 
@@ -208,10 +242,12 @@ static I32 MoveHead(U8 *page, I32 step)
 static I32 ShowTransport(U8 *page)
 {
     PaintPage(page);
-    Button(0, 6, playing ? "LIVE" : "PLAY", 0, 11);
-    I32 result = gui_present_rect(&window, 4, 6, 56, 26);
-    if (result) {
-        return result;
+    if (!button_sent) {
+        Button(0, 6, playing ? "LIVE" : "PLAY", 0, 11);
+        I32 result = gui_present_rect(&window, 4, 6, 56, 26);
+        if (result) {
+            return result;
+        }
     }
     Box(52, 570, 188, 16, 0);
     Text(52, 570, notice, 7, 0);
@@ -222,15 +258,25 @@ static I32 Draw(U8 *page)
 {
     I32 step = playing && position / STEPS == bar ? (I32)(position % STEPS) : -1;
     I32 result = 0;
+    button_sent = false;
     if (drawn_bar != bar) {
         if (prepared_bar != bar) {
+            staged_bar = -1;
             DrawRoll(bar);
         }
         drawn_bar = bar;
-        __builtin_movew((U32 *)page, roll, WIDTH * HEIGHT / 4);
-        Head(page, step);
-        result = gui_present(&window);
+        if (staged_bar == bar && !controls_dirty) {
+            // Only the grid, step labels and bar buttons change during playback.
+            Head(page, step);
+            result = gui_present_rect(&window, 0, 112, WIDTH, 560 - 112);
+        } else {
+            __builtin_movew((U32 *)page, roll, WIDTH * HEIGHT / 4);
+            Head(page, step);
+            result = gui_present(&window);
+        }
+        staged_bar = -1;
     } else {
+        staged_bar = -1;
         if (step != drawn_step) {
             result = MoveHead(page, step);
         }
@@ -243,7 +289,15 @@ static I32 Draw(U8 *page)
     // The front page retains the last step. Prepare the next clean roll
     // while the mixer finishes this bar. An edit invalidates both caches.
     if (!result && step == STEPS - 1 && song.bars > 1 && !dragging) {
+        page = gui_pixels(&window);
+        if (!page) {
+            return KERR_NOT_FOUND;
+        }
         DrawRoll((bar + 1) % song.bars);
+        // Only these rows are sent by the staged-bar path. The transport
+        // and footer notice stay on the front page across the switch.
+        __builtin_movew((U32 *)(page + 112 * WIDTH), roll + 112 * WIDTH / 4, WIDTH * (560 - 112) / 4);
+        staged_bar = prepared_bar;
     }
     return result;
 }

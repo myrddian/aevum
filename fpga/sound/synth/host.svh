@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Structural validation runs on the setup word only. Code is checked at issue.
-	wire [5:0] new_v = {1'b0,data[12:8]}+1'b1;
-	wire [8:0] new_l = {1'b0,data[7:0]}+1'b1;
-	wire [9:0] new_c = {data[23:16],2'b00};
-	wire [8:0] new_f = {data[30:24],2'b00};
+	wire [5:0] new_v = {1'b0,shape_word[12:8]}+1'b1;
+	wire [8:0] new_l = {1'b0,shape_word[7:0]}+1'b1;
+	wire [9:0] new_c = {shape_word[23:16],2'b00};
+	wire [8:0] new_f = {shape_word[30:24],2'b00};
 	wire [11:0] words = 12'(new_l)+12'(new_c)+12'(new_f);
 	wire [13:0] budget = new_v*new_l + 14'(new_c) + 14'(new_f) +
 		(new_c!=0 ? 14'd8 : 0) + (new_f!=0 ? 14'd8 : 0);
 	logic bad_shape;
-	always_ff @(posedge clk) bad_shape <= data[15:13]!=0 || new_v[1:0]!=0 || budget>1280 ||
-		(data[31] ? words>512 : data[30:16]!=0);
+	always_ff @(posedge clk) bad_shape <= shape_word[15:13]!=0 || new_v[1:0]!=0 || budget>1280 ||
+		(shape_word[31] ? words>512 : shape_word[30:16]!=0);
 	logic [1:0] probe;
 
 	wire ramp_port = bus_addr==12'h01c;

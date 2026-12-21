@@ -83,6 +83,7 @@ static Cons32DeviceStatus setup(void)
     uint32_t fence;
 
     TRY(demo2_logo_asset(&logo));
+    TRY(demo2_palette());
     TRY(demo2_copper());
     TRY(g2_list_init(&stage));
     demo2_stage_list(&stage, 0);

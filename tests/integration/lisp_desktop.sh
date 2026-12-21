@@ -173,7 +173,7 @@ measure_pool() {
 
 # The kernel is C32N v7 and the microstore uses C32U v4 (lisp_desktop_images.sh).
 sh tests/integration/lisp_desktop_images.sh "$kernel" "$microcode" "$scratch" ||
-    fail 'the boot images are not the v6 kernel and microstore'
+    fail 'expected a C32N v7 kernel and C32U v4 microstore'
 
 cp "$source_disk" "$scratch/session.img"
 printf '(defun answer () 41)\n(defun late () (answer))\n' >"$scratch/before.lsp"
@@ -191,8 +191,20 @@ printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}' >&3
 
 wait_console '' '/>'
 line_in_console 'boot: starting session'
+# Fault in the shell's launch path and history pages before counting.
+# Each distinct command adds a 513-byte history slot. Fill the ring so
+# none of the later commands allocates a new page in the parent.
+for i in $(seq 1 15); do
+    command '/>' 'ver' '/>'
+    command '/>' 'ps' '/>'
+done
+command '/>' 'ver' '/>'
+command '/>' 'run /BIN/TST/HELLO' '/>' 'HELLO from HolyC32' 'exit 0'
 measure_pool shell
 shell_pages=$pool_used
+command '/>' 'run /BIN/TST/HELLO' '/>' 'HELLO from HolyC32' 'exit 0'
+measure_pool 'shell after HELLO exit'
+[ "$pool_used" -eq "$shell_pages" ] || fail 'HELLO retained pool pages after exit'
 if [ -n "$band_disk" ]; then
     command '/>' 'run lisp --seed' 'LISP>' 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
     command 'LISP>' ':load /LISP/PRELUDE.LSP' 'LISP>'
@@ -239,10 +251,15 @@ command 'LISP>' ':quit' '/>' 'exit 0'
 measure_pool 'shell after Lisp exit'
 [ "$pool_used" -eq "$shell_pages" ] || fail 'Lisp retained pool pages after exit'
 command '/>' 'run /BIN/TST/BADPTR' '/>' 'exit -1'
+# An unmapped user load exits through the MMU. The physical bus crash
+# and symbolized backtrace are checked on the supervisor in kernel/debug.sh.
+grep -Eq '^TRAP task [0-9]+ BADPTR: user status 82 reason 12 at [0-9a-f]{8} address 01000000$' "$scratch/console" ||
+    fail 'BADPTR did not report its protected read fault'
 tool crash_report
-expect '.result.structuredContent | .kernel and (.stopped | not) and
-    (.crash | .sequence == 1 and .name == "BADPTR" and .reason == 12 and
-        .fault_address == 16777216 and (.backtrace[0].symbol | startswith("BADPTR+")))'
+expect '.result.structuredContent | .kernel and (.stopped | not) and (.delivery_in_progress | not) and
+    .cpu.fault == "None" and .cpu.fault_address == 16777216 and .crash == null'
+measure_pool 'shell after BADPTR exit'
+[ "$pool_used" -eq "$shell_pages" ] || fail 'BADPTR retained pool pages after exit'
 stop_desktop "$scratch/saved.img"
 
 cp "$band_disk" "$scratch/warm.img"

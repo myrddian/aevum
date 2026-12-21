@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: kernel_tools.sh MCP MONITOR CC KERNEL.c32n EXPORTS.c DISK-TOOL SYSTEM-IMG LD KERNEL.o OTHER.o
+# Usage: kernel_tools.sh MCP MONITOR CC KERNEL.c32n EXPORTS.c DISK-TOOL SYSTEM-IMG LD KERNEL.o OTHER.o SUPERVISOR.c32n
 # The real kernel in cons32-mcp with the system disk, as run by make test-kernel-tools:
 # kernel/console_api.sh checks programs' console calls, kernel/debug.sh runs the kernel-aware MCP
 # tools (crash_report, task_list and symbol_lookup) end to end, kernel/symbols.sh checks the kernel
@@ -24,6 +24,7 @@ system_img=$7
 ld=$8
 kernel_object=$9
 other_object=${10}
+supervisor=${11}
 here=$(dirname "$0")
 
 # Programs' input events and console calls.
@@ -33,7 +34,7 @@ sh "$here/kernel/console_api.sh" "$mcp" "$kernel" "$system_img"
 sh "$here/kernel/palette.sh" "$monitor" "$kernel" "$system_img"
 
 # The kernel-aware MCP tools on the real kernel and the system disk.
-sh "$here/kernel/debug.sh" "$mcp" "$kernel" "$exports" "$disk_tool" "$system_img"
+sh "$here/kernel/debug.sh" "$mcp" "$supervisor" "$exports" "$disk_tool" "$system_img"
 
 # The kernel object's symbols in the MCP tools (--symbols).
 sh "$here/kernel/symbols.sh" "$mcp" "$kernel" "$kernel_object" "$system_img" "$other_object"

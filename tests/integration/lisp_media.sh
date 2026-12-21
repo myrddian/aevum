@@ -334,15 +334,24 @@ id=0
 request initialize '{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"lisp-media","version":"1"}}'
 printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}' >&3
 run_lisp
-if [ "$mode" = native ]; then
-    test_native
-else
-    test_seed
-fi
-test_schedule
-test_sample_clip
 if [ -n "$fault_helper" ] && [ "$schedule_backend" = sequencer ]; then
+    # The helper deliberately cancels another task's physical DMA job.
+    # Only this injection runs on the supervisor fixture.
+    if [ "$mode" = native ]; then
+        form ':compile /LISP/MEDIAOPS.LSP' 'LISP>' 150
+    else
+        form ':load /LISP/SND.LSP' 'LISP>'
+        form ':load /LISP/MEDIAOPS.LSP' 'LISP>'
+    fi
     test_sample_terminal_wake
+else
+    if [ "$mode" = native ]; then
+        test_native
+    else
+        test_seed
+    fi
+    test_schedule
+    test_sample_clip
 fi
 form ':quit' '/>'
 expect_text 'exit 0'

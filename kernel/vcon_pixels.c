@@ -37,7 +37,7 @@ static uint32_t orphan_count; /* the orphans kept, so a task end with none walks
 
 static uint32_t surface_bytes(const VConsole *c)
 {
-    return (uint32_t)(c->surface_w * c->surface_h);
+    return c->surface_pages * PAGE_SIZE;
 }
 
 /* Takes a pool run for a w x h surface for console c, not yet ready, when w is not 0. Returns
@@ -119,6 +119,13 @@ void vcon_surface_release(VConsole *c)
         orphan_count++;
     }
     c->surface = NULL;
+}
+
+/* During ConFree these tasks retain their mappings until task end.
+ * Their backing pages stay pinned in the orphan list for that lifetime. */
+bool vcon_retains_surface(uint32_t id)
+{
+    return building && (building->holders[id / 32u] & (1u << (id % 32u)));
 }
 
 static bool held(const Orphan *o)

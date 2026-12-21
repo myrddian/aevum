@@ -15,6 +15,7 @@
 #define CONS32_GFX2_PP_CAPS ((const __device uint32_t *)0xF005C370)
 #define CONS32_GFX2_CAP_FIXED_DMA 8u
 #define CONS32_GFX2_CAP_NUMERIC_TEX 16u
+#define CONS32_GFX2_CAP_TRUECOLOUR 32u
 #define CONS32_GFX2_JOB ((__device uint32_t *)0xF005C374)
 #define CONS32_GFX2_JOB_TOKEN ((const __device uint32_t *)0xF005C378)
 #define CONS32_GFX2_JOB_FIRST ((__device uint32_t *)0xF005C37C)
@@ -58,6 +59,10 @@
 /* Optional inline CP. A failed FRAME_COMMIT started but will never publish. */
 #define CONS32_GFX2_LIST_ERROR 0x200u
 #define CONS32_GFX2_INLINE_CP 0x400u
+/* Device LOST (prototype, ADR 0070): a severe fault reset the engines. Sticky until software
+ * writes GFX_CONTROL with LOST_ACK, a write-one strobe that GFX_CONTROL does not keep. */
+#define CONS32_GFX2_LOST 0x800u
+#define CONS32_GFX2_LOST_ACK 4u
 #define CONS32_GFX2_RASTER_FRONT(status) (((status) >> 12) & 1u)
 #define CONS32_GFX2_SCENE_FRONT(status) (((status) >> 13) & 1u)
 #define CONS32_GFX2_FRAME_IDLE 0u

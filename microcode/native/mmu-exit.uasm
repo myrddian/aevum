@@ -1,0 +1,34 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; Resumable user exits of the protected image (ADR 0069). ENTER and RESUME set A53 to 2 plus
+; the user's IE. Every exit from user mode reaches this point in supervisor mode with A10 at
+; frame offset 48 and FAULT_VECTOR clear, so a bus error on the frame stops the machine.
+; Leaving user mode cleared IE, so offset 44 receives the saved user IE instead. The live
+; operands then form a SAVE image at offsets 80-339: the count at 80, the oldest word at 84
+; and TOS at 80 + 4n. Supervisor traps find A53 zero and discard their operands as before.
+; In user mode A20, the RAM bound of the native checks, is all ones and A54 keeps the RAM
+; size: user addresses span 4 GiB and only the page tables limit them.
+.traps trap_
+    PASS_L A53 ZERO FLAGS
+    IF Z JMP trap_discard
+    AND A53 ONE -> M4
+    SUB A10 FOUR -> A10
+    PASS_L A10 M4 STORE                 ; 44 IE of the user continuation
+    PASS_M A0 ZERO -> A53
+    PASS_L A54 ZERO -> A20              ; the RAM size again for supervisor checks
+    PASS_M A20 CTX -> M6
+    ADD A10 M12 -> A10                  ; 60, M12 = 16
+    ADD A10 M12 -> A10                  ; 76
+    ADD A10 FOUR -> A10
+    PASS_L A10 M6 STORE                 ; 80 COUNT
+    DEPOSIT A0 M6 2 7 -> M4
+    ADD A10 M4 -> A10                   ; TOS goes to 80 + 4n
+trap_user_save:
+    PASS_M A20 CTX FLAGS
+    IF Z JMP trap_user_saved
+    PASS_L A10 TOS POP STORE
+    SUB A10 FOUR -> A10 JMP trap_user_save
+trap_user_saved:
+    SUB A10 M12 -> A10
+    SUB A10 M12 -> A10 JMP trap_switch  ; 48, where trap_switch expects A10

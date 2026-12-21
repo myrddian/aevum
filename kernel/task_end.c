@@ -66,6 +66,8 @@ static void detach(Task *task, int32_t code)
  * return to the pool, it gives up the file system lock if it holds it, the consoles it made are
  * freed, it gives up the foreground if it has it, its entry is freed and its waiters wake.
  * Called with the lock held, which it keeps throughout, with windows between the steps. */
+void (*process_release)(Task *task);
+
 void task_release(Task *task, int32_t code)
 {
     KTaskEntry *entry = task->entry;
@@ -77,6 +79,9 @@ void task_release(Task *task, int32_t code)
     kernel_window();
     load_task_end(task);
     kernel_window();
+    if (process_release) {
+        process_release(task);
+    }
     heap_task_destroy(task);
     fs_task_end(task);
     kernel_window();

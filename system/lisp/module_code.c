@@ -103,6 +103,8 @@ static bool validate_code(const ModuleView *module, uint8_t *flags)
     uint32_t pc = 0;
     uint32_t r = 0;
     bool bridge = false;
+    const uint8_t *reloc = module->relocs;
+    uint32_t where = module->reloc_count ? module_word(reloc) : module->code_bytes;
     while (pc < module->code_bytes) {
         LISP_POLL_EVERY(pc, 255u);
         ModuleInstruction inst;
@@ -115,13 +117,13 @@ static bool validate_code(const ModuleView *module, uint8_t *flags)
             inst.opcode == MODULE_DROP || inst.opcode == MODULE_JMP) {
             *instruction |= CODE_TAIL_ONLY;
         }
-        const uint8_t *reloc = module->relocs + 12u * r;
-        uint32_t where = r < module->reloc_count ? module_word(reloc) : module->code_bytes;
         if (where < pc + inst.size) {
             if (where != pc + MODULE_SLOT || !valid_reloc(module, flags, &inst, reloc, instruction)) {
                 return false;
             }
             r++;
+            reloc += 12u;
+            where = r < module->reloc_count ? module_word(reloc) : module->code_bytes;
         } else if (!plain_operand(module, flags, &inst)) {
             return false;
         }

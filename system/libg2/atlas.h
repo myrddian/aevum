@@ -59,7 +59,8 @@ Cons32DeviceStatus g2_atlas_place(Cons32G2Cmd *cmd, uint32_t capacity, uint32_t 
                                   const G2Place **out);
 Cons32DeviceStatus g2_atlas_upload(uint32_t *bytes);
 void g2_atlas_committed(void);
-Cons32DeviceStatus g2_upload_chunk(uint32_t vram, const uint8_t *bytes, uint32_t count);
+Cons32DeviceStatus g2_upload_rows(uint32_t vram, const uint8_t *bytes, uint32_t width,
+                                  uint32_t rows, uint32_t stride, uint32_t *sent);
 
 /* list_text.c: a TEXT command as its transfers, a FILL under it for opaque text in a logic mode
  * and an EXPAND from its place in the current atlas copy; NO_SPACE without an atlas or room,

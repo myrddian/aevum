@@ -4,10 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// The monitor commands: peek and poke words of RAM, and look up symbols. The shell shares one
-// address space with the kernel and every program, so peek and poke reach RAM directly, after a
-// check that the words lie in RAM: the device range has side effects and past it is a bus error.
-// RAM ends at the size the RAM_SIZE register reports (spec/abi/kernel-v2.md#memory-map).
+// PEEK and POKE refer to physical RAM, which only the supervisor shell
+// can access. SYM also works on a protected program's export slots.
 #include "shell.h"
 
 #define RAM_END (*CONS32_RAM_SIZE)
@@ -23,6 +21,11 @@ static Bool InRam(U32 address, U32 count)
     }
     if (address >= RAM_END || count > (RAM_END - address) / 4) {
         "error: address %08x is outside RAM (00000000 to %08x)\n", address, RAM_END - 1;
+        return false;
+    }
+    KTaskInfo info;
+    if (TaskInfo(TaskId(), &info) || !info.entry) {
+        "error: physical RAM requires supervisor mode\n";
         return false;
     }
     return true;

@@ -23,6 +23,10 @@
 /* What slots 16 to 31 hold, so that a surface which has not changed costs no bus write. */
 static uint32_t held[16][4];
 
+/* A single writer builds the part behind a disarmed gate. Keep the
+ * same absolute indices as the hardware list until the closing JUMP. */
+uint32_t gfx2_scene_draft[GFX2_LIST_END];
+
 void gfx2_scene_surfaces_reset(void)
 {
     memset(held, 0, sizeof(held));
@@ -41,7 +45,7 @@ static void emit(Gfx2Part *part, uint32_t word)
         part->full = true;
         return;
     }
-    CONS32_GFX2_LIST[part->word++] = word;
+    gfx2_scene_draft[part->word++] = word;
 }
 
 /* A command's header, with a bound of the edges one execution costs. */
@@ -109,6 +113,13 @@ static void withdraw(uint32_t slot)
  * reference mask is taken from every valid surface, so one left valid would lock its store
  * against uploads for as long as any later frame was in flight. The batch calls this when it
  * takes the owner part, which is when the scene's frame has started. A lessee's are its own. */
+void gfx2_scene_withdrawn(void)
+{
+    for (uint32_t i = 0; i < VRAM_SURFACES; i++) {
+        held[GFX2_SCENE_TILE_STORE - GFX2_SLOT_SCENE_SURFACES + i][3] = 0;
+    }
+}
+
 void gfx2_scene_withdraw(void)
 {
     if (SceneLessee() != 0) {
@@ -127,7 +138,13 @@ bool gfx2_part_end(Gfx2Part *part)
     uint32_t decoded = part->once + part->bands * part->body + 2u;
     uint32_t cost = FRAME_FIXED + part->cost + part->bands * part->band_cost;
 
-    CONS32_GFX2_LIST[part->word] = GFX2_JUMP(GFX2_LIST_END);
+    gfx2_scene_draft[part->word] = GFX2_JUMP(GFX2_LIST_END);
+    for (uint32_t i = GFX2_SCENE_FIRST; i <= part->word; i += 256u) {
+        uint32_t words = part->word + 1u - i;
+        if (__builtin_movew(CONS32_GFX2_LIST + i, gfx2_scene_draft + i, words > 256u ? 256u : words)) {
+            return false;
+        }
+    }
     for (uint32_t i = 0; i < VRAM_SURFACES; i++) {
         uint32_t slot = GFX2_SCENE_TILE_STORE + i;
         if ((part->surfaces & (1u << (slot - GFX2_SLOT_SCENE_SURFACES))) == 0) {

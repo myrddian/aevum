@@ -187,9 +187,12 @@ static bool kill_in_windows(int32_t id, uint32_t min)
            kernel_task_table[id].state == TASK_FREE;
 }
 
-static void wait_settled(void)
+/* Waits until task id has settled and gone to sleep. A tick between its settled store and its
+ * sleep would leave it ready, and a kill of a ready task opens its windows with the state it was
+ * removed in, which the windows would take for a wake that was not dropped. */
+static void wait_settled(int32_t id)
 {
-    while (!settled) {
+    while (!settled || kernel_task_table[id].state != TASK_SLEEPING) {
         TaskSleep(10);
     }
 }
@@ -205,7 +208,7 @@ bool test_task_end_windows(void)
     made_console = 0;
     id = TaskSpawnFn(&console_maker, "maker", TASK_BACKGROUND, 2);
     CHECK(id > 0);
-    wait_settled();
+    wait_settled(id);
     CHECK(made_console > VCON_SYSTEM);
     ok = kill_in_windows(id, 8);
     return ok && vcon_get(made_console) == NULL && memory_pages_used() == used;
@@ -227,7 +230,7 @@ bool test_task_end_orphan_window(void)
     id = TaskSpawnFn(&sitter, "sitter", TASK_BACKGROUND, 1);
     ConChildren(0);
     CHECK(id > 0);
-    wait_settled();
+    wait_settled(id);
     CHECK(ConFree(console) == 0);
     held = memory_pages_used();
     ok = held > used && kill_in_windows(id, 8);

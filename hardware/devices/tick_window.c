@@ -46,6 +46,7 @@ uint32_t device_quiet_edges(const uint8_t *state)
     event = sooner(event, reg_read(state, TIMER0 + 1));
     event = sooner(event, reg_read(state, TIMER1 + 1));
     event = sooner(event, reg_read(state, DISK_WAIT));
+    event = sooner(event, reg_read(state, ADAPTER_WAIT));
     event = sooner(event, video_read(state, VIDEO_REMAINING));
     event = sooner(event, video_extension_read(state, VIDEO_BLIT_REMAINING));
     if (graphics_is_v2(state)) {
@@ -67,6 +68,7 @@ void device_advance_quiet(uint8_t *state, uint32_t edges)
     advance_countdown(state, TIMER0 + 1, edges);
     advance_countdown(state, TIMER1 + 1, edges);
     advance_countdown(state, DISK_WAIT, edges);
+    advance_countdown(state, ADAPTER_WAIT, edges);
 
     if (graphics_is_compact(state) && dsp_get(state, DSP_MODE) == DSP_RUNNING) {
         sound_dsp_progress(state, edges);

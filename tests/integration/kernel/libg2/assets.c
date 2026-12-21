@@ -26,6 +26,18 @@
 
 /* The library's lost mark, exported for the probes by build/libg2-core.o only. */
 void g2_assets_lose(void);
+/* The page tracker's counters (kernel v15, through system/libgfx/v2_pages.c), exported likewise:
+ * CONS32_LOCKS_SKIPPED counts the OPENs held back as locked, CONS32_LOCKS_MISSED the refusals
+ * with 4 the tracker did not predict. */
+void gfx2_pages_probe(uint32_t shadow, uint32_t *stats);
+
+static uint32_t page_stat(uint32_t which)
+{
+    uint32_t stats[CONS32_LOCKS_STATS];
+
+    gfx2_pages_probe(0, stats);
+    return stats[which];
+}
 
 static uint8_t image[CHUNKED_BYTES + 4u];
 
@@ -164,27 +176,33 @@ static int32_t upload_lock(void)
     __builtin_di();
     Cons32DeviceStatus busy = g2_asset_upload(named, 0, image, 1024, &done);
     __builtin_ei();
-    CHECK(busy == CONS32_DEVICE_BUSY && done == 0);
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        CHECK(busy == CONS32_DEVICE_OK && done == 1024u && __builtin_rdctx(7));
+    } else {
+        CHECK(busy == CONS32_DEVICE_BUSY && done == 0);
+    }
     OK(g2_asset_upload(named, 0, image, 2048, &done));
-    CHECK(done == 2048u && *UPLOAD_REFUSALS > 0);
+    CHECK(done == 2048u && *UPLOAD_REFUSALS + page_stat(CONS32_LOCKS_SKIPPED) > 0 &&
+          page_stat(CONS32_LOCKS_MISSED) == 0);
     OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, 0));
     OK(g2_asset_free(named));
     OK(g2_asset_free(paged));
     return 0;
 }
 
-/* One guarded upload of five chunks whose spans fail from the third on. */
-static int32_t refused_third(uint32_t asset, const uint8_t *bytes)
+/* One guarded upload of five chunks whose spans fail from span `from` on, after `sent` bytes. A
+ * source a block store reads pushes four chunks a span; the packer pushes one. */
+static int32_t refused_from(uint32_t asset, const uint8_t *bytes, uint32_t from, uint32_t sent)
 {
     uint32_t done = 0;
     uint32_t refusals = *UPLOAD_REFUSALS;
 
-    g2_probe_fail_from(3u);
+    g2_probe_fail_from(from);
     Cons32DeviceStatus status = g2_asset_upload(asset, 0, bytes, CHUNKED_BYTES, &done);
     uint32_t spans = g2_probe_spans();
     g2_probe_fail_from(0);
-    CHECK(status == CONS32_DEVICE_CONFLICT && done == 2048u && spans == 3u);
-    CHECK(*UPLOAD_DEST == HEAP + 1024u && *UPLOAD_LENGTH == 1024u);
+    CHECK(status == CONS32_DEVICE_CONFLICT && done == sent && spans == from);
+    CHECK(*UPLOAD_DEST == HEAP + sent - 1024u && *UPLOAD_LENGTH == 1024u);
     CHECK(*UPLOAD_REFUSALS == refusals);
     return 0;
 }
@@ -196,8 +214,8 @@ static int32_t upload_guard(void)
     uint32_t asset = 0;
 
     OK(g2_asset_alloc(CHUNKED_BYTES, 0, &asset));
-    CHECK(refused_third(asset, image) == 0);
-    CHECK(refused_third(asset, image + 2) == 0);
+    CHECK(refused_from(asset, image, 2u, 4096u) == 0);
+    CHECK(refused_from(asset, image + 2, 3u, 2048u) == 0);
     OK(g2_asset_free(asset));
     return 0;
 }

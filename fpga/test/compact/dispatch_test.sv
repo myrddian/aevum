@@ -27,18 +27,20 @@ module dispatch_test;
 	upload_rev_t upload_rev;
 	protection_fwd_t protection_fwd;
 	protection_rev_t protection_rev;
+	wire engine_reset, scan_reset;
 	bit [5:0] done;
 	bit pal_busy, edit_stall;
 	int pal_commits;
 	vr_control control (
 		.download_fwd(),.download_rev('0),.download_busy(),
-		.*, .editing_rev_initialized(done[2]), .editing_rev_ready(!edit_stall), .editing_rev_data('0),
+		.*, .editing_rev_initialized(done[2]), .editing_rev_ready(!edit_stall), .editing_rev_copying(1'b0),
+		.editing_rev_data('0),
 		.copper_bus_rev_initialized(done[3]), .copper_bus_rev_locked(1'b0), .copper_bus_rev_data('0),
 		.compose_bus_rev_initialized(done[4]), .compose_bus_rev_data('0), .palette_bus_rev({pal_busy,done[5],32'b0}),
 		.scrub_fwd(done[1]), .startup_fwd(done[0])
 	);
 
-	int pushes, disables, cancels, commits, blanks, starts;
+	int pushes, disables, cancels, commits, blanks, starts, engine_resets, scan_resets, alerts;
 	always @(posedge clk) if (!reset) begin
 		if (palette_bus_fwd.commit_io) begin
 			assert(guest_rev.ready && !guest_rev.error);
@@ -56,6 +58,9 @@ module dispatch_test;
 		if (timebase_rev.irq9) starts++;
 		if (dispatch_fwd.cancel) cancels++;
 		if (dispatch_fwd.commit) commits++;
+		if (engine_reset) engine_resets++;
+		if (scan_reset) scan_resets++;
+		if (timebase_rev.irq10 && !timebase_rev.irq6) alerts++;
 	end
 
 	task automatic slot(input bit ready, input bit blank=0, input int reason=0);
@@ -140,6 +145,12 @@ module dispatch_test;
 		edit_stall=0;
 		upload_rev.space=1;
 		upload_rev.fault=0;
+		// The drain fault lost the device once. Acknowledge it, keeping STOP.
+		assert(engine_resets>=1 && scan_resets==0 && alerts==1);
+		status('hf005c308,'hc00);
+		write_reg('hf005c304,5);
+		status('hf005c308,'h400);
+		status('hf005c304,1);
 		$display("PASS palette busy, bad lanes and commit with upload and edit blocked");
 	endtask
 
@@ -174,7 +185,9 @@ module dispatch_test;
 		$display("PASS stalled FIFO, independent blank, one registered release and physical drain");
 	endtask
 
-	task automatic conflict_test;
+	// Software owns page locks (ADR 0070). An unfinished upload neither
+	// refuses OPEN nor defers dispatch, and DEFERRED reads zero.
+	task automatic no_lock_test;
 		upload_rev.space=1;
 		write_reg('hf005c344,4);
 		write_reg('hf005c348,1);
@@ -182,17 +195,11 @@ module dispatch_test;
 		upload_rev.empty=0;
 		write_reg('hf005c304,2);
 		write_reg('hf005c30c,1);
-		// CP reports use of the first VRAM page, then success.
-		validation_fwd={2'd2,32'd0};
-		@(negedge clk);
-		validation_fwd={2'd3,32'd0};
-		@(negedge clk);
-		validation_fwd='0;
-		slot(0);
-		assert(starts==0 && !dispatch_fwd.permit);
-		upload_rev.empty=1;
 		slot(0);
 		assert(starts==1 && dispatch_fwd.permit && !dispatch_fwd.retire_ready);
+		status('hf005c308,'h400);
+		status('hf005c34c,2);
+		upload_rev.empty=1;
 		dispatch_rev.running=1;
 		slot(0);
 		assert(!dispatch_fwd.retire_ready);
@@ -204,24 +211,55 @@ module dispatch_test;
 		validation_fwd='0;
 		slot(0);
 		assert(cancels==2 && disables==1 && starts==1);
-		$display("PASS upload lock through visibility, CP retirement and isolated error");
+		$display("PASS dispatch beside an unfinished upload, CP retirement and isolated error");
+	endtask
+
+	// A scanout fault resets the engines and the display pipeline once. COMMIT
+	// and OPEN are refused until GFX_CONTROL bit 2 is written.
+	task automatic lost_test;
+		int resets=engine_resets;
+		picture_fwd.fault=1;
+		slot(0);
+		picture_fwd.fault=0;
+		@(negedge clk);
+		assert(engine_resets==resets+1 && scan_resets==1 && alerts==2);
+		status('hf005c308,'he00);
+		begin_write('hf005c30c,1);
+		slot(1,0,4);
+		guest_fwd='0;
+		write_reg('hf005c348,1);
+		status('hf005c34c,'h10);
+		write_reg('hf005c304,'h4);
+		status('hf005c308,'h600);
+		write_reg('hf005c304,'h4);
+		begin_write('hf005c304,8);
+		slot(1,0,3);
+		guest_fwd='0;
+		write_reg('hf005c348,1);
+		status('hf005c34c,'h1);
+		write_reg('hf005c348,2);
+		write_reg('hf005c30c,1);
+		slot(0);
+		assert(starts==2 && dispatch_fwd.permit && engine_resets==resets+1 && alerts==2);
+		write_reg('hf005c0b0,1);
+		$display("PASS scanout fault loses the device once, refuses COMMIT and OPEN, then dispatches after acknowledge");
 	endtask
 
 	task automatic protection_test;
 		// Flip to an upper 32-bit half of a DDR beat on a same-blank completion.
 		write_reg('hf005c304,2);
 		write_reg('hf005c30c,1);
+		slot(0);
+		assert(dispatch_fwd.permit);
+		// The CP reports slot 0 words 0, 1 and 5 after it starts the frame.
+		@(negedge clk);
 		validation_fwd={2'd1,32'd0};
 		@(negedge clk);
 		validation_fwd={2'd1,32'h100004};
 		@(negedge clk);
 		validation_fwd={2'd1,32'h11};
 		@(negedge clk);
-		validation_fwd={2'd3,32'd0};
-		@(negedge clk);
 		validation_fwd='0;
-		slot(0);
-		assert(dispatch_fwd.permit);
 		dispatch_rev.running=1;
 		dispatch_rev.complete=1;
 		repeat(3) @(negedge clk);
@@ -279,7 +317,8 @@ module dispatch_test;
 		startup_test();
 		palette_test();
 		release_test();
-		conflict_test();
+		no_lock_test();
+		lost_test();
 		begin_write('hf005e800,1);
 		slot(1,0,6);
 		guest_fwd='0;

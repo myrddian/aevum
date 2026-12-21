@@ -4,7 +4,9 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "../include/address_limit.h"
 #include "mod_sequence.h"
+#include "seq_backend.h"
 
 #include <kernel.h>
 #include <cons32_compact.h>
@@ -16,7 +18,7 @@ Cons32DeviceStatus snd_owner(void)
     if (snd_session.owner == 0) {
         return CONS32_DEVICE_INVALID;
     }
-    return snd_session.owner == TaskId() ? CONS32_DEVICE_OK : CONS32_DEVICE_BUSY;
+    return snd_session.owner == program_task_id() ? CONS32_DEVICE_OK : CONS32_DEVICE_BUSY;
 }
 
 Cons32DeviceStatus snd_init(void)
@@ -43,6 +45,8 @@ Cons32DeviceStatus snd_init(void)
 #if __CONS32_PROFILE__
     snd_session.compact = (*CONS32_IRQ_ENABLE & (1u << 8)) != 0 &&
                           CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    /* Resolve staging services before the caller establishes a timed origin. */
+    snd_seq_available();
 #endif
     snd_backend_quiet();
     snd_session.owner = TaskId();

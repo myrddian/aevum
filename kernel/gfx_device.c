@@ -15,6 +15,7 @@
 
 bool gfx_device_v2;
 bool machine_compact;
+bool machine_adapter;
 
 /* Peripherals v14 §Device selection: SYSTEM_FEATURES bit 3, read behind the bit-8 probe as LIBGFX
  * reads it. A machine without the CPU control aperture predates the register and is a V1 machine,
@@ -30,6 +31,7 @@ void gfx_device_init(void)
 #endif
     gfx_device_v2 = (features & CONS32_FEATURE_GRAPHICS_V2) != 0;
     machine_compact = CONS32_COMPACT_PROFILE(features);
+    machine_adapter = (features & CONS32_FEATURE_ADAPTER) != 0;
 }
 
 void gfx_device_release(void)

@@ -11,7 +11,8 @@
 
 /* Opcodes 00–3B of native ISA v2, 3C of v3 and 3D of v5, 3E–42 of v5.1, 43 and 45 of v6, the
  * rectangle operations 46–48 (ADR 0029), the stack exchanges 49–4A (ADR 0033), Lisp assists 4B–4C,
- * signed products 4D–4F, v7 replaces 3B with SAVE and adds RESTORE and EI_RET before pseudo entries. */
+ * signed products 4D–4F, v7 replaces 3B with SAVE and adds RESTORE and EI_RET, and the protected
+ * profile adds SYSCALL at 52, before pseudo entries. */
 typedef enum Op {
     OP_HALT, OP_LIT, OP_DUP, OP_DROP, OP_SWAP, OP_ADD, OP_SUB, OP_AND, OP_OR, OP_XOR, OP_EQ,
     OP_ULT, OP_LOAD, OP_STORE, OP_JMP, OP_JZ, OP_CALL, OP_RET, OP_CONS, OP_CAR, OP_CDR, OP_TAG,
@@ -28,7 +29,8 @@ typedef enum Op {
     OP_STACKROOM, OP_LIVEPAIR,
     OP_MULH, OP_MULQ16, OP_MULW,
     OP_RESTORE, OP_EI_RET,
-    OP_LAST_NATIVE = OP_EI_RET,
+    OP_SYSCALL, /* 52, the protected profile only (ADR 0069) */
+    OP_LAST_NATIVE = OP_SYSCALL,
     OP_WORD,  /* a data word: its operand */
     OP_LABEL  /* defines symbol ref at this address; occupies nothing */
 } Op;

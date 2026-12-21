@@ -8,19 +8,27 @@
 
 #include <string.h>
 
-static uint32_t align_text(const ElfObject *object)
+/* The mask that rounds .text up to the start of .data: a word, or the larger power of two a
+ * caller set, such as a page so that a protected program can map .text without .data. */
+static uint32_t text_mask(const ElfObject *object)
 {
-    return (object->length[ELF_TEXT] + 3u) & ~3u;
+    return object->text_align > 4u ? object->text_align - 1u : 3u;
 }
 
-/* Size of the placed image with a word-aligned data section. Zero means overflow. */
+static uint32_t align_text(const ElfObject *object)
+{
+    return (object->length[ELF_TEXT] + text_mask(object)) & ~text_mask(object);
+}
+
+/* Size of the placed image with an aligned data section. Zero means overflow. */
 uint32_t reloc_image_size(const ElfObject *object)
 {
     uint32_t end;
     uint32_t data = object->length[ELF_DATA];
     uint32_t bss = object->length[ELF_BSS];
 
-    if (object->length[ELF_TEXT] > UINT32_MAX - 3u || data > UINT32_MAX - align_text(object)) {
+    if (object->length[ELF_TEXT] > UINT32_MAX - text_mask(object) ||
+        data > UINT32_MAX - align_text(object)) {
         return 0;
     }
     end = align_text(object) + data;

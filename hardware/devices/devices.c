@@ -4,6 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
+#include "adapter.h"
 #include "disk.h"
 #include "gfx2_internal.h"
 #include "sound_internal.h"
@@ -49,6 +50,7 @@ void cons32_devices_reset(uint8_t *state, uint32_t ram_bytes)
     for (uint32_t i = 0; i < 5; i++) {
         reg_write(state, GRAPHICS_SELECT + i, config[i]);
     }
+    adapter_reset(state);
     palette_reset(state + CONS32_PALETTE_OFFSET);
     text_reset(state);
     sound_reset(state);
@@ -78,13 +80,9 @@ uint32_t cons32_devices_valid(const uint8_t *state)
         return 0;
     }
     uint32_t config[5];
-    if (!cons32_devices_config(state, config)) {
+    /* The adapter part's offset depends on the configuration, so it is checked after it. */
+    if (!cons32_devices_config(state, config) || !adapter_state_valid(state)) {
         return 0;
-    }
-    for (uint32_t index = VRAM_BYTES + 1; index < INPUT_FIFO; index++) {
-        if (reg_read(state, index) != 0) {
-            return 0;
-        }
     }
     for (uint32_t timer = TIMER0; timer <= TIMER1; timer += 3) {
         if (reg_read(state, timer + 1) > reg_read(state, timer) || reg_read(state, timer + 2) > 1) {
@@ -170,6 +168,9 @@ static VideoListOwner tick_devices(uint8_t *state, bool ingress, uint32_t packed
     tick_timers(state);
     if (reg_read(state, DISK_WAIT) != 0) {
         disk_tick(state);
+    }
+    if (reg_read(state, ADAPTER_WAIT) != 0) {
+        adapter_tick(state);
     }
     if (ingress) {
         sound_pcm_advance(state);

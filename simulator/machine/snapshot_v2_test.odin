@@ -17,7 +17,7 @@ import cpu "cons32:simulator/bindings"
 
 // A V2 file of a 16 MiB machine with the minimum sizes, and where its payload starts.
 @(private = "file")
-V2_FILE_BYTES :: 70_051_808
+V2_FILE_BYTES :: 70_053_088
 @(private = "file")
 V2_PAYLOAD :: 16_956_512
 // General register words 25 to 29 of the payload.
@@ -54,7 +54,7 @@ v2_file_layout :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, snapshot_size(&system), V2_FILE_BYTES)
 	testing.expect_value(t, len(snapshot), V2_FILE_BYTES)
-	testing.expect_value(t, string(snapshot[:8]), "C32S\x14\x00\x00\x00")
+	testing.expect_value(t, string(snapshot[:8]), "C32S\x15\x00\x00\x00")
 	expected := [5]u32{2, 65_536, 16_384, 32_768, 16_777_216}
 	for value, index in expected {
 		testing.expect_value(t, get_word(snapshot, 12 + 4 * index), value)
@@ -256,7 +256,7 @@ v2_refusals :: proc(t: ^testing.T) {
 	expect_mismatch(t, &v2, v1_image)
 	expect_refused(t, &v1, snapshot, "a V2 file on a V1 machine")
 	expect_mismatch(t, &v1, snapshot)
-	v18 := legacy_snapshot_fixture(v1_image, 18, cpu.DEVICE_BYTES)
+	v18 := legacy_snapshot_fixture(v1_image, 18, cpu.ADAPTER_OFFSET)
 	defer delete(v18)
 	expect_refused(t, &v2, v18, "a v18 file on the V2 machine")
 
@@ -302,7 +302,7 @@ v1_default :: proc(t: ^testing.T) {
 	defer delete(images[1])
 	testing.expect_value(t, implicit.config, EMULATOR_1_CONFIG)
 	testing.expect_value(t, len(implicit.devices), cpu.DEVICE_BYTES)
-	testing.expect_value(t, len(images[0]), 57_250_784)
+	testing.expect_value(t, len(images[0]), 57_252_064)
 	testing.expect_value(t, string(images[0][12:16]), "\x01\x00\x00\x00")
 	for value in images[0][16:32] {
 		testing.expect_value(t, value, 0)

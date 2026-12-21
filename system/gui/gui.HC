@@ -12,6 +12,7 @@
 // one log line per event, which MCP console_cells 1 reads, and takes the keyboard and the pointer.
 // The main loop waits for a frame, routes console 1's events, draws what changed and presents.
 #include "gui.h"
+#include "../include/cons32_block.h"
 static Bool glyph_activity;
 #ifdef GUI_V2
 #include "display_v2.HC"
@@ -323,7 +324,8 @@ static Bool DrawActive(class GuiState *g)
 
 // The main loop. Each turn waits for a frame, unless the last draw presented, which waited for
 // one. While a full-screen program has the screen the GUI makes no graphics call: it waits with
-// the kernel's WaitFrame and only routes events, which bring the screen back (fullscreen.HC).
+// a short service timer. The borrower owns vertical blanks. Keep servicing IPC and the
+// return event without competing for each of the borrower's frames (fullscreen.HC).
 I32 main()
 {
     U32 since;
@@ -347,7 +349,15 @@ I32 main()
     since = TimeMs();
     while (true) {
         if (gui.lent) {
-            WaitFrame();
+            TaskSleep(125);
+#ifdef GUI_V2
+        } else if (!gui.presented && held_window >= 0 && !CompactDisplay() &&
+                   !(sizing ? live_size : live_move)) {
+            // The outline lives on the independent glyph plane. Waiting
+            // a whole blank after a motion can leave no time to restore
+            // the previous outline and capture the next one.
+            TaskSleep(10);
+#endif
         } else if (!gui.presented) {
             ScreenWait();
         }

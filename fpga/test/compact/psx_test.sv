@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 `timescale 1ns/1fs
-module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 15);
-    localparam SOUND_BITS=FULL ? 18 : 12;
+module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 25 : 15);
+    localparam SOUND_BITS=FULL ? 22 : 12;
     localparam ROM_BITS=FULL ? 17 : 10;
     localparam BYTES=(1<<RAM_BITS)+(1<<SOUND_BITS)+(1<<ROM_BITS);
     bit clk_mem, cpu_clk, power_reset=1, cpu_reset, rom_upload, burst;
@@ -28,7 +28,7 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
     wire [1:0] ba;
     tri [15:0] dq;
     bit aux_valid, aux_write;
-    bit [15:0] aux_word;
+    bit [19:0] aux_word;
     bit [31:0] aux_data;
     wire aux_accept,aux_reply;
     wire [31:0] aux_q;
@@ -50,7 +50,8 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
     end
     always @(posedge cpu_clk)
         if(!command || ready) age<=0; else if(age!=3) age<=age+1;
-    task automatic access(input bit wr, wide, input int addr,input logic [127:0] value,input bit [3:0] mask=15,input bit bad=0);
+    task automatic access(input bit wr, wide, input int addr,
+        input logic [127:0] value,input bit [3:0] mask=15,input bit bad=0);
         @(negedge cpu_clk);
         command=wr?2:1; address=addr; burst=wide; lanes=mask; {extra_wdata,wdata}=value;
         do @(posedge cpu_clk); while(!ready);
@@ -62,7 +63,32 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
         end else if (!bad) writes++;
         @(negedge cpu_clk); command=0;
     endtask
+    task automatic sample(input bit wr, input logic [19:0] index, input int value);
+        @(negedge clk_mem);
+        aux_valid=1; aux_write=wr; aux_word=index; aux_data=value;
+        do @(posedge clk_mem); while(!aux_accept);
+        @(negedge clk_mem); aux_valid=0;
+        if (!wr) begin
+            do @(posedge clk_mem); while(!aux_reply);
+            assert(aux_q==value);
+        end
+    endtask
     localparam [127:0] PAT=128'hfedcba98_1234abcd_cafe5678_248e10fe;
+    task automatic check_partitions;
+        // Distinguish all sixteen former 256 KiB windows on both chips.
+        for (int i=0;i<16;i++) begin
+            sample(1,i<<16,32'h50000000+i);
+            sample(1,(i<<16)+65535,32'ha0000000+i);
+        end
+        for (int i=0;i<16;i++) begin
+            sample(0,i<<16,32'h50000000+i);
+            sample(0,(i<<16)+65535,32'ha0000000+i);
+        end
+        access(0,0,0,32'h24661088);
+        access(0,1,(1<<RAM_BITS)-16,PAT);
+        access(0,0,32'hfffe0000,32'h9988ccdd);
+        access(0,0,32'hfffe0000+(1<<ROM_BITS)-4,32'h00ccaaff);
+    endtask
     initial begin
         repeat(4) @(negedge cpu_clk);
         power_reset=0;
@@ -142,8 +168,12 @@ module psx_test #(parameter bit FULL=0, parameter integer RAM_BITS=FULL ? 24 : 1
             end
         join
         assert(pcm==160);
+        if (FULL) check_partitions();
         $display("PASS checked %0d cold-clear bytes",BYTES);
-        $display("PASS PSX96 pin model reads=%d writes=%d PCM=%d refresh_gap=%d/%d",reads,writes,pcm,chip0.max_refresh_gap,chip1.max_refresh_gap);
+        $display("PASS PSX96 pin model reads=%d writes=%d PCM=%d ",
+            reads,writes,pcm,
+            "refresh_gap=%d/%d",
+            chip0.max_refresh_gap,chip1.max_refresh_gap);
         $finish;
     end
     initial begin repeat(FULL ? BYTES+2000000 : 200000) @(posedge clk_mem); $fatal(1,"timeout"); end

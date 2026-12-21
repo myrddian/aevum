@@ -146,7 +146,7 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | Offset | Register | Access | Reset | Meaning |
 | --- | --- | --- | --- | --- |
 | `300` | GFX_VERSION | R | 2 | Graphics contract version |
-| `304` | GFX_CONTROL | R/W | 1 | Bit 0 STOP. Bit 1 ONCE. Bits 31:2 reserved, written as zero |
+| `304` | GFX_CONTROL | R/W | 1 | Bit 0 STOP. Bit 1 ONCE. Bit 2 LOST_ACK and, in the emulator, bit 3 LOST_TEST: write-one strobes, read zero ([prototype](#device-lost-prototype)). Bits 31:4 reserved, written as zero |
 | `308` | GFX_STATUS | R | 0 | See [Status](#status) |
 | `30C` | COMMIT | W | — | Write 1 to commit the working banks |
 | `310` | COMMIT_SEQ | R | 0 | Accepted commits since reset, modulo 2^32 |
@@ -175,11 +175,23 @@ relative to `F005C000`. An offset without an entry is unmapped and returns ERROR
 | 1:0 | Frame state: 0 IDLE, 1 RUNNING, 2 COMPLETE |
 | 5:4 | Commit state: 0 NONE, 1 VALIDATING, 2 PENDING, 3 REFUSED |
 | 8 | DEFERRED: the last eligible dispatch was blocked by an unfinished upload |
+| 11 | LOST: the device lost its state ([prototype](#device-lost-prototype)) |
 | 12 | Raster front index, 0 or 1 |
 | 13 | Scene front index, 0 or 1 |
 | Others | Reserved, read zero |
 
 The machine is *stopped* when STOP is set and the frame state is IDLE.
+
+### Device LOST (prototype)
+
+A prototype of [ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md) decision 3. After
+a severe fault the device resets its engines and sets LOST, bit 11, which stays set until a
+write of GFX_CONTROL with bit 2, LOST_ACK, set. The strobes are not kept: GFX_CONTROL takes STOP
+and ONCE from the same write. The C model has no severe fault of its own, so it never sets LOST
+by itself; a write with bit 3, LOST_TEST, sets it, for software tests, and an acknowledgement in
+the same write wins. In the model LOST changes nothing else. Software handles it as in
+[kernel v15](../abi/kernel-v15.md#device-lost). On the compact profile bit 9 keeps its meaning,
+LIST_ERROR.
 
 ### Refusals
 
@@ -190,12 +202,31 @@ profile observes ERROR on each.
 | --- | --- |
 | Any register in the page accessed with a proper partial lane mask | Width |
 | A write to a read-only register, or a read of COMMIT | Direction |
-| GFX_CONTROL write with any of bits 31:2 set | Value |
+| GFX_CONTROL write with any of bits 31:4 set | Value |
 | COMMIT write of a value other than 1 | Value |
 | COMMIT or working-bank write while VALIDATING or PENDING | Busy |
+| COMMIT while LOST, on the compact prototype | Busy |
 
 A refused access changes nothing. Upload refusals are in the
 [upload document](mmio-v14-upload.md#refusals).
+
+### Compact prototype: device LOST
+
+**Prototype ([ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md)).** The compact
+RTL checks nothing before a frame starts. A COMMIT goes straight to PENDING, so commit states 1
+VALIDATING and 3 REFUSED are not produced, and a run-time list error leaves the state NONE.
+There are no upload locks, so DEFERRED reads zero. The display pair is read from slot 0 when
+the frame starts.
+
+An engine memory error, an upload drain fault or a scanout request or response error sets the
+sticky LOST bit. The device then resets its own engines without clearing VRAM, drops the
+running list, any saved result and any open upload, and stops replay. COMMIT and an upload OPEN
+are refused while LOST. Scanout keeps the shown raster after an engine fault, and restarts on
+VRAM 0 after a scanout fault. Entering LOST raises interrupt source 10 once, without a
+publication. Software rebuilds its surfaces, writes GFX_CONTROL with bit 2 set to clear LOST,
+and commits again without a machine reset. Bit 2 is a strobe that is not stored and does
+nothing while LOST is clear. The C model implements only the status bit and its strobes, as
+above, and the RTL refuses bit 3, LOST_TEST, with Value.
 
 ## Bank rotation and commit
 
@@ -219,7 +250,9 @@ bytes. A frozen write or another COMMIT receives Busy and changes no byte or sta
    preserves incremental descriptor edits, gate records and LIBG2 shadows. The simulator
    stores slots by role and copies the image at handoff. RTL can forward unchanged words
    or synchronise the released storage. Preserve the observable bytes and the handoff
-   edge without inferring a 20 KiB combinational copy.
+   edge without inferring a 20 KiB combinational copy. The compact RTL synchronises the
+   released bank in the background, and a queued commit starts only after that copy ends
+   ([compact V2](mister-compact-v2.md#graphics-submission-and-errors)).
 
 ## Frame model
 
@@ -321,7 +354,7 @@ both profiles.
 
 | Offsets | Registers | v14 |
 | --- | --- | --- |
-| `008`, `010` | FRAME, RASTER | Kept |
+| `008`, `010` | FRAME, RASTER | Kept. On a compact device with PP_CAPS bit 5, RASTER bit 1 selects the [true-colour raster](../graphics/pp-compute.md#true-colour-raster) |
 | `080–090` | Presentation registers | Kept |
 | `09C`, `0A0` | DISPLAY_COPPER and its status | Kept. The latch moves as step 4 states |
 | `0B0` | GRAPHICS_RELEASE | Kept, with the effects under [Stopping](#stopping) |
@@ -336,7 +369,9 @@ both profiles.
 those of v4, v10 and v11, with two changed sources:
 
 - the raster index of pixel `(x, y)` is the VRAM byte at `raster_front + W × y + x`, where W is
-  640 or 1,024 by RASTER and `raster_front` is the displayed raster page;
+  640 or 1,024 by RASTER bit 0 and `raster_front` is the displayed raster page. With RASTER bit 1
+  set the pixel is instead the little-endian XRGB word at `raster_front + 4 × (W × y + x)`, shown
+  without palette, Copper, regions or text plane, and each raster page holds 3,145,728 bytes;
 - the scene pixel is the VRAM byte at `scene_front + 640 × y + x`, with the scene size recorded at
   publication.
 

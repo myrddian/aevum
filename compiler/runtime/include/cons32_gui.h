@@ -34,6 +34,8 @@ uint8_t *gui_pixels(GuiWindow *window);
 int32_t gui_present(GuiWindow *window);
 /* Copy this part of the writable page to the front. The writable page stays put. */
 int32_t gui_present_rect(GuiWindow *window, int32_t x, int32_t y, int32_t width, int32_t height);
+/* Two disjoint updates in one handoff, two consecutive x, y, width, height tuples. */
+int32_t gui_present_pair(GuiWindow *window, const int32_t *rects);
 /* Returns 1 for an event, 0 for empty, or a negative KERR, including KERR_NOT_FOUND
  * when the session or window closed. Motion coordinates are local to the pane body. */
 int32_t gui_poll(GuiWindow *window, uint32_t *event);

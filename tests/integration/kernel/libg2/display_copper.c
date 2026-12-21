@@ -62,6 +62,11 @@ static int32_t interrupts_off(void)
     Cons32DeviceStatus commit = g2_copper_commit(moves, 5u);
     Cons32DeviceStatus disable = g2_copper_disable();
     __builtin_ei();
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        CHECK(commit == CONS32_DEVICE_OK && disable == CONS32_DEVICE_OK);
+        CHECK(*DISPLAY_COPPER == 0 && __builtin_rdctx(7));
+        return 0;
+    }
     CHECK(commit == CONS32_DEVICE_BUSY && disable == CONS32_DEVICE_BUSY);
     CHECK(*DISPLAY_COPPER == before);
     return 0;
@@ -112,7 +117,19 @@ static int32_t refused(void)
 
 int32_t probe_copper(void)
 {
-    CHECK(quiet() == 0 && interrupts_off() == 0 && running() == 0 && refused() == 0);
+    int32_t result = quiet();
+    if (!result) {
+        result = interrupts_off();
+    }
+    if (!result) {
+        result = running();
+    }
+    if (!result) {
+        result = refused();
+    }
+    if (result) {
+        return result;
+    }
     OK(g2_copper_disable());
     CHECK(*DISPLAY_COPPER == 0 && (*DISPLAY_COPPER_STATUS & 3u) == 0);
     OK(g2_copper_disable());

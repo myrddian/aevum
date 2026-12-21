@@ -80,6 +80,15 @@ static Cons32DeviceStatus list_range(uint32_t i, uint32_t end)
         do {
             i++;
         } while (i < end && (i >= list_words || installed.list[i] != list[i]));
+        /* Coalesce nearby changes in the same guarded 16-word transfer.
+         * Stop at the last changed word or the next retained sprite span. */
+        if (gc_state.compact && i - first < 16u) {
+            for (uint32_t j = i + 1u; j < end && j < first + 16u; j++) {
+                if (j >= list_words || installed.list[j] != list[j]) {
+                    i = j + 1u;
+                }
+            }
+        }
         uint32_t count = i - first;
         Cons32DeviceStatus status = g2_driver_words(first, list + first, count);
         if (status != CONS32_DEVICE_OK) {
@@ -164,7 +173,8 @@ static Cons32DeviceStatus flush_surfaces(void)
     return CONS32_DEVICE_OK;
 }
 
-/* A reset, a changed slot length or more than four changed words uses a whole slot.
+/* A reset or changed length needs a whole slot. Compact can patch all
+ * 16 words in one VxD call. The reference path switches after four.
  * Short patches, including bulk sprite movements, share one guarded batch. */
 static Cons32DeviceStatus flush_descriptor(uint32_t slot)
 {
@@ -178,7 +188,7 @@ static Cons32DeviceStatus flush_descriptor(uint32_t slot)
     uint32_t start = pending;
     for (uint32_t i = 0; i < n; i++) {
         if (data[i] != old[i]) {
-            if (pending == start + 4u) {
+            if (pending == start + (gc_state.compact ? 16u : 4u)) {
                 pending = start;
                 return whole_slot(slot, n);
             }
@@ -189,7 +199,7 @@ static Cons32DeviceStatus flush_descriptor(uint32_t slot)
             old[i] = data[i];
         }
     }
-    return pending > 252u ? flush_patches() : CONS32_DEVICE_OK;
+    return pending > (gc_state.compact ? 240u : 252u) ? flush_patches() : CONS32_DEVICE_OK;
 }
 
 /* Position-only edits share the installed shape. Keep the shadow coherent
@@ -216,7 +226,7 @@ static Cons32DeviceStatus flush_batch(uint32_t i)
         uint32_t slot = span->first + index;
         if (reuse && (batch->run || !batch->replaced[index])) {
             position(slot, batch->records[4 * index]);
-            if (pending > 252u) {
+            if (pending > (gc_state.compact ? 240u : 252u)) {
                 Cons32DeviceStatus status = flush_patches();
                 if (status != CONS32_DEVICE_OK) {
                     return status;

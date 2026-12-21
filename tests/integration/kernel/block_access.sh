@@ -73,6 +73,10 @@ done
 "$disk_tool" "$scratch/blocks.img" put "$scratch/CHECK" /BLOCK/CHECK
 "$disk_tool" "$scratch/blocks.img" put "$lisp" /BIN/LISP51
 
+# Only the probes of physical bus replies, IRQ_ACK and the mailbox
+# need the supervisor fixture. The range tests run under the MMU.
+user_kernel=$kernel
+kernel=${10}
 start blocks
 cmd 'cd /BLOCK'
 build_command 'run CC --isa=7 -c peer.c' 5
@@ -96,6 +100,7 @@ for name in peer.o client_hc.o PEER HCHECK; do
     cmp "$scratch/$name" "$scratch/guest-$name" || fail "guest and host differ for $name"
 done
 
+kernel=$user_kernel
 start lisp
 build_command 'run lisp51 --no-debugger --seed' 4
 cmd ':load /BLOCK/RANGE.LSP'

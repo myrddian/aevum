@@ -38,16 +38,28 @@ static uint32_t dispatch_cost(uint32_t cycles, bool table, CoreRect area)
         uint32_t groups = (x + area.w + 3) / 4 - x / 4;
         uint32_t y = (uint32_t)area.y;
         uint32_t end = y + area.h;
-        uint32_t next = (y / band.rows + 1) * band.rows;
-        while (y < end) {
-            uint32_t rows = (next < end ? next : end) - y;
-            if (cycles > 64000000u / (groups * rows) || cost > 16000000u) {
-                return 16000001u;
-            }
-            cost += rows * (table ? 3u : 2u) + (cycles * groups * rows + 3) / 4;
-            y += rows;
-            next += band.rows;
+        /* A clipped dispatch has at most 1024 groups per row.
+         * The common small draw cannot overflow the pixel budget.
+         * Only divide to test the remaining draws. */
+        uint32_t pixels = groups * area.h;
+        if ((pixels > 1000000u || cycles > 64u) && cycles > 64000000u / pixels) {
+            return 16000001u;
         }
+        uint32_t line = cycles * groups;
+        cost += area.h * (table ? 3u : 2u);
+        if (!(line & 3u) || end <= band.rows) {
+            return cost + (line * area.h + 3u) / 4u;
+        }
+        /* Round the partial bands separately from identical whole bands. */
+        uint32_t next = y ? (y / band.rows + 1) * band.rows : band.rows;
+        if (end <= next) {
+            return cost + (line * area.h + 3u) / 4u;
+        }
+        uint32_t whole = (end - next) / band.rows;
+        uint32_t tail = end - next - whole * band.rows;
+        cost += (line * (next - y) + 3u) / 4u;
+        cost += whole * ((line * band.rows + 3u) / 4u);
+        cost += (line * tail + 3u) / 4u;
     }
     return cost;
 }

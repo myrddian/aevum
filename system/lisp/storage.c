@@ -21,12 +21,23 @@ static bool init_arenas(LispWorld *world, uint32_t pages, bool pin)
     if (pages == 0 || pages > LISP_MAX_PAIR_PAGES) {
         return false;
     }
+#ifdef __CONS32__
+    uint32_t base = PagesTake(pages | PAGES_FOR_PAIRS);
+#else
     uint32_t base = PagesTake(pages);
+#endif
     if (base == 0) {
         return false;
     }
     uint32_t slots = pages * PAIR_SLOTS_PER_PAGE;
-    uint32_t owner_count = *CONS32_RAM_SIZE / LISP_PAGE_BYTES;
+    /* Virtual page numbers cover the full address space. Fresh PagesTake
+     * reservations are sparse zero pages, including the owner table. */
+#ifdef __CONS32__
+    bool sparse = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
+#else
+    bool sparse = false;
+#endif
+    uint32_t owner_count = sparse ? 0x100000u : *CONS32_RAM_SIZE / LISP_PAGE_BYTES;
     uint32_t bytes = sizeof(LispHeap) + 4u * lisp_mark_words(slots) + owner_count;
     uint32_t metadata_pages = (bytes + LISP_PAGE_BYTES - 1u) / LISP_PAGE_BYTES;
     uint32_t metadata = PagesTake(metadata_pages);
@@ -34,7 +45,9 @@ static bool init_arenas(LispWorld *world, uint32_t pages, bool pin)
         PagesGive(base);
         return false;
     }
-    memset(LISP_ARENA_ADDRESS(metadata), 0, metadata_pages * LISP_PAGE_BYTES);
+    if (!sparse) {
+        memset(LISP_ARENA_ADDRESS(metadata), 0, metadata_pages * LISP_PAGE_BYTES);
+    }
     LispHeap *heap = LISP_ARENA_ADDRESS(metadata);
     world->pair_base = base;
     world->heap = heap;
@@ -232,8 +245,6 @@ LispValue lisp_alloc(LispWorld *world, uint32_t kind, uint32_t payload_words)
 static bool object_shape(const LispValue *record, uint32_t words, uint32_t kind)
 {
     switch (kind) {
-    case LISP_SYMBOL:
-        return words >= 2u + LISP_SYM_FIELDS;
     case LISP_STRING:
     case LISP_VECTOR:
         return words >= 4u && record[2] <= words - 3u;
@@ -270,22 +281,27 @@ LispValue *lisp_object_record(LispWorld *world, LispValue value)
         return NULL;
     }
     uint32_t address = value - 2u;
-    LispArena *arena = lisp_header_find(world, address);
-    if (arena == NULL) {
+    LispHeap *heap = world->heap;
+    uint32_t page = address >> 12;
+    if (page >= heap->owner_count || !heap->owners[page]) {
         return NULL;
     }
-    uint32_t slot = (address - arena->base) / 8u;
-    if (!lisp_bitmap_has(arena->marks.live, slot)) {
+    LispArena *arena = &heap->headers[heap->owners[page] - 1u];
+    uint32_t slot = (address - arena->base) >> 3;
+    if (!(arena->marks.live[slot >> 5] & (1u << (slot & 31u)))) {
         return NULL;
     }
     LispValue *record = LISP_ARENA_ADDRESS(address);
     uint32_t words = record[0] >> 8;
     uint32_t max_words = 2u << arena->orders[slot];
-    if (words < 2u || (words & 1u) != 0 || words > max_words ||
-        !object_shape(record, words, record[0] & 255u)) {
+    if (words < 2u || (words & 1u) != 0 || words > max_words) {
         return NULL;
     }
-    return record;
+    uint32_t kind = record[0] & 255u;
+    if (kind == LISP_SYMBOL) {
+        return words >= 2u + LISP_SYM_FIELDS ? record : NULL;
+    }
+    return object_shape(record, words, kind) ? record : NULL;
 }
 
 LispValue *lisp_object(LispWorld *world, LispValue value, uint32_t kind)

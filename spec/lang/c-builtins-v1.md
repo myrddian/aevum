@@ -21,6 +21,8 @@ A builtin name is recognized when it is followed by `(` and no declaration of th
 | `uint32_t __builtin_rdctx(int code)` | | `RDCTX code` |
 | `void __builtin_waitirq(void)` | v6 with interrupt wait | `WAITIRQ` |
 | `void __builtin_wrctx(int code, uint32_t value)` | `--isa=5.1` | value, `WRCTX code` |
+| `uint32_t __builtin_rdctx_mmu(int code)` | [protected profile](../isa/native-v6.md#optional-protected-cpu-profile) | `RDCTX code` |
+| `void __builtin_wrctx_mmu(int code, uint32_t value)` | protected profile | value, `WRCTX code` |
 | `int __builtin_mulh(int x, int y)` | v6 with [wide multiply](../isa/native-v6.md#wide-multiply) | x, y, `MULH` |
 | `int __builtin_mulq16(int x, int y)` | v6 with wide multiply | x, y, `MULQ16` |
 | `uint32_t __builtin_stackroom(void)` | v6 with Lisp assists | `STACKROOM` |
@@ -179,6 +181,14 @@ and 18 reads the latest explicit bus refusal. The compiler diagnoses codes
 outside the selected profile's range. In v5.1, `__builtin_wrctx(code, value)` requires a
 constant writable selector (0–7, 11–14 or 17). Only the value expression is evaluated at
 runtime. Stack and interrupt registers retain the native `WRCTX` semantics.
+
+`__builtin_rdctx_mmu(code)` and `__builtin_wrctx_mmu(code, value)` reach the selectors of the
+[protected CPU profile](../isa/native-v6.md#optional-protected-cpu-profile), which only the
+stack-v6-mmu microcode implements: reads of 24–29 (ROOT, the user exception status, the fault
+address, PC, NPC and CTRL) and writes of 24 (ROOT), 25 (ENTER), 29 (CTRL) and 30 (RESUME). The
+code is a constant as for the stock builtins, and a stock selector is refused. On the stock
+microcode these selectors stay reserved and trap. Only kernel code built for protected programs
+uses them ([kernel v16](../abi/kernel-v16.md)).
 
 ## Context switch
 

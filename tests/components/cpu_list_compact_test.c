@@ -49,7 +49,7 @@ static void feature_reads(void)
         assert(list_bench_step(&bench, port) == CONS32_ADVANCED);
         list_bench_step(&bench, port);
         assert(port[0] == CONS32_BUS_READ && port[1] == FEATURES && port[5] == 1);
-        assert(port[4] == 0 && port[6] == 8 && port[7] == 1);
+        assert(port[4] == 0 && port[6] == 24 && port[7] == 1);
         bench_free(&bench);
     }
 }
@@ -94,10 +94,10 @@ static void registers(void)
     Cpu *cpu = bench.cpu;
     uint32_t value, words[20];
     cpu->list_bus.enabled = false;
-    assert(peek(&bench, FEATURES) == 8);
+    assert(peek(&bench, FEATURES) == 24);
     assert(!cons32_machine_seq_peek(cpu, bench.devices, CHANNEL_A, &value));
     cpu->list_bus.enabled = true;
-    assert(peek(&bench, FEATURES) == 8);
+    assert(peek(&bench, FEATURES) == 24);
     assert(!cons32_machine_seq_peek(cpu, bench.devices, LIST_CONTROL_BASE, &value));
     assert(!cons32_machine_seq_peek(cpu, bench.devices, CHANNEL_A + 0x2c, &value));
     assert(!cons32_machine_seq_peek(cpu, bench.devices, CHANNEL_B + 0x80, &value));
@@ -179,7 +179,7 @@ static void copy_and_move(void)
     start(&bench, CHANNEL_B, (uint32_t[]){0x30000000, 0, 0, 0}, 2);
     advance(&bench);
     assert(peek(&bench, CHANNEL_B + 0x28) == LIST_DONE);
-    assert(le_read(bench.ram + 0x6000) == 8);
+    assert(le_read(bench.ram + 0x6000) == 24);
     bench_free(&bench);
 }
 

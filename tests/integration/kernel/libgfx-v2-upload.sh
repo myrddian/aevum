@@ -8,7 +8,7 @@
 # The V2 driver's uploads and bitmaps on a Graphics V2 machine with the oracle sizes. UPLOAD
 # (tests/integration/kernel/libgfx-v2/upload.c) runs as the boot session, checks the device's
 # counters itself and leaves three bitmaps in the bitmap heap. The host reads them back from VRAM,
-# the last section of a snapshot (spec/snapshots/format-v19.md), at 500000.
+# the section of a snapshot before the adapter part (spec/snapshots/format-v21.md), at 500000.
 set -eu
 
 monitor=$1
@@ -27,6 +27,7 @@ fail() {
 }
 
 VRAM_BYTES=16777216
+ADAPTER_BYTES=1280 # the adapter part after VRAM (spec/snapshots/format-v21.md)
 HEAP=$((0x500000))
 BLANKS=420
 
@@ -44,7 +45,7 @@ grep -F -q 'LIBGFX V2 upload checks passed' "$scratch/screen.txt" ||
 # vram ADDRESS COUNT: COUNT bytes of VRAM from ADDRESS, as hex digits.
 snapshot_bytes=$(wc -c <"$scratch/upload.c32s" | tr -d '[:space:]')
 vram() {
-    od -An -v -tx1 -j "$((snapshot_bytes - VRAM_BYTES + $1))" -N "$2" "$scratch/upload.c32s" |
+    od -An -v -tx1 -j "$((snapshot_bytes - ADAPTER_BYTES - VRAM_BYTES + $1))" -N "$2" "$scratch/upload.c32s" |
         tr -d '[:space:]'
 }
 

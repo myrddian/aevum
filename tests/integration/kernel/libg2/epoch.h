@@ -33,6 +33,9 @@ int32_t epoch_racer(void);
 int32_t epoch_hold_lender(bool hold);
 int32_t epoch_drawer(void);
 
+/* epoch_lost.c: device_lost, a device LOST while the session owns the screen (kernel v15). */
+int32_t epoch_device_lost(uint32_t asset);
+
 #endif
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

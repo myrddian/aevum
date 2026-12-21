@@ -6,6 +6,7 @@
 
 #include "graphics_lend.h"
 
+#include "graphics_locks.h"
 #include "timing.h"
 
 /* The epoch and the owner's declarations (spec/abi/kernel-v9.md §The epoch and §Exports, Stage 8
@@ -19,14 +20,18 @@ static bool restores[TASK_CAPACITY]; /* GraphicsRestores(1), per task slot */
 /* One rise, and every GraphicsWait sleeper made ready to find it. Called with the lock held. */
 void graphics_epoch_bump(void)
 {
+    /* The next owner must never inherit the previous owner's diagnostic mode. */
+    (void)GraphicsLocks(0, NULL);
     epoch++;
 #if __CONS32_PROFILE__
     graphics_waiters_wake();
 #endif
 }
 
+/* A device LOST is looked for first (kernel v15), so the caller sees its epoch change. */
 uint32_t GraphicsEpoch(void)
 {
+    graphics_lost_poll();
     return epoch;
 }
 

@@ -20,7 +20,9 @@ main :: proc() {
 		if err != "Image path must be non-empty" {
 			fmt.eprintln("Usage: cons32-monitor [--clocks N | --max-clocks N | --vblanks N] [--trace-micro] [--ram-mib N]")
 			fmt.eprintln("       [--sequencer-state] [PROGRAM.c32u | --native PROGRAM.c32n | --restore FILE]")
+			fmt.eprintln("       [--mmu HANDLERS.c32u]  (--native with the protected profile)")
 			fmt.eprintln("       [--rom FILE] [--save FILE] [--disk FILE] [--disk-out FILE | --disk-volatile] [--frame FILE]")
+			fmt.eprintln("       [--disk N=FILE ...] [--disk-ro N=FILE ...]  (I/O adapter slots 1-9)")
 			fmt.eprintln("      ", machine.CONFIG_USAGE)
 			fmt.eprintln("       [--gfx-profile FILE [--tram-trace FILE | --bank-trace FILE | --refill-trace FILE]]")
 			fmt.eprintln("       [--tram-ways 1|2]  (fresh --graphics emulator_2 machine)")
@@ -74,6 +76,9 @@ run_program :: proc(options: Options) -> bool {
 	state: machine.State
 	ok: bool
 	switch {
+	case options.mmu_handlers != "":
+		state = run_protected(&system, options)
+		ok = capture_audio(&system, &audio)
 	case options.vblanks != 0:
 		state, ok = run_video(&system, options.vblanks, &audio)
 	case options.max_clocks != 0:
@@ -95,7 +100,7 @@ run_program :: proc(options: Options) -> bool {
 	if options.profile != "" && !write_profile(&system, options.profile) {
 		return false
 	}
-	print_state(&system, state, options.native_program != "")
+	print_state(&system, state, options.native_program != "" || machine.protected(&system))
 	if options.sequencer_state {
 		print_sequencer(&system)
 	}
@@ -106,6 +111,7 @@ run_program :: proc(options: Options) -> bool {
 		return false
 	}
 	disk_ok := machine.close_disk_session(&system)
+	disk_ok = machine.save_disk_slots(&system) && disk_ok
 	exported := export_devices(&system, options, audio[:]) && gfx_timeline_export(&system, options)
 	return exported && disk_ok && run_succeeded(options, state) && hotspots_ok
 }
@@ -139,6 +145,10 @@ load_run :: proc(system: ^machine.Machine, options: Options) -> bool {
 			return false
 		}
 		fmt.printfln("CONS-32 microprogram %s", options.program)
+	case options.native_program != "" && options.mmu_handlers != "":
+		if !load_protected(system, options) {
+			return false
+		}
 	case options.native_program != "":
 		if !load_native_file(system, options.native_program) {
 			return false
@@ -147,7 +157,7 @@ load_run :: proc(system: ^machine.Machine, options: Options) -> bool {
 	case:
 		fmt.println("CONS-32 boot microprogram")
 	}
-	return true
+	return machine.mount_disk_slots(system, options.disk_slots)
 }
 
 run_traced :: proc(system: ^machine.Machine, options: Options) -> machine.State {

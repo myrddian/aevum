@@ -130,7 +130,8 @@ static int32_t prior_publication(void)
     uint32_t started = *FRAME_STARTED;
     OK(long_part(&b));
     OK(g2_frame_wait(b, CONS32_G2_STARTED, FOREVER));
-    CHECK(*FRAME_PUBLISHED + 1u == started && *FRAME_COMMIT == b);
+    CHECK(*FRAME_PUBLISHED + 1u == started);
+    CHECK(*FRAME_COMMIT == b);
     CHECK(g2_frame_wait(a, CONS32_G2_PUBLISHED, 0) == CONS32_DEVICE_PENDING);
     OK(g2_frame_wait(a, CONS32_G2_PUBLISHED, FOREVER));
     CHECK(*FRAME_PUBLISHED == started);
@@ -149,6 +150,8 @@ static int32_t full_latch(void)
 {
     uint32_t a, b, c;
 
+    bool user = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
+
     WaitFrame();
     uint32_t published = *FRAME_PUBLISHED;
     OK(part(1u, 16u, 16u, &a));
@@ -159,9 +162,14 @@ static int32_t full_latch(void)
     CHECK(*FRAME_STARTED - published == 2u && *FRAME_PUBLISHED == published);
     CHECK(g2_frame_wait(c, CONS32_G2_STARTED, 0) == CONS32_DEVICE_PENDING);
     __builtin_di();
-    Cons32DeviceStatus masked = g2_frame_wait(c, CONS32_G2_STARTED, FOREVER);
+    if (user) {
+        CHECK(__builtin_rdctx(7) && g2_frame_wait(c, CONS32_G2_STARTED, 0) == CONS32_DEVICE_PENDING);
+    } else {
+        Cons32DeviceStatus masked = g2_frame_wait(c, CONS32_G2_STARTED, FOREVER);
+        CHECK(masked == CONS32_DEVICE_BUSY);
+    }
     __builtin_ei();
-    CHECK(masked == CONS32_DEVICE_BUSY && *FRAME_PUBLISHED == published);
+    CHECK(*FRAME_PUBLISHED == published);
     uint32_t blank = *CONS32_VIDEO_FRAME;
     CHECK(g2_frame_wait(c, CONS32_G2_STARTED, 1u) == CONS32_DEVICE_PENDING);
     CHECK(*CONS32_VIDEO_FRAME == blank + 1u && *FRAME_PUBLISHED == published + 1u);
@@ -223,6 +231,12 @@ static int32_t slot_wait_busy(void)
     Cons32DeviceStatus off = g2_slot_wait(true);
     Cons32DeviceStatus wait = g2_frame_wait(pending, CONS32_G2_STARTED, FOREVER);
     __builtin_ei();
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        CHECK(quiet == CONS32_DEVICE_BUSY && off == CONS32_DEVICE_OK);
+        CHECK(wait == CONS32_DEVICE_OK && *COMMIT_SEQ == sequence && pending == sequence);
+        OK(g2_frame_wait(pending, CONS32_G2_PUBLISHED, FOREVER));
+        return 0;
+    }
     CHECK(quiet == CONS32_DEVICE_BUSY && off == CONS32_DEVICE_BUSY);
     CHECK(wait == CONS32_DEVICE_BUSY && *COMMIT_SEQ == sequence && pending == sequence);
     OK(g2_frame_wait(pending, CONS32_G2_PUBLISHED, FOREVER));
@@ -310,8 +324,14 @@ static int32_t frames(void)
     OK(g2_open(CONS32_G2_1024, 0));
     CHECK(one_frame() == 0);
     CHECK(pipeline_60hz() == 0);
-    CHECK(prior_publication() == 0);
-    CHECK(full_latch() == 0);
+    int32_t line = prior_publication();
+    if (line) {
+        return line;
+    }
+    line = full_latch();
+    if (line) {
+        return line;
+    }
     CHECK(status_words() == 0);
     CHECK(wait_results() == 0);
     CHECK(slot_wait_busy() == 0);

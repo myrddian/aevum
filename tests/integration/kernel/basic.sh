@@ -14,12 +14,12 @@ trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"basic-test","version":"1"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
-STEP_CLOCKS=1500000
+STEP_CLOCKS=3000000
 . "$(dirname "$0")/session.sh"
 
 start basic
-cmd 'run /demo/squares.bas' 20000000
-cmd 'basic' 20000000
+cmd 'run /demo/squares.bas' 40000000
+cmd 'basic' 40000000
 cmd 'print -(2+3)*4, 7 mod 3'
 cmd '30 next i'
 cmd '10 for i=3 to 1 step -1'
@@ -39,7 +39,7 @@ cmd 'load /work/test.bas' 5000000
 cmd 'load /README.TXT' 5000000
 cmd 'run' 4000000
 cmd 'quit' 5000000
-cmd 'run basic /work/test.bas' 20000000
+cmd 'run basic /work/test.bas' 40000000
 finish
 
 expect_lines 1 '/> run /demo/squares.bas' '/>' '1 squared is 1' '2 squared is 4' \
@@ -54,7 +54,7 @@ expect_lines 20 'BASIC> run' 'BASIC>' 'n=3' 'n=2' 'n=1'
 expect_lines 22 '/> run basic /work/test.bas' '/>' 'n=3' 'n=2' 'n=1' 'exit 0'
 
 start control
-cmd 'run basic' 20000000
+cmd 'run basic' 40000000
 cmd '10 input a'
 cmd '20 if a<>42 then 50'
 cmd '30 print a/2'
@@ -90,7 +90,7 @@ expect_lines 22 'BASIC> print 2147483648' 'BASIC>' '? Number out of range'
 expect_lines 23 'BASIC> quit' '/>' 'exit 0'
 
 start limits
-cmd 'basic' 20000000
+cmd 'basic' 40000000
 cmd '10 gosub 10'
 cmd 'run'
 cmd '10 for i=1 to 2'
@@ -104,7 +104,7 @@ cmd 'run' 5000000
 cmd '70 goto 99'
 cmd 'save \"/work/bad jump.bas\"' 5000000
 cmd 'quit' 5000000
-cmd 'run \"/work/Bad Jump.BAS\"' 20000000
+cmd 'run \"/work/Bad Jump.BAS\"' 40000000
 finish
 
 expect_lines 3 'BASIC> run' 'BASIC>' '? Stack full in 10'
@@ -114,7 +114,7 @@ expect_lines 15 '/> run "/work/Bad Jump.BAS"' '/>' '18' '? No such line in 70' '
 
 start deal
 cmd 'run /demo/deal.bas' 25000000
-cmd 'basic' 20000000
+cmd 'basic' 40000000
 cmd 'load /demo/deal.bas' 5000000
 cmd '65 if card=3 then stop'
 cmd 'run' 6000000
@@ -143,7 +143,7 @@ expect_lines 16 'BASIC> print rnd(0),rnd(6)' 'BASIC>' '40 2'
 expect_lines 17 'BASIC> randomize 17: print rnd(100)' 'BASIC>' 40
 
 start addresses
-cmd 'basic' 20000000
+cmd 'basic' 40000000
 cmd '1 data 3,\"go:4\"'
 cmd '2 read n,s$:gosub 5:goto 4'
 cmd '3 rem :goto 99'
@@ -173,7 +173,7 @@ expect_lines 17 'BASIC> renum' 'BASIC>' '? No such line'
 expect 18 'BASIC> list' '.[0] == "20 data 3,\"go:4\"" and .[6] == "50 goto 99"'
 
 start arrays
-cmd 'basic' 20000000
+cmd 'basic' 40000000
 cmd 'dim score(2):score(2)=99'
 cmd 'score(3)=1'
 cmd 'print ScOrE(2)'

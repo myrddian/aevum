@@ -38,7 +38,7 @@ from a 90-bar arrangement at 120 BPM. The build renders a mono 11,025 Hz
 signed 8-bit sample. The 180 seconds of music plus one second of silence
 occupy 1,995,525 bytes. Full V2 loads the score into 2 MiB of sample RAM.
 On V2 the guest keeps the score in main RAM and [streams](stream.c)
-it through a 64 KiB loop in the 256 KiB sample store. Channel zero plays
+it through a 64 KiB loop in the 4 MiB sample store. Channel zero plays
 at a quarter of the mixer rate. The guest refills consumed 1 KiB blocks
 and primes the loop again on a jump. [The guest](show.c) computes each cue and its local time
 from the playing channel's position. A jump starts a fresh segment at the

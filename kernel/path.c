@@ -90,7 +90,8 @@ static int32_t add_components(const char *text, KPath *out)
 /* The length of path's canonical form without its NUL. */
 uint32_t path_length(const KPath *path)
 {
-    uint32_t length = path->count == 0 ? 1 : 0;
+    const char *mount = volume_name(path->target);
+    uint32_t length = mount ? 1u + strlen(mount) : (path->count == 0 ? 1u : 0u);
     uint32_t i;
 
     for (i = 0; i < path->count; i++) {
@@ -104,6 +105,7 @@ int32_t path_parse(const char *cwd, const char *path, KPath *out)
 {
     int32_t result = 0;
 
+    out->target = volume_root;
     out->count = 0;
     out->creatable = false;
     if (path[0] == '/') {
@@ -116,8 +118,11 @@ int32_t path_parse(const char *cwd, const char *path, KPath *out)
             result = add_components(path, out);
         }
     }
-    if (result == 0 && path_length(out) > PATH_BYTES) {
-        result = KERR_INVALID;
+    if (result == 0) {
+        if (path_length(out) > PATH_BYTES) {
+            return KERR_INVALID;
+        }
+        volume_resolve(out);
     }
     return result;
 }
@@ -127,7 +132,12 @@ void path_format(const KPath *path, char *out)
 {
     uint32_t length = 0;
     uint32_t i;
-
+    const char *mount = volume_name(path->target);
+    if (mount) {
+        out[0] = '/';
+        length = strlen(mount) + 1u;
+        memcpy(out + 1, mount, length - 1u);
+    }
     for (i = 0; i < path->count; i++) {
         uint32_t name = path_name_length(path->names[i]);
 

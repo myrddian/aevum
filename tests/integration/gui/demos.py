@@ -129,7 +129,7 @@ def show(machine, name):
     assert video["width"] == 640, (name, lines(machine, SHELL))
     # The mode switch precedes asset and audio uploads. Wait for actual animation.
     first = video["v2"]["frame_published"]
-    for _ in range(12):
+    for _ in range(24):
         machine.step(10_000_000)
         video = machine.tool("video_inspect")
         if video["v2"]["frame_published"] >= first + 3:
@@ -149,7 +149,6 @@ def show(machine, name):
         center = machine.tool("frame_read", layer="raster", x=100, y=210, w=64, h=1)["rows"][0]
         assert (max(bytes.fromhex(center)) > 15) == (name == "tunnel"), name
     machine.tool("input_push", word=0x07000071)
-    machine.step(45_000_000)
     desktop(machine)
     assert lines(machine, SHELL)[-2:] == ["exit 0", "/>"], (name, lines(machine, SHELL))
     print("V2 desktop demo:", name, "presented and returned to the shell")

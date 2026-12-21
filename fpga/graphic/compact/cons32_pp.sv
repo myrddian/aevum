@@ -192,17 +192,20 @@ module cons32_pp #(
 			exec_mask <= mask;
 			last <= pc == final_pc;
 		end
-		if (r_read)
-			selected_uniform <= uniform_lut[next_alu[4:0]];
-		else if (phase == GET_ALU || v_read)
-			selected_uniform <= COMPACT ? uniform_lut[v_read ? next_alu[4:0] : uniform_index] :
-				uniforms[alu[4:0]];
 		if (phase == REQUEST && req_mask == 0)
 			present <= 0;
 		if (accepted_reply) begin
 			reply <= rsp_data;
 			present <= rsp_present & req_mask;
 		end
+	end
+
+	// A single registered read port lets synthesis place the table in M10K.
+	// Two read sites with different addresses left it in registers.
+	wire [4:0] uniform_addr = r_read || v_read ? next_alu[4:0] : uniform_index;
+	always_ff @(posedge clk) begin
+		if (r_read || phase == GET_ALU || v_read)
+			selected_uniform <= COMPACT || r_read ? uniform_lut[uniform_addr] : uniforms[alu[4:0]];
 	end
 
 	`include "pp_alu.svh"

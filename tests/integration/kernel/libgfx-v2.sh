@@ -138,6 +138,9 @@ echo "libgfx v2: the working set, commit span, fences and frame calls passed"
 LIBGFX_PROBES='sessions fills lines blits text' sh "$(dirname "$0")/libgfx.sh" "$mcp" "$kernel" "$disk_tool" \
     "$system_img" "$library" "$probe"
 
+kernel=${10:-$kernel}
+LIBGFX_PROBES='fills lines blits text' sh "$(dirname "$0")/libgfx.sh" "$mcp" "$kernel" "$disk_tool" \
+    "$system_img" "$library" "$probe"
 sh "$(dirname "$0")/libgfx_pane.sh" "$mcp" "$kernel" "$disk_tool" "$system_img" "$pane"
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

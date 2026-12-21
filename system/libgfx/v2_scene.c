@@ -71,6 +71,10 @@ static Cons32DeviceStatus batch_ready(void)
  * that a part left half written is never carried by a later commit. */
 static Cons32DeviceStatus admit(uint32_t event, uint32_t timeout)
 {
+    uint32_t flags = GFX_TAKE_SCENE | (event == CONS32_GFX_FRAME_PUBLISHED ? GFX_TAKE_PUBLISHED : 0);
+    if (!replaying && gfx2_batch_count() <= GFX2_OWNER_SLOTS && gfx2_session_take(flags)) {
+        return CONS32_DEVICE_OK;
+    }
     Cons32DeviceStatus status = gfx2_wait(gfx2_state.issued, event, timeout);
 
     if (status == CONS32_DEVICE_PENDING) {
@@ -151,7 +155,7 @@ static Cons32DeviceStatus only_frame(const Gfx2Plan *loads, bool step, uint32_t 
  * is committed, so that it is not asked for again, and the call is busy. */
 static Cons32DeviceStatus load_frame(const Gfx2Plan *loads)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
+    bool sleeps = GFX_CAN_SLEEP();
     uint32_t stamp;
     Cons32DeviceStatus status = only_frame(loads, false, &stamp);
 

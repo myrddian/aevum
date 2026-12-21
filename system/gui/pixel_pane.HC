@@ -127,6 +127,7 @@ static U0 PixelPaneDraw(class Pane *p, class Theme *t)
             memcpy(now, p->patch, sizeof(now));
         }
         memset(p->patch, 0, sizeof(p->patch));
+        p->patch_part_count = 0;
     } else if (ConDamageTake(p->console, now) != 1) {
         memset(now, 0, sizeof(now));
     }

@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 /* The host seam (design ruling V10). The shared objects v2_set.o, v2_commit.o, v2_fence.o,
  * v2_upload.o, v2_cost.o and v2_flight.o take these names and gfx_state from the rest of LIBGFX,
@@ -20,9 +21,19 @@ GfxState gfx_state;
 /* Interrupts off, nesting: the library's guarded spans hold across the shared code's own. */
 uint32_t gfx_irq_save(void)
 {
+    /* Protected DI and EI are no-ops. Keep ownership checks in both
+     * the library and the driver without three privileged exits. */
+    if (program_limit() == 0xF0000000u) {
+        return 0;
+    }
     uint32_t enabled = __builtin_rdctx(7);
     __builtin_di();
     return enabled;
+}
+
+bool g2_interrupts_enabled(void)
+{
+    return program_limit() == 0xF0000000u || __builtin_rdctx(7) != 0;
 }
 
 void gfx_irq_restore(uint32_t enabled)
@@ -80,6 +91,31 @@ Cons32DeviceStatus gfx_scene_owned(void)
 uint32_t gfx_row_transfers(uint32_t bytes)
 {
     return (bytes + 2u) / 2u;
+}
+
+/* G2 owns its own list layout and cannot use the LIBGFX gate operation. */
+int32_t gfx2_session_settle(void)
+{
+    return 0;
+}
+
+bool gfx2_submit_once(uint32_t part, uint32_t flip, uint32_t *result)
+{
+    (void)part;
+    (void)flip;
+    (void)result;
+    return false;
+}
+
+/* The shared fence object also links into LIBG2. Its route is the
+ * caller's G2 claim, with no LIBGFX display binding. */
+Cons32DeviceStatus gfx2_session_poll(uint32_t stamp, uint32_t event)
+{
+    if (!g2_state.open || g2_state.owner != program_task_id()) {
+        return CONS32_DEVICE_INVALID;
+    }
+    uint32_t flags = event == CONS32_GFX_FRAME_PUBLISHED ? GFX_POLL_PUBLISHED : 0;
+    return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_POLL, stamp, g2_state.epoch, flags);
 }
 
 /* Owned and the same epoch. Only lock_wait in v2_upload.o asks it, which the library never

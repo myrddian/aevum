@@ -46,7 +46,10 @@ void snd_timed_voice_next(SndEffect *effect, uint32_t index)
     SndEdge now;
     SndEdge distance;
 
+    /* A second change at this same edge is due already. A timed job
+     * could only run late. Let the current update service it directly. */
     if (effect->cursor + 1 >= effect->count ||
+        effect->steps[effect->cursor + 1].offset == effect->steps[effect->cursor].offset ||
         !one_voice_change(effect, index, &address, &value) || !snd_seq_available()) {
         return;
     }

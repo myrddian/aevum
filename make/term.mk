@@ -61,7 +61,7 @@ build/term-flash: tests/integration/gui/term_flash.c system/drawlist/drawlist.h 
 
 .PHONY: test-term
 test: test-term
-test-term: build/term-same build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/term-flash \
+test-term: build/kernel-supervisor.c32n build/term-same build/term-colours build/term-lines build/term-input build/term-quits build/term-slow build/term-flash \
            build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v2.img build/desktop-v2.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term.py
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/term_boot.py

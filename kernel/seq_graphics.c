@@ -27,8 +27,9 @@ bool seq_prepared_graphics_active(void)
     for (uint32_t i = 0; i < SEQ_CHANNELS; i++) {
         const SeqJob *job = &seq_jobs[i];
         if (job->immutable_data && job->generation != 0) {
-            volatile uint32_t *bank = seq_job_bank(job);
-            if (bank[SQ_GENERATION] == job->generation && !seq_terminal(bank[SQ_STATUS] & 0xffu)) {
+            uint32_t channel = seq_channel_of(job);
+            if (seq_bank_read(channel, SQ_GENERATION) == job->generation &&
+                !seq_terminal(seq_bank_read(channel, SQ_STATUS) & 0xffu)) {
                 return true;
             }
         }

@@ -95,6 +95,11 @@ def overlay(m):
 
 def stack(m):
     act(m, 50, 65, DOWN, UP)
+    # Wait for the new TERM to paint its body over the first shell.
+    for _ in range(6):
+        if set(pixels(m, 704, 225, 8, 64)) == {1}:
+            break
+        settle(m, 1)
     # The second shell covers the first shell's bottom and right shadows.
     assert set(pixels(m, 704, 225, 8, 64)) == {1}
     assert set(pixels(m, 400, 448, 64, 8)) == {1}

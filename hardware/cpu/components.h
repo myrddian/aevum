@@ -94,6 +94,8 @@ DatapathResult cons32_alu(enum alu_operation operation, uint32_t l, uint32_t m, 
                           uint32_t width);
 bool cons32_decode(uint64_t word, Microinstruction *out);
 bool decode_control(uint64_t word, Microinstruction *out, bool private_operands);
+/* mmu also accepts the protected-profile context selectors (hardware/cpu/mmu.h). */
+bool decode_profile(uint64_t word, Microinstruction *out, bool private_operands, bool mmu);
 bool cons32_condition(enum cond condition, uint32_t flags);
 
 #endif

@@ -6,6 +6,8 @@
 
 #include "kernel.h"
 
+#include <string.h>
+
 /* The runs of pool pages each task holds (spec/abi/kernel-v2.md#task-heaps and #page-runs).
  *
  * A task holds up to TASK_RUNS runs of pool pages, recorded by kind and owner in task_runs.
@@ -186,6 +188,9 @@ uint32_t PagesTake(uint32_t pages)
     uint32_t base;
 
     kernel_lock();
+    if (pages & PAGES_FOR_PAIRS) {
+        pages &= ~PAGES_FOR_PAIRS;
+    }
     base = run_take(calling_program(frame), pages, RUN_TAKEN);
     kernel_unlock();
     return base;
@@ -254,6 +259,9 @@ int32_t heap_task_create(Task *task, uint32_t pages, const TaskArgs *args)
             heap_task_destroy(task);
             return KERR_NO_SPACE;
         }
+    }
+    if (args) {
+        memset((void *)at, 0, args_bytes(args));
     }
     args_place(task, args, (void *)at);
     return 0;

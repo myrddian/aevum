@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BITS = 17) (
+module cons32_machine #(parameter integer RAM_BITS = 25, ROM_BITS = 17) (
 	input logic gfx_clk,
 	input wire video_clk,
 	output wire hs,vs,de,
@@ -13,13 +13,14 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	output wire file_wait,
 	input logic [26:0] file_address,
 	input logic [15:0] file_data,
-	input logic input_push, mount, readonly_image, ack, buffer_wr,
+	input logic input_push, readonly_image, buffer_wr,
+	input logic [9:0] mount, ack,
 	input logic [31:0] event_word,
 	input logic [63:0] image_bytes,
 	input logic [7:0] buffer_addr,
 	input logic [15:0] buffer_data,
 	output wire [31:0] sd_lba,
-	output wire sd_rd, sd_wr,
+	output wire [9:0] sd_rd, sd_wr,
 	output wire [15:0] buffer_q,
 	input wire cpu_clk,
 	output wire initialized, loaded,
@@ -87,11 +88,12 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	wire disk_aux_advance;
 	wire disk_aux_irq3;
 	wire sys_aux_advance;
+	wire [63:0] edge_time;
 	wire [5:0] sys_aux_events;
 	wire sys_aux_irq;
 	wire pcm_valid;
 	wire pcm_write;
-	wire [15:0] pcm_word;
+	wire [19:0] pcm_word;
 	wire [31:0] pcm_wdata;
 	wire pcm_accept;
 	wire pcm_reply;
@@ -164,7 +166,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 	assign boot_req=rom_req || native_req;
 	assign boot_rom_upload=rom_req;
 
-	cons32_csc_cpu #(.RAM_BITS(RAM_BITS)) soc (.clk_c,.guest_reset,.boot_hold,.phase,
+	cons32_csc_cpu #(.RAM_BITS(RAM_BITS)) soc (.clk_c,.guest_reset,.boot_hold,.phase,.edge_time,
 		.control_we,.dispatch_we,.program_addr,.program_data,.program_accepted,
 		.cpu_cmd,
 		.cpu_addr,
@@ -253,7 +255,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		else if (age!=2) age<=age+1'b1;
 	end
 	assign initialized=mem_initialized;
-	cons32_psx_port #(.RAM_BITS(RAM_BITS),.SOUND_BITS(SOUND_BITS),.ROM_BITS(ROM_BITS)) ram (
+	cons32_psx_port #(.RAM_BITS(RAM_BITS),.SOUND_BITS(22),.ROM_BITS(ROM_BITS)) ram (
 		.clk_mem,.clk_pin,.cpu_clk,.power_reset(cold),.cpu_reset(guest_reset && !boot_req),
 		.burst(mem_burst),.extra_wdata(mem_extra_wdata),.extra_rdata(mem_extra_rdata),
 		.rom_upload(mem_rom_upload),.age,.initialized(mem_initialized),
@@ -331,6 +333,7 @@ module cons32_machine #(parameter integer RAM_BITS = 24, SOUND_BITS = 18, ROM_BI
 		.slot3_sel,
 		.slot3_rdata,
 		.slot3_status,
+		.edge_time,
 		.sys_aux_advance,
 		.sys_aux_events,
 		.sys_aux_irq);

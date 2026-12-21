@@ -114,12 +114,13 @@ expect_lines 14 '/TMP> cd ..' '/>'
 expect_lines 15 '/> rm /TMP' '/>'
 expect_lines 16 '/> ls -1 /' '/>' "BIN/" "DEMO/" "HOME/" "LISP/" "MUSIC/" "SRC/" "SYS/" "WORK/" "README.TXT"
 expect_lines 17 '/> rm /NOPE' '/>' "error: cannot remove '/NOPE': not found"
-expect_lines 18 '/> peek 1000 2' '/>' "00001000: 4b323343 00000002"
+denied="error: physical RAM requires supervisor mode"
+expect_lines 18 '/> peek 1000 2' '/>' "$denied"
 expect_lines 19 '/> peek 1000000' '/>' "error: address 01000000 is outside RAM (00000000 to 00ffffff)"
 # The poke target is in the middle of the page pool, between the code at its low end and the
 # heaps at its high end, so no task in this session uses it.
-expect_lines 20 '/> poke 7FFFF0 CAFE' '/>'
-expect_lines 21 '/> peek 0x7ffff0' '/>' "007ffff0: 0000cafe"
+expect_lines 20 '/> poke 7FFFF0 CAFE' '/>' "$denied"
+expect_lines 21 '/> peek 0x7ffff0' '/>' "$denied"
 expect_lines 22 '/> poke 7FFFF1 1' '/>' "error: address 007ffff1 is not word aligned"
 expect_lines 23 '/> sym Print' '/>' "Print $print_shim"
 expect_lines 24 "/> sym $print_inside" '/>' "Print+4"
@@ -132,7 +133,22 @@ expect_lines 28 '/> frob' '/>' "error: unknown command 'frob'; type help for the
 # The linked shell exports nothing.
 profile_exports=$(dirname "$exports")/profile_exports.h
 export_count=$(awk '/^    { "/ { count++ } END { print count }' "$exports" "$profile_exports")
-expect_lines 29 '/> peek 1018' '/>' "00001018: $(printf '%08x' "$export_count")"
+expect_lines 29 '/> peek 1018' '/>' "$denied"
+
+# The physical monitor checks require the separate supervisor fixture.
+protected=$kernel
+kernel=$SUPERVISOR
+start physical
+cmd 'peek 1000 2'
+cmd 'poke 7FFFF0 CAFE'
+cmd 'peek 0x7ffff0'
+cmd 'peek 1018'
+finish
+expect_lines 1 '/> peek 1000 2' '/>' "00001000: 4b323343 00000002"
+expect_lines 2 '/> poke 7FFFF0 CAFE' '/>'
+expect_lines 3 '/> peek 0x7ffff0' '/>' "007ffff0: 0000cafe"
+expect_lines 4 '/> peek 1018' '/>' "00001018: $(printf '%08x' "$export_count")"
+kernel=$protected
 
 # Session 2: programs and tasks. Ids are handed out in turn: kernel 1, SHELL 2, HELLO 3, ECHO 4,
 # SPIN 5, so the new shell after kill 2 is 6.
@@ -256,6 +272,14 @@ jq -e -s '(map(select(.id == 1001))[0].result.structuredContent.lines) as $l |
 # again each second until a slot is free. FILL (task 3) fills the table with threads 4 to 63,
 # then its thread SWAP (63, after the last of them ends) kills the shell, takes its slot (2) and
 # ends three seconds later.
+# A user task may fill the table but cannot start SWAP at system priority.
+start protected-table
+cmd 'run /BIN/TST/FILL &' $((2 * STEP_CLOCKS))
+finish
+expect_lines 1 '/> run /BIN/TST/FILL &' '' "task 3 started" "/> FILL holds 60 threads, error -7"
+
+# The atomic kill and immediate reuse require a system-priority worker.
+kernel=$SUPERVISOR
 start full-table
 keys 'run /BIN/TST/FILL &\n'
 # FILL's 60 spawns, the kill and the take need about 5,000,000 clocks, so this step has twice that.
@@ -272,6 +296,8 @@ expect_lines 1 '/> run /BIN/TST/FILL &' '' "task 3 started" "/> FILL holds 60 th
 expect_lines 2 '/> run /BIN/TST/FILL &' '/>' "task 3 started" "/> FILL holds 60 threads, error -7" "FILL took slot 2" \
     "FILL frees task 63" "CONS-32 shell. Type help for the commands."
 expect 3 '/> help' '.[0] == "Commands:"'
+
+kernel=$protected
 
 # Session 6: a shell that ends at once is started again only after a second's pause, and after
 # five quick ends in a row the kernel stops. HELLO stands in for the shell.
@@ -300,8 +326,8 @@ expect_lines 11 'boot: launching /BIN/SHELL' '' "$hello" "$hello" "$hello" "$hel
     "error: /BIN/SHELL ended 5 times in a row within a second; not restarting it"
 
 # Session 7: run the disk's graphics demo and return to the foreground shell.
-# Inspect the legacy raster flip counters on their reference device.
-GRAPHICS_ARGS='--graphics emulator_1'
+# Observe actual V2 raster publication on the shipped compact display.
+GRAPHICS_ARGS='--graphics v2'
 start graphics
 cmd 'run copblit' 40000000 # Wait for a visible flip after loading COPBLIT, which links LIBGFX.
 call video_inspect
@@ -313,7 +339,7 @@ finish
 graphic_banner='COPBLIT. Q or Ctrl-C returns to the shell.'
 expect 1 '/> run copblit' '.[0] == "COPBLIT. Q or Ctrl-C returns to the shell." and all(.[]; test("^TRAP|^exit") | not)'
 jq -e -s 'map(select(.id == 2001))[0].result.structuredContent |
-    .published > 0 and .raster_640.active and .raster_640.flips > 0' "$out" >/dev/null ||
+    .v2.frame_published > 0 and .v2.published_commit > 0 and .v2.list_error == false' "$out" >/dev/null ||
     fail "COPBLIT did not present a buffered frame"
 expect_lines 2 '/> run copblit' '/>' "$graphic_banner" 'exit 0'
 

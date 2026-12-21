@@ -68,6 +68,7 @@ typedef struct DirSlot {
 /* A resolved path: the names from the root. creatable is false when the path's last component
  * is . or .., or the path is the root, so it cannot name a new entry. */
 typedef struct KPath {
+    uint32_t target; /* mount selected after resolving . and .. */
     uint32_t count;
     bool creatable;
     uint8_t names[PATH_DEPTH][NAME_BYTES];
@@ -85,10 +86,17 @@ typedef struct Geometry {
 } Geometry;
 
 /* disk.c: one sector command each, with a disk IRQ wait for scheduled file calls, and the
- * medium's size from its SECTORS register. */
+ * medium's size from its SECTORS register. Where the I/O adapter exists (machine_adapter) the
+ * commands go to the active target through scsi.c; the v9 registers serve a machine without
+ * SYSTEM_FEATURES. Both reach the same medium, and a failure of either is KERR_IO. */
 int32_t disk_read(uint32_t lba, Sector *sector);
-#if __CONS32_PROFILE__
 int32_t disk_idle_locked(void);
+/* The disk lock and IRQ wait, which the adapter driver (scsi.c) shares: disk_lock returns whether it
+ * entered the file system for the caller, which disk_unlock then leaves. */
+bool disk_lock(void);
+void disk_unlock(bool acquired);
+uint32_t disk_settle(__device uint32_t *status_register);
+#if __CONS32_PROFILE__
 int32_t disk_read_words(uint32_t lba, uint32_t *out);
 bool disk_file_pin(uint32_t frame, uint8_t *out, uint32_t bytes);
 void disk_file_unpin(void);
@@ -111,6 +119,17 @@ int32_t stamp_take(uint32_t *stamp);
 
 /* fat.c: the allocation table, cached in memory and written through. */
 int32_t fat_mount(void);
+
+/* A single write-through FAT cache, switched only under the file lock. */
+extern uint32_t volume_root, volume_active;
+int32_t volume_boot(void);
+int32_t volume_select(uint32_t target);
+void volume_changed(uint32_t target);
+bool volume_stale(uint32_t target);
+uint32_t volume_sectors(void);
+uint32_t volume_target(const uint8_t *name);
+const char *volume_name(uint32_t target);
+void volume_resolve(KPath *path);
 int32_t fat_status(void);
 const char *fat_problem(void);
 uint32_t fat_free_count(void);
@@ -142,6 +161,7 @@ int32_t dir_scan(uint32_t dir, DirVisit visit, void *context, DirSlot *slot);
 int32_t dir_visit_other(const uint8_t *raw, void *context);
 int32_t dir_read_slot(uint32_t dir, uint32_t index, DirEntry *entry, uint8_t *first);
 int32_t dir_open(KPath *path, uint32_t count, uint32_t *dir);
+void dir_forget(void);
 int32_t dir_find(uint32_t dir, const uint8_t *name, DirSlot *slot, DirEntry *entry);
 int32_t dir_has_slot(uint32_t dir, bool *has_slot);
 int32_t dir_add(uint32_t dir, const DirEntry *entry);

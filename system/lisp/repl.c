@@ -47,12 +47,31 @@ static void erase_echoed_char(void)
     }
 }
 
+/* One idle keyboard snapshot also supplies the clock for this wake scan.
+ * For a possible key, a clock wrap or an older kernel, ask KeyAvail as usual. */
+static bool listener_key(uint32_t *edge)
+{
+    *edge = 0;
+#if __CONS32_PROFILE__ && defined(LISP_DEVICE_BRIDGE)
+    if (world.execution && world.execution->waiting) {
+        int32_t sample = DriverRequest(DRIVER_INPUT, INPUT_REQUEST_IDLE_EDGE, 0, 0, 0);
+        if (sample && sample != KERR_NO_SERVICE) {
+            *edge = (uint32_t)sample;
+            return false;
+        }
+    }
+#endif
+    return KeyAvail();
+}
+
 static int32_t next_character(bool events)
 {
-    while (!KeyAvail()) {
+    uint32_t edge;
+    while (!listener_key(&edge)) {
         bool background = lisp_workers_pending(&world) || lisp_gc_pending(&world);
 #ifdef LISP_DESKTOP
         if (events && lisp_desktop_listening()) {
+            edge = 0;
             if (lisp_desktop_poll()) {
                 return -2;
             }
@@ -65,7 +84,7 @@ static int32_t next_character(bool events)
         if (!background) {
             break;
         }
-        if (!lisp_run_ready(&world)) {
+        if (!lisp_run_ready_at(&world, edge)) {
             if (lisp_gc_pending(&world)) {
                 lisp_gc_poll(&world);
             } else {

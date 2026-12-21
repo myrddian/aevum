@@ -15,6 +15,17 @@
 
 SndSession snd_session;
 
+/* The monitor has no protected address space or device dispatcher. */
+int32_t DriverRequest(uint32_t driver, uint32_t op, uint32_t a, uint32_t b, uint32_t c)
+{
+    (void)driver;
+    (void)op;
+    (void)a;
+    (void)b;
+    (void)c;
+    return 0;
+}
+
 Cons32DeviceStatus snd_owner(void)
 {
     return CONS32_DEVICE_OK;

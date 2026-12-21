@@ -222,7 +222,7 @@ uint8_t *gfx2_band_buffer(const Gfx2Cp *cp);
 /* ROWTAB and RTAB (gfx2_cp_tables.c), called by gfx2_cp_state. Each checks, charges once and
  * latches the binding, and returns a validation code. Neither reads device memory. */
 uint32_t gfx2_cp_rowtab(Gfx2Cp *cp, uint32_t header, uint32_t argument);
-uint32_t gfx2_cp_lookup(Gfx2Cp *cp, uint32_t header);
+uint32_t gfx2_cp_lookup(Gfx2Cp *cp, const uint8_t *state, uint32_t header);
 uint32_t gfx2_cp_rtab(Gfx2Cp *cp, uint32_t header);
 
 #endif

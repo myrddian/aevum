@@ -35,7 +35,8 @@ static int32_t backdrop(uint32_t color)
 
 /* Checkpoint 1. The upload between the second and the third blit must not overtake the second:
  * under the V2 driver the batch that names the bitmap is flushed first, so COMMIT_SEQ advances,
- * and the device refuses the upload until that frame is published. */
+ * and the upload is held until that frame is published: by the library, which predicts the
+ * device's lock, so the device's own refusal count need not move. The pixels show the order. */
 static int32_t bitmap_to_raster(void)
 {
     Cons32GfxBlit whole = {tile, CONS32_GFX_RASTER, 0, 0, 100, 60, TILE, TILE, 0};
@@ -46,10 +47,9 @@ static int32_t bitmap_to_raster(void)
     OK(gfx_blit(&whole));
     OK(gfx_blit(&edges));
     uint32_t seq = v2 ? *V2_COMMIT_SEQ : 0;
-    uint32_t refusals = v2 ? *V2_UPLOAD_REFUSALS : 0;
     pattern(0x80);
     OK(gfx_bitmap_upload(tile, pixels, TILE * TILE, TILE));
-    CHECK(!v2 || (*V2_COMMIT_SEQ == seq + 1u && *V2_UPLOAD_REFUSALS > refusals));
+    CHECK(!v2 || *V2_COMMIT_SEQ == seq + 1u);
     whole.destination_x = 300;
     OK(gfx_blit(&whole));
     whole.destination_x = 1012;

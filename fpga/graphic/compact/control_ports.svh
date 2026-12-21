@@ -14,6 +14,7 @@
 	output v2_review_pkg::editing_fwd_t editing_fwd,
 	input wire editing_rev_initialized,
 	input wire editing_rev_ready,
+	input wire editing_rev_copying,
 	input wire [31:0] editing_rev_data,
 	output wire copper_bus_fwd_request,
 	output wire copper_bus_fwd_commit_io,
@@ -37,4 +38,6 @@
 	input v2_review_pkg::upload_rev_t upload_rev,
 	input v2_review_pkg::protection_fwd_t protection_fwd,
 	output v2_review_pkg::protection_rev_t protection_rev,
-	input v2_review_pkg::startup_fwd_t startup_fwd
+	input v2_review_pkg::startup_fwd_t startup_fwd,
+	output logic engine_reset,
+	output logic scan_reset

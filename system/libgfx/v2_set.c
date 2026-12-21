@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 #include <cons32_gfx2.h>
 #include <string.h>
@@ -99,7 +100,21 @@ void gfx2_slot_write(uint32_t slot, const uint32_t *words)
 {
     volatile uint32_t *target = CONS32_GFX2_SLOT(slot);
 
+    /* The VxD translates the complete source and writes one slot
+     * with IRQs masked. No other program can commit partway through. */
+    if (program_limit() == 0xF0000000u && slot >= GFX2_SLOT_SPRITES &&
+        slot < GFX2_SLOT_GATES && gfx2_upload_direct((const uint8_t *)words, 64)) {
+        __builtin_movew(target, words, CONS32_GFX2_SLOT_WORDS);
+        return;
+    }
     target[3] = 0;
+    if (program_limit() == 0xF0000000u && gfx2_upload_direct((const uint8_t *)words, 64)) {
+        /* Keep the valid bit clear throughout both bounded moves. */
+        __builtin_movew(target, words, 3);
+        __builtin_movew(target + 4, words + 4, CONS32_GFX2_SLOT_WORDS - 4u);
+        target[3] = words[3];
+        return;
+    }
     for (uint32_t i = 0; i < CONS32_GFX2_SLOT_WORDS; i++) {
         if (i != 3u) {
             target[i] = words[i];

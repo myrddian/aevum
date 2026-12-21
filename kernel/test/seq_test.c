@@ -7,6 +7,7 @@
 #include "test.h"
 
 #include "../seq_internal.h"
+#include "../machine_profile.h"
 
 #if __CONS32_PROFILE__
 static const uint32_t signal_list[] = {0x50000003u, 0, 0, 0};
@@ -104,6 +105,30 @@ static bool sample_lifecycle(void)
     return foreign && killed && MemInfo(&after) == 0 && after.pool_pages_used == before.pool_pages_used;
 }
 
+/* Let END race each part of a bank sample. The DONE event may
+ * never accompany a waiting state or the PC of the wait instruction. */
+static bool terminal_samples(void)
+{
+    if (machine_compact) {
+        return true;
+    }
+    for (uint32_t i = 0; i < 12; i++) {
+        uint32_t list[] = {0x20000000u, TimeEdges() + 40000u + 173u * i, 0, 0};
+        SeqConfig config = {list, 2, NULL, 0, 0, 0, 0, 0};
+        int32_t handle = SeqOpen(&config);
+        CHECK(handle > 0);
+        SeqStatusInfo status;
+        uint32_t limit = TimeEdges() + 1000000u;
+        do {
+            CHECK(SeqStatus(handle, &status) == 0);
+            CHECK((int32_t)(limit - TimeEdges()) > 0);
+        } while (!(status.events & SEQ_EVENT_DONE) && status.state != 9);
+        CHECK(status.state == 9 && status.pc == 1 && (status.events & SEQ_EVENT_DONE));
+        CHECK(SeqClose(handle) == 0);
+    }
+    return true;
+}
+
 bool test_seq_private_abi(void)
 {
     SeqConfig config = {signal_list, 2, NULL, 0, 4, 0, 0, 0};
@@ -141,7 +166,7 @@ bool test_seq_private_abi(void)
     }
     ok = next != handle && SeqWait((uint32_t)next, 16, 1, &status) == 1 &&
          (status.events & 16) == 0 && ok;
-    return SeqClose((uint32_t)next) == 0 && ok && wait_kill() && sample_lifecycle();
+    return SeqClose((uint32_t)next) == 0 && ok && terminal_samples() && wait_kill() && sample_lifecycle();
 }
 #else
 bool test_seq_private_abi(void)

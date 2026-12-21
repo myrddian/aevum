@@ -1,0 +1,47 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; Protected image only: a bus error or translation fault (vector 7) that is not a device
+; refusal. In user mode, a data fault inside a MOVEW or MOVEB loop first commits the units
+; before the faulting one, as a chunk end would, so RESUME at PC continues with the faulting
+; unit (ADR 0073 rule 3). Moves are precise per unit on a fault. Any other fault, and every
+; supervisor fault, keeps the chunk's starting operands. The normal path pays nothing. The
+; plain image's block_fault (reserved-context.uasm) goes straight to trap_12.
+;
+; block_operands sets A37 = IR_ADDRESS for every line operation, and ENTER and RESUME clear
+; it. Only a move leaves M6 = src − dst nonzero, since FILLW, FILLB and OUTW trap on count bit
+; 31, and the address error, a move's only data access before its loop, clears M6. So in user
+; mode a data exit with A37 = IR_ADDRESS and M6 nonzero comes from a move loop. A fetch exit
+; (status bit 4) is excluded, since IR_ADDRESS then still names the previous instruction. A
+; move of a range onto itself has M6 = 0 and replays harmlessly.
+;
+; Vector 7 suppresses the faulting microword, so A23 is the destination of the faulting unit
+; and M4 the step: bit 0 set for bytes, negative backwards. The stack still holds the chunk's
+; starting operands: dst, src and the count. Forward progress gives dst = A23, src = A23 + M6
+; and the count less the units done. A backward move keeps both bases and leaves the faulting
+; unit and those below it, with bit 31 set.
+.traps trap_
+block_fault:
+    PASS_L A53 ZERO FLAGS                       ; Z: supervisor
+    SUB A37 IR_ADDRESS FLAGS IF Z JMP trap_12   ; Z: a line operation of this instruction
+    PASS_M A0 M6 FLAGS IF NZ JMP trap_12        ; NZ: a move
+    IF Z JMP trap_12
+    PASS_M A25 CTX -> M5                        ; the MMU status of this exit
+    EXTRACT A0 M5 4 1 FLAGS                     ; NZ: a fetch exit
+    IF NZ JMP trap_12
+    PASS_L DEEP.2 ZERO -> M5
+    SUB A23 M5 -> M5                            ; bytes from the chunk's destination
+    EXTRACT A0 M4 0 1 FLAGS                     ; NZ: byte units
+    EXTRACT A0 M5 2 30 -> A5 IF NZ JMP block_fault_bytes
+block_fault_units:
+    PASS_M A0 M4 FLAGS                          ; N: a backwards move. A5 = units below A23
+    PASS_L A5 ZERO -> M5 IF N JMP block_fault_backward
+    SUB TOS M5 -> A5                            ; the units left, the faulting one included
+    ADD A23 M6 -> TOS POP                       ; its source, under its destination
+    PASS_L A23 ZERO -> NOS
+    PASS_L A5 ZERO -> TOS PUSH JMP trap_12
+block_fault_bytes:
+    PASS_M A0 M5 -> A5 JMP block_fault_units
+block_fault_backward:
+    ADD A5 ONE -> A5
+    OR A5 M10 -> TOS JMP trap_12

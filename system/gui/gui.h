@@ -95,6 +95,7 @@ class GuiFrame {
 // the next scanout), so one shadow serves both draw pages: cells is the console's grid as last
 // drawn, two bytes a cell as ConCells copies it, and words the glyph-plane cells drawn from it.
 #define GUI_PANES_MAX 16
+#define GUI_PATCH_PARTS 4 // separate patches a shared pane keeps for one packed upload
 #define PANE_COLUMNS_MAX 128
 #define PANE_ROWS_MAX 64
 
@@ -123,6 +124,7 @@ class Pane {
     I32 node;
     Bool inset;    // text client inside a floating window frame
     Bool focused;  // its title is drawn in inverse video
+    Bool resize_deferred; // live resize to perform during raster publication
     Bool resize_pending; // ConResize failed; PaneCheck tries again
     I32 console;   // its console id, made by the GUI
     I32 task;      // the program's task id, or a negative error from TaskRunWith
@@ -147,6 +149,7 @@ class Pane {
     I32 cursor_x;  // the cell the cursor is drawn in, or -1
     I32 cursor_y;
     U8 *cells;
+    I32 capacity; // shadow cells, including a spare title row
 #ifdef GUI_V2
     // The final run of matching packed glyphs in each shadow row, before edge transparency.
     U32 tail[PANE_ROWS_MAX];
@@ -164,6 +167,8 @@ class Pane {
     I32 shared_id;  // handle to both images, unique for the lifetime of this pane
     U8 *shared_base;
     I32 patch[4]; // pending shared damage, merged until the next visible upload
+    I32 patch_parts[GUI_PATCH_PARTS * 4]; // the same damage as separate patches, while they fit,
+    I32 patch_part_count;                 // or GUI_PATCH_PARTS + 1 once they did not
     Bool shared_dirty; // a new front image awaits its first copy
     Bool drawn;        // the client has sent a draw list (draw_service.HC)
     I32 draw_handle;   // its command allocation, bound by the first list, or 0

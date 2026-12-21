@@ -78,10 +78,14 @@ task automatic fetch_profile;
 	end
 endtask
 task automatic fetch_report;
-	$display("L1 f=%0d t=%0d native=%0d immediate=%0d head=%0d full=%0d wide=%0d tail=%0d fills=%0d requests=%0d shared=%0d line=%0d killed=%0d late=%0d arriving=%0d",
-		frames,ticks,dispatches,f_at_once,f_head,f_full,f_wide,f_tail,f_fill,f_req,f_shared,f_line,f_kill,f_late,f_direct);
-	$display("LOSS f=%0d t=%0d waits=%0d redirect=%0d other=%0d head=%0d tail=%0d issue=%0d accept=%0d memory=%0d reply=%0d grant=%0d noport=%0d overlap=%0d held=%0d",
-		frames,ticks,fetch_stall,f_redirect,f_other,f_head_wait,f_tail_wait,f_issue,f_access,f_memory,f_return,f_grant,f_noport,f_overlap,f_hole);
+	$display("L1 f=%0d t=%0d native=%0d immediate=%0d head=%0d full=%0d wide=%0d tail=%0d ",
+		frames,ticks,dispatches,f_at_once,f_head,f_full,f_wide,f_tail,
+		"fills=%0d requests=%0d shared=%0d line=%0d killed=%0d late=%0d arriving=%0d",
+		f_fill,f_req,f_shared,f_line,f_kill,f_late,f_direct);
+	$display("LOSS f=%0d t=%0d waits=%0d redirect=%0d other=%0d head=%0d tail=%0d ",
+		frames,ticks,fetch_stall,f_redirect,f_other,f_head_wait,f_tail_wait,
+		"issue=%0d accept=%0d memory=%0d reply=%0d grant=%0d noport=%0d overlap=%0d held=%0d",
+		f_issue,f_access,f_memory,f_return,f_grant,f_noport,f_overlap,f_hole);
 endtask
 `undef FE
 `undef IC

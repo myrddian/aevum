@@ -31,11 +31,18 @@ on_screen :: proc(system: ^machine.Machine, text: string) -> bool {
 	return false
 }
 
+// Whether the adapter waits for the host's answer to a block of target 0.
+held_request :: proc(system: ^machine.Machine) -> bool {
+	target, lba, tag: u32
+	command := cpu.cons32_adapter_request(&system.devices[0], &target, &lba, &tag, nil)
+	return command == cpu.ADAPTER_READ && target == 0
+}
+
 wait_for_disk :: proc(system: ^machine.Machine) {
 	for _ in 0 ..< 200 {
 		advance(system, 100_000)
 		io := machine.inspect_io(system)
-		if io.disk_status == 1 && io.irq_enable & DISK_IRQ != 0 &&
+		if held_request(system) && io.irq_enable & DISK_IRQ != 0 &&
 		   machine.inspect(system).phase == .Interrupt_Wait {
 			return
 		}
@@ -53,7 +60,9 @@ main :: proc() {
 	defer delete(code)
 	advance(&system, 48_000_000)
 	devices := &system.devices[0]
-	assert(cpu.cons32_disk_service(devices, max(u32)) == 1)
+	// The host takes over target 0's medium and holds each block until it answers.
+	assert(cpu.cons32_adapter_mount(devices, 0, 65_536, 0) == 1)
+	system.adapter_hold = true
 	_, ok := machine.type_text(&system, "cat /README.TXT\n")
 	assert(ok)
 	wait_for_disk(&system)
@@ -62,19 +71,19 @@ main :: proc() {
 	advance(&system, 3_200_000) // Hold the medium for 200 ms while the scheduler runs.
 	after, after_error := machine.read_kernel_info(&system)
 	assert(after_error == .None && after.ticks > before.ticks)
-	assert(machine.inspect_io(&system).disk_status == 1)
+	assert(held_request(&system))
 	state := make([]u8, machine.snapshot_size(&system))
 	defer delete(state)
 	assert(machine.save_snapshot(&system, state) && machine.restore_snapshot(&system, state))
 
 	delivered := false
 	for _ in 0 ..< 400 {
-		lba, tag: u32
-		cmd := cpu.cons32_disk_request(devices, &lba, &tag, nil)
+		target, lba, tag: u32
+		cmd := cpu.cons32_adapter_request(devices, &target, &lba, &tag, nil)
 		if cmd != 0 {
-			assert(cmd == 1)
+			assert(cmd == cpu.ADAPTER_READ && target == 0)
 			sector := &system.devices[cpu.DISK_OFFSET + int(lba) * 512]
-			assert(cpu.cons32_disk_reply(devices, cmd, lba, tag, 1, sector) == 1)
+			assert(cpu.cons32_adapter_reply(devices, target, lba, tag, 1, sector) == 1)
 		}
 		advance(&system, 100_000)
 		if on_screen(&system, "CONS-32 system disk") {
@@ -83,6 +92,7 @@ main :: proc() {
 		}
 	}
 	assert(delivered, "file contents did not reach the shell")
+	assert(on_screen(&system, "target 0 media changed, remounting"))
 	fmt.println("File read slept through 200 ms of media delay, restored, and resumed on disk IRQ")
 }
 

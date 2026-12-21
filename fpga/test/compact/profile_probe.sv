@@ -85,7 +85,7 @@ module profile_probe;
 		probe('hf005c300,1,0);
 		probe('hf005c30c);
 		probe('hf005c30c,2,15,0);
-		probe('hf005c010,2,15,2);
+		probe('hf005c010,2,15,4);
 		probe('hf005c010);
 		probe('hf0270000);
 		probe('hf0270000,2,15,'h11223344);

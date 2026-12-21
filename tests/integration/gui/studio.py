@@ -4,7 +4,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 
-"""Make a sprite through the UI, inspect its tile bytes, and play it in a real scene."""
+"""Make a sprite through the UI, inspect its tile bytes, and play it on the buffered raster."""
 
 from pathlib import Path
 import struct
@@ -34,12 +34,25 @@ def run(m):
     def shell():
         return [line for line in m.tool("console_cells", id=3)["lines"] if line][-5:]
 
+    def close_editor():
+        send("q")
+        for _ in range(6):
+            if shell()[-1] == "/>":
+                return
+            m.step(5_000_000)
+        assert shell()[-1] == "/>", shell()
+
     def read(x, y, layer="raster"):
         return m.tool("frame_read", x=x, y=y, w=1, h=1, layer=layer)["rows"][0]
 
     def check(x, y, colour, size=16):
         pos = cell(x, y, size)
-        actual = read(pos & 1023, (pos >> 10) & 1023)
+        for attempt in range(9):
+            if attempt:
+                m.step(10_000_000)
+            actual = read(pos & 1023, (pos >> 10) & 1023)
+            if actual == f"{colour:02x}":
+                break
         assert actual == f"{colour:02x}", (x, y, actual, colour, shell())
 
     for _ in range(3):
@@ -70,8 +83,7 @@ def run(m):
     send("y")
     check(15, 5, 2)
     send("ost")
-    send("q")
-    assert shell()[-1] == "/>", shell()
+    close_editor()
     send("pixel /WORK/HERO.SPR\n", clocks=45_000_000)
     check(0, 5, 2)
     click(point(90, 410))
@@ -82,7 +94,7 @@ def run(m):
         m.step(2_000_000)
         seen.add(read(532, 160))
     assert seen == {"02", "09"}, seen
-    send("q")
+    close_editor()
     send("run sprplay /WORK/HERO.SPR\n", clocks=45_000_000)
     m.step(30_000_000)
     assert read(320, 240, "composed") == "ffa300", shell()
@@ -106,8 +118,7 @@ def run(m):
         click(cell(size - 1, size - 1, size))
         check(size - 1, size - 1, 0, size)
         send("st")
-        send("q")
-        assert shell()[-1] == "/>", shell()
+        close_editor()
 
 
 def verify(disk, root):

@@ -8,6 +8,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 The split CPU owns the translations. CPU and CSC retain their existing
 physical interface. The default software boots in privileged identity
 mode. Only the trusted MMU microcode image exposes protected entry.
+[ADR 0069](../../../docs/adr/0069-resumable-protected-entry.md) records
+resumable exits, SYSCALL, TLB retention and trapped devices. The microcode
+implements the first two without an RTL change, and the TLB retention below is
+the RTL part.
 
 ## Transactions
 
@@ -38,6 +42,16 @@ change of privilege or map. Explicit data has priority at walk selection.
 Only trusted software may edit tables. Keep them pinned, exclude DMA,
 and flush both TLBs after edits, including permission changes.
 
+Only a user lookup can miss, so only user mode starts a walk and every
+entry holds a user translation. Supervisor lookups bypass both TLBs and
+never install an entry. Write permission is checked on every lookup. The
+U, X and frame results recorded at installation depend only on the leaf
+word and on which TLB requested it. Translations therefore survive `leave`
+and ENTER. Only reset, a ROOT write, a CTRL write with FLUSH set and a CTRL
+write that clears ENABLE invalidate both TLBs. `leave` and ENTER still
+cancel an outstanding walk, so a reply requested under the old privilege
+never installs an entry.
+
 ## Internal signals
 
 | Owner | Signal group | Meaning |
@@ -62,17 +76,19 @@ stack-v6-mmu context instructions below. Use `make build/native-stack-v6-mmu.c32
 The standard stack-v6 image keeps the reserved slots trapped. The CPU
 owns these registers. No bus address, CSC command or device link is added.
 Reset selects supervisor physical addressing with translation disarmed.
-The user address space covers 4 GiB regardless of physical RAM size.
+The user address space covers 4 GiB regardless of physical RAM size. While
+user mode is active the microcode's RAM-end checks use 4 GiB (ADR 0073).
 
 | Selector | RDCTX (push) | WRCTX (consume TOS) |
 |---|---|---|
-| 24 | ROOT, physical page directory base | Replace ROOT and invalidate both TLBs. Alignment and range checked on translation. |
+| 24 | ROOT, physical page directory base | Replace ROOT, invalidate both TLBs and clear branch history. Alignment and range checked on translation. |
 | 25 | Last user exception status | ENTER at a virtual PC. If disabled, take native trap 11 before popping or jumping. |
 | 26 | Faulting virtual byte address including a failing continuation word | Reserved |
 | 27 | Instruction PC or interrupted dispatch PC | Reserved |
 | 28 | Sequential NPC or dispatch PC for a failed fetch | Reserved |
 | 29 | CTRL | Set ENABLE and optionally invalidate both TLBs |
-| 30–31 | Reserved | Reserved |
+| 30 | Reserved | RESUME a saved user continuation from a frame address. If disabled, take native trap 11 before popping. |
+| 31 | Reserved | Reserved |
 
 | CTRL bit | Name | Access | Meaning |
 |---|---|---|---|
@@ -81,8 +97,8 @@ The user address space covers 4 GiB regardless of physical RAM size.
 | 31–2 | Reserved | read zero, writes ignored | Software writes zero. |
 
 Write ROOT, install a trusted trap frame, set CTRL to 1, then write the
-user PC to ENTER. Both entry to user mode and a trap back to supervisor discard
-translations. The enable latch survives a trap. User code cannot access
+user PC to ENTER. Entry to user mode and a trap back to supervisor keep
+translations and branch history. Switch processes by writing ROOT. The enable latch survives a trap. User code cannot access
 context registers. The zero-page guard and W^X are unconditional.
 An invalidation discards pending fills and drains any accepted walk.
 It does not evict the physically tagged data or instruction caches.
@@ -101,7 +117,14 @@ the frame on a software trap. Kernel code must install SETTVEC with a
 protected frame, trusted handler and recovery stacks before entering
 user mode. Entry preserves the current register file after popping the
 target. The kernel must stage only intended operands and virtual stack
-state. The trap handler in the test checks the record and terminates.
+state. Every user exit saves the live operands and the user's IE in an
+extended 340-byte trap frame. RESUME restores them, the stacks and bounds,
+frees the frame and enters user mode at the frame's PC word. SYSCALL
+(opcode 52) delivers reason 16 with the frame PC at the next instruction.
+The [protected profile](../../../spec/isa/native-v6.md#optional-protected-cpu-profile)
+defines the frame and both instructions. The microcode keeps the user
+state flag in scratchpad A53: bit 1 while a user continuation is active,
+bit 0 its IE. ENTER and RESUME set it and the user exit clears it.
 There is no process scheduler, automatic page-in or restart of partially
 completed block operations here. Trusted software must never map kernel,
 table or reserved frames into an untrusted address space. The hardware
@@ -113,8 +136,10 @@ enforces permissions and installed bounds, not ownership.
   addresses into the cache preserves arbitrary page crossings at 0xFFE.
   Read indices still use only page offsets. A missing permission or TLB
   entry overrides cached instruction data. A physical write snoops both
-  physical words. The context boundary clears the predictor and return
-  history. The sequential CSC continuation stays disabled in user mode.
+  physical words. Only reset and a ROOT write clear the predictor and
+  return history. Prediction is advisory: resolution compares each
+  predicted head with the dispatch PC, and `leave` and ENTER still drop
+  the tracked prediction and flush the fetch queue. The sequential CSC continuation stays disabled in user mode.
 * The [data path](../compact/cons32_data_path.sv) owns the existing
   physical data cache, probe forwarding and word selection. Only a
   permitted translation can enable an operand hit or a dirty store.
@@ -125,9 +150,10 @@ enforces permissions and installed bounds, not ownership.
   takes a directory read and a leaf read unless the first stage faults.
   Backpressure holds the registered address. A redirect drops a speculative
   walk and drains any already accepted read. No exception is delivered
-  from a discarded reply. Both TLBs clear on privilege or root changes.
+  from a discarded reply. Privilege changes cancel the walk and keep both
+  TLBs. Root and CTRL invalidations clear them.
 * At 16 MiB the internal physical data path has 351 input and 410 output
-  bits. The CPU bus unit adds two outputs, the fetch unit adds 73 inputs
+  bits. The CPU bus unit adds two outputs, the fetch unit adds 74 inputs
   and 37 outputs, and the I-cache accepts the 32-bit successor address.
   These wires remain inside the existing CPU boundary. The 32 MiB data
   path adds one dirty tag bit. See the [generated inventory](../../mister/compact-ports.md).
@@ -148,18 +174,43 @@ lanes and ownership decisions stay in the parent cache.
 
 ## Verification
 
+`make test-mmu-model` runs the same guests on the C reference model through the emulator, with
+the same pass conditions and the retain read counts
+([protected profile v1](../../../spec/microarchitecture/protected-profile-v1.md)).
+
 Run `sh fpga/test/compact/test.sh --mmu` with the same GUEST_BUILD directory
 as the split CPU fixed tests. It needs the native-stack-v6-mmu microcode and
 shell disk. The guest fixtures are temporary. The unit test
 drives stalls, redirects, root replacement during an outstanding read,
-permission checks on hits and physical errors. The integrated runs use
+permission checks on hits and physical errors. A second unit test keeps
+entries through `leave` and ENTER with no walk, denies a user store on a
+kept read-only entry, drains a leaf read across a privilege change and
+refills after ROOT, FLUSH and a cleared ENABLE. The integrated runs use
 the CPU, real CSC, graphics and audio endpoints and SDRAM pin models
 with the shortened power-on clear. They validate supervisor recovery,
 CTRL readback, trap 11 on disabled entry, high virtual PCs, RAM aliases,
 cross-page instructions, the return stack, dirty updates, rejected and mapped device-numbered VAs,
-permission faults and invalid frames. The bench checks that no user
-transaction can reach physical MMIO. Both RAM configurations run the
-same cases. See [build 77](../../mister/compact-77.md) for fitted
+permission faults and invalid frames. The resumable guests from
+`mmu_resume.py` make system calls at live depths 0, 1, 63 and 64 and check
+the result, stacks, bounds and IE after RESUME. Two timer interrupts preempt
+a user loop that must still reach the uninterrupted result. A handler
+emulates trapped word, byte and halfword loads and stores on shadow RAM and
+resumes at NPC. A bus error while RESUME reads its frame stops the machine
+with Memory_Error, and a fault while the frame is busy stops it with TRAP 12.
+SYSCALL in supervisor mode takes reason 11. The null guest prints the
+clocks between user entries for four null system calls: 209 per call once
+warm, 200 of them in supervisor mode, against 216 before TLB retention. The
+retain guest re-enters user mode from its trap handler five times and prints the
+page-table reads of each residency: 6, then 0 after a trap and CTRL=1, then 4
+after each of ROOT, FLUSH and a cleared ENABLE. Last, the real kernel built with
+its system call dispatcher (`build/kernel-protected-test.c32n`,
+[kernel v16](../../../spec/abi/kernel-v16.md)) boots, ends a protected program that writes its
+own text and runs another through system calls, copy-in and copy-out, refused pointers and
+services, and timer interrupts, then halts with 1. It prints the cheapest user round trip, a
+warm `TaskId` call answered in the user exit vector: 481 clocks, 446 of them outside user mode
+(2,340 before the fast path; the bare RESUME round trip is 209). The bench checks that no user
+transaction can reach physical MMIO. Both RAM configurations run the same
+cases. See [build 77](../../mister/compact-77.md) for fitted
 resources, timing and isolation checks with the RAM-based caches. Run
 `sh fpga/test/compact/bank.sh /path/to/quartus/eda/sim_lib/altera_mf.v`
 to check cache word timing against the Intel simulation library.

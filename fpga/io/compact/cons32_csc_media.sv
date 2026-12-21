@@ -14,7 +14,7 @@ module cons32_csc_sound (
 	output logic snd_aux_irq5,
 	output wire pcm_valid,
 	output wire pcm_write,
-	output wire [15:0] pcm_word,
+	output wire [19:0] pcm_word,
 	output wire [31:0] pcm_wdata,
 	input wire pcm_accept,
 	input wire pcm_reply,

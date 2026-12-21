@@ -26,8 +26,9 @@ uint32_t fetch_vector(const Cpu *cpu, const Microinstruction *ins);
 /* The M sources NEXT_WORD, NPC, IR, IR_ADDRESS and RSP, read before the edge. */
 uint32_t fetch_read_m(const Cpu *cpu, const Microinstruction *ins);
 
-/* Step 4: latches the MIR's RPUSH of value at RSP - 4 or its RPOP at RSP. Needs a free bus. */
-void fetch_latch_return(Cpu *cpu, const Microinstruction *ins, uint32_t value);
+/* Step 4: latches the MIR's RPUSH of value at RSP - 4 or its RPOP at RSP, given as the bus address
+ * (physical under user translation). Needs a free bus. */
+void fetch_latch_return(Cpu *cpu, const Microinstruction *ins, uint32_t address, uint32_t value);
 
 /* Step 1 for an ended prefetch: appends the word, poisoned on ERROR. */
 void fetch_settle(Cpu *cpu, bool error, uint32_t data);
@@ -50,7 +51,8 @@ void fetch_flush(Cpu *cpu);
 /* Address of the ith aligned word from the head, with native address wrap. */
 uint32_t fetch_word_address(const FetchState *fetch, uint32_t index);
 
-/* Flushes on overlap with a non-wrapping committed byte range. */
+/* Flushes on overlap with a non-wrapping committed physical byte range. User-mode queue words
+ * compare by their translated address. */
 void fetch_snoop_write(Cpu *cpu, uint32_t address, uint32_t length);
 
 /* Atomically admits a packed instruction or reports a wait, vector or fault. */

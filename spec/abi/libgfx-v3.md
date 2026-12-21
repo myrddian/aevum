@@ -47,7 +47,7 @@ The header `<cons32_gfx.h>`, the object `/SYS/LIB/LIBGFX.O` and the
 ## The driver layer
 
 - **Detection.** Before any claim, `gfx_open` and `gfx_open_begin` in the SDK require
-  IRQ enable bit 8, SYSTEM_FEATURES equal to 8 and the inline CP status bit.
+  IRQ enable bit 8, SYSTEM_FEATURES equal to 24 and the inline CP status bit.
   They return `CONS32_DEVICE_FAULT_UNAVAILABLE` on other machines. In the compatibility
   build the historical rule G1 still selects the driver from SYSTEM_FEATURES bit 3.
   When the CPU aperture is absent the probe skips SYSTEM_FEATURES entirely.

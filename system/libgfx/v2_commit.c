@@ -5,6 +5,8 @@
  */
 
 #include "internal.h"
+#include "v2_hold.h"
+#include "../include/address_limit.h"
 
 #include <cons32_gfx2.h>
 
@@ -49,9 +51,33 @@ static uint32_t arm(uint32_t part, uint32_t flip)
     return stamp;
 }
 
+static void submitted(uint32_t part, uint32_t stamp, const uint32_t *result)
+{
+    gfx2_state.part = part;
+    gfx2_state.settling = true;
+    if (stamp != gfx2_state.issued && GFX2_REACHED(stamp, gfx2_state.issued)) {
+        if (result) {
+            gfx2_fences_observe(result[1], result[2]);
+        } else {
+            gfx2_fences_note();
+        }
+        gfx2_state.oldest = gfx2_state.prior;
+        gfx2_state.prior = gfx2_state.issued;
+        gfx2_state.issued = stamp;
+    }
+}
+
 Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *stamp)
 {
     uint32_t enabled = gfx_irq_save();
+    uint32_t result[3];
+    if (gfx2_submit_once(part, flip, result)) {
+        *stamp = result[0];
+        gfx2_state.commit_seq = result[0];
+        submitted(part, *stamp, result);
+        gfx_irq_restore(enabled);
+        return CONS32_DEVICE_OK;
+    }
     Cons32DeviceStatus status = part_owned(part);
 
     /* The first commit sets ONCE. Even before that, ownership and epoch must agree. */
@@ -67,33 +93,33 @@ Cons32DeviceStatus gfx2_commit_start(uint32_t part, uint32_t flip, uint32_t *sta
         status = gfx2_uploads_drained();
     }
     if (status == CONS32_DEVICE_OK) {
-        /* Stop before sampling FRAME_COMMIT. An intervening blank must not start a part
-         * between our check and the replacement commit and make it run twice. */
-        *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
-        disarm_started();
-        if (part == GFX2_PART_OWNER && GFX_V2()) {
-            uint32_t author = CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_SCENE_AUTHOR];
-            if (author != 0 && author != (uint32_t)SceneLessee()) {
-                gfx2_gate_disarm(GFX2_PART_SCENE);
+        /* The driver can replace both gates in one protected exit only
+         * when neither part needs to carry a pending stamp forward. */
+        bool batch = program_limit() == 0xF0000000u && !gfx_state.scene &&
+                     DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_GATES, part, flip, gfx2_state.scene_size) == 1;
+        if (!batch) {
+            /* Stop before sampling FRAME_COMMIT. An intervening blank must not start a part
+             * between our check and the replacement commit and make it run twice. */
+            *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+            disarm_started();
+            if (part == GFX2_PART_OWNER && GFX_V2()) {
+                uint32_t author = CONS32_GFX2_SLOT(GFX2_SLOT_GATES)[GFX2_SCENE_AUTHOR];
+                if (author != 0 && author != (uint32_t)SceneLessee()) {
+                    gfx2_gate_disarm(GFX2_PART_SCENE);
+                }
+            }
+            if (part == GFX2_PART_BOTH) {
+                (void)arm(GFX2_PART_OWNER, flip & 1u);
+                *stamp = arm(GFX2_PART_SCENE, flip >> 1);
+            } else {
+                *stamp = arm(part, flip);
             }
         }
-        if (part == GFX2_PART_BOTH) {
-            (void)arm(GFX2_PART_OWNER, flip & 1u);
-            *stamp = arm(GFX2_PART_SCENE, flip >> 1);
-        } else {
-            *stamp = arm(part, flip);
+        gfx2_state.commit_seq = gfx2_commit_write();
+        if (batch) {
+            *stamp = gfx2_state.commit_seq;
         }
-        *CONS32_GFX2_COMMIT = 1;
-
-        gfx2_state.commit_seq = *CONS32_GFX2_COMMIT_SEQ;
-        gfx2_state.part = part;
-        gfx2_state.settling = true;
-        if (*stamp != gfx2_state.issued && GFX2_REACHED(*stamp, gfx2_state.issued)) {
-            gfx2_fences_note();
-            gfx2_state.oldest = gfx2_state.prior;
-            gfx2_state.prior = gfx2_state.issued;
-            gfx2_state.issued = *stamp;
-        }
+        submitted(part, *stamp, NULL);
     }
     gfx_irq_restore(enabled);
     return status;
@@ -109,6 +135,12 @@ Cons32DeviceStatus gfx2_commit_settle(void)
         return status;
     }
     uint32_t enabled = gfx_irq_save();
+    int32_t done = gfx2_session_settle();
+    if (done == 1 || done == 2) {
+        gfx2_state.settling = done == 2;
+        gfx_irq_restore(enabled);
+        return done == 2 ? CONS32_DEVICE_PENDING : CONS32_DEVICE_OK;
+    }
     if (GFX_V2() && gfx_state.opened && !gfx2_route_current()) {
         gfx2_state.settling = false;
         gfx_irq_restore(enabled);
@@ -140,7 +172,7 @@ Cons32DeviceStatus gfx2_commit_settle(void)
  * after it the window, 5,120 edges, is polled to its end. */
 Cons32DeviceStatus gfx2_commit(uint32_t part, uint32_t flip, uint32_t *stamp)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
+    bool sleeps = GFX_CAN_SLEEP();
     Cons32DeviceStatus status = gfx2_commit_start(part, flip, stamp);
 
     while (status == CONS32_DEVICE_BUSY && sleeps) {

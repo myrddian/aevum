@@ -12,7 +12,7 @@ module cons32_audio_endpoint (
 	output wire [31:0] rdata,
 	output wire signed [15:0] left, right,
 	output wire aux_valid, aux_write,
-	output wire [15:0] aux_word,
+	output wire [19:0] aux_word,
 	output wire [31:0] aux_data,
 	input logic aux_accept, aux_reply,
 	input logic [31:0] aux_q
@@ -31,6 +31,9 @@ module cons32_audio_endpoint (
 	logic setup, commit_word, clear_probe, writing;
 	logic [11:0] addr;
 	logic [31:0] payload;
+	// Keep a second copy for the synth shape check. Merging them would put
+	// hold padding for bus_data on the shape check's setup path.
+	(* preserve *) logic [31:0] shape_word;
 
 	always_ff @(posedge clk) begin
 		setup <= !reset && request && staged && !commit_word;
@@ -42,6 +45,7 @@ module cons32_audio_endpoint (
 		clear_probe <= !reset && pcm && !ramp && pcm_ready;
 		addr <= offset;
 		payload <= data;
+		shape_word <= data;
 		writing <= write;
 	end
 
@@ -69,7 +73,7 @@ module cons32_audio_endpoint (
 	end
 	cons32_synth synth (.clk(dsp_clk),.reset(dsp_reset),.tick(boundary && tick),
 		.accept(boundary && (commit_word || clear_probe)),.writing,
-		.offset(addr),.data(payload),.q(synth_q),.refusal(synth_reason),
+		.offset(addr),.data(payload),.shape_word,.q(synth_q),.refusal(synth_reason),
 		.left(dry_l),.right(dry_r),.send);
 
 	// A PCM memory access may delay the scan past the publication edge.

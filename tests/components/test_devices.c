@@ -5,7 +5,7 @@
  */
 
 #include "cons32_devices.h"
-#include "device_test.h"
+#include "adapter_test.h"
 
 #undef NDEBUG
 #include <assert.h>
@@ -291,6 +291,11 @@ int main(void)
     test_disk(state);
     test_disk_last_sector(state);
     test_disk_sectors(state);
+    test_adapter_commands(state);
+    test_adapter_refusals(state);
+    test_adapter_resident(state);
+    test_adapter_host(state);
+    test_adapter_reset_and_validity(state);
     test_text_registers(state);
     test_text_ram_and_font_bus(state);
     test_irq_sources_latch_and_ack(state);

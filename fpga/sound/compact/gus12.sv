@@ -13,15 +13,15 @@ module gus12 (
 	output wire tick,
 	output logic signed [15:0] left, right,
 	output wire valid, store,
-	output wire [15:0] word_addr,
+	output wire [19:0] word_addr,
 	output wire [31:0] wdata,
 	input logic done,
 	input logic [31:0] q
 );
 	typedef struct packed {
 		// Absolute point indices. END is inclusive. POS is the live CURRENT.
-		logic [17:0] first, last, pos;
-		logic [17:0] next_first, next_last, next_pos;
+		logic [21:0] first, last, pos;
+		logic [21:0] next_first, next_last, next_pos;
 		logic [1:0] swap;
 		logic [6:0] mode;
 		logic reverse;
@@ -38,7 +38,8 @@ module gus12 (
 	voice_t fetched, row, edited, stepped;
 	logic [11:0] initialized, status, ramp_status;
 	logic [3:0] index;
-	logic [15:0] cursor, master;
+	logic [19:0] cursor;
+	logic [15:0] master;
 	logic [10:0] cutoff;
 	logic [3:0] resonance;
 	logic [2:0] mode;
@@ -63,16 +64,16 @@ module gus12 (
 	assign tick = !reset && phase >= 19'd319559;
 
 	// Eight points minimum for a loop. A lead-in may start below FIRST.
-	wire [18:0] minimum_last = {1'b0,row.first} + 19'd7;
+	wire [22:0] minimum_last = {1'b0,row.first} + 23'd7;
 	wire invalid_play = row.pos > row.last ||
-	                    (data[1] && (row.last[17] || row.first[17])) ||
+	                    (data[1] && (row.last[21] || row.first[21])) ||
 	                    (data[6] && {1'b0,row.last} < minimum_last);
 
 	// Queued looping instruments enter at or before their loop start.
 	// Atomically arm after programming all three pointers, or queue silence.
-	wire [18:0] queued_min = {1'b0,row.next_first} + 19'd7;
+	wire [22:0] queued_min = {1'b0,row.next_first} + 23'd7;
 	wire invalid_queue = row.next_pos > row.next_last ||
-	                     (row.mode[1] && (row.next_first[17] || row.next_last[17])) ||
+	                     (row.mode[1] && (row.next_first[21] || row.next_last[21])) ||
 	                     (data == 2 && (row.next_pos > row.next_first ||
 	                                    {1'b0,row.next_last} < queued_min));
 
@@ -80,24 +81,24 @@ module gus12 (
 	logic bad_field;
 	always_comb begin
 		case (regno)
-			0,1,2: bad_field = row.mode[0] || data >= 32'h40000;
+			0,1,2: bad_field = row.mode[0] || data >= 32'h400000;
 			4: bad_field = data > 32'h80000;
 			5,6: bad_field = data > 255;
 			7: bad_field = data > 127 || (data[0] && invalid_play);
 			9: bad_field = 0;
 			10: bad_field = data > 31 || (data[0] && (row.ramp[7:0] >= row.ramp[15:8] ||
 			                row.ramp[23:16] == 0));
-			12,13,14: bad_field = row.swap != 0 || data >= 32'h40000;
+			12,13,14: bad_field = row.swap != 0 || data >= 32'h400000;
 			15: bad_field = data > 3 || (data != 0 && !row.mode[0]) ||
 			                ((data == 1 || data == 2) && invalid_queue);
 			default: bad_field = 1;
 		endcase
 		edited = row;
 		case (regno)
-			0: edited.first = data[17:0];
-			1: edited.last = data[17:0];
+			0: edited.first = data[21:0];
+			1: edited.last = data[21:0];
 			2: begin
-				edited.pos = data[17:0];
+				edited.pos = data[21:0];
 				edited.frac = 0;
 				edited.reverse = 0;
 			end
@@ -124,9 +125,9 @@ module gus12 (
 				edited.divider = row.ramp[31:24];
 				if (data[0]) edited.volume = data[1] ? row.ramp[15:8] : row.ramp[7:0];
 			end
-			12: edited.next_first = data[17:0];
-			13: edited.next_last = data[17:0];
-			14: edited.next_pos = data[17:0];
+			12: edited.next_first = data[21:0];
+			13: edited.next_last = data[21:0];
+			14: edited.next_pos = data[21:0];
 			15: edited.swap = data[1:0];
 			default: ;
 		endcase
@@ -141,8 +142,8 @@ module gus12 (
 			ready = take;
 			case (offset)
 				0: begin
-					rdata[17:2] = cursor;
-					error = write && (data >= 32'h40000 || data[1:0] != 0);
+					rdata[21:2] = cursor;
+					error = write && (data >= 32'h400000 || data[1:0] != 0);
 				end
 				8: rdata[15:0] = master;
 				12: rdata[11:0] = status;
@@ -165,9 +166,9 @@ module gus12 (
 			ready = !reset;
 			error = write && bad_field;
 			case (regno)
-				0: rdata[17:0] = row.first;
-				1: rdata[17:0] = row.last;
-				2,8: rdata[17:0] = row.pos;
+				0: rdata[21:0] = row.first;
+				1: rdata[21:0] = row.last;
+				2,8: rdata[21:0] = row.pos;
 				3: error = 1;
 				4: rdata[19:0] = row.rate;
 				5: rdata[7:0] = row.volume;
@@ -176,9 +177,9 @@ module gus12 (
 				9: rdata = row.ramp;
 				10: rdata[4:0] = row.rctl;
 				11: rdata[16:0] = {row.reverse,row.frac};
-				12: rdata[17:0] = row.next_first;
-				13: rdata[17:0] = row.next_last;
-				14: rdata[17:0] = row.next_pos;
+				12: rdata[21:0] = row.next_first;
+				13: rdata[21:0] = row.next_last;
+				14: rdata[21:0] = row.next_pos;
 				15: rdata[1:0] = row.swap;
 				default: ;
 			endcase
@@ -191,7 +192,7 @@ module gus12 (
 
 	// Playback considers only the selected RAM row.
 // Coordinates are absolute sample indices with 16 fractional bits. A
-// single 19-bit integer adder is reused for advance, distance from the
+// single 23-bit integer adder is reused for advance, distance from the
 // endpoint, destination span and relocation. The last two operations
 // are needed only on a boundary crossing.
 wire looped = row.mode[6];
@@ -199,31 +200,31 @@ wire ping = looped && row.mode[5];
 wire queued = row.swap != 0;
 wire replacement = row.swap == 1 || row.swap == 2;
 wire next_loop = queued ? row.swap == 2 : looped;
-wire [17:0] dest_start = replacement ? row.next_pos : row.first;
-wire [17:0] dest_end = replacement ? row.next_last : row.last;
-wire [17:0] neighbour_index = row.pos < row.last ? row.pos + 18'd1 :
+wire [21:0] dest_start = replacement ? row.next_pos : row.first;
+wire [21:0] dest_end = replacement ? row.next_last : row.last;
+wire [21:0] neighbour_index = row.pos < row.last ? row.pos + 22'd1 :
 							  queued ? (replacement ? row.next_pos : row.last) :
 							  looped && !ping ? row.first : row.last;
 
-logic [18:0] cursor_int;
+logic [22:0] cursor_int;
 logic [15:0] cursor_frac;
 logic [3:0] excess;
 logic backward, keep_playing;
 wire [16:0] frac_sum = {1'b0,row.frac} +
 						{1'b0,row.rate[15:0] ^ {16{row.reverse}}} + {16'd0,row.reverse};
 wire whole = cursor_frac == 0;
-logic [18:0] lhs, rhs;
+logic [22:0] lhs, rhs;
 logic increment;
-wire [18:0] result = lhs + rhs + {18'd0,increment};
+wire [22:0] result = lhs + rhs + {22'd0,increment};
 always_comb begin
 	lhs = {1'b0,row.pos};
-	rhs = {15'd0,row.rate[19:16]} ^ {19{row.reverse}};
+	rhs = {19'd0,row.rate[19:16]} ^ {23{row.reverse}};
 	increment = frac_sum[16];
 	case (state)
 		STEP: begin
 			// Reverse uses floor(FIRST - advanced). Forward uses
 			// floor(advanced - LAST) for reflection, one less for wrap.
-			lhs = cursor_int ^ {19{row.reverse}};
+			lhs = cursor_int ^ {23{row.reverse}};
 			rhs = row.reverse ? {1'b0,row.first} : ~{1'b0,row.last};
 			increment = row.reverse ? whole : ping;
 		end
@@ -234,19 +235,19 @@ always_comb begin
 		end
 		REBASE: begin
 			lhs = {1'b0,backward ? dest_end : dest_start};
-			rhs = {15'd0,excess} ^ {19{backward}};
+			rhs = {19'd0,excess} ^ {23{backward}};
 			increment = backward && whole;
 		end
 		default: ;
 	endcase
 end
 
-// The signed STEP result is between -262144 and +8, including a
+// The signed STEP result is between -4194304 and +8, including a
 // reverse transition through zero. A legal loop spans at least seven
 // intervals so only one additional reflection can occur.
-wire crossed = !result[18] && row.rate != 0;
+wire crossed = !result[22] && row.rate != 0;
 wire reflect = next_loop && row.mode[5];
-wire twice = reflect && {15'd0,excess} >= result;
+wire twice = reflect && {19'd0,excess} >= result;
 wire retire = (state == STEP && !crossed) || state == REBASE;
 wire end_event = state == REBASE && row.mode[2];
 always_ff @(posedge clk) begin
@@ -258,7 +259,7 @@ always_ff @(posedge clk) begin
 		STEP: excess <= result[3:0];
 		SPAN: begin
 			backward <= reflect && ((!queued && !row.reverse) ^ twice);
-			keep_playing <= next_loop || (row.swap == 1 && {15'd0,excess} <= result);
+			keep_playing <= next_loop || (row.swap == 1 && {19'd0,excess} <= result);
 			if (twice) excess <= excess - result[3:0];
 		end
 		default: ;
@@ -290,7 +291,7 @@ always_comb begin
 			else if (row.rctl[3]) stepped.rctl[1] = !downward;
 		end
 	end
-	stepped.pos = cursor_int[17:0];
+	stepped.pos = cursor_int[21:0];
 	stepped.frac = cursor_frac;
 	if (state == REBASE) begin
 		stepped.reverse = backward;
@@ -301,7 +302,7 @@ always_comb begin
 			stepped.first = row.next_first;
 			stepped.last = row.next_last;
 		end
-		stepped.pos = keep_playing ? result[17:0] : dest_end;
+		stepped.pos = keep_playing ? result[21:0] : dest_end;
 		stepped.frac = keep_playing ? ((row.reverse ^ backward) ? -cursor_frac : cursor_frac) : 16'd0;
 	end
 end
@@ -324,7 +325,7 @@ endfunction
 		else if (commit) initialized[id] <= 1;
 	end
 
-	logic [17:0] address, other_addr;
+	logic [21:0] address, other_addr;
 	logic [15:0] saved_point, fraction;
 	logic [7:0] volume, pan;
 	logic wide, filtered;
@@ -356,10 +357,10 @@ endfunction
 	end
 	assign valid = !reset && (state == PORT || state == POINT || state == SECOND);
 	assign store = state == PORT && write;
-	assign word_addr = state == PORT ? cursor : state == SECOND ? other_addr[17:2] : address[17:2];
+	assign word_addr = state == PORT ? cursor : state == SECOND ? other_addr[21:2] : address[21:2];
 	assign wdata = data;
 	wire signed [15:0] neighbour = unpack_point(q,other_addr[1:0],wide);
-	wire extra = fraction != 0 && other_addr[17:2] != address[17:2];
+	wire extra = fraction != 0 && other_addr[21:2] != address[21:2];
 	wire feed = done && (state == SECOND || (state == POINT && !extra));
 	wire signed [15:0] mixed_l, mixed_r;
 	wire busy;
@@ -392,9 +393,9 @@ endfunction
 				right <= mixed_r;
 			end
 			irq <= end_event || ramp_event;
-			if (state == PORT && done) cursor <= cursor + 16'd1;
+			if (state == PORT && done) cursor <= cursor + 20'd1;
 			if (take && ready && write && !error) case (offset)
-				0: cursor <= data[17:2];
+				0: cursor <= data[21:2];
 				8: master <= data[15:0];
 				12: status <= status & ~data[11:0];
 				16: cutoff <= data[10:0];

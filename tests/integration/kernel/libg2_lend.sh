@@ -37,6 +37,15 @@ GRAPHICS_ARGS='--graphics emulator_2 --tram-input-kib 512 --tram-map-kib 64'
 
 cp "$system_img" "$scratch/v2.img"
 "$disk_tool" "$scratch/v2.img" put "$epoch" /BIN/TST/G2EPOCH
+if [ -n "${SUPERVISOR:-}" ]; then
+    protected=$kernel
+    kernel=$SUPERVISOR
+    start inject
+    cmd 'run /BIN/TST/G2EPOCH' 400000000
+    finish "$scratch/v2.img"
+    expect_lines 1 '/> run /BIN/TST/G2EPOCH' '/>' 'LIBG2 epoch checks passed' 'exit 0'
+    kernel=$protected
+fi
 start lend
 cmd 'run /BIN/TST/G2EPOCH' 400000000
 finish "$scratch/v2.img"

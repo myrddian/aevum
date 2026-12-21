@@ -12,7 +12,8 @@ SOFTWARE_FONT = system/include/software_font.h build/font8x16.h
 build/libgfx-objs/v2_text.o build/libg2-objs/font.o: $(SOFTWARE_FONT)
 build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x16_smooth.h
 
-LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_draw gui_poll gui_close \
+LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
+               gui_poll gui_close \
                gui_receive gui_wake gui_console_open gui_console_focus gui_console_close gui_console_detach \
                gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
 
@@ -39,7 +40,7 @@ build/programs/CREATE: system/create/create.HC $(wildcard system/create/*.HC) $(
 	build/cons32cc --isa=7 -I kernel/include -I system/libkit -o build/create.o $<
 	build/cons32-ld --libc build/libc.o -o $@ build/create.o build/libkit.o build/libgui.o
 
-build/programs/MUSIC: system/music/music.HC $(wildcard system/music/*.HC) system/music/score.h \
+build/programs/MUSIC: system/music/music.HC system/include/cons32_block.h $(wildcard system/music/*.HC) system/music/score.h \
                      system/gui/paint.HC build/libgui.o build/libsnd.o build/libc.o build/cons32cc build/cons32-ld
 	mkdir -p $(@D)
 	build/cons32cc --isa=7 -I kernel/include -o build/music.o $<
@@ -154,13 +155,13 @@ build/draw-probe: tests/integration/gui/draw_client.c system/drawlist/drawlist.h
 .PHONY: test-libgui
 # draw.py boots TERM=OFF (R14): its smooth-pool tests need all five shade pairs free, and the boot
 # TERMs hold one.
-test-libgui: build/gui-probe build/wake-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
+test-libgui: build/font8x16_smooth.bin build/kernel-supervisor.c32n build/gui-probe build/wake-probe build/draw-probe build/cons32-mcp build/kernel.c32n build/cons32-disk build/gui-v1.img \
              build/gui-v2.img build/term-off/compat/default.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/client.py
 	GUI_DESKTOP_IMAGE=build/term-off/compat/default.img PYTHONPATH=tests/integration \
 	    python3 -B tests/integration/gui/draw.py
 
-GUI_SOURCES = system/libgui/protocol.h system/drawlist/drawlist.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
+GUI_SOURCES = system/include/cons32_block.h system/libgui/protocol.h system/drawlist/drawlist.h $(wildcard system/gui/*.HC) $(wildcard system/gui/*.h)
 GUI_THEMES = $(wildcard system/themes/*.THM)
 
 build/system-objs/GUI.o: $(GUI_SOURCES) $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc

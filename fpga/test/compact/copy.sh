@@ -16,12 +16,17 @@ mv gfx/v2_review_pkg.sv .
 sed -i "s/vr_ddr_bridge u_ddr_bridge/vr_ddr_bridge #(.CLEAR_LAST(21'd31)) u_ddr_bridge/" gfx/v2_review.sv
 if [ -n "${SCALAR72:-}" ]; then
     sed -i 's/localparam LAST_CLEAR = .*/localparam LAST_CLEAR = 1023;/' core/memory/cons32_sdram.sv
-    sed 's/`ifdef TEST_BANDS/`ifdef TEST_COPY\n    `include "copy.svh"\n`elsif TEST_BANDS/' "$SCALAR72/fpga/test/compact/compact_test.sv" >replay.sv
+    sed 's/`ifdef TEST_BANDS/`ifdef TEST_COPY\n    `include "copy.svh"\n`elsif TEST_BANDS/' \
+        "$SCALAR72/fpga/test/compact/compact_test.sv" >replay.sv
     set -- -DSCALAR72
 else
     sed -i 's/parameter integer CLEAR_BYTES=.*/parameter integer CLEAR_BYTES=4096) (/' core/memory/cons32_psx_port.sv
     # Only the test copy accepts a synthetic reader on the idle PCM port.
-    sed -i 's/\.aux_valid(pcm_valid),\.aux_write(pcm_write),\.aux_word(pcm_word)/.aux_valid(pcm_valid || compact_test.pcm_inject),.aux_write(compact_test.pcm_inject ? 0 : pcm_write),.aux_word(compact_test.pcm_inject ? 0 : pcm_word)/' core/mister/cons32_machine.sv
+    pcm_from='\.aux_valid(pcm_valid),\.aux_write(pcm_write),\.aux_word(pcm_word)'
+    pcm_to='.aux_valid(pcm_valid || compact_test.pcm_inject),'
+    pcm_to="$pcm_to"'.aux_write(compact_test.pcm_inject ? 0 : pcm_write),'
+    pcm_to="$pcm_to"'.aux_word(compact_test.pcm_inject ? 0 : pcm_word)'
+    sed -i "s/$pcm_from/$pcm_to/" core/mister/cons32_machine.sv
     cp "$tests/compact_test.sv" replay.sv
     verilator --binary --timing --assert --top-module psx_copy_test -j 2 -Wno-WIDTH \
         -Wno-TIMESCALEMOD -Werror-UNOPTFLAT --Mdir direct core/memory/cons32_psx96.sv \

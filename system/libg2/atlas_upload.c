@@ -8,12 +8,12 @@
 #include "atlas.h"
 
 /* Uploads to the atlas copy a submit names (spec/abi/libg2-v1.md#text-commands). Each place
- * stale in that copy is drawn from the glyphs it holds and the font cache, a row at a time: the
- * place's 16 rows are 128 bytes apart in the copy, so each row is one chunk in its own guarded
- * span (asset_upload.c). The copy is not named by the active set, since the last committed frame
+ * stale in that copy is drawn from the glyphs it holds and the font cache. Pack four rows
+ * together for the guarded upload, keeping the destination pitch and width of each place.
+ * The copy is not named by the active set, since the last committed frame
  * named the other, and no commit is pending once the slot is free, so no upload is locked. */
 
-static uint32_t row_words[G2_LINE_BYTES / 4u];
+static uint32_t row_words[GFX_PUSH_ROWS * G2_LINE_BYTES / 4u];
 
 /* Place `place`'s 16 rows to copy `copy`. */
 static Cons32DeviceStatus place_upload(const G2Place *place, uint32_t copy, uint32_t *bytes)
@@ -28,14 +28,15 @@ static Cons32DeviceStatus place_upload(const G2Place *place, uint32_t copy, uint
     for (uint32_t c = 0; c < place->width; c++) {
         columns[c] = g2_font_rows(held[c]);
     }
-    for (uint32_t r = 0; r < G2_GLYPH_ROWS && status == CONS32_DEVICE_OK; r++) {
-        for (uint32_t c = 0; c < place->width; c++) {
-            row[c] = columns[c][r];
+    for (uint32_t r = 0; r < G2_GLYPH_ROWS && status == CONS32_DEVICE_OK; r += GFX_PUSH_ROWS) {
+        uint8_t *next = row;
+        for (uint32_t i = 0; i < GFX_PUSH_ROWS; i++) {
+            for (uint32_t c = 0; c < place->width; c++) {
+                *next++ = columns[c][r + i];
+            }
         }
-        status = g2_upload_chunk(vram + r * G2_LINE_BYTES, row, place->width);
-        if (status == CONS32_DEVICE_OK) {
-            *bytes += place->width;
-        }
+        status = g2_upload_rows(vram + r * G2_LINE_BYTES, row, place->width, GFX_PUSH_ROWS,
+                                G2_LINE_BYTES, bytes);
     }
     return status;
 }

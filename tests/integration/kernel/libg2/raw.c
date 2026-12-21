@@ -232,7 +232,7 @@ static int32_t upload_bounds(void)
     OK(probe_raw_surface(SLOT_ASSET, probe_vram_of(named), 64u, 64u, SURFACE_8BPP));
     OK(probe_raw_list(locking, 1u));
     *GFX_CONTROL = 3u;
-    *COMMIT_REG = 1u;
+    GraphicsCommit();
     while (COMMIT_STATE() == VALIDATING) {
         TaskYield();
     }
@@ -245,9 +245,7 @@ static int32_t upload_bounds(void)
         WaitFrame();
     }
 
-    *UPLOAD_DEST = probe_vram_of(other);
-    *UPLOAD_LENGTH = 4u;
-    *UPLOAD_CONTROL = 1u;
+    CHECK(GraphicsUploadOpen(probe_vram_of(other), 4u) == 0);
     CHECK((*UPLOAD_STATUS & 3u) == 1u);
     CHECK(g2_asset_upload(named, 0, image, 64, &done) == CONS32_DEVICE_BUSY && done == 0);
     *UPLOAD_CONTROL = 2u;
@@ -261,6 +259,13 @@ static int32_t upload_bounds(void)
  * BUSY and commits nothing; a stop with a frame running is BUSY. */
 static int32_t raw_irq_off(void)
 {
+    /* The supervisor run drives the physical COMMIT doorbell under DI. */
+    if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1) {
+        __builtin_di();
+        CHECK(__builtin_rdctx(7));
+        __builtin_ei();
+        return 0;
+    }
     static const uint32_t small[1] = {44u};
     static const uint32_t big[2] = {42u, 43u};
     uint32_t fence = 0, other = 7u;

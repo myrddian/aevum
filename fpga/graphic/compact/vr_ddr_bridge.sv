@@ -13,7 +13,7 @@ module vr_ddr_bridge #(
 );
 	typedef enum logic [2:0] {CLEAR, ACCEPT, READING, WRITTEN, REJECT} state_t;
 	state_t state;
-	logic initialized;
+	logic initialized, cleared;
 	logic [20:0] clear_pos;
 	logic [3:0] beat;
 	logic [1:0] saved_area;
@@ -37,38 +37,63 @@ module vr_ddr_bridge #(
 	always_ff @(posedge clk or posedge reset)
 		if (reset) armed <= 0;
 		else armed <= 1;
-	wire ready = armed && !ddram_rev.DDRAM_BUSY;
+
+	// One registered command keeps the fabric and blitter logic off the HPS
+	// port pins. RD and WE still rise only while the port is not busy.
+	logic held;
+	logic [28:0] held_addr;
+	logic [63:0] held_data;
+	logic [7:0] held_mask;
+	logic held_write;
+	wire taken = armed && held && !ddram_rev.DDRAM_BUSY;
+	wire ready = armed && (!held || taken);
 	wire accept = state == ACCEPT && ready && backend_fwd.send;
 	wire transfer = accept && !malformed && !bad_packet;
+	wire clearing = state == CLEAR && ready && !cleared;
+	always_ff @(posedge clk) begin
+		if (reset)
+			held <= 0;
+		else if (clearing || transfer)
+			held <= 1;
+		else if (taken)
+			held <= 0;
+		if (clearing || transfer) begin
+			held_addr <= clearing ? {VRAM_BASE[31:24],clear_pos} : physical;
+			held_data <= clearing ? 64'b0 : backend_fwd.data;
+			held_mask <= clearing || !backend_fwd.write ? 8'hff : mask;
+			held_write <= clearing || backend_fwd.write;
+		end
+	end
 	assign ddram_fwd.DDRAM_CLK = clk;
-	assign ddram_fwd.DDRAM_ADDR = state == CLEAR ? {VRAM_BASE[31:24],clear_pos} : physical;
-	assign ddram_fwd.DDRAM_BURSTCNT = state == ACCEPT && !backend_fwd.write ? 8'd16 : 8'd1;
-	assign ddram_fwd.DDRAM_DIN = state == CLEAR ? 64'b0 : backend_fwd.data;
-	assign ddram_fwd.DDRAM_BE = state == CLEAR || !backend_fwd.write ? 8'hff : mask;
-	assign ddram_fwd.DDRAM_WE = (state == CLEAR && ready) || (transfer && backend_fwd.write);
-	assign ddram_fwd.DDRAM_RD = transfer && !backend_fwd.write;
+	assign ddram_fwd.DDRAM_ADDR = held_addr;
+	assign ddram_fwd.DDRAM_BURSTCNT = held_write ? 8'd1 : 8'd16;
+	assign ddram_fwd.DDRAM_DIN = held_data;
+	assign ddram_fwd.DDRAM_BE = held_mask;
+	assign ddram_fwd.DDRAM_WE = taken && held_write;
+	assign ddram_fwd.DDRAM_RD = taken && !held_write;
 	assign startup_fwd.initialized = initialized && armed;
 	assign backend_rev.ready = ready && state == ACCEPT;
 	assign backend_rev.data = ddram_rev.DDRAM_DOUT;
 	assign backend_rev.beat = armed && state == READING && ddram_rev.DDRAM_DOUT_READY;
-	// One registered reply per accepted VRAM write or complete XRGB packet.
+	// One registered reply per write the port accepted or complete XRGB packet.
 	// Only a real line request may turn the port around for a read.
-	assign backend_rev.written = armed && state == WRITTEN;
+	assign backend_rev.written = armed && state == WRITTEN && (!held || taken);
 	assign backend_rev.error = armed && state == REJECT;
 	always_ff @(posedge clk) begin
 		if (reset) begin
 			state <= CLEAR;
 			clear_pos <= 0;
+			cleared <= 0;
 			beat <= 0;
 			bad_packet <= 0;
 			initialized <= 0;
 		end else case (state)
-			CLEAR: if (ready) begin
+			CLEAR: if (clearing) begin
 				clear_pos <= clear_pos+1'b1;
-				if (clear_pos == CLEAR_LAST) begin
-					initialized <= 1;
-					state <= ACCEPT;
-				end
+				cleared <= clear_pos == CLEAR_LAST;
+			end else if (cleared && (!held || taken)) begin
+				initialized <= 1;
+				state <= ACCEPT;
 			end
 			ACCEPT: if (accept) begin
 				if (beat == 0) begin
@@ -91,7 +116,8 @@ module vr_ddr_bridge #(
 				beat <= beat + 1'b1;
 				if (beat == 15) state <= ACCEPT;
 			end
-			WRITTEN, REJECT: state <= ACCEPT;
+			WRITTEN: if (!held || taken) state <= ACCEPT;
+			REJECT: state <= ACCEPT;
 			default: state <= CLEAR;
 		endcase
 	end

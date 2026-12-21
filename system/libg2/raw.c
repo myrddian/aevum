@@ -72,6 +72,7 @@ Cons32DeviceStatus g2_raw_begin(void)
     }
     if (status == CONS32_DEVICE_OK) {
         g2_raw_named_reset();
+        g2_state.writable = false;
         g2_state.raw = true;
     }
     return status;
@@ -220,7 +221,7 @@ static Cons32DeviceStatus stop_span(bool sleeps)
  * A frame is published at most G2_SETTLE_FRAMES blanks after it started. */
 Cons32DeviceStatus g2_raw_stop(void)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
+    bool sleeps = g2_interrupts_enabled();
     Cons32DeviceStatus status = raw_access();
 
     if (status == CONS32_DEVICE_OK) {
@@ -250,7 +251,7 @@ Cons32DeviceStatus g2_raw_end(void)
     Cons32DeviceStatus status = raw_access();
     uint32_t stamp;
 
-    if (status == CONS32_DEVICE_OK && __builtin_rdctx(7) == 0) {
+    if (status == CONS32_DEVICE_OK && !g2_interrupts_enabled()) {
         status = CONS32_DEVICE_BUSY;
     }
     if (status == CONS32_DEVICE_OK) {

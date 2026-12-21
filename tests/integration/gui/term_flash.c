@@ -42,6 +42,11 @@ int main(void)
 {
     for (int32_t i = 0; i < FLASHES && !failed; i++) {
         int32_t id = TaskSpawnFn(flash, "flash", TASK_SYSTEM, 1);
+        /* Protected tasks cannot preempt the desktop at system priority.
+         * Exercise the same sequence as a peer and force preemption in the supervisor fixture. */
+        if (id == KERR_INVALID) {
+            id = TaskSpawnFn(flash, "flash", TASK_INTERACTIVE, 1);
+        }
         if (id < 0 || TaskWait(id) != 0) {
             failed = 1;
         }

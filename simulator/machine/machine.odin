@@ -40,6 +40,10 @@ Machine :: struct {
 	// Reset and snapshots leave them alone.
 	kernel_object: Kernel_Object,
 	disk_session: Disk_Session,
+	// The host media of adapter slots 1-9 (disk_slots.odin). Slot 0 is unused here.
+	disk_slots: [ADAPTER_DISKS]Disk_Slot,
+	// Set by a host that answers adapter requests itself (serve_adapter).
+	adapter_hold: bool,
 	workspace_upload: Workspace_Upload,
 }
 
@@ -126,7 +130,7 @@ init :: proc(
 	if cpu.cons32_cpu_abi_version() != cpu.ABI_VERSION || !ram_size_valid(ram_bytes) {
 		return false
 	}
-	if config == V2_CONFIG && ram_bytes != cpu.RAM_BYTES {
+	if config == V2_CONFIG && ram_bytes != cpu.RAM_BYTES && ram_bytes != V2_RAM_BYTES {
 		return false
 	}
 	device_bytes := config_device_bytes(config)
@@ -188,6 +192,7 @@ create_devices :: proc(machine: ^Machine, device_bytes: int) -> bool {
 
 destroy :: proc(machine: ^Machine) {
 	unmount_disk_file(machine)
+	unmount_disk_slots(machine)
 	destroy_kernel_object(&machine.kernel_object, machine.allocator)
 	delete(machine.devices, machine.allocator)
 	delete(machine.rom, machine.allocator)

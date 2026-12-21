@@ -334,7 +334,7 @@ def inspection(directory, mcp, kernel, source, disk, cc):
         client.wait_for_prompt()
         client.type("mem\n")
         lines = client.screen()
-        assert "RAM: 16 MiB" in lines and "exit 0" in lines, lines
+        assert "RAM: 32 MiB" in lines and "exit 0" in lines, lines
         used, total, free = next(
             re.fullmatch(r"Page pool: (\d+) / (\d+) KiB used, (\d+) KiB free", line).groups()
             for line in lines if line.startswith("Page pool:")

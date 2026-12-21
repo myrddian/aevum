@@ -59,6 +59,9 @@ def practice(app):
     app.expect(240, 182, 3)
     app.expect(320, 132, 7)
     app.send("UPWARD ")  # interrupted prompt, persisted without running
+    # Green from the previous edit is still visible until the new
+    # prompt is painted. Observe pending, then saved, before reboot.
+    app.expect(329, 14, 10)
     app.expect(329, 14, 11)
 
 

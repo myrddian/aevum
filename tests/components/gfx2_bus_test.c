@@ -52,8 +52,18 @@ static void register_page_refusals(void)
            (gfx2_refusal(CONS32_REFUSAL_WIDTH) | 0xffff));
     assert(gfx2_bus(state, CONS32_BUS_WRITE, PAGE + 0x304, 0, 1, CONS32_BUS_PROFILE_V5_1) ==
            gfx2_refusal(CONS32_REFUSAL_WIDTH));
-    assert(gfx2_write(state, PAGE + 0x304, 4) == gfx2_refusal(CONS32_REFUSAL_VALUE));
+    assert(gfx2_write(state, PAGE + 0x304, 16) == gfx2_refusal(CONS32_REFUSAL_VALUE));
     assert(gfx2_write(state, PAGE + 0x30c, 2) == gfx2_refusal(CONS32_REFUSAL_VALUE));
+    assert(gfx2_read(state, PAGE + 0x304) == (CONS32_BUS_READY | 1));
+
+    /* LOST (ADR 0070 prototype): the emulator's test strobe raises bit 11, the acknowledgement
+     * clears it, and GFX_CONTROL keeps neither strobe. */
+    assert((gfx2_read(state, PAGE + 0x308) & 0x800) == 0);
+    assert(gfx2_write(state, PAGE + 0x304, 9) == CONS32_BUS_READY);
+    assert((gfx2_read(state, PAGE + 0x308) & 0x800) != 0);
+    assert(gfx2_read(state, PAGE + 0x304) == (CONS32_BUS_READY | 1));
+    assert(gfx2_write(state, PAGE + 0x304, 5) == CONS32_BUS_READY);
+    assert((gfx2_read(state, PAGE + 0x308) & 0x800) == 0);
     assert(gfx2_read(state, PAGE + 0x304) == (CONS32_BUS_READY | 1));
 
     /* COMMIT is refused Busy while a commit is validating. */

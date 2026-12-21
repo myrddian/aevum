@@ -18,6 +18,9 @@ int32_t fs_make_directory(KPath *path)
 {
     Target target;
     DirEntry entry;
+    if (!path->count && path->target != volume_root) {
+        return KERR_EXISTS;
+    }
     int32_t result = path->creatable ? fs_find(path, &target) : KERR_INVALID;
     if (result == 0 && target.exists) {
         result = KERR_EXISTS;

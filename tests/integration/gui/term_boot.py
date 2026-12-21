@@ -152,8 +152,8 @@ def lost(t):
 
 
 @contextmanager
-def boot(image, seconds=8):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
+def boot(image, seconds=8, kernel="build/kernel.c32n"):
+    with Machine("build/cons32-mcp", kernel, image, "--graphics", "v2") as m:
         t = Term(m)
         t.step(seconds)
         yield t
@@ -170,8 +170,9 @@ def main():
             term_focus_kept(t)
         print("PASS term_focus_kept")
         subprocess.run(["build/cons32-disk", disk, "put", "build/term-flash", "/BIN/FLASH"], check=True)
-        with boot(disk) as t:
-            term_flash_textures(t)
+        for kernel in ("build/kernel.c32n", "build/kernel-supervisor.c32n"):
+            with boot(disk, kernel=kernel) as t:
+                term_flash_textures(t)
         print("PASS term_flash_textures")
         subprocess.run(["build/cons32-disk", disk, "rm", "/BIN/TERM"], check=True)
         with boot(disk) as t:

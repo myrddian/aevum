@@ -1,0 +1,91 @@
+; SPDX-FileCopyrightText: 2026 Enzo Reyes
+; SPDX-License-Identifier: GPL-3.0-or-later
+
+; Second half of native trap delivery (spec/isa/native-v3.md#trap-delivery), after trap.uasm has
+; written frame offsets 4-48 and left A10 at offset 48. The protected image inserts its user
+; exit branch (mmu-exit.uasm) between the two halves.
+
+; A trap terminates the failed continuation. Discard private operands without
+; touching the failing stack. Recovery runs with its own stacks and empty file.
+trap_discard:
+    PASS_M A20 CTX FLAGS
+    IF Z JMP trap_switch
+    PASS_M A0 ZERO POP JMP trap_discard
+trap_switch:
+    ADD A10 M12 -> A10                  ; 64, M12 = 16
+    PASS_L A10 ZERO -> A16 LOAD
+    PASS_L A16 ZERO -> RS_LIMIT
+    ADD A10 FOUR -> A10                 ; 68
+    PASS_L A10 ZERO -> A17 LOAD
+    PASS_L A17 ZERO -> RS_BASE
+    ADD A10 FOUR -> A10                 ; 72
+    PASS_L A10 ZERO -> RSP LOAD
+    PASS_L A17 ZERO -> A12              ; FP = RS_BASE
+    SUB A10 M12 -> A10
+    SUB A10 FOUR -> A10                 ; 52
+    PASS_L A10 ZERO -> A14 LOAD
+    PASS_L A14 ZERO -> DS_LIMIT
+    ADD A10 FOUR -> A10                 ; 56
+    PASS_L A10 ZERO -> A15 LOAD
+    PASS_L A15 ZERO -> DS_BASE
+    ADD A10 FOUR -> A10                 ; 60
+    PASS_L A10 ZERO -> DSP LOAD
+    PASS_M A0 ZERO -> MRET_CLEAR        ; drop the CALLs of a trap inside a subroutine (DIV)
+    PASS_M A0 ZERO -> IE
+    PASS_M A0 ONE -> FAULT_VECTOR
+    PASS_L A19 ZERO -> NPC NATIVE
+
+; A trap while the frame is busy halts with the new reason and leaves the frame as it was.
+; FAULT_VECTOR is set again, as SETTVEC left it for a nonzero handler.
+trap_double:
+    PASS_M A0 ONE -> FAULT_VECTOR
+trap_halt:
+    DISPATCH M3 0 4 0x110
+
+; From here on TRAP is a real trap: entry 0x110 + n halts with reason n.
+.traps
+trap_halt_1:
+    TRAP 1
+trap_halt_2:
+    TRAP 2
+trap_halt_3:
+    TRAP 3
+trap_halt_4:
+    TRAP 4
+trap_halt_5:
+    TRAP 5
+trap_halt_6:
+    TRAP 6
+trap_halt_7:
+    TRAP 7
+trap_halt_8:
+    TRAP 8
+trap_halt_9:
+    TRAP 9
+trap_halt_10:
+    TRAP 10
+trap_halt_11:
+    TRAP 11
+trap_halt_12:
+    TRAP 12
+
+; SETTVEC frame handler: reading NOS first makes one entry enter vector 1 before A18 changes.
+op_settvec:
+    PASS_L NOS ZERO -> A18
+    PASS_L TOS ZERO -> A19 POP2 FLAGS
+    PASS_M A0 ZERO -> FAULT_VECTOR IF Z NATIVE
+    PASS_M A0 ONE -> FAULT_VECTOR NATIVE
+
+.dispatch 0x3c op_settvec
+.dispatch 0x111 trap_halt_1
+.dispatch 0x112 trap_halt_2
+.dispatch 0x113 trap_halt_3
+.dispatch 0x114 trap_halt_4
+.dispatch 0x115 trap_halt_5
+.dispatch 0x116 trap_halt_6
+.dispatch 0x117 trap_halt_7
+.dispatch 0x118 trap_halt_8
+.dispatch 0x119 trap_halt_9
+.dispatch 0x11a trap_halt_10
+.dispatch 0x11b trap_halt_11
+.dispatch 0x11c trap_halt_12

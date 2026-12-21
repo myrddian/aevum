@@ -90,7 +90,16 @@ static void copy_row(const Resize *r, int32_t y)
     int32_t columns = c->width < r->width ? c->width : r->width;
     uint8_t *to = r->cells + VCON_CELL_BYTES * y * r->width;
 
-    memcpy(to, vcon_row(c, y - (r->height - c->height)), (size_t)(VCON_CELL_BYTES * columns));
+    const uint8_t *from = vcon_row(c, y - (r->height - c->height));
+#if __CONS32_PROFILE__
+    /* Both grids are disjoint page runs. Odd strides alternate alignment. */
+    if (((uint32_t)to ^ (uint32_t)from) & 3u) {
+        if (!__builtin_moveb(to, from, VCON_CELL_BYTES * columns)) {
+            return;
+        }
+    }
+#endif
+    vcon_copy_cells(to, from, columns);
 }
 
 /* Takes a spare run for the new grid of console id, which the caller made, and fills in r.

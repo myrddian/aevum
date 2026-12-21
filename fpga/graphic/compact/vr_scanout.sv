@@ -3,7 +3,8 @@
 
 module vr_scanout #(
 	parameter logic [31:0] FB0_BASE = 32'h31000000,
-	parameter logic [31:0] FB1_BASE = 32'h31400000
+	parameter logic [31:0] FB1_BASE = 32'h31400000,
+	parameter logic [31:0] VRAM_BASE = 32'h30000000
 ) (
 	`include "scanout_ports.svh"
 );
@@ -11,13 +12,18 @@ module vr_scanout #(
 	state_t state;
 	logic [23:0] raster_base;
 	logic busy, wide, cancelling, failed, fault, done, pending, front, shown, show_wide;
+	// ADR 0071: a true-colour page is shown from VRAM. Nothing is read or written.
+	logic direct, show_direct, direct_wait, direct_done;
+	logic [23:0] show_base;
+	wire changed = !shown || !show_direct || show_wide != scan_begin_fwd.wide ||
+		show_base != raster_base;
 	logic [2:0] blank;
 	logic switching;
 	wire cancel = cancelling || scan_begin_fwd.cancel;
 	wire available = !busy && !pending && !switching && !failed && !reset;
 	wire restart = available && scan_begin_fwd.restart && !cancel;
 	assign scan_fwd.available = available;
-	assign scan_fwd.done = done;
+	assign scan_fwd.done = done || direct_done;
 	assign scan_fwd.fault = fault;
 
 	always_ff @(posedge clk) begin
@@ -84,12 +90,6 @@ module vr_scanout #(
 			busy <= 0;
 			cancelling <= 0;
 			failed <= 0;
-			pending <= 0;
-			switching <= 0;
-			front <= 0;
-			shown <= 0;
-			show_wide <= 0;
-			blank <= 0;
 			rvalid <= 0;
 			produced <= 0;
 			consumed <= 0;
@@ -97,18 +97,8 @@ module vr_scanout #(
 			beat <= 0;
 			wide <= 0;
 		end else begin
-			blank <= {blank[1:0],scaler_rev.FB_VBL};
-			// Reserve through a complete scaler blank, independent of the guest.
-			if (pending && blank[2:1] == 2'b01) begin
-				front <= !front;
-				shown <= 1;
-				show_wide <= wide;
-				pending <= 0;
-				switching <= 1;
-			end
-			if (switching && blank[2:1] == 2'b10) switching <= 0;
 			if (restart) begin
-				busy <= 1;
+				busy <= !scan_begin_fwd.direct;
 				wide <= scan_begin_fwd.wide;
 				rvalid <= 0;
 				pixel <= 0;
@@ -153,7 +143,6 @@ module vr_scanout #(
 					if (last_write && !cancel) begin
 						done <= 1;
 						busy <= 0;
-						pending <= 1;
 					end
 				end
 				default: state <= IDLE;
@@ -167,12 +156,54 @@ module vr_scanout #(
 			end
 		end
 	end
+
+	// Display selection. Reserve through a complete scaler blank, independent
+	// of the guest. A true-colour start changes FB_BASE only when the shown
+	// page, format or size changes, and reports done once the scaler has it.
+	wire composed = last_write && !cancel;
+	wire direct_start = restart && scan_begin_fwd.direct;
+	wire switched = switching && blank[2:1] == 2'b10;
+	always_ff @(posedge clk) begin
+		direct_done <= !reset && ((direct_start && !changed) || (switched && direct_wait));
+		if (reset) begin
+			blank <= 0;
+			pending <= 0;
+			switching <= 0;
+			front <= 0;
+			shown <= 0;
+			show_wide <= 0;
+			direct <= 0;
+			show_direct <= 0;
+			show_base <= 0;
+			direct_wait <= 0;
+		end else begin
+			blank <= {blank[1:0],scaler_rev.FB_VBL};
+			if (restart) direct <= scan_begin_fwd.direct;
+			if (composed || (direct_start && changed)) pending <= 1;
+			if (direct_start) direct_wait <= changed;
+			if (pending && blank[2:1] == 2'b01) begin
+				front <= !front;
+				shown <= 1;
+				show_wide <= wide;
+				show_direct <= direct;
+				show_base <= raster_base;
+				pending <= 0;
+				switching <= 1;
+			end
+			if (switched) begin
+				switching <= 0;
+				direct_wait <= 0;
+			end
+		end
+	end
 	assign scaler_fwd.FB_EN = shown;
-	// Little-endian XRGB8888 stores B, G, R, X in increasing byte order.
+	// Little-endian XRGB8888 stores B, G, R, X in increasing byte order, in
+	// a composed buffer and in a true-colour VRAM page alike.
 	assign scaler_fwd.FB_FORMAT = 5'b10110;
 	assign scaler_fwd.FB_WIDTH = show_wide ? 12'd1024 : 12'd640;
 	assign scaler_fwd.FB_HEIGHT = show_wide ? 12'd768 : 12'd480;
-	assign scaler_fwd.FB_BASE = front ? FB1_BASE : FB0_BASE;
+	assign scaler_fwd.FB_BASE = show_direct ? {VRAM_BASE[31:24],show_base} :
+		front ? FB1_BASE : FB0_BASE;
 	assign scaler_fwd.FB_STRIDE = show_wide ? 14'd4096 : 14'd2560;
 	assign scaler_fwd.FB_FORCE_BLANK = !shown;
 endmodule

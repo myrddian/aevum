@@ -57,6 +57,14 @@ class Logo:
         for i in range(0, len(data), count):
             self.m.tool("console_send", id=1, events=data[i:i + count])
             self.m.step(clocks if i + count >= len(data) else 6_000_000)
+            if self.window and i + count < len(data):
+                # Wait until the editor has drained this chunk before
+                # putting another six characters in the eight-slot mailbox.
+                for _ in range(60):
+                    tasks = self.m.tool("task_list")["tasks"]
+                    if any(t["name"] == "LOGO" and t["state"] == "sleeping" for t in tasks):
+                        break
+                    self.m.step(500_000)
 
     def click(self, x, y):
         motion = 0x02000000 | ((self.y + y) << 10) | (self.x + x)
@@ -171,7 +179,11 @@ class Logo:
         # From an idle desktop, give the logo command twice before gui_open can reply.
         assert shells()[-1] == (3, 128, 43), shells()
         twice = (key(67) + [0x07000000 | ord(c) for c in "logo\n"]) * 2
-        self.send(events=twice, clocks=50_000_000)
+        # These are desktop commands on console 1. Splitting them into
+        # LIBGUI mailbox chunks can send the remaining keys to the new
+        # LOGO client once it has opened, defeating the launch race.
+        self.m.tool("console_send", id=1, events=twice)
+        self.m.step(50_000_000)
         self.expect(240, 162, 11)
         self.click(252, 430)
         self.expect(240, 192, 11)

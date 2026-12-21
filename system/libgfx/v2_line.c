@@ -188,7 +188,7 @@ Cons32DeviceStatus gfx2_line_begin(int32_t x0, int32_t y0, int32_t x1, int32_t y
     gfx_line_setup(&gfx_state.job, x0, y0, x1, y1, color);
     gfx_state.job.phase = GFX_LINE;
     gfx_state.job.index = window_line(&gfx_state.job.original, &gfx_state.clip) ? 0u : 1u;
-    if (gfx_state.job.index != 0 && __builtin_rdctx(7) == 0) {
+    if (gfx_state.job.index != 0 && !GFX_CAN_SLEEP()) {
         return line_whole(&gfx_state.job);
     }
     return gfx2_draw_start();

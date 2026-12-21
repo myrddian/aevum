@@ -30,22 +30,29 @@ static U0 PaneShadowFree(class Pane *p)
     free(p->words);
     p->cells = NULL;
     p->words = NULL;
+    p->capacity = 0;
     p->columns = 0;
     p->rows = 0;
 }
 
-// Gives the pane shadows for a console of columns x rows, freeing the old ones. Returns whether
-// they were allocated.
+// Leave room for successive live resize steps. A size change invalidates the
+// ring and title even when the existing storage can serve the new stride.
 static Bool PaneShadow(class Pane *p, I32 columns, I32 rows)
 {
-    PaneShadowFree(p);
-    p->cells = malloc(columns * rows * 2);
-#ifdef GUI_V2
-    // The native shadow keeps the packed title just after the console ring.
-    p->words = malloc(columns * (rows + 1) * 4);
-#else
-    p->words = malloc(columns * rows * 4);
-#endif
+    I32 need = columns * (rows + 1);
+    if (need > p->capacity) {
+        PaneShadowFree(p);
+        p->capacity = (need + 1023) & ~1023;
+        p->cells = malloc(p->capacity * 2);
+        p->words = malloc(p->capacity * 4);
+        if ((!p->cells || !p->words) && p->capacity > need) {
+            PaneShadowFree(p);
+            p->capacity = need;
+            p->cells = malloc(columns * rows * 2);
+            p->words = malloc(need * 4);
+            p->capacity = columns * rows;
+        }
+    }
     p->top = 0;
     p->inks = 0;
     p->cursor_x = -1;
@@ -143,6 +150,7 @@ static I32 PaneOpen(class Pane *p, I32 number, U8 *path, U8 *args, I32 x, I32 y,
 // which the renderer does not draw, and PaneCheck tries again; the first failure is logged.
 static U0 PaneConsoleResize(class Pane *p, I32 number)
 {
+    p->resize_deferred = false;
     I32 result = ConResize(p->console, p->columns, p->rows);
 
     if (result != 0 && !p->resize_pending) {
@@ -150,6 +158,12 @@ static U0 PaneConsoleResize(class Pane *p, I32 number)
     }
     p->resize_pending = result != 0;
 }
+
+#ifdef GUI_V2
+// A full V2 display can resize a console while the raster is publishing.
+// The geometry and shadows still change together in PaneMove.
+static Bool defer_console;
+#endif
 
 // Moves pane number to the rectangle x, y, w, h, resizing a text pane's console when its size in
 // cells changes (the program gets a type-8 event). A pixel pane's surface keeps its size and is
@@ -172,6 +186,12 @@ static U0 PaneMove(class Pane *p, I32 number, I32 x, I32 y, I32 w, I32 h)
         "GUI pane error %d -3\n", number;
         return;
     }
+#ifdef GUI_V2
+    if (defer_console) {
+        p->resize_deferred = true;
+        return;
+    }
+#endif
     PaneConsoleResize(p, number);
 }
 

@@ -327,6 +327,7 @@ window or change its fields. Each task can have one pixel window and multiple co
 | `gui_pixels(&w)` | Writable back image, or NULL for an empty window or one closed by the user |
 | `gui_present(&w)` | 0 once the GUI accepts that image and releases the previous front |
 | `gui_present_rect(&w, x, y, width, height)` | 0 after copying this rectangle to the current front, keeping the writable page |
+| `gui_present_pair(&w, rects)` | Copy two rectangles from the same writable page in a single message |
 | `gui_poll(&w, &event)` | 1 with an input word, 0 if empty, or a negative error |
 | `gui_receive(&w, &event, wait)` | As `gui_poll`; with `wait`, after blocking until a message arrives, and 0 for a wake |
 | `gui_wake(&w)` | 0 once a wake is posted to the window's port, or the port's error |
@@ -586,6 +587,11 @@ before a subsequent full swap. Invalid rectangles return KERR_INVALID
 without changing either page. An older GUI that does not recognise the
 request also returns KERR_INVALID.
 
+A paired update takes eight signed words, two consecutive sets of x, y, width
+and height. The server checks both rectangles before copying either. The same
+page ownership and reply rules apply. A server that accepts only a single
+rectangle rejects the longer message with KERR_INVALID.
+
 The GUI can read its front image again after a resize, frame switch or
 screen loan. Both replies acknowledge acceptance. They make no guarantee
 about scanout or whether a newer image will replace the current one
@@ -744,7 +750,7 @@ other direction as a one-way post with the event word in `type`.
 | 8, clipboard get | Type |
 | 9, clipboard list | Empty |
 | 10, clipboard clear | Empty |
-| 11, present rectangle | Same `KSharedRange` as type 2 followed by signed x, y, width and height |
+| 11, present rectangle | Same `KSharedRange` as type 2 followed by one or two signed x, y, width, height tuples |
 | 12, theme get | Empty |
 | 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
 | 14, replace images | Current handle, fresh shared handle, width, height |

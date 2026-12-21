@@ -107,15 +107,15 @@ module copy_bus_test;
 		@(negedge clk);
 		assert(!copy_fwd.fault && writes==30720 && reads==2304 && invalidations==writes);
 		if (stress) begin assert(competing>0); end
-		else begin assert(cycles-start==(x==80 ? 167815 : 168583)); end
+		else begin assert(cycles-start==(x==80 ? 170119 : 170887)); end
 		$display("PASS DDR copy x=%d clocks=%d competing sectors=%d",x,cycles-start,competing);
 		repeat(3) @(negedge clk);
 	endtask
 	task automatic restart;
-		// Cancel a drain offer after arbitration, before the DDR edge.
+		// Cancel a drain offer after arbitration, before the bridge registers it.
 		draining_fwd.valid=1;
 		#1;
-		assert(draining_rev_take && ddram_fwd.DDRAM_WE);
+		assert(draining_rev_take && backend_fwd.send && !ddram_fwd.DDRAM_WE);
 		reset=1;
 		#1;
 		assert(!draining_rev_take && !backend_fwd.send && !startup_fwd.initialized);
@@ -125,6 +125,9 @@ module copy_bus_test;
 		reset=0;
 		#1;
 		assert(!ddram_fwd.DDRAM_WE);
+		// The first clear word reaches the pins one clock after it is registered.
+		@(negedge clk);
+		assert(!startup_fwd.initialized && !ddram_fwd.DDRAM_WE);
 		for (int k=0;k<4;k++) begin
 			@(negedge clk);
 			assert(!startup_fwd.initialized && ddram_fwd.DDRAM_WE);

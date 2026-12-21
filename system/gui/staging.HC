@@ -46,16 +46,37 @@ static U0 ScreenImage(class Pane *p, I32 w, I32 h)
     }
 }
 
-// Pack one tall, narrow floating-window patch per frame. The single upload
-// and VRAM copy replace one guarded port transaction per scanline. Other
+// Pack one floating window's tall, narrow patches per frame. The single upload
+// and a VRAM copy per patch replace one guarded port transaction per scanline. Other
 // clients still have the row path while this view is pinned by the draft.
 static U32 packed_patch[8192];
 static CoreResource patch_buffer;
 static CoreView patch_view;
 static class Pane *packed_client;
 
-static Bool PackPatch(class Pane *p, U8 *src, I32 x, I32 y, I32 w, I32 h)
+// Pack patches side by side, each in its own columns of the shared rows, so one
+// upload carries them all; then copy each into the retained client image.
+static Bool PackParts(class Pane *p, I32 *rects, I32 n)
 {
+    I32 w = 0;
+    I32 h = 0;
+    for (I32 i = 0; i < n; i++) {
+        w += rects[i * 4 + 2];
+        h = rects[i * 4 + 3] > h ? rects[i * 4 + 3] : h;
+    }
+    // Stack short and tall patches when side-by-side packing
+    // would upload mostly unused rows of the shorter one.
+    I32 across = 0;
+    I32 down = 0;
+    for (I32 i = 0; i < n; i++) {
+        across = rects[i * 4 + 2] > across ? rects[i * 4 + 2] : across;
+        down += rects[i * 4 + 3];
+    }
+    Bool vertical = across * down < w * h;
+    if (vertical) {
+        w = across;
+        h = down;
+    }
     if (packed_client || h < 8 || w * h > sizeof(packed_patch)) {
         return false;
     }
@@ -72,54 +93,108 @@ static Bool PackPatch(class Pane *p, U8 *src, I32 x, I32 y, I32 w, I32 h)
     if (!failure && (!patch_view || core_view_info(display, patch_view, &old))) {
         failure = core_view(display, patch_buffer, &s, &patch_view);
     }
-    for (I32 row = 0; row < h; row++) {
-        __builtin_movew(packed_patch + row * (w / 4), (U32 *)src, w / 4);
-        src += p->surface_w;
+    I32 column = 0;
+    for (I32 i = 0; i < n; i++) {
+        I32 *r = rects + i * 4;
+        U8 *src = p->surface + r[1] * p->surface_w + r[0];
+        I32 offset = vertical ? column * w / 4 : column / 4;
+        Cons32Rect part;
+        cons32_rect_set(&part, packed_patch + offset, src, w, p->surface_w, r[2], r[3]);
+        if (cons32_copy_rect(&part)) {
+            failure = KERR_IO;
+            return true;
+        }
+        column += vertical ? r[3] : r[2];
     }
     if (!failure) {
         failure = core_upload(display, patch_buffer, 0, (U8 *)packed_patch, w * h, NULL);
     }
-    if (ScreenDraft()) {
-        CoreRect r = {0, 0, w, h};
-        failure = draw_copy(&draft, p->image, x, y, patch_view, r, 0);
+    column = 0;
+    for (I32 i = 0; i < n && !failure && ScreenDraft(); i++) {
+        I32 *r = rects + i * 4;
+        CoreRect from = {vertical ? 0 : column, vertical ? column : 0, r[2], r[3]};
+        failure = draw_copy(&draft, p->image, r[0], r[1], patch_view, from, 0);
+        column += vertical ? r[3] : r[2];
     }
     packed_client = p;
     return true;
 }
 
-// Only new damage crosses the upload port. Expand to enclosing words in
-// the same row. Packed rows use one upload for the entire vertical span.
-static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
+// Floating windows retain even the portion outside the viewport.
+static I32 UploadStride(class Pane *p)
 {
-    I32 stride = p->surface_w < p->w ? p->surface_w : p->w;
-    I32 height = p->surface_h < p->h - GUI_CELL_H ? p->surface_h : p->h - GUI_CELL_H;
-    CoreResource target = pixels;
     if (p->texture) {
-        // Floating windows retain even the portion outside the viewport.
-        target = p->texture;
-        stride = p->surface_w;
+        return p->surface_w;
+    }
+    return p->surface_w < p->w ? p->surface_w : p->w;
+}
+
+// Expand a patch {x, y, w, h} to enclosing words in its rows and clip it to
+// the uploaded image. Returns whether anything is left.
+static Bool UploadClip(class Pane *p, I32 *r)
+{
+    I32 stride = UploadStride(p);
+    I32 height = p->surface_h < p->h - GUI_CELL_H ? p->surface_h : p->h - GUI_CELL_H;
+    if (p->texture) {
         height = p->surface_h;
     }
-    I32 right = (x + w + 3) & ~3;
-    I32 end = y + h;
-    x &= ~3;
-    w = (right < stride ? right : stride) - x;
-    h = (end < height ? end : height) - y;
-    if (w <= 0 || h <= 0 || failure) {
+    I32 right = (r[0] + r[2] + 3) & ~3;
+    I32 end = r[1] + r[3];
+    r[0] &= ~3;
+    r[2] = (right < stride ? right : stride) - r[0];
+    r[3] = (end < height ? end : height) - r[1];
+    return r[2] > 0 && r[3] > 0;
+}
+
+// Only new damage crosses the upload port. Packed rows use one upload for
+// the entire vertical span.
+static U0 ScreenUpload(class Pane *p, I32 x, I32 y, I32 w, I32 h)
+{
+    I32 r[4] = {x, y, w, h};
+    if (failure || !UploadClip(p, r)) {
         return;
     }
+    x = r[0];
+    y = r[1];
+    w = r[2];
+    h = r[3];
+    I32 stride = UploadStride(p);
+    CoreResource target = p->texture ? p->texture : pixels;
     U8 *src = p->surface + y * p->surface_w + x;
     U32 offset = (p->texture ? 0 : p->image_offset) + y * stride + x;
     if (w == p->surface_w) {
         failure = core_upload(display, target, offset, src, w * h, NULL);
         return;
     }
-    if (p->texture && CompactDisplay() && PackPatch(p, src, x, y, w, h)) {
+    if (p->texture && CompactDisplay() && PackParts(p, r, 1)) {
         return;
     }
     for (I32 row = 0; row < h && !failure; row++) {
         failure = core_upload(display, target, offset, src + row * p->surface_w, w, NULL);
         offset += stride;
+    }
+}
+
+// A shared window's separate patches: one packed upload where they fit
+// together, otherwise each patch on its own.
+static U0 ScreenUploadParts(class Pane *p, I32 *parts, I32 n)
+{
+    I32 rects[GUI_PATCH_PARTS * 4];
+    I32 kept = 0;
+    for (I32 i = 0; i < n; i++) {
+        memcpy(rects + kept * 4, parts + i * 4, 4 * sizeof(I32));
+        if (UploadClip(p, rects + kept * 4)) {
+            kept++;
+        }
+    }
+    if (failure || !kept) {
+        return;
+    }
+    if (p->texture && CompactDisplay() && PackParts(p, rects, kept)) {
+        return;
+    }
+    for (I32 i = 0; i < kept && !failure; i++) {
+        ScreenUpload(p, rects[i * 4], rects[i * 4 + 1], rects[i * 4 + 2], rects[i * 4 + 3]);
     }
 }
 

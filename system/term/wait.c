@@ -75,10 +75,18 @@ static void watch(void)
 
     for (;;) {
         TaskSleep((uint32_t)sleep);
+        /* A pending wake or a task already servicing its window cannot
+         * accept another wake. Check the console on the next idle poll. */
+        if (wake.awake) {
+            continue;
+        }
         uint32_t now = ConChanged(wake.console);
         sleep = nap(now != last, &quiet, sleep);
         last = now;
-        if (now != wake.seen || (!wake.ended && !alive()) || TimeMs() - wake.ran >= TERM_TIMER_MS) {
+        /* Count the interval from when TERM finished processing, not just
+         * from when it woke. Repeated writes can otherwise fill every turn. */
+        uint32_t age = TimeMs() - wake.ran;
+        if (age >= TERM_TIMER_MS || (now != wake.seen && age > TERM_TURN_MS) || (!wake.ended && !alive())) {
             post();
         }
     }
@@ -125,15 +133,8 @@ static void drain(KitWindow *kw, uint32_t first, bool have)
     kit_window_inputs(kw, words, count);
 }
 
-/* Whether the main task may block: no program's end to show and no step owed. A console change that
- * arrived since the last read does not keep it awake: the watcher wakes it for that at its next poll,
- * so output that changes no cell, which draws nothing and so does not pace TERM through the desktop,
- * costs one turn a poll, not a spin. */
-static bool idle(const KitWindow *kw, const TermView *view)
-{
-    return (view->done || alive()) && !kit_window_owed(kw);
-}
-
+/* run() checked the child before stepping the window. The watcher checks
+ * it again on its next poll, including an exit racing this wait. */
 void term_wait(KitWindow *kw, TermView *view, int32_t *sleep, int32_t *quiet)
 {
     uint32_t word = 0;
@@ -151,9 +152,7 @@ void term_wait(KitWindow *kw, TermView *view, int32_t *sleep, int32_t *quiet)
     wake.ended = view->done;
     wake.ran = TimeMs();
     wake.awake = false;
-    if (idle(kw, view)) {
-        got = gui_receive(wake.gui, &word, true);
-    }
+    got = gui_receive(wake.gui, &word, true);
     wake.awake = true;
     while (wake.posting) {
         TaskYield(); /* the watcher read awake before it was set: its wake lands before the drain */

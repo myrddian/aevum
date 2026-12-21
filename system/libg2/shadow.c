@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 /* The RAM shadow of the owner part (spec/abi/libg2-v1.md#incremental-writes, design ruling V13):
  * what the library last wrote to the transfer slots, the surface slots and the list words it
@@ -147,9 +148,54 @@ static void surfaces_put(Writer *w, const G2PassHead *head)
     }
 }
 
+/* A submit has checked the calling task. When the transfer prefix is
+ * known, collect only changed words. The driver guards each run and a
+ * failed run invalidates the whole shadow before it can be reused. */
+static void patch_transfers(Writer *w, const G2Part *part)
+{
+    uint32_t pairs[2u * GFX_PATCH_MAX];
+    uint32_t used = 0;
+
+    for (uint32_t i = 0; i < part->head.count; i++) {
+        if (part->same[i]) {
+            continue;
+        }
+        uint32_t first = g2_part_slot(i) * CONS32_GFX2_SLOT_WORDS;
+        for (uint32_t j = 0; j < G2_SLOT_USED; j++) {
+            uint32_t value = part->slot[i][j];
+            if (value != shadow.slot[i][j]) {
+                pairs[2u * used] = first + j;
+                pairs[2u * used + 1u] = value;
+                shadow.slot[i][j] = value;
+                if (++used == GFX_PATCH_MAX) {
+                    w->status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PATCH,
+                                              (uint32_t)pairs, used, g2_state.epoch);
+                    if (w->status) {
+                        return;
+                    }
+                    w->words += used;
+                    used = 0;
+                }
+            }
+        }
+    }
+    if (used) {
+        w->status = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PATCH, (uint32_t)pairs, used, g2_state.epoch);
+        if (!w->status) {
+            w->words += used;
+        }
+    }
+}
+
 static void transfers_put(Writer *w, const G2Part *part)
 {
     uint32_t count = part->head.count;
+
+    if (!w->status && count <= shadow.slots_known && g2_state.task_known &&
+        !g2_state.probe && !g2_state.probe_before && program_limit() == 0xF0000000u) {
+        patch_transfers(w, part);
+        return;
+    }
 
     for (uint32_t i = 0; i < count; i++) {
         if (part->same[i] == 0) {

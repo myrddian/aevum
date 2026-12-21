@@ -11,7 +11,7 @@ module endpoint_test;
 	logic [31:0] data;
 	wire ready, error, irq, aux_valid, aux_write;
 	wire [2:0] refusal;
-	wire [15:0] aux_word;
+	wire [19:0] aux_word;
 	wire [31:0] rdata, aux_data;
 	wire signed [15:0] left, right;
 	logic aux_reply;
@@ -72,6 +72,41 @@ module endpoint_test;
 		transfer(0,'h604,0,1);
 		transfer(1,'h400,'h123456);
 		transfer(0,'h400,'h123456);
+	endtask
+
+	task automatic sample_limits;
+		transfer(1,'h000,'h400000,3);
+		transfer(1,'h000,'h3ffffc);
+		transfer(1,'h004,'h12345678);
+		transfer(0,'h000,0);
+		transfer(1,'h100,'h400000,3);
+		transfer(1,'h100,'h3ffff8);
+		transfer(1,'h104,'h3fffff);
+		transfer(1,'h108,'h3fffff);
+		transfer(1,'h110,65536);
+		transfer(1,'h11c,67,3); // Outside the 16-bit sample range.
+		transfer(1,'h11c,65);
+		frame();
+		repeat (64) @(posedge clk);
+		#1;
+		transfer(0,'h108,'h3ffff8); // Wrap the last byte to START.
+		transfer(1,'h11c,0);
+		transfer(1,'h100,'h1ffff8);
+		transfer(1,'h104,'h1fffff);
+		transfer(1,'h108,'h1fffff);
+		transfer(1,'h11c,67);
+		transfer(1,'h130,'h1ffff8);
+		transfer(1,'h134,'h200000);
+		transfer(1,'h138,'h1ffff8);
+		transfer(1,'h13c,2,3);
+		transfer(1,'h134,'h1fffff);
+		transfer(1,'h13c,2);
+		frame();
+		repeat (64) @(posedge clk);
+		#1;
+		transfer(0,'h108,'h1ffff8);
+		transfer(0,'h13c,0);
+		$display("PASS PCM 4 MiB cursor, last byte loop and last halfword replacement");
 	endtask
 
 	task automatic pcm;
@@ -149,6 +184,7 @@ module endpoint_test;
 		transfer(0,'h628,1);
 		transfer(0,'h60c,0);
 		$display("PASS warm reset and simultaneous tick / FRAME capture");
+		sample_limits();
 		$fclose(fd);
 		$finish;
 	end

@@ -5,6 +5,9 @@ module cons32_synth (
 	input logic clk, reset, tick, accept, writing,
 	input logic [11:0] offset,
 	input logic [31:0] data,
+	// A separate copy of data for the setup-word check keeps the bus_data
+	// capture on its own wire, so hold padding cannot delay this check.
+	input logic [31:0] shape_word,
 	output logic [31:0] q,
 	output logic [2:0] refusal,
 	output wire signed [21:0] left, right, send

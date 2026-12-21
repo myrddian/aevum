@@ -5,6 +5,17 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
+
+/* A protected V1 owner's guard checks the scene lease and the route together.
+ * Keep the separate lease check for paths without a guarded write. */
+static Cons32DeviceStatus descriptor_idle(void)
+{
+    if (!GFX_V2() && !gfx_state.scene && !gfx_state.detached && program_limit() == 0xF0000000u) {
+        return gfx_hardware_idle();
+    }
+    return gfx_scene_idle();
+}
 
 static bool background_valid(uint32_t layer, const Cons32GfxBackground *value)
 {
@@ -24,7 +35,7 @@ Cons32DeviceStatus gfx_scene_background(uint32_t layer, const Cons32GfxBackgroun
     if (!background_valid(layer, &value)) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_scene_idle();
+    Cons32DeviceStatus status = descriptor_idle();
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
@@ -89,21 +100,46 @@ Cons32DeviceStatus gfx_scene_sprite(uint32_t index, const Cons32GfxSprite *sprit
     if (!sprite_valid(&value)) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_scene_idle();
+    Cons32DeviceStatus status = descriptor_idle();
     if (status != CONS32_DEVICE_OK) {
         return status;
     }
-    uint32_t words[16] = {0};
+    uint32_t words[16];
+
+    /* The first four words are always written. Clear the remaining
+     * matrix and padding as a single block before packing. */
+    if (__builtin_fillw(words + 4, 0, 12)) {
+        return CONS32_DEVICE_REFUSED;
+    }
     sprite_words(&value, words);
     if (GFX_V2()) {
         return gfx2_scene_sprite(index, words);
+    }
+    if (!gfx_state.scene && !gfx_state.detached && program_limit() == 0xF0000000u) {
+        uint32_t binding = gfx_state.route | (gfx_state.front ? 256u : 0u) | (index << 9) |
+                           (gfx_state.raster << 16) | (gfx_state.mode << 24);
+        int32_t route = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SPRITE, (uint32_t)words,
+                                      gfx_state.flips, binding);
+        if (route < 0) {
+            return CONS32_GFX_REFUSED;
+        }
+        if (route == 2) {
+            return CONS32_DEVICE_BUSY;
+        }
+        return route == 1 ? CONS32_DEVICE_OK : CONS32_DEVICE_CONFLICT;
     }
     uint32_t enabled = gfx_irq_save();
     status = gfx_scene_guard();
     if (status == CONS32_DEVICE_OK) {
         volatile uint32_t *target = CONS32_SPRITE(index);
-        for (uint32_t i = 0; i < 16u; i++) {
-            target[i] = words[i];
+        if (program_limit() == 0xF0000000u && gfx2_upload_direct((const uint8_t *)words, 64u)) {
+            if (__builtin_movew(target, words, 16u)) {
+                status = CONS32_DEVICE_REFUSED;
+            }
+        } else {
+            for (uint32_t i = 0; i < 16u; i++) {
+                target[i] = words[i];
+            }
         }
     }
     gfx_irq_restore(enabled);
@@ -115,7 +151,7 @@ Cons32DeviceStatus gfx_sprites_disable(uint32_t first, uint32_t count)
     if (first > 128u || count > 128u - first) {
         return CONS32_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_scene_idle();
+    Cons32DeviceStatus status = count ? descriptor_idle() : gfx_scene_idle();
     if (status != CONS32_DEVICE_OK) {
         return status;
     }

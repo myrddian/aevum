@@ -15,8 +15,8 @@ import cpu "cons32:simulator/bindings"
 
 @(test)
 config_sizes :: proc(t: ^testing.T) {
-	testing.expect_value(t, config_device_bytes(EMULATOR_1_CONFIG), 40_294_272)
-	testing.expect_value(t, config_device_bytes(EMULATOR_2_MIN_CONFIG), 53_095_296)
+	testing.expect_value(t, config_device_bytes(EMULATOR_1_CONFIG), 40_295_552)
+	testing.expect_value(t, config_device_bytes(EMULATOR_2_MIN_CONFIG), 53_096_576)
 	testing.expect_value(t, config_bus_contract(EMULATOR_1_CONFIG), 8)
 	testing.expect_value(t, config_bus_contract(EMULATOR_2_MIN_CONFIG), 9)
 
@@ -35,12 +35,12 @@ config_sizes :: proc(t: ^testing.T) {
 @(test)
 compact_hardware :: proc(t: ^testing.T) {
 	system: Machine
-	testing.expect(t, !init(&system, ram_bytes = 32 * 1_048_576, config = V2_CONFIG))
-	if !testing.expect(t, init(&system, config = V2_CONFIG)) {
+	testing.expect(t, !init(&system, ram_bytes = 64 * 1_048_576, config = V2_CONFIG))
+	if !testing.expect(t, init(&system, ram_bytes = V2_RAM_BYTES, config = V2_CONFIG)) {
 		return
 	}
 	defer destroy(&system)
-	testing.expect_value(t, guest_features(t, &system), 8)
+	testing.expect_value(t, guest_features(t, &system), 24)
 	status, ok := video_peek(&system, 0x308)
 	testing.expect(t, ok)
 	testing.expect_value(t, status, 0x400)
@@ -48,7 +48,7 @@ compact_hardware :: proc(t: ^testing.T) {
 	defer delete(data)
 	testing.expect(t, !save_snapshot(&system, data))
 	testing.expect(t, reset(&system))
-	testing.expect_value(t, guest_features(t, &system), 8)
+	testing.expect_value(t, guest_features(t, &system), 24)
 }
 
 // SYSTEM_FEATURES, global sequencer register 018 (peripherals v12, system copies).
@@ -75,7 +75,7 @@ guest_features :: proc(t: ^testing.T, system: ^Machine) -> u32 {
 @(private = "file")
 expect_v2_machine :: proc(t: ^testing.T, system: ^Machine) {
 	testing.expect_value(t, system.config, EMULATOR_2_MIN_CONFIG)
-	testing.expect_value(t, len(system.devices), 53_095_296)
+	testing.expect_value(t, len(system.devices), 53_096_576)
 	testing.expect_value(t, cpu.cons32_cpu_observe(system.cpu_state, .Bus_Contract), 8 + 1)
 	version, ok := video_peek(system, GFX_VERSION)
 	testing.expect(t, ok)

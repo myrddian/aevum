@@ -6,6 +6,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 #include <string.h>
 
 /* Only a first edit adds a slot to the patch list. Further edits overwrite its
@@ -30,7 +31,7 @@ static bool owned(void)
 static bool buffer(const void *pointer, uint32_t size, uint32_t mask)
 {
     uint32_t address = (uint32_t)pointer;
-    uint32_t limit = *CONS32_RAM_SIZE;
+    uint32_t limit = program_limit();
     return address != 0 && (address & mask) == 0 && address < limit && size <= limit - address;
 }
 

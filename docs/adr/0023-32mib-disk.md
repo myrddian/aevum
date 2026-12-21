@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # 0023 · A 32 MiB disk
 
-**Status:** Accepted. The owner chose a fixed 32 MiB disk on 2026-11-28, over a disk sized per image and over a format change for more than 32 MiB. Items marked *ruling* were decided by the writer.
+**Status:** Superseded by [0074](0074-scsi-style-io-adapter.md) on 2026-12-20, which sizes each disk by its image. Accepted before that: the owner chose a fixed 32 MiB disk on 2026-11-28, over a disk sized per image and over a format change for more than 32 MiB. Items marked *ruling* were decided by the writer.
 
 ## Context
 

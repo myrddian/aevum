@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 #include <cons32_block.h>
 
@@ -74,6 +75,29 @@ static void route_snapshot(RouteSnapshot *s)
     s->status = s->route | (gfx_state.front ? front_bit : 0u);
 }
 
+/* Each aligned row fits a single 1 KiB VxD move. Avoid decoding
+ * and checkpointing a MOVER descriptor every 32 words. */
+static Cons32DeviceStatus copy_rows(uint32_t dst, const uint8_t *src, uint32_t stride,
+                                    uint32_t width, uint32_t height)
+{
+    for (uint32_t y = 0; y < height; y++) {
+        Cons32DeviceStatus status = gfx_guard(false);
+
+        while (status == CONS32_DEVICE_PENDING) {
+            gfx_wait(gfx_state.job.wait);
+            status = gfx_guard(false);
+        }
+        if (status) {
+            return status;
+        }
+        if (__builtin_movew((volatile uint32_t *)(dst + y * gfx_state.width),
+                            (const uint32_t *)(src + y * stride), width / 4u)) {
+            return CONS32_DEVICE_REFUSED;
+        }
+    }
+    return CONS32_DEVICE_OK;
+}
+
 /* One band of rows, its route check and its MOVER in one span with interrupts off. The check is
  * gfx_guard(false)'s, the route current and the Blitter idle, made inline; when it fails,
  * gfx_guard is asked which status to give, and the snapshot is taken again from the session, which
@@ -137,6 +161,10 @@ Cons32DeviceStatus gfx_raster_copy(int32_t x, int32_t y, const uint8_t *source, 
     route_snapshot(&route);
     cons32_rect_set(&rect, 0, 0, gfx_state.width, stride, width, 0);
     dst = gfx_pixel_address(x, y);
+    if (program_limit() == 0xF0000000u && ((dst | (uint32_t)source | stride | width) & 3u) == 0 &&
+        gfx2_upload_direct(source, (height - 1u) * stride + width)) {
+        return copy_rows(dst, source, stride, width, height);
+    }
     while (row < height) {
         uint32_t rows = height - row < band ? height - row : band;
         status = copy_band(&route, &rect, dst + row * gfx_state.width, source + row * stride, rows);

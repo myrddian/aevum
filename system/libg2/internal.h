@@ -15,9 +15,17 @@
 #include <cons32_g2.h>
 #include <cons32_gfx2.h>
 
+/* User-mode IE is always set. Supervisor clients still need RDCTX. */
+bool g2_interrupts_enabled(void);
+
 #define G2_PASS_TRANSFERS 223u
 #define G2_PASS_WORDS (G2_PASS_TRANSFERS + GFX2_COPY_VIEWS / 2 * (GFX2_COPY_WORDS - 1))
 #define G2_ASSET_BASE 0x800000u /* the asset heap runs to VRAM_SIZE - 1 */
+/* True-colour raster pages (ADR 0071): 3 MiB each, below the asset heap. g2_tc_reset empties the
+ * batch of truecolour.c (the open). */
+#define G2_TC_PAGE0 0x000000u
+#define G2_TC_PAGE1 0x300000u
+void g2_tc_reset(void);
 #define G2_SETTLE_FRAMES 64u /* the most vertical blanks a wait for one frame takes */
 #define G2_DISPLAY_WORDS 7u
 #define G2_SYSTEM_V2 0x8u /* SYSTEM_FEATURES bit 3: the machine has the V2 device */
@@ -47,12 +55,14 @@ typedef struct {
 typedef struct {
     bool open; /* a session exists, from the claim to the close */
     bool single_raster; /* the single-raster board has no presentation or glyph windows */
+    bool truecolour; /* RASTER bit 1: XRGB raster pages, drawn only in raw mode (truecolour.c) */
     bool opening; /* the open has not yet published its bind frame */
     int32_t owner; /* the task that opened */
     uint32_t mode; /* CONS32_G2_1024 or CONS32_G2_640 */
     uint32_t raster; /* RASTER and MODE as the session set them */
     uint32_t display_mode;
     uint32_t epoch; /* the graphics epoch the session holds the device in */
+    bool writable; /* a protected raw bank has settled since the last commit */
     bool raw; /* raw list mode (raw.c): the program owns the list bank and slots 1 to 254 */
     bool free_running; /* a raw list committed with REPEAT runs, with STOP and ONCE clear */
     /* MODE, RASTER and the five presentation registers as the open found them. */
@@ -327,8 +337,9 @@ bool g2_raw_names(uint32_t vram, uint32_t bytes);
 void g2_raw_named_reset(void);
 void g2_raw_named_write(uint32_t slot, const uint32_t *words);
 bool g2_raw_has_scene(void);
+#define G2_PULL_WORDS 16384u /* the most words one DOWNLOAD request moves */
 uint32_t g2_dma_plan(uint8_t *out, uint32_t bytes, bool fixed);
-Cons32DeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words);
+Cons32DeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words, uint32_t *moved);
 void g2_raw_named_commit(uint32_t stamp, bool repeat);
 
 #endif

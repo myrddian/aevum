@@ -47,7 +47,9 @@ open_desktop :: proc(options: Options) -> bool {
 	}
 	ran := open_window(&system, options)
 	reported := options.hotspots == "" || machine.write_hotspots(&system, options.hotspots)
-	return machine.close_disk_session(&system) && ran && reported
+	closed := machine.close_disk_session(&system)
+	saved := machine.save_disk_slots(&system)
+	return closed && saved && ran && reported
 }
 
 open_window :: proc(system: ^machine.Machine, options: Options) -> bool {

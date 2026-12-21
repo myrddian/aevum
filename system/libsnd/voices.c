@@ -5,6 +5,7 @@
  */
 
 #include "internal.h"
+#include "../include/address_limit.h"
 
 bool snd_valid_voice(const SndVoiceSpec *spec)
 {
@@ -113,6 +114,28 @@ Cons32DeviceStatus snd_voice_configure(uint32_t handle, const SndVoiceSpec *spec
         return CONS32_DEVICE_INVALID;
     }
     snd_backend_voice_configure((uint32_t)index, spec);
+    return CONS32_DEVICE_OK;
+}
+
+Cons32DeviceStatus snd_voice_trigger(uint32_t handle, const SndVoiceSpec *spec)
+{
+    Cons32DeviceStatus status = snd_owner();
+    if (status) {
+        return status;
+    }
+    int32_t index = find_voice(handle);
+    if (index < 0 || !snd_valid_voice(spec)) {
+        return CONS32_DEVICE_INVALID;
+    }
+#ifdef __CONS32__
+    if (!snd_session.compact && program_limit() == 0xF0000000u) {
+        int32_t code = DriverRequest(DRIVER_SOUND, SOUND_REQUEST_NOTE, index, (uint32_t)spec, 0);
+        return code ? CONS32_DEVICE_REFUSED : CONS32_DEVICE_OK;
+    }
+#endif
+    snd_backend_voice_gate(index, 0);
+    snd_backend_voice_configure(index, spec);
+    snd_backend_voice_gate(index, 1);
     return CONS32_DEVICE_OK;
 }
 

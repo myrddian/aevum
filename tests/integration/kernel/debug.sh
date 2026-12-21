@@ -76,7 +76,10 @@ steps() {
 
 top=$print_shim
 pc=$print_shim
-patch=12582896 # 00BFFFF0, the last word of the page pool, which no task here uses
+# Keep the placeholder below the 32 MiB profile's kernel and stack reserve.
+pool_end=$((0x01c00000))
+stack_base=$((0x01e00000))
+patch=$((pool_end - 16))
 steps probe
 top=$(value 1 '.crash.backtrace[0].address')
 pc=$(value 1 '.crash.pc')
@@ -92,18 +95,18 @@ expect_lines 2 '/> run /BIN/TST/HELLO' '/>' "HELLO from HolyC32" "exit 0"
 trap_pc=$(printf '%08x' "$pc")
 expect_lines 3 '/> run /BIN/TST/BADPTR' '/>' "TRAP task 5 BADPTR: reason 12 at $trap_pc" "exit -1"
 
-# The crash: reason 12, a bus error at 01000000, in task 5, with the CPU running on. The top of
+# The crash: reason 12, a bus error at 02000000, in task 5, with the CPU running on. The top of
 # the backtrace, BADPTR's __cc_entry calling main, and the PC resolve into BADPTR's code.
 result 1 '.kernel == true and .stopped == false and .delivery_in_progress == false and .trap == null and
     .cpu.fault == "None" and
     (.crash | .sequence == 1 and .task == 5 and .name == "BADPTR" and .reason == 12 and
-        .fault_address == 16777216 and (.backtrace | length) >= 1 and
+        .fault_address == 33554432 and (.backtrace | length) >= 1 and
         (.backtrace[0].symbol | startswith("BADPTR+")) and (.pc_symbol | startswith("BADPTR+")))'
 symbol=$(value 1 '.crash.backtrace[0].symbol')
 result 2 ".name == \"BADPTR\" and .kind == \"Program\" and .task == 5 and .symbol == \"$symbol\" and
     .address == $top and .shim == 0 and .target + .offset == $top"
 result 3 ".name == \"BADPTR\" and .symbol == \"$(value 1 '.crash.pc_symbol')\""
-result 4 ".name == \"Print\" and .shim == $print_shim and .target >= 12582912 and .target < 14680064 and
+result 4 ".name == \"Print\" and .shim == $print_shim and .target >= $pool_end and .target < $stack_base and
     .withdrawn == false"
 result 5 ".symbol == \"Print+4\" and .kind == \"Shim\" and .shim == $print_shim and .task == null"
 
@@ -128,9 +131,9 @@ jq -e -s '
 ' "$out" >/dev/null || fail "task_list and ps differ: $(jq -s -c 'map(select(.id == 1005 or .id == 2006))' "$out")"
 
 # The patch lands in PATCHME's code block, at the low end of the page pool, which starts at
-# 00004000 and ends below the kernel at 00C00000 or above, and the value it prints after the key is
+# 00004000 and ends below the kernel at 01C00000 or above, and the value it prints after the key is
 # the patched one.
-[ "$patch" -ge 16384 ] && [ "$patch" -lt 12582912 ] || fail "PATCHME's word $patch is outside the pool's low end"
+[ "$patch" -ge 16384 ] && [ "$patch" -lt "$pool_end" ] || fail "PATCHME's word $patch is outside the pool's low end"
 # BADPTR's block is free once it has crashed, so a lookup of its old top address no longer names it
 # (it names PATCHME, or nothing, wherever the loader put PATCHME), a lookup of the word PATCHME
 # shows names PATCHME, and the crash report still names BADPTR, as it was at the crash.

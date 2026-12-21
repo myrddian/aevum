@@ -79,7 +79,14 @@ def winner():
         m.step(50_000_000)
         menu(m)
         key(m, "2")
+        # Native Lisp and the program image page in before first play.
+        # Start measuring moves only when the winner picture is visible.
         seconds(m, 9)
+        for _ in range(12):
+            if m.tool("video_inspect")["width"] == 640:
+                break
+            seconds(m, 1)
+        seconds(m, 4)
         for moves, limit in ((32, 140), (4, 24)):
             if moves == 4:
                 # Reclaim the display from the same listener, with the original stride.

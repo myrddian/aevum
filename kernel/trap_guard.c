@@ -21,16 +21,17 @@ static ElfText owner_text(const Task *owner)
  * rules out even addresses inside preceding long operands. */
 static bool text_starts(const Task *owner, uint32_t first, uint32_t second)
 {
-    ElfText text = owner_text(owner);
+    return owner->code_block && trap_text_starts(owner->code_block, owner->text_bytes,
+                                                first - owner->code_block, second - owner->code_block);
+}
+
+bool trap_text_starts(uint32_t block, uint32_t size, uint32_t first, uint32_t second)
+{
+    ElfText text = {(const uint8_t *)block, size, NULL};
     uint32_t offset = 0;
     ElfInstruction ins;
     bool found_first = false;
 
-    if (owner->code_block == 0 || first < owner->code_block || second < owner->code_block) {
-        return false;
-    }
-    first -= owner->code_block;
-    second -= owner->code_block;
     if (first > second) {
         uint32_t swap = first;
 

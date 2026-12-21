@@ -14,7 +14,7 @@
  * an instruction's length and legality cost a load and a compare, and only a long instruction
  * touches the starts map, since every halfword but a long operand's two starts an instruction. */
 
-/* Each opcode byte's form. Opcodes left out, 44 and 4B to FD and FF, are no stock instruction.
+/* Each opcode byte's form. Opcodes left out, 44, 53 to FD and FF, are no stock instruction; 52 is SYSCALL.
  * The values let one signed compare pass an ordinary short instruction, one that is legal with
  * no further check and is no transfer: its extension is below its form. A plain opcode admits
  * only extension 0 and one with a non-transfer operand any byte, and the rest admit none. The
@@ -50,6 +50,7 @@ static const int16_t forms[256] = {
     [OP_XCH] = FORM_OPERAND, [OP_PUT] = FORM_OPERAND, [OP_STACKROOM] = FORM_PLAIN,
     [OP_LIVEPAIR] = FORM_PLAIN, [OP_MULH] = FORM_PLAIN, [OP_MULQ16] = FORM_PLAIN,
     [OP_MULW] = FORM_PLAIN, [OP_RESTORE] = FORM_PLAIN, [OP_EI_RET] = FORM_PLAIN,
+    [OP_SYSCALL] = FORM_PLAIN,
     [0xfe] = FORM_LONG,
 };
 

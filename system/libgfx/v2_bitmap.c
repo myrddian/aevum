@@ -42,7 +42,7 @@ static Cons32DeviceStatus flush_named(uint32_t base, bool sleeps)
  * that was discarded names nothing any more. */
 Cons32DeviceStatus gfx2_bitmap_idle(uint32_t base)
 {
-    bool sleeps = __builtin_rdctx(7) != 0;
+    bool sleeps = GFX_CAN_SLEEP();
     uint32_t stamp;
     Cons32DeviceStatus status = flush_named(base, true);
 

@@ -14,7 +14,7 @@
 
 #define FAST_PERIOD 16000u /* edges per tick while EXPORT and USE sleep */
 #define ARGS_PASSED 77
-#define UNMAPPED 0x01000000u
+#define UNMAPPED (*CONS32_RAM_SIZE)
 #define REASON_BUS_ERROR 12u
 
 /* Crash record word indexes (spec/abi/kernel-v1.md#crash-record). */
@@ -133,7 +133,7 @@ bool test_load_libc(void)
     return load_unchanged(&before);
 }
 
-/* BADPTR's bus error at 01000000 is recorded, and its block and heap are freed. */
+/* BADPTR's bus error beyond RAM is recorded, and its block and heap are freed. */
 bool test_load_badptr(void)
 {
     const uint32_t *record = kernel_crash_record;

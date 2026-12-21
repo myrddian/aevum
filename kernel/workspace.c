@@ -69,7 +69,7 @@ bool workspace_in_scope(const KPath *path)
 
     memset(work, 0, NAME_BYTES);
     memcpy(work, "WORK", 4);
-    return path->count != 0 && entry_name_equal(path->names[0], work);
+    return path->target == volume_root && path->count != 0 && entry_name_equal(path->names[0], work);
 }
 
 static void store_word(uint8_t *out, uint32_t value)

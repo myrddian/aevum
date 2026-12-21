@@ -159,6 +159,28 @@ static I32 ClientOpen(class GuiState *g, KMessage *msg)
     return slot < 0 ? slot : 0;
 }
 
+// Keep each patch as well as the bounding box, so the upload can pack them
+// side by side: two columns far apart cost two columns, not the span between.
+// An overlapping patch joins the one it overlaps; too many fall back to the box.
+static U0 PatchPart(class Pane *p, I32 *rect)
+{
+    I32 n = p->patch_part_count;
+    I32 merged[4];
+    for (I32 i = 0; i < n && n <= GUI_PATCH_PARTS; i++) {
+        I32 *part = p->patch_parts + i * 4;
+        if (rect[0] < part[0] + part[2] && part[0] < rect[0] + rect[2] &&
+            rect[1] < part[1] + part[3] && part[1] < rect[1] + rect[3]) {
+            PixelsUnion(rect, part, merged);
+            memcpy(part, merged, sizeof(merged));
+            return;
+        }
+    }
+    if (n < GUI_PATCH_PARTS) {
+        memcpy(p->patch_parts + n * 4, rect, sizeof(merged));
+    }
+    p->patch_part_count = n < GUI_PATCH_PARTS ? n + 1 : GUI_PATCH_PARTS + 1;
+}
+
 // A patch leaves ownership unchanged. Copy before acknowledging so the
 // client can immediately reuse its back page, even while hidden or lent.
 static I32 ClientPatch(class Pane *p, GuiPatch *patch)
@@ -173,23 +195,22 @@ static I32 ClientPatch(class Pane *p, GuiPatch *patch)
     }
     I32 at = y * stride + x;
     U8 *src = p->shared_base + patch->page.offset;
-    if (w == stride) {
+    if (w == stride && !(w & 3)) {
+        __builtin_movew((U32 *)(p->surface + at), (U32 *)(src + at), w * h / 4);
+    } else if (w == stride) {
         __builtin_moveb(p->surface + at, src + at, w * h);
-    } else if (!((x | w) & 3)) {
-        for (I32 row = 0; row < h; row++) {
-            __builtin_movew((U32 *)(p->surface + at), (U32 *)(src + at), w / 4);
-            at += stride;
-        }
     } else {
-        for (I32 row = 0; row < h; row++) {
-            __builtin_moveb(p->surface + at, src + at, w);
-            at += stride;
+        Cons32Rect part;
+        cons32_rect_set(&part, p->surface + at, src + at, stride, stride, w, h);
+        if (cons32_copy_rect(&part)) {
+            return KERR_IO;
         }
     }
     I32 rect[4] = {x, y, w, h};
     I32 merged[4];
     PixelsUnion(rect, p->patch, merged);
     memcpy(p->patch, merged, sizeof(merged));
+    PatchPart(p, rect);
     return 0;
 }
 
@@ -197,6 +218,7 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
 {
     KSharedRange range;
     GuiPatch patch;
+    GuiPatchPair pair;
     I32 i;
     class Pane *p;
     U32 bytes;
@@ -206,6 +228,9 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
     }
     if (msg->type == GUI_CLOSE && msg->size == sizeof(I32)) {
         memcpy(&range.handle, msg->data, sizeof(I32));
+    } else if (msg->type == GUI_PRESENT_RECT && msg->size == sizeof(pair)) {
+        memcpy(&pair, msg->data, sizeof(pair));
+        range = pair.page;
     } else if (msg->type == GUI_PRESENT_RECT && msg->size == sizeof(patch)) {
         memcpy(&patch, msg->data, sizeof(patch));
         range = patch.page;
@@ -240,9 +265,24 @@ static I32 ClientRequest(class GuiState *g, KMessage *msg)
         }
 #endif
         if (msg->type == GUI_PRESENT_RECT) {
+            if (msg->size == sizeof(pair)) {
+                // Validate both before changing the front page.
+                I32 *r = pair.rects + 4;
+                if (r[0] < 0 || r[1] < 0 || r[2] < 1 || r[3] < 1 ||
+                    r[0] > p->surface_w - r[2] || r[1] > p->surface_h - r[3]) {
+                    return KERR_INVALID;
+                }
+                patch.page = range;
+                memcpy(&patch.x, pair.rects, 4 * sizeof(I32));
+                if (ClientPatch(p, &patch)) {
+                    return KERR_INVALID;
+                }
+                memcpy(&patch.x, r, 4 * sizeof(I32));
+            }
             return ClientPatch(p, &patch);
         }
         memset(p->patch, 0, sizeof(p->patch));
+        p->patch_part_count = 0;
         p->surface = p->shared_base + range.offset;
         p->shared_dirty = true;
         return 0;

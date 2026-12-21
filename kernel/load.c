@@ -19,7 +19,10 @@
  * task_end frees them (load_task_end) and nothing is left behind. */
 
 /* What a run gives the new task: its name, arguments, priority and heap size. */
+ProgramPrepare program_prepare;
+
 typedef struct LoadRequest {
+    bool privileged;
     char name[TASK_NAME_SIZE];
     TaskArgs args;
     int32_t priority;
@@ -169,6 +172,26 @@ static void report_missing(const ElfObject *object, const char *missing, const c
     console_print("TaskRun: unresolved symbol %s\n", missing);
 }
 
+/* Resolve the public contract before allocating a task ID. The child
+ * relocates into its own pages later. Private symbols need no space
+ * in the global export table, but may not replace kernel services. */
+static int32_t check_private(const ElfObject *object, const char *name)
+{
+    for (uint32_t i = object->first_global; i < object->symbol_count; i++) {
+        ElfSymbol symbol;
+        elf_symbol(object, i, &symbol);
+        if (symbol.section == ELF_SHN_UNDEF && !SymLookup(symbol.name)) {
+            report_missing(object, symbol.name, name);
+            return KERR_UNRESOLVED;
+        }
+        if (exported(&symbol) && SymLookup(symbol.name)) {
+            console_print("TaskRun: symbol %s is exported already\n", symbol.name);
+            return KERR_EXISTS;
+        }
+    }
+    return 0;
+}
+
 /* The pages that hold bytes, at least one. */
 static uint32_t pages_for(uint32_t bytes)
 {
@@ -187,6 +210,33 @@ static uint32_t take_block(Task *self, uint32_t bytes)
     self->load_pages = block != 0 ? pages : 0;
     kernel_unlock();
     return block;
+}
+
+/* The child takes the file run before it becomes runnable. No physical
+ * code address or symbols are published for a user program. */
+static int32_t start_user(Task *self, const ElfObject *object, const LoadRequest *request)
+{
+    Task *task;
+    int32_t id = KERR_INVALID;
+
+    kernel_lock();
+    if (pipe_bindable(self, request->pipe_input, request->pipe_output)) {
+        id = program_prepare(self, object, request->name, request->priority, request->heap_pages,
+                             &request->args, &task);
+    }
+    if (id >= 0) {
+        if (request->wait_on_exit) {
+            self->waiting_for = id;
+        }
+        pipe_bind(task, request->pipe_input, request->pipe_output);
+        if (task->pipe_suspended) {
+            task->entry->state = TASK_BLOCKED;
+        } else {
+            task_start(task);
+        }
+    }
+    kernel_unlock();
+    return id;
 }
 
 /* Places, links and starts the object at self->load_file. The heap is the larger of the
@@ -208,6 +258,10 @@ static int32_t link_program(Task *self, uint32_t size, LoadRequest *request)
     asked = heap_request(&object);
     if (asked > request->heap_pages) {
         request->heap_pages = asked;
+    }
+    if (program_prepare && !request->privileged) {
+        result = check_private(&object, request->name);
+        return result ? result : start_user(self, &object, request);
     }
     image = reloc_image_size(&object);
     if (image == 0 || image > pool_pages() * PAGE_SIZE) {
@@ -310,7 +364,8 @@ static int32_t run_text(const char *path, const char *args, LoadRequest *request
 int32_t TaskRunWith(const char *path, const char *args, int32_t priority, uint32_t heap_pages)
 {
     LoadRequest request = {0};
-    request.priority = priority;
+    request.privileged = (priority & TASK_RUN_PRIVILEGED) != 0;
+    request.priority = priority & ~TASK_RUN_PRIVILEGED;
     request.heap_pages = heap_pages == 0 ? DEFAULT_HEAP_PAGES : heap_pages;
     return run_text(path, args, &request);
 }

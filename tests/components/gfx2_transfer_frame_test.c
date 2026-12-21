@@ -260,7 +260,8 @@ static void edge_of_memory(void)
     assert(gfx2_commit(state) == 0);
     gfx2_run_frame(state);
     assert(gfx2_reg(state, FRAME_STARTED) == 1);
-    assert(gfx2_vram(state)[GFX2_MIN_VRAM - 1] == 0xa5 && state[GFX2_MIN_BYTES - 1] == 0xa5);
+    assert(gfx2_vram(state)[GFX2_MIN_VRAM - 1] == 0xa5 &&
+           state[GFX2_MIN_BYTES - CONS32_ADAPTER_BYTES - 1] == 0xa5);
     assert(gfx2_tram_input(state)[GFX2_MIN_INPUT - 1] == 0xa5);
     assert(gfx2_tram_input(state)[GFX2_MIN_INPUT - 16] == 0);
     assert(gfx2_tram_map(state)[GFX2_MIN_MAP - 1] == 0xa5);

@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Usage: snd_core.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND
+# Usage: snd_core.sh MCP KERNEL CC LD DISK-TOOL SYSTEM-IMG LIBC LIBSND SUPERVISOR
 set -eu
 
 mcp=$1
@@ -60,13 +60,6 @@ command_pieces 'run CC -c client.HC'
 command_pieces 'run LD -o HSOUND client.o /SYS/LIB/LIBSND.O'
 cmd 'run ./HSOUND' 25000000
 cmd 'run ./CSOUND' 50000000
-keys 'run ./CSOUND lifecycle\n'
-clocks 50000000
-# The fixture loads a second copy of LIBSND for each of three child tasks.
-clocks 50000000
-# Allow the linked synth clip code and state to finish loading in the child runs.
-clocks 10000000
-screen
 cmd 'run ./CSOUND hold &' 35000000
 call sound_inspect
 call sound_measure '{"clocks":16000000}'
@@ -77,8 +70,6 @@ expect_lines 2 '/SND> run CC -c client.HC' '/SND>' 'exit 0'
 expect_lines 3 '/SND> run LD -o HSOUND client.o /SYS/LIB/LIBSND.O' '/SND>' 'exit 0'
 expect_lines 4 '/SND> run ./HSOUND' '/SND>' 'exit 79'
 expect_lines 5 '/SND> run ./CSOUND' '/SND>' 'exit 77'
-expect 6 '/SND> run ./CSOUND lifecycle' '
-    any(.[]; startswith("TRAP task ") and contains("reason 12")) and any(.[]; . == "exit 78")'
 jq -e -s '
     (map(select(.id == 2001))[0].result.structuredContent) as $sound |
     ($sound.channels[0] | .control == 1 and .rate == 65536 and .pan == 0) and
@@ -91,6 +82,21 @@ for output in client.o HSOUND; do
     "$disk_tool" "$scratch/snd-out.img" get "/SND/$output" "$scratch/guest-$output"
     cmp "$scratch/$output" "$scratch/guest-$output" || fail "guest $output differs from the host build"
 done
+
+# The parent inspects another task's live channel and post-mortem
+# registers without holding the sound claim.
+kernel=$9
+start lifecycle
+keys 'run /SND/CSOUND lifecycle\n'
+clocks 50000000
+# The fixture loads a second copy of LIBSND for each of three child tasks.
+clocks 50000000
+# Allow the linked synth clip code and state to finish loading in the child runs.
+clocks 10000000
+screen
+finish "$scratch/snd.img"
+expect 1 '/> run /SND/CSOUND lifecycle' '
+    any(.[]; startswith("TRAP task ") and contains("reason 12")) and any(.[]; . == "exit 78")'
 
 echo "libsnd: guest C and HolyC32, sample arena, voices, task cleanup and stereo playback passed"
 

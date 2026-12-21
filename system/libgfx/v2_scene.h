@@ -55,6 +55,7 @@ typedef struct {
     uint32_t layer[2][8];
     uint32_t enabled[GFX2_SPRITES / 32u]; /* a bit for each enabled sprite */
     uint32_t dirty[GFX2_SPRITES / 32u]; /* a bit for each sprite whose slot is out of date */
+    uint32_t changed[GFX2_SPRITES / 32u]; /* edits since the saved front, independent of slot writes */
     uint32_t sprites[GFX2_SPRITES][GFX2_SPRITE_WORDS];
     uint32_t cost[GFX2_SPRITES];
     uint32_t source[GFX2_SPRITES], end[GFX2_SPRITES];
@@ -220,6 +221,7 @@ typedef struct {
 
 #define GFX2_PART_LAST 1021u /* the last word a command may take: the closing JUMP is in 1,022 */
 
+extern uint32_t gfx2_scene_draft[];
 void gfx2_part_begin(Gfx2Part *part);
 void gfx2_part_command(Gfx2Part *part, uint32_t header, uint32_t cost);
 void gfx2_part_argument(Gfx2Part *part, uint32_t value);
@@ -230,6 +232,7 @@ bool gfx2_part_end(Gfx2Part *part);
 void gfx2_scene_surface(Gfx2Part *part, uint32_t slot, uint32_t base, uint32_t size,
                         uint32_t stride, uint32_t word3);
 void gfx2_scene_withdraw(void);
+void gfx2_scene_withdrawn(void);
 void gfx2_scene_surfaces_reset(void);
 
 /* v2_scene_build.c: the scene part of a scene: its loads, then the bands in painter's order.

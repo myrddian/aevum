@@ -99,9 +99,9 @@ int32_t fs_begin(const char *path, KPath *resolved)
         return KERR_INVALID;
     }
     fs_enter();
-    result = fat_status();
+    result = path_parse(sched_current()->cwd, path, resolved);
     if (result == 0) {
-        result = path_parse(sched_current()->cwd, path, resolved);
+        result = volume_select(resolved->target);
     }
     if (result != 0) {
         fs_leave();

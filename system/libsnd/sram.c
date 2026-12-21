@@ -8,10 +8,11 @@
 
 #if __CONS32_PROFILE__
 #include <cons32.h>
+#include "../include/address_limit.h"
 
 #define OUTW_BATCH 32u
 
-static bool can_output_words(const uint8_t *data, uint32_t words)
+bool snd_can_output_words(const uint8_t *data, uint32_t words)
 {
     uint32_t start = (uint32_t)data;
     uint32_t limit = __builtin_rdctx(2);
@@ -63,13 +64,27 @@ static uint32_t write_tail(uint32_t address, const uint8_t *data, uint32_t lengt
 Cons32DeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uint32_t length)
 {
     uint32_t staging[OUTW_BATCH];
+
+    /* In user mode the sound claim is exclusive. The VxD limits the
+     * physical transfers and checks the source one page at a time. */
+    if (program_limit() == 0xF0000000u && length >= 4u && snd_can_output_words(data, length / 4u)) {
+        uint32_t words = length / 4u;
+
+        if (__builtin_mmio_write32(CONS32_SOUND_SRAM_ADDR, address) ||
+            __builtin_outw(CONS32_SOUND_SRAM_DATA, (const uint32_t *)data, words)) {
+            return CONS32_DEVICE_REFUSED;
+        }
+        address += words * 4u;
+        data += words * 4u;
+        length -= words * 4u;
+    }
     while (length >= 4u) {
         uint32_t words = length / 4u;
         if (words > OUTW_BATCH) {
             words = OUTW_BATCH;
         }
         const uint32_t *batch = (const uint32_t *)data;
-        if (!can_output_words(data, words)) {
+        if (!snd_can_output_words(data, words)) {
             for (uint32_t i = 0; i < words; i++) {
                 staging[i] = pack(data + i * 4u, 4u);
             }

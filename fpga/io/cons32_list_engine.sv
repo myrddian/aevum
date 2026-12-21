@@ -163,7 +163,8 @@ module cons32_list_engine #(parameter integer RAM_BITS=24) (
 				3: readback[8:0] = occupancy;
 				4: readback = video_frame;
 				5: readback = underruns;
-				6: readback = 3;
+				// Sector and console copy, and the I/O adapter of peripherals v15.
+				6: readback = 19;
 				default: ;
 			endcase
 		end

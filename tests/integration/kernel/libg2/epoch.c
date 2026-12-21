@@ -16,7 +16,8 @@
  * call that tests the epoch is LOST, a fence from before is LOST, the calls that do not test it
  * work, and after g2_restore a frame draws and publishes again. A finite timeout ends after its
  * blanks while a long frame runs, and a raw list running freely when the screen goes and comes
- * back is LOST until g2_restore and g2_raw_begin, after which it runs again. Other arguments run
+ * back is LOST until g2_restore and g2_raw_begin, after which it runs again. A device LOST is
+ * LOST until g2_restore too (epoch_lost.c). Other arguments run
  * the handover sweep (epoch_race.c) and the hold (epoch_hold.c). */
 
 #define PROGRAM EPOCH_PROGRAM
@@ -29,7 +30,7 @@
 #define SURFACE_8BPP 0x80000003u
 #define SLOT_ASSET 5u
 #define SLOT_FILL 40u
-#define LONG_FRAMES 40u /* long frames committed, each about 930,000 edges, until the borrow */
+#define BORROW_PORT "g2.borrow"
 #define BORROWER_DELAY_MS 300u
 #define BORROWER_STAY_MS 500u
 
@@ -62,30 +63,32 @@ uint32_t epoch_graphics_event(void)
 }
 
 /* The borrower: its open borrows the lent screen and publishes its bind frame. */
-static int32_t borrower(void)
+static int32_t borrower(bool synchronize)
 {
     TaskSleep(BORROWER_DELAY_MS);
+    if (synchronize) {
+        KMessage ready = {0}, reply;
+        CHECK(MsgSend(PortFind(BORROW_PORT), &ready, &reply) == 0);
+        TaskSleep(2); /* Let the lender enter GraphicsWait on the running frame. */
+    }
     Cons32DeviceStatus status = g2_open(CONS32_G2_640, 0);
     TaskSleep(BORROWER_STAY_MS);
     return status == CONS32_DEVICE_OK ? 0 : 1;
 }
 
-/* Long frames and waits for their publication until one wait ends in CONFLICT: the borrow woke
- * it (kernel v9 §The epoch: each rise readies every GraphicsWait sleeper), before its frame was
- * published, so the wake was the epoch's and not the publication's. */
-static int32_t asleep_at_borrow(uint32_t *fence)
+/* Start the borrow inside a running long frame. A delay measured from process
+ * launch can instead land on publication when disk or loader timings change. */
+static int32_t asleep_at_borrow(uint32_t *fence, int32_t port, int32_t child)
 {
-    for (uint32_t i = 0; i < LONG_FRAMES; i++) {
-        OK(epoch_long_part(fence));
-        uint32_t published = *FRAME_PUBLISHED;
-        Cons32DeviceStatus status = g2_frame_wait(*fence, CONS32_G2_PUBLISHED, FOREVER);
-        if (status == CONS32_DEVICE_CONFLICT) {
-            CHECK(*FRAME_PUBLISHED == published);
-            return 0;
-        }
-        OK(status);
-    }
-    return __LINE__;
+    KMessage ready;
+    CHECK(MsgReceive(port, &ready, MSG_WAIT) == 0 && ready.sender == (uint32_t)child);
+    OK(epoch_long_part(fence));
+    OK(g2_frame_wait(*fence, CONS32_G2_STARTED, FOREVER));
+    uint32_t published = *FRAME_PUBLISHED;
+    CHECK(MsgReply(ready.token, &ready) == 0);
+    CHECK(g2_frame_wait(*fence, CONS32_G2_PUBLISHED, FOREVER) == CONS32_DEVICE_CONFLICT);
+    CHECK(*FRAME_PUBLISHED == published);
+    return 0;
 }
 
 /* A one-blank timeout on a frame of about six blanks: PENDING after that blank, not at the
@@ -195,9 +198,12 @@ static int32_t lender(void)
         return timed;
     }
     CHECK(GraphicsLend(1) == 0);
-    int32_t child = TaskRunWith(PROGRAM, "borrower", TASK_INTERACTIVE, 0);
+    int32_t port = PortCreate(BORROW_PORT);
+    CHECK(port > 0);
+    int32_t child = TaskRunWith(PROGRAM, "waiting", TASK_INTERACTIVE, 0);
     CHECK(child > 0);
-    int32_t result = asleep_at_borrow(&fence);
+    int32_t result = asleep_at_borrow(&fence, port, child);
+    CHECK(PortClose(port) == 0);
     if (result == 0) {
         result = lent_away(&fence);
     }
@@ -205,6 +211,11 @@ static int32_t lender(void)
         result = lost_then_restored(fence, asset);
     }
     CHECK(TaskWait(child) == 0);
+    /* The device LOST injection bit belongs to the supervisor test.
+     * Normal handover and stale-session checks also run in user mode. */
+    if (result == 0 && !DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0)) {
+        result = epoch_device_lost(asset);
+    }
     return result != 0 ? result : raw_lost(asset);
 }
 
@@ -234,8 +245,8 @@ static int32_t run(int argc, char **argv)
 
 int32_t main(int argc, char **argv)
 {
-    if (argc > 1 && strcmp(argv[1], "borrower") == 0) {
-        return borrower();
+    if (argc > 1 && (strcmp(argv[1], "borrower") == 0 || strcmp(argv[1], "waiting") == 0)) {
+        return borrower(argv[1][0] == 'w');
     }
     if (argc > 1 && strcmp(argv[1], "racer") == 0) {
         return epoch_racer();
