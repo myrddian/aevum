@@ -157,6 +157,10 @@ static void top_bar(void)
     s.trial = true;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
            {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+    s.draft = true; /* Esc clears the line first */
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
+           {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
+    s.draft = false;
     s.panel = EDIT; /* Esc there does not leave the example */
     PLACED(s, TOP, {"Back", "", 0, 84}, {"Book", "F1", 84, 76}, {"Editor", "F2", 160, 84},
            {"Keep", "", 244, 124}, {"Inspect", "F3", 368, 112});
@@ -171,6 +175,10 @@ static void learn_bar(void)
     s.trial = s.learning = true;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
            {"Editor", "F2", 244, 124});
+    s.draft = true; /* Esc clears the line first */
+    PLACED(s, TOP, {"Back", "", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
+           {"Editor", "F2", 244, 124});
+    s.draft = false;
     s.solved = true;
     PLACED(s, TOP, {"Back", "Esc", 0, 84}, {"Hint", "F1", 84, 76}, {"Retry", "Ctrl+R", 160, 84},
            {"Editor", "F2", 244, 124}, {"Next", "Enter", 368, 112});

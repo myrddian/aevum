@@ -9,50 +9,33 @@ from pathlib import Path
 import subprocess
 
 from logo import key
-from logo_keys import EMPTY_PROMPT, PRESS, hint, run_all, shows
-from logo_walk import (DOWN, DRAFT, ENTER, ESC, F2, F4, F5, FILE, LEFT, RIGHT, RUN, RUNNING, STOP, TAB,
-                       UP, ctrl, press, typed)
+from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, code, hint, letters, prompt, run_all, shows
+from logo_walk import (DOWN, DRAFT, ENTER, ESC, F2, F4, F6, FILE, PAUSED, RIGHT, TAB, ctrl, press)
 
-HOME, PAGE_UP, DELETE, END, PAGE_DOWN = (key(scan) for scan in range(74, 79))
-F1, F3 = key(58), key(60)
+F1, HOME = key(58), key(74)
 CANCEL = "Cancel changes nothing." + PRESS
 SAVE = "Type a name   Enter: save   Esc: cancel"
 OPEN = "Up, Down: choose   Enter: open   Esc: cancel"
-EDITOR = "Type your program   F5: run   Esc: buttons"
 BOOK = "Enter: try it   Arrows: turn   Esc: back   Tab: buttons"
-SOLVED = "You did it!   Enter: go on   Tab: buttons"
 REPLACE = "Replace the existing file?"
 DISCARD = "Save failed. Leave unsaved work behind?"
-
-
-def letters(text):
-    return [0x07000000 | ord(c) for c in text]
+PICTURE = "Picture only. No turtle or controls."
+PROGRAM = "Saves the editor's code."
 
 
 def cancel_button(app):
     app.click(80, 220)
 
 
-def prompt(app, text):
-    """The draft, above the row of its cursor, and nothing after it."""
-    shows(app, 32, 384, text, 0, 128, rows=(0, 14))
-
-
 def name(app, text):
     shows(app, 20, 85, text, 0, 128)
-
-
-def code(app, *lines):
-    """The first lines of the editor. The cursor is at the end of the last one, past its text."""
-    for row, line in enumerate(lines):
-        if line:
-            shows(app, 32, 64 + 16 * row, line, 0, 8 * len(line))
 
 
 def saved(app, file):
     """What the disk image outside the guest holds."""
     for _ in range(20):
-        if app.m.tool("disk.checkpoint")["checkpoint"] == "Saved":
+        reply = app.m.request("tools/call", {"name": "disk.checkpoint", "arguments": {}})
+        if reply["structuredContent"]["checkpoint"] == "Saved":  # a busy disk is an error to tool()
             break
         app.m.step(5_000_000)
     else:
@@ -71,6 +54,39 @@ def write(app, text, file):
     hint(app, SAVE)
     app.send("\x08" * 8 + file + "\n", clocks=30_000_000)
     hint(app, EMPTY_PROMPT)
+
+
+def two_programs(app):
+    """TRIP holds FD 5. The editor holds FD 50, which is saved as TRIPS."""
+    write(app, "FD 5", "TRIP")
+    write(app, "FD 50", "TRIPS")
+
+
+def save_picture(app):
+    app.click(24, 12)
+    app.click(240, 186)
+    hint(app, SAVE)
+    shows(app, 16, 142, PICTURE, 0, 8 * len(PICTURE))
+
+
+def two_pictures(app):
+    """MYART holds clean paper. The paper has a line, and its Save picture screen is open."""
+    save_picture(app)
+    app.send(events=ENTER, clocks=30_000_000)
+    hint(app, EMPTY_PROMPT)
+    app.send("FD 60\n", clocks=25_000_000)
+    app.expect(240, 162, app.base)
+    save_picture(app)
+    return saved(app, "MYART.PIC")
+
+
+def change_trip(app):
+    """TRIP holds FD 5. The editor holds FD 50, still under the name TRIP."""
+    write(app, "FD 5", "TRIP")
+    app.send(events=F2)
+    app.send(events=ctrl(4))
+    app.send("FD 50")
+    press(app, F2, EMPTY_PROMPT)
 
 
 def asks(app, events, question):
@@ -92,9 +108,7 @@ def ways_out(app, events, question, back, unchanged):
 
 
 def enter_never_replaces(app):
-    write(app, "FD 5", "TRIP")
-    assert saved(app, "TRIP.LGO") == b"FD 5"
-    write(app, "FD 50", "TRIPS")
+    two_programs(app)
     app.send(events=ctrl(22))
     app.send("\x08")
     ways_out(app, ENTER, REPLACE, SAVE, lambda: name(app, "TRIP"))
@@ -115,6 +129,7 @@ def enter_never_replaces(app):
 
 
 def chosen_answers_work(app):
+    two_programs(app)
     app.send(events=ctrl(22))
     app.send("\x08")
     asks(app, ENTER, REPLACE)
@@ -135,35 +150,37 @@ def chosen_answers_work(app):
 
 
 def enter_never_replaces_a_picture(app):
-    app.click(24, 12)
-    app.click(240, 186)  # Save picture
-    hint(app, SAVE)
-    app.send(events=ENTER, clocks=30_000_000)
-    hint(app, EMPTY_PROMPT)
-    first = saved(app, "TRIP.PIC")
-    app.send("FD 60\n", clocks=25_000_000)
-    app.expect(240, 162, app.base)
-    app.click(24, 12)
-    app.click(240, 186)
-    kind = "Picture only. No turtle or controls."
+    first = two_pictures(app)
 
     def unchanged():
-        name(app, "TRIP")
-        shows(app, 16, 142, kind, 0, 8 * len(kind))
+        name(app, "MYART")
+        shows(app, 16, 142, PICTURE, 0, 8 * len(PICTURE))
     ways_out(app, ENTER, REPLACE, SAVE, unchanged)
-    assert saved(app, "TRIP.PIC") == first
+    assert saved(app, "MYART.PIC") == first
     asks(app, ENTER, REPLACE)
     app.send(events=TAB)
     app.send(events=TAB)
     app.send(events=ENTER, clocks=30_000_000)
     hint(app, EMPTY_PROMPT)
-    assert saved(app, "TRIP.PIC") != first
+    assert saved(app, "MYART.PIC") != first
+
+
+def save_as_keeps_the_kind(app):
+    """Save as goes on saving a picture. From a question about leaving, it saves the program."""
+    first = two_pictures(app)
+    asks(app, ENTER, REPLACE)
+    app.send(events=TAB)
+    press(app, ENTER, SAVE)
+    shows(app, 16, 142, PICTURE, 0, 8 * len(PICTURE))
+    app.send("2\n", clocks=30_000_000)
+    hint(app, EMPTY_PROMPT)
+    assert saved(app, "MYART2.PIC") != first
+    assert saved(app, "MYART.PIC") == first
 
 
 def enter_never_discards(app):
     """My work cannot be saved on this disk, so everything that would leave the picture asks."""
-    write(app, "FD 5", "TRIP")
-    write(app, "FD 50", "TRIPS")
+    two_programs(app)
     app.send("FD 60\n", clocks=25_000_000)
     app.expect(240, 162, app.base)
     app.send("LT 9")
@@ -200,6 +217,9 @@ def enter_never_discards(app):
 
 
 def enter_never_opens_over_work(app):
+    two_programs(app)
+    app.send("FD 60\n", clocks=25_000_000)
+    app.expect(240, 162, app.base)
     app.send(events=ctrl(18))
     hint(app, OPEN)
     app.send(events=DOWN)
@@ -214,6 +234,9 @@ def enter_never_opens_over_work(app):
 
 
 def second_shortcut_still_asks(app):
+    two_programs(app)
+    app.send("FD 60\n", clocks=25_000_000)
+    app.expect(240, 162, app.base)
     asks(app, ctrl(20), DISCARD)
     asks(app, ctrl(20), DISCARD)
     press(app, ENTER, EMPTY_PROMPT)
@@ -234,157 +257,80 @@ def second_shortcut_still_asks(app):
     shows(app, 12, 352, "Hello! Try FD 100 and press Enter.", 0, 320)
 
 
-def escape_clears_first(app):
-    app.send(events=ctrl(23))
-    app.send("FD 5")
-    hint(app, DRAFT)
+def discard_saves_the_program(app):
+    """The same Save as after Ctrl+Q in a picture's question, which then asks about leaving."""
+    two_pictures(app)
+    asks(app, ENTER, REPLACE)
+    asks(app, ctrl(20), DISCARD)
+    press(app, letters("S"), SAVE)
+    shows(app, 16, 142, PROGRAM, 0, 8 * len(PROGRAM))
+
+
+def fails(app, command, reason):
+    """Run a command that stays at the prompt after its error, then clear it."""
+    app.send(command + "\n", clocks=30_000_000)
+    shows(app, 12, 368, reason, 0, 400)
     press(app, ESC, EMPTY_PROMPT)
-    prompt(app, "")
-    app.expect(240, 132, app.base + 12)  # the dots of the challenge
+
+
+def stops(app, command, stop, error=False):
+    """Step over SAVE or LOAD, which act when the run ends, but end the run another way."""
+    app.send(command + ' "TRIP')
+    press(app, F6, PAUSED)
+    press(app, stop, DRAFT)
+    press(app, ESC, EMPTY_PROMPT)
+    if error:
+        fails(app, "FOO", "I don't know FOO")
+    app.send("RT 90\n", clocks=30_000_000)
+    hint(app, EMPTY_PROMPT)
+    assert saved(app, "TRIP.LGO") == b"FD 5"
     press(app, F2, EDITOR)
-    app.send(events=ESC)
-    press(app, ESC, EMPTY_PROMPT)
-    app.expect(240, 132, app.base + 12)
-    app.send(events=ESC)
-    app.expect(240, 132, app.base + 7)
+    code(app, "FD 50")
+    press(app, F2, EMPTY_PROMPT)
 
-    app.send(events=F1)
-    app.send(events=ENTER, clocks=25_000_000)
+
+def stopped_commands_never_act(app):
+    change_trip(app)
+    for command in ("SAVE", "LOAD"):
+        for stop in (ESC, ctrl(21)):
+            stops(app, command, stop)
+        stops(app, command, ESC, error=True)
+    fails(app, 'SAVE "TRIP FD 5', "Use SAVE or LOAD alone at the prompt.")
+    app.send("RT 90\n", clocks=30_000_000)
     hint(app, EMPTY_PROMPT)
-    app.send("FOREVER []\n")
-    press(app, TAB, "Pause waits. F5 goes on." + PRESS)
-    press(app, ESC, RUNNING)
-    press(app, ESC, DRAFT)
-    prompt(app, "FOREVER []")
-    press(app, ESC, EMPTY_PROMPT)
-    prompt(app, "")
-    shows(app, 244, 0, "Keep", 44, 124)  # still in the example
-    app.send(events=ESC)
-    shows(app, 416, 0, "Learn", 12, 64)
+    assert saved(app, "TRIP.LGO") == b"FD 5"
 
 
-def f3_is_not_next(app):
-    app.send(events=ctrl(23))
-    app.send(events=F3)
-    shows(app, 12, 368, "Type FD 60 and press Enter. Watch your turtle!", 0, 400)
-    app.send("FD 60\n", clocks=25_000_000)
-    hint(app, SOLVED)
-    press(app, F3, SOLVED)
-    app.expect(320, 132, app.base + 7)
-    press(app, F2, EDITOR)
-    app.send("FD 7")
-    app.send(events=ctrl(4))
-    app.send(events=F3)
-    app.send("LT 9")  # in place of everything, which is still selected
-    code(app, "LT 9")
-    app.send(events=F2)
-    hint(app, SOLVED)
-    app.send(events=ENTER)
-    app.expect(320, 132, app.base + 12)  # the corner of the second challenge
-    app.send(events=ESC)
-
-
-def delete_forward(app):
-    app.send("FD 990")
-    app.expect(329, 14, app.base + 11)  # saved
-    for events in (LEFT, LEFT, DELETE):
-        app.send(events=events)
-    prompt(app, "FD 90")
-    app.expect(329, 14, app.base + 10, tries=2)  # Delete counts as an edit
-    app.expect(329, 14, app.base + 11)
-    app.send(events=END)
-    app.send(events=DELETE)
-    app.expect(329, 14, app.base + 11, tries=1)
-    prompt(app, "FD 90")
-    app.send(events=ENTER, clocks=25_000_000)
-    app.expect(240, 102, app.base + 11)
-    app.send(events=ctrl(21))
-    hint(app, EMPTY_PROMPT)
-
-
-def moving_keys_return_to_typing(app):
-    app.send("FD 5")
-    for events, after in ((HOME, "FD 5"), (DELETE, "D 5"), (END, "D 5"), (PAGE_UP, "D 5"),
-                          (PAGE_DOWN, "D 5")):
-        press(app, TAB, RUN + PRESS)
-        press(app, events, DRAFT)
-        prompt(app, after)
-    app.send("0")  # after End
-    prompt(app, "D 50")
-    app.send(events=ESC)
-    app.click(24, 12)
-    for events in (HOME, DELETE, END, PAGE_UP, PAGE_DOWN):
-        press(app, events, FILE[0] + PRESS)
-    press(app, ESC, EMPTY_PROMPT)
-    app.send(events=F2)
-    app.send("FD 5")
-    app.send(events=ESC)
-    press(app, HOME, EDITOR)
-    app.expect(32, 70, app.base + 11)  # the cursor is at the start
-    app.send(events=ctrl(4))
-    app.send("\x08")
-    app.send(events=F2)
-    hint(app, EMPTY_PROMPT)
-
-
-def keep_takes_the_example(app):
-    """Browse to another page after opening the first example, close the Book, then Keep."""
-    kept = []
-    for page, close in ((RIGHT, F1), (RIGHT, ESC), (LEFT, letters("B")), (UP, None)):
-        app.send(events=F1)
-        hint(app, BOOK)
-        app.send(events=ENTER, clocks=25_000_000)
-        hint(app, EMPTY_PROMPT)
-        app.send(events=F1)
-        hint(app, BOOK)
-        app.send(events=page)
-        if close:
-            press(app, close, EMPTY_PROMPT)
-        app.send(events=F4)
-        hint(app, EDITOR)
-        kept += ["FD 60", "BK 20", ""]
-        code(app, *kept)
-        shows(app, 416, 0, "Learn", 12, 64)
-
-
-def button_takes_the_whole_enter(app):
-    """A run ends between the key event of Enter on Stop and its character."""
-    app.send("FD 50")
-    app.send(events=F2)
-    app.send(events=ctrl(4))
-    app.send("WAIT 240")
-    press(app, F5, RUNNING)
-    app.send(events=TAB)
-    app.send(events=TAB)
-    press(app, TAB, STOP + PRESS)
-    down, character, up = ENTER
-    app.send(events=[down])
-    hint(app, STOP + PRESS)
-    for _ in range(4):
-        app.m.step(40_000_000)
-    hint(app, DRAFT)
-    app.send(events=[character, up])
-    prompt(app, "FD 50")
-    app.expect(240, 162, app.base + 7)
-
-    press(app, TAB, RUN + PRESS)
-    app.send(events=[down, up])  # no character follows
-    press(app, ESC, DRAFT)
-    app.send(events=[character], clocks=25_000_000)
-    hint(app, EMPTY_PROMPT)
-    app.expect(240, 162, app.base)
-    app.send("BK 50")
-    app.send(events=typed(40, "\n"), clocks=25_000_000)
-    hint(app, EMPTY_PROMPT)
-    app.expect(240, 192, app.base + 11)
+def finished_commands_act(app):
+    change_trip(app)
+    for command, before, after in (("LOAD", EMPTY_PROMPT, EDITOR), ("SAVE", EDITOR, EMPTY_PROMPT)):
+        if before == EDITOR:
+            app.send(events=key(77))  # the cursor is on the first letter
+            code(app, "FD 5")
+            app.send(events=ctrl(4))
+            app.send("FD 500")
+            press(app, F2, EMPTY_PROMPT)
+        app.send(command + ' "TRIP')
+        press(app, F6, PAUSED)
+        app.send(events=F6, clocks=30_000_000)
+        hint(app, after)
+    assert saved(app, "TRIP.LGO") == b"FD 500"
 
 
 TESTS = (
-    (enter_never_replaces, chosen_answers_work, enter_never_replaces_a_picture),
-    (escape_clears_first, f3_is_not_next, keep_takes_the_example),
-    (delete_forward, moving_keys_return_to_typing, button_takes_the_whole_enter),
+    (enter_never_replaces,),
+    (chosen_answers_work,),
+    (enter_never_replaces_a_picture,),
+    (save_as_keeps_the_kind,),
+    (stopped_commands_never_act,),
+    (finished_commands_act,),
 )
-UNSAVED = ((enter_never_discards, enter_never_opens_over_work, second_shortcut_still_asks),)
+UNSAVED = (
+    (enter_never_discards,),
+    (enter_never_opens_over_work,),
+    (second_shortcut_still_asks,),
+    (discard_saves_the_program,),
+)
 
 if __name__ == "__main__":
     run_all(TESTS, UNSAVED)

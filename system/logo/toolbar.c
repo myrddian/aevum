@@ -124,8 +124,10 @@ static void file_action(int action)
 {
     switch (action) {
     case ACT_SAVE_PROGRAM:
-    case ACT_SAVE_AS:
         file_menu(SAVE_AS);
+        break;
+    case ACT_SAVE_AS:
+        save_as();
         break;
     case ACT_OPEN_PROGRAM:
         file_menu(OPEN);

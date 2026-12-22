@@ -17,6 +17,7 @@ from logo import Logo, boot, key
 FONT = Path("build/font8x16.bin").read_bytes()
 PRESS = "   Enter: press   Esc: back"
 EMPTY_PROMPT = "Enter: draw it   Up: last line   Tab: buttons"
+EDITOR = "Type your program   F5: run   Esc: buttons"
 
 
 def drawn(text, before, width):
@@ -55,6 +56,22 @@ def shows(app, x, y, text, before, width, rows=(0, 16), ink=None, tries=20):
 
 def hint(app, text):
     shows(app, 0, 400, text, 12, 480)
+
+
+def letters(text):
+    return [0x07000000 | ord(c) for c in text]
+
+
+def prompt(app, text):
+    """The draft, above the row of its cursor, and nothing after it."""
+    shows(app, 32, 384, text, 0, 128, rows=(0, 14))
+
+
+def code(app, *lines):
+    """The first lines of the editor. The cursor is at the end of the last one, past its text."""
+    for row, line in enumerate(lines):
+        if line:
+            shows(app, 32, 64 + 16 * row, line, 0, 8 * len(line))
 
 
 def outlined(app, x, y, w, h, name, key_name=None):
@@ -248,9 +265,10 @@ def check(directory, tests, version, source, start, my_work=True):
 
 
 def run_all(groups, unsaved=()):
-    """Run each group of tests in every presentation, all at the same time. The unsaved groups get a
-    disk where My work cannot be saved."""
-    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(os.cpu_count()) as pool:
+    """Run each group of tests in every presentation. The unsaved groups get a disk where My work
+    cannot be saved. Half the cores leave room for the other suites that make runs alongside."""
+    workers = max(4, os.cpu_count() // 2)
+    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(workers) as pool:
         for job in [pool.submit(check, directory, tests, *run, tests not in unsaved)
                     for tests in (*groups, *unsaved) for run in RUNS]:
             job.result()

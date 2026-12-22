@@ -6,7 +6,7 @@
 """Move the outline over the buttons of every Logo screen, full screen and in a window."""
 
 from logo import key
-from logo_keys import EMPTY_PROMPT, PRESS, hint, outlined, run_all, shows
+from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, hint, outlined, run_all, shows
 
 
 def typed(scan, character):
@@ -84,7 +84,7 @@ def walk_screen(app, main, buttons):
 def walks_own_work(app):
     walk_screen(app, EMPTY_PROMPT, BARS)
     app.send(events=F2)
-    hint(app, "Type your program   F5: run   Esc: buttons")
+    hint(app, EDITOR)
     walk(app, BARS, enter=ESC)
     press(app, ESC, EMPTY_PROMPT)
 
@@ -96,6 +96,8 @@ def walks_own_work(app):
     walk_screen(app, "Left, Right: turn page   Esc: back   Tab: buttons", PAGE + [CLOSE] + BARS)
     press(app, ESC, EMPTY_PROMPT)
 
+
+def walks_files(app):
     app.click(24, 12)
     walk(app, FILE + BARS, enter=None)
     press(app, ESC, EMPTY_PROMPT)
@@ -272,7 +274,7 @@ def editor_tab_does_not_indent(app):
     press(app, RIGHT, RESET + PRESS)
     app.expect(72, 70, app.base + 11)
     app.send("0")
-    hint(app, "Type your program   F5: run   Esc: buttons")
+    hint(app, EDITOR)
     app.expect(80, 70, app.base + 11)
     for events, x in ((key(43), 96),  # a Tab for the program, as the desktop sends it
                       (TAB, 112),  # from a host that also sends the character
@@ -321,6 +323,7 @@ def mouse_uses_the_same_list(app):
 
 TESTS = (
     (walks_own_work,),
+    (walks_files,),
     (walks_history_and_pictures,),
     (walks_practice, walks_runs, walks_question),
     (mouse_uses_the_same_list, enter_presses_once, letter_returns_to_typing,

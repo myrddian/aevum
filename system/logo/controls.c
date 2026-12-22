@@ -272,8 +272,8 @@ static int top_bar(const Screen *s, Control *out, int n)
         return add_all(out, n, own_bar, COUNT(own_bar));
     }
     n = s->learning ? learn_bar(s, out, n) : add_all(out, n, example_bar, COUNT(example_bar));
-    if (s->panel != DRAW) {
-        listed(out, ACT_LEAVE)->key = ""; /* Esc does something else there */
+    if (s->panel != DRAW || s->draft) {
+        listed(out, ACT_LEAVE)->key = ""; /* Esc does something else first */
     }
     return n;
 }

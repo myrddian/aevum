@@ -56,6 +56,7 @@ int left_column(void);
 int history_top(void);
 void scheduled_file(void);
 bool file_requested(void);
+void forget_file(void); /* the run that asked for a file did not finish */
 void press(int x, int y);
 void input(uint32_t event);
 void run(bool step);
@@ -71,6 +72,7 @@ void file_menu(int mode);
 void choose_file(void);
 void leave_picture(int action);
 void answer_question(bool yes);
+void save_as(void);
 void recovery(void);
 void edit_key(int scan, bool shift, bool ctrl);
 void edit_char(int c);

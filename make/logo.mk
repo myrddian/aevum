@@ -48,13 +48,13 @@ test-logo-workspace: build/aevum-mcp build/kernel.c32n build/system-v1.img build
 test-logo-debug: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img build/gui-v1.img build/gui-v2.img build/default.img build/shell.img
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_debug.py
 
-.PHONY: test-logo-keys
-test-logo-keys: build/aevum-mcp build/kernel.c32n build/system-v1.img build/system-v2.img build/default.img build/font8x16.bin
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_keys.py
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_walk.py
-	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_safe.py
+# Each of these boots Logo many times at once. Apart, each stays under 60 seconds.
+LOGO_KEY_TESTS = test-logo-keys test-logo-walk test-logo-safe test-logo-typing
+.PHONY: $(LOGO_KEY_TESTS)
+$(LOGO_KEY_TESTS): test-logo-%: build/aevum-mcp build/aevum-disk build/kernel.c32n build/system-v1.img build/system-v2.img build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo_$*.py
 
-test-logo: test-logo-workspace test-logo-debug test-logo-keys build/logo-language build/logo-controls
+test-logo: test-logo-workspace test-logo-debug $(LOGO_KEY_TESTS) build/logo-language build/logo-controls
 	build/logo-controls
 	build/logo-language
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/logo.py

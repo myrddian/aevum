@@ -203,6 +203,12 @@ void answer_question(bool yes)
     }
 }
 
+/* From a question. A picture's stays with pictures. */
+void save_as(void)
+{
+    file_menu(pending == REPLACE && asking == PICTURE ? PICTURE : SAVE_AS);
+}
+
 void choose_file(void)
 {
     if (panel == OPEN && !filename[0] && file_count) {
@@ -236,6 +242,11 @@ void request_file(bool open, const char *name)
 bool file_requested(void)
 {
     return scheduled;
+}
+
+void forget_file(void)
+{
+    scheduled = false;
 }
 
 void scheduled_file(void)
