@@ -18,7 +18,7 @@ uint64_t video_flip_request(uint8_t *state, uint32_t value)
 
     uint32_t pending = video_extension_read(state, VIDEO_BUFFER_PENDING);
     video_extension_write(state, VIDEO_BUFFER_PENDING, pending | value);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 uint64_t video_graphics_release(uint8_t *state, uint32_t value)
@@ -31,7 +31,7 @@ uint64_t video_graphics_release(uint8_t *state, uint32_t value)
     video_extension_write(state, VIDEO_BUFFER_REQUESTED, 0);
     video_extension_write(state, VIDEO_BUFFER_PENDING, 0);
     video_blit_queue_release(state);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 void video_raster_vblank(uint8_t *state)

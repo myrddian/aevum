@@ -11,16 +11,16 @@ static void access_word(unsigned cmd, unsigned offset, unsigned value, unsigned 
 {
     unsigned address = LIST_CONTROL_BASE + 0x100 + offset;
     uint64_t result = list_control_access(&engine, NULL, &view, cmd, address, value, lanes,
-                                          CONS32_BUS_PROFILE_V5_1);
+                                          AEVUM_BUS_PROFILE_V5_1);
     printf("%x %x %x %x %x %x %x %x\n", cmd, address, value, lanes, (uint32_t)result,
-           !!(result & CONS32_BUS_READY), !!(result & CONS32_BUS_ERROR),
-           (unsigned)(result >> CONS32_BUS_REFUSAL_SHIFT));
+           !!(result & AEVUM_BUS_READY), !!(result & AEVUM_BUS_ERROR),
+           (unsigned)(result >> AEVUM_BUS_REFUSAL_SHIFT));
 }
 
 int main(void)
 {
-    const unsigned read = CONS32_BUS_READ;
-    const unsigned write = CONS32_BUS_WRITE;
+    const unsigned read = AEVUM_BUS_READ;
+    const unsigned write = AEVUM_BUS_WRITE;
     const unsigned regs[] = {0, 4, 8, 12, 0x24, 0x28, 0x30, 0x34, 0x38, 0x3c, 0x40};
     for (unsigned i = 0; i < sizeof(regs) / sizeof(regs[0]); i++) {
         access_word(read, regs[i], 0, 15);

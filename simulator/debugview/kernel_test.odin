@@ -10,8 +10,8 @@ import "core:fmt"
 import "core:slice"
 import "core:strings"
 import "core:testing"
-import bindings "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import bindings "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Kernel records and symbols (kernel.odin) on the real kernel booted from the system disk, and
 // the determinism of debugging a run.
@@ -91,7 +91,7 @@ kernel_view_of_a_bare_image :: proc(t: ^testing.T) {
 
 	state := kernel(&v)
 	testing.expect(t, !state.valid)
-	testing.expect(t, strings.contains(state.error, "no CONS-32 kernel"))
+	testing.expect(t, strings.contains(state.error, "no AEVUM kernel"))
 	testing.expect_value(t, len(state.tasks), 0)
 	testing.expect_value(t, resolve(&v, 0x08), "")
 	_, found := lookup(&v, "TaskRun")

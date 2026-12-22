@@ -27,24 +27,24 @@
  * outside the heap, though it does not catch every corruption. */
 
 /* The base of arena's roots, which follow its table. */
-uint32_t buddy_roots(const Cons32BuddyArena *arena)
+uint32_t buddy_roots(const AevumBuddyArena *arena)
 {
     return arena->base + arena->table * PAGE_BYTES;
 }
 
 /* The table entry of the granule at address, which lies in arena's roots. */
-uint8_t *buddy_entry(const Cons32BuddyArena *arena, uint32_t address)
+uint8_t *buddy_entry(const AevumBuddyArena *arena, uint32_t address)
 {
     return (uint8_t *)arena->base + ((address - buddy_roots(arena)) >> MIN_ORDER);
 }
 
 /* The slot of the arena, not a large run, whose roots hold a granule at address, or NO_SLOT. */
-uint32_t buddy_slot_of(const Cons32Buddy *heap, uint32_t address)
+uint32_t buddy_slot_of(const AevumBuddy *heap, uint32_t address)
 {
     uint32_t slot;
 
     for (slot = 0; slot < heap->slots; slot++) {
-        const Cons32BuddyArena *arena = &heap->arenas[slot];
+        const AevumBuddyArena *arena = &heap->arenas[slot];
         uint32_t roots = buddy_roots(arena);
         uint32_t offset = address - roots;
 
@@ -83,7 +83,7 @@ static uint32_t root_order(uint32_t pages)
 }
 
 /* The base and order of the root of arena that holds address, which lies in its roots. */
-static uint32_t find_root(const Cons32BuddyArena *arena, uint32_t address, uint32_t *order)
+static uint32_t find_root(const AevumBuddyArena *arena, uint32_t address, uint32_t *order)
 {
     uint32_t at = buddy_roots(arena);
     uint32_t remaining = arena->pages - arena->table;
@@ -100,7 +100,7 @@ static uint32_t find_root(const Cons32BuddyArena *arena, uint32_t address, uint3
 
 /* Whether a block of order can start at address in arena: order 4 up to its root's, at a
  * multiple of its size in that root. */
-int buddy_fits(const Cons32BuddyArena *arena, uint32_t address, uint32_t order)
+int buddy_fits(const AevumBuddyArena *arena, uint32_t address, uint32_t order)
 {
     uint32_t top;
     uint32_t root;
@@ -114,22 +114,22 @@ int buddy_fits(const Cons32BuddyArena *arena, uint32_t address, uint32_t order)
 
 /* Whether a link read from the heap's memory can be written through: NULL, or a granule of one
  * of the heap's arenas. */
-static int link_ok(const Cons32Buddy *heap, const void *link)
+static int link_ok(const AevumBuddy *heap, const void *link)
 {
     return link == NULL || buddy_slot_of(heap, (uint32_t)link) != NO_SLOT;
 }
 
 /* Whether the links of block, which lies in an arena, can be written through. */
-static int links_ok(const Cons32Buddy *heap, const Block *block)
+static int links_ok(const AevumBuddy *heap, const Block *block)
 {
     return link_ok(heap, block->next) && link_ok(heap, block->prev);
 }
 
-int buddy_heads_ok(const Cons32Buddy *heap)
+int buddy_heads_ok(const AevumBuddy *heap)
 {
     uint32_t i;
 
-    for (i = 0; i < CONS32_BUDDY_ORDERS; i++) {
+    for (i = 0; i < AEVUM_BUDDY_ORDERS; i++) {
         if (!link_ok(heap, heap->free_blocks[i])) {
             return 0;
         }
@@ -139,7 +139,7 @@ int buddy_heads_ok(const Cons32Buddy *heap)
 
 /* Puts block, a free block of order, at the head of the free list of order, whose head is known
  * to be NULL or in an arena. */
-static void push(Cons32Buddy *heap, Block *block, uint32_t order)
+static void push(AevumBuddy *heap, Block *block, uint32_t order)
 {
     Block **head = (Block **)&heap->free_blocks[order - MIN_ORDER];
 
@@ -152,7 +152,7 @@ static void push(Cons32Buddy *heap, Block *block, uint32_t order)
 }
 
 /* Takes block, whose links are known to be NULL or in an arena, out of the free list of order. */
-static void unlink_block(Cons32Buddy *heap, Block *block, uint32_t order)
+static void unlink_block(AevumBuddy *heap, Block *block, uint32_t order)
 {
     if (block->prev != NULL) {
         block->prev->next = block->next;
@@ -168,9 +168,9 @@ enum { ROOTS_ADD, ROOTS_CHECK, ROOTS_TAKE };
 
 /* Visits each root of arena slot: ROOTS_ADD marks it free and frees it, ROOTS_CHECK returns 0
  * when its links cannot be written through, and ROOTS_TAKE unlinks it. */
-static int each_root(Cons32Buddy *heap, uint32_t slot, int action)
+static int each_root(AevumBuddy *heap, uint32_t slot, int action)
 {
-    const Cons32BuddyArena *arena = &heap->arenas[slot];
+    const AevumBuddyArena *arena = &heap->arenas[slot];
     uint32_t at = buddy_roots(arena);
     uint32_t remaining = arena->pages - arena->table;
 
@@ -194,9 +194,9 @@ static int each_root(Cons32Buddy *heap, uint32_t slot, int action)
 
 /* Clears the table of arena slot and frees its roots, onto heads known to be NULL or in an
  * arena. */
-void buddy_add_roots(Cons32Buddy *heap, uint32_t slot)
+void buddy_add_roots(AevumBuddy *heap, uint32_t slot)
 {
-    const Cons32BuddyArena *arena = &heap->arenas[slot];
+    const AevumBuddyArena *arena = &heap->arenas[slot];
 
     memset((void *)arena->base, 0, (arena->pages - arena->table) * (PAGE_BYTES >> MIN_ORDER));
     each_root(heap, slot, ROOTS_ADD);
@@ -204,7 +204,7 @@ void buddy_add_roots(Cons32Buddy *heap, uint32_t slot)
 
 /* Unlinks the roots of arena slot, whose blocks are all free and so merged into its roots. Returns
  * 0, changing nothing, when a root's links cannot be written through. */
-int buddy_take_roots(Cons32Buddy *heap, uint32_t slot)
+int buddy_take_roots(AevumBuddy *heap, uint32_t slot)
 {
     if (!each_root(heap, slot, ROOTS_CHECK)) {
         return 0;
@@ -217,11 +217,11 @@ int buddy_take_roots(Cons32Buddy *heap, uint32_t slot)
  * counts it in its arena. NULL when none is free, or with *bad set, changing nothing, when the
  * head taken is no free block of an arena or its links cannot be written through. The lists it
  * splits onto are empty, as no smaller block was free. */
-Block *buddy_take_block(Cons32Buddy *heap, uint32_t order, int *bad)
+Block *buddy_take_block(AevumBuddy *heap, uint32_t order, int *bad)
 {
     uint32_t k = order;
     uint32_t slot;
-    Cons32BuddyArena *arena;
+    AevumBuddyArena *arena;
     Block *block;
 
     *bad = 0;
@@ -261,7 +261,7 @@ Block *buddy_take_block(Cons32Buddy *heap, uint32_t order, int *bad)
  * the order reached, with *address its base. Without apply it only checks, returning 0 when a
  * buddy's links cannot be written through; with apply it unlinks each buddy and clears the entry
  * of the upper one of each pair. */
-static uint32_t walk_merge(Cons32Buddy *heap, const Cons32BuddyArena *arena, uint32_t *address,
+static uint32_t walk_merge(AevumBuddy *heap, const AevumBuddyArena *arena, uint32_t *address,
                            uint32_t order, int apply)
 {
     uint32_t top;
@@ -290,9 +290,9 @@ static uint32_t walk_merge(Cons32Buddy *heap, const Cons32BuddyArena *arena, uin
  * free buddies up to its root. The entry of each buddy merged into a lower one becomes 0, so a
  * second free of the block finds no live entry. Returns 0, changing nothing, when a link it would
  * write through is not NULL or in an arena. */
-int buddy_merge(Cons32Buddy *heap, uint32_t address, uint32_t slot, uint32_t order)
+int buddy_merge(AevumBuddy *heap, uint32_t address, uint32_t slot, uint32_t order)
 {
-    const Cons32BuddyArena *arena = &heap->arenas[slot];
+    const AevumBuddyArena *arena = &heap->arenas[slot];
     uint32_t base = address;
     uint32_t reached = walk_merge(heap, arena, &base, order, 0);
 

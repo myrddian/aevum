@@ -4,7 +4,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Sourced by shell.sh: MCP sessions on the real kernel. A session is a list of requests that the
-# helpers build up, sent to cons32-mcp at once by finish, and its screens are checked afterwards.
+# helpers build up, sent to aevum-mcp at once by finish, and its screens are checked afterwards.
 # The caller sets mcp, kernel, system_img, scratch, INIT and STEP_CLOCKS.
 
 # Allow the packed kernel to relocate, mount the disk and launch the shell.
@@ -78,7 +78,7 @@ cmd() {
 }
 
 # finish [DISK [DISK-OUT]]: run the queued MCP requests and optionally export the guest disk.
-# GRAPHICS_ARGS, when set, is split into words and passed to cons32-mcp after the other options,
+# GRAPHICS_ARGS, when set, is split into words and passed to aevum-mcp after the other options,
 # for example '--graphics v2'. Unset, the machine is V1.
 finish() {
     disk_export=${2:-}
@@ -90,7 +90,7 @@ finish() {
     fi
     # shellcheck disable=SC2086
     set -- "$@" ${GRAPHICS_ARGS:-}
-    "$mcp" "$@" <"$requests" >"$out" || fail "cons32-mcp failed"
+    "$mcp" "$@" <"$requests" >"$out" || fail "aevum-mcp failed"
     jq -e -s 'all(.[]; .error == null and (.result.isError // false) == false)' "$out" >/dev/null ||
         fail "a request failed: $(jq -s -c 'map(select(.error != null or .result.isError == true))' "$out")"
 }

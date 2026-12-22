@@ -13,7 +13,7 @@ The file is **31,996,168** bytes. Restore rejects other container versions.
 
 ## Device payload v5
 
-Offsets through the v4 graphics block are inherited. `CONS32_DEVICE_BYTES` grows to 15,043,456.
+Offsets through the v4 graphics block are inherited. `AEVUM_DEVICE_BYTES` grows to 15,043,456.
 The interrupt controller and its mask remain as in v7.
 
 | Payload offset | Bytes | Contents |

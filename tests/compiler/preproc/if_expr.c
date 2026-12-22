@@ -1,4 +1,4 @@
-// #if arithmetic. intmax_t is 32 bits on CONS-32, so unsigned values wrap modulo 2^32.
+// #if arithmetic. intmax_t is 32 bits on AEVUM, so unsigned values wrap modulo 2^32.
 #define ONE 1
 #define TWO (ONE + ONE)
 #define EMPTY

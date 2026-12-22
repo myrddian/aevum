@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_FIXTURE_H
-#define CONS32_SND_FIXTURE_H
+#ifndef AEVUM_SND_FIXTURE_H
+#define AEVUM_SND_FIXTURE_H
 
 #include <stdbool.h>
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
 #define CHECK(expression) do { \

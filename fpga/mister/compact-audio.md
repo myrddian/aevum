@@ -14,7 +14,7 @@ and the same clock constraints as build 51. Builds 61 and 61a use seed 7.
 Build 61b repeats placement and routing on the 61a synthesis database
 with seed 8. It uses the same RTL and timing constraints as 61a.
 
-The [audio port](../sound/compact/cons32_audio_endpoint.sv) instantiates
+The [audio port](../sound/compact/aevum_audio_endpoint.sv) instantiates
 one 64 MHz [synthesis DSP](../sound/synth/README.md) alongside the 16 MHz
 [GUS scanner](../sound/compact/gus12.sv). The eight legacy oscillators
 are absent from the compact source set. Their register interface still
@@ -95,7 +95,7 @@ external SDRAM checks passed with at least 1.523 ns of setup slack and
 Build 61b clears the SDRAM path with zero violations across four corners.
 The smallest setup margin is on the 64 MHz PLL output shared by graphics
 and synthesis. The lowest hold margin is on the HDMI clock.
-The table uses the multicorner worst-case row from `CONS32.sta.rpt`.
+The table uses the multicorner worst-case row from `AEVUM.sta.rpt`.
 The audio report checks setup and hold in all four operating corners.
 
 | Audio path | 61a setup (ns) | 61a hold (ns) | 61b setup (ns) | 61b hold (ns) |
@@ -121,9 +121,9 @@ paths only.
 Build the guest files from the repository root with the normal host toolchain.
 
 ```sh
-make build/font8x16.bin build/cons32-microasm build/native-stack-v6.c32u \
+make build/font8x16.bin build/aevum-microasm build/native-stack-v6.c32u \
     build/kernel.c32n build/shell.img build/system.img build/compact-probe \
-    build/libcons32.a build/TONE.DSP build/ECHO.DSP
+    build/libaevum.a build/TONE.DSP build/ECHO.DSP
 sh fpga/test/synth/test.sh
 sh fpga/test/synth/endpoint.sh
 sh fpga/test/compact/bus.sh
@@ -152,6 +152,6 @@ and the compact flag. Run the audio timing report after compilation.
 & (Join-Path (Split-Path $Quartus) "quartus_sta.exe") -t ./fpga/mister/report-audio.tcl $Build
 ```
 
-Inspect `output_files/CONS32.fit.rpt`, `CONS32.sta.rpt`, `violations.tsv`,
+Inspect `output_files/AEVUM.fit.rpt`, `AEVUM.sta.rpt`, `violations.tsv`,
 `audio-paths.tsv`, `isolation.tsv` and `sdram-pins.tsv`. A generated RBF
 alone does not establish timing closure.

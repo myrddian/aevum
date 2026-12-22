@@ -40,7 +40,7 @@ The host accepts v10, v9 with the legacy CPU block and v8 with its original fixe
 layout. A v8 or v9 image restores the legacy CPU profile and empty refusal state with strict
 enabled and a zero clock latch. Older container versions still fail to restore. Restore checks the entire payload
 before replacing machine state. RAM, disk, device state, and video and audio state follow
-their prior rules. A CONS-32 machine snapshot contains the CPU, RAM, ROM and devices. A Lisp
+their prior rules. A ÆVUM machine snapshot contains the CPU, RAM, ROM and devices. A Lisp
 band stores Lisp state under its own format.
 
 Superseded by [format v11](format-v11.md), which carries the 32 MiB block medium.

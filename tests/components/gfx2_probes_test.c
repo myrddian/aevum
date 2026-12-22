@@ -25,21 +25,21 @@ static void check_probe(uint8_t *state, const char *line)
     }
     assert(count >= 8 && duration == edges);
     uint64_t reply;
-    if (address < CONS32_MMIO_END) {
-        reply = cons32_devices_bus_profile(state, command, address, data, lanes, CONS32_BUS_PROFILE_V5_1);
+    if (address < AEVUM_MMIO_END) {
+        reply = aevum_devices_bus_profile(state, command, address, data, lanes, AEVUM_BUS_PROFILE_V5_1);
     } else {
         if (edges == 3) {
-            assert(cons32_video_bus_profile(state, command, address, data, lanes, 0,
-                                            CONS32_BUS_PROFILE_V5_1) == 0);
+            assert(aevum_video_bus_profile(state, command, address, data, lanes, 0,
+                                            AEVUM_BUS_PROFILE_V5_1) == 0);
         }
-        reply = cons32_video_bus_profile(state, command, address, data, lanes, edges - 2,
-                                         CONS32_BUS_PROFILE_V5_1);
+        reply = aevum_video_bus_profile(state, command, address, data, lanes, edges - 2,
+                                         AEVUM_BUS_PROFILE_V5_1);
     }
-    assert(reply & CONS32_BUS_READY);
-    assert(!!(reply & CONS32_BUS_ERROR) == fault);
+    assert(reply & AEVUM_BUS_READY);
+    assert(!!(reply & AEVUM_BUS_ERROR) == fault);
     if (!fault) {
-        assert(!!(reply & CONS32_BUS_REFUSED) == (reason != 0));
-        assert((reply >> CONS32_BUS_REFUSAL_SHIFT) == reason);
+        assert(!!(reply & AEVUM_BUS_REFUSED) == (reason != 0));
+        assert((reply >> AEVUM_BUS_REFUSAL_SHIFT) == reason);
     }
     if (count == 9) {
         assert((uint32_t)reply == value);
@@ -108,11 +108,11 @@ void test_compact_probes(void)
 {
     uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state != NULL);
-    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(aevum_devices_configure(state, GFX2_COMPACT_BYTES, AEVUM_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                     GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    FILE *file = fopen("docs/research/mister-compact-probes.csv", "r");
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    FILE *file = fopen("fpga/test/compact/mister-compact-probes.csv", "r");
     assert(file != NULL);
     char line[160];
     assert(fgets(line, sizeof line, file) != NULL);
@@ -124,16 +124,16 @@ void test_compact_probes(void)
     assert(count == 54 && !ferror(file));
     fclose(file);
     uint32_t value;
-    assert(!cons32_video_peek(state, 0x080, &value));
-    assert(!cons32_video_peek(state, 0x0f8, &value));
-    assert(gfx2_read(state, 0xf005e018) == (CONS32_BUS_READY | 8 | 16));
-    assert(gfx2_read(state, 0xf0055000) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    assert(!aevum_video_peek(state, 0x080, &value));
+    assert(!aevum_video_peek(state, 0x0f8, &value));
+    assert(gfx2_read(state, 0xf005e018) == (AEVUM_BUS_READY | 8 | 16));
+    assert(gfx2_read(state, 0xf0055000) == (AEVUM_BUS_READY | AEVUM_BUS_ERROR));
     /* The board has the I/O adapter (peripherals v15, Presence), and its holes answer ERROR. */
-    assert(gfx2_read(state, 0xf0054210) == CONS32_BUS_READY);
-    assert(gfx2_read(state, 0xf0054224) == CONS32_BUS_READY);
-    assert(gfx2_read(state, 0xf0054230) == (CONS32_BUS_READY | CONS32_BUS_ERROR));
-    assert(cons32_adapter_mount(state, 1, 8, 0) && cons32_adapter_mount(state, 1, 0, 0));
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    assert(gfx2_read(state, 0xf0054210) == AEVUM_BUS_READY);
+    assert(gfx2_read(state, 0xf0054224) == AEVUM_BUS_READY);
+    assert(gfx2_read(state, 0xf0054230) == (AEVUM_BUS_READY | AEVUM_BUS_ERROR));
+    assert(aevum_adapter_mount(state, 1, 8, 0) && aevum_adapter_mount(state, 1, 0, 0));
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     render_to_texture(state);
     free(state);
 }

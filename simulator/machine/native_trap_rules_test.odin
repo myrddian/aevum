@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // SETTVEC and the delivery rules of native ISA v3 that one trap per reason does not show:
 // stacks, interrupts and the busy frame (spec/isa/native-v3.md).

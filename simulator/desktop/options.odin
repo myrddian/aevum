@@ -8,10 +8,10 @@ package desktop
 
 import "core:fmt"
 import "core:os"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
-USAGE :: "Usage: cons32-desktop [--once] [--vblanks N] [--frame FILE] [--debug] [--ram-mib N] " +
+USAGE :: "Usage: aevum-desktop [--once] [--vblanks N] [--frame FILE] [--debug] [--ram-mib N] " +
 	machine.CONFIG_USAGE + " " +
 	"[--listen SOCKET] [--disk FILE [--disk-out FILE | --disk-volatile]] [--disk N=FILE ...] [--disk-ro N=FILE ...] " +
 	"[--symbols KERNEL.o] " +

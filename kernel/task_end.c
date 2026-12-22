@@ -44,7 +44,7 @@ static void detach(Task *task, int32_t code)
     task->ending = true;
     disk_waiter_end(task);
     sched_remove(task);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     alarm_task_end(task);
     event_task_end(task);
     seq_task_end(task);

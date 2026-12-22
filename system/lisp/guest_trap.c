@@ -6,7 +6,7 @@
 
 #include "guest_trap.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 #define DIVIDE_REASON 9u
@@ -22,7 +22,7 @@ static int32_t audited_divide(int32_t left, int32_t right)
     return left / right;
 }
 
-/* Verify the complete CONS-32 C leaf, including the compiler's retained left
+/* Verify the complete AEVUM C leaf, including the compiler's retained left
  * operand and single divisor load. The fault and recovery both live in ELF text. */
 static uint32_t divide_address(void)
 {

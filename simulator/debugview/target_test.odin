@@ -7,7 +7,7 @@
 package debugview
 
 import "core:testing"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // Pending targets (target.odin) on the wait fixture, whose CALLI'd routine returns only after
 // console input: step_over returns at once, advance runs toward the return frame by frame, and

@@ -10,7 +10,7 @@ import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
 import "core:time"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 GUEST_RUN_TOOL :: "guest.run"
 GUEST_RUN_WALL :: 120 * time.Second

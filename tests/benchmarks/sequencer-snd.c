@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
 #define RESULT ((volatile uint32_t *)0x1100u)
@@ -71,9 +71,9 @@ static bool play_clip(uint8_t *readback)
     }
     ConGoto(0, rows - 1);
     RESULT[0] = READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    (void)*CONS32_MAILBOX_RECEIVE;
+    (void)*AEVUM_MAILBOX_RECEIVE;
     RESULT[0] = RUNNING;
     if (snd_time(&now)) {
         return false;

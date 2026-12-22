@@ -7,8 +7,8 @@
 package debugui
 
 import "core:fmt"
-import hw "cons32:simulator/bindings"
-import "cons32:simulator/debugview"
+import hw "aevum:simulator/bindings"
+import "aevum:simulator/debugview"
 
 // The CPU pane: every field ADR 0014 names, then the trap frame while a trap is delivered (A18
 // holds a frame whose STATUS is 1). Outside native mode the native registers are shown but said

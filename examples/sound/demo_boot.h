@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SOUND_DEMO_BOOT_H
-#define CONS32_SOUND_DEMO_BOOT_H
+#ifndef AEVUM_SOUND_DEMO_BOOT_H
+#define AEVUM_SOUND_DEMO_BOOT_H
 
 void sound_demo_boot(const char *program);
 

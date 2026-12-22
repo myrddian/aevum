@@ -6,7 +6,7 @@
 
 #include "epoch.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* device_lost (kernel v15, a prototype of ADR 0070 decision 3): the device loses its state while
  * the session owns the screen. The emulator's test strobe, GFX_CONTROL bit 3, stands in for a
@@ -19,31 +19,31 @@
 
 static uint32_t losts(void)
 {
-    uint32_t stats[CONS32_LOCKS_STATS];
+    uint32_t stats[AEVUM_LOCKS_STATS];
 
     (void)GraphicsLocks(0, stats);
-    return stats[CONS32_LOCKS_LOSTS];
+    return stats[AEVUM_LOCKS_LOSTS];
 }
 
 int32_t epoch_device_lost(uint32_t asset)
 {
     uint32_t colour = 0x2468acu, fence = 0, again = 0;
-    Cons32G2Asset info;
+    AevumG2Asset info;
 
     OK(epoch_long_part(&fence));
     uint32_t epoch = GraphicsEpoch();
     uint32_t before = losts();
-    *CONS32_GFX2_CONTROL = (*CONS32_GFX2_CONTROL & (CONS32_GFX2_STOP | CONS32_GFX2_ONCE)) | LOST_TEST;
-    CHECK(g2_palette_set(0, 9u, &colour, 1u) == CONS32_DEVICE_LOST);
-    CHECK((*CONS32_GFX2_STATUS & CONS32_GFX2_LOST) == 0);
+    *AEVUM_GFX2_CONTROL = (*AEVUM_GFX2_CONTROL & (AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE)) | LOST_TEST;
+    CHECK(g2_palette_set(0, 9u, &colour, 1u) == AEVUM_DEVICE_LOST);
+    CHECK((*AEVUM_GFX2_STATUS & AEVUM_GFX2_LOST) == 0);
     CHECK(GraphicsEpoch() == epoch + 1u && GraphicsOwned() == 1 && losts() == before + 1u);
-    CHECK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, EPOCH_FOREVER) == CONS32_DEVICE_LOST);
+    CHECK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, EPOCH_FOREVER) == AEVUM_DEVICE_LOST);
     OK(g2_asset_info(asset, &info));
     CHECK(info.lost == 1u);
     OK(g2_restore());
     OK(g2_palette_set(0, 9u, &colour, 1u));
     OK(epoch_long_part(&again));
-    OK(g2_frame_wait(again, CONS32_G2_PUBLISHED, EPOCH_FOREVER));
+    OK(g2_frame_wait(again, AEVUM_G2_PUBLISHED, EPOCH_FOREVER));
     CHECK(GraphicsEpoch() == epoch + 1u);
     return 0;
 }

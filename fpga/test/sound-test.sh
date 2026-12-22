@@ -7,9 +7,9 @@ fpga=$(dirname "$tests")
 root=${REF_ROOT:-$(cd "$fpga/.." && pwd)}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-make -C "$root" CC="${CC:-clang}" build/libcons32.a
+make -C "$root" CC="${CC:-clang}" build/libaevum.a
 "${CC:-clang}" -std=c17 -Wall -Wextra -Werror -I"$root/hardware/include" -I"$root/hardware/devices" \
-    "$tests/sound_vectors.c" "$root/build/libcons32.a" -o "$work/oracle"
+    "$tests/sound_vectors.c" "$root/build/libaevum.a" -o "$work/oracle"
 case "${1:-small}" in
     small) bits=15 ;;
     full) bits=21 ;;

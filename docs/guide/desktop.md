@@ -1,0 +1,232 @@
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+
+# Using the desktop and shell
+
+How to work in the V2 desktop, its applications and the shell. [Programs](../software/programs.md) explains how they are built.
+
+## The desktop
+
+**V2 desktop.** Run `make run-gui` for the native 1024 × 768 GUI.
+It opens DESKTOP with a floating shell. Click the icons down the left
+to open a shell, list files in `/BIN`, start PIXEL, MUSIC or CREATE, or
+open a native Lisp Listener.
+Click a window to raise it. Drag its title to move its last complete image.
+The four buttons on the right resize, minimise, maximise or restore, and
+close the window. Drag the resize grip to preview an outline. Release to
+apply the change or press **Escape** to cancel. The taskbar on
+the bottom row has a button for each window and brings hidden windows back. Add `DRAG=LIVE` or `RESIZE=LIVE`
+to `/SYS/BOOT.CFG` for continuous placement or resizing. A live resize can
+discard text when the console shrinks.
+
+**F9** switches between DESKTOP and a tiled workspace. **F10** opens
+the Run box, **F11** cycles windows and **F12** cycles workspaces.
+Run `make run-gui-v2-tiled` to start on MAIN. In an existing V2 session
+use F9 or enter `desktop` in the Run box. To start there on your
+own disk, set `SESSION=/BIN/GUI`, `DESKTOP=ON` and `THEME=FRIENDLY` on separate
+lines in `/SYS/BOOT.CFG`. `TERM=ON`, as the default images set it, opens
+shells and other console programs in TERM windows; `TERM=OFF` keeps the
+older text panes.
+All GUI run targets use volatile copies of the disk.
+
+**Desktop objects.** Right-click Pixel or enter `desktop pixel` at **F10**.
+Choose **Make shadow**. The new icon with a `>` badge opens the same program.
+Right-click that icon and choose **Lisp Listener**. At the prompt, evaluate
+`(read-text-file (car (cdr (cdr *object*))))` to see the shadow's own file.
+The original ID appears in its `TARGET` field.
+
+Each user gets a [desktop folder](../../spec/abi/libgui-v1.md#v2-desktop-objects)
+under `/HOME/<user>/DESKTOP`. Save a text file there and enter `desktop`
+at **F10** to refresh. Click the file to edit it in EMACS.
+
+Choose **New folder**, type `Projects` and press Return. Drag the Pixel
+icon onto Projects. Right-click Pixel inside that folder and choose
+**Pin to desktop**. The new shadow follows Pixel across folders. Click
+**Up** to go to the parent folder or drag an object onto **Up** to move it
+there. Dragging moves valid `.OBJ` entries only. The
+[object desktop design](../../archive/designs/2026-12-13-object-desktop-design.md)
+covers identity, actions and the Lisp integration.
+
+**Program the desktop.** Open Listener from a fresh V2 desktop. Enter each
+form on one line. The first form creates an object for the supplied sprite.
+
+```lisp
+(desktop-add-sprite "hero" "/DEMO/HERO.PX")
+(defparameter *sprite* (desktop-find "hero"))
+(defmethod desktop-open ((obj sprite)) (desktop-name obj))
+```
+
+Click Hero. The Listener prints `"hero"`. Now enter
+`(defmethod desktop-open ((obj sprite)) (pixel-edit obj))` and click
+Hero again. Pixel opens the same image. The method handles every sprite
+and its shadows while this Listener is running. Use `:quit` to return
+clicks to the GUI. See the [Lisp desktop API](../../spec/lang/lisp-v1.md#desktop-listener)
+for inspection, invocation and making shadows.
+
+The V2 image installs [the CORE compositor](../../spec/abi/libgui-v1.md#compositor)
+at `/BIN/GUI`. The V2 desktop draws text, icons, controls and window
+contents into indexed VRAM. The pointer and moving snapshot appear only
+on the output page. The pixel processor draws text from tiles and moves
+retained windows in bands. Windows cast two-tone shadows over
+the wallpaper and other windows. Add `SHADOWS=OFF` to `/SYS/BOOT.CFG`
+to disable them. Run `make test-compact-gui` for raster, input
+and scrollback checks. Use `make bench-compact-gui` for [visible update
+rates and latency](../../archive/research/gui-compact-pp.md). FPS counts GUI
+updates per guest second and settles at zero when idle.
+
+Consoles keep [128 lines of scrollback](../../spec/abi/kernel-v12.md). Use the
+scrollbar, the mouse wheel or Shift+PageUp and Shift+PageDown. Shift+Home
+jumps to the oldest line. Shift+End or typing resumes live output.
+
+Run `run afterglow` in the V2 GUI shell and press **Q** to return
+to the same desktop. A [raster handoff](../../spec/abi/kernel-v14.md) gives
+full-screen programs exclusive graphics access until they return or exit.
+Use the obsolete `--graphics emulator_2` profile for the glyph plane, wide title font
+and hold/resume support. Star Seeker
+still needs the scene compositor on the obsolete `emulator_1` or `emulator_2` profiles. `make test-compact-games`
+exercises LOGO, RAILBALL, Robo-Soccer and ROBOMAZE on the hardware profile.
+Run `make test-gui-v2` for both profiles. The reference benchmarks use
+`make bench-gui-v2` for edge counts and `make bench-gui-drag` for moves, or
+`make bench-gui-drag DRAG_ARGS="--live --theme WORK"` to measure live
+placement in Workstation. See the [desktop measurements](../../archive/research/gui-drag.md).
+The obsolete `emulator_1` desktop remains available with `make run-gui-v1`.
+
+## Application windows
+
+**Application windows.** [LIBGUI](../../spec/abi/libgui-v1.md) lets a running
+task open a window in the current GUI workspace. It draws into a shared back
+image and hands it to the compositor with a 12-byte message payload.
+Use `gui_present_rect` for a partial update which keeps the same writable
+page. Swatches uses this to change its hover highlight.
+Enter `run /DEMO/SWATCHES` in the MAIN shell on either desktop.
+Press **T** to launch a virtual console alongside the pixel window with
+[`gui_console_open`](../../spec/abi/libgui-v1.md#virtual-console-panes). Click
+Swatches and press **Q** to quit. The new shell stays open.
+[Swatches source](../../examples/gui/swatches.c) shows the complete client.
+`make test-libgui` exercises the session on V2 and the obsolete `emulator_1` and `emulator_2` profiles.
+[LIBKIT](../../spec/abi/libgui-v1.md) builds on LIBGUI: themed windows with resizing, menus,
+icon bars, trees, tabs, split views, dialogs and a file picker, which CREATE uses.
+
+## Applications
+
+**[Logo turtle graphics](../../spec/tools/logo-v1.md).** Type `LOGO` on either
+the legacy or V2 system disk. It opens full screen at the shell and in a window
+when the desktop is running. The desktop also has a **Logo** object, and F10
+`logo` launches or focuses it.
+
+Press **Step** (F6) on an empty page to try the growing spiral. Watch the
+highlighted word and see `SIDE` change from 20 to 24. Use F3 to see the
+whole drawing, F5 to continue and Escape to stop. F1 opens the illustrated
+book and F2 edits your program. **Learn** offers six drawing challenges.
+
+For a [personal disk](../../spec/tools/logo-v1.md#keeping-your-work) use
+`make run-logo-v2` or `make run-logo-gui-v2`. Omit `-v2` for the obsolete `emulator_1` profile. Both modes
+share **My work** (Ctrl+G) on the same graphics version. Wait for the green
+save light before closing the simulator. The general-purpose `run-gui`
+targets discard changes on exit. `make test-logo` checks both graphics devices.
+The [Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md) tracks
+the seven milestones from personal workspaces to games, music and language support.
+
+**[CREATE game studio](../../spec/tools/create-v1.md).** Start `make run-gui-v2`
+and open CREATE from its desktop icon, or enter `create QUEST lisp` in a
+shell on the desktop for a native Lisp game. Use `create ROBOT hc` for
+HolyC32 or `create` for C. CREATE is a Developer Studio-style editor built
+on [LIBKIT](../../system/libkit): its menus appear in the desktop's global bar
+and an icon toolbar sits over the project tree and the documents. Documents
+are tabs that can be split side by side: syntax-highlighted source, the map
+painter, and sprite, tile and music views whose Import... buttons and
+Project menu open a file picker. F5 builds and runs the game on LIBGFXCORE,
+LIBSCENE2, LIBDRAW and LIBTEXT. A failed build fills the Output pane with
+diagnostics, and a double click or Enter on one jumps to that line. Use
+arrows or WASD to collect gems and Q to return. Ctrl+S saves in `/WORK`.
+The launch target is volatile. For a persistent project,
+[use a personal copy of the V2 disk](../../spec/tools/create-v1.md).
+Run `make -j3 test-create` to exercise all three languages.
+
+**[PIXEL Sprite Studio](../../spec/tools/pixel-v1.md).** In the floating shell of
+`make run-gui`, run `pixel` for the animated cat or `pixel /WORK/HERO.SPR 16`
+for a blank sprite. Draw on three layers, duplicate a pose with D and press
+Space to preview the animation. Ctrl+C copies a selection as both pixels and
+hex text to the [session clipboard](../../spec/abi/libgui-v1.md#session-clipboard).
+Press S to save, T to export packed game tiles and Q to quit. Enter
+`sprplay /WORK/HERO.SPR` (or `sprplay /WORK/PIXEL.SPR` for the cat) and
+move with the arrows. Press Q to return to the GUI. The [game loop](../../examples/gui/sprplay.c)
+is on the guest at `/DEMO/SPRPLAY.C`. See `help pixel` for shortcuts.
+
+The run target
+uses a volatile disk. To keep files between launches, copy `build/default.img`
+once to a personal disk image and run `build/aevum-desktop --disk my.img build/kernel.c32n`
+with that copy. `make test-pixel` checks editing and clipboard transfers on the obsolete
+`emulator_1` and `emulator_2` profiles.
+
+**[MUSIC piano roll](../../spec/tools/music-v1.md).** Enter `music` in the MAIN
+shell for a starter tune, or `music /WORK/LEVEL1.MUS` for a new score.
+Drag notes across the grid and press Space to hear the loop. Choose one of
+four synth tracks with 1–4, press W to change its waveform, S to save and
+Q to quit. Replay with `music -play /WORK/LEVEL1.MUS`. Games can use the
+same [player](../../system/music/score.h) as the editor. The guest includes
+`/DEMO/SCORE.H` and [`/DEMO/LOOP.C`](../../examples/gui/loop.c).
+
+## The shell
+
+Type a program name or path directly at the guest shell. A bare name searches `/BIN`, `/DEMO`,
+then the current directory. Commands such as `ls -l`, `mkdir -p` and `help hexdump` select the
+packaged utilities directly. Use `|` to stream text through up to eight foreground commands, for
+example `cat "Build Notes.TXT" | grep 'needs review'`. Single and double quotes keep spaces and
+operators in the same argument. Use `""` for an empty argument, or `\|` and `\&` for literal
+operators outside quotes. Direct commands and pipelines print nonzero exit codes. `run` also
+prints the exit code on success.
+
+Command lines wrap and hold up to 512 characters. Use Left and Right to move, Home and End
+to jump, and Backspace or Delete to erase. Up and Down browse the last 32 commands from this
+shell session. Moving down past the newest entry restores the draft and its cursor position.
+
+Use `> FILE` to replace a file with command or pipeline output, or `>> FILE` to append.
+For example, `cat NOTES.TXT | grep todo > /WORK/TODO.LOG` saves the matches, and
+`ver >> /WORK/TODO.LOG` adds the version lines. Quote a destination name that contains spaces.
+
+At the guest shell, `mem` shows installed RAM, page-pool usage, the largest free run, code pages
+and the system heap. `hexdump /WORK/MAIN.O` recognizes the ÆVUM ELF object and prompts for
+sections, symbols, relocations, or all three. Press Space or Enter to continue through the report.
+Use `hexdump symbols /WORK/MAIN.O` for a noninteractive page. `sections` and `relocations`
+also work as operations, and `--from INDEX` continues a table. Use `-r`, `-s OFFSET` or `-n COUNT`
+to inspect raw bytes.
+
+## Guest project workbench
+
+```text
+run find -fl /WORK *.HC
+run grep -rn RenderScene /WORK
+run lines /WORK/VIDEO.HC 15 22
+run stat /WORK/VIDEO.HC
+run cmp /WORK/BEFORE.O /WORK/AFTER.O
+```
+
+`find` walks a directory tree and matches names with `*` and `?`. Its `-l` output includes
+file sizes and FAT change stamps, which match the versions returned by MCP `fs.read`.
+`grep -rn` searches source trees for literal text and reports absolute paths and line numbers.
+`lines` prints a numbered source range, and `stat` shows a path's type, size and version.
+`cmp` checks whether two files have identical bytes and reports the first difference.
+`run search /WORK RenderScene` adds a file version to each source match. Pass its next offset
+to get the following page.
+These commands work with any project on the guest disk. [Command reference](../../spec/tools/workbench-v1.md)
+
+## File tools
+
+The file tools ([ADR 0015](../../archive/adr/0015-system-utilities.md#utilities-in-build-order)) are programs in `/BIN`, one HolyC32 source each in `system/tools` that includes the shared helpers of `system/tools/tool.HC` and `path.HC`. The tools and the shell share their error texts in `system/include/error_text.HC`. Run them with `run NAME args`, or from any session with `TaskRunWith`. Each exits 0 on success and 1 on any error, prints a failed call as the shell does, `error: cannot VERB 'PATH': TEXT`, and prints `usage: NAME ARGS` for wrong arguments. Options come before operands, and `--` ends them.
+
+| Tool | Action |
+| --- | --- |
+| `ls [-1Clt] [PATH...]` | Lists directories first, then files, in name order (or newest first with `-t`). On the console the names go in columns, with a `/` after a directory's; into a pipe or a file, one per line (`-1` forces one per line, `-C` columns). With `-l`, one line per entry: `d` or `-`, the size (bytes, then `K` or `M`), the change stamp and the name. A file PATH lists that file alone, and with more than one PATH each directory's listing follows a `PATH:` line. `ls` is not a shell built-in; it runs `/BIN/LS` |
+| `cp SRC DST` | Copies a file, into DST/basename(SRC) when DST is a directory. It refuses a directory SRC and a DST that names SRC in any case, and reads the whole source before it writes |
+| `mv SRC DST` | Renames or moves with `FileRename`, into DST/basename(SRC) when DST is a directory. A DST that names SRC in the same case is refused, and in another case only the case changes |
+| `rm [-r] PATH...` | Removes files and empty directories, with `-r` a directory's contents first, depth first. It goes on past a PATH that fails and exits 1 if any did. It refuses the root and a last name of `.` or `..` |
+| `mkdir [-p] PATH...` | Makes directories, with `-p` the missing ones on the way too, and an existing directory is then no error |
+
+`make test-tools`, part of `make test`, runs them from the shell through MCP on a copy of the system disk, with a 40-byte mixed-case name and a 2 MiB file.
+
+`help [NAME]` prints `/SYS/HELP/NAME.TXT`, or `INDEX.TXT` without a NAME, and `error: no help for 'NAME'` for a missing page. `system/help` holds one page for each program in `/BIN`, `SHELL` for its built-in commands too, with the usage line first and lines of at most 78 columns, and the system disk carries them as `/SYS/HELP`. `make test-tools-help`, part of `make test`, lists `/BIN` and fails for a program without a page.

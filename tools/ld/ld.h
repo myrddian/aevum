@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LD_H
-#define CONS32_LD_H
+#ifndef AEVUM_LD_H
+#define AEVUM_LD_H
 
 /* The globals that stay global without --export: the program's entry, and the heap request
  * that the loader reads (spec/abi/elf-v1.md#merged-objects). */
@@ -23,7 +23,7 @@
  * library objects, and the C library, into one program object in the same nine-section layout,
  * or with --library library objects into one library object. It is written in
  * the compiler's subset and reaches the host only through compiler/sys.h, so the same source
- * builds on the host and on CONS-32.
+ * builds on the host and on AEVUM.
  */
 
 typedef struct Sym {

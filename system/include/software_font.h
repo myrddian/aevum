@@ -4,10 +4,10 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SOFTWARE_FONT_H
-#define CONS32_SOFTWARE_FONT_H
+#ifndef AEVUM_SOFTWARE_FONT_H
+#define AEVUM_SOFTWARE_FONT_H
 
-#include <cons32_compact.h>
+#include <aevum_compact.h>
 #include "../../build/font8x16.h"
 
 /* Compact's boot font is private to the console. Use the same generated
@@ -17,9 +17,9 @@ static const volatile uint8_t *software_font(void)
 {
     static const volatile uint8_t *source;
     if (!source) {
-        source = CONS32_FONT_RAM;
-        if ((*CONS32_IRQ_ENABLE & (1u << 8)) && CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES)) {
-            source = cons32_boot_font;
+        source = AEVUM_FONT_RAM;
+        if ((*AEVUM_IRQ_ENABLE & (1u << 8)) && AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES)) {
+            source = aevum_boot_font;
         }
     }
     return source;

@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MiSTer programmable synthesis revision 2
 
 **Integrated in compact V2** under
-[ADR 0061](../../docs/adr/0061-audio-dsp-v2.md). [Build and test](../../fpga/sound/synth/README.md).
+[ADR 0061](../../archive/adr/0061-audio-dsp-v2.md). [Build and test](../../fpga/sound/synth/README.md).
 
 This revision extends the [device](synth-dsp-v1.md), [ISA](../isa/synth-dsp-v1.md)
 and [image ABI](../abi/synth-dsp-v1.md) for audio only. They apply except as amended here.
@@ -15,7 +15,7 @@ support, decode, memories and DSP arithmetic. Measure separately from the GUS an
 
 The compact emulator implements the device for [kernel v13](../abi/kernel-v13.md).
 [Assemble and play a patch](../../toolchain/dsp/README.md) with the supplied shell disk.
-The [board endpoint](../../fpga/sound/compact/cons32_audio_endpoint.sv) implements the same register window.
+The [board endpoint](../../fpga/sound/compact/aevum_audio_endpoint.sv) implements the same register window.
 
 ## Boundary and ownership
 
@@ -52,7 +52,7 @@ mixer on N+1. With accept low no cursor advances. A QUIET before N drops the edi
 the next contribution and never stalls PCM. The synchronous RAMs take one clock to read.
 Four interleaved contexts separate dependencies. One shared 24-bit multiplier handles
 user products and interpolation. The factory scan uses a separate signed sample
-by unsigned gain product under [ADR 0065](../../docs/adr/0065-factory-scaling.md).
+by unsigned gain product under [ADR 0065](../../archive/adr/0065-factory-scaling.md).
 It retains bits 23 through 8 after each gain and visits eight voices in 56 clocks.
 
 ## Image and schedule

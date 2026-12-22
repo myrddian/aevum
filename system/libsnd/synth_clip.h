@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_SYNTH_CLIP_H
-#define CONS32_SND_SYNTH_CLIP_H
+#ifndef AEVUM_SND_SYNTH_CLIP_H
+#define AEVUM_SND_SYNTH_CLIP_H
 
 #include "schedule.h"
 

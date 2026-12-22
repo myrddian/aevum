@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#define CONS32_DISK_LOADER 1
+#define AEVUM_DISK_LOADER 1
 #include "stage.c"
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

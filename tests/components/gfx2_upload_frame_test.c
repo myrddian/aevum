@@ -9,7 +9,7 @@
 #include "gfx2_list_test.h"
 
 #include "../../hardware/devices/internal.h"
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 
 #include <string.h>
 
@@ -27,15 +27,15 @@
 
 static void open_upload(uint8_t *state, uint32_t dest, uint32_t length)
 {
-    assert(gfx2_write(state, GFX2_PAGE + 0x340, dest) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_PAGE + 0x344, length) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x340, dest) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x344, length) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 1) == AEVUM_BUS_READY);
     assert(gfx2_reg(state, STATUS) == 0x01);
 }
 
 static void push(uint8_t *state, uint32_t word)
 {
-    assert(cons32_video_bus(state, CONS32_BUS_WRITE, WINDOW, word, 15, 1) == CONS32_BUS_READY);
+    assert(aevum_video_bus(state, AEVUM_BUS_WRITE, WINDOW, word, 15, 1) == AEVUM_BUS_READY);
 }
 
 static uint32_t word(uint8_t *state, uint32_t index)
@@ -50,7 +50,7 @@ static uint32_t irq_pending(uint8_t *state)
 
 static void to_vblank(uint8_t *state)
 {
-    gfx2_ticks(state, (uint32_t)cons32_machine_vblank_clocks(state, 1));
+    gfx2_ticks(state, (uint32_t)aevum_machine_vblank_clocks(state, 1));
 }
 
 /* Both display pairs valid: raster pages 0 and C0000, scene pages 180000 and 1CB000. */
@@ -71,8 +71,8 @@ static uint8_t *pending_with_upload(uint32_t dest, uint32_t length)
     open_upload(state, dest, length);
     put_display(state);
     assert(gfx2_commit(state) == 0 && gfx2_commit_state(state) == 2);
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
-    assert(cons32_devices_valid(state) == 1);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == AEVUM_BUS_READY);
+    assert(aevum_devices_valid(state) == 1);
     return state;
 }
 
@@ -82,7 +82,7 @@ static void assert_deferred(uint8_t *state)
     assert(gfx2_reg(state, GFX_STATUS) == 0x120);
     assert(gfx2_reg(state, FRAME_STARTED) == 0 && gfx2_reg(state, FRAME_COMMIT) == 0);
     assert((irq_pending(state) & FRAME_START_BIT) == 0);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 static void assert_started(uint8_t *state)
@@ -90,7 +90,7 @@ static void assert_started(uint8_t *state)
     assert(gfx2_reg(state, GFX_STATUS) == 0x001);
     assert(gfx2_reg(state, FRAME_STARTED) == 1 && gfx2_reg(state, FRAME_COMMIT) == 1);
     assert(irq_pending(state) & FRAME_START_BIT);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 static void deferred_until_abort(void)
@@ -100,9 +100,9 @@ static void deferred_until_abort(void)
     assert_deferred(state);
     to_vblank(state);
     assert_deferred(state);
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == AEVUM_BUS_READY);
     assert(gfx2_reg(state, STATUS) == 0);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert_started(state);
     gfx2_free(state);
 }
@@ -110,7 +110,7 @@ static void deferred_until_abort(void)
 static void deferred_unrelated_upload(void)
 {
     uint8_t *state = pending_with_upload(0x00220000, 8);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert_started(state);
     assert(gfx2_reg(state, STATUS) == 0x01);
     gfx2_free(state);
@@ -122,13 +122,13 @@ static void drain_on_vblank_edge(void)
     uint8_t *state = pending_with_upload(0, 4);
     to_vblank(state);
     assert_deferred(state);
-    uint32_t edges = (uint32_t)cons32_machine_vblank_clocks(state, 1);
+    uint32_t edges = (uint32_t)aevum_machine_vblank_clocks(state, 1);
     gfx2_ticks(state, edges - 3);
     push(state, 0x12345678);
     gfx2_ticks(state, 2);
     assert(gfx2_reg(state, STATUS) == 0x02 && word(state, 41) == 1);
-    assert(cons32_machine_vblank_clocks(state, 1) == 1);
-    cons32_devices_tick(state);
+    assert(aevum_machine_vblank_clocks(state, 1) == 1);
+    aevum_devices_tick(state);
     assert_started(state);
     assert(gfx2_reg(state, STATUS) == 0 && (gfx2_reg(state, GFX_STATUS) & 0x100) == 0);
     assert(gfx2_le(gfx2_vram(state)) == 0x12345678);
@@ -139,14 +139,14 @@ static void drain_on_vblank_edge(void)
 static void push_on_vblank_edge(void)
 {
     uint8_t *state = pending_with_upload(0, 4);
-    gfx2_ticks(state, (uint32_t)cons32_machine_vblank_clocks(state, 1) - 1);
+    gfx2_ticks(state, (uint32_t)aevum_machine_vblank_clocks(state, 1) - 1);
     push(state, 0x0badf00d);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert_deferred(state);
     assert(gfx2_reg(state, STATUS) == 0x02);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert_deferred(state);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert_started(state);
     assert(gfx2_le(gfx2_vram(state)) == 0x0badf00d);
     gfx2_free(state);
@@ -157,16 +157,16 @@ static void release_aborts(void)
     uint8_t *state = gfx2_machine();
     open_upload(state, 0x1000, 8);
     push(state, 0xcafe0001);
-    cons32_devices_tick(state);
-    assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == CONS32_BUS_READY);
+    aevum_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == AEVUM_BUS_READY);
     assert(gfx2_reg(state, STATUS) == 0x02 && gfx2_reg(state, 0x350) == 4);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(gfx2_reg(state, STATUS) == 0x02 && gfx2_le(gfx2_vram(state) + 0x1000) == 0);
-    assert(cons32_devices_valid(state) == 1);
-    cons32_devices_tick(state);
+    assert(aevum_devices_valid(state) == 1);
+    aevum_devices_tick(state);
     assert(gfx2_reg(state, STATUS) == 0 && gfx2_reg(state, 0x354) == 0);
     assert(gfx2_le(gfx2_vram(state) + 0x1000) == 0xcafe0001);
-    assert(gfx2_reg(state, 0x350) == 4 && cons32_devices_valid(state) == 1);
+    assert(gfx2_reg(state, 0x350) == 4 && aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 
@@ -177,9 +177,9 @@ static void reset_clears_upload(void)
     push(state, 0x11111111);
     gfx2_ticks(state, 3);
     push(state, 0x22222222);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(word(state, 37) == 1 && word(state, 48) == 0x22222222);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     for (uint32_t index = 32; index < 64; index++) {
         assert(word(state, index) == 0);
     }
@@ -187,7 +187,7 @@ static void reset_clears_upload(void)
     for (uint32_t byte = 0; byte < GFX2_MIN_VRAM; byte++) {
         assert(vram[byte] == 0);
     }
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 
@@ -204,7 +204,7 @@ static bool valid_with(uint8_t *state, const WordEdit *edits, uint32_t count)
         saved[i] = word(state, edits[i].index);
         gfx2_le_put(gfx2_gfx_word(state, edits[i].index), edits[i].value);
     }
-    bool valid = cons32_devices_valid(state) == 1;
+    bool valid = aevum_devices_valid(state) == 1;
     for (uint32_t i = count; i > 0; i--) {
         gfx2_le_put(gfx2_gfx_word(state, edits[i - 1].index), saved[i - 1]);
     }
@@ -222,17 +222,17 @@ static uint8_t *open_base(void)
 {
     uint8_t *state = gfx2_machine();
     open_upload(state, 0x1000, 16);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     push(state, 0xa0);
     for (uint32_t edge = 0; edge < 2; edge++) {
-        cons32_devices_tick(state);
-        assert(cons32_devices_valid(state) == 1);
+        aevum_devices_tick(state);
+        assert(aevum_devices_valid(state) == 1);
     }
     push(state, 0xa1);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     assert(word(state, 36) == 8 && word(state, 37) == 1 && word(state, 40) == 1);
     assert(word(state, 41) == 2 && word(state, 48) == 0xa1);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     return state;
 }
 
@@ -247,7 +247,7 @@ static void upload_rules(void)
     /* Word 41 of 3 exists only inside a push edge, with level 1: refused between edges, and with
      * any other level refused outright. */
     gfx2_le_put(gfx2_gfx_word(state, 41), 3);
-    assert(cons32_devices_valid(state) == 1 && !devices_between_edges_valid(state));
+    assert(aevum_devices_valid(state) == 1 && !devices_between_edges_valid(state));
     gfx2_le_put(gfx2_gfx_word(state, 41), 2);
     assert(devices_between_edges_valid(state));
     REFUSES(state, {41, 3}, {36, 4}, {37, 2});
@@ -277,19 +277,19 @@ static void push_edge_valid(void)
     open_upload(state, 0x1000, 8);
     push(state, 0xb0);
     assert(word(state, 41) == 3 && word(state, 37) == 1);
-    assert(cons32_devices_valid(state) == 1 && !devices_between_edges_valid(state));
-    cons32_devices_tick(state);
+    assert(aevum_devices_valid(state) == 1 && !devices_between_edges_valid(state));
+    aevum_devices_tick(state);
     assert(word(state, 41) == 2);
-    assert(cons32_devices_valid(state) == 1 && devices_between_edges_valid(state));
+    assert(aevum_devices_valid(state) == 1 && devices_between_edges_valid(state));
 
     /* The last word pushed into an empty FIFO: DRAINING with word 41 of 3 inside the edge. */
     gfx2_ticks(state, 2);
     assert(word(state, 37) == 0 && word(state, 41) == 0);
     push(state, 0xb1);
     assert(gfx2_reg(state, STATUS) == 0x02 && word(state, 41) == 3);
-    assert(cons32_devices_valid(state) == 1 && !devices_between_edges_valid(state));
-    cons32_devices_tick(state);
-    assert(cons32_devices_valid(state) == 1 && devices_between_edges_valid(state));
+    assert(aevum_devices_valid(state) == 1 && !devices_between_edges_valid(state));
+    aevum_devices_tick(state);
+    assert(aevum_devices_valid(state) == 1 && devices_between_edges_valid(state));
     gfx2_free(state);
 }
 
@@ -304,7 +304,7 @@ static void lock_rules(void)
     const WordEdit idle_upload[] = {{34, 0}, {38, 0}};
     assert(valid_with(state, idle_upload, 2));
     gfx2_ticks(state, ZERO_COST);
-    assert(gfx2_frame_state(state) == 2 && cons32_devices_valid(state) == 1);
+    assert(gfx2_frame_state(state) == 2 && aevum_devices_valid(state) == 1);
     REFUSES(state, {38, 0x000c0000});
     gfx2_free(state);
 }
@@ -318,17 +318,17 @@ static void reached_states_valid(void)
         if (edge % 2 == 0 && gfx2_reg(state, STATUS) == 0x01) {
             push(state, 0x300 + edge);
         }
-        cons32_devices_tick(state);
-        assert(cons32_devices_valid(state) == 1);
+        aevum_devices_tick(state);
+        assert(aevum_devices_valid(state) == 1);
     }
     assert(gfx2_reg(state, STATUS) == 0);
     open_upload(state, 0x8000, 24);
     push(state, 1);
-    cons32_devices_tick(state);
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
-    assert(cons32_devices_valid(state) == 1);
+    aevum_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == AEVUM_BUS_READY);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_ticks(state, 2);
-    assert(gfx2_reg(state, STATUS) == 0 && cons32_devices_valid(state) == 1);
+    assert(gfx2_reg(state, STATUS) == 0 && aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 

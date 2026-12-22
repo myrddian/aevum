@@ -59,7 +59,7 @@ test_bootstrap() {
     cmd ':quit'
     finish
 
-    expect_lines 1 '/> run lisp --no-debugger --seed' 'LISP>' 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
+    expect_lines 1 '/> run lisp --no-debugger --seed' 'LISP>' 'AEVUM Lisp bootstrap REPL. Type :quit to leave.'
     expect_lines 2 "LISP> '(a . b)" 'LISP>' '(A . B)'
     expect_lines 3 'LISP> (car nil)' 'LISP>' 'NIL'
     expect_lines 4 'LISP> (funcall ((lambda (x) (lambda (y) (+ x y))) 40) 2)' 'LISP>' '42'
@@ -123,7 +123,7 @@ test_bootstrap() {
     screen
     finish
 
-    expect_lines 1 '/> run lisp --no-debugger --seed /LISP/SEED.LSP' 'LISP>' 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
+    expect_lines 1 '/> run lisp --no-debugger --seed /LISP/SEED.LSP' 'LISP>' 'AEVUM Lisp bootstrap REPL. Type :quit to leave.'
     expect_lines 2 "LISP> (seed-probe '(+ 3 4))" 'LISP>' '(1 5 3 NIL 0 NIL)'
     expect_lines 3 "LISP> (seed-probe '(+ 3 4) 7 :limit 12)" 'LISP>' '(1 5 10 T 2 T)'
     expect_lines 4 "LISP> (seed-probe '(+ 3 4) 7 :unknown 12)" 'LISP>' 'Error: program-error: unknown keyword argument'
@@ -218,7 +218,7 @@ test_runtime() {
     cmd ':quit'
     finish
     expect_lines 1 '/> run lisp --pair-pages 0' '/>' 'LISP: --pair-pages needs 1 to 1024 pages' 'exit 1'
-    expect_lines 2 '/> run lisp --pair-pages 4 --seed' 'LISP>' 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
+    expect_lines 2 '/> run lisp --pair-pages 4 --seed' 'LISP>' 'AEVUM Lisp bootstrap REPL. Type :quit to leave.'
     expect_lines 3 'LISP> (+ 1 2)' 'LISP>' '3'
     expect_lines 4 'LISP> :quit' '/>' 'exit 0'
     echo 'Lisp runtime: processes, roots, collection and arena options passed'

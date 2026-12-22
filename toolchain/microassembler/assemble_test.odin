@@ -9,7 +9,7 @@ package microassembler
 import "core:os"
 import "core:strings"
 import "core:testing"
-import "cons32:microcode"
+import "aevum:microcode"
 
 // Hand-encoded with the format-v1 bit table in tests/components (cpu_sequencer_test.c and
 // cpu_bus_test.c) through its test-only mw() encoder.

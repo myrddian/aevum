@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIBGFX_V2_NEEDS_H
-#define CONS32_LIBGFX_V2_NEEDS_H
+#ifndef AEVUM_LIBGFX_V2_NEEDS_H
+#define AEVUM_LIBGFX_V2_NEEDS_H
 
 #include "internal.h"
 

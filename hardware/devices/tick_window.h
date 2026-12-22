@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TICK_WINDOW_H
-#define CONS32_TICK_WINDOW_H
+#ifndef AEVUM_TICK_WINDOW_H
+#define AEVUM_TICK_WINDOW_H
 
 #include <stdint.h>
 

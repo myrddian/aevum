@@ -40,25 +40,25 @@ static void start_looping_queue(void)
     volatile uint32_t *d = (volatile uint32_t *)LOOP_FILL;
 
     d[0] = 0;
-    d[1] = (uint32_t)CONS32_BLIT_SCRATCH;
+    d[1] = (uint32_t)AEVUM_BLIT_SCRATCH;
     d[2] = 0;
     d[3] = 0;
     d[4] = 0;
     d[5] = 64;
-    d[6] = CONS32_PACK_XY(64, 4);
+    d[6] = AEVUM_PACK_XY(64, 4);
     d[7] = 9;
     d[8] = 0;
     d[9] = 0;
-    d[10] = CONS32_BLIT_FILL;
+    d[10] = AEVUM_BLIT_FILL;
     d[11] = LOOP_FILL;
-    *CONS32_BLIT_QUEUE = LOOP_FILL;
+    *AEVUM_BLIT_QUEUE = LOOP_FILL;
 }
 
 static void take_screen(void)
 {
-    *CONS32_MODE = 0;
-    *CONS32_VIDEO_RASTER = 1;
-    *CONS32_PRESENT_KEY = LENDER_KEY;
+    *AEVUM_MODE = 0;
+    *AEVUM_VIDEO_RASTER = 1;
+    *AEVUM_PRESENT_KEY = LENDER_KEY;
 }
 
 static void borrower(void)
@@ -69,13 +69,13 @@ static void borrower(void)
         borrowed = acquired + 1;
         TaskExit(0);
     }
-    start_ok = *CONS32_REGION(0, 1) == CONS32_PACK_XY(1024, 768) && *CONS32_REGION(1, 1) == 0 &&
-               *CONS32_GLYPH_CONTROL == 0 && *CONS32_BLIT_MODE == 0 &&
-               *CONS32_BLIT_QUEUE_CONTROL == 0 && (*CONS32_BLIT_QUEUE_STATUS & 1u) == 0 &&
-               (*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) == 0;
+    start_ok = *AEVUM_REGION(0, 1) == AEVUM_PACK_XY(1024, 768) && *AEVUM_REGION(1, 1) == 0 &&
+               *AEVUM_GLYPH_CONTROL == 0 && *AEVUM_BLIT_MODE == 0 &&
+               *AEVUM_BLIT_QUEUE_CONTROL == 0 && (*AEVUM_BLIT_QUEUE_STATUS & 1u) == 0 &&
+               (*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) == 0;
     lend_twice = GraphicsLend(1);
     theme = PaletteSet(3, 0x102030u);
-    *CONS32_PRESENT_KEY = 5;
+    *AEVUM_PRESENT_KEY = 5;
     borrowed = 1;
     lend_fx_wait(&go, 3000);
     TaskExit(0);
@@ -98,11 +98,11 @@ static void lender(void)
     go = 1;
     TaskWait(child);
     reset();
-    *CONS32_REGION(1, 1) = CONS32_PACK_XY(8, 8);
-    *CONS32_GLYPH_CONTROL = 1;
-    *CONS32_BLIT_MODE = 1;
+    *AEVUM_REGION(1, 1) = AEVUM_PACK_XY(8, 8);
+    *AEVUM_GLYPH_CONTROL = 1;
+    *AEVUM_BLIT_MODE = 1;
     start_looping_queue();
-    *CONS32_BLIT_QUEUE_CONTROL = 1;
+    *AEVUM_BLIT_QUEUE_CONTROL = 1;
     lend_bad = GraphicsLend(2);
     lend_ok = GraphicsLend(1);
     child = lend_fx_spawn_on_console(&borrower, "borrower", TASK_BACKGROUND);
@@ -115,7 +115,7 @@ static void lender(void)
     TaskWait(child);
     returned = lend_fx_event(1000) == LEND_EVENT(LEND_RETURNED, child);
     owner_back = graphics_owner() == sched_current() && vcon_shown() == console;
-    key_back = *CONS32_PRESENT_KEY == LENDER_KEY && *CONS32_VIDEO_RASTER == 1;
+    key_back = *AEVUM_PRESENT_KEY == LENDER_KEY && *AEVUM_VIDEO_RASTER == 1;
     TaskExit(0);
 }
 
@@ -133,7 +133,7 @@ bool test_lend_borrow(void)
     return unlent == KERR_BUSY && lend_bad == KERR_INVALID && lend_ok == 0 && borrowed == 1 &&
            start_ok && shown && lent_event && lend_twice == KERR_NOT_FOUND && theme == 0 &&
            lender_theme == KERR_NOT_FOUND && returned && owner_back && key_back &&
-           graphics_owner() == NULL && *CONS32_MODE == 1 && *CONS32_VIDEO_RASTER == 0;
+           graphics_owner() == NULL && *AEVUM_MODE == 1 && *AEVUM_VIDEO_RASTER == 0;
 }
 
 static volatile int32_t lender_up;
@@ -169,7 +169,7 @@ bool test_lend_lender_ends(void)
     go = 1;
     TaskWait(borrower_id);
     lend_fx_tidy();
-    return kept && graphics_owner() == NULL && *CONS32_MODE == 1 && *CONS32_VIDEO_RASTER == 0;
+    return kept && graphics_owner() == NULL && *AEVUM_MODE == 1 && *AEVUM_VIDEO_RASTER == 0;
 }
 
 static volatile int32_t settled_hold, settle_events, settle_returned;
@@ -177,8 +177,8 @@ static volatile int32_t settled_hold, settle_events, settle_returned;
 /* A full-page fill of the 1024 x 768 draw page, about 50 ms, so a borrow waits in BlitWait. */
 static void start_long_fill(void)
 {
-    *CONS32_RASTER_BUFFER_CONTROL = CONS32_BUFFER_1024;
-    for (uint32_t frames = 0; frames < 10 && !(*CONS32_RASTER_BUFFER_STATUS & 2u); frames++) {
+    *AEVUM_RASTER_BUFFER_CONTROL = AEVUM_BUFFER_1024;
+    for (uint32_t frames = 0; frames < 10 && !(*AEVUM_RASTER_BUFFER_STATUS & 2u); frames++) {
         WaitFrame();
     }
     lend_fx_long_fill();
@@ -200,7 +200,7 @@ static void settling_lender(void)
     child = lend_fx_spawn_on_console(&borrower, "borrower", TASK_BACKGROUND);
     for (uint32_t polls = 0; polls < 5 && !waiting; polls++) {
         TaskSleep(10);
-        waiting = lend_settling() && (*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) != 0;
+        waiting = lend_settling() && (*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) != 0;
     }
     if (waiting) {
         lend_fx_hold_key();

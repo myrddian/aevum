@@ -9,7 +9,7 @@
 #include "fixed.h"
 #include "../lispband_module.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>
@@ -279,7 +279,7 @@ int main(void)
     FileRead("/BANDMODE.TXT", &mode, 1);
     bool ok = run((char)mode);
     if (ok) {
-        cons32_puts("BAND fixture passed.\n");
+        aevum_puts("BAND fixture passed.\n");
     } else {
         Print("BAND fixture failed: %s\n", world.error == NULL ? "check" : world.error);
     }

@@ -7,7 +7,7 @@
 
 #include "v2_hold.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,7 +44,7 @@ SceneCopper *gfx2_exchange_copper(SceneCopper *replacement)
  * that publishes it. The caller checks that the request itself still stands. */
 bool gfx2_display_deferred(void)
 {
-    return CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_FRAME_IDLE;
+    return AEVUM_GFX2_FRAME_STATE(*AEVUM_GFX2_STATUS) != AEVUM_GFX2_FRAME_IDLE;
 }
 
 /* A lessee may have overwritten staging. Keep the owner's moves for the next submit. */
@@ -64,13 +64,13 @@ void gfx2_copper_reset(void)
 
 /* A new draft, including a display draft, may overwrite the builder as soon as this returns.
  * An unchanged list keeps the tables already in staging. Disabling leaves a draft open. */
-Cons32DeviceStatus gfx2_copper_select(bool commit)
+AevumDeviceStatus gfx2_copper_select(bool commit)
 {
     uint32_t count = commit ? gfx_copper_draft.count : 0;
     uint32_t bytes = count * 2u * sizeof(uint32_t);
-    Cons32DeviceStatus status = gfx_scene_guard();
+    AevumDeviceStatus status = gfx_scene_guard();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (count == 0) {
@@ -79,7 +79,7 @@ Cons32DeviceStatus gfx2_copper_select(bool commit)
         if (list == NULL) {
             list = malloc(sizeof(SceneCopper));
             if (list == NULL) {
-                return CONS32_DEVICE_NO_SPACE;
+                return AEVUM_DEVICE_NO_SPACE;
             }
             list->count = 0;
         }
@@ -93,7 +93,7 @@ Cons32DeviceStatus gfx2_copper_select(bool commit)
     if (commit) {
         gfx_copper_draft.open = false;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 const Gfx2RowTable *gfx2_rowtab(uint32_t index)
@@ -119,7 +119,7 @@ static uint32_t apply_moves(uint32_t index, uint32_t at, uint32_t y, uint32_t *v
         uint32_t value = list->moves[2u * at + 1u];
         if (target == index) {
             values[0] = value;
-        } else if (index == 2u && target >= CONS32_COPPER_BG1_PA) {
+        } else if (index == 2u && target >= AEVUM_COPPER_BG1_PA) {
             values[target - 1u] = value;
         }
         at++;
@@ -129,7 +129,7 @@ static uint32_t apply_moves(uint32_t index, uint32_t at, uint32_t y, uint32_t *v
 
 /* Fill one window at a time. Invalidate before the first write, including for a partial
  * upload. The next submit retries the whole table on failure. */
-static Cons32DeviceStatus expand(uint32_t index, uint32_t height, uint32_t words,
+static AevumDeviceStatus expand(uint32_t index, uint32_t height, uint32_t words,
                                  const uint32_t *initial)
 {
     Gfx2RowTable *table = &tables[index];
@@ -138,7 +138,7 @@ static Cons32DeviceStatus expand(uint32_t index, uint32_t height, uint32_t words
 
     if (table->height == height && table->words == words &&
         memcmp(list->initial[index], initial, 4u * words) == 0) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     table->words = 0;
     table->source = dest;
@@ -153,9 +153,9 @@ static Cons32DeviceStatus expand(uint32_t index, uint32_t height, uint32_t words
             list->chunk[used++] = values[i];
         }
         if (4u * used == sizeof(list->chunk) || y + 1u == height) {
-            Cons32DeviceStatus status =
+            AevumDeviceStatus status =
                 gfx2_upload(dest, (const uint8_t *)list->chunk, 4u * used, NULL);
-            if (status != CONS32_DEVICE_OK) {
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
             dest += 4u * used;
@@ -165,7 +165,7 @@ static Cons32DeviceStatus expand(uint32_t index, uint32_t height, uint32_t words
     memcpy(list->initial[index], initial, 4u * words);
     table->height = height;
     table->words = words;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Scan once per list and viewport height, even when a submit needs several load frames.
@@ -180,7 +180,7 @@ static void measure(uint32_t height)
         if (MOVE_ROW(code) >= height) {
             break;
         }
-        if (target >= CONS32_COPPER_BG1_PA) {
+        if (target >= AEVUM_COPPER_BG1_PA) {
             list->widths[2] = 8;
         } else if (list->widths[target] == 0) {
             list->widths[target] = 1;
@@ -188,12 +188,12 @@ static void measure(uint32_t height)
     }
 }
 
-Cons32DeviceStatus gfx2_rowtabs(const Gfx2Scene *scene)
+AevumDeviceStatus gfx2_rowtabs(const Gfx2Scene *scene)
 {
     uint32_t height = scene->size >> 16;
 
     if (list == NULL) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (height != list->height) {
         measure(height);
@@ -204,12 +204,12 @@ Cons32DeviceStatus gfx2_rowtabs(const Gfx2Scene *scene)
             continue;
         }
         const uint32_t *initial = i == 0 ? &scene->backdrop : scene->layer[i - 1u];
-        Cons32DeviceStatus status = expand(i, height, list->widths[i], initial);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = expand(i, height, list->widths[i], initial);
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

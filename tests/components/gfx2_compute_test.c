@@ -10,7 +10,7 @@
 
 static void put(uint8_t *state, uint32_t offset, uint32_t value)
 {
-    assert(gfx2_write(state, JOB(offset), value) == CONS32_BUS_READY);
+    assert(gfx2_write(state, JOB(offset), value) == AEVUM_BUS_READY);
 }
 
 static void loops(void)
@@ -118,9 +118,9 @@ static void download(uint8_t *state)
     }
     put(state, 0x37c, 1);
     put(state, 0x380, 84);
-    assert(gfx2_write(state, JOB(0x384), token) & CONS32_BUS_REFUSED);
+    assert(gfx2_write(state, JOB(0x384), token) & AEVUM_BUS_REFUSED);
     put(state, 0x380, 81);
-    assert(gfx2_write(state, JOB(0x384), token + 1) & CONS32_BUS_REFUSED);
+    assert(gfx2_write(state, JOB(0x384), token + 1) & AEVUM_BUS_REFUSED);
     put(state, 0x384, token);
     gfx2_ticks(state, 40);
     assert(gfx2_reg(state, 0x388) == 16 && gfx2_reg(state, 0x384) == 17);
@@ -129,14 +129,14 @@ static void download(uint8_t *state)
         gfx2_ticks(state, 1);
     }
     assert(!gfx2_reg(state, 0x380));
-    assert(gfx2_read(state, JOB(0x38c)) & CONS32_BUS_REFUSED);
+    assert(gfx2_read(state, JOB(0x38c)) & AEVUM_BUS_REFUSED);
     put(state, 0x384, token);
     gfx2_ticks(state, 2);
     put(state, 0x374, 0);
     assert(!gfx2_reg(state, 0x388));
     put(state, 0x374, 1);
     gfx2_ticks(state, 4096);
-    assert(gfx2_write(state, JOB(0x384), token) & CONS32_BUS_REFUSED);
+    assert(gfx2_write(state, JOB(0x384), token) & AEVUM_BUS_REFUSED);
     put(state, 0x374, 0);
 }
 
@@ -146,7 +146,7 @@ static void palette(uint8_t *state)
     draw_set_reset(&set);
     draw_set_surface(&set, 1, TARGET_BASE, SIZE(1024, 1), 1024, SURFACE_VRAM);
     uint8_t *vram = gfx2_vram(state) + TARGET_BASE;
-    uint8_t *base = state + CONS32_PALETTE_OFFSET;
+    uint8_t *base = state + AEVUM_PALETTE_OFFSET;
     uint32_t previous = le_read(base + 64);
     for (int i = 0; i < 256; i++) {
         le_write(vram + 4 * i, 0xff123400u | i);
@@ -158,7 +158,7 @@ static void palette(uint8_t *state)
     gfx2_run_frame(state);
     gfx2_ticks(state, 4096);
     assert(le_read(base + 64) == previous);
-    assert(gfx2_write(state, 0xf0050040, 1) & CONS32_BUS_REFUSED);
+    assert(gfx2_write(state, 0xf0050040, 1) & AEVUM_BUS_REFUSED);
     gfx2_ticks(state, 270000);
     assert(le_read(base) == 0 && le_read(base + 64) == 0x123400 && le_read(base + 124) == 0x12340f);
     gfx2_put_list(state, 0, 0x17000001);
@@ -174,15 +174,15 @@ void test_compute(void)
     loops();
     uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state);
-    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(aevum_devices_configure(state, GFX2_COMPACT_BYTES, AEVUM_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                     GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     limits(state);
     products(state);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     download(state);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     palette(state);
     free(state);
 }

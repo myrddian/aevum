@@ -5,13 +5,13 @@
  * redistribution.
  */
 
-#ifndef CONS32_CORE_STORAGE_H
-#define CONS32_CORE_STORAGE_H
+#ifndef AEVUM_CORE_STORAGE_H
+#define AEVUM_CORE_STORAGE_H
 
 #include "core_internal.h"
 #include "scene.h"
 
-#include <cons32_g2.h>
+#include <aevum_g2.h>
 
 #define GC_VIEWS 128u
 #define GC_RESOURCES 64u
@@ -81,32 +81,32 @@ typedef struct {
 extern GcState gc_state;
 
 bool gc_shortage(uint32_t budget, uint32_t required, uint32_t available);
-Cons32DeviceStatus gc_result(Cons32DeviceStatus status);
+AevumDeviceStatus gc_result(AevumDeviceStatus status);
 void gc_retire(CoreFence fence);
 void gc_expire(void);
 void gc_expire_fences(void);
 GcAllocation *gc_allocation(CoreResource id);
 GcView *gc_lookup(CoreView id);
 void gc_drop_views(CoreResource resource);
-Cons32DeviceStatus gc_poll(CoreFence fence);
-Cons32DeviceStatus gc_uploads(void);
+AevumDeviceStatus gc_poll(CoreFence fence);
+AevumDeviceStatus gc_uploads(void);
 void gc_backend_reset(void);
 void gc_clear_lists(void);
 uint32_t gc_motion_cost(GcSpriteBatch *batch, uint32_t index);
-Cons32DeviceStatus gc_repeat(GcSpriteBatch *batch, uint32_t first, uint32_t flips,
+AevumDeviceStatus gc_repeat(GcSpriteBatch *batch, uint32_t first, uint32_t flips,
                              uint32_t base_cost, uint32_t *stamp);
 bool gc_fence_available(void);
 CoreFence gc_issue(uint32_t stamp, uint32_t cost);
-Cons32DeviceStatus gc_open_draft(CoreContext ctx, CoreFrame *frame);
+AevumDeviceStatus gc_open_draft(CoreContext ctx, CoreFrame *frame);
 void gc_new_draft(void);
 bool gc_exact_list(void);
 void gc_accept_list(bool accepted);
 uint32_t gc_scroll_slot(uint32_t index);
-Cons32DeviceStatus gc_recharge(GcSpriteBatch *batch, uint32_t width, uint32_t height,
+AevumDeviceStatus gc_recharge(GcSpriteBatch *batch, uint32_t width, uint32_t height,
                                uint32_t rows);
-Cons32DeviceStatus gc_start_job(void);
+AevumDeviceStatus gc_start_job(void);
 void gc_forget_bank(void);
-Cons32DeviceStatus gc_flush(uint32_t *stamp);
+AevumDeviceStatus gc_flush(uint32_t *stamp);
 
 #endif
 

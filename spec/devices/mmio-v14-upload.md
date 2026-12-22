@@ -5,10 +5,10 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v14: the upload window
+# ÆVUM peripherals v14: the upload window
 
-**Status:** Draft. It is part of [peripherals v14](mmio-v14.md) and specifies §4 of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md). Items marked *ruling* were decided by the
+**Status:** Implemented. It is part of [peripherals v14](mmio-v14.md) and specifies §4 of
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). Items marked *ruling* were decided by the
 writer and are listed under [Rulings](#rulings).
 
 The upload window is the only path from RAM to VRAM. The CPU stays the only bus master: it writes
@@ -47,7 +47,7 @@ affects only the next upload.
 
 ## VRAM pages and reference masks
 
-**Prototype ([ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md)).** The compact RTL
+**Prototype ([ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md)).** The compact RTL
 keeps no reference masks. It never returns results 2 or 4, and never defers dispatch for an
 upload (ruling U4). Software keeps uploads away from pages a live set uses. Result 1 also
 reports an OPEN while the device is [LOST](mmio-v14.md#compact-prototype-device-lost).

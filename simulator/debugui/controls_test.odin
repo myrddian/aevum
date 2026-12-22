@@ -7,8 +7,8 @@
 package debugui
 
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // The command row's word buttons (controls.odin) and the stop reports (command.odin, report_stop).
 

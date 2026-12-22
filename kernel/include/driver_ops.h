@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_DRIVER_OPS_H
-#define CONS32_DRIVER_OPS_H
+#ifndef AEVUM_DRIVER_OPS_H
+#define AEVUM_DRIVER_OPS_H
 
 /* Driver operations are specified in kernel ABI v19. Only PROBE and the public
  * desktop palette query work without a graphics claim on the graphics driver. */

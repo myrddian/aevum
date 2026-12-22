@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Machine snapshot format v15
 
 Format v15 is [v14](format-v14.md) with Blitter v2 and the raster regions of
-[peripherals v11](../devices/mmio-v11.md) ([ADR 0031](../../docs/adr/0031-blitter-v2.md)). The header
+[peripherals v11](../devices/mmio-v11.md) ([ADR 0031](../../archive/adr/0031-blitter-v2.md)). The header
 is `43 33 32 53 0F 00 00 00`. The CPU block keeps the v5 fields and v13 rules. The device payload
 grows by 512 bytes at its end, and the parts before it keep their offsets. Let R be the RAM size in
 bytes.
@@ -89,7 +89,7 @@ wrote them.
 
 ## Notes
 
-Checked once against a real v14 file. A worktree at 80dc2da, the last glyph-plane commit before Blitter v2, built `cons32-monitor`, `demo-copper-blitter.c32n` and `system.img`. Its monitor ran the demo for 300 vertical blanks and saved a v14 file of 57,243,916 bytes. The v15 monitor ran `cons32-monitor --restore v14.c32s --vblanks 3 --save v15.c32s --frame f.ppm`: it restored the file, ran on to blank 303 with the demo still publishing scenes, and wrote a v15 file of 57,244,428 bytes. That file holds video words 41–59 all zero and the reset region table, region 0's size word `03000400` in both copies and every other region word zero. This is a one-off check, not a test.
+Checked once against a real v14 file. A worktree at 80dc2da, the last glyph-plane commit before Blitter v2, built `aevum-monitor`, `demo-copper-blitter.c32n` and `system.img`. Its monitor ran the demo for 300 vertical blanks and saved a v14 file of 57,243,916 bytes. The v15 monitor ran `aevum-monitor --restore v14.c32s --vblanks 3 --save v15.c32s --frame f.ppm`: it restored the file, ran on to blank 303 with the demo still publishing scenes, and wrote a v15 file of 57,244,428 bytes. That file holds video words 41–59 all zero and the reset region table, region 0's size word `03000400` in both copies and every other region word zero. This is a one-off check, not a test.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

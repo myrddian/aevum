@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_TEST_SWITCH_FIXTURE_H
-#define CONS32_KERNEL_TEST_SWITCH_FIXTURE_H
+#ifndef AEVUM_KERNEL_TEST_SWITCH_FIXTURE_H
+#define AEVUM_KERNEL_TEST_SWITCH_FIXTURE_H
 
 /* What the console switching tests share (console_switch_test.c, console_switch_lend_test.c):
  * the console keys, the text display and a graphics owner's display. */

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_ELFLINK_H
-#define CONS32_ELFLINK_H
+#ifndef AEVUM_ELFLINK_H
+#define AEVUM_ELFLINK_H
 
 #include "elf_text.h"
 
@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 /*
- * elflink: the host test linker for the objects of cons32cc -c (spec/abi/elf-v1.md#elflink).
+ * elflink: the host test linker for the objects of aevumcc -c (spec/abi/elf-v1.md#elflink).
  * It is test tooling, not a product: it proves that the objects relocate before a loader exists.
  */
 
@@ -27,8 +27,8 @@ enum {
 #define SHN_ABS 0xFFF1u
 #define STB_LOCAL 0u
 #define STT_FUNC 2u
-#define R_CONS32_32 1u
-#define R_CONS32_N32 2u
+#define R_AEVUM_32 1u
+#define R_AEVUM_N32 2u
 
 typedef struct Section {
     uint32_t offset; /* in the file */

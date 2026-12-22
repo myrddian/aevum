@@ -23,7 +23,7 @@ HEADINGS = ((0, -1), (1, 0), (0, 1), (-1, 0))
 RAYS = 24
 LIMIT = 64
 
-# Best programs read from CONS-32's recorded generation output. A fresh live run
+# Best programs read from AEVUM's recorded generation output. A fresh live run
 # uses maze-gp.lsp and passes its own path to the same graphic renderer.
 MILESTONES = (
     (0, 0, 64, False, ("-", 1, "VISITS")),

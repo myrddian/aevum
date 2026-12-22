@@ -218,7 +218,7 @@ static U0 TextRecord(class TextBand *b, CoreView dest, CoreRect full, I32 x, I32
             CoreBinding tiles = d->smooth ? list_smooth : list_text;
             I32 status = core_bind_uniform(display, tiles, 16, scroll);
             status = status ? status : core_draw(&draft, tiles, area);
-            if (status == CONS32_DEVICE_NO_SPACE && at > started) {
+            if (status == AEVUM_DEVICE_NO_SPACE && at > started) {
                 break;
             }
             failure = status;

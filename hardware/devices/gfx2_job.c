@@ -28,7 +28,7 @@ static uint64_t submit(uint8_t *state)
     uint32_t token = gfx2_word(state, GFX2_JOB_GENERATION) + 1;
     gfx2_word_write(state, GFX2_JOB_GENERATION, token ? token : 1);
     gfx2_word_write(state, GFX2_JOB, GFX2_JOB_RUNNING);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 /* Jobs use only state, control, numerical draws and barriers. Keep the last
@@ -146,7 +146,7 @@ static uint64_t download(uint8_t *state, uint32_t token)
     gfx2_word_write(state, GFX2_DOWNLOAD_LEFT, count);
     gfx2_word_write(state, GFX2_DOWNLOAD_READ, count);
     gfx2_word_write(state, GFX2_DOWNLOAD_POS, first);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 static uint64_t pop(uint8_t *state)
@@ -160,7 +160,7 @@ static uint64_t pop(uint8_t *state)
     gfx2_word_write(state, GFX2_DOWNLOAD_READ, left > 4 ? left - 4 : 0);
     gfx2_word_write(state, GFX2_DOWNLOAD_LEVEL, count - 1);
     gfx2_word_write(state, GFX2_DOWNLOAD_HEAD, (head + 1) & 15u);
-    return CONS32_BUS_READY | gfx2_word(state, GFX2_DOWNLOAD_FIFO + head);
+    return AEVUM_BUS_READY | gfx2_word(state, GFX2_DOWNLOAD_FIFO + head);
 }
 
 uint64_t gfx2_compute_io(uint8_t *state, uint32_t offset, bool write, uint32_t value)
@@ -185,12 +185,12 @@ uint64_t gfx2_compute_io(uint8_t *state, uint32_t offset, bool write, uint32_t v
         default:
             return BUS_REFUSAL(DIRECTION);
         }
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     }
     if (offset == 0x38c) {
         return pop(state);
     }
-    return CONS32_BUS_READY | gfx2_job_read(state, offset);
+    return AEVUM_BUS_READY | gfx2_job_read(state, offset);
 }
 
 uint32_t gfx2_job_read(const uint8_t *state, uint32_t offset)

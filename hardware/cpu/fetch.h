@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_FETCH_H
-#define CONS32_FETCH_H
+#ifndef AEVUM_FETCH_H
+#define AEVUM_FETCH_H
 
 #include "cpu_state.h"
 

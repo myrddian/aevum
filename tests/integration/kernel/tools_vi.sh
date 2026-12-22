@@ -214,14 +214,14 @@ expect_lines 54 '/> run VI -x' '/>' 'usage: vi [FILE]' 'exit 1'
 expect_lines 55 '/> run VI /S' '/>' "error: cannot read '/S': not valid here" 'exit 1'
 
 # :wq wrote each unchanged file back byte for byte, :w NAME made a copy and :wq made the new file
-# empty. MCP never writes the disk image back, so HEXDUMP on CONS-32 shows the files: it prints
+# empty. MCP never writes the disk image back, so HEXDUMP on AEVUM shows the files: it prints
 # what hexdump -C prints on the host, less the final offset line.
 dump 56 NOEOL.TXT "$scratch/noeol.txt"
 dump 57 EMPTY.TXT "$scratch/empty.txt"
 dump 58 CRLF.TXT "$scratch/crlf.txt"
 dump 59 COPY.TXT "$scratch/noeol.txt"
 dump 60 NEW.TXT "$scratch/empty.txt"
-# Each write stamped the file again: its stamp is past the one cons32-disk gave it.
+# Each write stamped the file again: its stamp is past the one aevum-disk gave it.
 for name in NOEOL.TXT EMPTY.TXT CRLF.TXT; do
     before=$("$disk_tool" "$img" ls -l /S | awk -F '\t' -v name="$name" '$1 == name { print $3 }')
     expect 61 '/> run LS -l /S' "any(.[]; split(\" \") | map(select(. != \"\")) |

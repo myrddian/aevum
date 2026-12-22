@@ -8,8 +8,8 @@
 #include "../gfx_device.h"
 #include "../driver_request.h"
 #include "../seq_internal.h"
-#include <cons32_gfx2.h>
-#include <cons32_device.h>
+#include <aevum_gfx2.h>
+#include <aevum_device.h>
 #include <gfx_working_set.h>
 
 /* A single resident page, translated while the exit vector holds IRQs off.
@@ -35,11 +35,11 @@ int32_t protected_push_rows(const uint32_t *args)
         return 0;
     }
     uint32_t dst = d[0], width = d[1], rows = d[2], stride = d[3];
-    if (!rows || rows > GFX_PUSH_ROWS || !width || width > CONS32_GFX2_UPLOAD_CHUNK ||
-        rows * width > CONS32_GFX2_UPLOAD_CHUNK || ((width | stride | dst) & 3u) || stride < width) {
+    if (!rows || rows > GFX_PUSH_ROWS || !width || width > AEVUM_GFX2_UPLOAD_CHUNK ||
+        rows * width > AEVUM_GFX2_UPLOAD_CHUNK || ((width | stride | dst) & 3u) || stride < width) {
         return 0;
     }
-    uint32_t capacity = *CONS32_GFX2_VRAM_SIZE;
+    uint32_t capacity = *AEVUM_GFX2_VRAM_SIZE;
     if (dst >= capacity || stride > capacity || width > capacity - dst ||
         (rows - 1u) * stride > capacity - dst - width) {
         return 0;
@@ -52,8 +52,8 @@ int32_t protected_push_rows(const uint32_t *args)
         if (GraphicsUploadOpen(dst, width)) {
             return i;
         }
-        if (__builtin_movew((volatile uint32_t *)CONS32_GFX2_UPLOAD_WINDOW, (const uint32_t *)src, width / 4u)) {
-            *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_ABORT;
+        if (__builtin_movew((volatile uint32_t *)AEVUM_GFX2_UPLOAD_WINDOW, (const uint32_t *)src, width / 4u)) {
+            *AEVUM_GFX2_UPLOAD_CONTROL = AEVUM_GFX2_UPLOAD_ABORT;
             return GFX_PUSH_ERROR | i;
         }
         src += width;
@@ -76,15 +76,15 @@ int32_t protected_submit(const uint32_t *a)
     if (!out || !gfx_device_v2 || !graphics_owned(p->task) || a[1] != GraphicsEpoch()) {
         return 0;
     }
-    uint32_t state = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
-    if (state == CONS32_GFX2_COMMIT_VALIDATING || state == CONS32_GFX2_COMMIT_PENDING ||
-        CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) != CONS32_GFX2_UPLOAD_IDLE ||
+    uint32_t state = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
+    if (state == AEVUM_GFX2_COMMIT_VALIDATING || state == AEVUM_GFX2_COMMIT_PENDING ||
+        AEVUM_GFX2_UPLOAD_STATE(*AEVUM_GFX2_UPLOAD_STATUS) != AEVUM_GFX2_UPLOAD_IDLE ||
         !gfx_prepare_gates(a[0] & 3u, a[0] >> 2, out[0])) {
         return 0;
     }
     out[0] = GraphicsCommit();
-    out[1] = *CONS32_GFX2_PUBLISHED_COMMIT;
-    out[2] = *CONS32_GFX2_FRAME_COMMIT;
+    out[1] = *AEVUM_GFX2_PUBLISHED_COMMIT;
+    out[2] = *AEVUM_GFX2_FRAME_COMMIT;
     return 1;
 }
 
@@ -96,8 +96,8 @@ int32_t protected_bank(const uint32_t *a)
     PProcess *p = protected_current();
     uint32_t offset = a[1] & 0xffffu;
     uint32_t words = a[1] >> 16;
-    uint32_t slots = CONS32_GFX2_SLOTS * CONS32_GFX2_SLOT_WORDS;
-    uint32_t end = offset < slots ? slots : slots + CONS32_GFX2_LIST_WORDS;
+    uint32_t slots = AEVUM_GFX2_SLOTS * AEVUM_GFX2_SLOT_WORDS;
+    uint32_t end = offset < slots ? slots : slots + AEVUM_GFX2_LIST_WORDS;
 
     if (!machine_compact || !gfx_device_v2 || !words || words > 16u || offset + words > end ||
         !graphics_owned(p->task) || a[2] != GraphicsEpoch() || SceneLessee()) {
@@ -107,7 +107,7 @@ int32_t protected_bank(const uint32_t *a)
     if (!src) {
         return 0;
     }
-    return __builtin_movew(CONS32_GFX2_SLOT(0) + offset, (const uint32_t *)src, words) ? -1 : 1;
+    return __builtin_movew(AEVUM_GFX2_SLOT(0) + offset, (const uint32_t *)src, words) ? -1 : 1;
 }
 
 /* Compact raw lists have no scene gates. Claim, slot and destination
@@ -123,20 +123,20 @@ int32_t protected_raw(const uint32_t *a)
         return 0;
     }
     uint32_t *out = (uint32_t *)protected_translate(p, va, PTE_V | PTE_U | PTE_W);
-    uint32_t state = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
-    if (!out || state == CONS32_GFX2_COMMIT_VALIDATING || state == CONS32_GFX2_COMMIT_PENDING ||
-        CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) != CONS32_GFX2_UPLOAD_IDLE) {
+    uint32_t state = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
+    if (!out || state == AEVUM_GFX2_COMMIT_VALIDATING || state == AEVUM_GFX2_COMMIT_PENDING ||
+        AEVUM_GFX2_UPLOAD_STATE(*AEVUM_GFX2_UPLOAD_STATUS) != AEVUM_GFX2_UPLOAD_IDLE) {
         return 0;
     }
-    CONS32_GFX2_SLOT(0)[GFX2_FRAME_FLAGS] = GFX2_FRAME_RASTER_VALID | (a[0] ? GFX2_FRAME_FLIP_RASTER : 0);
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+    AEVUM_GFX2_SLOT(0)[GFX2_FRAME_FLAGS] = GFX2_FRAME_RASTER_VALID | (a[0] ? GFX2_FRAME_FLIP_RASTER : 0);
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE;
     out[0] = GraphicsCommit();
-    if (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) != CONS32_GFX2_COMMIT_PENDING) {
+    if (AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS) != AEVUM_GFX2_COMMIT_PENDING) {
         return 1;
     }
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_ONCE;
-    out[1] = *CONS32_GFX2_PUBLISHED_COMMIT;
-    out[2] = *CONS32_GFX2_FRAME_COMMIT;
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_ONCE;
+    out[1] = *AEVUM_GFX2_PUBLISHED_COMMIT;
+    out[2] = *AEVUM_GFX2_FRAME_COMMIT;
     return 2;
 }
 
@@ -166,8 +166,8 @@ int32_t protected_glyph_rows(const uint32_t *a)
         }
     }
     for (uint32_t i = 0; i < rows; i++) {
-        if (__builtin_movew(CONS32_GLYPH_MAP + (y + i) * 128u + x, (uint32_t *)src[i], width)) {
-            return CONS32_DEVICE_REFUSED;
+        if (__builtin_movew(AEVUM_GLYPH_MAP + (y + i) * 128u + x, (uint32_t *)src[i], width)) {
+            return AEVUM_DEVICE_REFUSED;
         }
     }
     return 1;

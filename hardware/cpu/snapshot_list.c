@@ -95,8 +95,8 @@ void snapshot_list_save(const Cpu *cpu, uint64_t *words)
 {
     const ListEngine *engine = &cpu->list;
     const ListRequest *request = &cpu->list_bus.request;
-    bool occupied = request->command != CONS32_BUS_IDLE;
-    words[LS_FLAGS] = (occupied && cpu->bus.command != CONS32_BUS_IDLE ? LS_PARKED : 0) |
+    bool occupied = request->command != AEVUM_BUS_IDLE;
+    words[LS_FLAGS] = (occupied && cpu->bus.command != AEVUM_BUS_IDLE ? LS_PARKED : 0) |
                       (engine->cooldown_valid ? LS_COOLDOWN : 0);
     words[LS_CURSOR] = engine->normal_channel;
     words[LS_GRANTS] = engine->normal_grants;
@@ -155,7 +155,7 @@ static void load_samples(ListEngine *engine, const uint64_t *words)
 static bool load_latch(Cpu *cpu, const uint64_t *words)
 {
     bool parked = (words[LS_FLAGS] & LS_PARKED) != 0;
-    if (words[LS_COMMAND] == CONS32_BUS_IDLE) {
+    if (words[LS_COMMAND] == AEVUM_BUS_IDLE) {
         for (uint32_t i = LS_ADDRESS; i <= LS_GENERATION; i++) {
             if (words[i] != 0) {
                 return false;
@@ -163,11 +163,11 @@ static bool load_latch(Cpu *cpu, const uint64_t *words)
         }
         return !parked;
     }
-    if (parked != (cpu->bus.command != CONS32_BUS_IDLE) || words[LS_COMMAND] > CONS32_BUS_WRITE ||
+    if (parked != (cpu->bus.command != AEVUM_BUS_IDLE) || words[LS_COMMAND] > AEVUM_BUS_WRITE ||
         (words[LS_ADDRESS] & 3u) || words[LS_LANES] != 15 || words[LS_WAITED] > 1 ||
         words[LS_OWNER] == 0 || words[LS_OWNER] > LIST_CHANNEL_COUNT ||
         words[LS_PHASE] > LIST_PHASE_SAMPLE_ARMED || words[LS_GENERATION] == 0 ||
-        (words[LS_COMMAND] == CONS32_BUS_READ && words[LS_DATA] != 0)) {
+        (words[LS_COMMAND] == AEVUM_BUS_READ && words[LS_DATA] != 0)) {
         return false;
     }
     cpu->list_bus.waited = (uint32_t)words[LS_WAITED];

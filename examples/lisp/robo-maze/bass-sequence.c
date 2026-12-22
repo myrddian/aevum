@@ -7,7 +7,7 @@
 #include "../../../kernel/seq_abi.h"
 #include "bass-score.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stddef.h>
 
@@ -52,27 +52,27 @@ static void write_note(enum RmScore score, const BassHit *hit, uint32_t on, uint
      * The dry sub follows on the next MOVE and shares the same audio frame
      * except when that MOVE straddles a mixer edge. */
     pair(WAIT_EDGE, on - ARM_AHEAD);
-    move(CONS32_VOICE_FREQ(6), main_freq);
-    move(CONS32_VOICE_FREQ(7), sub_freq);
-    move(CONS32_VOICE_PULSE_WIDTH(6), 1280 + hit->phase * 64);
-    move(CONS32_VOICE_VOLUME(6), 24 + hit->accent);
-    move(CONS32_VOICE_VOLUME(7), 48 + hit->accent);
+    move(AEVUM_VOICE_FREQ(6), main_freq);
+    move(AEVUM_VOICE_FREQ(7), sub_freq);
+    move(AEVUM_VOICE_PULSE_WIDTH(6), 1280 + hit->phase * 64);
+    move(AEVUM_VOICE_VOLUME(6), 24 + hit->accent);
+    move(AEVUM_VOICE_VOLUME(7), 48 + hit->accent);
     pair(WAIT_TIMED, on);
-    move(CONS32_VOICE_CONTROL(6), wave | 1u);
-    move(CONS32_VOICE_CONTROL(7), SND_VOICE_TRIANGLE | 1u);
+    move(AEVUM_VOICE_CONTROL(6), wave | 1u);
+    move(AEVUM_VOICE_CONTROL(7), SND_VOICE_TRIANGLE | 1u);
     pair(WAIT_EDGE, off - ARM_AHEAD);
     pair(WAIT_TIMED, off);
-    move(CONS32_VOICE_CONTROL(6), wave);
-    move(CONS32_VOICE_CONTROL(7), SND_VOICE_TRIANGLE);
+    move(AEVUM_VOICE_CONTROL(6), wave);
+    move(AEVUM_VOICE_CONTROL(7), SND_VOICE_TRIANGLE);
 }
 
 void rm_bass_seq_begin(void)
 {
     seq.available = false;
     seq.resting = false;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     SndEdge epoch;
-    if ((*CONS32_IRQ_ENABLE & (1u << 8)) == 0 || snd_time(&epoch) != CONS32_DEVICE_OK) {
+    if ((*AEVUM_IRQ_ENABLE & (1u << 8)) == 0 || snd_time(&epoch) != AEVUM_DEVICE_OK) {
         return;
     }
     seq.open = (int32_t (*)(const SeqConfig *))SymLookup("SeqOpen");

@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Snapshot v15 (spec/snapshots/format-v15.md) holds the Blitter v2 registers, the queue and the
 // region table, and v14 files load with the reset state for all of them. Offsets are spelled out
@@ -183,7 +183,7 @@ v14_snapshot_refuses_an_active_logic_mode :: proc(t: ^testing.T) {
 	defer delete(v14)
 	testing.expect(t, !restore_snapshot(&fork, v14))
 
-	cpu.cons32_devices_reset(&system.devices[0], system.ram_bytes)
+	cpu.aevum_devices_reset(&system.devices[0], system.ram_bytes)
 	save_mid_fill(t, &system, 0, snapshot)
 	replace := make_v14(snapshot)
 	defer delete(replace)

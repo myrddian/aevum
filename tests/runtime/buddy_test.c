@@ -21,7 +21,7 @@ uint32_t grow_count;
 uint32_t give_count;
 uint32_t bad_count;
 int grow_fails;
-Cons32Buddy heap;
+AevumBuddy heap;
 
 void test_bad(void)
 {
@@ -59,7 +59,7 @@ void *fresh(uint32_t pages)
     grow_count = 0;
     give_count = 0;
     grow_fails = 0;
-    cons32_buddy_create(&heap, first, pages, &test_grow, &test_give);
+    aevum_buddy_create(&heap, first, pages, &test_grow, &test_give);
     return first;
 }
 
@@ -68,7 +68,7 @@ uint32_t used_bytes(void)
     uint32_t total;
     uint32_t used;
 
-    cons32_buddy_usage(&heap, &total, &used);
+    aevum_buddy_usage(&heap, &total, &used);
     return used;
 }
 
@@ -81,22 +81,22 @@ static int small_blocks(void)
     char *roots = first + PAGE;
     uint32_t total;
     uint32_t used;
-    char *a = cons32_buddy_alloc(&heap, 20);
-    char *b = cons32_buddy_alloc(&heap, 20);
-    char *c = cons32_buddy_alloc(&heap, 16);
+    char *a = aevum_buddy_alloc(&heap, 20);
+    char *b = aevum_buddy_alloc(&heap, 20);
+    char *c = aevum_buddy_alloc(&heap, 16);
     char *whole;
 
-    cons32_buddy_usage(&heap, &total, &used);
+    aevum_buddy_usage(&heap, &total, &used);
     CHECK(a == roots + 14u * PAGE && b == a + 32 && c == a + 64);
     CHECK(total == 16u * PAGE && used == 80u);
-    cons32_buddy_free(&heap, a);
+    aevum_buddy_free(&heap, a);
     CHECK(used_bytes() == 48u);
-    cons32_buddy_free(&heap, b);
-    cons32_buddy_free(&heap, c);
+    aevum_buddy_free(&heap, b);
+    aevum_buddy_free(&heap, c);
     CHECK(used_bytes() == 0);
-    whole = cons32_buddy_alloc(&heap, 32768u);
+    whole = aevum_buddy_alloc(&heap, 32768u);
     CHECK(whole == roots && used_bytes() == 32768u && grow_count == 0);
-    cons32_buddy_free(&heap, whole);
+    aevum_buddy_free(&heap, whole);
     free(first);
     return 0;
 }
@@ -132,9 +132,9 @@ static int exact_blocks(void)
 
     grow_fails = 1;
     for (i = 0; i < 16u; i++) {
-        CHECK(cons32_buddy_alloc(&heap, 65536u) == roots + i * 65536u);
+        CHECK(aevum_buddy_alloc(&heap, 65536u) == roots + i * 65536u);
     }
-    CHECK(cons32_buddy_alloc(&heap, 16) == NULL && used_bytes() == 0x100000u);
+    CHECK(aevum_buddy_alloc(&heap, 16) == NULL && used_bytes() == 0x100000u);
     free(first);
     return 0;
 }
@@ -151,7 +151,7 @@ static int growth(void)
     uint32_t i;
 
     for (i = 0; i < 128u; i++) {
-        pieces[i] = cons32_buddy_alloc(&heap, 65536u);
+        pieces[i] = aevum_buddy_alloc(&heap, 65536u);
         CHECK(pieces[i] != NULL);
         pieces[i][0] = (char)i;
         pieces[i][65535] = (char)i;
@@ -160,11 +160,11 @@ static int growth(void)
     for (i = 0; i < 12u; i++) {
         CHECK(grow_pages[i] == want[i]);
     }
-    cons32_buddy_usage(&heap, &total, &used);
+    aevum_buddy_usage(&heap, &total, &used);
     CHECK(total == 2447u * PAGE && used == 128u * 65536u);
     for (i = 0; i < 128u; i++) {
         CHECK(pieces[i][0] == (char)i && pieces[i][65535] == (char)i);
-        cons32_buddy_free(&heap, pieces[i]);
+        aevum_buddy_free(&heap, pieces[i]);
     }
     CHECK(give_count == 12u && heap.grown == 0 && used_bytes() == 0);
     for (i = 0; i < give_count; i++) {
@@ -180,12 +180,12 @@ static int large_run(void)
     void *first = fresh(16);
     uint32_t total;
     uint32_t used;
-    char *big = cons32_buddy_alloc(&heap, LARGE);
+    char *big = aevum_buddy_alloc(&heap, LARGE);
 
     CHECK(big != NULL && grow_count == 1u && grow_pages[0] == 150u && heap.large == 1u);
-    cons32_buddy_usage(&heap, &total, &used);
+    aevum_buddy_usage(&heap, &total, &used);
     CHECK(total == 166u * PAGE && used == 150u * PAGE);
-    cons32_buddy_free(&heap, big);
+    aevum_buddy_free(&heap, big);
     CHECK(give_count == 1u && give_bases[0] == (uint32_t)big && heap.large == 0);
     CHECK(used_bytes() == 0);
     free(first);
@@ -199,15 +199,15 @@ static int failed_growth(void)
     void *small;
 
     grow_fails = 1;
-    CHECK(cons32_buddy_alloc(&heap, PAGE + 1u) == NULL && cons32_buddy_alloc(&heap, LARGE) == NULL);
-    small = cons32_buddy_alloc(&heap, 100);
-    CHECK(small != NULL && cons32_buddy_calloc(&heap, 0x10000u, 0x10000u) == NULL);
-    cons32_buddy_free(&heap, small);
-    cons32_buddy_create(&heap, first, 2, NULL, NULL);
-    CHECK(cons32_buddy_alloc(&heap, PAGE) == first + PAGE);
-    CHECK(cons32_buddy_alloc(&heap, 16) == NULL && grow_count == 0);
-    cons32_buddy_create(&heap, first, 1, NULL, NULL);
-    CHECK(cons32_buddy_alloc(&heap, 16) == NULL && grow_count == 0);
+    CHECK(aevum_buddy_alloc(&heap, PAGE + 1u) == NULL && aevum_buddy_alloc(&heap, LARGE) == NULL);
+    small = aevum_buddy_alloc(&heap, 100);
+    CHECK(small != NULL && aevum_buddy_calloc(&heap, 0x10000u, 0x10000u) == NULL);
+    aevum_buddy_free(&heap, small);
+    aevum_buddy_create(&heap, first, 2, NULL, NULL);
+    CHECK(aevum_buddy_alloc(&heap, PAGE) == first + PAGE);
+    CHECK(aevum_buddy_alloc(&heap, 16) == NULL && grow_count == 0);
+    aevum_buddy_create(&heap, first, 1, NULL, NULL);
+    CHECK(aevum_buddy_alloc(&heap, 16) == NULL && grow_count == 0);
     free(first);
     return 0;
 }
@@ -215,23 +215,23 @@ static int failed_growth(void)
 static int realloc_keeps(void)
 {
     void *first = fresh(16);
-    unsigned char *p = cons32_buddy_calloc(&heap, 10, 10);
+    unsigned char *p = aevum_buddy_calloc(&heap, 10, 10);
     uint32_t i;
 
     CHECK(p != NULL && p[0] == 0 && p[99] == 0);
     for (i = 0; i < 100u; i++) {
         p[i] = (unsigned char)i;
     }
-    CHECK(cons32_buddy_realloc(&heap, p, 128) == p);
-    p = cons32_buddy_realloc(&heap, p, 5000);
+    CHECK(aevum_buddy_realloc(&heap, p, 128) == p);
+    p = aevum_buddy_realloc(&heap, p, 5000);
     CHECK(p != NULL && p[0] == 0 && p[99] == 99);
-    p = cons32_buddy_realloc(&heap, p, LARGE);
+    p = aevum_buddy_realloc(&heap, p, LARGE);
     CHECK(p != NULL && heap.large == 1u && p[1] == 1 && p[99] == 99);
     p[LARGE - 1u] = 7;
-    CHECK(cons32_buddy_realloc(&heap, p, LARGE - 1000u) == p);
-    p = cons32_buddy_realloc(&heap, p, LARGE + PAGE);
+    CHECK(aevum_buddy_realloc(&heap, p, LARGE - 1000u) == p);
+    p = aevum_buddy_realloc(&heap, p, LARGE + PAGE);
     CHECK(p != NULL && p[98] == 98 && p[LARGE - 1u] == 7 && give_count == 1u);
-    CHECK(cons32_buddy_realloc(&heap, p, 0) == NULL && heap.large == 0 && used_bytes() == 0);
+    CHECK(aevum_buddy_realloc(&heap, p, 0) == NULL && heap.large == 0 && used_bytes() == 0);
     free(first);
     return 0;
 }
@@ -260,12 +260,12 @@ static int resize_locks(void)
     heap.lock = &test_lock;
     heap.unlock = &test_unlock;
     lock_count = 0;
-    p = cons32_buddy_calloc(&heap, 1, 100);
+    p = aevum_buddy_calloc(&heap, 1, 100);
     CHECK(p != NULL && lock_count == 1u && lock_held == 0u);
-    CHECK(cons32_buddy_realloc(&heap, p, 50) == p && lock_count == 2u && lock_held == 0u);
-    p = cons32_buddy_realloc(&heap, p, 5000);
+    CHECK(aevum_buddy_realloc(&heap, p, 50) == p && lock_count == 2u && lock_held == 0u);
+    p = aevum_buddy_realloc(&heap, p, 5000);
     CHECK(p != NULL && lock_count == 4u && lock_held == 0u);
-    CHECK(cons32_buddy_realloc(&heap, p, 0) == NULL && lock_count == 5u && lock_held == 0u);
+    CHECK(aevum_buddy_realloc(&heap, p, 0) == NULL && lock_count == 5u && lock_held == 0u);
     CHECK(used_bytes() == 0);
     free(first);
     return 0;

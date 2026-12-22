@@ -9,7 +9,7 @@ package machine
 import "core:bytes"
 import "core:slice"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The rectangle operations MOVER, FILLR and MOVEK (ADR 0029 §2, spec/isa/native-v6.md).
 // Behaviour only: results, faults and memory. The bench measures edge counts.

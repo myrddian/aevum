@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* The streamed plan (spec/abi/libgfx-v3-frames.md#the-plan): a scene whose needs do not fit
@@ -102,7 +102,7 @@ static uint32_t group_end(const Gfx2Scene *scene, uint32_t first)
  * groups so far are more than a part has transfers, a run that wraps being two. */
 static bool group_layout(uint32_t *extents, uint32_t *transfers)
 {
-    uint32_t low = 0, high = *CONS32_GFX2_TRAM_INPUT_SIZE, map = *CONS32_GFX2_TRAM_MAP_SIZE;
+    uint32_t low = 0, high = *AEVUM_GFX2_TRAM_INPUT_SIZE, map = *AEVUM_GFX2_TRAM_MAP_SIZE;
     uint32_t count;
     const Gfx2Need *needs = gfx2_needs(&count);
 

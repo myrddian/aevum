@@ -7,18 +7,18 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # C/Odin ABI v7
 
-The public contract is [cons32.h](../../hardware/include/cons32.h). V7 is [v6](c-odin-v6.md) plus the `Memory_Error` vector of [CPU v1](../microarchitecture/processor-v1.md#memory-error-vector-abi-v7) ([ADR 0011](../../docs/adr/0011-phase5c-kernel.md)). Every v6 entry point, capacity, phase, fault, TRAP-reason rule and the bus protocol keep their v6 meaning and signature, except as stated here. Odin checks `cons32_cpu_abi_version()` equals 7 before allocating the CPU buffer. The machine snapshot changed to format v5. The v1 and v2 native microcode images are unchanged, byte for byte, and behave as under v6 because they never set `FAULT_VECTOR`.
+The public contract is [aevum.h](../../hardware/include/aevum.h). V7 is [v6](c-odin-v6.md) plus the `Memory_Error` vector of [CPU v1](../microarchitecture/processor-v1.md#memory_error-vector-abi-v7) ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md)). Every v6 entry point, capacity, phase, fault, TRAP-reason rule and the bus protocol keep their v6 meaning and signature, except as stated here. Odin checks `aevum_cpu_abi_version()` equals 7 before allocating the CPU buffer. The machine snapshot changed to format v5. The v1 and v2 native microcode images are unchanged, byte for byte, and behave as under v6 because they never set `FAULT_VECTOR`.
 
 ## New entry point
 
 ```c
-bool cons32_cpu_stack_buffer(const void *state, uint32_t index, uint32_t *value);
+bool aevum_cpu_stack_buffer(const void *state, uint32_t index, uint32_t *value);
 ```
 
 - It reads on-chip data stack entry `index`, where 0 is TOS, 1 is NOS and so on, into `*value` and returns true.
 - At or past the number of entries on chip (signal `BUFFERED`), it writes 0 to `*value` and returns false. That includes every index of 64 or more.
 - Deeper entries are not on chip. The host owns RAM and reads them at their home addresses, `DSP + 4 × depth index`, as written back. A debugger merges the two views.
-- It changes no state and is valid in every phase. `<stdbool.h>` is included by `cons32.h`, and Odin binds the result as `bool`.
+- It changes no state and is valid in every phase. `<stdbool.h>` is included by `aevum.h`, and Odin binds the result as `bool`.
 
 ## New signals
 
@@ -47,7 +47,7 @@ Microcode format v1 gains M source `FAULT_ADDRESS` (28), M source `IR_ADDRESS` (
 
 ## Snapshot block
 
-`CONS32_CPU_SNAPSHOT_WORDS` stays 5,552. CPU block v3 is [CPU block v2](../snapshots/format-v4.md#cpu-block-v2) with index 39 holding the fault-address latch and index 40 holding `FAULT_VECTOR`. Indices 41–63 stay reserved and zero. A machine snapshot is [format v5](../snapshots/format-v5.md), with header `43 33 32 53 05 00 00 00` and 25,667,496 bytes. Restore rejects v4 and older and validates every word before it replaces any state.
+`AEVUM_CPU_SNAPSHOT_WORDS` stays 5,552. CPU block v3 is [CPU block v2](../snapshots/format-v4.md#cpu-block-v2) with index 39 holding the fault-address latch and index 40 holding `FAULT_VECTOR`. Indices 41–63 stay reserved and zero. A machine snapshot is [format v5](../snapshots/format-v5.md), with header `43 33 32 53 05 00 00 00` and 25,667,496 bytes. Restore rejects v4 and older and validates every word before it replaces any state.
 
 The caller serializes operations on a machine, and each Odin machine owns its CPU buffer, RAM and ROM.
 

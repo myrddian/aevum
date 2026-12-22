@@ -5,12 +5,12 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Lisp language v1 proposal
+# ÆVUM Lisp language v1 proposal
 
 This Common Lisp subset is the text-console application language of Phase 5e. The supported
 constructs and deliberate limits are below. An implementation provides the same results when
 running interpreted bootstrap code and native code in the supported common subset.
-[ADR 0018](../../docs/adr/0018-lisp-world.md) · [Object layout](../../docs/superpowers/specs/2026-11-27-lisp-world-design.md#words-storage-and-allocation)
+[ADR 0018](../../archive/adr/0018-lisp-world.md) · [Object layout](../../archive/designs/2026-11-27-lisp-world-design.md#words-storage-and-allocation)
 
 ## Reader and values
 
@@ -230,8 +230,8 @@ stride, a byte value from 0 through 255, width and rows. Each returns the destin
 width or zero rows changes nothing. Otherwise a stride below the width is an `index-error`, and
 so is a rectangle that leaves its vector. Rectangles in one vector whose spans meet are copied in
 address order, as memmove would, when their strides are equal, and are an `index-error`
-otherwise. All checks precede a mutation. On CONS-32 the transfers are `MOVER`, `MOVEK` and
-`FILLR` through `cons32_block.h` ([ADR 0029](../../docs/adr/0029-fast-block-operations.md)),
+otherwise. All checks precede a mutation. On ÆVUM the transfers are `MOVER`, `MOVEK` and
+`FILLR` through `aevum_block.h` ([ADR 0029](../../archive/adr/0029-fast-block-operations.md)),
 except an overlapping copy, which uses a byte loop.
 
 - `EQ` compares value identity. `EQL` also compares fixed-point values of the same numeric

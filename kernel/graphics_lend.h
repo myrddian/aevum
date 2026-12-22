@@ -4,10 +4,10 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_GRAPHICS_LEND_H
-#define CONS32_KERNEL_GRAPHICS_LEND_H
+#ifndef AEVUM_KERNEL_GRAPHICS_LEND_H
+#define AEVUM_KERNEL_GRAPHICS_LEND_H
 
-/* Graphics ownership and screen lending inside the kernel (docs/adr/0028-gui-session-support.md
+/* Graphics ownership and screen lending inside the kernel (archive/adr/0028-gui-session-support.md
  * §3 and Amendment 1, spec/abi/kernel-v6.md#lending-the-screen). graphics.c keeps the owner and
  * the release of task end; graphics_lend.c lends, borrows and returns the screen and sends the
  * type-9 events; graphics_hold.c holds a borrower and resumes it; graphics_save.c copies the

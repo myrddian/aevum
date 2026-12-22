@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 processor v1
+# ÆVUM processor v1
 
-This file is normative for CPU v1. It formalizes [ADR 0009](../../docs/adr/0009-cpu-v1.md) and supersedes the [v0 processor](processor.md). The [microword format](../microcode/format-v1.md) defines encodings, ALU operations and the assembler. The [bus contract](../bus/memory-v1.md) and [native ISA](../isa/native-v1.md) are unchanged.
+This file is normative for CPU v1. It formalizes [ADR 0009](../../archive/adr/0009-cpu-v1.md) and supersedes the [v0 processor](../../archive/spec/processor-v0.md). The [microword format](../microcode/format-v1.md) defines encodings, ALU operations and the assembler. The [bus contract](../bus/memory-v1.md) and [native ISA](../isa/native-v1.md) are unchanged.
 
 ## Capacities
 
@@ -92,7 +92,7 @@ RSP and RPOP as M sources read the value before the edge. The micro-return stack
 
 ## Vectors and faults
 
-Micro-addresses 0–7 are entry points. 0 is reset. Vectors 1–4 are the stack conditions above and 5 is a bad native opcode word. 6 is the interrupt entry (ABI v6, see [below](#interrupt-input-abi-v6)). 7 is the `Memory_Error` entry (ABI v7, see [below](#memory-error-vector-abi-v7)). Entering vectors 1–4 suppresses every effect of the offending microword. Vector 5 suppresses nothing, since the dispatch belongs to the next-address step. Entering a vector saves no state and replaces the next micro-address. The vector word executes on the following edge. The native microprogram places a jump or a `TRAP` at each vector, so trap reasons 1–8 remain exactly as in native-v1.
+Micro-addresses 0–7 are entry points. 0 is reset. Vectors 1–4 are the stack conditions above and 5 is a bad native opcode word. 6 is the interrupt entry (ABI v6, see [below](#interrupt-input-abi-v6)). 7 is the `Memory_Error` entry (ABI v7, see [below](#memory_error-vector-abi-v7)). Entering vectors 1–4 suppresses every effect of the offending microword. Vector 5 suppresses nothing, since the dispatch belongs to the next-address step. Entering a vector saves no state and replaces the next micro-address. The vector word executes on the following edge. The native microprogram places a jump or a `TRAP` at each vector, so trap reasons 1–8 remain exactly as in native-v1.
 
 | Vector | Cause |
 | --- | --- |
@@ -123,7 +123,7 @@ A fault, except one raised by the NATIVE dispatch, suppresses the faulting micro
 2. On the retire edge, after all requirements are met: `Dispatch_Overflow`, `Dispatch_Missing`, vector 5, a poisoned NEXT_WORD or NATIVE word, and `Micro_Trap`.
 3. On the first response edge of the microword's own transaction: `Memory_Error`.
 
-A bus ERROR on a stack fill or spill also faults `Memory_Error` on its response edge. An ERROR on a prefetch only poisons its entry. In native mode with `FAULT_VECTOR` set, each `Memory_Error` enters vector 7 instead of `Faulted`, at the same point and with the same suppression (ABI v7, [below](#memory-error-vector-abi-v7)).
+A bus ERROR on a stack fill or spill also faults `Memory_Error` on its response edge. An ERROR on a prefetch only poisons its entry. In native mode with `FAULT_VECTOR` set, each `Memory_Error` enters vector 7 instead of `Faulted`, at the same point and with the same suppression (ABI v7, [below](#memory_error-vector-abi-v7)).
 
 ## Bus unit and timing
 
@@ -159,9 +159,9 @@ ABI v18 adds host-only bus-idle counters to the observe API ([ABI v18](../abi/c-
 
 ## Interrupt input (ABI v6)
 
-This amendment, marked ABI v6, is additive. It follows [ADR 0010](../../docs/adr/0010-phase5a-platform-and-compiler.md). With `IE` clear, or the IRQ sample clear, the CPU behaves exactly as above, so every v5 microprogram and timing is unchanged. It adds no pipeline stage, no stall and no bus signal.
+This amendment, marked ABI v6, is additive. It follows [ADR 0010](../../archive/adr/0010-phase5a-platform-and-compiler.md). With `IE` clear, or the IRQ sample clear, the CPU behaves exactly as above, so every v5 microprogram and timing is unchanged. It adds no pipeline stage, no stall and no bus signal.
 
-**State.** The CPU gains `IE` (one bit) and the IRQ sample (one bit). A warm or cold reset clears both. The host sets the sample with `cons32_cpu_set_irq` ([ABI v6](../abi/c-odin-v6.md)) before each edge and the CPU keeps it until the next call. Neither bit affects any other state.
+**State.** The CPU gains `IE` (one bit) and the IRQ sample (one bit). A warm or cold reset clears both. The host sets the sample with `aevum_cpu_set_irq` ([ABI v6](../abi/c-odin-v6.md)) before each edge and the CPU keeps it until the next call. Neither bit affects any other state.
 
 **IE.** Microcode reads IE with M source 27 and writes it with M-space DEST 26, from bit 0 of the ALU result. Both are in [microcode format v1](../microcode/format-v1.md). Hardware also clears IE when vector 6 is entered. A write to IE obeys the rules of every destination: a microword suppressed by its own fault, or by vectors 1–4 or 7, does not write it.
 
@@ -174,7 +174,7 @@ This amendment, marked ABI v6, is additive. It follows [ADR 0010](../../docs/adr
 
 The IRQ sample is not changed by taking the interrupt. The NATIVE microword retires normally, since its effects belong to the previous native instruction. This is the same "never suppress the retiring microword" rule as vector 5. A NATIVE whose condition is false, or one outside native mode, does not dispatch and does not take an interrupt. A halted or faulted CPU takes none. The CPU does not take an interrupt while it executes a microword that is not a NATIVE dispatch point, so every native instruction completes or never starts.
 
-**Edge timing.** The edge order is: Odin evaluates the bus, ticks the CPU, ticks the devices. Before the next edge Odin computes `(PENDING & ENABLE) != 0` from the devices as the tick left them, and calls `cons32_cpu_set_irq`. The CPU samples that level at the NATIVE boundary of the next edge.
+**Edge timing.** The edge order is: Odin evaluates the bus, ticks the CPU, ticks the devices. Before the next edge Odin computes `(PENDING & ENABLE) != 0` from the devices as the tick left them, and calls `aevum_cpu_set_irq`. The CPU samples that level at the NATIVE boundary of the next edge.
 
 | Edge | What happens |
 | --- | --- |
@@ -188,7 +188,7 @@ A source raised on edge e is therefore never seen by the CPU before edge e + 1. 
 
 ## Memory_Error vector (ABI v7)
 
-This amendment, marked ABI v7, is additive. It follows [ADR 0011](../../docs/adr/0011-phase5c-kernel.md#cpu-amendment-catchable-faults). With `FAULT_VECTOR` clear, the CPU behaves exactly as above, so every v6 microprogram, including the v1 and v2 native images, and its timing is unchanged. It adds no pipeline stage, no stall and no bus signal.
+This amendment, marked ABI v7, is additive. It follows [ADR 0011](../../archive/adr/0011-phase5c-kernel.md#cpu-amendment-catchable-faults). With `FAULT_VECTOR` clear, the CPU behaves exactly as above, so every v6 microprogram, including the v1 and v2 native images, and its timing is unchanged. It adds no pipeline stage, no stall and no bus signal.
 
 **State.** The CPU gains `FAULT_VECTOR` (one bit) and the fault-address latch (32 bits). A warm or cold reset clears both. Microcode writes `FAULT_VECTOR` with M-space DEST 27, from bit 0 of the ALU result, under the rules of every destination: a microword suppressed by its own fault or by vectors 1–4 or 7 does not write it. Microcode empties the micro-return stack with M-space DEST 28 (`MRET_CLEAR`), whose value is ignored, at the end of the microword, after any CALL push or RET pop of that microword. Under the same destination rules, a suppressed microword does not clear it. The return depth is already observable and in the snapshot. Microcode reads the latch with M source 28 (`FAULT_ADDRESS`) and the address of the opcode the last NATIVE dispatch consumed with M source 29 (`IR_ADDRESS`), both from the state before the edge. The encodings are in [microcode format v1](../microcode/format-v1.md).
 

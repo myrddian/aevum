@@ -1,4 +1,4 @@
-CONS-32 for Windows x64
+AEVUM for Windows x64
 
 Extract all files together. Double-click Start Desktop.cmd for the graphical
 desktop or Start Shell.cmd for the console. Type help at the /> prompt.
@@ -16,5 +16,5 @@ Rebuilding keeps existing work images. To use a new system disk, close the
 emulator and move the old work image to a safe backup location first.
 
 The optional Unix socket debugger attachment is unavailable on Windows.
-Source and build instructions are at https://github.com/myrddian/fantasy-os
+Source and build instructions are at https://github.com/myrddian/aevum
 See LICENSE, COPYING.LESSER and SDL2-LICENSE.txt.

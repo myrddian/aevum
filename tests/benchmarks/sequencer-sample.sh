@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Run from the repository root after building build/libcons32.a.
+# Run from the repository root after building build/libaevum.a.
 set -eu
 
 output=${1:-build/sequencer-sample}
@@ -17,7 +17,7 @@ trap 'exit 1' HUP INT TERM
 "${CC:-cc}" -std=c17 -O2 -Wall -Wextra -Werror -pedantic \
     -Ihardware/include -Ihardware/cpu -Ihardware/devices -Itests/components \
     tests/benchmarks/sequencer-sample.c tests/components/cpu_harness.c \
-    build/libcons32.a -o "$scratch/trace"
+    build/libaevum.a -o "$scratch/trace"
 "$scratch/trace" "$scratch" > "$scratch/trace.tsv"
 
 python3 - "$scratch" "$output" <<'PY'

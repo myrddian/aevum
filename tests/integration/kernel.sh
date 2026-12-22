@@ -6,7 +6,7 @@
 
 # Usage: kernel.sh MCP MONITOR CC KERNEL.c32n KERNEL-TEST.c32n EXPORTS.c DISK-TOOL SYSTEM-IMG LD MAKE
 #        KERNEL-PANIC.c32n KERNEL.o
-# The real kernel boots in cons32-mcp and its records are read back from RAM (spec/abi/kernel-v2.md).
+# The real kernel boots in aevum-mcp and its records are read back from RAM (spec/abi/kernel-v2.md).
 # The test kernel runs its unit tests in the monitor on a disk image and halts with TOS 600D when
 # all pass, and kernel/fat.sh checks the image it leaves. The image is the system disk, whose /BIN/TST
 # programs the load tests run, filled up for the fat tests. kernel_checkpoint.sh, under its own make
@@ -74,7 +74,7 @@ jq -e -s '
         ($l[1] | test("^boot: native ISA 7, 16 MiB RAM, kernel ELF [0-9]+ bytes$")) and
         ($l[2] | test("^boot: relocating kernel to [0-9a-f]{8}$")) and
         $l[3] == "boot: transferring control to kernel" and
-        ($l[4] | test("^CONS-32 kernel [0-9]+[.][0-9]+[.][0-9]+[+][0-9]+$")) and
+        ($l[4] | test("^AEVUM kernel [0-9]+[.][0-9]+[.][0-9]+[+][0-9]+$")) and
         $l[5] == "boot: memory and tasks ready (16 MiB RAM)" and
         ($l[6] | test("^boot: page pool [0-9]+ KiB, kernel heap [0-9]+ KiB$")) and
         ($l[7] | test("^boot: [0-9]+ kernel exports, debugger info and traps ready$")) and

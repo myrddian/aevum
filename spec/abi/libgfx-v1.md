@@ -7,9 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v1
 
-LIBGFX provides indexed raster drawing and presentation to CONS-32 guest programs on native
+LIBGFX provides indexed raster drawing and presentation to ÆVUM guest programs on native
 v5.0. Link `build/libgfx.o` explicitly on the host or `/SYS/LIB/LIBGFX.O` in the guest. C and
-HolyC32 include `<cons32_gfx.h>` and use the [guest device ABI](guest-device-v1.md).
+HolyC32 include `<aevum_gfx.h>` and use the [guest device ABI](guest-device-v1.md).
 The library has its own static session per linked program instance. The owner task establishes
 and uses the session while its code and storage remain loaded. The graphics claim stays with
 the kernel task until it exits or explicitly [returns a loan](kernel-v11.md)
@@ -79,13 +79,13 @@ uses pre-copy values in either overlap direction. Keyed copies preserve destinat
 pixels for pixels matching the key.
 
 Text accepts at most 128 font index bytes, a foreground index and either a background
-index or CONS32_GFX_TRANSPARENT. It draws each glyph with a Blitter v2 expand from a copy of
+index or AEVUM_GFX_TRANSPARENT. It draws each glyph with a Blitter v2 expand from a copy of
 the font in scratch, as [raster text](libgfx-v2.md#raster-text) describes. Earlier builds used
 two colour atlases and keyed copies. Call `gfx_font_reload` after modifying the font.
 
 ## Scene and Copper
 
-In 640 × 480, `CONS32_GFX_HIDDEN` opens with the opaque text mode still visible.
+In 640 × 480, `AEVUM_GFX_HIDDEN` opens with the opaque text mode still visible.
 `gfx_reveal()` changes that session to graphics-only once its initial page is ready.
 Use either the hidden flag or the text overlay flag.
 
@@ -155,29 +155,29 @@ stores, while `gfx_step` keeps its smaller progress quantum.
 ## Glyph plane
 
 The glyph plane of [peripherals v10](../devices/mmio-v10.md) draws a grid of cells over the
-1024 × 768 raster ([ADR 0030](../../docs/adr/0030-glyph-plane.md)). The calls are plain C over
+1024 × 768 raster ([ADR 0030](../../archive/adr/0030-glyph-plane.md)). The calls are plain C over
 its registers, its 128 × 96 map and its 32 KiB of glyph RAM. Each requires an open session in
-`CONS32_GFX_BUFFERED_1024` or `CONS32_GFX_DIRECT_1024` and returns `CONS32_DEVICE_INVALID`
+`AEVUM_GFX_BUFFERED_1024` or `AEVUM_GFX_DIRECT_1024` and returns `AEVUM_DEVICE_INVALID`
 without a session, in a 640 mode, while the session closes and for any argument outside the
 ranges below. A rejected call writes nothing. Neither memory is a Blitter operand, so the calls
 also work while a LIBGFX operation is admitted.
 
 | Call | Effect |
 | --- | --- |
-| `gfx_glyphs(const Cons32GfxGlyphs *config)` | Writes GLYPH_FONT, GLYPH_ORIGIN and GLYPH_CONTROL from an aligned five-word record |
+| `gfx_glyphs(const AevumGfxGlyphs *config)` | Writes GLYPH_FONT, GLYPH_ORIGIN and GLYPH_CONTROL from an aligned five-word record |
 | `gfx_glyph_cells(x, y, const uint32_t *cells, count)` | Copies `count` cells into map row `y` from column `x` |
 | `gfx_glyph_load(first, const uint8_t *bits, bytes)` | Copies `bytes` bytes of glyph rows into glyph RAM from glyph `first` |
 | `gfx_glyph_cell(glyph, fg, bg, transparent)` | Returns a packed cell word |
 
-**`Cons32GfxGlyphs`** holds `enabled` (0 or 1), `cell` (0 for 8 × 16, 1 for 8 × 8, 2 for 16 × 16,
-also named `CONS32_GFX_GLYPH_8X16`, `_8X8` and `_16X16`), `font` (0 to 4,095 glyphs) and signed
+**`AevumGfxGlyphs`** holds `enabled` (0 or 1), `cell` (0 for 8 × 16, 1 for 8 × 8, 2 for 16 × 16,
+also named `AEVUM_GFX_GLYPH_8X16`, `_8X8` and `_16X16`), `font` (0 to 4,095 glyphs) and signed
 `origin_x` and `origin_y` (−32768 to 32767). Like every glyph register, the values take effect at
 the next vertical blank.
 
 **Cells.** `x` is 0 to 127, `y` is 0 to 95 and `x + count` is at most 128, so a run never leaves
 its row. `cells` is an aligned RAM buffer of `count` words; a count of 0 writes nothing. The copy
 uses checked 32-word native moves, the block path of
-[ADR 0029](../../docs/adr/0029-fast-block-operations.md). The library does not inspect the words:
+[ADR 0029](../../archive/adr/0029-fast-block-operations.md). The library does not inspect the words:
 callers keep reserved bits 31:29 zero, as `gfx_glyph_cell` does.
 
 **`gfx_glyph_cell`** packs `glyph & FFF`, `fg & FF` in bits 19:12, `bg & FF` in bits 27:20 and bit
@@ -197,7 +197,7 @@ without closing, the [kernel v6](kernel-v6.md#graphics-task-end) disables the pl
 LIBGFX splits every Blitter copy, keyed copy and fill it issues into bands of whole rows. Each
 band's BLIT_EDGES, `32 + 8 × H + 2 × T` by [peripherals v5](../devices/mmio-v5.md#admission-and-timing),
 is at most 32,768 edges, about 2 ms, which bounds the interrupt delay that a CPU access waiting on
-a Blitter lock can cause ([ADR 0030 §6](../../docs/adr/0030-glyph-plane.md#6-blitter-signalling)).
+a Blitter lock can cause ([ADR 0030 §6](../../archive/adr/0030-glyph-plane.md#6-blitter-signalling)).
 The band height assumes `ceil((1 + W) / 2)` transfers per operand and row, so a full-width copy
 band is 15 rows and a full-width fill band 31 rows. A copy within one surface whose destination
 lies below its source runs its bands from the bottom up, so the result keeps pre-copy values.
@@ -208,19 +208,19 @@ the Blitter is busy, instead of yielding in a loop.
 
 ## Blitter v2
 
-The Blitter v2 calls of [ADR 0031 §7](../../docs/adr/0031-blitter-v2.md#7-software) are plain C
+The Blitter v2 calls of [ADR 0031 §7](../../archive/adr/0031-blitter-v2.md#7-software) are plain C
 over the [peripherals v11](../devices/mmio-v11.md) registers. Each needs an open session that is
-idle, as the drawing calls do, and returns `CONS32_DEVICE_INVALID` for an argument outside the
+idle, as the drawing calls do, and returns `AEVUM_DEVICE_INVALID` for an argument outside the
 ranges below, writing nothing.
 
 | Call | Effect |
 | --- | --- |
-| `gfx_blit_mode(logic)` | Sets the session's logic mode: `CONS32_GFX_REPLACE`, `_XOR`, `_AND` or `_OR` (0–3) |
+| `gfx_blit_mode(logic)` | Sets the session's logic mode: `AEVUM_GFX_REPLACE`, `_XOR`, `_AND` or `_OR` (0–3) |
 | `gfx_expand(x, y, handle, w, h, fg, bg)` | Draws `w × h` pixels of the 1-bit bitmap `handle` at `(x, y)` on the raster |
 | `gfx_queue_begin()` | Starts an empty queue |
-| `gfx_queue_add(const Cons32GfxBlit *blit, op)` | Adds an entry to it |
-| `gfx_queue_submit(flags)` | Starts the queue, at once or with `CONS32_GFX_AT_VBLANK` at the next vertical blank |
-| `gfx_region_set(index, const Cons32GfxRegion *r)` | Writes raster region `index`, 0–15 |
+| `gfx_queue_add(const AevumGfxBlit *blit, op)` | Adds an entry to it |
+| `gfx_queue_submit(flags)` | Starts the queue, at once or with `AEVUM_GFX_AT_VBLANK` at the next vertical blank |
+| `gfx_region_set(index, const AevumGfxRegion *r)` | Writes raster region `index`, 0–15 |
 
 **Logic modes.** Open sets replace. The mode applies to every pixel a drawing call writes, on
 every path, so a call's result never depends on which path draws it. The Blitter applies it to
@@ -237,7 +237,7 @@ writes it, so the [band rule](#blitter-bands-and-blitwait) counts the destinatio
 full-width copy band is 10 rows and a full-width fill band 15. Every command, queued or not,
 stays within 32,768 edges.
 
-**Lines.** `gfx_line` uses START 5 in a `CONS32_GFX_BUFFERED_1024` session whose clip is the
+**Lines.** `gfx_line` uses START 5 in a `AEVUM_GFX_BUFFERED_1024` session whose clip is the
 whole page, when the longer axis spans at most 29,663 pixels, so that the line's BLIT_EDGES,
 at most `32 + 29,664 + 3 × 1,024`, stays within a band. It is then one admitted command in the
 step interface. Otherwise the CPU steps the same rule in batches of 16 points, in the session's
@@ -246,26 +246,26 @@ logic mode, so every path writes the same bytes.
 **Expand.** The bitmap holds 1-bit rows: bit 7 of each byte is the leftmost pixel, and a row of
 `w` pixels takes `ceil(w / 8)` bytes, which must fit the bitmap's width, with `h` at most its
 height. Upload it with `gfx_bitmap_upload` like any bitmap. Set bits draw `fg`, clear bits draw
-`bg`, and `bg = CONS32_GFX_TRANSPARENT` leaves them unchanged. The pixels are clipped to the
+`bg`, and `bg = AEVUM_GFX_TRANSPARENT` leaves them unchanged. The pixels are clipped to the
 session clip. A buffered session uses START 4 in bands, unless the clip cuts the left edge at a
 column that is not a multiple of 8 from `x` and is not the page's own left edge, which the
 Blitter cannot express; the CPU then draws, as it does in direct sessions.
 
 **The queue.** `gfx_queue_begin` reserves the descriptor area on the session's first call,
-returning `CONS32_DEVICE_NO_SPACE` when bitmaps fill scratch, waits for any queue still running,
-because the descriptor area is shared, and opens a queue of at most `CONS32_GFX_QUEUE_LIMIT` (256) descriptors. Each
+returning `AEVUM_DEVICE_NO_SPACE` when bitmaps fill scratch, waits for any queue still running,
+because the descriptor area is shared, and opens a queue of at most `AEVUM_GFX_QUEUE_LIMIT` (256) descriptors. Each
 `gfx_queue_add` clips its entry and splits it into bands as the synchronous calls do, so one call
-may take several descriptors; it returns `CONS32_DEVICE_NO_SPACE`, adding nothing, when they do
+may take several descriptors; it returns `AEVUM_DEVICE_NO_SPACE`, adding nothing, when they do
 not all fit. The entry's logic mode is the session's mode when it is added. `op` is the START
-value, and the `Cons32GfxBlit` words mean:
+value, and the `AevumGfxBlit` words mean:
 
 | `op` | Entry |
 | --- | --- |
-| `CONS32_GFX_QUEUE_COPY` (1) | A copy, as `gfx_blit` |
-| `CONS32_GFX_QUEUE_FILL` (2) | A fill of the destination rectangle in colour `key`; the source words are ignored |
-| `CONS32_GFX_QUEUE_KEY` (3) | A keyed copy, as `gfx_blit_key` |
-| `CONS32_GFX_QUEUE_EXPAND` (4) | An expand of bitmap `source` onto the raster at the destination point, with `fg` in `key` bits 7:0, `bg` in bits 15:8 and bit 16 for a transparent background. The source point must be (0, 0) |
-| `CONS32_GFX_QUEUE_LINE` (5) | A line on the raster from the destination point to the source point in colour `key` |
+| `AEVUM_GFX_QUEUE_COPY` (1) | A copy, as `gfx_blit` |
+| `AEVUM_GFX_QUEUE_FILL` (2) | A fill of the destination rectangle in colour `key`; the source words are ignored |
+| `AEVUM_GFX_QUEUE_KEY` (3) | A keyed copy, as `gfx_blit_key` |
+| `AEVUM_GFX_QUEUE_EXPAND` (4) | An expand of bitmap `source` onto the raster at the destination point, with `fg` in `key` bits 7:0, `bg` in bits 15:8 and bit 16 for a transparent background. The source point must be (0, 0) |
+| `AEVUM_GFX_QUEUE_LINE` (5) | A line on the raster from the destination point to the source point in colour `key` |
 
 Each queued command's BLIT_EDGES includes the 48 edges of its descriptor fetch, during which it
 holds no lock, so a queued line or band shows 48 more than the same START would; the 32,768-edge
@@ -273,13 +273,13 @@ bound applies to the operation alone.
 
 An entry that names the raster needs a buffered session. A queued line needs the conditions
 under which `gfx_line` uses the Blitter, and a queued expand one the Blitter can express;
-otherwise the call returns `CONS32_DEVICE_INVALID`. `gfx_queue_submit` ends the chain and, once
+otherwise the call returns `AEVUM_DEVICE_INVALID`. `gfx_queue_submit` ends the chain and, once
 the Blitter and renderer are idle, writes BLIT_QUEUE_CONTROL and BLIT_QUEUE. It returns when the
 queue is accepted and does not wait for it. The queue holds BLIT_STATUS BUSY until its end, so
 `BlitWait` returns at the end of the whole queue, and every LIBGFX call that would touch the
-raster or the Blitter waits for it first. A queue started with `CONS32_GFX_AT_VBLANK` runs after
+raster or the Blitter waits for it first. A queue started with `AEVUM_GFX_AT_VBLANK` runs after
 that blank's flip, so it draws into the page the flip has freed. LIBGFX starts no scene while such
-a queue waits: `gfx_scene_submit` returns `CONS32_DEVICE_BUSY` while BLIT_STATUS BUSY is set,
+a queue waits: `gfx_scene_submit` returns `AEVUM_DEVICE_BUSY` while BLIT_STATUS BUSY is set,
 which includes a waiting queue. A program that drives the renderer's registers itself must not
 start it while a queue waits: if the renderer is busy when the queue admits its first entry, that
 entry is refused and the queue stops, which BLIT_QUEUE_STATUS shows. An empty queue submits
@@ -296,22 +296,22 @@ the kick unissued before making a direct attempt. A possibly accepted kick is ne
 The [prepared display API](#prepared-graphics-jobs) publishes a complete display bank on a
 chosen blank. The ordinary display setters write working state directly.
 
-**Regions.** `Cons32GfxRegion` is an aligned record of eight words, `x`, `y`, `w`, `h`,
+**Regions.** `AevumGfxRegion` is an aligned record of eight words, `x`, `y`, `w`, `h`,
 `source_x`, `source_y`, `scroll_x` and `scroll_y`, each 0–65,535. The call writes ORIGIN, SIZE,
 SOURCE and SCROLL of region `index`, which take effect at the next vertical blank. A width or
 height of 0 disables the region. The region table is no Blitter operand, so the call also works
 while an operation is admitted. `gfx_open` and `gfx_close` reset the table: region 0 the
 1024 × 768 identity, regions 1–15 disabled.
 
-**Display-list helpers.** `cons32_copper_blitter.h` names the display Copper targets
-`CONS32_COPPER_GLYPH_CONTROL`, `_GLYPH_FONT`, `_GLYPH_ORIGIN` and `CONS32_COPPER_REGION(i, j)`,
+**Display-list helpers.** `aevum_copper_blitter.h` names the display Copper targets
+`AEVUM_COPPER_GLYPH_CONTROL`, `_GLYPH_FONT`, `_GLYPH_ORIGIN` and `AEVUM_COPPER_REGION(i, j)`,
 which `gfx_copper_move` accepts in the display domain under their v11 value rules.
 
 ## Prepared graphics jobs
 
 These optional calls require a full hardware graphics session and discover the prepared-job
 shims from [kernel v7](kernel-v7.md). If either the machine or kernel lacks support,
-the preparation and capture calls return `CONS32_DEVICE_FAULT_UNAVAILABLE`. A session
+the preparation and capture calls return `AEVUM_DEVICE_FAULT_UNAVAILABLE`. A session
 can own one prepared job at a time. Preparation copies the input into a kernel-owned
 allocation and reserves a sequencer channel. The caller can immediately change or free
 the input. Only `gfx_prepared_start(job)` starts device work. A successful start is
@@ -335,16 +335,16 @@ complete idempotent range or the remaining whole tiles, including any partial ti
 Submit a scene using the new tiles after the copy completes and the job is closed.
 
 `gfx_display_capture(bank)` reads the current working settings into a 1,312-byte
-`Cons32GfxDisplayBank`. The first eight words are the presentation control, origin,
+`AevumGfxDisplayBank`. The first eight words are the presentation control, origin,
 clip origin, clip size and key, followed by glyph control, font and origin. Each of
 the next sixteen region rows is the packed origin, size, source and scroll. The last
 256 words are the scene palette, each a 24-bit RGB value. The fields use the ordinary
 [device encodings](../devices/mmio-v12.md#vertical-blank-publication).
 
 `gfx_display_prepare(bank, target_frame, out)` makes a copy of this entire bank for
-the blank where `CONS32_VIDEO_FRAME` becomes `target_frame`. Use a frame in the
+the blank where `AEVUM_VIDEO_FRAME` becomes `target_frame`. Use a frame in the
 forward 32-bit half-range. Start with a stable route and a future target. A target
-already reached at start returns `CONS32_DEVICE_REFUSED` and leaves the job staged.
+already reached at start returns `AEVUM_DEVICE_REFUSED` and leaves the job staged.
 After launch, the existing composition, glyph configuration, region and scene
 palette setters report busy until close. Once the hardware has staged and armed
 the bank by the edge before the target blank, it publishes all the settings together
@@ -357,7 +357,7 @@ timeout_ms, out)` returns OK with a terminal snapshot or PENDING with a nontermi
 snapshot. Wait on a staged job returns PENDING immediately. Timeout accepts zero
 for a poll, 1 through `0x7fffffff` milliseconds, or `0xffffffff` for an indefinite
 wait. The record holds state, committed COPY words, hardware error, error address
-and a 0/1 publication flag. State ranges from `CONS32_GFX_PREPARED_STAGED` through
+and a 0/1 publication flag. State ranges from `AEVUM_GFX_PREPARED_STAGED` through
 running, armed, done, cancelled and error. Check DONE for a completed copy and both
 DONE and `published` for a completed display publication. The publication flag can
 be set before the final END completes. `gfx_prepared_close(job)` cancels outstanding
@@ -369,7 +369,7 @@ work and revokes the handle. It preserves completed writes and publications.
 
 Long operations have synchronous calls and corresponding `*_begin` calls. A begin
 returns PENDING when it admits one operation. While admitted, other calls report BUSY
-unless the operation supports cancellation or close. An aligned `Cons32GfxProgress`
+unless the operation supports cancellation or close. An aligned `AevumGfxProgress`
 output contains three consecutive words.
 
 | Word | Meaning |
@@ -428,7 +428,7 @@ at matching animation phase and compares both installed guests' monitor and SDL 
 
 `build/libgfx-v5.1.o` is the v5.1 build of the same library. Scene and scratch uploads use
 checked 32-unit native moves after the same readiness and routing checks. Unaligned input
-uses byte moves. A nonzero residual reports `CONS32_DEVICE_REFUSED`. The accepted prefix
+uses byte moves. A nonzero residual reports `AEVUM_DEVICE_REFUSED`. The accepted prefix
 may already be present. Checked scalar palette and flip accesses use the current bus reply.
 Read outputs change only on success. The library leaves the sticky refusal record available
 to the program.

@@ -6,7 +6,7 @@
 
 #include "test.h"
 
-#include "cons32.h"
+#include "aevum.h"
 
 #include "../gfx_device.h"
 

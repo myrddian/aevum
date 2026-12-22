@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_H
-#define CONS32_KERNEL_H
+#ifndef AEVUM_KERNEL_H
+#define AEVUM_KERNEL_H
 
-/* The CONS-32 kernel interface for programs (spec/abi/kernel-v1.md). Plain C, so C and HolyC32
+/* The AEVUM kernel interface for programs (spec/abi/kernel-v1.md). Plain C, so C and HolyC32
  * programs can both include it. Every call reaches the kernel through its shim in the symbol
- * table. The runtime functions (string.h, stdlib.h and the console calls of cons32.h) are kernel
+ * table. The runtime functions (string.h, stdlib.h and the console calls of aevum.h) are kernel
  * exports too and keep their own headers. */
 
 #include <stdbool.h>
@@ -306,7 +306,7 @@ typedef struct KTrapResultV2 {
     uint32_t refusal_cause;
 } KTrapResultV2;
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 int32_t DeviceFaultStrict(uint32_t strict);
 int32_t TrapGuardDevice(const KDeviceTrapGuard *guard);
 int32_t TrapTakeV2(KTrapResultV2 *out);
@@ -392,18 +392,18 @@ int32_t GraphicsYieldOnAcquire(int32_t on);
  * every task's COMMITs and upload OPENs go through, with interrupts off. GraphicsCommit writes
  * COMMIT, records the working set's pages under the new COMMIT_SEQ and returns it.
  * GraphicsUploadOpen writes one OPEN and returns its result, or 4 with no OPEN when a live set
- * holds a page of the range. GraphicsLocks copies the CONS32_LOCKS_STATS counters to stats and
+ * holds a page of the range. GraphicsLocks copies the AEVUM_LOCKS_STATS counters to stats and
  * sets diagnostic mode. Only the full model supports shadow mode. User callers must own graphics. */
 enum {
-    CONS32_LOCKS_CHECKS,       /* OPENs made or predicted */
-    CONS32_LOCKS_SKIPPED,      /* predicted locked, so not written */
-    CONS32_LOCKS_MISSED,       /* predicted free, refused by the device with 4 */
-    CONS32_LOCKS_CONFIRMED,    /* shadow mode: predicted locked, refused with 4 */
-    CONS32_LOCKS_FALSE_BLOCKS, /* shadow mode: predicted locked, accepted */
-    CONS32_LOCKS_UNKNOWN,      /* a live set has no known mask */
-    CONS32_LOCKS_COMMITS,      /* sets recorded */
-    CONS32_LOCKS_LOSTS,        /* device LOSTs acknowledged */
-    CONS32_LOCKS_STATS
+    AEVUM_LOCKS_CHECKS,       /* OPENs made or predicted */
+    AEVUM_LOCKS_SKIPPED,      /* predicted locked, so not written */
+    AEVUM_LOCKS_MISSED,       /* predicted free, refused by the device with 4 */
+    AEVUM_LOCKS_CONFIRMED,    /* shadow mode: predicted locked, refused with 4 */
+    AEVUM_LOCKS_FALSE_BLOCKS, /* shadow mode: predicted locked, accepted */
+    AEVUM_LOCKS_UNKNOWN,      /* a live set has no known mask */
+    AEVUM_LOCKS_COMMITS,      /* sets recorded */
+    AEVUM_LOCKS_LOSTS,        /* device LOSTs acknowledged */
+    AEVUM_LOCKS_STATS
 };
 uint32_t GraphicsCommit(void);
 uint32_t GraphicsUploadOpen(uint32_t vram, uint32_t bytes);

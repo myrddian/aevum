@@ -48,7 +48,7 @@ static uint32_t result_of(uint8_t *state, const uint32_t *list, uint32_t words)
 static uint32_t walk_set(uint8_t *set, const uint32_t *list, uint32_t words, Gfx2Cp *cp,
                          uint32_t *index)
 {
-    memset(set, 0, CONS32_V2_SET_BYTES);
+    memset(set, 0, AEVUM_V2_SET_BYTES);
     for (uint32_t i = 0; i < words; i++) {
         gfx2_le_put(set + 4 * i, list[i]);
     }
@@ -61,7 +61,7 @@ static uint32_t walk_set(uint8_t *set, const uint32_t *list, uint32_t words, Gfx
 
 static void set_slot(uint8_t *set, uint32_t slot, uint32_t word, uint32_t value)
 {
-    gfx2_le_put(set + CONS32_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word), value);
+    gfx2_le_put(set + AEVUM_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word), value);
 }
 
 static void surf_bind(void)
@@ -72,10 +72,10 @@ static void surf_bind(void)
     assert(gfx2_reg(state, COMMIT_COST) == 4165);
     gfx2_free(state);
 
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     Gfx2Cp cp;
     uint32_t index;
-    memset(set, 0, CONS32_V2_SET_BYTES);
+    memset(set, 0, AEVUM_V2_SET_BYTES);
     gfx2_le_put(set, 0x10000101);
     set_slot(set, 1, 1, 0x00100010);
     set_slot(set, 1, 2, 16);
@@ -133,7 +133,7 @@ static void uni_set(void)
     assert(gfx2_reg(state, COMMIT_COST) == 4162);
     gfx2_free(state);
 
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     Gfx2Cp cp;
     uint32_t index;
     assert(walk_set(set, list, 3, &cp, &index) == 0);
@@ -169,10 +169,10 @@ static void unil_load(void)
     assert(gfx2_reg(state, COMMIT_COST) == 4165);
     gfx2_free(state);
 
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     Gfx2Cp cp;
     uint32_t index;
-    memset(set, 0, CONS32_V2_SET_BYTES);
+    memset(set, 0, AEVUM_V2_SET_BYTES);
     set_slot(set, 40, 2, 11);
     set_slot(set, 40, 3, 22);
     set_slot(set, 40, 4, 33);
@@ -207,7 +207,7 @@ static void skipz_skips_arguments(void)
     assert(gfx2_reg(state, COMMIT_COST) == 4163);
     gfx2_free(state);
 
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     Gfx2Cp cp;
     uint32_t index;
     assert(walk_set(set, list, 4, &cp, &index) == 0);
@@ -217,7 +217,7 @@ static void skipz_skips_arguments(void)
 
 static void state_resets_per_frame(void)
 {
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     Gfx2Cp cp;
     gfx2_cp_reset(&cp, set);
     memset(cp.surface, 0xff, sizeof cp.surface);

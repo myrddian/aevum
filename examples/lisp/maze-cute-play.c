@@ -6,8 +6,8 @@
 
 #include "maze-cute-scene.h"
 
-#include <cons32_gfx.h>
-#include <cons32_snd.h>
+#include <aevum_gfx.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
 #define COLUMNS 17u
@@ -81,7 +81,7 @@ static int32_t coord(uint32_t tile)
 
 static bool set_sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint32_t size)
 {
-    Cons32GfxSprite sprite = {0};
+    AevumGfxSprite sprite = {0};
     sprite.x = x;
     sprite.y = y;
     sprite.pivot_x = (int32_t)(4u * size);
@@ -89,9 +89,9 @@ static bool set_sprite(uint32_t slot, int32_t x, int32_t y, uint32_t tile, uint3
     sprite.tile = tile;
     sprite.width = size;
     sprite.height = size;
-    sprite.flags = CONS32_GFX_SPRITE_ENABLE;
+    sprite.flags = AEVUM_GFX_SPRITE_ENABLE;
     sprite.priority = slot < 2 ? 0 : 1;
-    return gfx_scene_sprite(slot, &sprite) == CONS32_DEVICE_OK;
+    return gfx_scene_sprite(slot, &sprite) == AEVUM_DEVICE_OK;
 }
 
 static bool draw(const Playback *p, uint32_t frame, bool pipeline)
@@ -110,11 +110,11 @@ static bool draw(const Playback *p, uint32_t frame, bool pipeline)
         return false;
     }
     if (pipeline) {
-        return gfx_scene_submit_next(0, &fence) == CONS32_DEVICE_OK &&
-               gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 1000) == CONS32_DEVICE_OK;
+        return gfx_scene_submit_next(0, &fence) == AEVUM_DEVICE_OK &&
+               gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 1000) == AEVUM_DEVICE_OK;
     }
-    return gfx_scene_submit(&fence) == CONS32_DEVICE_OK &&
-           gfx_scene_wait(fence) == CONS32_DEVICE_OK;
+    return gfx_scene_submit(&fence) == AEVUM_DEVICE_OK &&
+           gfx_scene_wait(fence) == AEVUM_DEVICE_OK;
 }
 
 static void note(uint32_t voice, uint32_t freq, uint32_t wave, uint32_t volume, uint32_t pan)
@@ -129,7 +129,7 @@ static void note(uint32_t voice, uint32_t freq, uint32_t wave, uint32_t volume, 
         spec.sustain_release = 0xa3;
         spec.volume = volume;
         spec.pan = pan;
-        if (snd_voice_configure(voice, &spec) == CONS32_DEVICE_OK) {
+        if (snd_voice_configure(voice, &spec) == AEVUM_DEVICE_OK) {
             snd_voice_gate(voice, 1);
         }
     }
@@ -170,7 +170,7 @@ static bool reset(Playback *p)
     p->elapsed = 0;
     p->beat = 0;
     p->ending = 0;
-    return gfx_sprites_disable(2, MAX_MOVES) == CONS32_DEVICE_OK;
+    return gfx_sprites_disable(2, MAX_MOVES) == AEVUM_DEVICE_OK;
 }
 
 static bool advance(Playback *p, uint32_t age, uint32_t now)
@@ -197,15 +197,15 @@ static bool advance(Playback *p, uint32_t age, uint32_t now)
 
 static bool play(Playback *p)
 {
-    Cons32GfxCaps caps;
+    AevumGfxCaps caps;
     set_mode(p, READY, TimeMs());
     uint32_t fence;
-    if (gfx_caps(&caps) != CONS32_DEVICE_OK || !reset(p) || !draw(p, 0, false) ||
-        gfx_present(&fence) != CONS32_DEVICE_OK || gfx_reveal() != CONS32_DEVICE_OK) {
+    if (gfx_caps(&caps) != AEVUM_DEVICE_OK || !reset(p) || !draw(p, 0, false) ||
+        gfx_present(&fence) != AEVUM_DEVICE_OK || gfx_reveal() != AEVUM_DEVICE_OK) {
         return false;
     }
     /* After reveal, V2 can start the next scene on the blank that publishes this one. */
-    bool pipeline = caps.driver == CONS32_GFX_DRIVER_V2;
+    bool pipeline = caps.driver == AEVUM_GFX_DRIVER_V2;
     uint32_t previous = TimeMs(), frame = 0, key_at = previous - 180u;
     int32_t last_key = 0;
     for (;;) {
@@ -246,11 +246,11 @@ LispValue maze_play(LispWorld *world, const char *name, LispValue args)
     if (!maze_cute_setup(world, playback.assets, playback.generation, playback.solved)) {
         return lisp_error(world, "device-error: cannot initialize Star Seeker scene");
     }
-    if (snd_set_master(232, 232) != CONS32_DEVICE_OK ||
-        snd_voice_reserve(0, &playback.lead) != CONS32_DEVICE_OK) {
+    if (snd_set_master(232, 232) != AEVUM_DEVICE_OK ||
+        snd_voice_reserve(0, &playback.lead) != AEVUM_DEVICE_OK) {
         return lisp_error(world, "device-error: cannot open Star Seeker lead voice");
     }
-    if (snd_voice_reserve(1, &playback.low) != CONS32_DEVICE_OK) {
+    if (snd_voice_reserve(1, &playback.low) != AEVUM_DEVICE_OK) {
         snd_voice_stop(playback.lead);
         return lisp_error(world, "device-error: cannot open Star Seeker bass voice");
     }

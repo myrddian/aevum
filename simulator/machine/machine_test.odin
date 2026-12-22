@@ -7,8 +7,8 @@
 package machine
 
 import "core:testing"
-import "cons32:microcode"
-import cpu "cons32:simulator/bindings"
+import "aevum:microcode"
+import cpu "aevum:simulator/bindings"
 
 // Test images are embedded only under `odin test` so host builds never need them.
 when ODIN_TEST {
@@ -177,11 +177,11 @@ irq_reaches_cpu :: proc(t: ^testing.T) {
 		return
 	}
 	devices := &system.devices[0]
-	testing.expect(t, cpu.cons32_devices_bus(devices, .Write, 0xF0052000, 3, 15) & cpu.BUS_READY != 0)
-	testing.expect(t, cpu.cons32_devices_bus(devices, .Write, 0xF005A004, 1, 15) & cpu.BUS_READY != 0)
+	testing.expect(t, cpu.aevum_devices_bus(devices, .Write, 0xF0052000, 3, 15) & cpu.BUS_READY != 0)
+	testing.expect(t, cpu.aevum_devices_bus(devices, .Write, 0xF005A004, 1, 15) & cpu.BUS_READY != 0)
 
 	signal :: proc(system: ^Machine, which: cpu.Signal) -> u64 {
-		return cpu.cons32_cpu_observe(system.cpu_state, which)
+		return cpu.aevum_cpu_observe(system.cpu_state, which)
 	}
 	before, _ := run_clocks(&system, 2)
 	testing.expect_value(t, before.state.clocks, 2)
@@ -191,14 +191,14 @@ irq_reaches_cpu :: proc(t: ^testing.T) {
 
 	_, _ = run_clocks(&system, 1) // Edge 3: the expiry sets PENDING in this edge's device tick.
 	testing.expect_value(t, read_register(&system, IRQ_PENDING_INDEX), 1)
-	testing.expect_value(t, cpu.cons32_devices_irq(devices), 1)
+	testing.expect_value(t, cpu.aevum_devices_irq(devices), 1)
 	testing.expect_value(t, signal(&system, .IRQ), 0)
 
 	_, _ = run_clocks(&system, 1) // Edge 4 runs with the level raised on edge 3.
 	testing.expect_value(t, signal(&system, .IRQ), 1)
 
 	// Disabling between edges lowers the level the next edge runs with.
-	testing.expect(t, cpu.cons32_devices_bus(devices, .Write, 0xF005A004, 0, 15) & cpu.BUS_READY != 0)
+	testing.expect(t, cpu.aevum_devices_bus(devices, .Write, 0xF005A004, 0, 15) & cpu.BUS_READY != 0)
 	_, _ = run_clocks(&system, 1)
 	testing.expect_value(t, signal(&system, .IRQ), 0)
 }
@@ -233,11 +233,11 @@ guest_enable_write_lowers_level_next_edge :: proc(t: ^testing.T) {
 		return
 	}
 	devices := &system.devices[0]
-	testing.expect(t, cpu.cons32_devices_bus(devices, .Write, 0xF0052000, 3, 15) & cpu.BUS_READY != 0)
-	testing.expect(t, cpu.cons32_devices_bus(devices, .Write, 0xF005A004, 1, 15) & cpu.BUS_READY != 0)
+	testing.expect(t, cpu.aevum_devices_bus(devices, .Write, 0xF0052000, 3, 15) & cpu.BUS_READY != 0)
+	testing.expect(t, cpu.aevum_devices_bus(devices, .Write, 0xF005A004, 1, 15) & cpu.BUS_READY != 0)
 
 	irq :: proc(system: ^Machine) -> u64 {
-		return cpu.cons32_cpu_observe(system.cpu_state, .IRQ)
+		return cpu.aevum_cpu_observe(system.cpu_state, .IRQ)
 	}
 	write_edge := 0
 	for edge in 1 ..= 80 {

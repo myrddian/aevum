@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_HEAP_H
-#define CONS32_LISP_HEAP_H
+#ifndef AEVUM_LISP_HEAP_H
+#define AEVUM_LISP_HEAP_H
 
 #include "lisp.h"
 

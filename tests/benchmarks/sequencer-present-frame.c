@@ -18,7 +18,7 @@ static uint32_t color(uint32_t frame, uint32_t words, uint32_t index)
 void present_seed_scene(Bench *bench)
 {
     for (uint32_t i = 0; i < COLORS; i++) {
-        bench->devices[CONS32_SCENE_OFFSET + i] = (uint8_t)i;
+        bench->devices[AEVUM_SCENE_OFFSET + i] = (uint8_t)i;
     }
 }
 
@@ -39,7 +39,7 @@ uint32_t present_verify_pixels(Bench *bench, uint8_t *pixels, uint32_t frame, ui
                                uint32_t hash)
 {
     uint32_t width, height;
-    assert(cons32_video_compose(bench->devices, pixels, CONS32_COMPOSE_MAX_BYTES, &width, &height));
+    assert(aevum_video_compose(bench->devices, pixels, AEVUM_COMPOSE_MAX_BYTES, &width, &height));
     assert(width == 640 && height == 480);
     uint32_t tail = color(frame, words, 0);
     for (uint32_t i = 0; i < width * height; i++) {

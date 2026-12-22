@@ -10,8 +10,8 @@ import "base:runtime"
 import "core:encoding/json"
 import "core:strings"
 import "core:unicode/utf8"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 MAX_FRAME_BYTES :: 16 * 1024
 MAX_RESPONSE_BYTES :: 64 * 1024 // host-side only: a 64 x 64 frame_read of RGB fits (ruling G1-R6)
@@ -185,7 +185,7 @@ initialize :: proc(server: ^Server, call: Reply, params: json.Object) -> bool {
 		serverInfo: struct { name, version: string },
 	}{
 		protocolVersion = PROTOCOL_VERSION,
-		serverInfo = {"cons32-live" if server.attach != "" else "cons32", SERVER_VERSION},
+		serverInfo = {"aevum-live" if server.attach != "" else "aevum", SERVER_VERSION},
 	}
 	if !reply(call, response) {
 		return false

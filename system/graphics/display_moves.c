@@ -6,7 +6,7 @@
 
 #include "display_moves.h"
 
-#include <cons32_gfx_values.h>
+#include <aevum_gfx_values.h>
 
 /* The display Copper list of the demo: the opening colours, the sky's bands, the stage's colours
  * and the stage's fade, in line order, through a move function: LIBGFX's for the V1 demo
@@ -43,12 +43,12 @@ static DemoMoveFn move;
 
 static bool opening_colors(void)
 {
-    return move(0, CONS32_COPPER_PRESENT_CONTROL, 3) &&
-           move(0, CONS32_COPPER_SCENE_RGB(1), 0x93f3f5) &&
-           move(0, CONS32_COPPER_SCENE_RGB(2), 0x251b42) &&
-           move(0, CONS32_COPPER_SCENE_RGB(3), 0xffe7a3) &&
-           move(0, CONS32_COPPER_RASTER_RGB(LINE_INDEX), 0xfdc799) &&
-           move(0, CONS32_COPPER_RASTER_RGB(SPARK_INDEX), 0xbbaddd);
+    return move(0, AEVUM_COPPER_PRESENT_CONTROL, 3) &&
+           move(0, AEVUM_COPPER_SCENE_RGB(1), 0x93f3f5) &&
+           move(0, AEVUM_COPPER_SCENE_RGB(2), 0x251b42) &&
+           move(0, AEVUM_COPPER_SCENE_RGB(3), 0xffe7a3) &&
+           move(0, AEVUM_COPPER_RASTER_RGB(LINE_INDEX), 0xfdc799) &&
+           move(0, AEVUM_COPPER_RASTER_RGB(SPARK_INDEX), 0xbbaddd);
 }
 
 static bool sky_bands(void)
@@ -62,10 +62,10 @@ static bool sky_bands(void)
         const SkyBand *from = &sky[band];
         const SkyBand *to = &sky[band + 1];
         uint32_t rgb = blend(from->rgb, to->rgb, line - from->line, to->line - from->line);
-        if (!move(line, CONS32_COPPER_RASTER_RGB(SKY_INDEX), rgb) ||
-            !move(line, CONS32_COPPER_SCENE_RGB(0), rgb) ||
-            (line == 82 && !move(line, CONS32_COPPER_SCENE_RGB(1), 0x55b5de)) ||
-            (line == 94 && !move(line, CONS32_COPPER_SCENE_RGB(1), 0xc67bd9))) {
+        if (!move(line, AEVUM_COPPER_RASTER_RGB(SKY_INDEX), rgb) ||
+            !move(line, AEVUM_COPPER_SCENE_RGB(0), rgb) ||
+            (line == 82 && !move(line, AEVUM_COPPER_SCENE_RGB(1), 0x55b5de)) ||
+            (line == 94 && !move(line, AEVUM_COPPER_SCENE_RGB(1), 0xc67bd9))) {
             return false;
         }
     }
@@ -74,23 +74,23 @@ static bool sky_bands(void)
 
 static bool stage_colors(void)
 {
-    if (!move(SPLIT_Y, CONS32_COPPER_PRESENT_CONTROL, 0) ||
-        !move(SPLIT_Y, CONS32_COPPER_RASTER_RGB(0), 0x17122d) ||
-        !move(SPLIT_Y, CONS32_COPPER_RASTER_RGB(SKY_INDEX), 0x301b47) ||
-        !move(SPLIT_Y, CONS32_COPPER_RASTER_RGB(SHADOW_INDEX), 0x100d22)) {
+    if (!move(SPLIT_Y, AEVUM_COPPER_PRESENT_CONTROL, 0) ||
+        !move(SPLIT_Y, AEVUM_COPPER_RASTER_RGB(0), 0x17122d) ||
+        !move(SPLIT_Y, AEVUM_COPPER_RASTER_RGB(SKY_INDEX), 0x301b47) ||
+        !move(SPLIT_Y, AEVUM_COPPER_RASTER_RGB(SHADOW_INDEX), 0x100d22)) {
         return false;
     }
     for (uint32_t i = 0; i < 8; i++) {
         uint32_t line = i < 4u ? SPLIT_Y : SPLIT_Y + 4u;
-        if (!move(line, CONS32_COPPER_RASTER_RGB(FACE_INDEX + i), faces[i])) {
+        if (!move(line, AEVUM_COPPER_RASTER_RGB(FACE_INDEX + i), faces[i])) {
             return false;
         }
     }
     for (uint32_t line = SPLIT_Y + 8; line < RASTER_HEIGHT; line += 4) {
         uint32_t t = line - SPLIT_Y;
         uint32_t rgb = blend(0x301b47, 0x120d25, t, RASTER_HEIGHT - SPLIT_Y);
-        if (!move(line, CONS32_COPPER_RASTER_RGB(SKY_INDEX), rgb) ||
-            (line == SPLIT_Y + 8 && !move(line, CONS32_COPPER_RASTER_RGB(LINE_INDEX), 0x775282))) {
+        if (!move(line, AEVUM_COPPER_RASTER_RGB(SKY_INDEX), rgb) ||
+            (line == SPLIT_Y + 8 && !move(line, AEVUM_COPPER_RASTER_RGB(LINE_INDEX), 0x775282))) {
             return false;
         }
     }

@@ -4,12 +4,12 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_draw.h>
-#include <cons32_gfx2.h>
-#include <cons32_pp.h>
-#include <cons32_scene2.h>
-#include <cons32_text.h>
+#include <aevum.h>
+#include <aevum_draw.h>
+#include <aevum_gfx2.h>
+#include <aevum_pp.h>
+#include <aevum_scene2.h>
+#include <aevum_text.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -19,7 +19,7 @@
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
-#define OK(x) CHECK((x) == CONS32_DEVICE_OK)
+#define OK(x) CHECK((x) == AEVUM_DEVICE_OK)
 
 typedef struct {
     CoreContext ctx;
@@ -63,7 +63,7 @@ static int world(Game *g)
         bytes.offset += 64;
         bytes.space = CORE_VRAM;
         OK(core_view(ctx, staging, &bytes, &src));
-        SceneLayer layer = {0, 32, 32, 0, CONS32_SCENE_OPAQUE};
+        SceneLayer layer = {0, 32, 32, 0, AEVUM_SCENE_OPAQUE};
         OK(core_view(ctx, maps, &map, &layer.cells));
         OK(core_load(&frame, layer.cells, src));
         cfg.layers[i] = layer;
@@ -75,7 +75,7 @@ static int world(Game *g)
     cfg.tile_count = 2;
     cfg.sprite_count = 1;
     OK(scene_attach(ctx, &cfg, &g->scene));
-    Cons32SceneSprite sprite = {16, 29, 1, 1, 1, 0, 0};
+    AevumSceneSprite sprite = {16, 29, 1, 1, 1, 0, 0};
     OK(scene_set_sprite(g->scene, 0, &sprite));
     return 0;
 }
@@ -189,7 +189,7 @@ static int render(Game *g, uint32_t phase)
     CoreRect top = {0, 0, 8, 8};
     CoreRect bottom = {0, 8, 8, 8};
     CoreRect panel = {28, 0, 16, 16};
-    uint32_t seq = *CONS32_GFX2_COMMIT_SEQ;
+    uint32_t seq = *AEVUM_GFX2_COMMIT_SEQ;
     uint32_t start = TimeEdges();
     OK(core_begin(g->ctx, &frame));
     OK(text_mask(&frame, g->run, &mask));
@@ -213,16 +213,16 @@ static int render(Game *g, uint32_t phase)
     OK(text_draw(&frame, g->back, g->run, 32, 0, ink));
     CoreMeasure measure;
     OK(core_measure(&frame, &measure));
-    CHECK(*CONS32_GFX2_COMMIT_SEQ == seq);
+    CHECK(*AEVUM_GFX2_COMMIT_SEQ == seq);
     OK(core_submit(&frame, &fence));
     uint32_t elapsed = TimeEdges() - start;
-    CHECK(*CONS32_GFX2_COMMIT_SEQ == seq + 1);
+    CHECK(*AEVUM_GFX2_COMMIT_SEQ == seq + 1);
     OK(core_wait(g->ctx, fence, CORE_PUBLISHED, 1000));
     CoreStatus status;
     OK(core_status(g->ctx, &status));
     Print("mixed %u cpu %u device %u estimate %u upload %u\n", phase, elapsed,
-          *CONS32_GFX2_FRAME_COST, status.cost, status.uploaded_bytes);
-    CHECK(status.cost == *CONS32_GFX2_FRAME_COST);
+          *AEVUM_GFX2_FRAME_COST, status.cost, status.uploaded_bytes);
+    CHECK(status.cost == *AEVUM_GFX2_FRAME_COST);
     CHECK(measure.cost == status.cost && measure.upload_bytes == status.uploaded_bytes);
     CHECK(status.uploaded_bytes == (phase < 2 ? 64u : 0u));
     return 0;

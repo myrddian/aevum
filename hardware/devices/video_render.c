@@ -14,7 +14,7 @@ static void draw_background(const uint8_t *state, uint8_t *back, uint32_t layer,
     uint32_t width = scene_size & 0xffff;
     uint32_t height = scene_size >> 16;
     for (uint32_t y = 0; y < height; y++) {
-        uint8_t *row = back + y * CONS32_SCENE_STRIDE;
+        uint8_t *row = back + y * AEVUM_SCENE_STRIDE;
         for (uint32_t x = 0; x < width; x++) {
             uint32_t pixel = video_background_sample_row(state, &rows[y], layer, x, y);
             if (pixel != 0) {
@@ -30,12 +30,12 @@ static void draw_backdrop(const uint8_t *state, uint8_t *back, uint32_t size,
     uint32_t width = size & 0xffff;
     uint32_t height = size >> 16;
     uint32_t base = video_read(state, VIDEO_BACKDROP);
-    memset(back, (int)base, CONS32_SCENE_BYTES);
+    memset(back, (int)base, AEVUM_SCENE_BYTES);
     /* The inactive part of the scene buffer retains the normal backdrop fill. */
     for (uint32_t y = 0; y < height; y++) {
         uint32_t backdrop = rows[y].values[COPPER_BACKDROP];
         if (backdrop != base) {
-            memset(back + y * CONS32_SCENE_STRIDE, (int)backdrop, width);
+            memset(back + y * AEVUM_SCENE_STRIDE, (int)backdrop, width);
         }
     }
 }
@@ -48,7 +48,7 @@ static void draw_sprite(const uint8_t *state, uint8_t *back, const uint8_t *desc
         return;
     }
     for (int32_t y = box.top; y < box.bottom; y++) {
-        uint8_t *row = back + y * CONS32_SCENE_STRIDE;
+        uint8_t *row = back + y * AEVUM_SCENE_STRIDE;
         for (int32_t x = box.left; x < box.right; x++) {
             uint32_t pixel = video_sprite_sample(state, descriptor, x, y);
             if (pixel != 0) {
@@ -60,7 +60,7 @@ static void draw_sprite(const uint8_t *state, uint8_t *back, const uint8_t *desc
 
 void video_plan_sprites(const uint8_t *state, uint32_t scene_size, Sprite_Plan *plan)
 {
-    const uint8_t *sprites = state + CONS32_SPRITE_OFFSET;
+    const uint8_t *sprites = state + AEVUM_SPRITE_OFFSET;
     *plan = (Sprite_Plan){0};
 
     for (uint32_t i = 0; i < VIDEO_SPRITE_COUNT; i++) {
@@ -72,7 +72,7 @@ void video_plan_sprites(const uint8_t *state, uint32_t scene_size, Sprite_Plan *
         Video_Box box;
         uint32_t cost = video_sprite_box(descriptor, scene_size, &box);
         /* Once the prefix ends, even later sprites with no visible pixels drop. */
-        if (plan->dropped != 0 || cost > CONS32_SPRITE_BUDGET - plan->samples) {
+        if (plan->dropped != 0 || cost > AEVUM_SPRITE_BUDGET - plan->samples) {
             plan->dropped++;
             continue;
         }
@@ -87,13 +87,13 @@ void video_plan_sprites(const uint8_t *state, uint32_t scene_size, Sprite_Plan *
 void video_render(uint8_t *state, const Sprite_Plan *plan)
 {
     uint32_t index = video_read(state, VIDEO_FRONT) ^ 1;
-    uint8_t *back = state + CONS32_SCENE_OFFSET + index * CONS32_SCENE_BYTES;
+    uint8_t *back = state + AEVUM_SCENE_OFFSET + index * AEVUM_SCENE_BYTES;
     uint32_t size = video_read(state, VIDEO_BACK_SIZE);
     uint32_t bg0 = video_read(state, VIDEO_BG0_CONTROL);
     uint32_t bg1 = video_read(state, VIDEO_BG1_CONTROL);
-    const uint8_t *sprites = state + CONS32_SPRITE_OFFSET;
+    const uint8_t *sprites = state + AEVUM_SPRITE_OFFSET;
 
-    VideoSceneRow rows[CONS32_SCREEN_HEIGHT];
+    VideoSceneRow rows[AEVUM_SCREEN_HEIGHT];
     video_copper_scene_rows(state, rows, size >> 16);
     draw_backdrop(state, back, size, rows);
     /* Draw back to front so opaque pixels replace lower-ranked samples. */

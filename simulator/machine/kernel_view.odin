@@ -9,7 +9,7 @@ package machine
 import "core:fmt"
 import "core:strings"
 
-// The records a CONS-32 kernel keeps for debuggers (spec/abi/kernel-v2.md, ADR 0011 "Debugging
+// The records a AEVUM kernel keeps for debuggers (spec/abi/kernel-v2.md, ADR 0011 "Debugging
 // through MCP"): the crash record, the task table and the symbol table, found through the info
 // block (kernel_info.odin). They are read through read_memory, so only RAM is touched, and nothing
 // is read but these records.

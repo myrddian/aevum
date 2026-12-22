@@ -9,8 +9,8 @@ package seqbench
 import "core:encoding/endian"
 import "core:fmt"
 import "core:os"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 WAV_CLOCK :: 16_000_000
 WAV_RATE :: 44_100
@@ -37,7 +37,7 @@ wav_word :: proc(system: ^machine.Machine, field: Wav_Field) -> u32 {
 when cpu.ABI_VERSION >= 19 {
 	wav_peek :: proc(system: ^machine.Machine, address: u32) -> u32 {
 		value: u32
-		ok := cpu.cons32_machine_seq_peek(system.cpu_state, &system.devices[0], address, &value)
+		ok := cpu.aevum_machine_seq_peek(system.cpu_state, &system.devices[0], address, &value)
 		return value if ok != 0 else 0
 	}
 

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LISPBAND_MODULE_H
-#define CONS32_TEST_LISPBAND_MODULE_H
+#ifndef AEVUM_TEST_LISPBAND_MODULE_H
+#define AEVUM_TEST_LISPBAND_MODULE_H
 
 #include "band.h"
 

@@ -158,12 +158,12 @@ def help_page(name):
     """The lines of /SYS/HELP/name on default.img."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / name
-        subprocess.run(["build/cons32-disk", "build/default.img", "get", "/SYS/HELP/" + name, str(out)], check=True)
+        subprocess.run(["build/aevum-disk", "build/default.img", "get", "/SYS/HELP/" + name, str(out)], check=True)
         return out.read_text().splitlines()
 
 
 def main():
-    with Machine("build/cons32-mcp", "build/kernel.c32n", "build/default.img",
+    with Machine("build/aevum-mcp", "build/kernel.c32n", "build/default.img",
                  "--graphics", "emulator_2", "--disk-volatile") as m:
         global SHELL
         for _ in range(3):

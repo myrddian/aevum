@@ -1,0 +1,201 @@
+/* Copyright (c) 2026 Enzo Reyes.
+ * Licensed under the GNU Lesser General Public License, version 3 or any later version.
+ * Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+ * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
+ */
+
+#ifndef AEVUM_G2_H
+#define AEVUM_G2_H
+
+#include <aevum_device.h>
+#include <aevum_gfx_values.h>
+
+/* LIBG2, the V2 graphics library (spec/abi/libg2-v1.md). Use one graphics library per
+ * claim. The SDK open returns AEVUM_DEVICE_FAULT_UNAVAILABLE on emulator_1 and emulator_2. */
+
+#define AEVUM_G2_VERSION 1u
+
+/* g2_open: the raster mode and the display flags, whose values are LIBGFX v1's. */
+#define AEVUM_G2_1024 0u
+#define AEVUM_G2_640 1u
+#define AEVUM_G2_TEXT_OVERLAY 1u
+#define AEVUM_G2_HIDDEN 2u
+/* A true-colour raster (ADR 0071), with either mode, on a compact device with PP_CAPS bit 5. */
+#define AEVUM_G2_TRUECOLOUR 4u
+
+/* g2_submit's flags, g2_frame_wait's events and a draw command's source for the screen. */
+#define AEVUM_G2_FLIP 1u
+#define AEVUM_G2_WAIT 2u
+#define AEVUM_G2_NOWAIT 4u
+#define AEVUM_G2_REBUILD 8u
+#define AEVUM_G2_STARTED 1u
+#define AEVUM_G2_PUBLISHED 2u
+#define AEVUM_G2_FRONT 0xFFFFFFFFu
+
+/* Draw commands: the op, the hide bit of `mode` and the opaque bit of an expand's colour. */
+#define AEVUM_G2_OP_CLIP 1u
+#define AEVUM_G2_OP_FILL 2u
+#define AEVUM_G2_OP_COPY 3u
+#define AEVUM_G2_OP_KEY 4u
+#define AEVUM_G2_OP_EXPAND 5u
+#define AEVUM_G2_OP_LINE 6u
+#define AEVUM_G2_OP_TEXT 7u
+#define AEVUM_G2_HIDE 0x80u
+#define AEVUM_G2_OPAQUE 0x10000u
+#define AEVUM_G2_TEXT_CAPACITY 128u
+
+/* The glyph plane's cells, as LIBGFX v1's. */
+#define AEVUM_G2_GLYPH_8X16 0u
+#define AEVUM_G2_GLYPH_8X8 1u
+#define AEVUM_G2_GLYPH_16X16 2u
+
+/* Assets, their surface formats in bits a pixel, the palettes and raw list mode. */
+#define AEVUM_G2_ASSET_PAGE 1u
+#define AEVUM_G2_1BPP 1u
+#define AEVUM_G2_8BPP 8u
+#define AEVUM_G2_PALETTE_RASTER 0u
+#define AEVUM_G2_PALETTE_SCENE 1u
+/* Read-only, VRAM-backed PP views. WRAP is optional. */
+#define AEVUM_G2_INPUT4 0x12u
+#define AEVUM_G2_INPUT8 0x13u
+#define AEVUM_G2_MAP8 0x23u
+#define AEVUM_G2_WRAP 0x100u
+#define AEVUM_G2_MANAGED 0x200u
+#define AEVUM_G2_RAW_REPEAT 1u
+#define AEVUM_G2_RAW_FLIP_RASTER 2u
+#define AEVUM_G2_RAW_FLIP_SCENE 4u
+
+/* The library version, the four memory sizes, the asset heap's free bytes, the transfers one
+ * pass holds and the session's graphics epoch. */
+typedef struct {
+    uint32_t version, tram_input, tram_map, tram_output, vram, asset_free, pass_transfers, epoch;
+} AevumG2Caps;
+
+/* The frame in flight (state, fences, cost, remaining edges, deferred) and the last submit. A
+ * refused submit's `refusal` is the device's code in bits 7:0 and the refused command's list
+ * node, from 0, in bits 31:16 (0xFFFF for none); 0 otherwise. */
+typedef struct {
+    uint32_t state, issued, started, published, cost, remaining, deferred;
+    uint32_t passes, commands, transfers, submit_cost, text_bytes, bank_words, refusal;
+} AevumG2Frame;
+
+/* The five presentation registers. */
+typedef struct {
+    uint32_t control, origin, clip_origin, clip_size, key;
+} AevumG2Present;
+
+/* A raster region: screen rectangle, framebuffer source and scroll, each 0 to 65,535. */
+typedef struct {
+    uint32_t x, y, w, h, source_x, source_y, scroll_x, scroll_y;
+} AevumG2Region;
+
+/* The glyph plane: enabled, the cell size, the font base in glyphs and the origin. */
+typedef struct {
+    uint32_t enabled, cell, font;
+    int32_t origin_x, origin_y;
+} AevumG2Glyphs;
+
+/* An asset's extent, its surface description and whether it is lost. */
+typedef struct {
+    uint32_t vram, bytes, width, height, stride, format, lost;
+} AevumG2Asset;
+
+/* What a submit of a list would take. */
+typedef struct {
+    uint32_t passes, commands, transfers, cost;
+} AevumG2Measure;
+
+/* One draw command, 40 bytes, in the program's memory and linked by the program. */
+typedef struct AevumG2Cmd {
+    struct AevumG2Cmd *next; /* the program's link; NULL ends the list */
+    uint8_t op;               /* AEVUM_G2_OP_* */
+    uint8_t mode;             /* logic mode 0 to 3; AEVUM_G2_HIDE hides the command */
+    uint16_t reserved;        /* zero */
+    int16_t x, y;             /* destination origin on the raster */
+    int16_t w, h;             /* size; the end point for a line */
+    uint32_t color;
+    uint32_t source;          /* an asset, AEVUM_G2_FRONT, or a text command's glyphs */
+    int16_t sx, sy;           /* source origin; a text command's count and capacity */
+    uint32_t lib[3];          /* the library's; zero when the command is made */
+} AevumG2Cmd;
+
+typedef struct {
+    AevumG2Cmd *first;
+    uint32_t lib[4];
+} AevumG2List;
+
+/* Sessions. */
+AevumDeviceStatus g2_open(uint32_t mode, uint32_t flags);
+AevumDeviceStatus g2_close(void);
+AevumDeviceStatus g2_caps(AevumG2Caps *out);
+AevumDeviceStatus g2_restore(void);
+
+/* Frames, fences and waits. */
+AevumDeviceStatus g2_submit(AevumG2List *list, uint32_t flags, uint32_t *fence);
+AevumDeviceStatus g2_frame_wait(uint32_t fence, uint32_t event, uint32_t timeout_ms);
+AevumDeviceStatus g2_frame_status(AevumG2Frame *out);
+
+/* The draw list and text. */
+AevumDeviceStatus g2_list_init(AevumG2List *list);
+AevumDeviceStatus g2_list_measure(const AevumG2List *list, AevumG2Measure *out);
+AevumDeviceStatus g2_text_atlas(uint32_t lines);
+AevumDeviceStatus g2_font_reload(void);
+
+/* Palette and display. */
+AevumDeviceStatus g2_palette_set(uint32_t which, uint32_t first, const uint32_t *rgb,
+                                  uint32_t count);
+AevumDeviceStatus g2_palette_get(uint32_t which, uint32_t first, uint32_t *rgb, uint32_t count);
+AevumDeviceStatus g2_present(const AevumG2Present *p);
+AevumDeviceStatus g2_region_set(uint32_t index, const AevumG2Region *r);
+AevumDeviceStatus g2_glyphs(const AevumG2Glyphs *config);
+AevumDeviceStatus g2_glyph_cells(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t count);
+AevumDeviceStatus g2_glyph_rows(uint32_t x, uint32_t y, const uint32_t *cells, uint32_t stride,
+                                 uint32_t count, uint32_t rows);
+AevumDeviceStatus g2_glyph_move(uint32_t dx, uint32_t dy, uint32_t sx, uint32_t sy, uint32_t w,
+                                 uint32_t h);
+AevumDeviceStatus g2_glyph_load(uint32_t first, const uint8_t *bits, uint32_t bytes);
+AevumDeviceStatus g2_glyph_read(uint32_t offset, uint8_t *bytes, uint32_t length);
+AevumDeviceStatus g2_font_read(uint32_t first, uint8_t *rows, uint32_t glyphs);
+AevumDeviceStatus g2_copper_commit(const uint32_t *moves, uint32_t count);
+AevumDeviceStatus g2_copper_disable(void);
+
+/* Assets. */
+AevumDeviceStatus g2_asset_alloc(uint32_t bytes, uint32_t flags, uint32_t *asset);
+AevumDeviceStatus g2_asset_free(uint32_t asset);
+AevumDeviceStatus g2_asset_info(uint32_t asset, AevumG2Asset *out);
+AevumDeviceStatus g2_asset_upload(uint32_t asset, uint32_t offset, const uint8_t *bytes,
+                                   uint32_t length, uint32_t *done);
+AevumDeviceStatus g2_asset_surface(uint32_t asset, uint32_t width, uint32_t height,
+                                    uint32_t stride, uint32_t format);
+
+/* Raw list mode. */
+/* One word of a free descriptor slot. Surface and frame slots require whole writes. */
+typedef struct {
+    uint32_t slot, word, value;
+} AevumG2Patch;
+
+AevumDeviceStatus g2_raw_begin(void);
+AevumDeviceStatus g2_raw_patch(const AevumG2Patch *patches, uint32_t count);
+AevumDeviceStatus g2_raw_words(uint32_t first, const uint32_t *words, uint32_t count);
+AevumDeviceStatus g2_raw_managed(uint32_t slot, uint32_t asset, uint32_t offset, uint32_t width,
+                                  uint32_t height, uint32_t stride, uint32_t flags);
+AevumDeviceStatus g2_raw_slot(uint32_t slot, const uint32_t *words);
+AevumDeviceStatus g2_raw_commit(uint32_t flags, uint32_t *fence);
+AevumDeviceStatus g2_raw_result(uint32_t *code, uint32_t *index, uint32_t *cost);
+AevumDeviceStatus g2_raw_stop(void);
+AevumDeviceStatus g2_raw_end(void);
+
+/* True colour (spec/abi/libg2-v1.md#true-colour), in raw list mode: fills and blits of XRGB
+ * words into the back raster page, at most AEVUM_G2_TC_OPS a commit. A blit reads an asset as
+ * rows of `stride` bytes; with AEVUM_G2_TC_REPEAT_ROW every row reads the first. */
+#define AEVUM_G2_TC_OPS 14u
+#define AEVUM_G2_TC_REPEAT_ROW 1u
+AevumDeviceStatus g2_tc_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t rgb);
+AevumDeviceStatus g2_tc_blit(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t asset,
+                              uint32_t offset, uint32_t stride, uint32_t flags);
+AevumDeviceStatus g2_tc_commit(uint32_t flags, uint32_t *fence);
+
+#endif
+
+// SPDX-FileCopyrightText: 2026 Enzo Reyes
+// SPDX-License-Identifier: LGPL-3.0-or-later

@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* The system heap and the page pool (spec/abi/kernel-v2.md#page-pool).
  *
@@ -37,7 +37,7 @@ static uint32_t empty_words[SUMMARY_WORDS];
 
 void memory_heap_init(void)
 {
-    cons32_heap_init(__heap_start, __heap_end);
+    aevum_heap_init(__heap_start, __heap_end);
 }
 
 void memory_pool_init(void)
@@ -341,7 +341,7 @@ int32_t MemInfo(KMemInfo *out)
     info.pool_pages_used = memory_pages_used();
     info.pool_largest_free_run = pool_largest_run();
     info.code_pages_used = load_code_pages() + heap_code_pages();
-    cons32_heap_usage(NULL, &info.heap_bytes_total, &info.heap_bytes_used);
+    aevum_heap_usage(NULL, &info.heap_bytes_total, &info.heap_bytes_used);
     kernel_unlock();
     memcpy(out, &info, sizeof info);
     return 0;

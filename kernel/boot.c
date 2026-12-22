@@ -8,7 +8,7 @@
 
 #include <stdlib.h>
 
-#include "cons32.h"
+#include "aevum.h"
 #include "fs.h"
 #include "gfx_device.h"
 #include "seq_internal.h"
@@ -54,7 +54,7 @@ static void boot(void)
     vcon_screen_init();
     console_palette_init();
     task_init();
-    Print("CONS-32 kernel %s\n", KernelRelease());
+    Print("AEVUM kernel %s\n", KernelRelease());
     Print("boot: memory and tasks ready (%u MiB RAM)\n", RAM_END >> 20);
     MemInfo(&memory);
     Print("boot: page pool %u KiB, kernel heap %u KiB\n",
@@ -64,7 +64,7 @@ static void boot(void)
     trap_init();
     Print("boot: %u kernel exports, debugger info and traps ready\n", symbols_count());
     Print("boot: mounting FAT-simple disk\n");
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     /* Probe the IRQ aperture before any filesystem traffic. The
      * scheduler enables interrupts only after the mount completes. */
     seq_init();
@@ -82,7 +82,7 @@ static void boot(void)
         bool resumed;
 
         vcon_settle(); /* a repaint that no console call finished, as after the rescue key */
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         sound_idle();
 #endif
         resumed = input_resume_open(); /* the FIFO's next drains, if a drain paused it */

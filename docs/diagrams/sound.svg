@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1060" viewBox="0 0 1500 1060" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 sound device</title>
+  <desc id="desc">The CPU reaches the sound device through 32-bit MMIO at F005B000. A cursor and data port fill a private 4 MiB sample store in SDRAM through the PCM engine's own memory port. Twelve PCM voices and the 64 MHz synth DSP, running either the factory instrument or one guest program, produce sums on every 44.1 kHz tick. The mixer routes them dry or through the state-variable filter, applies master volume and drives the board's 16-bit stereo audio; sample and ramp events raise IRQ 5.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text x="40" y="52" class="title">ÆVUM 32 sound device</text>
+  <text x="42" y="82" class="sub">F005B000–F005BFFF  ·  12 PCM voices + programmable synth  ·  44.1 kHz stereo  ·  IRQ 5</text>
+
+  <!-- CPU and interrupt controller -->
+  <rect x="40" y="110" width="280" height="100" rx="12" class="cpu"/>
+  <text x="180" y="145" class="head mid">CPU</text>
+  <text x="180" y="172" class="sub mid">32 MHz, or a list engine</text>
+  <text x="180" y="196" class="sub mid">OUTW streams sample words</text>
+
+  <rect x="40" y="290" width="280" height="90" rx="12" class="io"/>
+  <text x="180" y="325" class="med mid">Interrupt controller</text>
+  <text x="180" y="354" class="sub mid">IRQ 5: end or ramp event</text>
+
+  <!-- MMIO endpoint -->
+  <rect x="400" y="110" width="1060" height="90" rx="12" class="io"/>
+  <text x="930" y="142" class="head mid">Sound MMIO endpoint  ·  aligned 32-bit words</text>
+  <text x="530" y="182" class="pin mid">000–01C globals</text>
+  <text x="790" y="182" class="pin mid">100–3FF PCM voices</text>
+  <text x="1060" y="182" class="pin mid">400–5FF factory synth</text>
+  <text x="1330" y="182" class="pin mid">600–62C DSP port</text>
+
+  <path d="M320 155H398" class="link"/>
+  <path d="M580 200V278" class="link"/>
+  <path d="M1140 200V278" class="link"/>
+  <path d="M180 290V212" class="signal"/>
+  <path d="M400 335H322" class="signal"/>
+
+  <!-- GUS PCM engine -->
+  <rect x="400" y="280" width="360" height="280" rx="12" class="snd"/>
+  <text x="580" y="314" class="head mid">GUS PCM engine</text>
+  <text x="420" y="348" class="sub">12 voices, 8- or 16-bit signed</text>
+  <text x="420" y="375" class="sub">loops, ping-pong, queued swap</text>
+  <text x="420" y="402" class="sub">volume, pan and volume ramps</text>
+  <text x="420" y="429" class="sub">linear interpolation</text>
+  <text x="420" y="456" class="sub">rate up to 8 points per output</text>
+  <text x="420" y="483" class="sub">makes the 44.1 kHz tick</text>
+  <text x="420" y="510" class="sub">from the 32 MHz clock</text>
+  <text x="420" y="537" class="sub">sample cursor and data port</text>
+
+  <!-- SDRAM sample path -->
+  <rect x="40" y="430" width="280" height="84" rx="12" class="io"/>
+  <text x="180" y="463" class="med mid">SDRAM PCM port</text>
+  <text x="180" y="492" class="sub mid">one word in flight, 96 MHz</text>
+  <path d="M400 455H322" class="link"/>
+  <path d="M320 492H398" class="data"/>
+
+  <rect x="40" y="570" width="280" height="112" rx="12" class="mem"/>
+  <text x="180" y="603" class="med mid">Private sample store</text>
+  <text x="180" y="632" class="sub mid">4 MiB in SDRAM</text>
+  <text x="180" y="658" class="sub mid">above the 32 MiB guest RAM</text>
+  <path d="M140 514V568" class="link"/>
+  <path d="M220 570V516" class="data"/>
+
+  <!-- Synth DSP -->
+  <rect x="820" y="280" width="640" height="400" rx="12" class="snd"/>
+  <text x="1140" y="314" class="head mid">Programmable synth DSP  ·  64 MHz</text>
+  <path d="M760 340H818" class="ctl"/>
+  <text x="789" y="330" class="tag mid">TICK</text>
+
+  <rect x="840" y="335" width="290" height="140" rx="10" class="out"/>
+  <text x="985" y="366" class="med mid">Factory instrument</text>
+  <text x="985" y="394" class="sub mid">8 voices at 400–5FF</text>
+  <text x="985" y="420" class="sub mid">16 × 8 gain scaler</text>
+  <text x="985" y="446" class="sub mid">56-clock voice scan</text>
+
+  <rect x="1150" y="335" width="290" height="140" rx="10" class="out"/>
+  <text x="1295" y="366" class="med mid">Guest instrument</text>
+  <text x="1295" y="394" class="sub mid">control → voices → FX</text>
+  <text x="1295" y="420" class="sub mid">512 instructions</text>
+  <text x="1295" y="446" class="sub mid">≤ 1,280 issues per tick</text>
+
+  <text x="1140" y="503" class="sub mid">One runs at a time. RESTORE selects the factory, RUN the guest.</text>
+
+  <rect x="840" y="522" width="186" height="84" rx="10" class="out"/>
+  <text x="933" y="555" class="med mid">24 × 24 MAC</text>
+  <text x="933" y="582" class="sub mid">56-bit accumulator</text>
+  <rect x="1047" y="522" width="186" height="84" rx="10" class="out"/>
+  <text x="1140" y="555" class="med mid">Delay ring</text>
+  <text x="1140" y="582" class="sub mid">32,768 × 16 bit</text>
+  <rect x="1254" y="522" width="186" height="84" rx="10" class="out"/>
+  <text x="1347" y="555" class="med mid">Wave tables</text>
+  <text x="1347" y="582" class="sub mid">16 banks × 512</text>
+
+  <text x="1140" y="648" class="sub mid">Each tick: dry left, dry right and filter send, 22-bit signed</text>
+
+  <!-- Paths to the mixer -->
+  <path d="M560 560V738" class="data"/>
+  <path d="M900 680V712H680V738" class="data"/>
+  <text x="790" y="703" class="sub mid">DSP sums</text>
+
+  <!-- Mixer, filter, master -->
+  <rect x="400" y="740" width="360" height="120" rx="12" class="snd"/>
+  <text x="580" y="773" class="head mid">Stereo mixer</text>
+  <text x="580" y="802" class="sub mid">12 PCM voices + DSP sums</text>
+  <text x="580" y="828" class="sub mid">each voice dry or to filter</text>
+
+  <rect x="820" y="740" width="280" height="120" rx="12" class="snd"/>
+  <text x="960" y="773" class="head mid">SV filter</text>
+  <text x="960" y="802" class="sub mid">low, band, high pass</text>
+  <text x="960" y="828" class="sub mid">cutoff 0–2047, Q 0–15</text>
+
+  <rect x="1160" y="740" width="300" height="120" rx="12" class="snd"/>
+  <text x="1310" y="773" class="head mid">Master volume</text>
+  <text x="1310" y="802" class="sub mid">left and right, 0–255</text>
+  <text x="1310" y="828" class="sub mid">saturates to 16 bit</text>
+
+  <path d="M760 790H818" class="data"/>
+  <text x="789" y="780" class="tag mid">SEND</text>
+  <path d="M1100 790H1158" class="data"/>
+  <path d="M700 860V900H1200V862" class="data"/>
+  <text x="950" y="890" class="sub mid">dry left and right</text>
+
+  <rect x="1160" y="940" width="300" height="90" rx="12" class="out"/>
+  <text x="1310" y="975" class="head mid">MiSTer audio out</text>
+  <text x="1310" y="1004" class="sub mid">AUDIO_L, AUDIO_R · 16-bit</text>
+  <path d="M1310 860V938" class="data"/>
+
+  <!-- Legend -->
+  <rect x="40" y="740" width="280" height="190" rx="12" class="io"/>
+  <text x="60" y="772" class="tag">LEGEND</text>
+  <path d="M60 802H108" class="link"/>
+  <text x="122" y="808" class="sub">register access</text>
+  <path d="M60 838H108" class="data"/>
+  <text x="122" y="844" class="sub">samples and audio</text>
+  <path d="M60 874H108" class="signal"/>
+  <text x="122" y="880" class="sub">interrupt</text>
+  <path d="M60 910H108" class="ctl"/>
+  <text x="122" y="916" class="sub">44.1 kHz tick</text>
+</svg>

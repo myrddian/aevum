@@ -8,7 +8,7 @@
 #include "heading-compass.h"
 #include "board-ui.h"
 #include "practice-robot.h"
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 enum { X = 100, Y = 21, COLS = 10, ROWS = 6, DIAL_GLYPH = 544, STEP_MS = 55 };
@@ -90,7 +90,7 @@ static bool draw_dial(void)
     for (int i = 23; i <= 26; i++) {
         octants(i, i);
     }
-    if (rm_font_load(DIAL_GLYPH, dial[0][0], sizeof(dial)) != CONS32_DEVICE_OK) {
+    if (rm_font_load(DIAL_GLYPH, dial[0][0], sizeof(dial)) != AEVUM_DEVICE_OK) {
         return false;
     }
     for (int y = 0; y < ROWS; y++) {
@@ -100,7 +100,7 @@ static bool draw_dial(void)
             int glyph = center ? RM_ROBOT_GLYPH + y * 4 + x - 3 : DIAL_GLYPH + y * COLS + x;
             cells[x] = gfx_glyph_cell(glyph, center ? MINT : MUTED, DEEP, false);
         }
-        if (rm_cells(X, Y + y, cells, COLS) != CONS32_DEVICE_OK) {
+        if (rm_cells(X, Y + y, cells, COLS) != AEVUM_DEVICE_OK) {
             return false;
         }
     }

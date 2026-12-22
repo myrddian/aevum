@@ -9,8 +9,8 @@ package desktop
 import "core:fmt"
 import "core:io"
 import "core:os"
-import "cons32:mcp"
-import "cons32:simulator/machine"
+import "aevum:mcp"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 REFRESH_HZ :: 60
@@ -34,7 +34,7 @@ main :: proc() {
 open_desktop :: proc(options: Options) -> bool {
 	system: machine.Machine
 	if !machine.init(&system, ram_bytes = options.ram_bytes, config = options.config) {
-		fmt.eprintln("Could not initialize the CONS-32 machine")
+		fmt.eprintln("Could not initialize the AEVUM machine")
 		return false
 	}
 	defer machine.destroy(&system)
@@ -58,7 +58,7 @@ open_window :: proc(system: ^machine.Machine, options: Options) -> bool {
 	}
 	defer sdl.Quit()
 	width, height := machine.frame_size(system)
-	window := sdl.CreateWindow("CONS-32", sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED,
+	window := sdl.CreateWindow("AEVUM", sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED,
 		i32(width), i32(height), sdl.WINDOW_RESIZABLE)
 	if window == nil {
 		return sdl_error("Could not open the display")

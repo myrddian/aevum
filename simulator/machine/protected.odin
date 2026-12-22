@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The protected profile of the split native CPU (spec/microarchitecture/protected-profile-v1.md):
 // privilege, the code and data TLBs, the page walker and the user trap record. It runs the
@@ -22,26 +22,26 @@ Protection :: struct {
 
 // Whether the CPU has the protected profile.
 protected :: proc(machine: ^Machine) -> bool {
-	return cpu.cons32_cpu_observe(machine.cpu_state, .MMU_Frames) != 0
+	return cpu.aevum_cpu_observe(machine.cpu_state, .MMU_Frames) != 0
 }
 
 // Selects the protected profile for the machine's RAM. Call before loading the MMU handlers. Reset
 // and program loads keep it. False only for a machine that cannot have it.
 configure_mmu :: proc(machine: ^Machine) -> bool {
-	return cpu.cons32_cpu_configure_mmu(machine.cpu_state, machine.ram_bytes) != 0
+	return cpu.aevum_cpu_configure_mmu(machine.cpu_state, machine.ram_bytes) != 0
 }
 
 protection :: proc(machine: ^Machine) -> Protection {
 	state := machine.cpu_state
 	return {
-		user = cpu.cons32_cpu_observe(state, .User_Mode) != 0,
+		user = cpu.aevum_cpu_observe(state, .User_Mode) != 0,
 		root = observe(state, .MMU_Root),
 		ctrl = observe(state, .MMU_Ctrl),
 		status = observe(state, .MMU_Status),
 		va = observe(state, .MMU_VA),
 		pc = observe(state, .MMU_PC),
 		next = observe(state, .MMU_Next),
-		walk_reads = cpu.cons32_cpu_observe(state, .MMU_Walk_Reads),
+		walk_reads = cpu.aevum_cpu_observe(state, .MMU_Walk_Reads),
 	}
 }
 

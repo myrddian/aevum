@@ -39,8 +39,8 @@ static int32_t backdrop(uint32_t color)
  * device's lock, so the device's own refusal count need not move. The pixels show the order. */
 static int32_t bitmap_to_raster(void)
 {
-    Cons32GfxBlit whole = {tile, CONS32_GFX_RASTER, 0, 0, 100, 60, TILE, TILE, 0};
-    Cons32GfxBlit edges = {tile, CONS32_GFX_RASTER, -4, -6, 200, 60, 40, 40, 0};
+    AevumGfxBlit whole = {tile, AEVUM_GFX_RASTER, 0, 0, 100, 60, TILE, TILE, 0};
+    AevumGfxBlit edges = {tile, AEVUM_GFX_RASTER, -4, -6, 200, 60, 40, 40, 0};
     int32_t v2 = v2_driver();
 
     OK(backdrop(1));
@@ -61,8 +61,8 @@ static int32_t bitmap_to_raster(void)
 /* Checkpoint 2: a piece of the raster into the bitmap, and the bitmap back beside it. */
 static int32_t raster_to_bitmap(void)
 {
-    Cons32GfxBlit take = {CONS32_GFX_RASTER, tile, 80, 290, 0, 0, TILE, TILE, 0};
-    Cons32GfxBlit give = {tile, CONS32_GFX_RASTER, 0, 0, 500, 100, TILE, TILE, 0};
+    AevumGfxBlit take = {AEVUM_GFX_RASTER, tile, 80, 290, 0, 0, TILE, TILE, 0};
+    AevumGfxBlit give = {tile, AEVUM_GFX_RASTER, 0, 0, 500, 100, TILE, TILE, 0};
 
     OK(backdrop(2));
     OK(gfx_blit(&take));
@@ -79,9 +79,9 @@ static int32_t raster_to_bitmap(void)
  * higher addresses and toward lower ones. Either keeps the values from before the copy. */
 static int32_t overlaps(void)
 {
-    Cons32GfxBlit forward = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 30, 290, 65, 320, 500, 150, 0};
-    Cons32GfxBlit backward = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 65, 320, 30, 290, 500, 150, 0};
-    Cons32GfxBlit row = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 40, 520, 43, 520, 700, 1, 0};
+    AevumGfxBlit forward = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 30, 290, 65, 320, 500, 150, 0};
+    AevumGfxBlit backward = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 65, 320, 30, 290, 500, 150, 0};
+    AevumGfxBlit row = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 40, 520, 43, 520, 700, 1, 0};
 
     OK(backdrop(3));
     OK(gfx_blit(&forward));
@@ -98,8 +98,8 @@ static int32_t overlaps(void)
 /* Checkpoint 5: a keyed blit from the bitmap and one within the raster. */
 static int32_t keyed(void)
 {
-    Cons32GfxBlit stamp = {tile, CONS32_GFX_RASTER, 0, 0, 60, 310, TILE, TILE, 0};
-    Cons32GfxBlit slide = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 40, 300, 75, 330, 300, 100, 0x10};
+    AevumGfxBlit stamp = {tile, AEVUM_GFX_RASTER, 0, 0, 60, 310, TILE, TILE, 0};
+    AevumGfxBlit slide = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 40, 300, 75, 330, 300, 100, 0x10};
 
     OK(backdrop(5));
     stamp.key = pixels[0];
@@ -114,10 +114,10 @@ static int32_t keyed(void)
 /* Checkpoints 6 to 9: a blit, a keyed blit, an overlapping copy and a fill in each logic mode. */
 static int32_t logic_modes(void)
 {
-    static const uint32_t modes[4] = {CONS32_GFX_REPLACE, CONS32_GFX_XOR, CONS32_GFX_AND,
-                                      CONS32_GFX_OR};
-    Cons32GfxBlit stamp = {tile, CONS32_GFX_RASTER, 0, 0, 50, 310, TILE, TILE, 0};
-    Cons32GfxBlit slide = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 40, 300, 60, 310, 200, 60, 0};
+    static const uint32_t modes[4] = {AEVUM_GFX_REPLACE, AEVUM_GFX_XOR, AEVUM_GFX_AND,
+                                      AEVUM_GFX_OR};
+    AevumGfxBlit stamp = {tile, AEVUM_GFX_RASTER, 0, 0, 50, 310, TILE, TILE, 0};
+    AevumGfxBlit slide = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 40, 300, 60, 310, 200, 60, 0};
 
     for (uint32_t i = 0; i < 4u; i++) {
         OK(backdrop(0x55));
@@ -130,7 +130,7 @@ static int32_t logic_modes(void)
         OK(gfx_blit(&slide));
         OK(gfx_fill(300, 280, 333, 77, 0x3C));
         OK(gfx_fill(700, 290, 1, 1, 0xF0));
-        OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+        OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
         OK(identity_show(6u + i));
     }
     return 0;
@@ -144,17 +144,17 @@ static int32_t expands(void)
     OK(backdrop(6));
     OK(gfx_clip(103, 302, 400, 80));
     OK(gfx_expand(100, 300, tile, 64, TILE, 0xC1, 0x0E));
-    OK(gfx_expand(100, 340, tile, 64, TILE, 0xC2, CONS32_GFX_TRANSPARENT));
+    OK(gfx_expand(100, 340, tile, 64, TILE, 0xC2, AEVUM_GFX_TRANSPARENT));
     OK(gfx_expand(92, 310, tile, 37, 12, 0xC3, 0x0D));
-    OK(gfx_expand(480, 290, tile, 64, TILE, 0xC4, CONS32_GFX_TRANSPARENT));
+    OK(gfx_expand(480, 290, tile, 64, TILE, 0xC4, AEVUM_GFX_TRANSPARENT));
     OK(gfx_clip(0, 0, 1024, 768));
     OK(gfx_expand(600, 300, tile, 190, TILE, 0xC5, 0x0C));
-    OK(gfx_expand(-5, 400, tile, 64, TILE, 0xC6, CONS32_GFX_TRANSPARENT));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_expand(-5, 400, tile, 64, TILE, 0xC6, AEVUM_GFX_TRANSPARENT));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_expand(610, 305, tile, 100, 10, 0x0F, 0xF0));
-    OK(gfx_expand(650, 310, tile, 100, 10, 0x33, CONS32_GFX_TRANSPARENT));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
-    IS(gfx_expand(0, 0, tile, 193, 1, 1, 2), CONS32_DEVICE_INVALID);
+    OK(gfx_expand(650, 310, tile, 100, 10, 0x33, AEVUM_GFX_TRANSPARENT));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
+    IS(gfx_expand(0, 0, tile, 193, 1, 1, 2), AEVUM_DEVICE_INVALID);
     return identity_show(10);
 }
 
@@ -169,7 +169,7 @@ static int32_t clipped_transfers(void)
     };
 
     for (uint32_t i = 0; i < 7u; i++) {
-        Cons32GfxBlit copy = {tile, CONS32_GFX_RASTER, edges[i][0], edges[i][1],
+        AevumGfxBlit copy = {tile, AEVUM_GFX_RASTER, edges[i][0], edges[i][1],
                               edges[i][2], edges[i][3], TILE, TILE, pixels[13]};
         OK(backdrop(11u + i));
         OK(gfx_clip(101, 103, 29, 31));
@@ -185,22 +185,22 @@ int32_t main(void)
 {
     static int32_t (*const tests[])(void) = {bitmap_to_raster, raster_to_bitmap, overlaps, keyed,
                                              logic_modes, expands, clipped_transfers};
-    int32_t status = gfx_open(CONS32_GFX_BUFFERED_1024, 0);
+    int32_t status = gfx_open(AEVUM_GFX_BUFFERED_1024, 0);
 
-    if (status != CONS32_DEVICE_OK || identity_palette() != 0) {
+    if (status != AEVUM_DEVICE_OK || identity_palette() != 0) {
         Print("GFXID transfers: gfx_open refused with status %d\n", status);
         return 1;
     }
     pattern(0);
-    if (gfx_bitmap_alloc(TILE, TILE, &tile) != CONS32_DEVICE_OK ||
-        gfx_bitmap_upload(tile, pixels, TILE * TILE, TILE) != CONS32_DEVICE_OK) {
+    if (gfx_bitmap_alloc(TILE, TILE, &tile) != AEVUM_DEVICE_OK ||
+        gfx_bitmap_upload(tile, pixels, TILE * TILE, TILE) != AEVUM_DEVICE_OK) {
         Print("GFXID transfers: the bitmap could not be made\n");
         return 1;
     }
     if (identity_run("transfers", tests, sizeof(tests) / sizeof(tests[0])) != 0) {
         return 1;
     }
-    return gfx_close() == CONS32_DEVICE_OK ? 0 : 1;
+    return gfx_close() == AEVUM_DEVICE_OK ? 0 : 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

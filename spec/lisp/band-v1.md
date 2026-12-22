@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Lisp band v1
+# ÆVUM Lisp band v1
 
 This page records the word-encoded v1 format. Packed v6 uses
 [Lisp band and module v2](../abi/packed-native-v6.md#lisp-modules-and-disk).
@@ -14,7 +14,7 @@ A band stores a quiescent Lisp world on the guest disk. A band restores Lisp val
 compiled definitions at new addresses, then resolves and calls its session entry. The kernel
 stacks, live process state, open resources, console, peripherals and native machine state are
 created through ordinary boot. This format is separate from machine snapshots.
-[ADR 0018](../../docs/adr/0018-lisp-world.md) · [Lisp language v1](../lang/lisp-v1.md)
+[ADR 0018](../../archive/adr/0018-lisp-world.md) · [Lisp language v1](../lang/lisp-v1.md)
 
 ## Encoding
 

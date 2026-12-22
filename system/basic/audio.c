@@ -6,7 +6,7 @@
 
 #include "media.h"
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 #include <string.h>
 
 static bool opened;
@@ -50,7 +50,7 @@ void sound_restore(Parser *p)
     if (!status) {
         do {
             status = snd_mod_load_step(&omitted);
-        } while (status == CONS32_DEVICE_PENDING);
+        } while (status == AEVUM_DEVICE_PENDING);
     }
     if (status || omitted || snd_mod_play()) {
         fail(p, "Cannot play MOD");

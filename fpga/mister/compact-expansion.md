@@ -12,7 +12,7 @@ have yet to be verified on a MiSTer.
 ## Board result
 
 Quartus Prime Lite 23.1std.1 build 993, Cyclone V 5CSEBA6U23I7, physical
-sys_top. The [board changes](../../docs/adr/0056-mister-wrapper.md) and
+sys_top. The [board changes](../../archive/adr/0056-mister-wrapper.md) and
 standard fitter effort were applied together. The comparison measures
 their combined effect. Clocks remain 16 MHz CPU, 64 MHz graphics, 128 MHz
 memory controller, 64 MHz SDRAM pins and 25.6 MHz input video.
@@ -108,9 +108,9 @@ routing, timing and resource sharing.
 
 ### 1. MMU
 
-The [software migration plan](../../docs/research/compact-mmu-software.md) covers the two privilege levels, kernel entry, mapping, DMA ownership and release checks.
+The [software migration plan](../../archive/research/compact-mmu-software.md) covers the two privilege levels, kernel entry, mapping, DMA ownership and release checks.
 
-The [kernel allocator](../../docs/adr/0016-memory-layout.md) already
+The [kernel allocator](../../archive/adr/0016-memory-layout.md) already
 uses 4 KiB pages. The existing CPU address bus carries A[31:0].
 Use 4 GiB of virtual addresses per process. The 16 MiB limit applies to
 the current main RAM configuration. Store a sparse 1,024-entry directory
@@ -123,7 +123,7 @@ and 1,024-entry leaves in protected RAM. Each populated leaf maps up to
   requires a suitable SDRAM module, software validation and a board fit.
   PCM expansion separately requires wider sample addresses and memory ports.
 - Put the registered translation step inside the CPU bus master before
-  the [shared arbiter](../processor/compact/cons32_dual_cpu_port.sv).
+  the [shared arbiter](../processor/compact/aevum_dual_cpu_port.sv).
   Preserve all 32 bits through full address decode and fault reporting.
   Reset to identity bypass. Keep the physical RAM cache after translation.
   Budget one lookup edge initially and measure its cost on instruction
@@ -148,9 +148,9 @@ and 1,024-entry leaves in protected RAM. Each populated leaf maps up to
 ### 2. CPU fixed-point arithmetic
 
 Start with signed 16.16 to match [libgfx](../../system/libgfx/fixed.c).
-The [ALU](../processor/compact/cons32_alu.sv) has a low-half multiply,
+The [ALU](../processor/compact/aevum_alu.sv) has a low-half multiply,
 addition, subtraction and arithmetic shifts. The runtime currently
-[assembles a full product](../../compiler/runtime/include/cons32_affine.h)
+[assembles a full product](../../compiler/runtime/include/aevum_affine.h)
 with four halfword multiplies. The PP already has fixed-point affine
 support and a distinct unsigned MUL16 operation.
 

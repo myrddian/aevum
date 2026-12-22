@@ -38,8 +38,8 @@ static void check(uint32_t bit, bool ok)
 
 static bool banks_zero(void)
 {
-    return CONS32_GFX2_SLOT(1)[0] == 0 && CONS32_GFX2_SLOT(32)[1] == 0 &&
-           CONS32_GFX2_LIST[0] == 0 && CONS32_GFX2_LIST[1] == 0;
+    return AEVUM_GFX2_SLOT(1)[0] == 0 && AEVUM_GFX2_SLOT(32)[1] == 0 &&
+           AEVUM_GFX2_LIST[0] == 0 && AEVUM_GFX2_LIST[1] == 0;
 }
 
 static void kill_at(uint32_t step)
@@ -55,7 +55,7 @@ static void borrower(void)
     if (GraphicsAcquire() != 0 || (restores && GraphicsRestores(1) != 0)) {
         TaskExit(90);
     }
-    *CONS32_VIDEO_RASTER = 0;
+    *AEVUM_VIDEO_RASTER = 0;
     borrower_ready = 1;
     for (;;) {
         TaskSleep(10);
@@ -66,8 +66,8 @@ static void borrower(void)
  * ONCE kept, the working set zero; and that a resume's failure raised the epoch once. */
 static void check_back(uint32_t base, uint32_t epoch)
 {
-    check(base, GraphicsOwned() == 1 && *CONS32_VIDEO_RASTER == 1u);
-    check(base + 1u, banks_zero() && *CONS32_GFX2_CONTROL == (CONS32_GFX2_STOP | CONS32_GFX2_ONCE));
+    check(base, GraphicsOwned() == 1 && *AEVUM_VIDEO_RASTER == 1u);
+    check(base + 1u, banks_zero() && *AEVUM_GFX2_CONTROL == (AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE));
     check(base + 2u, GraphicsEpoch() == epoch);
 }
 
@@ -76,7 +76,7 @@ static void lender(void)
     if (GraphicsAcquire() != 0 || GraphicsLend(1) != 0) {
         TaskExit(90);
     }
-    *CONS32_VIDEO_RASTER = 1;
+    *AEVUM_VIDEO_RASTER = 1;
     lend_fx_own_console();
     borrower_id = lend_fx_spawn_on_console(&borrower, "borrower", TASK_INTERACTIVE);
     check(0, lend_fx_event(EVENT_MS) == LEND_EVENT(LEND_LENT, borrower_id) &&

@@ -75,37 +75,37 @@ static CoreRect place(const Run *run)
     return area;
 }
 
-Cons32DeviceStatus text_mask(CoreFrame *frame, TextRun id, TextMask *out)
+AevumDeviceStatus text_mask(CoreFrame *frame, TextRun id, TextMask *out)
 {
     Run *run = text_find_run(id);
     if (!run || !gc_frame(frame) || gc_in_bands() || !gc_buffer(out, sizeof(*out))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     Font *font = run->font;
     if (run->count && !run->mask) {
-        Cons32DeviceStatus status = text_resident(font);
-        if (status != CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = text_resident(font);
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         GcMark mark;
         gc_mark(&mark);
         if (!stage(run)) {
             gc_rollback(&mark);
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
         run->mask = gc_borrow(font->view[font->copy], place(run));
         if (!run->mask) {
             gc_rollback(&mark);
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
         freeze(run);
     }
     TextMask mask = {run->mask, {0, 0, run->count * 8u, TEXT_HEIGHT}, run->revision};
     *out = mask;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus text_draw(CoreFrame *frame, CoreView dst, TextRun id, int32_t x, int32_t y,
+AevumDeviceStatus text_draw(CoreFrame *frame, CoreView dst, TextRun id, int32_t x, int32_t y,
                              CoreInk ink)
 {
     Run *run = text_find_run(id);
@@ -114,31 +114,31 @@ Cons32DeviceStatus text_draw(CoreFrame *frame, CoreView dst, TextRun id, int32_t
         target.space != CORE_VRAM || target.bpp != 8 || (target.flags & CORE_READ_ONLY) ||
         target.role > CORE_SCENE_BACK || x < -32768 || x > 32767 || y < -32768 || y > 32767 ||
         ink.fg > 255 || ink.bg > 255 || ink.opaque > 1 || ink.logic > 3) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     CoreRect area = place(run);
     if (!area.w || x + area.w <= 0 || y + area.h <= 0 || x >= (int32_t)target.width ||
         y >= (int32_t)target.height) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     Font *font = run->font;
-    Cons32DeviceStatus status = text_resident(font);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = text_resident(font);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     GcMark mark;
     gc_mark(&mark);
     if (!stage(run)) {
         gc_rollback(&mark);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     status = gc_expand(frame, dst, x, y, font->view[font->copy], area, ink);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         gc_rollback(&mark);
         return status;
     }
     freeze(run);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -31,14 +31,14 @@ static void stats(uint32_t *out)
 static bool commit_pending(void)
 {
     gfx2_fill_load();
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE;
     __builtin_di();
     (void)GraphicsCommit();
     __builtin_ei();
-    while (CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_VALIDATING) {
+    while (AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS) == AEVUM_GFX2_COMMIT_VALIDATING) {
         TaskYield();
     }
-    return CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_COMMIT_PENDING;
+    return AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS) == AEVUM_GFX2_COMMIT_PENDING;
 }
 
 /* One OPEN through the tracker, with interrupts off; an accepted one is aborted. */
@@ -47,7 +47,7 @@ static uint32_t open_once(uint32_t vram)
     __builtin_di();
     uint32_t result = GraphicsUploadOpen(vram, CHUNK);
     if (result == 0) {
-        *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_ABORT;
+        *AEVUM_GFX2_UPLOAD_CONTROL = AEVUM_GFX2_UPLOAD_ABORT;
     }
     __builtin_ei();
     return result;
@@ -70,7 +70,7 @@ static void quiet(void)
  * nothing. */
 bool test_graphics_locks_tasks(void)
 {
-    uint32_t before[CONS32_LOCKS_STATS], after[CONS32_LOCKS_STATS];
+    uint32_t before[AEVUM_LOCKS_STATS], after[AEVUM_LOCKS_STATS];
 
     if (!gfx_device_v2) {
         return true;
@@ -79,8 +79,8 @@ bool test_graphics_locks_tasks(void)
     int32_t task = TaskSpawnFn(&committer, "committer", TASK_INTERACTIVE, 1);
     bool ran = task > 0 && TaskWait(task) == 0 && committed == 1;
     stats(before);
-    *CONS32_GFX2_UPLOAD_DEST = 0;
-    bool held = open_once(LOCKED_PAGE) == OPEN_LOCKED && *CONS32_GFX2_UPLOAD_DEST == 0;
+    *AEVUM_GFX2_UPLOAD_DEST = 0;
+    bool held = open_once(LOCKED_PAGE) == OPEN_LOCKED && *AEVUM_GFX2_UPLOAD_DEST == 0;
     bool free = open_once(FREE_PAGE) == 0;
     (void)GraphicsLocks(1, NULL);
     bool agreed = open_once(LOCKED_PAGE) == OPEN_LOCKED;
@@ -88,10 +88,10 @@ bool test_graphics_locks_tasks(void)
     quiet();
     bool released = open_once(LOCKED_PAGE) == 0;
     return ran && held && free && agreed && released &&
-           after[CONS32_LOCKS_SKIPPED] == before[CONS32_LOCKS_SKIPPED] + 1u &&
-           after[CONS32_LOCKS_CONFIRMED] == before[CONS32_LOCKS_CONFIRMED] + 1u &&
-           after[CONS32_LOCKS_MISSED] == before[CONS32_LOCKS_MISSED] &&
-           after[CONS32_LOCKS_UNKNOWN] == before[CONS32_LOCKS_UNKNOWN];
+           after[AEVUM_LOCKS_SKIPPED] == before[AEVUM_LOCKS_SKIPPED] + 1u &&
+           after[AEVUM_LOCKS_CONFIRMED] == before[AEVUM_LOCKS_CONFIRMED] + 1u &&
+           after[AEVUM_LOCKS_MISSED] == before[AEVUM_LOCKS_MISSED] &&
+           after[AEVUM_LOCKS_UNKNOWN] == before[AEVUM_LOCKS_UNKNOWN];
 }
 
 /* A LOST is acknowledged once, with STOP and ONCE, and raises the epoch with the owner kept.
@@ -99,7 +99,7 @@ bool test_graphics_locks_tasks(void)
  * so the OPEN reaches the device, which refuses it, and counts as missed. */
 bool test_graphics_lost_v2(void)
 {
-    uint32_t before[CONS32_LOCKS_STATS], after[CONS32_LOCKS_STATS];
+    uint32_t before[AEVUM_LOCKS_STATS], after[AEVUM_LOCKS_STATS];
 
     if (!gfx_device_v2) {
         return true;
@@ -107,19 +107,19 @@ bool test_graphics_lost_v2(void)
     bool pending = commit_pending() && open_once(LOCKED_PAGE) == OPEN_LOCKED;
     uint32_t epoch = GraphicsEpoch();
     stats(before);
-    *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE | LOST_TEST;
+    *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE | LOST_TEST;
     bool raised = GraphicsEpoch() == epoch + 1u;
-    bool acknowledged = (*CONS32_GFX2_STATUS & CONS32_GFX2_LOST) == 0 &&
-                        *CONS32_GFX2_CONTROL == (CONS32_GFX2_STOP | CONS32_GFX2_ONCE);
+    bool acknowledged = (*AEVUM_GFX2_STATUS & AEVUM_GFX2_LOST) == 0 &&
+                        *AEVUM_GFX2_CONTROL == (AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE);
     bool emptied = open_once(LOCKED_PAGE) == OPEN_LOCKED;
     WaitFrame();
     bool once = GraphicsEpoch() == epoch + 1u;
     stats(after);
     quiet();
     return pending && raised && acknowledged && emptied && once &&
-           after[CONS32_LOCKS_LOSTS] == before[CONS32_LOCKS_LOSTS] + 1u &&
-           after[CONS32_LOCKS_SKIPPED] == before[CONS32_LOCKS_SKIPPED] &&
-           after[CONS32_LOCKS_MISSED] == before[CONS32_LOCKS_MISSED] + 1u;
+           after[AEVUM_LOCKS_LOSTS] == before[AEVUM_LOCKS_LOSTS] + 1u &&
+           after[AEVUM_LOCKS_SKIPPED] == before[AEVUM_LOCKS_SKIPPED] &&
+           after[AEVUM_LOCKS_MISSED] == before[AEVUM_LOCKS_MISSED] + 1u;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -26,14 +26,14 @@ uint32_t video_region_peek(const uint8_t *state, uint32_t offset)
 uint64_t video_region_write(uint8_t *state, uint32_t offset, uint32_t value)
 {
     le_write(state + graphics_layout(state)->region + (offset - VIDEO_REGION_BASE), value);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 /* Region 0 is the whole 1024 x 768 raster shown in place, and regions 1-15 are disabled. */
 void video_region_reset(uint8_t *state)
 {
-    const uint32_t identity_size = (CONS32_HIRES_HEIGHT << 16) | CONS32_HIRES_WIDTH;
-    memset(state + graphics_layout(state)->region, 0, CONS32_REGION_BYTES);
+    const uint32_t identity_size = (AEVUM_HIRES_HEIGHT << 16) | AEVUM_HIRES_WIDTH;
+    memset(state + graphics_layout(state)->region, 0, AEVUM_REGION_BYTES);
     le_write(state + graphics_layout(state)->region + 4, identity_size);
     le_write(state + graphics_layout(state)->region + 4 * VIDEO_REGION_WORDS + 4, identity_size);
 }

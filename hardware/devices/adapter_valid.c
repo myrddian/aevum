@@ -13,7 +13,7 @@
 static bool reserved_clear(const uint8_t *state)
 {
     const uint8_t *part = state + adapter_offset(state);
-    for (uint32_t index = 4 * ADAPTER_USED_WORDS; index < CONS32_ADAPTER_BYTES; index++) {
+    for (uint32_t index = 4 * ADAPTER_USED_WORDS; index < AEVUM_ADAPTER_BYTES; index++) {
         if (part[index] != 0) {
             return false;
         }

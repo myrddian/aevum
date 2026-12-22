@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_STDARG_H
-#define CONS32_STDARG_H
+#ifndef AEVUM_STDARG_H
+#define AEVUM_STDARG_H
 
 /* va_list walks the caller-owned argument block. Records occupy their rounded word count. */
 typedef __builtin_va_list va_list;

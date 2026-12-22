@@ -5,17 +5,17 @@
  * redistribution.
  */
 
-#ifndef CONS32_SCENE_INTERNAL_H
-#define CONS32_SCENE_INTERNAL_H
+#ifndef AEVUM_SCENE_INTERNAL_H
+#define AEVUM_SCENE_INTERNAL_H
 
-#include <cons32.h>
-#include <cons32_scene.h>
+#include <aevum.h>
+#include <aevum_scene.h>
 #include <kernel.h>
 
 #define SCENE_TRY(call)                                                                            \
     do {                                                                                           \
-        Cons32DeviceStatus result = (call);                                                        \
-        if (result != CONS32_DEVICE_OK) {                                                          \
+        AevumDeviceStatus result = (call);                                                        \
+        if (result != AEVUM_DEVICE_OK) {                                                          \
             return result;                                                                         \
         }                                                                                          \
     } while (0)
@@ -33,8 +33,8 @@ enum {
     SCENE_SPRITES = 40
 };
 
-Cons32DeviceStatus scene_load(const Cons32Scene *config, const Cons32G2Caps *caps);
-Cons32DeviceStatus scene_compile(const Cons32Scene *config, uint32_t output_bytes);
+AevumDeviceStatus scene_load(const AevumScene *config, const AevumG2Caps *caps);
+AevumDeviceStatus scene_compile(const AevumScene *config, uint32_t output_bytes);
 
 #endif
 

@@ -5,7 +5,7 @@
 int reference_word_valid(uint64_t word)
 {
     Microinstruction decoded;
-    return cons32_decode(word, &decoded);
+    return aevum_decode(word, &decoded);
 }
 
 int run_rtl_suite(int argc, char **argv);

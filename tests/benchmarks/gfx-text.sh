@@ -6,11 +6,11 @@
 
 # Usage: gfx-text.sh [LIBGFX-OBJECT]
 # Raster text on the 1024 × 768 page: gfx_text against Blitter v2 expand, synchronous and queued.
-# A measurement for docs/research/perf-log.md, never a test. Run from the repository root after
-# `make build/cons32-mcp build/kernel.c32n build/shell.img build/compat/libgfx.o build/libc.o`.
+# A measurement for archive/research/perf-log.md, never a test. Run from the repository root after
+# `make build/aevum-mcp build/kernel.c32n build/shell.img build/compat/libgfx.o build/libc.o`.
 set -eu
 
-mcp=build/cons32-mcp
+mcp=build/aevum-mcp
 kernel=build/kernel.c32n
 system_img=build/shell.img
 libgfx=${1:-build/compat/libgfx.o}
@@ -24,10 +24,10 @@ STEP_CLOCKS=50000000
 # shellcheck source=tests/integration/kernel/session.sh
 . tests/integration/kernel/session.sh
 
-build/cons32cc --isa=7 -I kernel/include -o "$scratch/gtext.o" tests/benchmarks/gfx-text.c
-build/cons32-ld --libc build/libc.o -o "$scratch/GTEXT" "$scratch/gtext.o" "$libgfx"
+build/aevumcc --isa=7 -I kernel/include -o "$scratch/gtext.o" tests/benchmarks/gfx-text.c
+build/aevum-ld --libc build/libc.o -o "$scratch/GTEXT" "$scratch/gtext.o" "$libgfx"
 cp "$system_img" "$scratch/gtext.img"
-build/cons32-disk "$scratch/gtext.img" put "$scratch/GTEXT" /BIN/GTEXT
+build/aevum-disk "$scratch/gtext.img" put "$scratch/GTEXT" /BIN/GTEXT
 
 start gtext
 keys 'run /BIN/GTEXT\n'

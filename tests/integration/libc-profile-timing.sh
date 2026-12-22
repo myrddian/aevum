@@ -24,7 +24,7 @@ for variant in runtime forced; do
     done
 done
 {
-    printf '#define CONS32_BLOCK_LIBC\n'
+    printf '#define AEVUM_BLOCK_LIBC\n'
     cat "$runtime/string.c" "$runtime/profile/memory.c"
 } > "$scratch/runtime/string.c"
 sed -e 's/^#define COPY_MIN .*/#define COPY_MIN 0u/' -e 's/^#define OVERLAP_MIN .*/#define OVERLAP_MIN 0u/' \
@@ -53,7 +53,7 @@ SOURCE
 }
 
 edges() {
-    CONS32_RUNTIME=$1 "$cc" --compile-all --isa=7 -o "$scratch/probe.c32n" "$scratch/probe.c"
+    AEVUM_RUNTIME=$1 "$cc" --compile-all --isa=7 -o "$scratch/probe.c32n" "$scratch/probe.c"
     "$monitor" --native "$scratch/probe.c32n" --max-clocks 2000000 > "$scratch/trace"
     grep -F 'Halted at' "$scratch/trace" >/dev/null
     elapsed=$(sed -n 's/.*TOS=\([0-9A-F]*\)$/\1/p' "$scratch/trace")

@@ -14,13 +14,13 @@
 #ifndef GUI_H
 #define GUI_H
 
-#include <cons32.h>
+#include <aevum.h>
 #include "../libgui/protocol.h"
 #ifdef GUI_V2
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 #include "desktop_protocol.h"
 #else
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #endif
 #include <kernel.h>
 #include <stdlib.h>

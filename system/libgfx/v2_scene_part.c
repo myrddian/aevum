@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* The scene part as it is written (spec/abi/libgfx-v3-frames.md#the-working-set): list words 513
@@ -69,7 +69,7 @@ void gfx2_part_argument(Gfx2Part *part, uint32_t value)
 /* A transfer before the bands: its descriptor in the next scene transfer slot and its command. */
 void gfx2_part_transfer(Gfx2Part *part, const Gfx2Transfer *t)
 {
-    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {t->source, t->destination, t->src_xy, t->dst_xy, 0,
+    uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {t->source, t->destination, t->src_xy, t->dst_xy, 0,
                                               0, t->size, t->color, t->mode, t->end_xy};
     uint32_t slot = GFX2_SLOT_SCENE_TRANSFERS + part->transfers;
 
@@ -85,7 +85,7 @@ void gfx2_part_transfer(Gfx2Part *part, const Gfx2Transfer *t)
 void gfx2_scene_surface(Gfx2Part *part, uint32_t slot, uint32_t base, uint32_t size,
                         uint32_t stride, uint32_t word3)
 {
-    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {base, size, stride, word3};
+    uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {base, size, stride, word3};
     uint32_t *now = held[slot - GFX2_SLOT_SCENE_SURFACES];
 
     part->surfaces |= 1u << (slot - GFX2_SLOT_SCENE_SURFACES);
@@ -103,8 +103,8 @@ static void withdraw(uint32_t slot)
     uint32_t *now = held[slot - GFX2_SLOT_SCENE_SURFACES];
 
     /* The slot may have been written by the previous scene holder. */
-    if ((CONS32_GFX2_SLOT(slot)[3] & SURFACE_VALID) != 0) {
-        CONS32_GFX2_SLOT(slot)[3] = 0;
+    if ((AEVUM_GFX2_SLOT(slot)[3] & SURFACE_VALID) != 0) {
+        AEVUM_GFX2_SLOT(slot)[3] = 0;
         now[3] = 0;
     }
 }
@@ -141,7 +141,7 @@ bool gfx2_part_end(Gfx2Part *part)
     gfx2_scene_draft[part->word] = GFX2_JUMP(GFX2_LIST_END);
     for (uint32_t i = GFX2_SCENE_FIRST; i <= part->word; i += 256u) {
         uint32_t words = part->word + 1u - i;
-        if (__builtin_movew(CONS32_GFX2_LIST + i, gfx2_scene_draft + i, words > 256u ? 256u : words)) {
+        if (__builtin_movew(AEVUM_GFX2_LIST + i, gfx2_scene_draft + i, words > 256u ? 256u : words)) {
             return false;
         }
     }

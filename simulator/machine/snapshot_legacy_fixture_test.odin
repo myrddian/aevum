@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Builds the files older hosts wrote, for the tests of the legacy reader.
 

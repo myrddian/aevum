@@ -4,15 +4,15 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_TIMELINE_DETAIL_TEST_H
-#define CONS32_GFX2_TIMELINE_DETAIL_TEST_H
+#ifndef AEVUM_GFX2_TIMELINE_DETAIL_TEST_H
+#define AEVUM_GFX2_TIMELINE_DETAIL_TEST_H
 
 #include "gfx2_timeline_test.h"
 
 /* Level 2 of the frame timeline (ABI v22, Inspection): span words and kinds. */
 
-#define SPAN_WORDS CONS32_GFX_TIMELINE_SPAN_WORDS
-#define SPANS_MAX CONS32_GFX_TIMELINE_SPANS_MAX
+#define SPAN_WORDS AEVUM_GFX_TIMELINE_SPAN_WORDS
+#define SPANS_MAX AEVUM_GFX_TIMELINE_SPANS_MAX
 #define PLACE(row, group) ((uint32_t)(row) << 16 | (uint32_t)(group))
 
 enum { SP_START, SP_DURATION, SP_KIND, SP_PLACE };
@@ -22,7 +22,7 @@ enum { S_DECODE = 1, S_SETUP, S_ROW, S_GROUP, S_PAD, S_ROWS, S_MOVE, S_STEPS };
 static inline uint32_t detail_all(const uint8_t *state, uint32_t set, uint32_t event,
                                   uint32_t *words)
 {
-    return cons32_gfx_timeline_detail(state, set, event, 0, words, SPANS_MAX);
+    return aevum_gfx_timeline_detail(state, set, event, 0, words, SPANS_MAX);
 }
 
 static inline void assert_span(const uint32_t *words, uint32_t index, uint32_t start,

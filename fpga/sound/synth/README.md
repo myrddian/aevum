@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Programmable audio endpoint
 
 [Revision 2 contract](../../../spec/devices/synth-dsp-v2.md) ·
-[Design decision](../../../docs/adr/0061-audio-dsp-v2.md) ·
+[Design decision](../../../archive/adr/0061-audio-dsp-v2.md) ·
 [Test runner](../../test/synth/test.sh)
 
 The compact board now instantiates one synthesis DSP. The factory instrument
@@ -14,7 +14,7 @@ oscillators remain available to the standalone equivalence tests.
 
 ## Compact board
 
-The [audio endpoint](../compact/cons32_audio_endpoint.sv) uses the existing
+The [audio endpoint](../compact/aevum_audio_endpoint.sv) uses the existing
 32 MHz CSC bus and the related 64 MHz PLL clock. No processor receives
 a new private interface. Only the GUS uses the sample SDRAM port.
 The GUS produces the 44.1 kHz tick independently of CPU stalls. The endpoint
@@ -23,7 +23,7 @@ after the twelve-channel scan, then runs the existing filter and master.
 Captured sums survive a delayed scan start. The output is published on the
 following tick. This removes the previous eight-slot mixer walk.
 
-[ADR 0065](../../../docs/adr/0065-factory-scaling.md) gives the factory voices
+[ADR 0065](../../../archive/adr/0065-factory-scaling.md) gives the factory voices
 one shared signed 16-bit by unsigned 8-bit scaler. This isolates the factory
 stereo sums from programmable waveform reads. The earlier standalone results
 below describe the previous shared product.
@@ -40,7 +40,7 @@ fit below excludes GUS, the adapter, the filter and the master.
 From the repository root, run the following with Verilator, Python 3, C17 and C++.
 
 ```sh
-make build/font8x16.bin build/cons32-microasm build/libcons32.a build/TONE.DSP build/ECHO.DSP
+make build/font8x16.bin build/aevum-microasm build/libaevum.a build/TONE.DSP build/ECHO.DSP
 sh fpga/test/synth/test.sh
 sh fpga/test/synth/endpoint.sh
 sh fpga/test/compact/bus.sh

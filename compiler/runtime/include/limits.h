@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIMITS_H
-#define CONS32_LIMITS_H
+#ifndef AEVUM_LIMITS_H
+#define AEVUM_LIMITS_H
 
 #define CHAR_BIT 8
 #define SCHAR_MIN (-128)

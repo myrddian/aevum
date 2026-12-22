@@ -110,7 +110,7 @@ has_line 8 "GUI open 0 $PANE /BIN/SHELL"
 result 9 | jq -e '.lines == [" /BIN/SHELL"]' >/dev/null ||
     fail "pane title: $(result 9 | jq -c .lines)"
 same 3 "$(glyphs 4)"
-result 3 | jq -e '(.lines[0] | startswith("CONS-32 shell")) and
+result 3 | jq -e '(.lines[0] | startswith("AEVUM shell")) and
     (.lines | index("/> /BIN/LS -1 /BIN") != null) and (.lines | index("GUI") != null)' >/dev/null ||
     fail "the pane's console shows no listing: $(result 3 | jq -c .lines)"
 # Friendly's textmap gives attribute 07 foreground 6 on background 1; the cursor cell is background
@@ -125,7 +125,7 @@ cells 4 | jq -e --argjson at "$cursor" '
     all(range(0; length) as $y | range(0; 128) as $x | select([$x, $y] != $at) | $rows[$y][$x];
         fg == 6 and bg == 1)
 ' >/dev/null || fail "pane colours or the cursor at $cursor are wrong"
-glyph_bits 43 c2c3c7 1d2b53 | sed 's/^....../c2c3c7/' | jq -R -s -c 'split("\n") | map(select(. != ""))' >"$scratch/c.json"
+glyph_bits 41 c2c3c7 1d2b53 | sed 's/^....../c2c3c7/' | jq -R -s -c 'split("\n") | map(select(. != ""))' >"$scratch/c.json"
 result 7 | jq -e --slurpfile want "$scratch/c.json" '.rows == $want[0]' >/dev/null ||
     fail "the first cell is not the font's C: $(result 7 | jq -c .rows)"
 

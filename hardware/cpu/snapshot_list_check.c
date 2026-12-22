@@ -196,12 +196,12 @@ static bool request_matches(const ListRequest *saved, const ListRequest *made)
 static bool latch_valid(const Cpu *cpu, uint32_t ram_bytes, bool graphics_v2)
 {
     const ListRequest *request = &cpu->list_bus.request;
-    if (request->command == CONS32_BUS_IDLE) {
+    if (request->command == AEVUM_BUS_IDLE) {
         return true;
     }
     if (request->channel >= LIST_CHANNEL_COUNT ||
         (cpu->list_bus.waited != 0 &&
-         request->address >= ram_bytes && request->address < CONS32_GFX_BASE)) {
+         request->address >= ram_bytes && request->address < AEVUM_GFX_BASE)) {
         return false;
     }
     if (request->phase == LIST_PHASE_PCM_READ) {
@@ -211,7 +211,7 @@ static bool latch_valid(const Cpu *cpu, uint32_t ram_bytes, bool graphics_v2)
             return false;
         }
         ListRequest made = {
-            .command = CONS32_BUS_READ, .lanes = 15, .phase = job->phase,
+            .command = AEVUM_BUS_READ, .lanes = 15, .phase = job->phase,
             .generation = job->generation,
             .address = job->pcm_address + 4 * (job->pcm_head & (job->pcm_capacity - 1)),
         };
@@ -252,7 +252,7 @@ static bool channels_valid(const Cpu *cpu, uint32_t ram_bytes, bool graphics_v2)
  * accept every V2 endpoint. snapshot_list_devices_valid then applies the machine's selection. */
 bool snapshot_list_cpu_valid(const Cpu *cpu)
 {
-    return channels_valid(cpu, CONS32_RAM_MAX_BYTES, false) &&
+    return channels_valid(cpu, AEVUM_RAM_MAX_BYTES, false) &&
            snapshot_list_timing_valid(cpu, false);
 }
 

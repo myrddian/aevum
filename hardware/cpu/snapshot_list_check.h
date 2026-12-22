@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SNAPSHOT_LIST_CHECK_H
-#define CONS32_SNAPSHOT_LIST_CHECK_H
+#ifndef AEVUM_SNAPSHOT_LIST_CHECK_H
+#define AEVUM_SNAPSHOT_LIST_CHECK_H
 
 #include "cpu_state.h"
 

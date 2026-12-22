@@ -7,8 +7,8 @@
 #ifndef FLUX_H
 #define FLUX_H
 
-#include <cons32.h>
-#include <cons32_device.h>
+#include <aevum.h>
+#include <aevum_device.h>
 #include <kernel.h>
 
 #define FLUX_ART "/DEMO/FLUX.DAT"
@@ -26,17 +26,17 @@ typedef struct {
 extern FluxTables flux_tables;
 
 void flux_matrix(uint32_t n, int32_t *m);
-Cons32DeviceStatus flux_start(bool tunnel);
-Cons32DeviceStatus flux_open(bool tunnel);
-Cons32DeviceStatus flux_submit(uint32_t n, uint32_t *fence);
-Cons32DeviceStatus flux_wait(uint32_t fence, bool drain);
+AevumDeviceStatus flux_start(bool tunnel);
+AevumDeviceStatus flux_open(bool tunnel);
+AevumDeviceStatus flux_submit(uint32_t n, uint32_t *fence);
+AevumDeviceStatus flux_wait(uint32_t fence, bool drain);
 uint32_t flux_cost(void);
 void flux_close(void);
 
 #define TRY(call)                                                                                  \
     do {                                                                                           \
-        Cons32DeviceStatus result = (call);                                                        \
-        if (result != CONS32_DEVICE_OK) {                                                          \
+        AevumDeviceStatus result = (call);                                                        \
+        if (result != AEVUM_DEVICE_OK) {                                                          \
             return result;                                                                         \
         }                                                                                          \
     } while (0)

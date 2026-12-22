@@ -25,8 +25,8 @@ elif cmp -s "$scratch/default.s32" "$scratch/ssa.s32"; then
 elif ! cmp -s "$scratch/default.s32" "$scratch/old.s32"; then
     fail "compiler default" "implicit code generation differs from both explicit backends"
 fi
-if [ "$default_ssa" != "${CONS32CC_SSA:-$default_ssa}" ]; then
-    fail "compiler default" "detected SSA=$default_ssa in a CONS32CC_SSA=$CONS32CC_SSA build"
+if [ "$default_ssa" != "${AEVUMCC_SSA:-$default_ssa}" ]; then
+    fail "compiler default" "detected SSA=$default_ssa in a AEVUMCC_SSA=$AEVUMCC_SSA build"
 fi
 
 check_screen() {
@@ -179,8 +179,8 @@ run_program() {
     status=0
     # The MOD device fixtures directly address the historical sound SRAM.
     case "$1" in
-        */mod_*.HC) profile=emulator_2 ;;
-        *) profile=v2 ;;
+        */mod_*.HC) profile=emulator_2 stacks=$emulator_2_stacks ;;
+        *) profile=v2 stacks=$v2_stacks ;;
     esac
     "$monitor" --graphics "$profile" --native "$scratch/out.c32n" --max-clocks 50000000 \
         --text "$scratch/screen.txt" > "$scratch/run.out" 2> "$scratch/run.err" || status=$?
@@ -200,7 +200,7 @@ run_program() {
     elif ! grep -q " TOS=$want\$" "$scratch/run.out"; then
         fail "$name" "expected TOS=$want, got: $(grep ' TOS=' "$scratch/run.out")"
     elif ! directives stacks "$1" | grep -q '^any$' &&
-        ! grep -q " SP=00F00000 RP=01000000 " "$scratch/run.out"; then
+        ! grep -q "$stacks" "$scratch/run.out"; then
         fail "$name" "stacks not balanced: $(grep ' TOS=' "$scratch/run.out")"
     elif ! check_screen "$1"; then
         fail "$name" "screen lines not found"

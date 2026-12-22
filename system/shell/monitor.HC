@@ -8,7 +8,7 @@
 // can access. SYM also works on a protected program's export slots.
 #include "shell.h"
 
-#define RAM_END (*CONS32_RAM_SIZE)
+#define RAM_END (*AEVUM_RAM_SIZE)
 #define PEEK_MOST 256
 #define WORDS_PER_LINE 4
 

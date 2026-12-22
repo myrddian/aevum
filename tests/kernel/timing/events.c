@@ -12,13 +12,13 @@ static __shared bool killed_frame_woke;
 
 static void frame_one(void)
 {
-    first_sample = *CONS32_VIDEO_FRAME;
+    first_sample = *AEVUM_VIDEO_FRAME;
     first_frame = WaitFrame();
 }
 
 static void frame_two(void)
 {
-    second_sample = *CONS32_VIDEO_FRAME;
+    second_sample = *AEVUM_VIDEO_FRAME;
     second_frame = WaitFrame();
 }
 
@@ -51,15 +51,15 @@ static void cancel_frame_waiter(void)
     int32_t dead;
 
     kernel_lock();
-    CHECK((*CONS32_IRQ_ENABLE & CONS32_IRQ_VBLANK) != 0);
-    *CONS32_IRQ_ENABLE &= ~CONS32_IRQ_VBLANK;
+    CHECK((*AEVUM_IRQ_ENABLE & AEVUM_IRQ_VBLANK) != 0);
+    *AEVUM_IRQ_ENABLE &= ~AEVUM_IRQ_VBLANK;
     kernel_unlock();
     dead = TaskSpawnFn(doomed_frame, "doomed-frame", TASK_SYSTEM, 1);
     CHECK(dead > 1);
     wait_until_blocked(dead);
     CHECK(TaskKill(dead) == 0);
     kernel_lock();
-    *CONS32_IRQ_ENABLE |= CONS32_IRQ_VBLANK;
+    *AEVUM_IRQ_ENABLE |= AEVUM_IRQ_VBLANK;
     kernel_unlock();
 }
 
@@ -78,19 +78,19 @@ static void frame_waits(void)
 
 static void sound_start(uint32_t lane, uint32_t points)
 {
-    *CONS32_CHANNEL_START(lane) = 0;
-    *CONS32_CHANNEL_LENGTH(lane) = points;
-    *CONS32_CHANNEL_LOOP_LENGTH(lane) = 0;
-    *CONS32_CHANNEL_RATE(lane) = 0x10000u;
-    *CONS32_CHANNEL_VOLUME(lane) = 100;
-    *CONS32_CHANNEL_PAN(lane) = 128;
-    *CONS32_CHANNEL_CONTROL(lane) = CONS32_CHANNEL_IRQ | CONS32_CHANNEL_PLAY;
+    *AEVUM_CHANNEL_START(lane) = 0;
+    *AEVUM_CHANNEL_LENGTH(lane) = points;
+    *AEVUM_CHANNEL_LOOP_LENGTH(lane) = 0;
+    *AEVUM_CHANNEL_RATE(lane) = 0x10000u;
+    *AEVUM_CHANNEL_VOLUME(lane) = 100;
+    *AEVUM_CHANNEL_PAN(lane) = 128;
+    *AEVUM_CHANNEL_CONTROL(lane) = AEVUM_CHANNEL_IRQ | AEVUM_CHANNEL_PLAY;
 }
 
 static void doomed_sound_wait(void)
 {
     CHECK(SoundAcquire() == 0);
-    *CONS32_CHANNEL_CONTROL(7) = CONS32_CHANNEL_IRQ;
+    *AEVUM_CHANNEL_CONTROL(7) = AEVUM_CHANNEL_IRQ;
     sound_waiting = true;
     SoundWait(128u);
     CHECK(false);
@@ -115,27 +115,27 @@ static void sound_waits(void)
 
     CHECK(trapped > 1 && TaskWait(trapped) == -1 && SoundAcquire() == 0);
     CHECK(SoundWait(1) == KERR_INVALID && SoundWait(256) == KERR_INVALID);
-    *CONS32_SOUND_STATUS = 255;
-    *CONS32_SOUND_SRAM_ADDR = 0;
+    *AEVUM_SOUND_STATUS = 255;
+    *AEVUM_SOUND_SRAM_ADDR = 0;
     for (uint32_t i = 0; i < 8; i++) {
-        *CONS32_SOUND_SRAM_DATA = 0x4040c0c0u;
+        *AEVUM_SOUND_SRAM_DATA = 0x4040c0c0u;
     }
 
-    *CONS32_IRQ_ENABLE &= ~CONS32_IRQ_SOUND;
+    *AEVUM_IRQ_ENABLE &= ~AEVUM_IRQ_SOUND;
     sound_start(0, 8);
     sound_start(1, 8);
     CHECK(SleepEdges(10000) == 0);
-    CHECK((*CONS32_SOUND_STATUS & 3u) == 3 && (*CONS32_IRQ_PENDING & CONS32_IRQ_SOUND) != 0);
+    CHECK((*AEVUM_SOUND_STATUS & 3u) == 3 && (*AEVUM_IRQ_PENDING & AEVUM_IRQ_SOUND) != 0);
     CHECK(SoundWait(1) == 1);
-    CHECK((*CONS32_SOUND_STATUS & 3u) == 2 && (*CONS32_IRQ_PENDING & CONS32_IRQ_SOUND) != 0);
-    *CONS32_IRQ_ENABLE |= CONS32_IRQ_SOUND;
+    CHECK((*AEVUM_SOUND_STATUS & 3u) == 2 && (*AEVUM_IRQ_PENDING & AEVUM_IRQ_SOUND) != 0);
+    *AEVUM_IRQ_ENABLE |= AEVUM_IRQ_SOUND;
     CHECK(SleepEdges(20000) == 0);
-    CHECK((*CONS32_SOUND_STATUS & 3u) == 2 && (*CONS32_IRQ_PENDING & CONS32_IRQ_SOUND) == 0);
+    CHECK((*AEVUM_SOUND_STATUS & 3u) == 2 && (*AEVUM_IRQ_PENDING & AEVUM_IRQ_SOUND) == 0);
 
     sound_start(0, 32);
     CHECK(SoundWait(1) == 1);
-    CHECK((*CONS32_SOUND_STATUS & 3u) == 2 && SoundWait(2) == 2);
-    CHECK((*CONS32_SOUND_STATUS & 3u) == 0);
+    CHECK((*AEVUM_SOUND_STATUS & 3u) == 2 && SoundWait(2) == 2);
+    CHECK((*AEVUM_SOUND_STATUS & 3u) == 0);
     RESULT[10] = 3;
 }
 
@@ -150,16 +150,16 @@ void event_waits(void)
 void irq_edge_races(void)
 {
     kernel_lock();
-    uint32_t frame = *CONS32_VIDEO_FRAME;
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
     RESULT[14] = 1;
     CHECK(WaitFrame() == frame + 2u);
     RESULT[14] = 2;
     CHECK(SoundAcquire() == 0);
     sound_start(0, 32);
     CHECK(SoundWait(1) == 1);
-    CHECK((*CONS32_SOUND_STATUS & 5u) == 5u);
+    CHECK((*AEVUM_SOUND_STATUS & 5u) == 5u);
     CHECK(SoundWait(5) == 5);
-    CHECK((*CONS32_SOUND_STATUS & 5u) == 0);
+    CHECK((*AEVUM_SOUND_STATUS & 5u) == 0);
     RESULT[14] = 3;
     kernel_unlock();
 }

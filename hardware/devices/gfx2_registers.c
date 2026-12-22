@@ -53,7 +53,7 @@ uint32_t compact_graphics_edges(uint32_t address)
         (address >= 0xf0260000 && address < 0xf0265000)) {
         return 3;
     }
-    uint32_t offset = address - CONS32_VIDEO_BASE;
+    uint32_t offset = address - AEVUM_VIDEO_BASE;
     if (compact_retired(address) || (address >= 0xf0270000 && address < 0xf0280000) ||
         (offset >= 0x370 && offset < 0x390 && !(offset & 3u)) || register_mapped(offset) ||
         offset == 8 || offset == 0x10 ||
@@ -79,7 +79,7 @@ static uint64_t control_write(uint8_t *state, uint32_t data)
         gfx2_word_write(state, GFX2_LOST, (data & GFX2_CONTROL_LOST_ACK) == 0);
     }
     gfx2_word_write(state, GFX2_CONTROL, data & ~strobes);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 static uint32_t status(const uint8_t *state)
@@ -95,27 +95,27 @@ static uint64_t register_read(const uint8_t *state, uint32_t offset)
 {
     switch (offset) {
     case GFX_VERSION_REG:
-        return CONS32_BUS_READY | GFX_VERSION;
+        return AEVUM_BUS_READY | GFX_VERSION;
     case GFX_CONTROL_REG:
-        return CONS32_BUS_READY | gfx2_word(state, GFX2_CONTROL);
+        return AEVUM_BUS_READY | gfx2_word(state, GFX2_CONTROL);
     case GFX_STATUS_REG:
-        return CONS32_BUS_READY | status(state);
+        return AEVUM_BUS_READY | status(state);
     case PUBLISHED_COMMIT_REG:
-        return CONS32_BUS_READY | gfx2_word(state, GFX2_PUBLISHED_COMMIT);
+        return AEVUM_BUS_READY | gfx2_word(state, GFX2_PUBLISHED_COMMIT);
     case COMMIT_REG:
         return BUS_REFUSAL(DIRECTION);
     }
     if (offset >= UPLOAD_BASE && offset < UPLOAD_END) {
-        return CONS32_BUS_READY | gfx2_upload_read(state, offset);
+        return AEVUM_BUS_READY | gfx2_upload_read(state, offset);
     }
     if (offset >= SIZES_BASE) {
-        return CONS32_BUS_READY | reg_read(state, TRAM_INPUT_BYTES + (offset - SIZES_BASE) / 4);
+        return AEVUM_BUS_READY | reg_read(state, TRAM_INPUT_BYTES + (offset - SIZES_BASE) / 4);
     }
     if (graphics_is_compact(state) && (offset == 0x318 || offset == 0x328 || offset == 0x32c)) {
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     }
     /* COMMIT_SEQ to UPLOAD_REFUSALS hold Graphics V2 words 6 to 15 in register order. */
-    return CONS32_BUS_READY | gfx2_word(state, GFX2_COMMIT_SEQ + (offset - COUNTERS_BASE) / 4);
+    return AEVUM_BUS_READY | gfx2_word(state, GFX2_COMMIT_SEQ + (offset - COUNTERS_BASE) / 4);
 }
 
 /* A side-effect-free read for host inspection: false for COMMIT and unmapped offsets. */
@@ -189,7 +189,7 @@ uint64_t gfx2_graphics_release(uint8_t *state, uint32_t value)
     }
     gfx2_commit_release(state);
     gfx2_upload_abort(state);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

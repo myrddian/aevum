@@ -3,9 +3,9 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 V2 on MiSTer
+# ÆVUM V2 on MiSTer
 
-The MiSTer hardware defines V2. The default emulator implements this contract under [ADR 0059](../../docs/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../docs/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
+The MiSTer hardware defines V2. The default emulator implements this contract under [ADR 0059](../../archive/adr/0059-hardware-canonical-v2.md). It specializes [graphics v14](mmio-v14.md), [sequencer v12](mmio-v12.md) and sound. The reference machines keep their existing contracts. See [ADR 0050](../../archive/adr/0050-mister-compact-v2.md). All addresses below are hexadecimal guest byte addresses.
 
 ## Persistent surfaces
 
@@ -39,16 +39,16 @@ the parts covered by other windows.
 
 ## Identification and memory
 
-The [build 73 experiment](../../fpga/mister/compact-73.md) retains the 32 MHz CPU
+The [build 73 experiment](../../archive/mister-builds/compact-73.md) retains the 32 MHz CPU
 and CSC and 64 MHz graphics clocks. A related 96 MHz PLL output now drives
 the controller and PCM service. SDRAM samples commands on the inverted
 96 MHz clock. A line read uses four successive BL2 commands. A line write
 uses eight single column commands. Each word is low half first. The final
 command requests auto-precharge. This is a simulation candidate. The
-[earlier BL1 schedule](../../docs/adr/0057-sdram-columns.md) remains the
+[earlier BL1 schedule](../../archive/adr/0057-sdram-columns.md) remains the
 reference for the 71b board design.
 
-The [build 74 simulation](../../fpga/mister/compact-74.md) pairs an aligned
+The [build 74 simulation](../../archive/mister-builds/compact-74.md) pairs an aligned
 four-word RAM COPY read and write inside CSC. A completed line advances
 progress by four after the CPU snoop. STOP serializes behind an accepted
 line. Descriptor layout, direction, MMIO transfers and scalar edges retain
@@ -85,29 +85,29 @@ destination line are invalidated before the sequencer proceeds. The port
 does not combine MMIO, boot writes or PCM into lines. The 16 MHz reference
 emulator keeps its own bus timing.
 
-The [compact board](../../docs/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM holds 32 MiB at `00000000–01FFFFFF`. VRAM holds 16 MiB. The [physical SDRAM layout](../../fpga/mister/csc-io.md) places private PCM storage and ROM backing after main RAM. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
+The [compact board](../../archive/adr/0066-compact-csc.md) clocks graphics at 64 MHz and the CPU and CSC at 32 MHz. Main RAM holds 32 MiB at `00000000–01FFFFFF`. VRAM holds 16 MiB. The [physical SDRAM layout](../../fpga/mister/csc-io.md) places private PCM storage and ROM backing after main RAM. CPU addresses retain 32 bits through arbitration. A selected graphics endpoint uses a local 24-bit VRAM address. Input and map TRAM hold 64 and 16 KiB. Output TRAM has two 32 KiB banks.
 The size register at `F005C368` reports one bank (32,768 bytes).
 
-Guest time stays at 16 MHz ([ADR 0072](../../docs/adr/0072-machine-timebase.md)). The system
+Guest time stays at 16 MHz ([ADR 0072](../../archive/adr/0072-machine-timebase.md)). The system
 device keeps one 64-bit timebase that advances on every second CPU clock while the guest
 runs. Both timers step with it. `RDCTX 15` and `16` read it in place of a CPU clock count.
 It keeps advancing while DMA snoops or a stall hold the CPU. It stops while the guest is in
 reset, parked by the supervisor, halted or faulted. One edge therefore lasts two CPU clocks.
 The counter measures time, not CPU work.
-See the [build 51 emulator alignment plan](../../docs/research/mister-emulator-alignment.md)
+See the [build 51 emulator alignment plan](../../archive/research/mister-emulator-alignment.md)
 for the measured register replies and software compatibility cases.
 
-The [managed cache](../../docs/research/compact-v2-input-cache.md)
+The [managed cache](../../archive/research/compact-v2-input-cache.md)
 shares the 64 KiB input store with explicit scratch. Its 128 lines form 64
 two-way sets. The 512-byte line size and 128-byte demand transfers are
 implementation details. Explicit writes reserve their physical lines until
 reset. Managed reads still return VRAM data if both ways are reserved.
 
-Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 24. Bit 3 selects V2 and bit 4 reports the I/O adapter of [peripherals v15](mmio-v15.md). The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 24 and STATUS bit 10 identifies the V2 PCM and DMA layout. Use `CONS32_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
+Probe IRQ enable bit 8 before accessing `F005E018` as in the kernel. SYSTEM_FEATURES reads 24. Bit 3 selects V2 and bit 4 reports the I/O adapter of [peripherals v15](mmio-v15.md). The three low bits advertise no disk copy, console copy or timed PCM service. V2 version at `F005C300` reads 2. STATUS bit 10 identifies the inline CP. The exact combination of SYSTEM_FEATURES = 24 and STATUS bit 10 identifies the V2 PCM and DMA layout. Use `AEVUM_COMPACT_PROFILE(features)` only after probing. Bit 3 alone is insufficient.
 
 ## Graphics submission and errors
 
-The producer fills the physical descriptor and list window at `F0260000` and `F0264000`. Set only RASTER_VALID and, on a flip, FLIP_RASTER. Reserved layout addresses for scene pages are inert. Scene-valid flags, scene roles and scene flips are unavailable. Write 1 to COMMIT at `F005C30C`. Keep the submitted bank unchanged while owned by hardware. After each start the device copies the running bank into the released one, 5,120 words at two graphics clocks each, so the next commit inherits every word it does not rewrite ([ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) §13). Writes during the copy are kept. A queued commit starts only when the copy has ended, up to 10,240 graphics clocks (160 µs) after the previous start, as the C model holds it in VALIDATING until then. Retain the existing two-slot ordering and separate STARTED and PUBLISHED events.
+The producer fills the physical descriptor and list window at `F0260000` and `F0264000`. Set only RASTER_VALID and, on a flip, FLIP_RASTER. Reserved layout addresses for scene pages are inert. Scene-valid flags, scene roles and scene flips are unavailable. Write 1 to COMMIT at `F005C30C`. Keep the submitted bank unchanged while owned by hardware. After each start the device copies the running bank into the released one, 5,120 words at two graphics clocks each, so the next commit inherits every word it does not rewrite ([ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) §13). Writes during the copy are kept. A queued commit starts only when the copy has ended, up to 10,240 graphics clocks (160 µs) after the previous start, as the C model holds it in VALIDATING until then. Retain the existing two-slot ordering and separate STARTED and PUBLISHED events.
 
 | STATUS at F005C308 | Meaning |
 |---|---|
@@ -119,7 +119,7 @@ The producer fills the physical descriptor and list window at `F0260000` and `F0
 
 Software checks lists and descriptor ranges before submission. An accepted commit may start and subsequently fail. A failed frame is not published. Its earlier VRAM writes may persist. Read FRAME_COMMIT at `F005C31C` with STATUS. A matching failure completes an outstanding publication wait with INVALID. Check published stamps first because an older frame may still be awaiting presentation. Do not use a fixed difference between STARTED and PUBLISHED as a count of queued work. A new launch or release clears the error indication. Rebuild any affected surfaces before reuse.
 
-The [V2 command set](../../docs/adr/0058-compact-band-output.md) keeps
+The [V2 command set](../../archive/adr/0058-compact-band-output.md) keeps
 `BANDS` (0x22) and `ENDB` (0x23). Each `ENDB` stores the current output bank
 to the resolved target automatically. Software supplies no transfer descriptor
 for this step. `LOAD` (0x30), `MOVE` (0x32) and VRAM blits (0x33–0x37) remain
@@ -132,7 +132,7 @@ A taken `SKIPZ` decodes and skips the one-word command without executing it.
 [LIBGFXCORE](../abi/libgfxcore-v1.md#a-frame) rejects the request at recording
 time. This restriction covers all scratch spaces, including input and map RAM.
 
-The [graphics controller](../../docs/adr/0054-compact-graphics-dispatch.md)
+The [graphics controller](../../archive/adr/0054-compact-graphics-dispatch.md)
 accepts a command once on READY. Dispatch reaches the CP one graphics
 clock later, before the next guest tick. An explicit GRAPHICS_RELEASE
 stops replay, discards pending work, disables Copper through its
@@ -170,7 +170,7 @@ or the last beat of a 32-pixel framebuffer packet. Clear, upload, blit,
 band output and framebuffer writes require no verification read. FENCE
 waits for outstanding operations to retire. Display selection still waits
 for scaler blank after the last packet. The port has no separate physical
-write confirmation. See [the write contract](../../docs/research/compact-v2-band-writes.md#3-internal-bus-contract).
+write confirmation. See [the write contract](../../archive/research/compact-v2-band-writes.md#3-internal-bus-contract).
 
 On the graphics edge that accepts a blank, the VRAM fabric defers
 checked blitter and upload writes for that edge while the controller
@@ -186,7 +186,7 @@ The kernel refuses GraphicsLend(1) and scene leases on this profile. A restoring
 
 One packed indexed raster at 640 × 480 or 1024 × 768 feeds a 256-entry palette. There is no separate scene, glyph plane or independent scroll region. The display reads VRAM, applies Copper palette changes and writes XRGB8888 to alternate MiSTer buffers. Physical framebuffer selection changes at scaler blank. Guest blank advances at 60 Hz of running guest time. IRQ bits 6, 9 and 10 report blank, start and publication.
 
-When F005C370 bit 5 is set, RASTER at `F005C010` takes the values 0 to 3. Bit 0 keeps the resolution. Bit 1 selects the [true-colour raster](../graphics/pp-compute.md#true-colour-raster) of [ADR 0071](../../docs/adr/0071-true-colour-desktop.md). Larger values are refused with VALUE. In true colour the display composes nothing: at blank the controller drains, and the scaler reads the front raster page from VRAM `30000000` plus the page address as 32 bpp BGR. The scaler switches at its own blank when the page, size or format changed. Publication, the STARTED and PUBLISHED events and IRQ bits are unchanged. Writing RASTER 0 or 1 returns to the composed indexed display at the next blank.
+When F005C370 bit 5 is set, RASTER at `F005C010` takes the values 0 to 3. Bit 0 keeps the resolution. Bit 1 selects the [true-colour raster](../graphics/pp-compute.md#true-colour-raster) of [ADR 0071](../../archive/adr/0071-true-colour-desktop.md). Larger values are refused with VALUE. In true colour the display composes nothing: at blank the controller drains, and the scaler reads the front raster page from VRAM `30000000` plus the page address as 32 bpp BGR. The scaler switches at its own blank when the page, size or format changed. Publication, the STARTED and PUBLISHED events and IRQ bits are unchanged. Writing RASTER 0 or 1 returns to the composed indexed display at the next blank.
 
 Copper memory starts at `F0258000`. Each of two 8 KiB banks holds 1,024 pairs. Select enable in bit 0 and the bank in bit 1 of `F005C09C`. Edit the inactive bank. A pair has header `0x80000000 | ((0x100 + palette_index) << 10) | row` and a 24-bit RGB value. Use ascending or equal rows, at most eight moves per row, and terminate with two zero words. The last pair must allow termination. Unsupported moves or malformed ordering stop execution of that bank. Software owns list construction.
 
@@ -206,7 +206,7 @@ memory-mapped I/O. A grant presents a single full-word bus transaction.
 The addressed device cannot distinguish a CPU write from a DMA write.
 List ownership remains internal to arbitration and CPU store snooping.
 
-The kernel leaves list programming to the application. It acknowledges IRQ 8 and leaves EVENTS for the programmer to poll and clear. The four-channel kernel job protocol and its global pending register are unavailable.
+The kernel owns both banks and runs checked sequencer jobs ([kernel v17](../abi/kernel-v17.md#sequencer-jobs), [ADR 0075](../../archive/adr/0075-sequencer-jobs-on-compact-dma.md)). A program that stores to START directly is terminated. The full machine's four-channel engine and its global pending register are absent.
 
 The two independently started banks are at `F005E100` and `F005E180`. Use aligned full-word transfers. Offsets 00, 04, 08 and 0C select list base, pair count, descriptor base and descriptor count. Write 1 to 24 to launch or 2 to stop. Read 28 for status, 30 for events, 38 for PC, 3C for progress and 40 for the fault address. Acknowledge events at 34. Lists share IRQ 8. The CPU has priority. A stalled transfer retains ownership. Ready lists alternate on completed words.
 
@@ -236,9 +236,9 @@ targeting earlier hardware must use operand zero.
 Build 51 implements the sound interface below. The [programmable synthesizer](synth-dsp-v1.md)
 is specified for the next MiSTer audio revision. Check its boot signature before accessing DSP registers.
 
-Use [cons32_compact.h](../../compiler/runtime/include/cons32_compact.h) for the sound and list registers. The sample store holds 4 MiB. Byte offsets span `000000–3FFFFF`. The last aligned word starts at `3FFFFC` and advances the cursor to zero. The current and queued voice pointers count sample points up to `3FFFFF` for 8-bit PCM or `1FFFFF` for 16-bit PCM. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
+Use [aevum_compact.h](../../compiler/runtime/include/aevum_compact.h) for the sound and list registers. The sample store holds 4 MiB. Byte offsets span `000000–3FFFFF`. The last aligned word starts at `3FFFFC` and advances the cursor to zero. The current and queued voice pointers count sample points up to `3FFFFF` for 8-bit PCM or `1FFFFF` for 16-bit PCM. Set the aligned byte cursor at `F005B000`, then transfer 32-bit words at `F005B004`. Each completed transfer advances once. The mixer scans twelve PCM voices and eight oscillators at 44.1 kHz. The synth window starts at `F005B400`. Sample events use IRQ 5.
 
-Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is 262143 for 8-bit or 131071 for 16-bit. Stop before changing the active pointers.
+Voice n starts at `F005B100 + 0x40*n` for n from 0 to 11. Pointers count signed samples. Divide an aligned byte address by two for 16-bit samples. The last valid point is `3FFFFF` for 8-bit or `1FFFFF` for 16-bit. Stop before changing the active pointers.
 
 | Offset | Operation |
 |---|---|

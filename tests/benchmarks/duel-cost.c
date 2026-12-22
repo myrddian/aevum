@@ -4,23 +4,23 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 /* Only the cost probe wraps the duel's wait. Read the active frame after STARTED,
  * before the next iteration can submit a new score or move a player. */
-static Cons32DeviceStatus sample_start(uint32_t fence, uint32_t event, uint32_t timeout)
+static AevumDeviceStatus sample_start(uint32_t fence, uint32_t event, uint32_t timeout)
 {
     static uint32_t count, least, most, first;
-    Cons32GfxFrame frame;
-    Cons32DeviceStatus status = gfx_frame_wait(fence, event, timeout);
+    AevumGfxFrame frame;
+    AevumDeviceStatus status = gfx_frame_wait(fence, event, timeout);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = gfx_frame_status(&frame);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (count == 0) {

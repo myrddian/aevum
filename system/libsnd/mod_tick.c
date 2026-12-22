@@ -19,7 +19,7 @@ void mod_reset(ModSong *song, uint32_t order)
     song->speed = 6;
     song->tempo = 125;
     song->finished = false;
-    song->status = CONS32_DEVICE_OK;
+    song->status = AEVUM_DEVICE_OK;
 }
 
 static void mod_pattern_loop(ModSong *song, ModTrack *track, uint32_t count)

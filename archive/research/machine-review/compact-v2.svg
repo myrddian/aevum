@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1120" viewBox="0 0 1680 1120"
+     role="img" aria-labelledby="title description">
+  <title id="title">AEVUM on MiSTer, compact V2 system block diagram</title>
+  <desc id="description">Build 51 RTL. A microcoded CPU and two DMA lists share one 32-bit
+    guest bus. System I/O, interrupts, audio, SDRAM and graphics respond to decoded addresses.
+    PCM has a private port to the SDRAM controller. The graphics command processor dispatches
+    work to the pixel processor and blitter. A dedicated DDR3 port serves VRAM and the
+    framebuffers. The MiSTer scaler selects the text signal or a completed framebuffer.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 38px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 17px; fill: #39546a }
+      .tag { font-size: 15px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .white { fill: #fff }
+      .mint { fill: #006c62 }
+      .blue { fill: #165ba1 }
+      .rust { fill: #a04210 }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .mem, .signal, .boot { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .mem { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .boot { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+      .both { marker-start: url(#br) }
+      .pair { marker-start: url(#gr) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
+            refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="br" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
+            refX="2" refY="6" orient="auto"><path d="M12 0L1 6 12 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
+            refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="gr" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
+            refX="2" refY="6" orient="auto"><path d="M12 0L1 6 12 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
+            refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
+            refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="1680" height="1120" fill="#fff"/>
+  <text x="40" y="55" class="title">AEVUM  /  MiSTer Compact V2</text>
+  <text x="42" y="86" class="sub">DE10-Nano  ·  Cyclone V  ·  Build 51  ·  RTL checkpoint 33b5caff</text>
+  <g class="sub">
+    <path d="M864 49h42" class="link both"/><text x="920" y="55">Guest bus</text>
+    <path d="M1060 49h42" class="mem pair"/><text x="1116" y="55">Device data</text>
+    <path d="M1268 49h42" class="signal"/><text x="1324" y="55">IRQ</text>
+    <path d="M1410 49h42" class="boot"/><text x="1466" y="55">Image load</text>
+  </g>
+  <text x="1638" y="86" class="sub edge">Matching IRQ numbers and video labels connect across the drawing.</text>
+
+  <rect x="32" y="112" width="1616" height="798" rx="14" fill="#fbfcfe" stroke="#8ca1b3"/>
+  <text x="62" y="146" class="tag">FPGA  /  AEVUM CORE</text>
+  <text x="1614" y="146" class="sub edge">50 MHz reference → PLL     /     CPU 16 MHz     ·     Text 25.6 MHz     ·     Graphics 64 MHz     ·     Memory controller 128 MHz</text>
+
+  <!-- The SoC handles DMA programming locally. The owner is private to the arbiter. -->
+  <g id="host">
+    <rect x="64" y="208" width="260" height="128" class="io" rx="7"/>
+    <text x="84" y="240" class="head">MiSTer host I/O</text>
+    <text x="84" y="270">HPS bridge + loaders</text>
+    <text x="84" y="295" class="sub">Files, keys, mouse, pads</text>
+    <text x="84" y="319" class="sub">Mounted disk image</text>
+    <path class="boot" d="M324 271H399"/>
+    <text x="362" y="259" class="pin mid">UCO</text>
+  </g>
+  <g id="processor">
+    <rect x="402" y="208" width="286" height="128" class="cpu" rx="7"/>
+    <text x="422" y="240" class="head">Microcoded CPU</text>
+    <text x="422" y="270">4,096 × 64 control store</text>
+    <text x="422" y="295" class="sub">Dispatch, ALU, stack buffer</text>
+    <text x="422" y="319" class="sub">Native v6 fetch + prefetch</text>
+    <path class="link both" d="M691 272H754"/>
+    <rect x="757" y="208" width="237" height="128" class="cpu" rx="7"/>
+    <text x="777" y="240" class="head">Bus arbiter</text>
+    <text x="777" y="270">CPU priority</text>
+    <text x="777" y="295" class="sub">One latched request</text>
+    <text x="777" y="319" class="sub">Hold grant until READY</text>
+    <path class="link both" d="M997 272H1057"/>
+    <rect x="1060" y="208" width="228" height="128" class="cpu" rx="7"/>
+    <text x="1080" y="240" class="head">DMA sequencers</text>
+    <text x="1080" y="270">Two independent lists</text>
+    <text x="1080" y="295" class="sub">Shared word grants</text>
+    <text x="1080" y="319" class="sub">Local control registers</text>
+  </g>
+  <g id="interrupts">
+    <rect x="1358" y="208" width="256" height="128" class="io" rx="7"/>
+    <text x="1378" y="240" class="head">IRQ controller</text>
+    <text x="1378" y="270">Pending · enable · ACK</text>
+    <text x="1378" y="295" class="sub">I/O 0–3   ·   PCM 5   ·   DMA 8</text>
+    <text x="1378" y="319" class="sub">Graphics 6, 9, 10</text>
+    <path d="M1290 272H1355" class="signal"/>
+    <path d="M1486 207V183H545V205" class="signal"/>
+    <text x="1323" y="261" class="pin rust mid">8</text>
+    <text x="1018" y="175" class="pin rust mid">IRQ</text>
+  </g>
+  <g id="guest-bus">
+    <path class="link both" d="M875 339V381"/>
+    <path class="link both" d="M1486 339V381"/>
+    <rect x="106" y="384" width="1508" height="72" rx="6" fill="#123e69"/>
+    <text x="130" y="414" class="head white">Shared guest bus</text>
+    <text x="130" y="439" class="sub white">Full decode + reply mux</text>
+    <path d="M357 398v44" stroke="#7399bd"/>
+    <path d="M1010 398v44" stroke="#7399bd"/>
+    <text x="388" y="427" class="white">Request    ·    A[31:0]    /    W[31:0]    /    4 byte enables    /    2-bit command</text>
+    <text x="1040" y="427" class="white">Reply    ·    R[31:0]    /    READY    /    fault    /    3-bit refusal</text>
+    <path d="M251 459V509" class="link both"/>
+    <path d="M414 459V688H251V734" class="link both"/>
+    <path d="M756 459V688H614V734" class="link both"/>
+
+    <text x="268" y="491" class="pin blue">I/O</text>
+    <text x="448" y="491" class="pin blue">RAM / ROM</text>
+    <text x="741" y="491" class="pin blue edge">AUDIO</text>
+    <text x="1206" y="482" class="pin blue">REGISTERED MMIO</text>
+  </g>
+  <g id="system-io">
+    <path d="M165 339V357H64V576H103" class="mem pair"/>
+    <path d="M81 336V346H46V800H103" class="boot"/>
+    <text transform="translate(81 694) rotate(-90)" class="pin mid">C3N / ROM</text>
+    <rect x="106" y="512" width="292" height="130" class="io" rx="7"/>
+    <text x="126" y="544" class="head">System I/O</text>
+    <text x="378" y="543" class="pin rust edge">IRQ 0–3</text>
+    <text x="126" y="574">Input FIFO + two timers</text>
+    <text x="126" y="600" class="sub">Disk · 512-byte sector buffer</text>
+    <text x="126" y="625" class="sub">Text RAM + mode registers</text>
+    <path d="M398 577H487" stroke="#fbfcfe" stroke-width="10"/>
+    <path d="M398 577H487" class="mem"/>
+    <text x="453" y="601" class="pin mid mint">mirror</text>
+    <rect x="490" y="512" width="244" height="130" class="io" rx="7"/>
+    <text x="510" y="544" class="head">Boot video</text>
+    <text x="510" y="574">80 × 30 text cells</text>
+    <text x="510" y="600" class="sub">Built-in 8 × 16 font</text>
+    <text x="510" y="625" class="pin mint">RGB24 → SCALER</text>
+  </g>
+  <g id="memory-audio">
+    <rect x="106" y="737" width="292" height="130" class="cpu" rx="7"/>
+    <text x="126" y="769" class="head">SDRAM controller</text>
+    <text x="126" y="799">8 KiB write-through cache</text>
+    <text x="126" y="825" class="sub">CPU, PCM, loader, refresh</text>
+    <text x="126" y="850" class="sub">Two 16-bit column accesses</text>
+    <path d="M401 801H487" class="mem pair"/>
+    <text x="444" y="789" class="pin mint mid">PCM</text>
+    <text x="444" y="825" class="pin mint mid">AUX</text>
+    <rect x="490" y="737" width="244" height="130" class="io" rx="7"/>
+    <text x="510" y="769" class="head">Audio mixer</text>
+    <text x="714" y="768" class="pin rust edge">IRQ 5</text>
+    <text x="510" y="799">12 PCM voices</text>
+    <text x="510" y="825" class="sub">8 synth oscillators</text>
+    <text x="510" y="850" class="sub">Independent sample tick</text>
+  </g>
+  <g id="graphics">
+    <rect x="786" y="492" width="828" height="398" rx="10" fill="#eaf7f4" stroke="#6aaea4"/>
+
+    <path d="M1188 459V529" class="link both"/>
+    <text x="807" y="519" class="tag mint">GRAPHICS V2   /   64 MHz</text>
+    <text x="1593" y="519" class="pin rust edge">IRQ 6 blank · 9 start · 10 publish</text>
+    <rect x="807" y="532" width="786" height="56" class="gfx" rx="5"/>
+    <text x="825" y="567" class="med">Video port + controller</text>
+    <text x="1575" y="567" class="edge sub">Upload window   /   COMMIT   /   raster selection   /   palette</text>
+    <path d="M875 588V621" class="mem"/>
+    <path d="M1082 591V621" class="mem pair"/>
+    <path d="M1518 588V621" class="mem"/>
+    <rect x="807" y="624" width="138" height="164" class="gfx" rx="5"/>
+    <text x="876" y="652" class="med mid">Upload</text>
+    <text x="876" y="676" class="sub mid">FIFO</text>
+    <g fill="#b7e4dc" stroke="#329589">
+      <rect x="835" y="691" width="82" height="10"/>
+      <rect x="835" y="707" width="82" height="10"/>
+      <rect x="835" y="723" width="82" height="10"/>
+    </g>
+    <text x="876" y="768" class="sub mid">DDR drain</text>
+    <rect x="982" y="624" width="201" height="68" class="gfx" rx="5"/>
+    <text x="1082" y="651" class="med mid" style="font-size:17px">Command processor</text>
+    <text x="1082" y="676" class="sub mid">CP · slots A and B</text>
+    <path d="M1183 658H1218" class="mem"/>
+    <path d="M1082 692V726" class="mem"/>
+    <rect x="1221" y="624" width="179" height="68" class="gfx" rx="5"/>
+    <text x="1310" y="651" class="med mid">Blitter</text>
+    <text x="1310" y="676" class="sub mid">Blits + ENDB writer</text>
+    <rect x="982" y="729" width="201" height="59" class="gfx" rx="5"/>
+    <text x="1082" y="754" class="med mid">Pixel processor</text>
+    <text x="1082" y="776" class="sub mid">PP · 4 parallel lanes</text>
+    <path d="M1186 757H1218" class="mem pair"/>
+    <path d="M1310 695V726" class="mem pair"/>
+    <rect x="1221" y="729" width="179" height="59" class="gfx" rx="5"/>
+    <text x="1310" y="754" class="med mid">Local TRAM</text>
+    <text x="1310" y="776" class="sub mid">Input · map · bands</text>
+    <rect x="1444" y="624" width="149" height="164" class="gfx" rx="5"/>
+    <text x="1518" y="652" class="med mid">Scanout</text>
+    <text x="1518" y="681" class="sub mid">8-bit raster</text>
+    <text x="1518" y="707" class="sub mid">Copper</text>
+    <text x="1518" y="733" class="sub mid">256 colours</text>
+    <text x="1518" y="768" class="pin mint mid">XRGB8888</text>
+    <path d="M876 788V821" class="mem"/>
+    <path d="M1310 824V791" class="mem"/>
+    <text x="1295" y="811" class="pin mint edge">refill</text>
+    <path d="M1403 658H1422V821" class="mem pair"/>
+    <path d="M1518 791V821" class="mem pair"/>
+    <rect x="807" y="824" width="786" height="49" class="gfx" rx="5"/>
+    <text x="825" y="855" class="med">VRAM fabric + DDR bridge</text>
+    <text x="1575" y="855" class="sub edge">Arbitration, page protection, 64-bit transfers</text>
+    <path d="M1596 708H1631V929H1528V960" class="mem pair"/>
+    <text x="1542" y="949" class="pin mint">FB / VBL</text>
+  </g>
+
+  <!-- Outside the emu boundary. The scaler belongs to the MiSTer framework. -->
+  <path d="M251 870V960" class="mem pair"/>
+    <path d="M1050 876V960" class="mem pair"/>
+  <path d="M614 867V960" class="mem"/>
+  <text x="267" y="942" class="pin mint">DQ16 · 64 MHz</text>
+  <text x="630" y="942" class="pin mint">L / R</text>
+  <text x="1066" y="942" class="pin mint">DDRAM · 64 bits</text>
+  <text x="47" y="942" class="tag">BOARD</text>
+  <rect x="43" y="963" width="399" height="125" class="out" rx="7"/>
+  <text x="65" y="996" class="head">XS-DS SDRAM</text>
+  <text x="420" y="996" class="sub edge">128 MiB module</text>
+  <text x="65" y="1030">16 MiB guest RAM  ·  128 KiB ROM</text>
+  <text x="65" y="1061">256 KiB private sample store</text>
+  <rect x="490" y="963" width="244" height="125" class="out" rx="7"/>
+  <text x="510" y="996" class="head">MiSTer audio</text>
+  <text x="510" y="1030">44.1 kHz stereo</text>
+  <text x="510" y="1061">Signed 16-bit L/R</text>
+  <rect x="786" y="963" width="526" height="125" class="out" rx="7"/>
+  <text x="807" y="996" class="head">HPS DDR3</text>
+  <text x="1290" y="996" class="sub edge">Graphics memory windows</text>
+  <text x="807" y="1030">16 MiB private VRAM</text>
+  <text x="1290" y="1030" class="pin edge">0x30000000</text>
+  <text x="807" y="1061">2 × 4 MiB framebuffer windows</text>
+  <text x="1290" y="1061" class="pin edge">0x31000000 / 0x31400000</text>
+  <path class="mem" d="M1312 1035H1387"/>
+  <text x="1351" y="1023" class="pin mint mid">pixels</text>
+  <rect x="1390" y="963" width="247" height="125" class="out" rx="7"/>
+  <text x="1410" y="996" class="head">MiSTer scaler</text>
+  <text x="1410" y="1030">RGB24 or framebuffer</text>
+  <text x="1410" y="1061">Switch at scaler blank</text>
+</svg>
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->

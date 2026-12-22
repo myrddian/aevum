@@ -8,7 +8,7 @@
 
 #include "../gfx_device_internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* Interrupt source 10, FRAME_PUBLISHED, and the waits built on it (spec/abi/kernel-v9.md
  * §Interrupts, §GraphicsWait and §BlitWait). The list uses the ready-queue link, as the frame
@@ -39,14 +39,14 @@ uint32_t GraphicsWait(uint32_t published)
     }
     kernel_lock();
     task = sched_current();
-    now = *CONS32_GFX2_FRAME_PUBLISHED;
+    now = *AEVUM_GFX2_FRAME_PUBLISHED;
     if (now == published && may_sleep(task)) {
         task->entry->state = TASK_BLOCKED;
         task->next = NULL;
         *published_tail = task;
         published_tail = &task->next;
         Schedule();
-        now = *CONS32_GFX2_FRAME_PUBLISHED;
+        now = *AEVUM_GFX2_FRAME_PUBLISHED;
     }
     kernel_unlock();
     return now;
@@ -73,7 +73,7 @@ void graphics_waiters_wake(void)
  * raises it again; one run serves every publication since the last. */
 void publish_interrupt(void)
 {
-    *CONS32_IRQ_ACK = CONS32_IRQ_FRAME_PUBLISHED;
+    *AEVUM_IRQ_ACK = AEVUM_IRQ_FRAME_PUBLISHED;
     graphics_waiters_wake();
 }
 

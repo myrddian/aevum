@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The batched breakpoint run and the sampled profile (watch.odin) against the single-edge loop
 // while the sequencer runs: a disk list on channel 0 copies a sector into RAM, contending with
@@ -74,8 +74,8 @@ start_seq_loop :: proc(t: ^testing.T, system: ^Machine, image: []byte) -> bool {
 	}
 	devices := &system.devices[0]
 	// Leave time for IRQ register save, acknowledgement and restore before the next tick.
-	ok := cpu.cons32_devices_bus(devices, .Write, TIMER0_PERIOD, 197, 15) == cpu.BUS_READY
-	ok &&= cpu.cons32_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15) == cpu.BUS_READY
+	ok := cpu.aevum_devices_bus(devices, .Write, TIMER0_PERIOD, 197, 15) == cpu.BUS_READY
+	ok &&= cpu.aevum_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15) == cpu.BUS_READY
 	return testing.expect(t, ok)
 }
 

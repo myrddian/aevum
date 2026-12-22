@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -135,7 +135,7 @@ static void recovered(void)
 
     check(fault_state(2, IRQ_ACK_REG, 1, 1, 0x76543210u) && __builtin_rdctx(7) == 1, 50);
     result.refusal_cause = 0x1234u;
-    check(TrapTakeV2((KTrapResultV2 *)(*CONS32_RAM_SIZE - sizeof(KTrapResult))) == KERR_INVALID &&
+    check(TrapTakeV2((KTrapResultV2 *)(*AEVUM_RAM_SIZE - sizeof(KTrapResult))) == KERR_INVALID &&
           TrapTakeV2(NULL) == KERR_INVALID, 51);
     if (legacy_copy) {
         check(TrapTake(&result.trap) == 0 && exact_copy(&result.trap), 52);

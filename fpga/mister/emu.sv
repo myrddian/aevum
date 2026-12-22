@@ -48,12 +48,12 @@ module emu (
 		assign {sd_lba[disk],buffer_q[disk],block_count[disk]} = {disk_lba,disk_q,6'd0};
 	end endgenerate
 	wire input_reset = !initialized || !loaded || warm_pipe[1] || status[0] || buttons[1];
-	cons32_keyboard keyboard (.clk(cpu_clk), .reset(input_reset), .key, .valid(key_valid), .word(key_word));
-	cons32_mouse pointer (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid),
+	aevum_keyboard keyboard (.clk(cpu_clk), .reset(input_reset), .key, .valid(key_valid), .word(key_word));
+	aevum_mouse pointer (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid),
 		.packet(mouse), .valid(mouse_valid), .word(mouse_word));
-	cons32_gamepads gamepads (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid && !mouse_valid),
+	aevum_gamepads gamepads (.clk(cpu_clk), .reset(input_reset), .accept(!key_valid && !mouse_valid),
 		.buttons(joy_buttons), .left_stick(stick_l), .right_stick(stick_r), .triggers, .valid(pad_valid), .word(pad_word));
-	localparam CONFIG = {"CONS32;;F1,UCO,Load microcode;F2,C3N,Load native image;F3,ROM,Load ROM;",
+	localparam CONFIG = {"AEVUM;;F1,UCO,Load microcode;F2,C3N,Load native image;F3,ROM,Load ROM;",
 	                     "S0,IMGVHD,Boot disk;SC1,IMGVHD,System disk;SC2,IMGVHD,User disk;",
 	                     "SC3,IMGVHD,Disk 3;SC4,IMGVHD,Disk 4;SC5,IMGVHD,Disk 5;SC6,IMGVHD,Disk 6;",
 	                     "SC7,IMGVHD,Disk 7;SC8,IMGVHD,Disk 8;SC9,IMGVHD,Disk 9;",
@@ -72,12 +72,12 @@ module emu (
 		.img_mounted(mount), .img_readonly(ro), .img_size(image_bytes),
 		.clk_sys(cpu_clk), .HPS_BUS, .buttons, .status, .ioctl_index(index), .ioctl_wr(wr),
 		.ioctl_download(downloading), .ioctl_addr(file_address), .ioctl_dout(file_data), .ioctl_wait(file_wait));
-`ifdef CONS32_CLOCK_WAIT
+`ifdef AEVUM_CLOCK_WAIT
 	localparam bit CLOCK_WAIT = 1;
 `else
 	localparam bit CLOCK_WAIT = 0;
 `endif
-	cons32_machine #(.WITH_WAIT(CLOCK_WAIT)) machine (.clk_mem(mem_clk), .cold(cold_pipe[2]),
+	aevum_machine #(.WITH_WAIT(CLOCK_WAIT)) machine (.clk_mem(mem_clk), .cold(cold_pipe[2]),
 		.warm(warm_pipe[1] || status[0] || buttons[1]),
 		.download(downloading && (index == 1 || index == BOOT_MICROCODE)),
 		.native_dl(downloading && (index == 2 || index == BOOT_LOADER)), .rom_dl(downloading && index == 3), .file_wait,

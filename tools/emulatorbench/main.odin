@@ -11,27 +11,27 @@ import "core:os"
 import "core:slice"
 import "core:strconv"
 import "core:time"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 WARMUP :: 360
 READY_LIMIT :: 120
 SAMPLES :: 120
 MIN_SCENES :: 10
 PANEL_FLIPS :: 0x0b8
-TRACE_EDGES :: 8_000_000 // 30 frames, traced edge by edge when CONS32_BUS_IDLE_RUNS is set
+TRACE_EDGES :: 8_000_000 // 30 frames, traced edge by edge when AEVUM_BUS_IDLE_RUNS is set
 
 main :: proc() {
 	if len(os.args) != 4 {
-		fmt.eprintln("Usage: cons32-emulatorbench KERNEL.c32n SOCCER.img PANEL.img")
+		fmt.eprintln("Usage: aevum-emulatorbench KERNEL.c32n SOCCER.img PANEL.img")
 		os.exit(2)
 	}
 	minimum: int
-	floor := os.get_env("CONS32_EMULATOR_MIN_MHZ", context.temp_allocator)
+	floor := os.get_env("AEVUM_EMULATOR_MIN_MHZ", context.temp_allocator)
 	if floor != "" {
 		ok: bool
 		minimum, ok = strconv.parse_int(floor)
 		if !ok || minimum < 0 {
-			fmt.eprintln("CONS32_EMULATOR_MIN_MHZ must be a nonnegative integer")
+			fmt.eprintln("AEVUM_EMULATOR_MIN_MHZ must be a nonnegative integer")
 			os.exit(2)
 		}
 	}
@@ -41,7 +41,7 @@ main :: proc() {
 		os.exit(2)
 	}
 	defer delete(image)
-	trace := os.get_env("CONS32_BUS_IDLE_RUNS", context.temp_allocator) != ""
+	trace := os.get_env("AEVUM_BUS_IDLE_RUNS", context.temp_allocator) != ""
 	mode, valid := debug_mode()
 	if !valid {
 		os.exit(2)
@@ -115,7 +115,7 @@ benchmark :: proc(
 	if !prepare_workload(&system, label, image, disk, panel) {
 		return false
 	}
-	if is_v2(config) && os.get_env("CONS32_DUEL_WAITS", context.temp_allocator) == "1" {
+	if is_v2(config) && os.get_env("AEVUM_DUEL_WAITS", context.temp_allocator) == "1" {
 		return profile_waits(&system)
 	}
 	if !start_debug(&system, mode) {

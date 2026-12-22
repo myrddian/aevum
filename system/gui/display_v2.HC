@@ -151,10 +151,10 @@ static I32 ScreenFont(I32 first, U8 *bits, I32 bytes)
 static I32 LookBand()
 {
     U32 moves[] = {
-        CONS32_COPPER_MOVE(0, CONS32_COPPER_GLYPH_CONTROL), 1 | (CORE_GLYPH_16X16 << 1),
-        CONS32_COPPER_MOVE(0, CONS32_COPPER_GLYPH_FONT), LOOK_LARGE_FONT,
-        CONS32_COPPER_MOVE(GUI_CELL_H, CONS32_COPPER_GLYPH_CONTROL), 1,
-        CONS32_COPPER_MOVE(GUI_CELL_H, CONS32_COPPER_GLYPH_FONT), 0
+        AEVUM_COPPER_MOVE(0, AEVUM_COPPER_GLYPH_CONTROL), 1 | (CORE_GLYPH_16X16 << 1),
+        AEVUM_COPPER_MOVE(0, AEVUM_COPPER_GLYPH_FONT), LOOK_LARGE_FONT,
+        AEVUM_COPPER_MOVE(GUI_CELL_H, AEVUM_COPPER_GLYPH_CONTROL), 1,
+        AEVUM_COPPER_MOVE(GUI_CELL_H, AEVUM_COPPER_GLYPH_FONT), 0
     };
     return core_copper_commit(display, moves, 4);
 }
@@ -273,7 +273,7 @@ static U0 ScreenRecover(class GuiState *g)
             recording = false;
         }
         // The type-9 loan event drives session reopen after an epoch change.
-        if (failure != CONS32_DEVICE_LOST && failure != CONS32_DEVICE_CONFLICT) {
+        if (failure != AEVUM_DEVICE_LOST && failure != AEVUM_DEVICE_CONFLICT) {
             LookError("frame", failure);
         }
         failure = 0;

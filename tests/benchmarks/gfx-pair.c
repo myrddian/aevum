@@ -17,8 +17,8 @@
 
 static const uint8_t line[] = "The quick brown fox jumps over the lazy ";
 static uint32_t source[1024];
-static Cons32GfxBlit copy;
-static Cons32GfxBlit icons[ICONS];
+static AevumGfxBlit copy;
+static AevumGfxBlit icons[ICONS];
 static uint32_t bits;
 static bool v1;
 
@@ -29,10 +29,10 @@ typedef struct {
 
 static int32_t prepare(void)
 {
-    Cons32GfxCaps caps;
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    AevumGfxCaps caps;
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     OK(gfx_caps(&caps));
-    v1 = caps.driver == CONS32_GFX_DRIVER_V1;
+    v1 = caps.driver == AEVUM_GFX_DRIVER_V1;
     memset(source, 0x5a, sizeof(source));
     OK(gfx_bitmap_alloc(64, 64, &copy.source));
     OK(gfx_bitmap_upload(copy.source, (uint8_t *)source, sizeof(source), 64));
@@ -53,7 +53,7 @@ static int32_t prepare(void)
 
 static uint32_t blit(void)
 {
-    return v1 ? *CONS32_BLIT_EDGES : 0;
+    return v1 ? *AEVUM_BLIT_EDGES : 0;
 }
 
 static int32_t draw(Sample *s)
@@ -79,7 +79,7 @@ static int32_t draw(Sample *s)
     s->device += blit();
 
     t = TimeEdges();
-    OK(gfx_text(0, 80, line, GLYPHS, 15, CONS32_GFX_TRANSPARENT));
+    OK(gfx_text(0, 80, line, GLYPHS, 15, AEVUM_GFX_TRANSPARENT));
     s->text = TimeEdges() - t;
     s->device += GLYPHS * blit();
     return 0;
@@ -87,8 +87,8 @@ static int32_t draw(Sample *s)
 
 static int32_t frame(Sample *s)
 {
-    Cons32GfxFrame status;
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    AevumGfxFrame status;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     uint32_t start = TimeEdges();
     int32_t error = draw(s);
     if (error) {
@@ -99,11 +99,11 @@ static int32_t frame(Sample *s)
     s->begin = TimeEdges() - t;
     t = TimeEdges();
     for (uint32_t i = 0; i < ICONS; i++) {
-        OK(gfx_queue_add(&icons[i], CONS32_GFX_QUEUE_COPY));
+        OK(gfx_queue_add(&icons[i], AEVUM_GFX_QUEUE_COPY));
     }
     s->add = TimeEdges() - t;
     t = TimeEdges();
-    OK(gfx_queue_submit(CONS32_GFX_AT_VBLANK));
+    OK(gfx_queue_submit(AEVUM_GFX_AT_VBLANK));
     s->submit = TimeEdges() - t;
     t = TimeEdges();
     OK(gfx_present(NULL));
@@ -111,7 +111,7 @@ static int32_t frame(Sample *s)
     s->work = t - start;
     s->present = end - t;
     s->total = end - start;
-    s->blanks = *CONS32_VIDEO_FRAME - blank;
+    s->blanks = *AEVUM_VIDEO_FRAME - blank;
     OK(gfx_frame_status(&status));
     if (v1) {
         s->device += ICONS * blit();

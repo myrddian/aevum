@@ -18,7 +18,7 @@
 // Line 3: %-4c, %4s, %-5s and %% of 100.
 // Line 4: the most negative int has no positive twin, and a null %s prints (null). %05s ignores 0.
 // Line 5: an unknown conversion prints as written.
-#include <cons32.h>
+#include <aevum.h>
 
 int main(void)
 {

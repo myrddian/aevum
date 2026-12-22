@@ -249,12 +249,12 @@ uint32_t gfx2_timeline_spans(const Gfx2TimelineEvent *event, uint32_t first, uin
     }
     uint32_t written = detail.count - first < capacity ? detail.count - first : capacity;
     for (uint32_t i = 0; i < written; i++) {
-        span_at(&detail, first + i, words + CONS32_GFX_TIMELINE_SPAN_WORDS * i);
+        span_at(&detail, first + i, words + AEVUM_GFX_TIMELINE_SPAN_WORDS * i);
     }
     return detail.count;
 }
 
-uint32_t cons32_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t event,
+uint32_t aevum_gfx_timeline_detail(const uint8_t *state, uint32_t set, uint32_t event,
                                     uint32_t first, uint32_t *words, uint32_t capacity)
 {
     Gfx2TimelineEvent found;

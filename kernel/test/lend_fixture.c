@@ -105,10 +105,10 @@ bool lend_fx_wait(volatile int32_t *flag, uint32_t ms)
 
 void lend_fx_console_display(void)
 {
-    *CONS32_MODE = 1;
-    *CONS32_VIDEO_RASTER = 0;
-    *CONS32_PRESENT_CONTROL = 0;
-    *CONS32_GLYPH_CONTROL = 0;
+    *AEVUM_MODE = 1;
+    *AEVUM_VIDEO_RASTER = 0;
+    *AEVUM_PRESENT_CONTROL = 0;
+    *AEVUM_GLYPH_CONTROL = 0;
 }
 
 /* The Blitter v2 registers the release keeps, back at their reset values for the next test, and
@@ -121,9 +121,9 @@ void lend_fx_tidy(void)
         ConShow(VCON_SYSTEM);
         return;
     }
-    *CONS32_BLIT_MODE = 0;
-    *CONS32_BLIT_END_XY = 0;
-    *CONS32_BLIT_QUEUE_CONTROL = 0;
+    *AEVUM_BLIT_MODE = 0;
+    *AEVUM_BLIT_END_XY = 0;
+    *AEVUM_BLIT_QUEUE_CONTROL = 0;
     ConShow(VCON_SYSTEM);
 }
 
@@ -132,15 +132,15 @@ void lend_fx_tidy(void)
 void lend_fx_long_fill(void)
 {
     if (gfx_device_v2) {
-        gfx2_fill_commit(CONS32_GFX2_ONCE);
+        gfx2_fill_commit(AEVUM_GFX2_ONCE);
         return;
     }
-    *CONS32_BLIT_DST = (uint32_t)CONS32_HIRES_FRAMEBUFFER;
-    *CONS32_BLIT_DST_XY = 0;
-    *CONS32_BLIT_DST_STRIDE = 0;
-    *CONS32_BLIT_SIZE = CONS32_PACK_XY(1024, 768);
-    *CONS32_BLIT_COLOR = 0x21;
-    *CONS32_BLIT_START = CONS32_BLIT_FILL;
+    *AEVUM_BLIT_DST = (uint32_t)AEVUM_HIRES_FRAMEBUFFER;
+    *AEVUM_BLIT_DST_XY = 0;
+    *AEVUM_BLIT_DST_STRIDE = 0;
+    *AEVUM_BLIT_SIZE = AEVUM_PACK_XY(1024, 768);
+    *AEVUM_BLIT_COLOR = 0x21;
+    *AEVUM_BLIT_START = AEVUM_BLIT_FILL;
 }
 
 void lend_fx_acquire_exit(void)
@@ -164,8 +164,8 @@ void lend_fx_run(void (*fn)(void))
 /* Whether the caller owns graphics with the display hold_fx_start_filler gave it. */
 bool lend_fx_lender_display(void)
 {
-    return graphics_owner() == sched_current() && *CONS32_PRESENT_KEY == LEND_FX_KEY &&
-           *CONS32_VIDEO_RASTER == 1;
+    return graphics_owner() == sched_current() && *AEVUM_PRESENT_KEY == LEND_FX_KEY &&
+           *AEVUM_VIDEO_RASTER == 1;
 }
 
 /* Waits, for at most 2 s, until child has no hold. Returns whether it has none. */

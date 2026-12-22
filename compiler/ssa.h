@@ -1,13 +1,13 @@
 /* Copyright (c) 2026 Enzo Reyes. GNU Lesser General Public License, version 3 or later. See COPYING.LESSER. */
-#ifndef CONS32_COMPILER_SSA_H
-#define CONS32_COMPILER_SSA_H
+#ifndef AEVUM_COMPILER_SSA_H
+#define AEVUM_COMPILER_SSA_H
 
 #include "arena.h"
 #include "buffer.h"
 #include "emit.h"
 
 /*
- * The SSA optimiser's view of one function (docs/superpowers/specs/2026-11-30-compiler-ssa-
+ * The SSA optimiser's view of one function (archive/designs/2026-11-30-compiler-ssa-
  * design.md, step 1). The control-flow graph is built over the function's instruction range
  * [begin, end) of the image. Block 0 is the entry. Everything lives in the arena of the
  * SsaFunc and is released by ssa_func_free.
@@ -251,13 +251,13 @@ int ssa_memory_clobbers(const SsaOp *store_or_call, const SsaOp *load);
 int ssa_lower_naive(SsaFunc *f, Image *im);
 
 /* ssa_fold.c: the result of operation code on constant operands a and b (b unused by NEG and
- * NOT), in CONS-32 arithmetic (spec/isa/native-v2.md). Returns 0, leaving out alone, for a
+ * NOT), in AEVUM arithmetic (spec/isa/native-v2.md). Returns 0, leaving out alone, for a
  * division or remainder by zero, which must trap at run time, and for an operation it does not
  * fold. ssa_fold_arity is the operands of an operation ssa_fold folds, else 0. */
 int ssa_fold(int code, uint32_t a, uint32_t b, uint32_t *out);
 int ssa_fold_arity(int code);
 
-/* Step 3 (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md). Each returns the number of
+/* Step 3 (archive/designs/2026-11-30-compiler-ssa-design.md). Each returns the number of
  * changes it made and adds them to the counts of f.
  * ssa_sccp.c: conditional constant propagation (Wegman and Zadeck): a value that is the same
  * constant on every path that runs becomes a LIT, a JZ on a constant becomes a JMP or goes, and

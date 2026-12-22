@@ -14,8 +14,8 @@
  * Copper is the same hardware on both machines, and under the V2 driver it latches only when no
  * frame is running. */
 
-#define SCENE CONS32_GFX_COPPER_SCENE
-#define DISPLAY CONS32_GFX_COPPER_DISPLAY
+#define SCENE AEVUM_GFX_COPPER_SCENE
+#define DISPLAY AEVUM_GFX_COPPER_DISPLAY
 #define MOVE(line, target, value) OK(gfx_copper_move(line, target, (uint32_t)(value)))
 
 /* A triangle wave of period 64 and height 16. */
@@ -34,7 +34,7 @@ static int32_t gradient(void)
     PART(whole_screen());
     OK(gfx_copper_begin(SCENE));
     for (uint32_t y = 0; y < 480u; y++) {
-        MOVE(y, CONS32_COPPER_BACKDROP, (3u * y + 17u) & 255u);
+        MOVE(y, AEVUM_COPPER_BACKDROP, (3u * y + 17u) & 255u);
     }
     OK(gfx_copper_commit(NULL));
     PART(scene_show(1));
@@ -48,7 +48,7 @@ static int32_t scroll_wave(void)
 {
     OK(gfx_copper_begin(SCENE));
     for (uint32_t y = 0; y < 200u; y++) {
-        MOVE(y, CONS32_COPPER_BG0_SCROLL, CONS32_PACK_XY(13u + wave(y), 7u));
+        MOVE(y, AEVUM_COPPER_BG0_SCROLL, AEVUM_PACK_XY(13u + wave(y), 7u));
     }
     OK(gfx_copper_commit(NULL));
     return scene_show(3);
@@ -60,13 +60,13 @@ static int32_t plane(void)
 {
     PART(layer_set(1, BG_ON(1, 1, 1) | BG_AFFINE | BG_WRAP, 0, 0, &turned));
     OK(gfx_copper_begin(SCENE));
-    MOVE(100, CONS32_COPPER_BG1_PB, 0x3000);
-    MOVE(100, CONS32_COPPER_BG1_PD, 0x14000);
-    MOVE(100, CONS32_COPPER_BG1_REF_X, 90 << 16);
-    MOVE(100, CONS32_COPPER_BG1_REF_Y, 300 << 16);
+    MOVE(100, AEVUM_COPPER_BG1_PB, 0x3000);
+    MOVE(100, AEVUM_COPPER_BG1_PD, 0x14000);
+    MOVE(100, AEVUM_COPPER_BG1_REF_X, 90 << 16);
+    MOVE(100, AEVUM_COPPER_BG1_REF_Y, 300 << 16);
     for (uint32_t y = 100; y < 480u; y++) {
-        MOVE(y, CONS32_COPPER_BG1_PA, 0x8000u + 0x180u * (y - 100u));
-        MOVE(y, CONS32_COPPER_BG1_PC, 0u - 0x40u * (y - 100u));
+        MOVE(y, AEVUM_COPPER_BG1_PA, 0x8000u + 0x180u * (y - 100u));
+        MOVE(y, AEVUM_COPPER_BG1_PC, 0u - 0x40u * (y - 100u));
     }
     OK(gfx_copper_commit(NULL));
     PART(scene_show(4));
@@ -74,7 +74,7 @@ static int32_t plane(void)
     PART(layer_set(1, BG_ON(1, 1, 1), 5, 9, NULL));
     OK(gfx_copper_begin(SCENE));
     for (uint32_t y = 0; y < 480u; y += 4u) {
-        MOVE(y, CONS32_COPPER_BG1_SCROLL, CONS32_PACK_XY(5u + 2u * wave(y), 9u + y / 8u));
+        MOVE(y, AEVUM_COPPER_BG1_SCROLL, AEVUM_PACK_XY(5u + 2u * wave(y), 9u + y / 8u));
     }
     OK(gfx_copper_commit(NULL));
     return scene_show(5);
@@ -86,12 +86,12 @@ static int32_t every_target(void)
     OK(gfx_copper_begin(SCENE));
     for (uint32_t y = 40; y < 480u; y += 2u) {
         if ((y & 15u) == 8u) {
-            MOVE(y, CONS32_COPPER_BACKDROP, (y + 0x80u) & 255u);
+            MOVE(y, AEVUM_COPPER_BACKDROP, (y + 0x80u) & 255u);
         }
-        MOVE(y, CONS32_COPPER_BG0_SCROLL, CONS32_PACK_XY(500u + wave(y), 250u));
-        MOVE(y, CONS32_COPPER_BG1_PA, 0x28000u - 0x100u * y);
+        MOVE(y, AEVUM_COPPER_BG0_SCROLL, AEVUM_PACK_XY(500u + wave(y), 250u));
+        MOVE(y, AEVUM_COPPER_BG1_PA, 0x28000u - 0x100u * y);
     }
-    return gfx_copper_commit(NULL) == CONS32_DEVICE_OK ? 0 : __LINE__;
+    return gfx_copper_commit(NULL) == AEVUM_DEVICE_OK ? 0 : __LINE__;
 }
 
 /* Checkpoint 6: all three tables with eight sprites of every priority, two of them affine,
@@ -100,12 +100,12 @@ static int32_t every_target(void)
  * names. Checkpoint 8: the same list committed again and the same scene, unchanged. */
 static int32_t tables_and_sprites(void)
 {
-    static const Cons32GfxMatrix wide = {0x20000, 0x2000, -0x2000, 0x20000};
+    static const AevumGfxMatrix wide = {0x20000, 0x2000, -0x2000, 0x20000};
 
     for (uint32_t i = 0; i < 8u; i++) {
-        uint32_t affine = (i & 3u) == 1u ? CONS32_GFX_SPRITE_AFFINE : 0u;
-        Cons32GfxSprite sprite = {120 + 50 * (int32_t)i, 20 + 55 * (int32_t)i, 20, 20,
-                                  SPRITE_TILE + i, 5, 5, CONS32_GFX_SPRITE_ENABLE | affine,
+        uint32_t affine = (i & 3u) == 1u ? AEVUM_GFX_SPRITE_AFFINE : 0u;
+        AevumGfxSprite sprite = {120 + 50 * (int32_t)i, 20 + 55 * (int32_t)i, 20, 20,
+                                  SPRITE_TILE + i, 5, 5, AEVUM_GFX_SPRITE_ENABLE | affine,
                                   i & 3u, i + 1u, {0xC000, 0x5000, -0x5000, 0xC000}, {0, 0, 0, 0}};
         if (affine != 0) {
             OK(gfx_sprite_box(&sprite.matrix, 40, 40, 20, 20, &sprite.box));
@@ -131,27 +131,27 @@ static int32_t tables_and_sprites(void)
  * that move alone. */
 static int32_t edges(void)
 {
-    Cons32GfxComposition window = {1, 100, 60, {120, 80, 320, 240}, KEY};
+    AevumGfxComposition window = {1, 100, 60, {120, 80, 320, 240}, KEY};
 
     OK(gfx_sprites_disable(0, 128));
     PART(layer_set(1, BG_ON(1, 1, 1), 5, 9, NULL));
     OK(gfx_copper_begin(SCENE));
-    MOVE(0, CONS32_COPPER_BACKDROP, 0x91);
-    MOVE(0, CONS32_COPPER_BG0_SCROLL, CONS32_PACK_XY(3, 3));
-    MOVE(479, CONS32_COPPER_BACKDROP, 0x17);
-    MOVE(479, CONS32_COPPER_BG0_SCROLL, CONS32_PACK_XY(200, 100));
-    IS(gfx_copper_move(600, CONS32_COPPER_BACKDROP, 1), CONS32_DEVICE_INVALID);
+    MOVE(0, AEVUM_COPPER_BACKDROP, 0x91);
+    MOVE(0, AEVUM_COPPER_BG0_SCROLL, AEVUM_PACK_XY(3, 3));
+    MOVE(479, AEVUM_COPPER_BACKDROP, 0x17);
+    MOVE(479, AEVUM_COPPER_BG0_SCROLL, AEVUM_PACK_XY(200, 100));
+    IS(gfx_copper_move(600, AEVUM_COPPER_BACKDROP, 1), AEVUM_DEVICE_INVALID);
     OK(gfx_copper_commit(NULL));
     PART(scene_show(9));
 
     OK(gfx_scene_size(320, 240, 0x2E));
     OK(gfx_scene_compose(&window));
     OK(gfx_copper_begin(SCENE));
-    MOVE(0, CONS32_COPPER_BG0_SCROLL, CONS32_PACK_XY(9, 1));
-    MOVE(239, CONS32_COPPER_BACKDROP, 0x6D);
-    MOVE(239, CONS32_COPPER_BG0_SCROLL, CONS32_PACK_XY(70, 30));
-    MOVE(300, CONS32_COPPER_BG1_SCROLL, CONS32_PACK_XY(100, 100));
-    MOVE(300, CONS32_COPPER_BACKDROP, 0xFE);
+    MOVE(0, AEVUM_COPPER_BG0_SCROLL, AEVUM_PACK_XY(9, 1));
+    MOVE(239, AEVUM_COPPER_BACKDROP, 0x6D);
+    MOVE(239, AEVUM_COPPER_BG0_SCROLL, AEVUM_PACK_XY(70, 30));
+    MOVE(300, AEVUM_COPPER_BG1_SCROLL, AEVUM_PACK_XY(100, 100));
+    MOVE(300, AEVUM_COPPER_BACKDROP, 0xFE);
     OK(gfx_copper_commit(NULL));
     PART(scene_show(10));
     OK(gfx_scene_size(640, 480, 0x53));
@@ -159,9 +159,9 @@ static int32_t edges(void)
 }
 
 /* Finishes a step form. */
-static int32_t stepped(Cons32DeviceStatus status)
+static int32_t stepped(AevumDeviceStatus status)
 {
-    while (status == CONS32_DEVICE_PENDING) {
+    while (status == AEVUM_DEVICE_PENDING) {
         status = gfx_step(NULL, 0, NULL);
     }
     OK(status);
@@ -179,8 +179,8 @@ static int32_t off_and_on(void)
 
     OK(gfx_copper_begin(SCENE));
     for (uint32_t y = 0; y < 480u; y += 3u) {
-        MOVE(y, CONS32_COPPER_BACKDROP, (5u * y) & 255u);
-        MOVE(y, CONS32_COPPER_BG1_SCROLL, CONS32_PACK_XY(5u + wave(2u * y), 9u));
+        MOVE(y, AEVUM_COPPER_BACKDROP, (5u * y) & 255u);
+        MOVE(y, AEVUM_COPPER_BG1_SCROLL, AEVUM_PACK_XY(5u + wave(2u * y), 9u));
     }
     PART(stepped(gfx_copper_commit_begin()));
     PART(scene_show(12));
@@ -189,7 +189,7 @@ static int32_t off_and_on(void)
 
     uint32_t frame = 0;
     PART(every_target());
-    IS(gfx_copper_disable(SCENE, &frame), CONS32_DEVICE_INVALID);
+    IS(gfx_copper_disable(SCENE, &frame), AEVUM_DEVICE_INVALID);
     OK(gfx_copper_disable(SCENE, NULL));
     return scene_show(14);
 }
@@ -199,11 +199,11 @@ static int32_t off_and_on(void)
 static int32_t display_list(uint32_t salt)
 {
     OK(gfx_copper_begin(DISPLAY));
-    MOVE(0, CONS32_COPPER_PRESENT_CONTROL, 0);
-    MOVE(96, CONS32_COPPER_PRESENT_CONTROL, 1);
+    MOVE(0, AEVUM_COPPER_PRESENT_CONTROL, 0);
+    MOVE(96, AEVUM_COPPER_PRESENT_CONTROL, 1);
     for (uint32_t y = 100; y < 480u; y += 2u) {
-        MOVE(y, CONS32_COPPER_RASTER_RGB(0x20), (0x010203u * y + salt) & 0xFFFFFFu);
-        MOVE(y, CONS32_COPPER_SCENE_RGB(0x53), ((0x030201u * y) ^ salt) & 0xFFFFFFu);
+        MOVE(y, AEVUM_COPPER_RASTER_RGB(0x20), (0x010203u * y + salt) & 0xFFFFFFu);
+        MOVE(y, AEVUM_COPPER_SCENE_RGB(0x53), ((0x030201u * y) ^ salt) & 0xFFFFFFu);
     }
     return 0;
 }
@@ -212,11 +212,11 @@ static int32_t display_list(uint32_t salt)
  * vertical blanks, with the frame at which the list went live. */
 static int32_t display_shared(void)
 {
-    uint32_t before = *CONS32_VIDEO_FRAME, frame = 0;
+    uint32_t before = *AEVUM_VIDEO_FRAME, frame = 0;
 
     PART(display_list(0x400000u));
     OK(gfx_copper_commit(&frame));
-    CHECK(frame - before >= 1u && frame - before <= 3u && *CONS32_VIDEO_FRAME - before <= 3u);
+    CHECK(frame - before >= 1u && frame - before <= 3u && *AEVUM_VIDEO_FRAME - before <= 3u);
     (void)gfx_checkpoint(15);
     return 0;
 }
@@ -226,7 +226,7 @@ static int32_t display_shared(void)
  * live at the frame's publication, so the commit returns only then. */
 static int32_t display_during_frame(void)
 {
-    Cons32GfxFrame status;
+    AevumGfxFrame status;
     uint32_t fence = 0, frame = 0;
 
     OK(gfx_fill(0, 0, 640, 480, 0x77));
@@ -236,20 +236,20 @@ static int32_t display_during_frame(void)
         OK(gfx_fill(0, 60 * i + 20, 640, 3, 0x90u + 5u * (uint32_t)i));
     }
     PART(display_list(0x104070u));
-    OK(gfx_flush(CONS32_GFX_FLIP, &fence));
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 0xffffffffu));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &fence));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 0xffffffffu));
     if (v2_driver()) {
         OK(gfx_frame_status(&status));
         CHECK(status.state == 1 && status.cost > 2u * 266667u);
     } else {
         /* V1's flip owns the library job until the publication wait finishes it. */
-        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+        OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     }
     OK(gfx_copper_commit(&frame));
     if (v2_driver()) {
-        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0));
+        OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0));
     }
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     (void)gfx_checkpoint(16);
     OK(gfx_copper_disable(DISPLAY, NULL));
     return 0;

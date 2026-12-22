@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 I/O adapter and the FAT v3 layout</title>
+  <desc id="desc">The top half shows a READ(10) on the I/O adapter at F0054210: the kernel writes TARGET and the command descriptor block and writes ISSUE 1, the adapter asks the target's medium for one block at a time and raises IRQ 3 when a block is in the 512-byte buffer, and the kernel copies the block and writes ISSUE 2 for the next one or ISSUE 3 to release the adapter.
+    Target 0 is a resident 32 MiB medium in the emulator and targets 1 to 9 are host files; on the MiSTer all ten targets are image slots served by the HPS.
+    The bottom half shows the FAT v3 layout of a full 65,536-sector volume: the boot block with the C32F magic and geometry, the 256-sector allocation table, the 32-sector root directory and the data clusters.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .off { fill: #fbfcfe; stroke: #a9b7c4; stroke-dasharray: 6 4 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+  <text x="40" y="56" class="title">ÆVUM 32 I/O adapter and FAT v3</text>
+  <text x="42" y="88" class="sub">A SCSI-2-style adapter for ten disk targets. One command at a time, 1 to 32 blocks of 512 bytes, one block per handshake.</text>
+  <text x="40" y="134" class="tag">A READ(10), STEP BY STEP</text>
+  <text x="560" y="134" class="tag">I/O ADAPTER · F0054000</text>
+  <text x="1200" y="134" class="tag">MEDIA, ONE PER TARGET</text>
+  <rect x="40" y="150" width="340" height="360" rx="12" class="cpu"/>
+  <text x="60" y="186" class="head">Kernel driver</text>
+  <text x="60" y="214" class="sub">Runs as the task making the</text>
+  <text x="60" y="238" class="sub">file call, holding the disk lock.</text>
+  <text x="60" y="276" class="sub">Sleeps on IRQ 3 while STATE</text>
+  <text x="60" y="300" class="sub">is busy, so other tasks run.</text>
+  <text x="60" y="338" class="sub">Copies each block with MOVEW.</text>
+  <text x="60" y="376" class="sub">A WRITE(10) fills the buffer</text>
+  <text x="60" y="400" class="sub">before ISSUE 1 and before</text>
+  <text x="60" y="424" class="sub">each ISSUE 2.</text>
+  <text x="60" y="462" class="sub">A UNIT ATTENTION remounts.</text>
+  <rect x="560" y="150" width="460" height="360" rx="12" class="io"/>
+  <text x="580" y="186" class="pin">F0054000</text>
+  <text x="680" y="186">Buffer, 512 bytes</text>
+  <text x="580" y="226" class="pin">F0054210</text>
+  <text x="680" y="226">TARGET, 0–15</text>
+  <text x="580" y="262" class="pin">F0054214</text>
+  <text x="680" y="262">CDB0–CDB2, 12 bytes</text>
+  <text x="580" y="298" class="pin">F0054220</text>
+  <text x="680" y="298">ISSUE (write only)</text>
+  <text x="680" y="320" class="sub">1 start · 2 continue · 3 release</text>
+  <text x="580" y="356" class="pin">F0054224</text>
+  <text x="680" y="356">STATE (read only)</text>
+  <text x="680" y="378" class="sub">0 idle · 1 busy · 2 done</text>
+  <text x="680" y="400" class="sub">3 selection timeout · 4 data</text>
+  <text x="580" y="436" class="pin">F0054228</text>
+  <text x="680" y="436">SCSI_STATUS: GOOD or CHECK</text>
+  <text x="580" y="472" class="pin">F005422C</text>
+  <text x="680" y="472">RESIDUE, bytes still to move</text>
+  <text x="790" y="545" class="sub mid">While busy, the buffer, TARGET, the CDB, ISSUE 1 and ISSUE 3 refuse with Busy (4).</text>
+  <path d="M380 215H556" class="link"/>
+  <text x="470" y="205" class="sub mid">1  TARGET, CDB</text>
+  <path d="M380 275H556" class="link"/>
+  <text x="470" y="265" class="sub mid">2  ISSUE 1</text>
+  <path d="M560 335H384" class="signal"/>
+  <text x="470" y="325" class="sub mid">3  IRQ 3, data</text>
+  <path d="M560 395H384" class="data"/>
+  <text x="470" y="385" class="sub mid">4  copy 512 bytes</text>
+  <path d="M380 455H556" class="link"/>
+  <text x="470" y="445" class="sub mid">5  ISSUE 2 or 3</text>
+  <rect x="1200" y="150" width="360" height="360" rx="12" class="out"/>
+  <rect x="1220" y="170" width="320" height="140" rx="10" class="mem"/>
+  <text x="1240" y="204" class="med">Reference emulator</text>
+  <text x="1240" y="232" class="sub">Target 0: resident 32 MiB</text>
+  <text x="1240" y="256" class="sub">medium in device state.</text>
+  <text x="1240" y="280" class="sub">Targets 1–9: --disk N=FILE.</text>
+  <rect x="1220" y="330" width="320" height="160" rx="10" class="mem"/>
+  <text x="1240" y="364" class="med">MiSTer board</text>
+  <text x="1240" y="392" class="sub">Ten OSD slots, S0 and</text>
+  <text x="1240" y="416" class="sub">SC1–SC9, files on the SD card.</text>
+  <text x="1240" y="440" class="sub">The HPS moves each block;</text>
+  <text x="1240" y="464" class="sub">a mount raises UNIT ATTENTION.</text>
+  <path d="M1020 260H1196" class="link"/>
+  <text x="1110" y="250" class="sub mid">target, LBA</text>
+  <path d="M1200 400H1024" class="data"/>
+  <text x="1110" y="390" class="sub mid">block or error</text>
+  <text x="40" y="604" class="tag">FAT V3 ON A FULL 65,536-SECTOR VOLUME · SECTOR = CLUSTER · AT MOST 32 MIB A VOLUME</text>
+  <text x="1560" y="604" class="sub edge">Not to scale</text>
+  <rect x="40" y="620" width="390" height="90" class="io"/>
+  <text x="235" y="656" class="med mid">Boot block</text>
+  <text x="235" y="686" class="pin mid">sector 0</text>
+  <rect x="430" y="620" width="380" height="90" class="mem"/>
+  <text x="620" y="656" class="med mid">Allocation table</text>
+  <text x="620" y="686" class="pin mid">sectors 1–256</text>
+  <rect x="810" y="620" width="340" height="90" class="cpu"/>
+  <text x="980" y="656" class="med mid">Root directory</text>
+  <text x="980" y="686" class="pin mid">sectors 257–288</text>
+  <rect x="1150" y="620" width="300" height="90" class="gfx"/>
+  <text x="1300" y="656" class="med mid">Data clusters</text>
+  <text x="1300" y="686" class="pin mid">sectors 289–65,533</text>
+  <rect x="1450" y="620" width="110" height="90" class="off"/>
+  <text x="1505" y="656" class="med mid">Unused</text>
+  <text x="1505" y="682" class="pin mid">65,534–</text>
+  <text x="1505" y="700" class="pin mid">65,535</text>
+  <rect x="40" y="760" width="380" height="325" rx="12" class="io"/>
+  <path d="M230 710V756" class="ctl"/>
+  <rect x="440" y="760" width="360" height="325" rx="12" class="mem"/>
+  <path d="M620 710V756" class="ctl"/>
+  <rect x="820" y="760" width="320" height="325" rx="12" class="cpu"/>
+  <path d="M980 710V756" class="ctl"/>
+  <rect x="1160" y="760" width="280" height="325" rx="12" class="gfx"/>
+  <path d="M1300 710V756" class="ctl"/>
+  <text x="60" y="794" class="med">Boot block fields</text>
+  <text x="60" y="826" class="pin">0</text>
+  <text x="110" y="826" class="sub">magic</text>
+  <text x="400" y="826" class="pin edge">C32F</text>
+  <text x="60" y="848" class="pin">4</text>
+  <text x="110" y="848" class="sub">version</text>
+  <text x="400" y="848" class="pin edge">3</text>
+  <text x="60" y="870" class="pin">8</text>
+  <text x="110" y="870" class="sub">total sectors</text>
+  <text x="400" y="870" class="pin edge">65,536</text>
+  <text x="60" y="892" class="pin">12</text>
+  <text x="110" y="892" class="sub">table start</text>
+  <text x="400" y="892" class="pin edge">1</text>
+  <text x="60" y="914" class="pin">16</text>
+  <text x="110" y="914" class="sub">table sectors</text>
+  <text x="400" y="914" class="pin edge">256</text>
+  <text x="60" y="936" class="pin">20</text>
+  <text x="110" y="936" class="sub">root start</text>
+  <text x="400" y="936" class="pin edge">257</text>
+  <text x="60" y="958" class="pin">24</text>
+  <text x="110" y="958" class="sub">root sectors</text>
+  <text x="400" y="958" class="pin edge">32</text>
+  <text x="60" y="980" class="pin">28</text>
+  <text x="110" y="980" class="sub">data start</text>
+  <text x="400" y="980" class="pin edge">289</text>
+  <text x="60" y="1002" class="pin">32</text>
+  <text x="110" y="1002" class="sub">change counter</text>
+  <text x="60" y="1024" class="pin">36</text>
+  <text x="110" y="1024" class="sub">reserved to 511</text>
+  <text x="60" y="1066" class="sub">Little-endian words. Mount checks them.</text>
+  <text x="460" y="794" class="med">Allocation table</text>
+  <text x="460" y="828" class="sub">65,536 entries of 16 bits.</text>
+  <text x="460" y="852" class="sub">Entry n at byte 512 + 2n.</text>
+  <text x="460" y="876" class="sub">Cluster n is sector n.</text>
+  <text x="460" y="914" class="pin">0000  free</text>
+  <text x="460" y="938" class="pin">FFFF  end of chain</text>
+  <text x="460" y="962" class="pin">FFFE  reserved</text>
+  <text x="460" y="1000" class="sub">The kernel keeps the whole</text>
+  <text x="460" y="1024" class="sub">table in RAM.</text>
+  <text x="840" y="794" class="med">Root directory</text>
+  <text x="840" y="828" class="sub">256 entries of 64 bytes.</text>
+  <text x="840" y="852" class="sub">40-byte names, sizes and</text>
+  <text x="840" y="876" class="sub">change stamps.</text>
+  <text x="840" y="914" class="sub">Subdirectories are files</text>
+  <text x="840" y="938" class="sub">whose clusters hold entries</text>
+  <text x="840" y="962" class="sub">in the same 64-byte form.</text>
+  <text x="1180" y="794" class="med">Data clusters</text>
+  <text x="1180" y="828" class="sub">65,245 clusters of one</text>
+  <text x="1180" y="852" class="sub">sector each.</text>
+  <text x="1180" y="890" class="sub">Files and directories are</text>
+  <text x="1180" y="914" class="sub">chains through the table.</text>
+  <text x="1180" y="952" class="sub">Last usable cluster is</text>
+  <text x="1180" y="976" class="pin">FFFD (65,533)</text>
+  <text x="1500" y="794" class="sub mid">No entry</text>
+  <text x="1500" y="818" class="sub mid">can name</text>
+  <text x="1500" y="842" class="sub mid">them</text>
+  <path d="M40 1125H100" class="link"/><text x="112" y="1131" class="sub">register write or request</text>
+  <path d="M360 1125H420" class="signal"/><text x="432" y="1131" class="sub">interrupt</text>
+  <path d="M560 1125H620" class="data"/><text x="632" y="1131" class="sub">block data</text>
+  <path d="M780 1125H840" class="ctl"/><text x="852" y="1131" class="sub">detail of a region</text>
+</svg>

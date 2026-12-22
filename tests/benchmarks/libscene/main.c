@@ -12,17 +12,17 @@ static bool bulk;
 
 static int32_t builder_open(void)
 {
-    Cons32Scene config = {
-        world.width == 640 ? CONS32_G2_640 : CONS32_G2_1024,
+    AevumScene config = {
+        world.width == 640 ? AEVUM_G2_640 : AEVUM_G2_1024,
         art.tiles[0],
         8,
         2,
         BALLS,
         0,
-        {{art.maps[0], 32, 32, 0, CONS32_SCENE_OPAQUE}, {art.maps[1], 32, 32, 0, 0}}};
+        {{art.maps[0], 32, 32, 0, AEVUM_SCENE_OPAQUE}, {art.maps[1], 32, 32, 0, 0}}};
     OK(scene_open(&config));
     for (uint32_t i = 0; i < BALLS; i++) {
-        Cons32SceneSprite sprite = {world.x[i], world.y[i], 4, 2, 2, 0, 0};
+        AevumSceneSprite sprite = {world.x[i], world.y[i], 4, 2, 2, 0, 0};
         OK(scene_sprite(i, &sprite));
     }
     return 0;
@@ -39,7 +39,7 @@ int32_t bench_draw(uint32_t moving, uint32_t *fence)
         if (bulk) {
             uint32_t xy[BALLS];
             for (uint32_t i = 0; i < moving; i++) {
-                xy[i] = CONS32_SCENE_XY(world.x[i], world.y[i]);
+                xy[i] = AEVUM_SCENE_XY(world.x[i], world.y[i]);
             }
             OK(scene_move_many(0, xy, moving));
         } else {
@@ -59,12 +59,12 @@ int32_t bench_open(void)
 
 int32_t bench_palette(const uint32_t *colors)
 {
-    return g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, colors, 9);
+    return g2_palette_set(AEVUM_G2_PALETTE_RASTER, 0, colors, 9);
 }
 
 int32_t bench_wait(uint32_t fence, bool publish)
 {
-    return g2_frame_wait(fence, publish ? CONS32_G2_PUBLISHED : CONS32_G2_STARTED, 1000);
+    return g2_frame_wait(fence, publish ? AEVUM_G2_PUBLISHED : AEVUM_G2_STARTED, 1000);
 }
 
 int32_t bench_close(void)

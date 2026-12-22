@@ -3,72 +3,61 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# C/Odin ABI v23
+# Machine snapshot format v21
 
-ABI v23 extends [v22](c-odin-v22.md) with the I/O adapter of
-[peripherals v15](../devices/mmio-v15.md), the host side of
-[ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md). Every v22 entry point keeps its signature.
-Snapshots move to [format v21](../snapshots/format-v21.md).
+The header is `43 33 32 53 15 00 00 00`. Format v21 is [format v20](format-v20.md) with one
+change: the device payload ends with the adapter part, which holds the state of the
+[peripherals v15](../devices/mmio-v15.md) I/O adapter. The header, RAM size, configuration and
+CPU block v9 are the same as in v20, and the file is `AEVUM_ADAPTER_BYTES` (1,280) bytes longer
+than the v20 file of the same machine.
 
-The C model still holds no file or transport. It posts a block request for a host medium; the
-host reads or writes its own image and replies between edges.
+A machine without the [protected profile](../microarchitecture/protected-profile-v1.md) writes
+v21. A machine with the profile writes [format v22](format-v22.md), which keeps this payload and
+extends the CPU block. The MiSTer cores take no snapshots.
 
-## Device state
+## Adapter part
 
-Every payload ends with the adapter part of format v21, `CONS32_ADAPTER_BYTES` (1,280) bytes.
+The adapter part starts at `AEVUM_ADAPTER_OFFSET` on a V1 machine and right after VRAM on a V2
+machine ([C/Odin ABI v23](../abi/c-odin-v23.md#device-state)). It is 64 little-endian 32-bit
+words followed by 1,024 bytes reserved for the data link. Words 27–63 and the reserved bytes are
+zero.
 
-| Selection | Size | Adapter part at |
-| --- | ---: | ---: |
-| V1 | `CONS32_DEVICE_BYTES`, 40,295,552 | `CONS32_ADAPTER_OFFSET`, 40,294,272 |
-| V2 | `CONS32_DEVICE_V2_BASE_BYTES` + I + M + 2 × O + V + 1,280 | after VRAM |
+| Word | Meaning |
+| --- | --- |
+| 0 | TARGET, 0–15 |
+| 1–3 | CDB0–CDB2 |
+| 4 | STATE: 0 idle, 1 busy, 2 done, 3 selection timeout, 4 data |
+| 5 | SCSI_STATUS: `00` GOOD, `02` CHECK CONDITION or `08` BUSY |
+| 6 | RESIDUE |
+| 7 | Sense latch: key in bits 3–0, ASC in 15–8, ASCQ in 23–16, target in 27–24, bit 31 valid |
+| 8 | Phase of the command: 0 none, 1 command, 2 read, 3 write |
+| 9 | Active target, 0–15 |
+| 10 | Next LBA of a transfer |
+| 11 | Blocks left in a transfer, 1–32 |
+| 12 | Tag of the outstanding host request |
+| 13 | 1 when the host's last reply reported an error |
+| 14 | UNIT ATTENTION pending, one bit per slot |
+| 15 | Read-only, one bit per slot |
+| 16 | Host-mounted, one bit per slot |
+| 17–26 | Capacity in blocks of slots 0–9, 0 for an empty slot |
 
-The V2 array is 53,096,576 bytes at the minimum sizes. `cons32_devices_bytes` reports the new
-sizes. A device reset clears the adapter's registers, sense and request and keeps its slots.
+The slot bitmaps use bits 0–9. Host media hold no data in the snapshot: the host reopens its own
+images. A slot the host never mounted holds target 0's resident medium or nothing.
 
-## Media
+## Validation
 
-```c
-#define CONS32_ADAPTER_READ UINT32_C(1)
-#define CONS32_ADAPTER_WRITE UINT32_C(2)
-#define CONS32_MEDIUM_READ_ONLY UINT32_C(1)
-#define CONS32_MEDIUM_HOST UINT32_C(2)
-#define CONS32_MEDIUM_ATTENTION UINT32_C(4)
-uint32_t cons32_adapter_mount(uint8_t *state, uint32_t target, uint32_t sectors, uint32_t flags);
-uint32_t cons32_adapter_request(const uint8_t *state, uint32_t *target, uint32_t *lba,
-                                uint32_t *tag, uint8_t *write_block);
-uint32_t cons32_adapter_reply(uint8_t *state, uint32_t target, uint32_t lba, uint32_t tag,
-                              uint32_t success, const uint8_t *read_block);
-uint32_t cons32_adapter_slot(const uint8_t *state, uint32_t target, uint32_t *sectors,
-                             uint32_t *flags);
-```
+A reader rejects a file whose adapter part:
+- sets a reserved word, a reserved byte or a slot bit above 9;
+- marks a slot read-only or attention without marking it host-mounted, or flags an empty slot;
+- gives a capacity to a slot the host did not mount;
+- holds a TARGET or active target above 15, a STATE above 4, another SCSI_STATUS, or a sense
+  word with reserved bits set, or a nonzero sense without bit 31;
+- holds a phase that does not fit STATE: idle, done and timeout need phase 0 and no pending
+  host request; busy and data need a transfer whose remaining 1–32 blocks lie on the active
+  target's medium.
 
-All four return 0 on a machine without the adapter, the compact MiSTer profile.
+## Compatibility
 
-- **Mount** gives slot `target`, 0 to 9, a host medium of `sectors` blocks of 512 bytes, read-only
-  when `flags` is `CONS32_MEDIUM_READ_ONLY`, and latches a unit attention on it. With `sectors`
-  and `flags` zero it leaves the slot empty. A mount on slot 0 replaces the resident medium until
-  the next mount there. Mount is refused while STATE is busy or data, for a target above 9 or for
-  other flags.
-- **Request** reports the block step the adapter waits for, `CONS32_ADAPTER_READ` or
-  `CONS32_ADAPTER_WRITE`, with its target, LBA and tag, or returns 0. For a write it copies the
-  512-byte block to `write_block` when that is not NULL.
-- **Reply** answers the request: with `success` 1 a read copies `read_block` into the buffer, and
-  with `success` 0 the command ends with MEDIUM ERROR. It returns 1 when target, LBA and tag match
-  the pending request and 0, changing nothing, otherwise. The adapter goes on at the next edge.
-- **Slot** reports a slot's block count and its flags: `READ_ONLY`, `HOST` for a host medium and
-  `ATTENTION` while a unit attention is pending. Slot 0 without a host medium reports the resident
-  65,536 blocks.
-
-## Running
-
-`cons32_machine_run` and `cons32_machine_run_watched_profile` end at the edge that posts a
-request, so a host answers each block at the same edge in every run. A run that starts with a
-request pending runs on to its budget while the adapter waits, so a host can hold its medium. `cons32_machine_step` and its profile variant run the edge regardless;
-the adapter simply waits. A host answers the request and calls the run again for the rest of its
-budget.
-
-## Version check
-
-`cons32_cpu_abi_version()` reports 23 and `CONS32_ABI_VERSION` is 23. The Odin bindings add
-`ADAPTER_OFFSET`, `ADAPTER_BYTES`, the five constants and the four procedures, and `DEVICE_BYTES`
-takes its new value. A host built for v22 is not compatible: its device buffer is too small.
+The simulator reads v19–v22, and on a V1 machine also v12–v18. A file older than v21 gains an
+all-zero adapter part, an idle adapter with target 0's resident medium and empty slots. The
+reader never rewrites such a file.

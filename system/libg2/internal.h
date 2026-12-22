@@ -4,16 +4,16 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIBG2_INTERNAL_H
-#define CONS32_LIBG2_INTERNAL_H
+#ifndef AEVUM_LIBG2_INTERNAL_H
+#define AEVUM_LIBG2_INTERNAL_H
 
 /* LIBG2 shares LIBGFX's V2 driver objects (spec/abi/libg2-v1.md#names-and-build), so it
  * sees their names, the gfx2_* layer, through LIBGFX's own internal header. Nothing of LIBGFX
  * is compiled again: host.c defines the names those objects take from the rest of LIBGFX. */
 #include "../libgfx/internal.h"
 
-#include <cons32_g2.h>
-#include <cons32_gfx2.h>
+#include <aevum_g2.h>
+#include <aevum_gfx2.h>
 
 /* User-mode IE is always set. Supervisor clients still need RDCTX. */
 bool g2_interrupts_enabled(void);
@@ -40,7 +40,7 @@ typedef int32_t (*G2SleepFn)(uint32_t edges);
 typedef uint32_t (*G2WaitFn)(uint32_t published);
 typedef int32_t (*G2RestoresFn)(int32_t on);
 /* A probe build's hook on each guarded span's test (system/libg2/probe/hook.c); NULL in LIBG2. */
-typedef Cons32DeviceStatus (*G2ProbeFn)(Cons32DeviceStatus status);
+typedef AevumDeviceStatus (*G2ProbeFn)(AevumDeviceStatus status);
 /* A probe build's call at the start of each slot wait, so a probe can act while g2_submit waits
  * between its measure and its emit; NULL in LIBG2. */
 typedef void (*G2ProbeWaitFn)(void);
@@ -49,7 +49,7 @@ typedef void (*G2ProbeWaitFn)(void);
  * wrote to the working banks: slots, list words and withdrawn surfaces. */
 typedef struct {
     uint32_t passes, commands, transfers, cost, text_bytes, bank_words;
-    uint32_t refusal; /* Cons32G2Frame's: the device's code and the refused command's node */
+    uint32_t refusal; /* AevumG2Frame's: the device's code and the refused command's node */
 } G2Submit;
 
 typedef struct {
@@ -58,7 +58,7 @@ typedef struct {
     bool truecolour; /* RASTER bit 1: XRGB raster pages, drawn only in raw mode (truecolour.c) */
     bool opening; /* the open has not yet published its bind frame */
     int32_t owner; /* the task that opened */
-    uint32_t mode; /* CONS32_G2_1024 or CONS32_G2_640 */
+    uint32_t mode; /* AEVUM_G2_1024 or AEVUM_G2_640 */
     uint32_t raster; /* RASTER and MODE as the session set them */
     uint32_t display_mode;
     uint32_t epoch; /* the graphics epoch the session holds the device in */
@@ -93,10 +93,10 @@ extern G2State g2_state;
  * once the epoch has changed, else OK. g2_owned is the first two alone, for the close. Both may
  * be called with interrupts off. A guarded span is g2_guard_begin, the writes when its status is
  * OK, and g2_guard_end. g2_epoch_now is the kernel's epoch. */
-Cons32DeviceStatus g2_access(void);
-Cons32DeviceStatus g2_owned(void);
-uint32_t g2_guard_begin(Cons32DeviceStatus *status);
-uint32_t g2_guard_owned(Cons32DeviceStatus *status);
+AevumDeviceStatus g2_access(void);
+AevumDeviceStatus g2_owned(void);
+uint32_t g2_guard_begin(AevumDeviceStatus *status);
+uint32_t g2_guard_owned(AevumDeviceStatus *status);
 void g2_guard_end(uint32_t enabled);
 uint32_t g2_epoch_now(void);
 /* host.c: g2_frame_wait's wait with no timeout, in GraphicsWait while a frame is in flight. */
@@ -108,10 +108,10 @@ bool g2_byte_buffer(const void *pointer, uint32_t length);
 
 /* runs.c: copies between RAM and the device's block RAM, each run of at most 16 words or 64
  * bytes in a guarded span. They stop at the first span that fails and return its status. */
-Cons32DeviceStatus g2_copy_words(volatile uint32_t *to, const volatile uint32_t *from,
+AevumDeviceStatus g2_copy_words(volatile uint32_t *to, const volatile uint32_t *from,
                                  uint32_t count);
 const volatile uint8_t *g2_font_source(void);
-Cons32DeviceStatus g2_copy_bytes(volatile uint8_t *to, const volatile uint8_t *from,
+AevumDeviceStatus g2_copy_bytes(volatile uint8_t *to, const volatile uint8_t *from,
                                  uint32_t count);
 
 /* display.c: the region table as LIBGFX v1's open and close leave it, four regions (16 words)
@@ -124,16 +124,16 @@ void g2_regions_reset(uint32_t group);
  * open. g2_bind_frame writes the working set of an empty frame that names the session's raster
  * pair only. The caller holds a guarded span. g2_wait_published waits, at most
  * G2_SETTLE_FRAMES blanks, for a stamp's publication while the session keeps the device. */
-Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp);
+AevumDeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp);
 void g2_bind_frame(void);
-Cons32DeviceStatus g2_wait_published(uint32_t stamp);
+AevumDeviceStatus g2_wait_published(uint32_t stamp);
 
 /* frame.c. g2_slot_wait waits until the session's last commit has started, which frees the
  * working set and the pending slot; where it cannot sleep (`sleeps` false or interrupts off) it
  * returns BUSY instead. It returns CONFLICT or LOST once the device is not the session's, and
  * CONFLICT for a commit that was discarded or that has not started after G2_SETTLE_FRAMES
  * blanks. */
-Cons32DeviceStatus g2_slot_wait(bool sleeps);
+AevumDeviceStatus g2_slot_wait(bool sleeps);
 
 /* part.c: the owner part of one device frame (spec/abi/libg2-v1.md#guarded-spans), built in RAM
  * (`g2_part`) and written by g2_part_commit. g2_part_open starts an empty part; g2_part_fits says
@@ -163,7 +163,7 @@ typedef struct {
  * them (`same`), as the shadow of `generation` did when the transfer was stored. */
 typedef struct {
     G2PassHead head;
-    Cons32DeviceStatus status; /* OK, BUSY when refused, INVALID past G2_PASS_TRANSFERS */
+    AevumDeviceStatus status; /* OK, BUSY when refused, INVALID past G2_PASS_TRANSFERS */
     uint32_t generation;
     uint32_t slot[G2_PASS_TRANSFERS][G2_SLOT_USED];
     Gfx2Copies copies;
@@ -181,7 +181,7 @@ void g2_part_add(const Gfx2Transfer *t);
 void g2_part_append(const Gfx2Transfer *t, uint32_t charge);
 uint32_t g2_part_surface(uint32_t base, uint32_t width, uint32_t height, uint32_t stride,
                          uint32_t word3);
-Cons32DeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence);
+AevumDeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence);
 uint32_t g2_part_slot(uint32_t n);
 /* Stores transfer `n` of the part, its operands already slots. */
 void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t, uint32_t node);
@@ -193,11 +193,11 @@ void g2_part_put(G2Part *part, uint32_t n, const Gfx2Transfer *t, uint32_t node)
  * the words written to `*words`. A shadow word changes only once its span has written it.
  * g2_shadow_invalidate forgets every word and raises the generation, so the next write writes
  * all: every gfx2_set_init (g2_bind_frame), a failed span, a multi-pass submit, a submit failing
- * after a bank write and CONS32_G2_REBUILD call it, never between a part's open and its commit:
+ * after a bank write and AEVUM_G2_REBUILD call it, never between a part's open and its commit:
  * a part built against an older generation is INVALID. g2_shadow_holds is whether the shadow
  * holds transfer slot `n` as `t` would set it. */
 #define G2_SPAN_WORDS 16u
-Cons32DeviceStatus g2_shadow_write(const G2Part *part, uint32_t *words);
+AevumDeviceStatus g2_shadow_write(const G2Part *part, uint32_t *words);
 void g2_shadow_invalidate(void);
 /* g2_shadow_reset is g2_shadow_invalidate after a gfx2_set_init that the kernel's zeroing came
  * before: no surface slot is live either. */
@@ -242,7 +242,7 @@ void g2_operand_fixed(G2Operand *operand, uint32_t slot);
 void g2_operand_window(G2Operand *operand, const G2Clip *clip);
 Gfx2Transfer *g2_emit_next(G2Emit *out, uint32_t op, uint32_t color, uint32_t mode);
 void g2_emit_done(G2Emit *out);
-Cons32DeviceStatus g2_emit(const Cons32G2Cmd *cmd, G2Clip *clip, G2Emit *out);
+AevumDeviceStatus g2_emit(const AevumG2Cmd *cmd, G2Clip *clip, G2Emit *out);
 
 /* list_pass.c: passes (spec/abi/libg2-v1.md#passes). g2_pass_reset empties a pass head;
  * g2_pass_take adds the transfers of the command at list node `node` to the pass when they fit
@@ -256,7 +256,7 @@ bool g2_pass_take(G2PassHead *head, G2Part *store, const G2Emit *emit, uint32_t 
  * command; g2_cmd_check is the debug build's check of a command that is not hidden, INVALID for
  * one that breaks the list's rules. */
 extern const bool g2_debug;
-Cons32DeviceStatus g2_cmd_check(const Cons32G2Cmd *cmd);
+AevumDeviceStatus g2_cmd_check(const AevumG2Cmd *cmd);
 
 /* list.c and list_pass.c: the walk of a draw list. It counts every node, hidden ones and CLIP
  * included, and a list of more than G2_WALK_LIMIT nodes, or a node that is not a whole
@@ -271,7 +271,7 @@ Cons32DeviceStatus g2_cmd_check(const Cons32G2Cmd *cmd);
 #define G2_PASS_LIMIT 8u
 
 typedef struct {
-    const Cons32G2Cmd *first;
+    const AevumG2Cmd *first;
     G2Clip clip;
     uint32_t index; /* the list node, from 0, of `first` */
     uint32_t nodes, commands, transfers;
@@ -285,22 +285,22 @@ typedef struct {
     G2PassMark mark[G2_PASS_LIMIT];
 } G2Plan;
 
-Cons32DeviceStatus g2_list_plan(const Cons32G2List *list, G2Part *store, G2Plan *plan);
-Cons32DeviceStatus g2_list_pass(const G2Plan *plan, uint32_t p);
+AevumDeviceStatus g2_list_plan(const AevumG2List *list, G2Part *store, G2Plan *plan);
+AevumDeviceStatus g2_list_pass(const G2Plan *plan, uint32_t p);
 /* list_pass.c: the plan's bookkeeping for the walk. g2_plan_begin starts pass 0 at the list's
  * first node; g2_plan_take places a command's transfers, starting a new pass at `cmd`, node
  * `index` of the list, when they do not fit; a command that does not fit an empty pass, or a
  * pass past G2_PASS_LIMIT, makes the plan's passes G2_PASS_LIMIT + 1 (NO_SPACE). g2_plan_end
  * closes the last pass of a list of `nodes` nodes. */
-void g2_plan_begin(G2Plan *plan, const Cons32G2List *list, G2Part *store, const G2Clip *clip);
-Cons32DeviceStatus g2_plan_take(G2Plan *plan, const Cons32G2Cmd *cmd, uint32_t index,
+void g2_plan_begin(G2Plan *plan, const AevumG2List *list, G2Part *store, const G2Clip *clip);
+AevumDeviceStatus g2_plan_take(G2Plan *plan, const AevumG2Cmd *cmd, uint32_t index,
                                 const G2Clip *clip, const G2Emit *emit);
 void g2_plan_end(G2Plan *plan, uint32_t nodes);
 
 /* asset.c: the asset heap (spec/abi/libg2-v1.md#assets, Stage 7 ruling L17), first fit over
  * G2_ASSET_BASE to VRAM_SIZE - 1 with G2_ASSET_LIMIT handles. A handle is a generation above
  * the slot in its low five bits, so a freed handle is never live again. `taken` is the extent
- * the asset holds, whole pages for CONS32_G2_ASSET_PAGE; `bytes` is what it was asked for,
+ * the asset holds, whole pages for AEVUM_G2_ASSET_PAGE; `bytes` is what it was asked for,
  * rounded up to a word. g2_asset_entry is the live asset of a handle, or NULL. g2_asset_take
  * allocates without a session test and gives the handle, or 0 when the heap or the handles are
  * full (the text atlas uses it). g2_assets_reset empties the heap; g2_assets_free is its free
@@ -319,7 +319,7 @@ G2Asset *g2_asset_entry(uint32_t asset);
 uint32_t g2_asset_take(uint32_t bytes, uint32_t flags);
 void g2_assets_reset(void);
 uint32_t g2_assets_free(void);
-bool g2_asset_resolve(uint32_t asset, Cons32G2Asset *out);
+bool g2_asset_resolve(uint32_t asset, AevumG2Asset *out);
 void g2_assets_lose(void);
 /* Every frame surface that names an asset records the asset's START address: gfx2_flight_names,
  * which g2_asset_free asks, compares starts only. Later commands (the draw list, the atlas) must
@@ -339,7 +339,7 @@ void g2_raw_named_write(uint32_t slot, const uint32_t *words);
 bool g2_raw_has_scene(void);
 #define G2_PULL_WORDS 16384u /* the most words one DOWNLOAD request moves */
 uint32_t g2_dma_plan(uint8_t *out, uint32_t bytes, bool fixed);
-Cons32DeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words, uint32_t *moved);
+AevumDeviceStatus g2_dma_pull(uint32_t bank, uint8_t *out, uint32_t words, uint32_t *moved);
 void g2_raw_named_commit(uint32_t stamp, bool repeat);
 
 #endif

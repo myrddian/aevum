@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_GFX2_REPLAY_BENCH_H
-#define CONS32_CPU_GFX2_REPLAY_BENCH_H
+#ifndef AEVUM_CPU_GFX2_REPLAY_BENCH_H
+#define AEVUM_CPU_GFX2_REPLAY_BENCH_H
 
 #include "cpu_gfx2_replay.h"
 #include "gfx2_list_test.h"
 
 /* The V2 machines the replay cases fork: a contract-9 CPU over a minimum-size V2 device array,
- * driven edge by edge through cons32_machine_step. The microprogram idles at word 0; word 1 is
+ * driven edge by edge through aevum_machine_step. The microprogram idles at word 0; word 1 is
  * one store of M0 to [A0] (video_list_begin_write), word 2 the same store in a loop, word 3 a
  * loop of loads of [A0] into A1 and word 4 WAIT_IRQ.
  *
@@ -66,7 +66,7 @@ static inline void replay_v2_bench(Bench *bench)
     ((Cpu *)bench->cpu)->exec.fault_control = 0;
     free(bench->devices);
     bench->devices = gfx2_machine();
-    assert(cons32_cpu_configure(bench->cpu, 9) == 1);
+    assert(aevum_cpu_configure(bench->cpu, 9) == 1);
 }
 
 /* Starts the loop at control word start on [address], storing value. */
@@ -85,14 +85,14 @@ static inline void replay_park(Bench *bench)
 {
     Cpu *cpu = bench->cpu;
     reg_write(bench->devices, IRQ_ENABLE, 0);
-    assert(cpu->bus.command == CONS32_BUS_IDLE && cpu->exec.pc == 0);
+    assert(cpu->bus.command == AEVUM_BUS_IDLE && cpu->exec.pc == 0);
     cpu->exec.pc = REPLAY_PARK;
     cpu->exec.mir = cpu->control[REPLAY_PARK];
     cpu->exec.decoded = cpu->decoded_control[REPLAY_PARK];
     cpu->exec.ie = 1;
     cpu->fetch.native_mode = 1;
-    assert(list_bench_step(bench, NULL) == CONS32_RETIRED);
-    assert(cpu->exec.phase == CONS32_INTERRUPT_WAIT);
+    assert(list_bench_step(bench, NULL) == AEVUM_RETIRED);
+    assert(cpu->exec.phase == AEVUM_INTERRUPT_WAIT);
 }
 
 static inline uint32_t replay_word(const Bench *bench, uint32_t word)
@@ -103,7 +103,7 @@ static inline uint32_t replay_word(const Bench *bench, uint32_t word)
 static inline void replay_steps(Bench *bench, uint32_t edges)
 {
     for (uint32_t i = 0; i < edges; i++) {
-        assert(list_bench_step(bench, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(bench, NULL) != AEVUM_TRAPPED);
     }
 }
 
@@ -111,7 +111,7 @@ static inline void replay_steps(Bench *bench, uint32_t edges)
 static inline void replay_until(Bench *bench, uint32_t word, uint32_t value, uint32_t limit)
 {
     for (uint32_t i = 0; i < limit && replay_word(bench, word) != value; i++) {
-        assert(list_bench_step(bench, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(bench, NULL) != AEVUM_TRAPPED);
     }
     assert(replay_word(bench, word) == value);
 }
@@ -119,7 +119,7 @@ static inline void replay_until(Bench *bench, uint32_t word, uint32_t value, uin
 /* A CPU write of a video page register, through the bus, ended by its ready edge. */
 static inline void replay_cpu_reg(Bench *bench, uint32_t offset, uint32_t value)
 {
-    assert(video_list_cpu_write(bench, VIDEO_REG(offset), value) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(bench, VIDEO_REG(offset), value) == AEVUM_BUS_READY);
 }
 
 static inline void replay_surface(Bench *bench, uint32_t slot, uint32_t base, uint32_t size,
@@ -193,9 +193,9 @@ static inline void replay_open(Bench *bench, uint32_t dest, uint32_t length)
 /* A push by the host's bus followed by one machine edge. */
 static inline void replay_push(Bench *bench, uint32_t value)
 {
-    uint64_t reply = cons32_video_bus(bench->devices, CONS32_BUS_WRITE, REPLAY_UPLOAD_WINDOW,
+    uint64_t reply = aevum_video_bus(bench->devices, AEVUM_BUS_WRITE, REPLAY_UPLOAD_WINDOW,
                                       value, 15, 1);
-    assert(reply == CONS32_BUS_READY);
+    assert(reply == AEVUM_BUS_READY);
     replay_steps(bench, 1);
 }
 

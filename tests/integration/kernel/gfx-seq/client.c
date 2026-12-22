@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #include "../../../../kernel/seq_abi.h"
 
 #define CHECK(ok) do { if (!(ok)) { Print("gfx-seq line %d\n", __LINE__); return false; } } while (0)
-#define OK CONS32_DEVICE_OK
+#define OK AEVUM_DEVICE_OK
 #define GENERATION(i) (*(const volatile uint32_t *)(0xf005e12cu + (i) * 0x80u))
 
 typedef int32_t (*OpenFn)(const SeqConfig *);
@@ -38,14 +38,14 @@ static uint32_t changed(const uint32_t *before)
 
 static bool queued_fill(uint32_t flags)
 {
-    Cons32GfxBlit rectangle = {0, CONS32_GFX_RASTER, 0, 0, 0, 0, 1, 1, 5};
+    AevumGfxBlit rectangle = {0, AEVUM_GFX_RASTER, 0, 0, 0, 0, 1, 1, 5};
 
     CHECK(gfx_queue_begin() == OK);
-    CHECK(gfx_queue_add(&rectangle, CONS32_GFX_QUEUE_FILL) == OK);
+    CHECK(gfx_queue_add(&rectangle, AEVUM_GFX_QUEUE_FILL) == OK);
     CHECK(gfx_queue_submit(flags) == OK);
     CHECK(BlitWait() == 0);
-    CHECK(CONS32_QUEUE_RESULT(*CONS32_BLIT_QUEUE_STATUS) == 0);
-    CHECK(CONS32_QUEUE_COUNT(*CONS32_BLIT_QUEUE_STATUS) == 1);
+    CHECK(AEVUM_QUEUE_RESULT(*AEVUM_BLIT_QUEUE_STATUS) == 0);
+    CHECK(AEVUM_QUEUE_COUNT(*AEVUM_BLIT_QUEUE_STATUS) == 1);
     return true;
 }
 
@@ -76,20 +76,20 @@ static bool saturated_queue(void)
 
 static bool close_with_queue(void)
 {
-    Cons32GfxBlit page = {0, CONS32_GFX_RASTER, 0, 0, 0, 0, 640, 480, 9};
+    AevumGfxBlit page = {0, AEVUM_GFX_RASTER, 0, 0, 0, 0, 640, 480, 9};
 
     CHECK(gfx_queue_begin() == OK);
-    CHECK(gfx_blit_mode(CONS32_GFX_REPLACE) == OK);
+    CHECK(gfx_blit_mode(AEVUM_GFX_REPLACE) == OK);
     for (uint32_t i = 0; i < 4; i++) {
-        CHECK(gfx_queue_add(&page, CONS32_GFX_QUEUE_FILL) == OK);
+        CHECK(gfx_queue_add(&page, AEVUM_GFX_QUEUE_FILL) == OK);
     }
     CHECK(gfx_queue_submit(0) == OK);
-    CHECK((*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) != 0);
+    CHECK((*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) != 0);
     CHECK(gfx_close() == OK);
-    CHECK((*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) == 0);
-    uint32_t status = *CONS32_BLIT_QUEUE_STATUS;
+    CHECK((*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) == 0);
+    uint32_t status = *AEVUM_BLIT_QUEUE_STATUS;
     WaitFrame();
-    CHECK(*CONS32_BLIT_QUEUE_STATUS == status);
+    CHECK(*AEVUM_BLIT_QUEUE_STATUS == status);
     return true;
 }
 
@@ -98,30 +98,30 @@ static bool exercise(bool sequencer, bool guarded)
     uint32_t before[4];
     uint32_t fence;
 
-    CHECK(gfx_open(CONS32_GFX_BUFFERED_640, 0) == OK);
+    CHECK(gfx_open(AEVUM_GFX_BUFFERED_640, 0) == OK);
     CHECK(gfx_pixel(0, 0, 3) == OK);
-    CHECK(gfx_blit_mode(CONS32_GFX_XOR) == OK);
+    CHECK(gfx_blit_mode(AEVUM_GFX_XOR) == OK);
     if (sequencer) {
         generations(before);
     }
     CHECK(queued_fill(0));
-    CHECK(CONS32_FRAMEBUFFER[0] == (3 ^ 5));
+    CHECK(AEVUM_FRAMEBUFFER[0] == (3 ^ 5));
     if (sequencer) {
         CHECK(changed(before) == (guarded ? 1u : 0u));
     }
     if (guarded) {
-        CHECK(gfx_blit_mode(CONS32_GFX_XOR) == OK);
+        CHECK(gfx_blit_mode(AEVUM_GFX_XOR) == OK);
         CHECK(saturated_queue());
-        CHECK(CONS32_FRAMEBUFFER[0] == 3);
+        CHECK(AEVUM_FRAMEBUFFER[0] == 3);
         generations(before);
     }
-    uint32_t initial = CONS32_FRAMEBUFFER[0];
-    CHECK(queued_fill(CONS32_GFX_AT_VBLANK));
-    CHECK(CONS32_FRAMEBUFFER[0] == (initial ^ 5));
+    uint32_t initial = AEVUM_FRAMEBUFFER[0];
+    CHECK(queued_fill(AEVUM_GFX_AT_VBLANK));
+    CHECK(AEVUM_FRAMEBUFFER[0] == (initial ^ 5));
     if (sequencer) {
         CHECK(changed(before) == 0);
     }
-    uint32_t flips = *CONS32_RASTER_FLIPS_640;
+    uint32_t flips = *AEVUM_RASTER_FLIPS_640;
     CHECK(gfx_present(&fence) == OK && fence == flips + 1);
     CHECK(close_with_queue());
     return true;
@@ -129,7 +129,7 @@ static bool exercise(bool sequencer, bool guarded)
 
 int main(int argc, char **argv)
 {
-    bool sequencer = (*CONS32_IRQ_ENABLE & (1u << 8)) != 0;
+    bool sequencer = (*AEVUM_IRQ_ENABLE & (1u << 8)) != 0;
     bool trial = argc > 1 && argv[1][0] == 't';
     bool guarded = trial && sequencer;
 

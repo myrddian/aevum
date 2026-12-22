@@ -11,7 +11,7 @@
 
 const char *KernelRelease(void)
 {
-    return KERNEL_RELEASE "+" CONS32_BUILD_NUMBER;
+    return KERNEL_RELEASE "+" AEVUM_BUILD_NUMBER;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

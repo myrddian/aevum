@@ -10,9 +10,9 @@
 #include <gfx_working_set.h>
 #include "seq_internal.h"
 
-#include <cons32_gfx2.h>
-#include <cons32_device.h>
-#include <cons32_copper_blitter.h>
+#include <aevum_gfx2.h>
+#include <aevum_device.h>
+#include <aevum_copper_blitter.h>
 
 /* Graphics driver requests (ADR 0076, driver 1). Each operation checks
  * the device and claim it needs before accessing the hardware. */
@@ -61,7 +61,7 @@ static int32_t upload(uint32_t src, uint32_t words, uint32_t c)
     if (!owner()) {
         return KERR_REFUSED;
     }
-    if (CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) != CONS32_GFX2_UPLOAD_OPENED) {
+    if (AEVUM_GFX2_UPLOAD_STATE(*AEVUM_GFX2_UPLOAD_STATUS) != AEVUM_GFX2_UPLOAD_OPENED) {
         return KERR_INVALID;
     }
     stage = stage_take();
@@ -75,8 +75,8 @@ static int32_t upload(uint32_t src, uint32_t words, uint32_t c)
             stage_free(stage);
             return KERR_FAULT;
         }
-        if (__builtin_movew((volatile uint32_t *)CONS32_GFX2_UPLOAD_WINDOW, (const uint32_t *)stage, n)) {
-            *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_ABORT;
+        if (__builtin_movew((volatile uint32_t *)AEVUM_GFX2_UPLOAD_WINDOW, (const uint32_t *)stage, n)) {
+            *AEVUM_GFX2_UPLOAD_CONTROL = AEVUM_GFX2_UPLOAD_ABORT;
             stage_free(stage);
             return KERR_IO;
         }
@@ -99,8 +99,8 @@ static int32_t result(uint32_t out, uint32_t b, uint32_t c)
     }
     enabled = __builtin_rdctx(7);
     __builtin_di();
-    pair[0] = *CONS32_GFX2_COMMIT_RESULT;
-    pair[1] = *CONS32_GFX2_COMMIT_SEQ;
+    pair[0] = *AEVUM_GFX2_COMMIT_RESULT;
+    pair[1] = *AEVUM_GFX2_COMMIT_SEQ;
     if (enabled != 0) {
         __builtin_ei();
     }
@@ -112,26 +112,26 @@ static int32_t result(uint32_t out, uint32_t b, uint32_t c)
 static int32_t session(uint32_t task, uint32_t epoch, uint32_t check_epoch)
 {
     if (task != (uint32_t)TaskId()) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (!owner()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     if ((check_epoch & 1u) && epoch != GraphicsEpoch()) {
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
-    if ((check_epoch & 2u) && (!(*CONS32_GFX2_CONTROL & CONS32_GFX2_ONCE) ||
-                               *CONS32_VIDEO_RASTER != ((check_epoch >> 2) & 1u) ||
-                               *CONS32_MODE != (check_epoch >> 8))) {
-        return CONS32_DEVICE_CONFLICT;
+    if ((check_epoch & 2u) && (!(*AEVUM_GFX2_CONTROL & AEVUM_GFX2_ONCE) ||
+                               *AEVUM_VIDEO_RASTER != ((check_epoch >> 2) & 1u) ||
+                               *AEVUM_MODE != (check_epoch >> 8))) {
+        return AEVUM_DEVICE_CONFLICT;
     }
     if (check_epoch & GFX_SESSION_SLOT) {
-        uint32_t commit = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
-        if (commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING) {
-            return CONS32_DEVICE_BUSY;
+        uint32_t commit = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
+        if (commit == AEVUM_GFX2_COMMIT_VALIDATING || commit == AEVUM_GFX2_COMMIT_PENDING) {
+            return AEVUM_DEVICE_BUSY;
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* A sparse run in the transfer bank. Validate the entire span before
@@ -152,14 +152,14 @@ static int32_t patch(uint32_t src, uint32_t count, uint32_t epoch)
  * between the range check and the write. */
 int32_t gfx_apply_patch(const uint32_t *pairs, uint32_t count, uint32_t epoch)
 {
-    volatile uint32_t *base = CONS32_GFX2_SLOT(0);
+    volatile uint32_t *base = AEVUM_GFX2_SLOT(0);
     uint32_t enabled;
     int32_t result;
 
     for (uint32_t i = 0; i < count; i++) {
         uint32_t word = pairs[2u * i];
 
-        if (word < 32u * CONS32_GFX2_SLOT_WORDS || word >= 255u * CONS32_GFX2_SLOT_WORDS) {
+        if (word < 32u * AEVUM_GFX2_SLOT_WORDS || word >= 255u * AEVUM_GFX2_SLOT_WORDS) {
             return KERR_INVALID;
         }
     }
@@ -167,7 +167,7 @@ int32_t gfx_apply_patch(const uint32_t *pairs, uint32_t count, uint32_t epoch)
     __builtin_di();
     result = session(TaskId(), epoch, 1);
     if (!result && SceneLessee()) {
-        result = CONS32_DEVICE_BUSY;
+        result = AEVUM_DEVICE_BUSY;
     }
     if (!result) {
         for (uint32_t i = 0; i < count; i++) {
@@ -187,21 +187,21 @@ static int32_t route_current(uint32_t expected, uint32_t mode, uint32_t binding)
     uint32_t raster = mode & 1u;
     uint32_t route = binding & 3u;
     uint32_t front = 1u << (4u + raster);
-    uint32_t mask = 3u | front | CONS32_BUFFER_PENDING(route);
+    uint32_t mask = 3u | front | AEVUM_BUFFER_PENDING(route);
     uint32_t status = route | ((binding & 256u) ? front : 0);
-    const volatile uint32_t *flips = raster ? CONS32_RASTER_FLIPS_1024 : CONS32_RASTER_FLIPS_640;
+    const volatile uint32_t *flips = raster ? AEVUM_RASTER_FLIPS_1024 : AEVUM_RASTER_FLIPS_640;
 
     bool scene = (binding & 16u) != 0;
     if (scene && SceneLessee()) {
         return -1;
     }
     bool valid = !gfx_device_v2 && graphics_owned(sched_current()) && *flips == expected &&
-           (*CONS32_RASTER_BUFFER_STATUS & mask) == status && *CONS32_VIDEO_RASTER == raster &&
-           *CONS32_MODE == (mode >> 8) && *CONS32_RASTER_BUFFER_CONTROL == route && *flips == expected;
-    if (valid && (binding & 48u) && (*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY)) {
+           (*AEVUM_RASTER_BUFFER_STATUS & mask) == status && *AEVUM_VIDEO_RASTER == raster &&
+           *AEVUM_MODE == (mode >> 8) && *AEVUM_RASTER_BUFFER_CONTROL == route && *flips == expected;
+    if (valid && (binding & 48u) && (*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY)) {
         return 2;
     }
-    if (valid && scene && (*CONS32_VIDEO_STATUS & 3u)) {
+    if (valid && scene && (*AEVUM_VIDEO_STATUS & 3u)) {
         return 2;
     }
     return valid;
@@ -217,10 +217,10 @@ static int32_t column(uint32_t pos, uint32_t src, uint32_t epoch, uint32_t op)
 
     if (machine_compact || x + width > 128u || y >= 96u || !rows || rows > 96u - y ||
         (width > 1u && op != GFX_REQUEST_GLYPH_PAINT)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (op == GFX_REQUEST_GLYPH_COLUMN && driver_caller.copy_in(cells, src, rows * 4u)) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
     for (uint32_t i = 0; i < rows;) {
         kernel_lock();
@@ -234,22 +234,22 @@ static int32_t column(uint32_t pos, uint32_t src, uint32_t epoch, uint32_t op)
             words += width;
             uint32_t index = (y + i) * 128u + x;
             if (op == GFX_REQUEST_GLYPH_READ) {
-                cells[i] = CONS32_GLYPH_MAP[index];
+                cells[i] = AEVUM_GLYPH_MAP[index];
             } else if (width > 1u) {
-                if (__builtin_fillw(CONS32_GLYPH_MAP + index, src, width)) {
+                if (__builtin_fillw(AEVUM_GLYPH_MAP + index, src, width)) {
                     kernel_unlock();
-                    return CONS32_DEVICE_REFUSED;
+                    return AEVUM_DEVICE_REFUSED;
                 }
             } else {
-                CONS32_GLYPH_MAP[index] = op == GFX_REQUEST_GLYPH_PAINT ? src : cells[i];
+                AEVUM_GLYPH_MAP[index] = op == GFX_REQUEST_GLYPH_PAINT ? src : cells[i];
             }
         }
         kernel_unlock();
     }
     if (op == GFX_REQUEST_GLYPH_READ && driver_caller.copy_out(src, cells, rows * 4u)) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static int32_t capture(uint32_t pos, uint32_t dst, uint32_t epoch)
@@ -274,7 +274,7 @@ static int32_t desktop_rgb(uint32_t index, uint32_t b, uint32_t c)
     if (index >= 16u || b || c) {
         return KERR_INVALID;
     }
-    return CONS32_PALETTE[index] & 0xffffffu;
+    return AEVUM_PALETTE[index] & 0xffffffu;
 }
 
 /* Sample the commit before the start, just like a direct fence poll.
@@ -282,22 +282,22 @@ static int32_t desktop_rgb(uint32_t index, uint32_t b, uint32_t c)
 static int32_t fence(uint32_t stamp, uint32_t published, uint32_t reserved)
 {
     if (!owner() || reserved || published > 1u) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
-    uint32_t status = *CONS32_GFX2_STATUS;
-    uint32_t commit = CONS32_GFX2_COMMIT_STATE(status);
-    uint32_t start = *CONS32_GFX2_FRAME_COMMIT;
+    uint32_t status = *AEVUM_GFX2_STATUS;
+    uint32_t commit = AEVUM_GFX2_COMMIT_STATE(status);
+    uint32_t start = *AEVUM_GFX2_FRAME_COMMIT;
 
     if (start - stamp >= 0x80000000u) {
-        bool live = commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING;
-        return live ? CONS32_DEVICE_PENDING : CONS32_DEVICE_CONFLICT;
+        bool live = commit == AEVUM_GFX2_COMMIT_VALIDATING || commit == AEVUM_GFX2_COMMIT_PENDING;
+        return live ? AEVUM_DEVICE_PENDING : AEVUM_DEVICE_CONFLICT;
     }
-    if (!published || *CONS32_GFX2_PUBLISHED_COMMIT - stamp < 0x80000000u) {
-        return CONS32_DEVICE_OK;
+    if (!published || *AEVUM_GFX2_PUBLISHED_COMMIT - stamp < 0x80000000u) {
+        return AEVUM_DEVICE_OK;
     }
-    bool bad = (status & CONS32_GFX2_INLINE_CP) && (status & CONS32_GFX2_LIST_ERROR) &&
-               *CONS32_GFX2_FRAME_COMMIT == stamp;
-    return bad ? CONS32_DEVICE_INVALID : CONS32_DEVICE_PENDING;
+    bool bad = (status & AEVUM_GFX2_INLINE_CP) && (status & AEVUM_GFX2_LIST_ERROR) &&
+               *AEVUM_GFX2_FRAME_COMMIT == stamp;
+    return bad ? AEVUM_DEVICE_INVALID : AEVUM_DEVICE_PENDING;
 }
 
 /* A V1 sprite changes as a unit. Require the same route, renderer and
@@ -309,7 +309,7 @@ int32_t gfx_apply_sprite(const uint32_t *words, uint32_t flips, uint32_t binding
     uint32_t slot = (binding >> 9) & 127u;
     __builtin_di();
     int32_t result = route_current(flips, mode, (binding & 0x103u) | 16u);
-    if (result == 1 && __builtin_movew(CONS32_SPRITE(slot), words, 16)) {
+    if (result == 1 && __builtin_movew(AEVUM_SPRITE(slot), words, 16)) {
         result = -1;
     }
     if (enabled) {
@@ -336,13 +336,13 @@ static int32_t poll_frame(uint32_t stamp, uint32_t epoch, uint32_t flags)
     int32_t status = session(TaskId(), epoch, check);
 
     if (status) {
-        return (flags & GFX_POLL_ROUTE) ? CONS32_DEVICE_CONFLICT : status;
+        return (flags & GFX_POLL_ROUTE) ? AEVUM_DEVICE_CONFLICT : status;
     }
     status = fence(stamp, flags & GFX_POLL_PUBLISHED, 0);
     if (!status && (flags & GFX_POLL_SLOT)) {
-        uint32_t commit = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
-        if (commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING) {
-            return CONS32_DEVICE_PENDING;
+        uint32_t commit = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
+        if (commit == AEVUM_GFX2_COMMIT_VALIDATING || commit == AEVUM_GFX2_COMMIT_PENDING) {
+            return AEVUM_DEVICE_PENDING;
         }
     }
     return status;
@@ -363,27 +363,27 @@ static int32_t decline_push(uint32_t src, uint32_t descriptor, uint32_t epoch)
  * lost binding declines before any write. The caller then waits normally. */
 int32_t gfx_take_part(uint32_t stamp, uint32_t epoch, uint32_t flags)
 {
-    volatile uint32_t *record = CONS32_GFX2_SLOT(GFX2_SLOT_GATES);
+    volatile uint32_t *record = AEVUM_GFX2_SLOT(GFX2_SLOT_GATES);
     uint32_t check = (flags & ~3u) | 3u | GFX_SESSION_SLOT;
     if (session(TaskId(), epoch, check) || SceneLessee() || record[GFX2_SCENE_WRITER] ||
-        record[GFX2_SCENE_AUTHOR] || !GFX2_REACHED(*CONS32_GFX2_FRAME_COMMIT, stamp) ||
-        ((flags & GFX_TAKE_PUBLISHED) && !GFX2_REACHED(*CONS32_GFX2_PUBLISHED_COMMIT, stamp))) {
+        record[GFX2_SCENE_AUTHOR] || !GFX2_REACHED(*AEVUM_GFX2_FRAME_COMMIT, stamp) ||
+        ((flags & GFX_TAKE_PUBLISHED) && !GFX2_REACHED(*AEVUM_GFX2_PUBLISHED_COMMIT, stamp))) {
         return 0;
     }
     if (flags & GFX_TAKE_SCENE) {
-        uint32_t frame = CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[GFX2_FRAME_FLAGS];
+        uint32_t frame = AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME)[GFX2_FRAME_FLAGS];
         if ((record[2] || (frame & GFX2_FRAME_FLIP_SCENE)) &&
-            !GFX2_REACHED(*CONS32_GFX2_FRAME_COMMIT, record[3])) {
+            !GFX2_REACHED(*AEVUM_GFX2_FRAME_COMMIT, record[3])) {
             return 0;
         }
-        CONS32_GFX2_LIST[GFX2_SCENE_GATE] = GFX2_JUMP(GFX2_LIST_END);
-        CONS32_GFX2_SLOT(GFX2_SLOT_FRAME)[GFX2_FRAME_FLAGS] &= ~GFX2_FRAME_FLIP_SCENE;
+        AEVUM_GFX2_LIST[GFX2_SCENE_GATE] = GFX2_JUMP(GFX2_LIST_END);
+        AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME)[GFX2_FRAME_FLAGS] &= ~GFX2_FRAME_FLIP_SCENE;
         record[2] = 0;
     } else {
         /* These three slot numbers are the scene's VRAM staging surfaces. */
         for (uint32_t i = 17; i <= 19; i++) {
-            if (CONS32_GFX2_SLOT(i)[3] & 0x80000000u) {
-                CONS32_GFX2_SLOT(i)[3] = 0;
+            if (AEVUM_GFX2_SLOT(i)[3] & 0x80000000u) {
+                AEVUM_GFX2_SLOT(i)[3] = 0;
             }
         }
     }
@@ -394,18 +394,18 @@ int32_t gfx_take_part(uint32_t stamp, uint32_t epoch, uint32_t flags)
  * handles refusal and lease cleanup on its ordinary path. */
 int32_t gfx_settle(uint32_t seq, uint32_t epoch, uint32_t flags)
 {
-    if (session(TaskId(), epoch, flags | 3u) || SceneLessee() || *CONS32_GFX2_COMMIT_SEQ != seq) {
+    if (session(TaskId(), epoch, flags | 3u) || SceneLessee() || *AEVUM_GFX2_COMMIT_SEQ != seq) {
         return 0;
     }
-    uint32_t state = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
-    if (state == CONS32_GFX2_COMMIT_VALIDATING) {
+    uint32_t state = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
+    if (state == AEVUM_GFX2_COMMIT_VALIDATING) {
         return 2;
     }
-    if (state == CONS32_GFX2_COMMIT_REFUSED) {
+    if (state == AEVUM_GFX2_COMMIT_REFUSED) {
         return 0;
     }
-    if (state == CONS32_GFX2_COMMIT_PENDING) {
-        *CONS32_GFX2_CONTROL = CONS32_GFX2_ONCE;
+    if (state == AEVUM_GFX2_COMMIT_PENDING) {
+        *AEVUM_GFX2_CONTROL = AEVUM_GFX2_ONCE;
     }
     return 1;
 }

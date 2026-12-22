@@ -6,7 +6,7 @@
 
 # Sourced by graphics.sh. Capture each published list while its guest waits in GetChar.
 echo 'device op size edges pixels/edge'
-build/cons32-videobench --transfers
+build/aevum-videobench --transfers
 start video
 keys 'run /BIN/GB\n'
 clocks "$STEP_CLOCKS"

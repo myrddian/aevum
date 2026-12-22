@@ -12,7 +12,7 @@
 // once more than it has rows (30), so row 0 holds line 11 and row 29 holds "end". The cursor is
 // at x = 3, y = 29, so CURSOR reads 0x1D03 and main returns it. Text RAM row 0 begins
 // "line 11": the character at column 5 is '1' (byte offset 10) and its attribute is 7.
-#include <cons32.h>
+#include <aevum.h>
 
 int main(void)
 {
@@ -22,10 +22,10 @@ int main(void)
         Print("line %d\n", i);
     }
     Print("end");
-    if (CONS32_TEXT_RAM[10] != '1' || CONS32_TEXT_RAM[11] != 7 || CONS32_TEXT_RAM[0] != 'l') {
+    if (AEVUM_TEXT_RAM[10] != '1' || AEVUM_TEXT_RAM[11] != 7 || AEVUM_TEXT_RAM[0] != 'l') {
         return 1;
     }
-    return (int)*CONS32_CURSOR;
+    return (int)*AEVUM_CURSOR;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

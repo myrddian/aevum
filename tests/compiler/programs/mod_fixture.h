@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include "../../../system/libsnd/mod.h"
 
 static U0 ModFixture(U8 *data, const char *tag, U32 count)

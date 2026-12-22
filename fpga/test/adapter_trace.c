@@ -24,71 +24,71 @@
 
 enum { BUSY = 1 };
 
-static uint8_t state[CONS32_DEVICE_BYTES];
+static uint8_t state[AEVUM_DEVICE_BYTES];
 
 static uint64_t bus(uint32_t command, uint32_t address, uint32_t data, uint32_t lanes)
 {
-    return cons32_devices_bus_profile(state, command, address, data, lanes, CONS32_BUS_PROFILE_V5_1);
+    return aevum_devices_bus_profile(state, command, address, data, lanes, AEVUM_BUS_PROFILE_V5_1);
 }
 
 uint32_t transact(uint32_t command, uint32_t address, uint32_t data, uint32_t lanes)
 {
     uint64_t reply = bus(command, address, data, lanes);
-    cons32_devices_tick(state);
+    aevum_devices_tick(state);
     uint32_t refusal = 0;
-    if (reply & CONS32_BUS_ERROR) {
+    if (reply & AEVUM_BUS_ERROR) {
         refusal = 7;
-    } else if (reply & CONS32_BUS_REFUSED) {
-        refusal = (uint32_t)(reply >> CONS32_BUS_REFUSAL_SHIFT) & 0xffu;
+    } else if (reply & AEVUM_BUS_REFUSED) {
+        refusal = (uint32_t)(reply >> AEVUM_BUS_REFUSAL_SHIFT) & 0xffu;
     }
-    uint32_t value = command == CONS32_BUS_READ && refusal == 0 ? (uint32_t)reply : 0;
+    uint32_t value = command == AEVUM_BUS_READ && refusal == 0 ? (uint32_t)reply : 0;
     printf("A %u %08x %08x %x %08x %u\n", command, address, data, lanes, value, refusal);
     return value;
 }
 
 uint32_t get(uint32_t address)
 {
-    return transact(CONS32_BUS_READ, address, 0, 15);
+    return transact(AEVUM_BUS_READ, address, 0, 15);
 }
 
 void put(uint32_t address, uint32_t value)
 {
-    transact(CONS32_BUS_WRITE, address, value, 15);
+    transact(AEVUM_BUS_WRITE, address, value, 15);
 }
 
 void poll(uint32_t address)
 {
     uint32_t value;
     do {
-        value = (uint32_t)bus(CONS32_BUS_READ, address, 0, 15);
-        cons32_devices_tick(state);
+        value = (uint32_t)bus(AEVUM_BUS_READ, address, 0, 15);
+        aevum_devices_tick(state);
     } while (value == BUSY);
     printf("P %08x %08x\n", address, value);
 }
 
 void mount(uint32_t target, uint32_t sectors, uint32_t read_only)
 {
-    assert(cons32_adapter_mount(state, target, sectors, read_only));
-    cons32_devices_tick(state);
+    assert(aevum_adapter_mount(state, target, sectors, read_only));
+    aevum_devices_tick(state);
     printf("M %u %08x %u\n", target, sectors, read_only);
 }
 
 void interrupt(void)
 {
-    uint32_t pending = (uint32_t)bus(CONS32_BUS_READ, IRQ_PENDING, 0, 15) >> 3 & 1u;
-    bus(CONS32_BUS_WRITE, IRQ_ACK, 8, 15);
+    uint32_t pending = (uint32_t)bus(AEVUM_BUS_READ, IRQ_PENDING, 0, 15) >> 3 & 1u;
+    bus(AEVUM_BUS_WRITE, IRQ_ACK, 8, 15);
     printf("Q %u\n", pending);
 }
 
 void reset_machine(void)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     printf("R\n");
 }
 
 static void fill_block(uint8_t *block, uint32_t seed)
 {
-    for (uint32_t index = 0; index < CONS32_SECTOR_BYTES / 2; index++) {
+    for (uint32_t index = 0; index < AEVUM_SECTOR_BYTES / 2; index++) {
         block[2 * index] = (uint8_t)(seed + index);
         block[2 * index + 1] = (uint8_t)((seed + index) >> 8);
     }
@@ -97,7 +97,7 @@ static void fill_block(uint8_t *block, uint32_t seed)
 static uint32_t block_sum(const uint8_t *block)
 {
     uint32_t sum = 0;
-    for (uint32_t index = 0; index < CONS32_SECTOR_BYTES / 2; index++) {
+    for (uint32_t index = 0; index < AEVUM_SECTOR_BYTES / 2; index++) {
         sum += (uint32_t)(block[2 * index] | block[2 * index + 1] << 8) * (index + 1);
     }
     return sum;
@@ -106,22 +106,22 @@ static uint32_t block_sum(const uint8_t *block)
 void serve(bool v9, uint32_t success, uint32_t seed)
 {
     uint32_t target = 0, lba, tag, command, edges = 0;
-    uint8_t block[CONS32_SECTOR_BYTES];
-    while ((command = v9 ? cons32_disk_request(state, &lba, &tag, block)
-                         : cons32_adapter_request(state, &target, &lba, &tag, block)) == 0) {
-        cons32_devices_tick(state);
+    uint8_t block[AEVUM_SECTOR_BYTES];
+    while ((command = v9 ? aevum_disk_request(state, &lba, &tag, block)
+                         : aevum_adapter_request(state, &target, &lba, &tag, block)) == 0) {
+        aevum_devices_tick(state);
         assert(++edges < 4);
     }
     if (edges != 0) {
         printf("E %u\n", edges);
     }
-    uint32_t argument = command == CONS32_ADAPTER_WRITE ? block_sum(block) : seed;
+    uint32_t argument = command == AEVUM_ADAPTER_WRITE ? block_sum(block) : seed;
     fill_block(block, seed);
     printf("H %u %08x %u %u %08x\n", target, lba, command, success, argument);
     if (v9) {
-        assert(cons32_disk_reply(state, command, lba, tag, success, block));
+        assert(aevum_disk_reply(state, command, lba, tag, success, block));
     } else {
-        assert(cons32_adapter_reply(state, target, lba, tag, success, block));
+        assert(aevum_adapter_reply(state, target, lba, tag, success, block));
     }
 }
 
@@ -178,8 +178,8 @@ void request_sense(uint32_t target, uint8_t allocation)
 
 int main(void)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    assert(cons32_disk_service(state, CONS32_DISK_EXTERNAL));
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    assert(aevum_disk_service(state, AEVUM_DISK_EXTERNAL));
     mount(0, 100, 0);
     mount(1, 100, 1);
     mount(9, UINT32_MAX, 0);

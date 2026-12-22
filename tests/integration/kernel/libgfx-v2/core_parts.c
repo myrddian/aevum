@@ -54,11 +54,11 @@ int32_t core_settle(void)
 {
     int32_t status = gfx2_commit_settle();
 
-    for (uint32_t i = 0; status == CONS32_DEVICE_PENDING && i < 100000u; i++) {
+    for (uint32_t i = 0; status == AEVUM_DEVICE_PENDING && i < 100000u; i++) {
         TaskYield();
         status = gfx2_commit_settle();
     }
-    return status == CONS32_DEVICE_OK ? 0 : __LINE__;
+    return status == AEVUM_DEVICE_OK ? 0 : __LINE__;
 }
 
 int32_t core_started(uint32_t stamp)

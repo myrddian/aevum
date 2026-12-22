@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The glyph plane test rig, peripherals v10 (ADR 0030 §1–§3). Addresses are spelled out so that
 // the tests state the contract independently of the bindings.
@@ -38,7 +38,7 @@ glyph_rig_make :: proc() -> Glyph_Rig {
 		devices = make([]byte, cpu.DEVICE_BYTES),
 		rgb     = make([]byte, 3 * cpu.HIRES_BYTES),
 	}
-	cpu.cons32_devices_reset(&rig.devices[0], cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(&rig.devices[0], cpu.RAM_BYTES)
 	return rig
 }
 
@@ -50,13 +50,13 @@ glyph_rig_destroy :: proc(rig: ^Glyph_Rig) {
 
 @(private)
 glyph_reg :: proc(t: ^testing.T, rig: ^Glyph_Rig, offset, value: u32) {
-	reply := cpu.cons32_devices_bus(&rig.devices[0], .Write, cpu.VIDEO_BASE + offset, value, 15)
+	reply := cpu.aevum_devices_bus(&rig.devices[0], .Write, cpu.VIDEO_BASE + offset, value, 15)
 	testing.expect_value(t, reply, cpu.BUS_READY)
 }
 
 @(private)
 glyph_gfx_word :: proc(t: ^testing.T, rig: ^Glyph_Rig, address, value: u32) {
-	reply := cpu.cons32_video_bus(&rig.devices[0], .Write, address, value, 15, 1)
+	reply := cpu.aevum_video_bus(&rig.devices[0], .Write, address, value, 15, 1)
 	testing.expect_value(t, reply, cpu.BUS_READY)
 }
 
@@ -91,7 +91,7 @@ glyph_raster_fill :: proc(t: ^testing.T, rig: ^Glyph_Rig, x, y, rows: u32) {
 @(private)
 glyph_peek :: proc(rig: ^Glyph_Rig, offset: u32) -> u32 {
 	value: u32
-	cpu.cons32_video_peek(&rig.devices[0], offset, &value)
+	cpu.aevum_video_peek(&rig.devices[0], offset, &value)
 	return value
 }
 
@@ -99,7 +99,7 @@ glyph_peek :: proc(rig: ^Glyph_Rig, offset: u32) -> u32 {
 glyph_vblank :: proc(rig: ^Glyph_Rig) {
 	frame := glyph_peek(rig, 0x008)
 	for _ in 0..<300_000 {
-		cpu.cons32_devices_tick(&rig.devices[0])
+		cpu.aevum_devices_tick(&rig.devices[0])
 		if glyph_peek(rig, 0x008) != frame {
 			return
 		}
@@ -109,7 +109,7 @@ glyph_vblank :: proc(rig: ^Glyph_Rig) {
 @(private)
 glyph_compose :: proc(t: ^testing.T, rig: ^Glyph_Rig) -> bool {
 	width, height: u32
-	ok := cpu.cons32_video_compose(&rig.devices[0], &rig.rgb[0], u32(len(rig.rgb)), &width, &height)
+	ok := cpu.aevum_video_compose(&rig.devices[0], &rig.rgb[0], u32(len(rig.rgb)), &width, &height)
 	return testing.expect_value(t, ok, u32(1))
 }
 

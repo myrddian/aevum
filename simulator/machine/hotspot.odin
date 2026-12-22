@@ -7,7 +7,7 @@
 package machine
 
 import "core:math/rand"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // At 16 MHz, the default picks one guest edge in each millisecond.
 HOTSPOT_DEFAULT_PERIOD :: 16_000
@@ -113,7 +113,7 @@ hotspot_advance :: proc(machine: ^Machine, edges: u32) {
 	state := machine.cpu_state
 	if cpu.Phase(observe(state, .Phase)) == .Interrupt_Wait {
 		p.idle += 1
-	} else if cpu.cons32_cpu_observe(state, .Native_Count) == 0 {
+	} else if cpu.aevum_cpu_observe(state, .Native_Count) == 0 {
 		p.unknown += 1
 	} else {
 		hotspot_running_pc(p, observe(state, .IR_Address))

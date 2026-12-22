@@ -142,13 +142,13 @@ static int32_t read_version(KPath *path, uint8_t *buf, uint32_t max, uint32_t of
         available = offset < target.entry.size ? target.entry.size - offset : 0;
         uint32_t bytes = max < available ? max : available;
         bool direct = false;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         direct = frame != 0 && disk_file_pin(frame, buf, bytes);
 #else
         (void)frame;
 #endif
         result = chain_read(target.entry.cluster, buf, bytes, offset, direct);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         if (direct) {
             disk_file_unpin();
         }

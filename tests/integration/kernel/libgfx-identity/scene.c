@@ -24,7 +24,7 @@ static int32_t priorities(void)
 {
     static const uint8_t order[4][2] = {{3, 0}, {0, 3}, {1, 1}, {2, 1}};
 
-    Cons32GfxSprite shared = {420, 60, 0, 0, 1020, 4, 4, CONS32_GFX_SPRITE_ENABLE, 3, 2,
+    AevumGfxSprite shared = {420, 60, 0, 0, 1020, 4, 4, AEVUM_GFX_SPRITE_ENABLE, 3, 2,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     for (uint32_t i = 0; i < 8u; i++) {
@@ -55,8 +55,8 @@ static int32_t sprites(void)
     OK(gfx_sprites_disable(0, 128));
     for (uint32_t i = 0; i < 6u; i++) {
         int32_t turn = 4096 * (int32_t)(i + 1u);
-        Cons32GfxSprite sprite = {90 + 95 * (int32_t)i, 200, 20, 20, SPRITE_TILE + i, 5, 5,
-                                  CONS32_GFX_SPRITE_ENABLE | CONS32_GFX_SPRITE_AFFINE, i & 3u,
+        AevumGfxSprite sprite = {90 + 95 * (int32_t)i, 200, 20, 20, SPRITE_TILE + i, 5, 5,
+                                  AEVUM_GFX_SPRITE_ENABLE | AEVUM_GFX_SPRITE_AFFINE, i & 3u,
                                   i + 2u, {0, 0, 0, 0}, {0, 0, 0, 0}};
         sprite.matrix.pa = gfx_cos(turn) / 2;
         sprite.matrix.pb = -gfx_sin(turn) / 2;
@@ -73,7 +73,7 @@ static int32_t sprites(void)
  * for before the other. Checkpoint 12: the first 64 of 128 sprites disabled. */
 static int32_t placed(void)
 {
-    Cons32GfxComposition window = {1, 100, 60, {120, 80, 200, 150}, KEY};
+    AevumGfxComposition window = {1, 100, 60, {120, 80, 200, 150}, KEY};
     uint32_t fence = 0;
 
     OK(gfx_scene_size(320, 240, 0x2E));
@@ -103,7 +103,7 @@ static int32_t placed(void)
  * entries by a frame of their own first. */
 static int32_t crowded(void)
 {
-    Cons32GfxSprite sprite = {0, 300, 0, 0, 0, 2, 2, CONS32_GFX_SPRITE_ENABLE, 3, 0,
+    AevumGfxSprite sprite = {0, 300, 0, 0, 0, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 3, 0,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
     uint16_t entry;
 
@@ -137,7 +137,7 @@ static int32_t kept_at_close(void)
 
     OK(gfx_map_upload(0, 3, &entry, 2));
     OK(gfx_close());
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     PART(raster());
     OK(gfx_scene_size(640, 480, 0x44));
     PART(whole_screen());
@@ -164,13 +164,13 @@ static int32_t slots_reused(void)
         OK(gfx_fill(10, 6 * i, 12, 6, 0x20));
     }
     OK(gfx_flush(0, &fence));
-    OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     PART(scene_show(16));
 
     /* Checkpoint 17: the four sprites' tiles are written again, so the V2 driver loads them
      * anew, and a sprite that it places before them takes their place in TRAM. Their tile bases
      * change though no call has changed the sprites. */
-    Cons32GfxSprite first = {500, 300, 0, 0, 5000, 2, 2, CONS32_GFX_SPRITE_ENABLE, 3, 4,
+    AevumGfxSprite first = {500, 300, 0, 0, 5000, 2, 2, AEVUM_GFX_SPRITE_ENABLE, 3, 4,
                              {65536, 0, 0, 65536}, {0, 0, 0, 0}};
     OK(gfx_tile_upload(SPRITE_TILE, (const uint8_t *)art, sizeof(art)));
     OK(gfx_tile_upload(5000, (const uint8_t *)art[20], 4u * 32u));
@@ -183,7 +183,7 @@ static int32_t slots_reused(void)
  * table added at checkpoint 18 needs a separate extent, even with the run already resident. */
 static int32_t wrapped_and_table(void)
 {
-    Cons32GfxSprite sprite = {300, 200, 0, 0, 8184, 64, 64, CONS32_GFX_SPRITE_ENABLE, 1, 3,
+    AevumGfxSprite sprite = {300, 200, 0, 0, 8184, 64, 64, AEVUM_GFX_SPRITE_ENABLE, 1, 3,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
     uint32_t fence = 0;
 
@@ -192,9 +192,9 @@ static int32_t wrapped_and_table(void)
     OK(gfx_scene_sprite(0, &sprite));
     OK(gfx_scene_submit(&fence));
     OK(gfx_scene_wait(fence));
-    OK(gfx_copper_begin(CONS32_GFX_COPPER_SCENE));
-    OK(gfx_copper_move(21, CONS32_COPPER_BACKDROP, 0x39));
-    OK(gfx_copper_move(21, CONS32_COPPER_BACKDROP, 0x47));
+    OK(gfx_copper_begin(AEVUM_GFX_COPPER_SCENE));
+    OK(gfx_copper_move(21, AEVUM_COPPER_BACKDROP, 0x39));
+    OK(gfx_copper_move(21, AEVUM_COPPER_BACKDROP, 0x47));
     OK(gfx_copper_commit(NULL));
     return scene_show(18);
 }

@@ -9,12 +9,12 @@
 /* Recording one transfer in the batch (v2_batch.c): the reservation, the surface slots of its
  * operands and the append, with a flush where the batch has no room or no slot left. */
 
-Cons32DeviceStatus gfx2_record(const Gfx2Transfer *transfer)
+AevumDeviceStatus gfx2_record(const Gfx2Transfer *transfer)
 {
     uint32_t charge = gfx2_charge(transfer);
-    Cons32DeviceStatus status = gfx2_reserve(1, charge, true);
+    AevumDeviceStatus status = gfx2_reserve(1, charge, true);
 
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         gfx2_append(transfer, charge);
     }
     return status;
@@ -28,27 +28,27 @@ static uint32_t operand_slot(const GfxSurface *surface, uint32_t format, uint32_
 }
 
 /* A batch with no surface slot left for the operands is flushed, and the new one has them. */
-Cons32DeviceStatus gfx2_record_on(Gfx2Transfer *t, const GfxSurface *source,
+AevumDeviceStatus gfx2_record_on(Gfx2Transfer *t, const GfxSurface *source,
                                   const GfxSurface *destination, bool sleeps)
 {
     uint32_t format = t->op == GFX2_OP_EXPAND ? GFX2_FORMAT_1BPP : GFX2_FORMAT_8BPP;
     uint32_t charge = gfx2_charge(t);
-    Cons32DeviceStatus status = gfx2_reserve(1, charge, sleeps);
+    AevumDeviceStatus status = gfx2_reserve(1, charge, sleeps);
 
-    for (uint32_t attempt = 0; status == CONS32_DEVICE_OK; attempt++) {
+    for (uint32_t attempt = 0; status == AEVUM_DEVICE_OK; attempt++) {
         uint32_t from = operand_slot(source, format, t->source);
         uint32_t to = operand_slot(destination, GFX2_FORMAT_8BPP, t->destination);
         if ((source == NULL || from != 0) && to != 0) {
             t->source = from;
             t->destination = to;
             gfx2_append(t, charge);
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
         if (attempt != 0) {
-            return CONS32_DEVICE_IO;
+            return AEVUM_DEVICE_IO;
         }
         status = gfx2_flush_full(sleeps);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             status = gfx2_reserve(1, charge, sleeps);
         }
     }

@@ -6,7 +6,7 @@
 
 #include "basic.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -70,7 +70,7 @@ static bool command(Parser *p)
     } else if (keyword(p, "SAVE")) {
         file_command(p, true);
     } else if (keyword(p, "HELP")) {
-        cons32_puts(
+        aevum_puts(
             "Enter numbered lines, or just a number to delete. Try:\n"
             "10 FOR I = 1 TO 5\n20 PRINT I; \" squared is \"; I*I\n30 NEXT I\nRUN\n"
             "LIST  RUN  CONT  RENUM  NEW  LOAD file  SAVE file  QUIT   Esc breaks a run.\n"
@@ -98,12 +98,12 @@ int main(int argc, char **argv)
     reset();
     bool interactive = !PipeInput();
     if (interactive) {
-        cons32_puts("CONS-32 BASIC   Type HELP for examples or QUIT to exit.\n");
+        aevum_puts("AEVUM BASIC   Type HELP for examples or QUIT to exit.\n");
     }
     for (;;) {
         char line[MAX_INPUT + 1];
         if (interactive) {
-            cons32_puts("BASIC> ");
+            aevum_puts("BASIC> ");
         }
         const char *error;
         if (!read_line(line, &error)) {

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_TRANSFER_H
-#define CONS32_LISP_TRANSFER_H
+#ifndef AEVUM_LISP_TRANSFER_H
+#define AEVUM_LISP_TRANSFER_H
 
 #include "execution.h"
 

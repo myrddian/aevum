@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GRAPHICS_LAYOUT_H
-#define CONS32_GRAPHICS_LAYOUT_H
+#ifndef AEVUM_GRAPHICS_LAYOUT_H
+#define AEVUM_GRAPHICS_LAYOUT_H
 
 #include "internal.h"
 
@@ -30,13 +30,13 @@ extern const GraphicsLayout graphics_layout_v2;
 
 static inline bool graphics_is_compact(const uint8_t *state)
 {
-    return reg_read(state, GRAPHICS_SELECT) == CONS32_GRAPHICS_COMPACT;
+    return reg_read(state, GRAPHICS_SELECT) == AEVUM_GRAPHICS_COMPACT;
 }
 
 static inline bool graphics_is_v2(const uint8_t *state)
 {
     uint32_t profile = reg_read(state, GRAPHICS_SELECT);
-    return profile == CONS32_GRAPHICS_V2 || profile == CONS32_GRAPHICS_COMPACT;
+    return profile == AEVUM_GRAPHICS_V2 || profile == AEVUM_GRAPHICS_COMPACT;
 }
 
 static inline const GraphicsLayout *graphics_layout(const uint8_t *state)

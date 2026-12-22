@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_SSA_LOWER_H
-#define CONS32_COMPILER_SSA_LOWER_H
+#ifndef AEVUM_COMPILER_SSA_LOWER_H
+#define AEVUM_COMPILER_SSA_LOWER_H
 
 #include "ssa.h"
 #include "stack_locals.h"
@@ -77,10 +77,10 @@ void ssa_lower_bind_labels(SsaFunc *f, Image *im);
 /* The position in block b of the last operation whose value b passes to a successor, or -1. */
 int ssa_lower_last_passed(SsaLower *lo, int b);
 
-/* Step 4 (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, "Step 4: stack allocation").
+/* Step 4 (archive/designs/2026-11-30-compiler-ssa-design.md, "Step 4: stack allocation").
  * The function's own part of the data stack holds, bottom-up, nslots slot positions and then the
  * temporaries of the instruction at hand. The first arg_words positions are the words the caller
- * pushed (docs/adr/0034-stack-resident-locals.md), the rest are opened in the entry block, by
+ * pushed (archive/adr/0034-stack-resident-locals.md), the rest are opened in the entry block, by
  * their first store or a LIT 0 (ssa_open.c), and dropped at each return, which first PUTs the
  * result over position 0. Block boundaries hold no temporaries: a word that crosses one is a block
  * parameter with a home, written by the parallel copy at each predecessor's exit (ssa_edges.c).

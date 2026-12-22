@@ -5,13 +5,13 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# Logo on CONS-32
+# Logo on ÆVUM
 
 The native program `/BIN/LOGO` includes a [Logo interpreter](../lang/logo-v1.md),
 an animated turtle, a project gallery, six challenges and ten illustrated
 examples with editable code. It uses the same
 480 × 320 paper on both graphics devices. A step is one pixel.
-See the [Logo roadmap](../../docs/superpowers/plans/2026-12-13-logo-roadmap.md)
+See the [Logo roadmap](../../archive/plans/2026-12-13-logo-roadmap.md)
 for completed milestones and planned features.
 
 Plain `make` installs the same `/BIN/LOGO` in the V2 desktop and shell
@@ -136,7 +136,7 @@ are possible inside parentheses.
 ## Keeping your work
 
 The four Logo launch targets above use [a personal disk](../../tools/logo-session.sh).
-V2 uses `$HOME/.cons32/logo/v2.img` and V1 uses `$HOME/.cons32/logo/v1.img`.
+V2 uses `$HOME/.aevum/logo/v2.img` and V1 uses `$HOME/.aevum/logo/v1.img`.
 The first launch copies the matching system image once. Subsequent launches
 reuse that image, including its installed programs. Switching modes changes
 `/SYS/BOOT.CFG` on a staged copy. Only one launcher can use a disk at once.
@@ -145,8 +145,8 @@ for another child or a fresh install. For example, these commands share
 one V2 workspace.
 
 ```sh
-LOGO_HOME="$HOME/.cons32/ada" make run-logo-v2
-LOGO_HOME="$HOME/.cons32/ada" make run-logo-gui-v2
+LOGO_HOME="$HOME/.aevum/ada" make run-logo-v2
+LOGO_HOME="$HOME/.aevum/ada" make run-logo-gui-v2
 ```
 
 The ordinary `make run-gui` and `make run-gui-v2` targets use temporary

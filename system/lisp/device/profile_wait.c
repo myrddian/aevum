@@ -6,8 +6,8 @@
 
 #include "../device_bridge.h"
 
-#if __CONS32_PROFILE__
-#include <cons32_snd.h>
+#if __AEVUM_PROFILE__
+#include <aevum_snd.h>
 #include <kernel.h>
 
 #define MAX_EDGE_DELAY 0x7fffffffu

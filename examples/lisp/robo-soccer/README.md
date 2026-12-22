@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 Robo-Soccer
+# ÆVUM Robo-Soccer
 
 A 1v1 genetic programming demo. A Lisp population breeds conditional programs for
 autonomous robots. The desktop shows a live training match, charts the best
@@ -16,7 +16,7 @@ shows both source trees and the latest action chosen by each robot.
 
 ## Build and play
 
-Build and boot the [standard system disk](../../../README.md#start-the-lisp-repl).
+Build and boot the [standard system disk](../../../docs/guide/lisp.md#start-the-lisp-repl).
 At the guest shell, enter `run robolisp`.
 
 The image build compiles the trainer, demo orchestration and their initializers into
@@ -56,8 +56,8 @@ match with two fixed programs. For training and the full set of controls,
 boot the V2 system image.
 
 ```sh
-PATH="/usr/bin:$PATH" make build/cons32-desktop build/kernel.c32n build/system-v2.img
-build/cons32-desktop --graphics v2 --disk build/system-v2.img --disk-volatile build/kernel.c32n
+PATH="/usr/bin:$PATH" make build/aevum-desktop build/kernel.c32n build/system-v2.img
+build/aevum-desktop --graphics v2 --disk build/system-v2.img --disk-volatile build/kernel.c32n
 ```
 
 Enter `run /DEMO/ROBO2` at the guest shell. This launcher uses LIBG2 for
@@ -92,7 +92,7 @@ pipelined V2 renderers with V1 at kickoff and every tick through full time.
 
 ## Simulation and evolution
 
-The [rules plan](../../../docs/superpowers/plans/2026-11-28-robo-soccer.md)
+The [rules plan](../../../archive/plans/2026-11-28-robo-soccer.md)
 maps the RoboCupJunior Entry 1v1 rules into the demo. Matches use two
 five-second halves at 60 fixed physics ticks per second. Each candidate gets
 paired starts against all three baseline bots. Win, draw, and loss score three,
@@ -117,14 +117,14 @@ Run `make test-robo-soccer` for host-side fixtures that cover
 kickoff, halftime, goal and wall contact, the stalled-ball reset, kick range,
 the recorded score cap, and deterministic replay.
 
-To check the compact guest, build `build/cons32-mcp`, `build/kernel.c32n` and
+To check the compact guest, build `build/aevum-mcp`, `build/kernel.c32n` and
 `build/shell.img`, then run the pitch, movement, HUD, music and exit checks.
 
 ```sh
-python3 -B tests/integration/robo_soccer_compact.py build/cons32-mcp build/kernel.c32n build/shell.img
+python3 -B tests/integration/robo_soccer_compact.py build/aevum-mcp build/kernel.c32n build/shell.img
 ```
 
-See the [performance profile](../../../docs/research/robo-soccer-performance.md)
+See the [performance profile](../../../archive/research/robo-soccer-performance.md)
 for measured guest clocks, generated instructions, and CPU and compiler experiments.
 
 <!--

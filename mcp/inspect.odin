@@ -6,8 +6,8 @@
 
 package mcp
 
-import hw "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import hw "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // The cpu_inspect reply: the machine state plus the trap registers of native ISA v3. A18 holds
 // the trap frame address and A19 the handler. The frame is decoded while a trap is delivered

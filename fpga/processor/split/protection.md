@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # CPU execution and protection boundary
 
 The [integrated MMU RTL](mmu.md) implements translation, permission checks
-and trap entry in the split CPU. The [software plan](../../../docs/research/compact-mmu-software.md)
+and trap entry in the split CPU. The [software plan](../../../archive/research/compact-mmu-software.md)
 covers the remaining kernel work. The default software still runs privileged
 and flat. The CSC, physical cache and DMA retain their physical addresses.
 
@@ -45,7 +45,7 @@ Only the privileged identity path can issue physical MMIO or ROM addresses.
   fetches. Reject W+X. An unmapped high address faults even when a low
   page with the same offset is valid. A mapped high address can select
   ordinary RAM even at the numeric address of a physical device.
-* Keep the [sparse tables](../../../docs/research/compact-mmu-software.md)
+* Keep the [sparse tables](../../../archive/research/compact-mmu-software.md)
   in protected RAM. The first implementation uses two 16-entry TLBs.
   Both 2 KiB caches index within the page offset, so translation can
   overlap bank access. Require physical tag and permission checks before

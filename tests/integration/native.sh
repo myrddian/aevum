@@ -208,7 +208,7 @@ reject_image() {
         echo "Monitor accepted an invalid native container" >&2
         exit 1
     fi
-    grep -Fi 'invalid CONS-32 native image' "$scratch/error" >/dev/null
+    grep -Fi 'invalid AEVUM native image' "$scratch/error" >/dev/null
 }
 for version in 1 2 3 4 5 6; do
     printf "C32N\\00$version\\000\\000\\000\\000\\000" > "$scratch/legacy.c32n"

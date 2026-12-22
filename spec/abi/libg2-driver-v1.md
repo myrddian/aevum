@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # G2 driver v1 · Trusted V2 writes
 
 The [CORE backend](../../system/libgfxcore/backend.c) calls the immediate
-driver defined in [cons32_g2_driver.h](../../compiler/runtime/include/cons32_g2_driver.h). Use
+driver defined in [aevum_g2_driver.h](../../compiler/runtime/include/aevum_g2_driver.h). Use
 `build/libg2-driver.o` or `/SYS/LIB/LIBG2DRV.O` for the driver and its session operations. Both
 require V2. Use `build/compat/libg2-driver.o` only for the obsolete `emulator_2` profile. Link one
 G2 implementation per program. Existing [LIBG2 v1](libg2-v1.md) builds keep their checked raw entry
@@ -17,7 +17,7 @@ points.
 ## Ownership
 
 CORE owns the working set throughout a managed session. Direct callers
-take exclusive responsibility for it under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md#direct-g2-access).
+take exclusive responsibility for it under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md#direct-g2-access).
 Enter [raw mode](libg2-v1.md#raw-list-mode) with `g2_open` and
 `g2_raw_begin` before the first write. Never issue direct writes while
 CORE owns the session. Even a valid write can invalidate cached state.
@@ -29,14 +29,14 @@ and publishes a fresh bind frame. A pending desktop handover can return BUSY.
 Within one claim, a managed rebind requires the same graphics epoch
 and a previous managed session. Direct `g2_open` still allows one session
 per claim. After a loan return, normal fresh acquisition rules apply.
-See [ADR 0049](../../docs/adr/0049-managed-graphics-rebind.md).
+See [ADR 0049](../../archive/adr/0049-managed-graphics-rebind.md).
 
 ## Caller contract
 
 The driver trusts the selected mode, pointers, flags, indices and lengths.
 Supply stable, word-aligned RAM for every nonempty input and a writable
 word for the commit fence. Counts are in elements. The calls return
-`Cons32DeviceStatus`. Violating a precondition can damage the working set
+`AevumDeviceStatus`. Violating a precondition can damage the working set
 or other memory before any device refusal.
 
 | Call | Required arguments and effect |
@@ -44,7 +44,7 @@ or other memory before any device refusal.
 | `g2_driver_upload_rows(asset, offset, bytes, width, rows, stride, done)` | Upload packed rows at the specified byte pitch and report the completed byte count. |
 | `g2_driver_words(first, words, count)` | Write a consecutive run in the 1,024-word list, with first at most 1,024 and count at most 1,024 minus first. |
 | `g2_driver_slot(slot, words)` | Write all 16 words of slot 1–254. A surface write updates tracking for upload and asset lifetime checks. |
-| `g2_driver_patch(patches, count)` | Write an array of `Cons32G2Patch` triples in order. Use slots 32–254 and word offsets 0–15. Repeated writes to a word take effect in order. |
+| `g2_driver_patch(patches, count)` | Write an array of `AevumG2Patch` triples in order. Use slots 32–254 and word offsets 0–15. Repeated writes to a word take effect in order. |
 | `g2_driver_patch_commit(patches, count, flags, fence, written)` | Apply the patches in order and commit once. Supply separate writable words for the fence and the number of patch words written. The count is returned even on failure. Only acceptance updates the fence. |
 | `g2_driver_commit(flags, fence)` | Use only the raw repeat and raster or scene flip bits. Commit the current working set and return the accepted stamp through the fence pointer. |
 

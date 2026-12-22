@@ -7,11 +7,11 @@
 package debugui
 
 import "core:fmt"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // The Graphics V2 lines of the I/O pane (Stage 6, Task 5). They come from the state the machine
-// package read through cons32_gfx_frame and cons32_video_peek, so no V1 offset is touched.
+// package read through aevum_gfx_frame and aevum_video_peek, so no V1 offset is touched.
 
 @(private)
 gfx2_lines :: proc(g: machine.Gfx2_State) -> [4]string {

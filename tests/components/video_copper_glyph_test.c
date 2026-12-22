@@ -24,15 +24,15 @@
  * the glyph plane on in 8 x 16 cells. */
 static void glyph_fixture(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     copper_write(state, 0xf005c010, 1);
     copper_grey_palette(state);
-    copper_fill_pattern(state + CONS32_HIRES_OFFSET, 1024, 768);
-    memset(state + CONS32_GLYPH_RAM_OFFSET + 16 * BLANK_GLYPH, 0, 16);
-    memset(state + CONS32_GLYPH_RAM_OFFSET + 16 * (256 + BLANK_GLYPH), 0xff, 16);
+    copper_fill_pattern(state + AEVUM_HIRES_OFFSET, 1024, 768);
+    memset(state + AEVUM_GLYPH_RAM_OFFSET + 16 * BLANK_GLYPH, 0, 16);
+    memset(state + AEVUM_GLYPH_RAM_OFFSET + 16 * (256 + BLANK_GLYPH), 0xff, 16);
     uint32_t cell = BLANK_GLYPH | FOREGROUND << 12 | BACKGROUND << 20;
-    for (uint32_t i = 0; i < CONS32_GLYPH_MAP_BYTES / 4; i++) {
-        le_write(state + CONS32_GLYPH_MAP_OFFSET + 4 * i, cell);
+    for (uint32_t i = 0; i < AEVUM_GLYPH_MAP_BYTES / 4; i++) {
+        le_write(state + AEVUM_GLYPH_MAP_OFFSET + 4 * i, cell);
     }
     copper_write(state, 0xf005c0f0, 1);
 }
@@ -123,13 +123,13 @@ static void glyph_bad_values(uint8_t *state, uint8_t *pixels)
     copper_move(state, COPPER_DISPLAY_BANK, 3, 1, 0x40, 0xffffffff);
     copper_move(state, COPPER_DISPLAY_BANK, 4, 1, 0x7f, 0xffffffff);
     glyph_run(state, pixels);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 void test_video_copper_glyph(void)
 {
-    uint8_t *state = calloc(1, CONS32_DEVICE_BYTES);
-    uint8_t *pixels = malloc(CONS32_COMPOSE_MAX_BYTES);
+    uint8_t *state = calloc(1, AEVUM_DEVICE_BYTES);
+    uint8_t *pixels = malloc(AEVUM_COMPOSE_MAX_BYTES);
     assert(state && pixels);
     glyph_font_per_band(state, pixels);
     glyph_font_mid_cell(state, pixels);

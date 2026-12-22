@@ -6,37 +6,37 @@
 
 #include "v2_hold.h"
 
-Cons32DeviceStatus gfx_clip(int32_t x, int32_t y, uint32_t width, uint32_t height)
+AevumDeviceStatus gfx_clip(int32_t x, int32_t y, uint32_t width, uint32_t height)
 {
     if (!gfx_area_valid(x, y, width, height)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
     GfxBox area = gfx_box(x, y, width, height);
     GfxBox whole = gfx_box(0, 0, gfx_state.width, gfx_state.height);
     gfx_state.clip = gfx_intersect(&area, &whole);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus rectangle(uint32_t kind, int32_t x, int32_t y,
+static AevumDeviceStatus rectangle(uint32_t kind, int32_t x, int32_t y,
                                      uint32_t width, uint32_t height, uint32_t color, bool sleeps)
 {
     if (!gfx_area_valid(x, y, width, height) || color > 255u) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_admit(sleeps);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_admit(sleeps);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
     GfxBox original = gfx_box(x, y, width, height);
     GfxBox clipped = gfx_intersect(&original, &gfx_state.clip);
     if (gfx_empty(&clipped)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (gfx_state.detached) {
         return gfx_detached_rectangle(kind, &original, &clipped, color);
@@ -45,16 +45,16 @@ static Cons32DeviceStatus rectangle(uint32_t kind, int32_t x, int32_t y,
     gfx_state.job.bounds = clipped;
     gfx_state.job.original = original;
     gfx_state.job.color = color;
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
-Cons32DeviceStatus gfx_fill_begin(int32_t x, int32_t y, uint32_t width, uint32_t height,
+AevumDeviceStatus gfx_fill_begin(int32_t x, int32_t y, uint32_t width, uint32_t height,
                                   uint32_t color)
 {
     return rectangle(GFX_FILL, x, y, width, height, color, false);
 }
 
-Cons32DeviceStatus gfx_rect_begin(int32_t x, int32_t y, uint32_t width, uint32_t height,
+AevumDeviceStatus gfx_rect_begin(int32_t x, int32_t y, uint32_t width, uint32_t height,
                                   uint32_t color)
 {
     return rectangle(GFX_RECT, x, y, width, height, color, false);
@@ -67,7 +67,7 @@ uint32_t gfx_pixel_address(int32_t x, int32_t y)
 
 void gfx_span(uint32_t address, uint32_t width, uint32_t color)
 {
-    if (gfx_state.logic != CONS32_GFX_REPLACE) {
+    if (gfx_state.logic != AEVUM_GFX_REPLACE) {
         gfx_span_logic(address, width, color);
         return;
     }
@@ -101,7 +101,7 @@ static uint32_t raster_span(GfxJob *job)
     return width;
 }
 
-Cons32DeviceStatus gfx_fill_batch(void)
+AevumDeviceStatus gfx_fill_batch(void)
 {
     GfxJob *job = &gfx_state.job;
     uint32_t width = (uint32_t)(job->bounds.right - job->bounds.left);
@@ -115,12 +115,12 @@ Cons32DeviceStatus gfx_fill_batch(void)
         GfxSurface surface = gfx_raster_surface();
         GfxOperand destination = gfx_operand(&surface, job->bounds.left,
                                              job->bounds.top + (int32_t)job->row);
-        return gfx_issue_blit(CONS32_BLIT_FILL, NULL, &destination, CONS32_PACK_XY(width, rows),
+        return gfx_issue_blit(AEVUM_BLIT_FILL, NULL, &destination, AEVUM_PACK_XY(width, rows),
                               job->color);
     }
 
-    Cons32DeviceStatus status = gfx_guard(false);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_guard(false);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     raster_span(job);
@@ -128,16 +128,16 @@ Cons32DeviceStatus gfx_fill_batch(void)
         job->column = 0;
         ++job->row;
     }
-    return job->row == height ? CONS32_DEVICE_OK : CONS32_DEVICE_PENDING;
+    return job->row == height ? AEVUM_DEVICE_OK : AEVUM_DEVICE_PENDING;
 }
 
-static Cons32DeviceStatus rectangle_step(GfxJob *job)
+static AevumDeviceStatus rectangle_step(GfxJob *job)
 {
     int32_t y = job->bounds.top + (int32_t)job->row;
     if (y == job->original.top || y == job->original.bottom - 1) {
         uint32_t width = raster_span(job);
         if (job->column < width) {
-            return CONS32_DEVICE_PENDING;
+            return AEVUM_DEVICE_PENDING;
         }
         job->column = 0;
     } else {
@@ -151,21 +151,21 @@ static Cons32DeviceStatus rectangle_step(GfxJob *job)
         }
     }
     ++job->row;
-    return y + 1 == job->bounds.bottom ? CONS32_DEVICE_OK : CONS32_DEVICE_PENDING;
+    return y + 1 == job->bounds.bottom ? AEVUM_DEVICE_OK : AEVUM_DEVICE_PENDING;
 }
 
-Cons32DeviceStatus gfx_raster_step(void)
+AevumDeviceStatus gfx_raster_step(void)
 {
     uint32_t enabled = gfx_irq_save();
     GfxJob *job = &gfx_state.job;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     if (job->kind == GFX_FILL) {
         status = gfx_fill_batch();
     } else if (job->kind == GFX_LINE) {
         status = gfx_line_step();
     } else {
         status = gfx_guard(false);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             status = rectangle_step(job);
         }
     }
@@ -173,44 +173,44 @@ Cons32DeviceStatus gfx_raster_step(void)
     return status;
 }
 
-Cons32DeviceStatus gfx_rect(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t color)
+AevumDeviceStatus gfx_rect(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t color)
 {
-    Cons32DeviceStatus status = rectangle(GFX_RECT, x, y, width, height, color, true);
-    return status == CONS32_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
+    AevumDeviceStatus status = rectangle(GFX_RECT, x, y, width, height, color, true);
+    return status == AEVUM_DEVICE_PENDING ? gfx_run(NULL, NULL) : status;
 }
 
-Cons32DeviceStatus gfx_pixel(int32_t x, int32_t y, uint32_t color)
+AevumDeviceStatus gfx_pixel(int32_t x, int32_t y, uint32_t color)
 {
     return gfx_fill(x, y, 1u, 1u, color);
 }
 
-Cons32DeviceStatus gfx_hline(int32_t x, int32_t y, uint32_t width, uint32_t color)
+AevumDeviceStatus gfx_hline(int32_t x, int32_t y, uint32_t width, uint32_t color)
 {
     return gfx_fill(x, y, width, 1u, color);
 }
 
-Cons32DeviceStatus gfx_vline(int32_t x, int32_t y, uint32_t height, uint32_t color)
+AevumDeviceStatus gfx_vline(int32_t x, int32_t y, uint32_t height, uint32_t color)
 {
     return gfx_fill(x, y, 1u, height, color);
 }
 
-Cons32DeviceStatus gfx_palette_set(uint32_t index, uint32_t rgb)
+AevumDeviceStatus gfx_palette_set(uint32_t index, uint32_t rgb)
 {
     if (index > 255u || rgb > 0xffffffu) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status == CONS32_DEVICE_OK && gfx_state.pane) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status == AEVUM_DEVICE_OK && gfx_state.pane) {
         return gfx_pane_palette_set(index, rgb);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         uint32_t enabled = gfx_irq_save();
-#if __CONS32_PROFILE__
-        status = gfx_write_word(&CONS32_PALETTE[index], rgb);
+#if __AEVUM_PROFILE__
+        status = gfx_write_word(&AEVUM_PALETTE[index], rgb);
 #else
-        CONS32_PALETTE[index] = rgb;
+        AEVUM_PALETTE[index] = rgb;
 #endif
-        if (GFX_V2() && !gfx_state.scene && status == CONS32_DEVICE_OK) {
+        if (GFX_V2() && !gfx_state.scene && status == AEVUM_DEVICE_OK) {
             gfx2_hold_palette(0, index, rgb);
         }
         gfx_irq_restore(enabled);
@@ -218,18 +218,18 @@ Cons32DeviceStatus gfx_palette_set(uint32_t index, uint32_t rgb)
     return status;
 }
 
-Cons32DeviceStatus gfx_palette_get(uint32_t index, uint32_t *rgb)
+AevumDeviceStatus gfx_palette_get(uint32_t index, uint32_t *rgb)
 {
     if (index > 255u || !gfx_word_pointer(rgb)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status == AEVUM_DEVICE_OK) {
         uint32_t enabled = gfx_irq_save();
-#if __CONS32_PROFILE__
-        status = gfx_read_word(&CONS32_PALETTE[index], rgb);
+#if __AEVUM_PROFILE__
+        status = gfx_read_word(&AEVUM_PALETTE[index], rgb);
 #else
-        *rgb = CONS32_PALETTE[index];
+        *rgb = AEVUM_PALETTE[index];
 #endif
         gfx_irq_restore(enabled);
     }

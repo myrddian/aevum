@@ -38,7 +38,7 @@ enum {
     W_RETURNS = 400,
     W_DISPATCH = 432,
     W_CONTROL = 1456,
-    WORDS = CONS32_CPU_SNAPSHOT_WORDS
+    WORDS = AEVUM_CPU_SNAPSHOT_WORDS
 };
 
 typedef struct {
@@ -47,18 +47,18 @@ typedef struct {
 
 static void save_words(const Bench *bench, uint64_t *words)
 {
-    cons32_cpu_save(bench->cpu, words);
+    aevum_cpu_save(bench->cpu, words);
 }
 
 static void expect_same_observation(const Bench *a, const Bench *b)
 {
-    for (uint32_t signal = CONS32_MICRO_PC; signal <= CONS32_FAULT_PC; signal++) {
+    for (uint32_t signal = AEVUM_MICRO_PC; signal <= AEVUM_FAULT_PC; signal++) {
         assert(bench_observe(a, signal) == bench_observe(b, signal));
     }
-    for (uint32_t i = 0; i < CONS32_A_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_A_WORDS; i++) {
         assert(bench_a(a, i) == bench_a(b, i));
     }
-    assert(memcmp(a->ram, b->ram, CONS32_RAM_BYTES) == 0);
+    assert(memcmp(a->ram, b->ram, AEVUM_RAM_BYTES) == 0);
 }
 
 static void load_ram(Bench *bench, const Poke *pokes, uint32_t n)
@@ -73,19 +73,19 @@ static void restore_and_finish(const Bench *bench, Bench *other, const uint64_t 
                                const Bench *reference)
 {
     static uint64_t again[WORDS], end_a[WORDS], end_b[WORDS];
-    assert(cons32_cpu_restore(other->cpu, words) == 1);
-    memcpy(other->ram, bench->ram, CONS32_RAM_BYTES);
-    cons32_cpu_save(other->cpu, again);
+    assert(aevum_cpu_restore(other->cpu, words) == 1);
+    memcpy(other->ram, bench->ram, AEVUM_RAM_BYTES);
+    aevum_cpu_save(other->cpu, again);
     assert(memcmp(words, again, sizeof again) == 0);
     expect_same_observation(bench, other);
     uint32_t request[5], twin[5];
-    request[0] = cons32_cpu_bus_request(bench->cpu, &request[1], &request[2], &request[3], &request[4]);
-    twin[0] = cons32_cpu_bus_request(other->cpu, &twin[1], &twin[2], &twin[3], &twin[4]);
+    request[0] = aevum_cpu_bus_request(bench->cpu, &request[1], &request[2], &request[3], &request[4]);
+    twin[0] = aevum_cpu_bus_request(other->cpu, &twin[1], &twin[2], &twin[3], &twin[4]);
     assert(memcmp(request, twin, sizeof request) == 0);
     run_edges(other, 5000);
     expect_same_observation(reference, other);
-    cons32_cpu_save(reference->cpu, end_a);
-    cons32_cpu_save(other->cpu, end_b);
+    aevum_cpu_save(reference->cpu, end_a);
+    aevum_cpu_save(other->cpu, end_b);
     assert(memcmp(end_a, end_b, sizeof end_a) == 0);
 }
 
@@ -100,13 +100,13 @@ static void round_trip_every_edge(const Program *program, const Poke *pokes, uin
     load_ram(&bench, pokes, n);
     load_ram(&reference, pokes, n);
     uint32_t total = run_edges(&reference, 5000);
-    assert(bench_observe(&reference, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&reference, AEVUM_PHASE) == AEVUM_HALTED);
     assert(total > 5);
 
     for (uint32_t edge = 0; edge <= total; edge++) {
         save_words(&bench, words);
         /* The twin starts from a cold CPU that holds no program at all. */
-        cons32_cpu_init(other.cpu);
+        aevum_cpu_init(other.cpu);
         other.logged = 0;
         restore_and_finish(&bench, &other, words, &reference);
         assert(run_edges(&bench, 1) == (edge < total ? 1u : 0u));
@@ -222,19 +222,19 @@ static void restore_mid_fill_replays(void)
     for (uint32_t edge = 0; edge < 5000 && !found; edge++) {
         uint32_t address, data, lanes, waited;
         run_edges(&bench, 1);
-        uint32_t command = cons32_cpu_bus_request(bench.cpu, &address, &data, &lanes, &waited);
-        found = command == CONS32_BUS_READ && waited == 0 && address >= 0x3EFF70 &&
+        uint32_t command = aevum_cpu_bus_request(bench.cpu, &address, &data, &lanes, &waited);
+        found = command == AEVUM_BUS_READ && waited == 0 && address >= 0x3EFF70 &&
                 address < STACK_BASE;
     }
     assert(found);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_BUS_WAIT);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_BUS_WAIT);
     save_words(&bench, words);
-    assert(words[W_BUS_COMMAND] == CONS32_BUS_READ);
+    assert(words[W_BUS_COMMAND] == AEVUM_BUS_READ);
     assert(words[W_BUS_ADDRESS] >= 0x3EFF70 && words[W_BUS_ADDRESS] < STACK_BASE);
     assert(words[W_BUS_PURPOSE] == 2);
     run_edges(&reference, 5000);
     restore_and_finish(&bench, &other, words, &reference);
-    assert(bench_observe(&other, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&other, AEVUM_PHASE) == AEVUM_HALTED);
     assert(bench_a(&other, 5) == 5050);
     bench_free(&bench);
     bench_free(&other);
@@ -243,11 +243,11 @@ static void restore_mid_fill_replays(void)
 
 static void expect_rejected(const Bench *target, const uint64_t *words)
 {
-    uint32_t size = cons32_cpu_size();
+    uint32_t size = aevum_cpu_size();
     unsigned char *before = malloc(size);
     assert(before);
     memcpy(before, target->cpu, size);
-    assert(cons32_cpu_restore(target->cpu, words) == 0);
+    assert(aevum_cpu_restore(target->cpu, words) == 0);
     assert(memcmp(before, target->cpu, size) == 0);
     free(before);
 }
@@ -271,7 +271,7 @@ static void restore_rejects_invalid(void)
     bench_init(&bench, &program);
     bench_init(&target, &other);
     run_edges(&bench, 60);
-    assert(bench_observe(&bench, CONS32_BUFFERED) > 1);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) > 1);
     save_words(&bench, good);
     run_edges(&target, 9);
 
@@ -297,7 +297,7 @@ static void restore_rejects_invalid(void)
     reject_with(&target, good, W_DSP, UINT64_C(1) << 32);
 
     memcpy(words, good, sizeof words);
-    words[W_BUS_COMMAND] = CONS32_BUS_WRITE;
+    words[W_BUS_COMMAND] = AEVUM_BUS_WRITE;
     words[W_BUS_PURPOSE] = 2;
     words[W_BUS_ADDRESS] = 0;
     expect_rejected(&target, words);
@@ -321,14 +321,14 @@ static void debugger_flush_wait_replays(void)
     poke(&bench, 0, 0x01fe0043); /* NOP, long LIT */
     poke(&bench, 4, 0x12345678);
     assert(run_edges(&bench, 15) == 15);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_BUS_WAIT);
-    assert(bench_observe(&bench, CONS32_NATIVE_OPERAND) == 0x12345678);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_BUS_WAIT);
+    assert(bench_observe(&bench, AEVUM_NATIVE_OPERAND) == 0x12345678);
 
     bench.ram[8] = 0x43;
-    cons32_cpu_snoop_ram_write(bench.cpu, 8, 1);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_EXECUTE);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 15);
-    assert(bench_observe(&bench, CONS32_NATIVE_OPERAND_VALID) == 1);
+    aevum_cpu_snoop_ram_write(bench.cpu, 8, 1);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_EXECUTE);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 15);
+    assert(bench_observe(&bench, AEVUM_NATIVE_OPERAND_VALID) == 1);
     save_words(&bench, words);
     assert(words[W_BUS_COMMAND] == 0);
     assert(words[W_OPERAND] == 0x12345678 && words[W_OPERAND_VALID] == 1);
@@ -341,11 +341,11 @@ static void debugger_flush_wait_replays(void)
     reject_with(&other, words, W_IR, 0x43);
     reject_with(&other, words, W_IR_ADDRESS, 3);
 
-    memcpy(reference.ram, bench.ram, CONS32_RAM_BYTES);
-    assert(cons32_cpu_restore(reference.cpu, words) == 1);
+    memcpy(reference.ram, bench.ram, AEVUM_RAM_BYTES);
+    assert(aevum_cpu_restore(reference.cpu, words) == 1);
     run_edges(&reference, 100);
-    assert(bench_observe(&reference, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&reference, CONS32_TOS) == 0x12345678);
+    assert(bench_observe(&reference, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&reference, AEVUM_TOS) == 0x12345678);
     restore_and_finish(&bench, &other, words, &reference);
     bench_free(&reference);
     bench_free(&other);
@@ -354,7 +354,7 @@ static void debugger_flush_wait_replays(void)
 
 void test_snapshot(void)
 {
-    assert(CONS32_CPU_SNAPSHOT_WORDS == WORDS);
+    assert(AEVUM_CPU_SNAPSHOT_WORDS == WORDS);
     snapshot_round_trip_every_edge();
     native_round_trip_every_edge();
     debugger_flush_wait_replays();

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rising-edge, one 64 MHz domain. See spec/devices/synth-dsp-v2.md.
-module cons32_synth (
+module aevum_synth (
 	input logic clk, reset, tick, accept, writing,
 	input logic [11:0] offset,
 	input logic [31:0] data,

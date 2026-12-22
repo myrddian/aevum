@@ -53,7 +53,7 @@ cmd 'rm /TMP'
 cmd 'ls -1 /'
 cmd 'rm /NOPE'
 cmd 'peek 1000 2'
-cmd 'peek 1000000'
+cmd 'peek 2000000'
 cmd 'poke 7FFFF0 CAFE'
 cmd 'peek 0x7ffff0'
 cmd 'poke 7FFFF1 1'
@@ -73,7 +73,7 @@ bin_count=$#
 jq -e -s '(map(select(.id == 1001))[0].result.structuredContent.lines) as $l |
     ($l | index("boot: starting session")) != null and
     ($l | index("boot: launching /BIN/SHELL")) as $start | $start != null and
-    $l[$start + 1:$start + 3] == ["CONS-32 shell. Type help for the commands.", "/>"]' \
+    $l[$start + 1:$start + 3] == ["AEVUM shell. Type help for the commands.", "/>"]' \
     "$out" >/dev/null || fail "no greeting and prompt: $(jq -s -c 'map(select(.id == 1001))' "$out")"
 expect 2 '/> help' '.[0] == "Commands:" and all(.[]; test("^  ls ") | not) and any(.[]; test("^  cat ")) and
     any(.[]; test("^  sym name\\|addr +")) and (map(select(. == "/>")) | length) == 1 and
@@ -85,7 +85,7 @@ expect_lines 4 '/> ls -1 /BIN' '/>' $(sys_ls_names /BIN)
 set -- $("$disk_tool" "$system_img" ls /BIN/TST | cut -f 1)
 [ "$#" -ge 11 ] || fail "/BIN/TST holds $# programs"
 expect_lines 5 '/> LS /NOPE' '/>' "error: cannot list '/NOPE': not found" 'exit 1'
-expect_lines 6 '/> cat /README.TXT' '/>' "CONS-32 system disk" "" \
+expect_lines 6 '/> cat /README.TXT' '/>' "AEVUM system disk" "" \
     "/HOME is for personal files. /WORK is the project directory shared through MCP." \
     "/BIN system programs, /BIN/TST test programs, /DEMO demos, /MUSIC MODs." \
     "Programs are ELF objects (spec/abi/elf-v1.md) that TaskRun loads." \
@@ -116,7 +116,7 @@ expect_lines 16 '/> ls -1 /' '/>' "BIN/" "DEMO/" "HOME/" "LISP/" "MUSIC/" "SRC/"
 expect_lines 17 '/> rm /NOPE' '/>' "error: cannot remove '/NOPE': not found"
 denied="error: physical RAM requires supervisor mode"
 expect_lines 18 '/> peek 1000 2' '/>' "$denied"
-expect_lines 19 '/> peek 1000000' '/>' "error: address 01000000 is outside RAM (00000000 to 00ffffff)"
+expect_lines 19 '/> peek 2000000' '/>' "error: address 02000000 is outside RAM (00000000 to 01ffffff)"
 # The poke target is in the middle of the page pool, between the code at its low end and the
 # heaps at its high end, so no task in this session uses it.
 expect_lines 20 '/> poke 7FFFF0 CAFE' '/>' "$denied"
@@ -201,7 +201,7 @@ expect_lines 10 '/> kill 0' '/>' "error: task 0 is the idle task; it cannot be k
 expect_lines 11 '/> kill x' '/>' "error: 'x' is not a task id; usage: kill id"
 expect_lines 12 '/> ps x' '/>' "error: too many arguments; usage: ps"
 # Killing the shell ends it, and the kernel starts it again.
-expect_lines 13 '/> kill 2' '/>' "CONS-32 shell. Type help for the commands."
+expect_lines 13 '/> kill 2' '/>' "AEVUM shell. Type help for the commands."
 expect 14 '/> ps' 'any(.[]; test("^ 6 running  interactive SHELL +16$")) and all(.[]; test("^ 2 ") | not)'
 # The kernel task, which restarts the shell, cannot be killed.
 expect_lines 15 '/> kill 1' '/>' "error: task 1 is the kernel task; it cannot be killed"
@@ -294,7 +294,7 @@ finish
 # FILL prints after the shell's prompt, and the new shell's greeting follows its last line.
 expect_lines 1 '/> run /BIN/TST/FILL &' '' "task 3 started" "/> FILL holds 60 threads, error -7" "FILL took slot 2"
 expect_lines 2 '/> run /BIN/TST/FILL &' '/>' "task 3 started" "/> FILL holds 60 threads, error -7" "FILL took slot 2" \
-    "FILL frees task 63" "CONS-32 shell. Type help for the commands."
+    "FILL frees task 63" "AEVUM shell. Type help for the commands."
 expect 3 '/> help' '.[0] == "Commands:"'
 
 kernel=$protected

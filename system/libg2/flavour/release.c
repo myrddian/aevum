@@ -13,10 +13,10 @@
 const bool g2_debug = false;
 
 /* Never called while g2_debug is false. */
-Cons32DeviceStatus g2_cmd_check(const Cons32G2Cmd *cmd)
+AevumDeviceStatus g2_cmd_check(const AevumG2Cmd *cmd)
 {
     (void)cmd;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

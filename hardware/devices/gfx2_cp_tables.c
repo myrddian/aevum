@@ -81,7 +81,7 @@ static void stage(uint8_t *state, const uint8_t *src, uint32_t offset, uint32_t 
 {
     uint8_t *staged = state + GFX2_STAGED_OFFSET;
     if (!gfx2_word(state, GFX2_PALETTE_PENDING) && bytes < 1024) {
-        memcpy(staged, state + CONS32_PALETTE_OFFSET, 1024);
+        memcpy(staged, state + AEVUM_PALETTE_OFFSET, 1024);
     }
     for (uint32_t i = 0; i < bytes; i += 4) {
         le_write(staged + offset + i, le_read(src + i) & 0xffffffu);

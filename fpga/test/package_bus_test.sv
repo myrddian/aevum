@@ -10,7 +10,7 @@ module package_bus_test;
 	wire accepted, stopped;
 	assign address = drive_addr ? addr_out : 32'bz;
 	assign data = drive_data ? data_out : 32'bz;
-	cons32_processor dut (
+	aevum_processor dut (
 		.clk, .reset, .irq(1'b0), .bus_ready(ready), .deny_own(1'b0), .deny_prefetch(1'b0),
 		.bus_reply(4'd0), .host_command(host), .address, .data, .bus_command(command), .bus_lanes(lanes),
 		.program_accepted(accepted), .stopped

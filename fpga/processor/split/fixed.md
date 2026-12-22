@@ -241,7 +241,7 @@ waits coincided with a physical memory request.
 
 The 9,400 data operations cost 20,947 clocks outside execution. Issue
 and one wait per access alone account for 18,800 clocks. The CPU
-[issues requests and holds the executing MIR until own_done](../compact/cons32_cpu.sv).
+[issues requests and holds the executing MIR until own_done](../compact/aevum_cpu.sv).
 This prevents the next independent instruction from covering those
 cycles. Only the arithmetic lane issues behind an outstanding result.
 
@@ -322,8 +322,8 @@ accepted at 12861, even though the bus can present a new address by 12862.
 | 12862 | 0CC | CPU samples own_done, pushes the result and retires |
 
 The [LDL handler](../../../microcode/native/frames.uasm) separates
-NEXT_WORD and LOAD. The [CPU bus](../compact/cons32_cpu_bus.sv) holds one
-owner. The [CSC](../compact/cons32_csc.sv) registers hit data and returns
+NEXT_WORD and LOAD. The [CPU bus](../compact/aevum_cpu_bus.sv) holds one
+owner. The [CSC](../compact/aevum_csc.sv) registers hit data and returns
 it the following edge. A second load in the same sample encountered an
 instruction fetch at the address issue edge. Its five edges were 12871
 through 12875. All three programs ran against the same RTL, including
@@ -406,7 +406,7 @@ private-register tests exercise the integrated pipeline.
 ## Reproduction and scope
 
 Set BASELINE to the build 74 checkout and GUEST_BUILD to the shared
-profiling build with cons32cc, cons32-native, native-stack-v6.c32u
+profiling build with aevumcc, aevum-native, native-stack-v6.c32u
 (1ecdc3cf) and shell.img. From the build 75 checkout run
 
 ```sh

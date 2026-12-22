@@ -6,7 +6,7 @@
 
 #include "v2_needs.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* What a scene samples (spec/abi/libgfx-v3-frames.md#units): the ranges of the tile store and
  * of the map store that must be in TRAM while it draws, as whole rows of 256 bytes. The list
@@ -27,8 +27,8 @@ static Needs list;
 void gfx2_needs_begin(void)
 {
     if (list.input == 0) {
-        list.input = *CONS32_GFX2_TRAM_INPUT_SIZE;
-        list.map = *CONS32_GFX2_TRAM_MAP_SIZE;
+        list.input = *AEVUM_GFX2_TRAM_INPUT_SIZE;
+        list.map = *AEVUM_GFX2_TRAM_MAP_SIZE;
     }
     list.count = 0;
     list.recent = 0;

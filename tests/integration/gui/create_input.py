@@ -193,9 +193,9 @@ def half_project(folder, disk):
     """/WORK/HALF: a source that compiles and a WORLD.DAT too short to load."""
     (folder / "HALF.C").write_text("int x;\n")
     (folder / "HALF.DAT").write_bytes(b"WLD1")
-    subprocess.run(["build/cons32-disk", disk, "mkdir", "/WORK/HALF"], check=True)
+    subprocess.run(["build/aevum-disk", disk, "mkdir", "/WORK/HALF"], check=True)
     for name, path in (("GAME.C", "HALF.C"), ("WORLD.DAT", "HALF.DAT")):
-        subprocess.run(["build/cons32-disk", disk, "put", folder / path, "/WORK/HALF/" + name], check=True)
+        subprocess.run(["build/aevum-disk", disk, "put", folder / path, "/WORK/HALF/" + name], check=True)
 
 
 def neither_opens(desk):
@@ -233,7 +233,7 @@ def main():
         shutil.copyfile(create.IMAGE, image)
         create.fixtures(folder, image)
         half_project(folder, image)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-volatile") as m:
+        with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2", "--disk-volatile") as m:
             desk = Desk(m)
             desk.step(8)
             create.launch(desk, "create test")

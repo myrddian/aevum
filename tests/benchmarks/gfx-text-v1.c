@@ -17,9 +17,9 @@ static int32_t sample(uint32_t count)
     for (uint32_t i = 0; i < 5; i++) {
         glyphs[count / 2] = i == 0 || i == 4 ? 'B' : 'A';
         uint32_t start = TimeEdges();
-        OK(gfx_text(0, 0, glyphs, count, 15, CONS32_GFX_TRANSPARENT));
+        OK(gfx_text(0, 0, glyphs, count, 15, AEVUM_GFX_TRANSPARENT));
         uint32_t edges = TimeEdges() - start;
-        uint32_t cost = count * *CONS32_BLIT_EDGES;
+        uint32_t cost = count * *AEVUM_BLIT_EDGES;
         OK(gfx_present(NULL));
         if (i >= 3) {
             Print("gb glyphs %u changed %u call %u blit %u\n", count, i - 3, edges, cost);
@@ -30,7 +30,7 @@ static int32_t sample(uint32_t count)
 
 static int32_t run(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     CHECK(sample(1) == 0);
     CHECK(sample(40) == 0);
     CHECK(sample(128) == 0);

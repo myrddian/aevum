@@ -165,7 +165,7 @@ none() {
     none symbol_lookup '{}'
     none symbol_lookup '{"name":"","address":0}'
     none task_list '{"x":1}'
-} | "$mcp" >"$scratch/none.json" || fail "cons32-mcp failed without a program"
+} | "$mcp" >"$scratch/none.json" || fail "aevum-mcp failed without a program"
 jq -e -s '
     map(select(.id == 3) | .result) as $r |
     ($r | length) == 6 and

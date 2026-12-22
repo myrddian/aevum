@@ -11,7 +11,7 @@
 #include <string.h>
 
 /*
- * Arithmetic for #if (C99 6.10.1). C99 evaluates in intmax_t and uintmax_t. CONS-32 has no long
+ * Arithmetic for #if (C99 6.10.1). C99 evaluates in intmax_t and uintmax_t. AEVUM has no long
  * long, so both are 32 bits here: int and unsigned arithmetic, wrapping modulo 2^32 for unsigned
  * values. Right shifts of negative values are arithmetic.
  */

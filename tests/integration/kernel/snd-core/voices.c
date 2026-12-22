@@ -6,9 +6,9 @@
 
 #include "fixture.h"
 
-#define OK CONS32_DEVICE_OK
-#define BAD CONS32_DEVICE_INVALID
-#define BUSY CONS32_DEVICE_BUSY
+#define OK AEVUM_DEVICE_OK
+#define BAD AEVUM_DEVICE_INVALID
+#define BUSY AEVUM_DEVICE_BUSY
 
 static bool check_rates(void)
 {
@@ -69,18 +69,18 @@ bool check_voices(void)
     CHECK(snd_voice_reserve(0, &fixed) == OK);
     CHECK(snd_voice_configure(fixed, &spec) == OK);
     CHECK(snd_voice_inspect(fixed, &state) == OK && state.envelope == 0);
-    CHECK(*CONS32_VOICE_FREQ(0) == 167392u && *CONS32_VOICE_PULSE_WIDTH(0) == 0x600u);
-    CHECK(*CONS32_VOICE_CONTROL(0) == SND_VOICE_PULSE);
-    CHECK(*CONS32_VOICE_SUSTAIN_RELEASE(0) == 0xf0u && *CONS32_VOICE_PAN(0) == 240);
+    CHECK(*AEVUM_VOICE_FREQ(0) == 167392u && *AEVUM_VOICE_PULSE_WIDTH(0) == 0x600u);
+    CHECK(*AEVUM_VOICE_CONTROL(0) == SND_VOICE_PULSE);
+    CHECK(*AEVUM_VOICE_SUSTAIN_RELEASE(0) == 0xf0u && *AEVUM_VOICE_PAN(0) == 240);
     spec.control = SND_VOICE_SAW | SND_VOICE_PULSE;
-    CHECK(snd_voice_configure(fixed, &spec) == BAD && *CONS32_VOICE_CONTROL(0) == SND_VOICE_PULSE);
+    CHECK(snd_voice_configure(fixed, &spec) == BAD && *AEVUM_VOICE_CONTROL(0) == SND_VOICE_PULSE);
     spec.control = SND_VOICE_PULSE;
     CHECK(snd_voice_gate(fixed, 1) == OK);
     TaskSleep(20);
     CHECK(snd_voice_inspect(fixed, &state) == OK && state.envelope == 255);
     CHECK(state.oscillator == 0 || state.oscillator == 255);
     CHECK(check_voice_steal(fixed, &spec));
-    CHECK(snd_voice_stop(fixed) == OK && *CONS32_VOICE_CONTROL(0) == 0);
+    CHECK(snd_voice_stop(fixed) == OK && *AEVUM_VOICE_CONTROL(0) == 0);
     return true;
 }
 

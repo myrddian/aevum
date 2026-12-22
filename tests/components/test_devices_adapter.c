@@ -63,7 +63,7 @@ static void expect_returned_data(uint8_t *state, const Case *row)
         }
     }
     if (row->cdb[0] == 0x12) {
-        static const char identity[] = "CONS-32 DISK            0015";
+        static const char identity[] = "AEVUM   DISK            0015";
         uint32_t count = row->cdb[4] < 36 ? row->cdb[4] : 36;
         assert(window_byte(state, 0) == 0x00 && window_byte(state, 1) == 0x80);
         assert(window_byte(state, 2) == 2 && window_byte(state, 3) == 2);
@@ -77,11 +77,11 @@ static void expect_returned_data(uint8_t *state, const Case *row)
 
 void test_adapter_commands(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    assert(cons32_adapter_mount(state, 1, 100, CONS32_MEDIUM_READ_ONLY));
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    assert(aevum_adapter_mount(state, 1, 100, AEVUM_MEDIUM_READ_ONLY));
     for (size_t index = 0; index < sizeof cases / sizeof cases[0]; index++) {
         const Case *row = &cases[index];
-        memset(state + CONS32_FRAME_BYTES + 1024, 0xa5, CONS32_SECTOR_BYTES);
+        memset(state + AEVUM_FRAME_BYTES + 1024, 0xa5, AEVUM_SECTOR_BYTES);
         uint32_t ended = run_command(state, row->target, row->cdb);
         if (ended != row->state || word(state, STATUS) != row->status ||
             word(state, RESIDUE) != row->residue) {
@@ -90,7 +90,7 @@ void test_adapter_commands(uint8_t *state)
             assert(0);
         }
         assert((word(state, IRQ_PENDING_ADDRESS) & 8u) != 0);
-        assert(write_word(state, IRQ_ACK_ADDRESS, 8) == CONS32_BUS_READY);
+        assert(write_word(state, IRQ_ACK_ADDRESS, 8) == AEVUM_BUS_READY);
         expect_returned_data(state, row);
         if (row->state == DONE && row->status == CHECK) {
             expect_sense(state, row->target, row->key, row->asc);
@@ -102,45 +102,45 @@ void test_adapter_commands(uint8_t *state)
 void test_adapter_refusals(uint8_t *state)
 {
     static const uint8_t read_block[12] = {0x28, 0, 0, 0, 0, 7, 0, 0, 2};
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    assert(cons32_disk_service(state, 0));
-    assert(strict(state, CONS32_BUS_WRITE, TARGET, 3, 3) == refused(CONS32_REFUSAL_WIDTH));
-    assert(strict(state, CONS32_BUS_READ, ISSUE, 0, 15) == refused(CONS32_REFUSAL_DIRECTION));
-    assert(strict(state, CONS32_BUS_WRITE, STATE, 0, 15) == refused(CONS32_REFUSAL_DIRECTION));
-    assert(strict(state, CONS32_BUS_WRITE, RESIDUE, 0, 15) == refused(CONS32_REFUSAL_DIRECTION));
-    assert(strict(state, CONS32_BUS_WRITE, TARGET, 16, 15) == refused(CONS32_REFUSAL_VALUE));
-    assert(strict(state, CONS32_BUS_WRITE, ISSUE, 0, 15) == refused(CONS32_REFUSAL_VALUE));
-    assert(strict(state, CONS32_BUS_WRITE, ISSUE, 4, 15) == refused(CONS32_REFUSAL_VALUE));
-    assert(strict(state, CONS32_BUS_WRITE, ISSUE, 2, 15) == refused(CONS32_REFUSAL_VALUE));
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    assert(aevum_disk_service(state, 0));
+    assert(strict(state, AEVUM_BUS_WRITE, TARGET, 3, 3) == refused(AEVUM_REFUSAL_WIDTH));
+    assert(strict(state, AEVUM_BUS_READ, ISSUE, 0, 15) == refused(AEVUM_REFUSAL_DIRECTION));
+    assert(strict(state, AEVUM_BUS_WRITE, STATE, 0, 15) == refused(AEVUM_REFUSAL_DIRECTION));
+    assert(strict(state, AEVUM_BUS_WRITE, RESIDUE, 0, 15) == refused(AEVUM_REFUSAL_DIRECTION));
+    assert(strict(state, AEVUM_BUS_WRITE, TARGET, 16, 15) == refused(AEVUM_REFUSAL_VALUE));
+    assert(strict(state, AEVUM_BUS_WRITE, ISSUE, 0, 15) == refused(AEVUM_REFUSAL_VALUE));
+    assert(strict(state, AEVUM_BUS_WRITE, ISSUE, 4, 15) == refused(AEVUM_REFUSAL_VALUE));
+    assert(strict(state, AEVUM_BUS_WRITE, ISSUE, 2, 15) == refused(AEVUM_REFUSAL_VALUE));
     assert(read_word(state, DISK + 0x230) == FAILURE && read_word(state, DISK + 0xffc) == FAILURE);
-    assert(write_word(state, ISSUE, 3) == CONS32_BUS_READY && word(state, STATE) == IDLE);
+    assert(write_word(state, ISSUE, 3) == AEVUM_BUS_READY && word(state, STATE) == IDLE);
 
     issue(state, 0, read_block);
     assert(word(state, TARGET) == 0 && word(state, CDB0) == 0x28);
-    assert(strict(state, CONS32_BUS_WRITE, TARGET, 1, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_WRITE, CDB0 + 8, 1, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_WRITE, ISSUE, 1, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_WRITE, ISSUE, 3, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_READ, DISK, 0, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_WRITE, DISK + 520, 1, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_WRITE, DISK + 512, 1, 15) == refused(CONS32_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, TARGET, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, CDB0 + 8, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, ISSUE, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, ISSUE, 3, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_READ, DISK, 0, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, DISK + 520, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, DISK + 512, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
     assert(word(state, DISK + 524) == 65536);
     tick(state, 3);
     assert(word(state, STATE) == DATA);
-    assert(strict(state, CONS32_BUS_WRITE, TARGET, 1, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_WRITE, ISSUE, 1, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_WRITE, DISK + 520, 1, 15) == refused(CONS32_REFUSAL_BUSY));
-    assert(strict(state, CONS32_BUS_READ, DISK, 0, 15) == CONS32_BUS_READY);
-    assert(write_word(state, ISSUE, 3) == CONS32_BUS_READY && word(state, STATE) == IDLE);
+    assert(strict(state, AEVUM_BUS_WRITE, TARGET, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, ISSUE, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_WRITE, DISK + 520, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
+    assert(strict(state, AEVUM_BUS_READ, DISK, 0, 15) == AEVUM_BUS_READY);
+    assert(write_word(state, ISSUE, 3) == AEVUM_BUS_READY && word(state, STATE) == IDLE);
 
     /* The v9 controller holds the buffer: ISSUE 1 waits for it. */
-    assert(write_word(state, DISK + 512, 7) == CONS32_BUS_READY);
-    assert(write_word(state, DISK + 520, 1) == CONS32_BUS_READY);
-    assert(strict(state, CONS32_BUS_WRITE, ISSUE, 1, 15) == refused(CONS32_REFUSAL_BUSY));
+    assert(write_word(state, DISK + 512, 7) == AEVUM_BUS_READY);
+    assert(write_word(state, DISK + 520, 1) == AEVUM_BUS_READY);
+    assert(strict(state, AEVUM_BUS_WRITE, ISSUE, 1, 15) == refused(AEVUM_REFUSAL_BUSY));
     tick(state, 2);
-    assert(word(state, DISK + 516) == 2 && write_word(state, ISSUE, 1) == CONS32_BUS_READY);
+    assert(word(state, DISK + 516) == 2 && write_word(state, ISSUE, 1) == AEVUM_BUS_READY);
     tick(state, 4);
-    assert(write_word(state, ISSUE, 3) == CONS32_BUS_READY);
+    assert(write_word(state, ISSUE, 3) == AEVUM_BUS_READY);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

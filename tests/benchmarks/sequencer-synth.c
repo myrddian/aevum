@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -40,14 +40,14 @@ static void record_targets(SndEdge origin)
     for (uint32_t i = 1; i < COUNT; i++) {
         const SndEffectStep *previous = phrase + i - 1;
         const SndEffectStep *next = previous + 1;
-        uint32_t address = (uint32_t)CONS32_VOICE_CONTROL(0);
+        uint32_t address = (uint32_t)AEVUM_VOICE_CONTROL(0);
         uint32_t value = voice.control | next->gate;
 
         if (previous->frequency != next->frequency) {
-            address = (uint32_t)CONS32_VOICE_FREQ(0);
+            address = (uint32_t)AEVUM_VOICE_FREQ(0);
             value = next->frequency;
         } else if (previous->volume != next->volume) {
-            address = (uint32_t)CONS32_VOICE_VOLUME(0);
+            address = (uint32_t)AEVUM_VOICE_VOLUME(0);
             value = next->volume;
         }
         uint32_t word = 8 + (i - 1) * 3;
@@ -150,27 +150,27 @@ int main(int argc, char **argv)
     bool list = argc > 1 && strcmp(argv[1], "list") == 0;
     bool cpu = argc > 1 && strcmp(argv[1], "cpu") == 0;
     bool busy = argc > 2 && strcmp(argv[2], "busy") == 0;
-    uint32_t mask = *CONS32_IRQ_ENABLE;
+    uint32_t mask = *AEVUM_IRQ_ENABLE;
 
     for (uint32_t i = 0; i < 8 + (COUNT - 1) * 3; i++) {
         RESULT[i] = 0;
     }
     /* Force the packaged library's existing software fallback on this otherwise idle machine. */
     if (cpu) {
-        *CONS32_IRQ_ENABLE = mask & ~(1u << 8);
+        *AEVUM_IRQ_ENABLE = mask & ~(1u << 8);
     }
     if (snd_init() != 0 || snd_set_master(190, 190) != 0) {
-        *CONS32_IRQ_ENABLE = mask;
+        *AEVUM_IRQ_ENABLE = mask;
         RESULT[0] = FAILED;
         return 1;
     }
     RESULT[0] = READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    uint32_t origin = *CONS32_MAILBOX_RECEIVE;
+    uint32_t origin = *AEVUM_MAILBOX_RECEIVE;
     RESULT[0] = RUNNING;
     bool passed = play_phrase(origin, busy, list) && snd_shutdown() == 0;
-    *CONS32_IRQ_ENABLE = mask;
+    *AEVUM_IRQ_ENABLE = mask;
     RESULT[0] = passed ? DONE : FAILED;
     return passed ? 0 : 1;
 }

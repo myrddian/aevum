@@ -78,7 +78,7 @@ static void run(uint8_t *state)
     uint32_t cost = gfx2_reg(state, COMMIT_COST);
     gfx2_run_frame(state);
     assert(gfx2_reg(state, 0x320) == 1 && gfx2_reg(state, FRAME_COST) == cost);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 /* 64 + 4,096 + END, the command's 1 + 32 + 8 x 16 + 2 x (128 + 16), and 32 + 256 bytes. From

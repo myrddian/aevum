@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "bay.h"
-#include <cons32_draw.h>
+#include <aevum_draw.h>
 
 uint8_t sine[512];
 static struct {
@@ -13,12 +13,12 @@ static struct {
 static CoreView back, sheet;
 static CoreFrame frame;
 
-Cons32DeviceStatus panel_open(void)
+AevumDeviceStatus panel_open(void)
 {
     CoreResource asset;
     CoreSurface surface = {0, 640, 688, 640, 8, CORE_VRAM, 0, 0};
     if (FileRead("/DEMO/BAY.DAT", (uint8_t *)&art, sizeof(art)) != sizeof(art)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     memcpy(sine, art.table, sizeof(sine));
     TRY(core_backbuffer(ctx, CORE_RASTER_BACK, &back));
@@ -28,19 +28,19 @@ Cons32DeviceStatus panel_open(void)
     return core_palette(ctx, 0, 0, art.palette, 256);
 }
 
-static Cons32DeviceStatus copy(int x, int y, int sx, int sy, int w, int h)
+static AevumDeviceStatus copy(int x, int y, int sx, int sy, int w, int h)
 {
     CoreRect rect = {sx, sy, w, h};
     return draw_copy(&frame, back, x, y, sheet, rect, 0);
 }
 
-static Cons32DeviceStatus fill(int x, int y, int w, int h, int c)
+static AevumDeviceStatus fill(int x, int y, int w, int h, int c)
 {
     CoreRect rect = {x, y, w, h};
     return draw_fill(&frame, back, rect, c, 0);
 }
 
-static Cons32DeviceStatus matrix(void)
+static AevumDeviceStatus matrix(void)
 {
     for (int j = 0; j < PORTS; j++) {
         int s = patch.port[j];
@@ -56,10 +56,10 @@ static Cons32DeviceStatus matrix(void)
         TRY(fill(x+26, y, 2, 22, 7));
         TRY(fill(22, y+4, 3, 14, 8));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus controls(void)
+static AevumDeviceStatus controls(void)
 {
     for (int i = 0; i < POINTS; i++) {
         int x = 398+13*i;
@@ -78,10 +78,10 @@ static Cons32DeviceStatus controls(void)
     if (ui.mode == DIALS) {
         TRY(fill(390, 259+15*ui.knob, 6, 10, 9));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus status(void)
+static AevumDeviceStatus status(void)
 {
     int x = 16+154*patch.preset;
     TRY(copy(x, 58, x, 480, 146, 28));
@@ -104,10 +104,10 @@ static Cons32DeviceStatus status(void)
         }
         TRY(fill(401+14*i, 403, 10, 10, color));
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus present(void)
+AevumDeviceStatus present(void)
 {
     CoreFence fence;
     TRY(core_begin(ctx, &frame));

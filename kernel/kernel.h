@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_INTERNAL_H
-#define CONS32_KERNEL_INTERNAL_H
+#ifndef AEVUM_KERNEL_INTERNAL_H
+#define AEVUM_KERNEL_INTERNAL_H
 
 /* Declarations shared by the kernel's own files. Programs include <kernel.h> instead. */
 
@@ -15,7 +15,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 #define KERNEL_VERSION 2u
 
@@ -32,7 +32,7 @@
 #define STACK_SLOTS_BYTES 0x00200000u /* 64 data-stack slots, then 64 return-stack slots */
 #define SLOT_SIZE 0x4000u /* 16 KiB per stack slot */
 #define SLOT_COUNT 64u
-#define RAM_END (*CONS32_RAM_SIZE) /* RAM ends at RAM_SIZE: the only memory a buffer may name */
+#define RAM_END (*AEVUM_RAM_SIZE) /* RAM ends at RAM_SIZE: the only memory a buffer may name */
 
 extern char __kernel_start[]; /* the kernel's first byte, where the boot stage placed it */
 
@@ -49,7 +49,7 @@ enum {
     CONTEXT_PAIR_BASE,
     CONTEXT_PAIR_CURSOR,
     CONTEXT_PAIR_LIMIT,
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     CONTEXT_FAULT_COUNT,
     CONTEXT_FAULT_FIRST,
     CONTEXT_FAULT_KIND,
@@ -59,7 +59,7 @@ enum {
     CONTEXT_WORDS
 };
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #define switch_task_context(save, load) __builtin_switch_context_v5_1(save, load)
 #else
 #define switch_task_context(save, load) __builtin_switch_context_v5(save, load)
@@ -71,7 +71,7 @@ enum {
 #define IDLE_ID 0   /* the idle task, which boot becomes */
 #define KERNEL_ID 1 /* the task boot spawns to run KernelMain */
 #define TASK_WAIT_NONE (-1)
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #define CRASH_RECORD_VERSION 2u
 #define CRASH_REFUSAL_CAUSE 32u
 #define CRASH_RECORD_WORDS 33u
@@ -133,7 +133,7 @@ typedef struct KSymbol {
 /* One task table entry, 64 bytes (spec/abi/kernel-v1.md#task-table), as TaskInfo copies it. */
 typedef KTaskInfo KTaskEntry;
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 typedef struct KEdge {
     uint32_t lo;
     uint32_t hi;
@@ -159,7 +159,7 @@ typedef struct Task {
     uint32_t text_bytes;    /* .text starts at code_block, before .data and .bss */
     KTrapGuard trap_guard;   /* recovery_entry is zero when disarmed */
     KTrapResult trap_result; /* reason is zero when there is no unread record */
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     uint32_t trap_guard_address;
     uint32_t trap_guard_opcode;
     uint32_t trap_refusal_cause;
@@ -334,7 +334,7 @@ void KernelTrap(void);
 void trap_task_release(Task *task);
 bool trap_text_starts(uint32_t block, uint32_t size, uint32_t first, uint32_t second);
 void trap_line_release(const Task *task);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 bool trap_guard_device_matches(const Task *task, uint32_t address, uint32_t kind);
 #endif
 
@@ -346,7 +346,7 @@ void heap_task_destroy(Task *task);
 void heap_task_hand_over(Task *ending, Task *holder);
 uint32_t heap_task_pages(const Task *task);
 uint32_t heap_pair_pages(const Task *program, uint32_t base);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 uint32_t heap_file_run(const Task *program, uint32_t address, uint32_t bytes);
 bool disk_file_run_pinned(uint32_t base);
 void disk_file_task_end(const Task *task);

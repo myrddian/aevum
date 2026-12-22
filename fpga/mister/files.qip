@@ -3,21 +3,21 @@
 if {[file isdirectory gfx]} {
     set_global_assignment -name SEARCH_PATH gfx
     set_global_assignment -name SEARCH_PATH core/sound
-    set_global_assignment -name SYSTEMVERILOG_FILE core/mister/cons32_board_sync.sv
+    set_global_assignment -name SYSTEMVERILOG_FILE core/mister/aevum_board_sync.sv
     foreach f [concat {gfx/v2_review_pkg.sv gfx/v2_config_pkg.sv} [lsort [glob gfx/*.sv]]] {
-        if {![info exists cons32_seen($f)]} {
+        if {![info exists aevum_seen($f)]} {
             set_global_assignment -name SYSTEMVERILOG_FILE $f
-            set cons32_seen($f) 1
+            set aevum_seen($f) 1
         }
     }
 }
-set_global_assignment -name VERILOG_MACRO CONS32_QUARTUS
+set_global_assignment -name VERILOG_MACRO AEVUM_QUARTUS
 foreach dir {processor memory sound io} {
     foreach src [lsort [glob core/$dir/*.sv]] {set_global_assignment -name SYSTEMVERILOG_FILE $src}
 }
-foreach src {cons32_download cons32_machine emu} {
+foreach src {aevum_download aevum_machine emu} {
     set_global_assignment -name SYSTEMVERILOG_FILE core/mister/$src.sv
 }
-set_global_assignment -name SDC_FILE core/mister/cons32.sdc
+set_global_assignment -name SDC_FILE core/mister/aevum.sdc
 set_global_assignment -name TIMEQUEST_MULTICORNER_ANALYSIS ON
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 4

@@ -10,8 +10,8 @@ package blockbench
 // 8-word descriptor after HALT, so every run starts from the same descriptor.
 
 import "core:fmt"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 RECT_SOURCE :: 0x100000
 RECT_RAM :: 0x200000

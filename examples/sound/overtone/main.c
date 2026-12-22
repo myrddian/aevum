@@ -5,7 +5,7 @@
 
 CoreContext ctx;
 
-static Cons32DeviceStatus play(void)
+static AevumDeviceStatus play(void)
 {
     TRY(panel_init());
     TRY(sound_start());
@@ -17,14 +17,14 @@ static Cons32DeviceStatus play(void)
                 TRY(key_up('a' + key - 4));
             } else if (kind == 1 && (e & 65536)) {
                 if (key == 41) {
-                    return CONS32_DEVICE_OK;
+                    return AEVUM_DEVICE_OK;
                 }
                 if (key >= 79 && key <= 82) {
                     TRY(control("][-+"[key - 79]));
                 }
             } else if (kind == 7) {
                 if (key == 'q' || key == 'Q' || key == 3) {
-                    return CONS32_DEVICE_OK;
+                    return AEVUM_DEVICE_OK;
                 }
                 TRY(control(key >= 'A' && key <= 'Z' ? key + 32 : key));
             }
@@ -36,17 +36,17 @@ static Cons32DeviceStatus play(void)
 
 int main(void)
 {
-    Cons32DeviceStatus status = core_open(CORE_640, 0, &ctx);
+    AevumDeviceStatus status = core_open(CORE_640, 0, &ctx);
     if (!status) {
         status = snd_init();
         if (!status) {
             status = play();
-            Cons32DeviceStatus stop = snd_shutdown();
+            AevumDeviceStatus stop = snd_shutdown();
             if (!status) {
                 status = stop;
             }
         }
-        Cons32DeviceStatus close = core_close(ctx);
+        AevumDeviceStatus close = core_close(ctx);
         if (!status) {
             status = close;
         }

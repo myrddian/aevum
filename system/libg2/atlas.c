@@ -49,13 +49,13 @@ void g2_atlas_changed(void)
 }
 
 /* The old atlas is given back unless a frame in flight names it. */
-static Cons32DeviceStatus atlas_free(void)
+static AevumDeviceStatus atlas_free(void)
 {
     uint32_t stamp;
 
     for (uint32_t copy = 0; copy < 2u && g2_atlas.lines != 0; copy++) {
         if (gfx2_flight_names(g2_atlas.vram[copy], &stamp)) {
-            return CONS32_DEVICE_BUSY;
+            return AEVUM_DEVICE_BUSY;
         }
     }
     for (uint32_t copy = 0; copy < 2u; copy++) {
@@ -67,7 +67,7 @@ static Cons32DeviceStatus atlas_free(void)
     }
     release();
     g2_atlas.lines = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static bool atlas_take(uint32_t lines)
@@ -75,7 +75,7 @@ static bool atlas_take(uint32_t lines)
     uint32_t bytes = lines * G2_LINE_BYTES * G2_GLYPH_ROWS;
 
     for (uint32_t copy = 0; copy < 2u; copy++) {
-        g2_atlas.asset[copy] = g2_asset_take(bytes, CONS32_G2_ASSET_PAGE);
+        g2_atlas.asset[copy] = g2_asset_take(bytes, AEVUM_G2_ASSET_PAGE);
         if (g2_atlas.asset[copy] == 0) {
             return false;
         }
@@ -87,18 +87,18 @@ static bool atlas_take(uint32_t lines)
     return g2_atlas.glyphs != NULL && g2_atlas.used != NULL && g2_atlas.places != NULL;
 }
 
-Cons32DeviceStatus g2_text_atlas(uint32_t lines)
+AevumDeviceStatus g2_text_atlas(uint32_t lines)
 {
     if (!g2_state.open || g2_state.owner != TaskId() || lines == 0 || lines > G2_ATLAS_LINES) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = atlas_free();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = atlas_free();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!atlas_take(lines)) {
         (void)atlas_free();
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     g2_atlas.lines = lines;
     g2_atlas.places_taken = 0;
@@ -106,7 +106,7 @@ Cons32DeviceStatus g2_text_atlas(uint32_t lines)
     g2_atlas.stale[1] = 0;
     g2_atlas.generation = g2_atlas.generation + 1u != 0 ? g2_atlas.generation + 1u : 1u;
     g2_atlas_changed();
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* A submit names the copy the last committed frame did not. */
@@ -156,23 +156,23 @@ static G2Place *place_new(uint32_t capacity)
  * generation, the place, the font generation it was compared at). Its first `count` glyphs are
  * compared with what the place holds; where they differ, or the font changed, they are kept and
  * the place is stale in both copies. NO_SPACE without an atlas or room in it. */
-Cons32DeviceStatus g2_atlas_place(Cons32G2Cmd *cmd, uint32_t capacity, uint32_t count,
+AevumDeviceStatus g2_atlas_place(AevumG2Cmd *cmd, uint32_t capacity, uint32_t count,
                                   const G2Place **out)
 {
     G2Place *place;
 
     if (g2_atlas.lines == 0) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     if (cmd->lib[0] == g2_atlas.generation && cmd->lib[1] < g2_atlas.places_taken) {
         place = &g2_atlas.places[cmd->lib[1]];
         if (g2_debug && capacity > place->capacity) {
-            return CONS32_DEVICE_INVALID; /* the capacity is fixed by the first submit */
+            return AEVUM_DEVICE_INVALID; /* the capacity is fixed by the first submit */
         }
     } else {
         place = place_new(capacity);
         if (place == NULL) {
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
         cmd->lib[0] = g2_atlas.generation;
         cmd->lib[1] = (uint32_t)(place - g2_atlas.places);
@@ -190,7 +190,7 @@ Cons32DeviceStatus g2_atlas_place(Cons32G2Cmd *cmd, uint32_t capacity, uint32_t 
     }
     g2_atlas.naming = true;
     *out = place;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

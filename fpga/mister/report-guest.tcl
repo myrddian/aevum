@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Report passing and failing setup paths for the 32 MHz guest clock and for CPU registers alone.
 package require ::quartus::project
-if {$argc != 1} {error "supply the fitted compact CONS32 directory"}
+if {$argc != 1} {error "supply the fitted compact AEVUM directory"}
 cd [lindex $argv 0]
-project_open CONS32
+project_open AEVUM
 create_timing_netlist
 read_sdc
 update_timing_netlist

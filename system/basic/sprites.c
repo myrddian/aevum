@@ -10,7 +10,7 @@
 #include <string.h>
 
 typedef struct {
-    Cons32SceneSprite sprite;
+    AevumSceneSprite sprite;
     bool replace, moved;
     uint8_t pixels[TILES_PER_SLOT * 32];
 } Actor;
@@ -167,7 +167,7 @@ bool sprites_sync(CoreContext ctx, CoreResource tiles, SceneId scene)
 {
     for (int i = 0; i < SLOTS; i++) {
         Actor *a = &actors[i];
-        Cons32SceneSprite *s = &a->sprite;
+        AevumSceneSprite *s = &a->sprite;
         if (a->replace) {
             if (s->width &&
                 core_upload(ctx, tiles, s->tile * 32, a->pixels, s->width * s->height * 32, NULL)) {

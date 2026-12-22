@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_IRQ_SPAN_H
-#define CONS32_KERNEL_IRQ_SPAN_H
+#ifndef AEVUM_KERNEL_IRQ_SPAN_H
+#define AEVUM_KERNEL_IRQ_SPAN_H
 
 #include "kernel.h"
 

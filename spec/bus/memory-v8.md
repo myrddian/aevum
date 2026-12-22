@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Synchronous memory bus v8
 
-[ADR 0032](../../docs/adr/0032-sequencer.md) gives the CPU bus unit a list requester.
+[ADR 0032](../../archive/adr/0032-sequencer.md) gives the CPU bus unit a list requester.
 There is one physical transaction latch and one external bus master, the CPU.
 The address decode, lane bits and CPU refusal semantics of [v7](memory-v7.md) carry
 forward except for the new [peripheral aperture](../devices/mmio-v12.md) and the

@@ -6,7 +6,7 @@
 
 # Usage: libgfx_identity.sh GFXDIFF MCP KERNEL DISK-TOOL SYSTEM-IMG GFXID-DIR PANE
 # The LIBGFX identity check (spec/abi/libgfx-v3.md, The identity rule) and the tests of its
-# harness, cons32-gfxdiff. GFXID-DIR holds the programs built from libgfx-identity/: shared, its
+# harness, aevum-gfxdiff. GFXID-DIR holds the programs built from libgfx-identity/: shared, its
 # variants skew, fail, blank, early, uniform and range, drawing, batch, transfers, lines,
 # raster_copy, text, queue, scene, scene_small, copper, lease and lessee, and the twins of plan ruling N4
 # built from libg2-identity/: launch, display_g1, display_g2, drawing_g1 and drawing_g2. PANE is the pane
@@ -39,23 +39,23 @@ identity_disk() {
     "$disk_tool" "$scratch/$1.img" write "$scratch/boot.cfg" /SYS/BOOT.CFG
 }
 
-# diff_fails LOG LINE ARGUMENTS...: cons32-gfxdiff exits 1 and prints LINE.
+# diff_fails LOG LINE ARGUMENTS...: aevum-gfxdiff exits 1 and prints LINE.
 diff_fails() {
     log=$scratch/$1.log
     line=$2
     shift 2
     status=0
     "$gfxdiff" "$@" >"$log" 2>&1 || status=$?
-    [ "$status" -eq 1 ] || fail "cons32-gfxdiff $* exited $status, not 1: $(cat "$log")"
-    grep -F -q -- "$line" "$log" || fail "cons32-gfxdiff $* did not print '$line': $(cat "$log")"
+    [ "$status" -eq 1 ] || fail "aevum-gfxdiff $* exited $status, not 1: $(cat "$log")"
+    grep -F -q -- "$line" "$log" || fail "aevum-gfxdiff $* did not print '$line': $(cat "$log")"
 }
 
-# Runs cons32-gfxdiff, which must exit 0, and prints its count line.
+# Runs aevum-gfxdiff, which must exit 0, and prints its count line.
 identical() {
     name=$1
     log=$scratch/$1.log
     shift
-    "$gfxdiff" "$@" >"$log" 2>&1 || fail "cons32-gfxdiff $*: $(cat "$log")"
+    "$gfxdiff" "$@" >"$log" 2>&1 || fail "aevum-gfxdiff $*: $(cat "$log")"
     printf '%s: ' "$name"
     tail -n 1 "$log"
 }

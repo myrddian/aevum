@@ -245,9 +245,9 @@ static int valid_reloc(const Object *o, int section, uint32_t offset, uint32_t i
         return 0;
     }
     if (section == SEC_DATA) {
-        return type == R_CONS32_32 && offset % 4u == 0;
+        return type == R_AEVUM_32 && offset % 4u == 0;
     }
-    if (type != R_CONS32_N32 || !elf_text_operand(&o->text, offset, &op)) {
+    if (type != R_AEVUM_N32 || !elf_text_operand(&o->text, offset, &op)) {
         return 0;
     }
     if (elf_text_transfer(op)) {

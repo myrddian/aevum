@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* Program start (spec/abi/c-calling-v1.md#startup). The code at address 0 is `CALL _start`
  * then HALT, so _start's result becomes the halt TOS. The code generator supplies three
@@ -25,7 +25,7 @@ void __cc_halt(unsigned status);
 
 /* The heap ends below the pair heap of the v2 layout, or for a v4 image at the reset DS_LIMIT,
  * T - 2 MiB, which RDCTX 2 reads (spec/isa/native-v4.md#memory-layout). */
-#if __CONS32_ISA__ >= 4
+#if __AEVUM_ISA__ >= 4
 #define HEAP_END ((void *)__builtin_rdctx(2))
 #else
 #define HEAP_END ((void *)0x00C00000)
@@ -34,8 +34,8 @@ void __cc_halt(unsigned status);
 int _start(void)
 {
     memset(__bss_start, 0, (size_t)(__bss_end - __bss_start));
-    cons32_heap_init(__heap_start, HEAP_END);
-    cons32_console_init();
+    aevum_heap_init(__heap_start, HEAP_END);
+    aevum_console_init();
     __cc_toplevel();
     return __cc_main();
 }

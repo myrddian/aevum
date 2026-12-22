@@ -6,9 +6,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Compact MMU RTL contract
 
 The split CPU owns the translations. CPU and CSC retain their existing
-physical interface. The default software boots in privileged identity
-mode. Only the trusted MMU microcode image exposes protected entry.
-[ADR 0069](../../../docs/adr/0069-resumable-protected-entry.md) records
+physical interface. The default kernel starts in supervisor mode and runs
+programs protected. Only the trusted MMU microcode image exposes protected entry.
+[ADR 0069](../../../archive/adr/0069-resumable-protected-entry.md) records
 resumable exits, SYSCALL, TLB retention and trapped devices. The microcode
 implements the first two without an RTL change, and the TLB retention below is
 the RTL part.
@@ -71,7 +71,7 @@ pins. The page tables and TLBs are independent of the installed RAM size.
 
 ## CPU control ABI
 
-The split native profile (`CONS32_SPLIT_NATIVE`) accepts the privileged
+The split native profile (`AEVUM_SPLIT_NATIVE`) accepts the privileged
 stack-v6-mmu context instructions below. Use `make build/native-stack-v6-mmu.c32u`.
 The standard stack-v6 image keeps the reserved slots trapped. The CPU
 owns these registers. No bus address, CSC command or device link is added.
@@ -140,7 +140,7 @@ enforces permissions and installed bounds, not ownership.
   return history. Prediction is advisory: resolution compares each
   predicted head with the dispatch PC, and `leave` and ENTER still drop
   the tracked prediction and flush the fetch queue. The sequential CSC continuation stays disabled in user mode.
-* The [data path](../compact/cons32_data_path.sv) owns the existing
+* The [data path](../compact/aevum_data_path.sv) owns the existing
   physical data cache, probe forwarding and word selection. Only a
   permitted translation can enable an operand hit or a dirty store.
   Page reads share the same coherent lookup. On a walk completion edge
@@ -210,7 +210,7 @@ services, and timer interrupts, then halts with 1. It prints the cheapest user r
 warm `TaskId` call answered in the user exit vector: 481 clocks, 446 of them outside user mode
 (2,340 before the fast path; the bare RESUME round trip is 209). The bench checks that no user
 transaction can reach physical MMIO. Both RAM configurations run the same
-cases. See [build 77](../../mister/compact-77.md) for fitted
+cases. See [build 77](../../../archive/mister-builds/compact-77.md) for fitted
 resources, timing and isolation checks with the RAM-based caches. Run
 `sh fpga/test/compact/bank.sh /path/to/quartus/eda/sim_lib/altera_mf.v`
 to check cache word timing against the Intel simulation library.

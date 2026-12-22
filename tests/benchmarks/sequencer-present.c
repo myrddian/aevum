@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "cpu_state.h"
 #include "list_internal.h"
 #include "sequencer-present-frame.h"
@@ -53,32 +53,32 @@ static void program(Program *prog)
 
 static uint32_t clock_now(const Bench *bench)
 {
-    return (uint32_t)bench_observe(bench, CONS32_CLOCKS);
+    return (uint32_t)bench_observe(bench, AEVUM_CLOCKS);
 }
 
 static void batch(Bench *bench, uint32_t edges)
 {
     uint32_t clocks, retired;
-    uint32_t event = cons32_machine_run(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
+    uint32_t event = aevum_machine_run(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
                                         bench->devices, edges, 1, &clocks, &retired);
-    assert(event != CONS32_TRAPPED && clocks == edges);
+    assert(event != AEVUM_TRAPPED && clocks == edges);
 }
 
 static void trace_edge(Bench *bench, Transfer *transfer)
 {
     uint32_t bus[8];
-    uint32_t event = cons32_machine_step(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
+    uint32_t event = aevum_machine_step(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
                                          bench->devices, bus);
-    if (event == CONS32_TRAPPED || event == CONS32_IDLE) {
+    if (event == AEVUM_TRAPPED || event == AEVUM_IDLE) {
         const Cpu *cpu = bench->cpu;
         fprintf(stderr, "CPU stopped at %u (micro-PC %u, fault %u, bus address %08" PRIx32
                         ", reply %08" PRIx32 ")\n", clock_now(bench), cpu->exec.pc,
                 cpu->exec.fault, bus[1], bus[7]);
     }
-    assert(event != CONS32_TRAPPED && event != CONS32_IDLE);
+    assert(event != AEVUM_TRAPPED && event != AEVUM_IDLE);
     if ((bus[7] & 7) != 0) {
         assert((bus[7] & 7) == 1);
-        if (bus[0] == CONS32_BUS_WRITE) {
+        if (bus[0] == AEVUM_BUS_WRITE) {
             if (bus[5] == 1) {
                 transfer->cpu_writes++;
             } else {
@@ -100,7 +100,7 @@ static void trace_edge(Bench *bench, Transfer *transfer)
 static void enter(Bench *bench, uint32_t entry, uint32_t source, uint32_t dst, uint32_t words)
 {
     Cpu *cpu = bench->cpu;
-    assert(cpu->exec.pc == 0 && cpu->bus.command == CONS32_BUS_IDLE);
+    assert(cpu->exec.pc == 0 && cpu->bus.command == AEVUM_BUS_IDLE);
     cpu->exec.pc = entry;
     cpu->exec.mir = cpu->control[entry];
     cpu->exec.decoded = cpu->decoded_control[entry];
@@ -117,15 +117,15 @@ static void cpu_copy(Bench *bench, Transfer *transfer, uint32_t source, uint32_t
     for (uint32_t i = 0; i < 16 * count && cpu->exec.pc != 0; i++) {
         trace_edge(bench, transfer);
     }
-    assert(cpu->exec.pc == 0 && cpu->bus.command == CONS32_BUS_IDLE);
+    assert(cpu->exec.pc == 0 && cpu->bus.command == AEVUM_BUS_IDLE);
 }
 
 static void cpu_update(Bench *bench, Transfer *transfer, uint32_t words)
 {
     if (words == STAGE_WORDS) {
-        cpu_copy(bench, transfer, DATA, CONS32_VIDEO_BASE + 0x80, 5);
-        cpu_copy(bench, transfer, DATA + 5 * 4, CONS32_VIDEO_BASE + 0xf0, 3);
-        cpu_copy(bench, transfer, DATA + 8 * 4, CONS32_VIDEO_BASE + 0x200, 64);
+        cpu_copy(bench, transfer, DATA, AEVUM_VIDEO_BASE + 0x80, 5);
+        cpu_copy(bench, transfer, DATA + 5 * 4, AEVUM_VIDEO_BASE + 0xf0, 3);
+        cpu_copy(bench, transfer, DATA + 8 * 4, AEVUM_VIDEO_BASE + 0x200, 64);
     }
     cpu_copy(bench, transfer, DATA + 4 * PALETTE_WORD, PALETTE,
              words == STAGE_WORDS ? COLORS : words);
@@ -150,7 +150,7 @@ static void stage_update(Bench *bench, Transfer *transfer, uint32_t frame, uint3
 static void setup(Bench *bench, const Program *prog)
 {
     bench_init(bench, prog);
-    cons32_machine_seq_reset(bench->cpu, bench->devices);
+    aevum_machine_seq_reset(bench->cpu, bench->devices);
     Cpu *cpu = bench->cpu;
     cpu->list.channels[0].config = (ListConfig){
         .list_base = LIST, .list_count = 3, .desc_base = DESC, .desc_count = 1,
@@ -165,7 +165,7 @@ static void setup(Bench *bench, const Program *prog)
     Transfer warm = {0};
     present_prepare(bench, 0, COLORS);
     cpu_update(bench, &warm, STAGE_WORDS);
-    batch(bench, (uint32_t)cons32_machine_vblank_clocks(bench->devices, 1));
+    batch(bench, (uint32_t)aevum_machine_vblank_clocks(bench->devices, 1));
 }
 
 static void one_frame(Bench *bench, uint8_t *pixels, Results *results, uint32_t frame,
@@ -173,7 +173,7 @@ static void one_frame(Bench *bench, uint8_t *pixels, Results *results, uint32_t 
 {
     const Cpu *cpu = bench->cpu;
     uint32_t useful = bench_a(bench, 0);
-    uint32_t span = (uint32_t)cons32_machine_vblank_clocks(bench->devices, 1);
+    uint32_t span = (uint32_t)aevum_machine_vblank_clocks(bench->devices, 1);
     present_prepare(bench, frame, words);
     batch(bench, span - LEAD);
     Transfer transfer = {.start = clock_now(bench)};
@@ -191,7 +191,7 @@ static void one_frame(Bench *bench, uint8_t *pixels, Results *results, uint32_t 
     results->cpu_writes += transfer.cpu_writes;
     results->stage_writes += transfer.stage_writes;
     assert(video_read(bench->devices, VIDEO_FRAME) + 1 == target);
-    uint32_t remaining = (uint32_t)cons32_machine_vblank_clocks(bench->devices, 1);
+    uint32_t remaining = (uint32_t)aevum_machine_vblank_clocks(bench->devices, 1);
     batch(bench, remaining - 1);
     present_verify_pixels(bench, pixels, frame - 1, words, 0);
     batch(bench, 1);
@@ -226,13 +226,13 @@ static void stage_deadline(const Program *prog, uint8_t *pixels, uint32_t lead, 
     setup(&bench, prog);
     const Cpu *cpu = bench.cpu;
     const ListChannel *channel = &cpu->list.channels[0];
-    uint32_t span = (uint32_t)cons32_machine_vblank_clocks(bench.devices, 1);
+    uint32_t span = (uint32_t)aevum_machine_vblank_clocks(bench.devices, 1);
     uint32_t target = video_read(bench.devices, VIDEO_FRAME) + 1;
     present_prepare(&bench, 1, 1);
     batch(&bench, span - lead);
     Transfer transfer = {.start = clock_now(&bench)};
     stage_update(&bench, &transfer, target, lead - 1);
-    assert(cons32_machine_vblank_clocks(bench.devices, 1) == 1);
+    assert(aevum_machine_vblank_clocks(bench.devices, 1) == 1);
     assert((transfer.arm != 0) == publish && transfer.stage_writes == STAGE_WORDS);
     assert(video_read(bench.devices, VIDEO_FRAME) == target - 1);
     present_verify_pixels(&bench, pixels, 0, 1, 0);
@@ -252,7 +252,7 @@ static void cpu_deadline(const Program *prog, uint8_t *pixels, uint32_t lead, bo
 {
     Bench bench;
     setup(&bench, prog);
-    uint32_t span = (uint32_t)cons32_machine_vblank_clocks(bench.devices, 1);
+    uint32_t span = (uint32_t)aevum_machine_vblank_clocks(bench.devices, 1);
     uint32_t target = video_read(bench.devices, VIDEO_FRAME) + 1;
     present_prepare(&bench, 1, 1);
     batch(&bench, span - lead);
@@ -279,7 +279,7 @@ int main(int argc, char **argv)
     const uint32_t counts[] = {1, 4, 16, 64, 128, 160, 166, 167, 168, 192, 256, STAGE_WORDS};
     Program prog;
     program(&prog);
-    uint8_t *pixels = malloc(CONS32_COMPOSE_MAX_BYTES);
+    uint8_t *pixels = malloc(AEVUM_COMPOSE_MAX_BYTES);
     assert(pixels != NULL);
     if (argc == 2 && strcmp(argv[1], "deadline") == 0) {
         puts("path\tlaunch_lead\twrites_by_blank\tready_after_launch\tpublished\terror\tpixel_fnv");

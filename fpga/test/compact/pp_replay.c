@@ -5,7 +5,7 @@
  * on the guest atlas and synthetic textures in the C device and RTL. */
 #include "gfx2_products.h"
 #include "gfx2_profile.h"
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "video_list_tick.h"
 #include "../../../examples/graphics/afterglow/optics.h"
 #include <stdio.h>
@@ -30,10 +30,10 @@ static void synthetic(DrawSet *set, uint8_t *state, bool velvet, unsigned gap)
         pp_begin(&p);
         pp_emit(&p, pp_tex_aff(0, 0), pp_alu_i(PP_REMAP, 0, 0, 0));
         pp_emit(&p, 0, pp_out(0));
-        assert(pp_end(&p) == CONS32_DEVICE_OK);
+        assert(pp_end(&p) == AEVUM_DEVICE_OK);
     } else {
         optical_program(&p, LOGO_U, true);
-        assert(pp_end(&p) == CONS32_DEVICE_OK);
+        assert(pp_end(&p) == AEVUM_DEVICE_OK);
     }
     draw_set_program(set, 33, p.words, p.pairs);
     for (unsigned i = 0; i < 256; i++) {
@@ -76,7 +76,7 @@ static void title(DrawSet *set, uint8_t *state, const char *path, bool dissolve,
     fclose(hex);
     PPProgram p;
     optical_program(&p, LOGO_U, dissolve);
-    assert(pp_end(&p) == CONS32_DEVICE_OK);
+    assert(pp_end(&p) == AEVUM_DEVICE_OK);
     draw_set_program(set, 33, p.words, p.pairs);
     const uint32_t list[] = {
         SURF(0, 2), SURF(1, 3), SURF(2, 4), SURF(3, 5), SURF(4, 6),
@@ -101,7 +101,7 @@ static void wide_products(DrawSet *set, unsigned type)
     unsigned shift = type == PP_TEX8S ? 8 : type == PP_TEX16 ? 1 : type == PP_TEX16S ? 16 : 24;
     pp_emit_i(&p, pp_numeric(pp_tex_reg(9, 0, 0, 3), type), PP_SHR, 9, 9, shift);
     pp_emit_out(&p, 0, 9);
-    assert(pp_end(&p) == CONS32_DEVICE_OK);
+    assert(pp_end(&p) == AEVUM_DEVICE_OK);
     draw_set_program(set, 33, p.words, p.pairs);
     assert(set->list[11] == 0x11000621);
     set->list[11] = 0x11000021 | ((p.pairs - 1) << 8);
@@ -123,9 +123,9 @@ static uint8_t product_byte(unsigned type, const int *products, unsigned i)
 
 static void measured_frame(uint8_t *state, bool products, unsigned type)
 {
-    Gfx2Profile *profile = calloc(1, cons32_gfx_profile_size());
+    Gfx2Profile *profile = calloc(1, aevum_gfx_profile_size());
     assert(profile);
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 2) == AEVUM_BUS_READY);
     for (unsigned i = 0; i < 40000000 && !gfx2_reg(state, 0x324); i += 10000) {
         for (unsigned j = 0; j < 10000; j++) {
             devices_tick_profile(state, profile);
@@ -150,10 +150,10 @@ int main(int argc, char **argv)
     assert(argc == 2 || argc == 3);
     uint8_t *state = calloc(GFX2_COMPACT_BYTES, 1);
     assert(state);
-    assert(cons32_devices_configure(state, GFX2_COMPACT_BYTES, CONS32_GRAPHICS_COMPACT,
+    assert(aevum_devices_configure(state, GFX2_COMPACT_BYTES, AEVUM_GRAPHICS_COMPACT,
                                     GFX2_MIN_INPUT, GFX2_MIN_MAP, GFX2_MIN_OUTPUT,
                                     GFX2_MIN_VRAM) == GFX2_COMPACT_BYTES);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     DrawSet set;
     int products[256];
     unsigned wide = !strcmp(argv[1], "wide") ? PP_TEX16 :

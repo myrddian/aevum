@@ -30,16 +30,16 @@ static uint32_t refuse_most(uint32_t n)
 /* Text RAM shows console c's top-left cells, blank cells beyond it, and c's cursor. */
 static bool screen_shows(const VConsole *c)
 {
-    const uint8_t *screen = (const uint8_t *)CONS32_TEXT_RAM;
+    const uint8_t *screen = (const uint8_t *)AEVUM_TEXT_RAM;
     bool same = true;
     int32_t x;
     int32_t y;
 
     kernel_lock();
     same = !VCON_REPAINT_PENDING();
-    for (y = 0; y < CONS32_TEXT_ROWS; y++) {
-        for (x = 0; x < CONS32_TEXT_COLUMNS; x++) {
-            const uint8_t *cell = screen + VCON_CELL_BYTES * (y * CONS32_TEXT_COLUMNS + x);
+    for (y = 0; y < AEVUM_TEXT_ROWS; y++) {
+        for (x = 0; x < AEVUM_TEXT_COLUMNS; x++) {
+            const uint8_t *cell = screen + VCON_CELL_BYTES * (y * AEVUM_TEXT_COLUMNS + x);
             bool inside = x < c->width && y < c->height;
             const uint8_t *grid = inside ? vcon_row(c, y) + VCON_CELL_BYTES * x : NULL;
 
@@ -48,18 +48,18 @@ static bool screen_shows(const VConsole *c)
         }
     }
     kernel_unlock();
-    return same && *CONS32_CURSOR == ((uint32_t)c->cursor_x | ((uint32_t)c->cursor_y << 8));
+    return same && *AEVUM_CURSOR == ((uint32_t)c->cursor_x | ((uint32_t)c->cursor_y << 8));
 }
 
 /* Spoils every cell of text RAM and repaints the screen a row under the lock at a time, with the
  * presenter's own step, as a call that settles without the sequencer does. */
 static void spoil_and_repaint(void)
 {
-    uint8_t *screen = (uint8_t *)CONS32_TEXT_RAM;
+    uint8_t *screen = (uint8_t *)AEVUM_TEXT_RAM;
     int32_t i;
 
     kernel_lock();
-    for (i = 0; i < CONS32_TEXT_COLUMNS * CONS32_TEXT_ROWS * VCON_CELL_BYTES; i++) {
+    for (i = 0; i < AEVUM_TEXT_COLUMNS * AEVUM_TEXT_ROWS * VCON_CELL_BYTES; i++) {
         screen[i] ^= 0x5A;
     }
     vcon_repaint();
@@ -80,10 +80,10 @@ static bool exercise(int32_t id)
 
     sched_current()->vcon = c;
     ConGoto(3, 1);
-    cons32_puts("odd column, and a run long enough to need words");
+    aevum_puts("odd column, and a run long enough to need words");
     ok = ok && screen_shows(c);
     ConGoto(c->width - 4, 2);
-    cons32_puts("wraps onto the next row");
+    aevum_puts("wraps onto the next row");
     ok = ok && screen_shows(c);
     spoil_and_repaint();
     ok = ok && screen_shows(c);
@@ -91,9 +91,9 @@ static bool exercise(int32_t id)
     Print("%s %d\n", "scrolls", id);
     spoil_and_repaint();
     ok = ok && screen_shows(c);
-    cons32_set_attr(CLEAR_ATTR);
+    aevum_set_attr(CLEAR_ATTR);
     ConClear();
-    cons32_set_attr(VCON_DEFAULT_ATTR);
+    aevum_set_attr(VCON_DEFAULT_ATTR);
     return ok && screen_shows(c);
 }
 

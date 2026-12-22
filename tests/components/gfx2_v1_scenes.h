@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_V1_SCENES_H
-#define CONS32_GFX2_V1_SCENES_H
+#ifndef AEVUM_GFX2_V1_SCENES_H
+#define AEVUM_GFX2_V1_SCENES_H
 
 #include <stdint.h>
 

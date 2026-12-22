@@ -84,7 +84,7 @@ bool g2_pass_take(G2PassHead *head, G2Part *store, const G2Emit *emit, uint32_t 
 }
 
 /* Until g2_plan_end a mark's `nodes` is the index of its first node. */
-static void mark_set(G2PassMark *mark, const Cons32G2Cmd *first, uint32_t index,
+static void mark_set(G2PassMark *mark, const AevumG2Cmd *first, uint32_t index,
                      const G2Clip *clip)
 {
     mark->first = first;
@@ -95,7 +95,7 @@ static void mark_set(G2PassMark *mark, const Cons32G2Cmd *first, uint32_t index,
     mark->transfers = 0;
 }
 
-void g2_plan_begin(G2Plan *plan, const Cons32G2List *list, G2Part *store, const G2Clip *clip)
+void g2_plan_begin(G2Plan *plan, const AevumG2List *list, G2Part *store, const G2Clip *clip)
 {
     plan->passes = 1;
     plan->commands = 0;
@@ -109,11 +109,11 @@ void g2_plan_begin(G2Plan *plan, const Cons32G2List *list, G2Part *store, const 
 
 /* Past G2_PASS_LIMIT passes the walk goes on only to check the commands, so a list that breaks
  * a rule is INVALID before one that does not fit is NO_SPACE. */
-Cons32DeviceStatus g2_plan_take(G2Plan *plan, const Cons32G2Cmd *cmd, uint32_t index,
+AevumDeviceStatus g2_plan_take(G2Plan *plan, const AevumG2Cmd *cmd, uint32_t index,
                                 const G2Clip *clip, const G2Emit *emit)
 {
     if (plan->passes > G2_PASS_LIMIT) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     G2PassMark *mark = &plan->mark[plan->passes - 1u];
     bool stored = plan->open != &plan->head;
@@ -122,7 +122,7 @@ Cons32DeviceStatus g2_plan_take(G2Plan *plan, const Cons32G2Cmd *cmd, uint32_t i
         plan->cost = saturating_add(plan->cost, plan->open->cost);
         if (empty || plan->passes == G2_PASS_LIMIT) {
             plan->passes = G2_PASS_LIMIT + 1u;
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
         mark = &plan->mark[plan->passes++];
         mark_set(mark, cmd, index, clip);
@@ -130,14 +130,14 @@ Cons32DeviceStatus g2_plan_take(G2Plan *plan, const Cons32G2Cmd *cmd, uint32_t i
         g2_pass_reset(plan->open);
         if (!g2_pass_take(plan->open, NULL, emit, index)) {
             plan->passes = G2_PASS_LIMIT + 1u; /* the command does not fit an empty pass */
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
     }
     mark->commands++;
     mark->transfers += emit->count;
     plan->commands++;
     plan->transfers += emit->count;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Each mark's first node index becomes the nodes its pass takes, up to the next mark's or the
@@ -155,27 +155,27 @@ void g2_plan_end(G2Plan *plan, uint32_t nodes)
 }
 
 /* The measure reads no device word: it needs the caller's session only for its raster mode. */
-Cons32DeviceStatus g2_list_measure(const Cons32G2List *list, Cons32G2Measure *out)
+AevumDeviceStatus g2_list_measure(const AevumG2List *list, AevumG2Measure *out)
 {
     G2Plan plan;
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
 
     if (!g2_state.open || g2_state.owner != TaskId() || !g2_word_buffer(out, sizeof(*out))) {
-        status = CONS32_DEVICE_INVALID;
+        status = AEVUM_DEVICE_INVALID;
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         g2_state.measuring = true;
         status = g2_list_plan(list, NULL, &plan);
         g2_state.measuring = false;
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     out->passes = plan.passes;
     out->commands = plan.commands;
     out->transfers = plan.transfers;
     out->cost = plan.cost;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

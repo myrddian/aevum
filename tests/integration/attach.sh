@@ -14,7 +14,7 @@ kernel=$3
 disk=$4
 font=$5
 kernel_object=$6
-scratch=$(mktemp -d /tmp/cons32-attach.XXXXXX)
+scratch=$(mktemp -d /tmp/aevum-attach.XXXXXX)
 socket="$scratch/live.sock"
 desktop_pid=
 bridge_pid=
@@ -114,14 +114,14 @@ bridge_pid=$!
 exec 3>"$scratch/requests"
 request_id=0
 request initialize '{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"attach-test","version":"1"}}'
-expect '.result.serverInfo.name == "cons32-live"'
+expect '.result.serverInfo.name == "aevum-live"'
 printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}' >&3
 
 request tools/list '{}'
 expect '[.result.tools[].name] | (index("console_read") != null) and (index("machine_pause") != null) and
     (index("video_inspect") != null) and (index("sequencer_state") != null) and (index("profile_start") != null) and
     (index("machine_reset") == null) and (index("sound_measure") == null)'
-wait_console '.result.structuredContent.lines | any(.[]; startswith("CONS-32 kernel 0.1.0+")) and any(. == "/>")'
+wait_console '.result.structuredContent.lines | any(.[]; startswith("AEVUM kernel 0.1.0+")) and any(. == "/>")'
 tool task_list
 expect '.result.structuredContent.tasks | any(.name == "SHELL")'
 tool machine_reset

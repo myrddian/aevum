@@ -50,7 +50,7 @@ static uint32_t probe_digit(uint32_t pass, uint32_t tile, uint32_t x, uint32_t y
 
 static void put_probe_tiles(uint8_t *state, uint32_t pass)
 {
-    uint8_t *tiles = state + CONS32_TILE_OFFSET;
+    uint8_t *tiles = state + AEVUM_TILE_OFFSET;
     memset(tiles, 0, 32 * TILES);
     for (uint32_t i = 0; i < 64 * TILES; i++) {
         uint32_t tile = i / 64, x = i % 8, y = (i / 8) % 8;
@@ -83,10 +83,10 @@ static void probe_add(Probe *probe, uint32_t pass, uint32_t pixel)
 /* Map entry n of BG1 names tile n mod 1,024 with bank n / 1,024, so a sample tells its entry. */
 static uint8_t *v1_machine(void)
 {
-    uint8_t *state = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *state = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(state != NULL);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
-    uint8_t *map = state + CONS32_MAP_OFFSET + (CONS32_SPRITE_OFFSET - CONS32_MAP_OFFSET) / 2;
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
+    uint8_t *map = state + AEVUM_MAP_OFFSET + (AEVUM_SPRITE_OFFSET - AEVUM_MAP_OFFSET) / 2;
     for (uint32_t n = 0; n < MAP_SIDE * MAP_SIDE; n++) {
         map[2 * n] = (uint8_t)n;
         map[2 * n + 1] = (uint8_t)(((n >> 8) & 3u) | (n >> 10) << 4);
@@ -101,8 +101,8 @@ static void background_case(Case *c, uint32_t i)
     for (uint32_t u = GFX2_U_PA; u <= GFX2_U_REF_Y; u++) {
         c->uniform[u] = random_signed(8 * (i % 4));
     }
-    c->x = (int32_t)(next_random() % CONS32_SCENE_STRIDE);
-    c->y = (int32_t)(next_random() % CONS32_SCREEN_HEIGHT);
+    c->x = (int32_t)(next_random() % AEVUM_SCENE_STRIDE);
+    c->y = (int32_t)(next_random() % AEVUM_SCREEN_HEIGHT);
 }
 
 static VideoSceneRow background_row(const Case *c)

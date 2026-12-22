@@ -15,11 +15,11 @@
 static uint32_t fail_from; /* the first span that fails, counted from 1; 0 for none */
 static uint32_t spans; /* the spans begun since the switch was set */
 
-static Cons32DeviceStatus hook(Cons32DeviceStatus status)
+static AevumDeviceStatus hook(AevumDeviceStatus status)
 {
     spans++;
     if (fail_from != 0 && spans >= fail_from) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     return status;
 }

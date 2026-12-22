@@ -14,7 +14,7 @@ module icache_test;
 	wire first_error,second_error;
 	wire [1:0] queued;
 	wire [31:0] tail={front[31:2],2'b0}+4;
-	cons32_icache dut(.*);
+	aevum_icache dut(.*);
 	always #5 clk=!clk;
 	task automatic tick;
 		@(posedge clk);

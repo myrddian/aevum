@@ -10,8 +10,8 @@ import "core:encoding/endian"
 import "core:fmt"
 import "core:os"
 import "core:time"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 RESULT_BASE :: 0x1100
 READY :: 1
@@ -29,7 +29,7 @@ result_word :: proc(system: ^machine.Machine, index: int) -> u32 {
 
 run_batch :: proc(system: ^machine.Machine, budget: u32) -> (u32, u32, cpu.Event) {
 	clocks, retired: u32
-	event := cpu.cons32_machine_run(system.cpu_state, &system.ram[0], &system.rom[0], system.ram_bytes,
+	event := cpu.aevum_machine_run(system.cpu_state, &system.ram[0], &system.rom[0], system.ram_bytes,
 	                                 &system.devices[0], budget, 1, &clocks, &retired)
 	return clocks, retired, event
 }
@@ -70,13 +70,13 @@ Trace :: struct {
 }
 
 trace_edge :: proc(system: ^machine.Machine, metrics: ^Trace, measuring: bool) -> bool {
-	if measuring && cpu.Phase(cpu.cons32_cpu_observe(system.cpu_state, .Phase)) != .Interrupt_Wait {
+	if measuring && cpu.Phase(cpu.aevum_cpu_observe(system.cpu_state, .Phase)) != .Interrupt_Wait {
 		metrics.active += 1
 	}
 	event: cpu.Event
 	when cpu.ABI_VERSION >= 19 {
 		bus: cpu.Machine_Bus_Report
-		event = cpu.cons32_machine_step(system.cpu_state, &system.ram[0], &system.rom[0], system.ram_bytes,
+		event = cpu.aevum_machine_step(system.cpu_state, &system.ram[0], &system.rom[0], system.ram_bytes,
 		                                 &system.devices[0], &bus)
 		if measuring && bus.source >= 2 && (bus.reply_high & 7) == 1 {
 			if bus.command == .Read && bus.address < system.ram_bytes {
@@ -264,12 +264,12 @@ main :: proc() {
 			return
 		}
 	}
-	fmt.eprintln("Usage: cons32-seqbench file KERNEL DISK MODE trace|batch POLICY")
-	fmt.eprintln("       cons32-seqbench snd KERNEL DISK POLICY")
-	fmt.eprintln("       cons32-seqbench duel KERNEL DISK")
-	fmt.eprintln("       cons32-seqbench stream KERNEL DISK MODE CHUNK POLICY TIMER_PHASE")
-	fmt.eprintln("       cons32-seqbench wav KERNEL DISK CHUNK POLICY INPUT CAPTURE REFILLS LAYOUT")
-	fmt.eprintln("       cons32-seqbench tracker-pcm KERNEL DISK ram|disk|direct REFERENCE CAPTURE")
+	fmt.eprintln("Usage: aevum-seqbench file KERNEL DISK MODE trace|batch POLICY")
+	fmt.eprintln("       aevum-seqbench snd KERNEL DISK POLICY")
+	fmt.eprintln("       aevum-seqbench duel KERNEL DISK")
+	fmt.eprintln("       aevum-seqbench stream KERNEL DISK MODE CHUNK POLICY TIMER_PHASE")
+	fmt.eprintln("       aevum-seqbench wav KERNEL DISK CHUNK POLICY INPUT CAPTURE REFILLS LAYOUT")
+	fmt.eprintln("       aevum-seqbench tracker-pcm KERNEL DISK ram|disk|direct REFERENCE CAPTURE")
 	os.exit(1)
 }
 

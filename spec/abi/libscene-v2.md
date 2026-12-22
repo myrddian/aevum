@@ -8,9 +8,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBSCENE v2 · Tilemaps and sprites on a CORE frame
 
 **Guest ABI · 13 December 2026.** This is the first managed scene
-interface under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md).
+interface under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md).
 [LIBSCENE v1](libscene-v1.md) remains the standalone interface. The
-[CORE recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+[CORE recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
 defines shared types, status codes, ownership, frame order and recovery.
 
 A scene owns its map configuration, scroll offsets, sprite records and
@@ -20,9 +20,9 @@ device, reserves a private range of hardware slots or submits a frame.
 
 ## Interface
 
-The `<cons32_scene2.h>` includes `<cons32_gfxcore.h>` and shares
-the [v1 sprite record, packing macro and flag definitions](../../compiler/runtime/include/cons32_scene.h)
-through [cons32_sprite.h](../../compiler/runtime/include/cons32_sprite.h). No v1 entry point
+The `<aevum_scene2.h>` includes `<aevum_gfxcore.h>` and shares
+the [v1 sprite record, packing macro and flag definitions](../../compiler/runtime/include/aevum_scene.h)
+through [aevum_sprite.h](../../compiler/runtime/include/aevum_sprite.h). No v1 entry point
 changes signature. The managed calls use explicit IDs so two worlds can
 coexist. Link the managed LIBSCENE implementation with CORE.
 
@@ -40,21 +40,21 @@ typedef struct {
     SceneLayer layers[2];
 } SceneConfig;
 
-Cons32DeviceStatus scene_attach(CoreContext ctx, const SceneConfig *config,
+AevumDeviceStatus scene_attach(CoreContext ctx, const SceneConfig *config,
                                 SceneId *out);
-Cons32DeviceStatus scene_rebind(SceneId id, CoreView tiles,
+AevumDeviceStatus scene_rebind(SceneId id, CoreView tiles,
                                 const CoreView *maps, uint32_t count);
-Cons32DeviceStatus scene_set_scroll(SceneId id, uint32_t layer, int32_t x, int32_t y);
-Cons32DeviceStatus scene_set_sprite(SceneId id, uint32_t slot,
-                                    const Cons32SceneSprite *sprite);
-Cons32DeviceStatus scene_set_position(SceneId id, uint32_t slot, int32_t x, int32_t y);
-Cons32DeviceStatus scene_set_positions(SceneId id, uint32_t first,
+AevumDeviceStatus scene_set_scroll(SceneId id, uint32_t layer, int32_t x, int32_t y);
+AevumDeviceStatus scene_set_sprite(SceneId id, uint32_t slot,
+                                    const AevumSceneSprite *sprite);
+AevumDeviceStatus scene_set_position(SceneId id, uint32_t slot, int32_t x, int32_t y);
+AevumDeviceStatus scene_set_positions(SceneId id, uint32_t first,
                                        const uint32_t *xy, uint32_t count);
-Cons32DeviceStatus scene_layer_program(SceneId id, uint32_t layer, CoreBinding binding);
-Cons32DeviceStatus scene_sprite_program(SceneId id, CoreBinding binding);
-Cons32DeviceStatus scene_begin_bands(CoreFrame *frame, CoreView target, SceneId id);
-Cons32DeviceStatus scene_render(CoreFrame *frame, CoreView target, SceneId id);
-Cons32DeviceStatus scene_detach(SceneId id);
+AevumDeviceStatus scene_layer_program(SceneId id, uint32_t layer, CoreBinding binding);
+AevumDeviceStatus scene_sprite_program(SceneId id, CoreBinding binding);
+AevumDeviceStatus scene_begin_bands(CoreFrame *frame, CoreView target, SceneId id);
+AevumDeviceStatus scene_render(CoreFrame *frame, CoreView target, SceneId id);
+AevumDeviceStatus scene_detach(SceneId id);
 ```
 
 `SceneLayer` occupies five words and `SceneConfig` fifteen. A live SceneId
@@ -75,7 +75,7 @@ partial scene. Every borrowed view must belong to the same context.
 | Layers | Zero to two, bottom first. Each width and height is independently 32, 64 or 128 cells. |
 | Cells | Map RAM byte view, width and stride `2 * width`, height in cells. Little-endian 16-bit entries in row-major order. |
 | Block | Base in 1,024-tile units. Its first tile must lie inside the atlas. |
-| Layer flags | Zero for keyed or `CONS32_SCENE_OPAQUE` (1) for opaque. All other bits are invalid. |
+| Layer flags | Zero for keyed or `AEVUM_SCENE_OPAQUE` (1) for opaque. All other bits are invalid. |
 | Sprite count | Zero to 128 reserved slots. A disabled slot still consumes descriptor and command capacity. |
 | Backdrop | Index 0–255 in the destination palette. |
 
@@ -105,7 +105,7 @@ only scene-owned storage. It never releases the caller's views.
   the atlas. Bank is 0–15. Only FLIP_X and FLIP_Y are valid flags. A non-NULL
   record replaces and enables the slot. NULL hides it and clears its record.
 - **Position.** The scalar call rejects coordinates outside −32,768 through
-  32,767. The array call consumes consecutive packed `CONS32_SCENE_XY(x,y)`
+  32,767. The array call consumes consecutive packed `AEVUM_SCENE_XY(x,y)`
   words, X low and Y high. Each half is signed. Packing truncates to 16 bits.
   Require `first <= sprite_count` and `count <= sprite_count - first`.
   Check the complete buffer before editing. Zero count accepts NULL. A move
@@ -181,7 +181,7 @@ translation in T0. KEY examines the original sample, so even a nonzero
 entry at T0[0] leaves transparent texels untouched.
 
 ```c
-Cons32DeviceStatus tinted_sprites(PPProgram *p)
+AevumDeviceStatus tinted_sprites(PPProgram *p)
 {
     pp_begin(p);
     pp_emit(p, pp_spr_lin(0, 0), pp_key(0, 0));
@@ -212,11 +212,11 @@ raster pixel (16, 48). A sprite at (−1, 0) loses its first column. The
 HUD can use the parent view before or after the call in application order.
 
 ```c
-Cons32DeviceStatus record_pitch(CoreFrame *frame, SceneId world, CoreView pitch,
+AevumDeviceStatus record_pitch(CoreFrame *frame, SceneId world, CoreView pitch,
                                  const uint32_t *players, uint32_t count)
 {
-    Cons32DeviceStatus status = scene_set_positions(world, 0, players, count);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = scene_set_positions(world, 0, players, count);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     return scene_render(frame, pitch, world);

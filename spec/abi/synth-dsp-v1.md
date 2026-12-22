@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Synthesis program image and guest ABI v1
 
-**Status — accepted for the next MiSTer audio revision.** The [device contract](../devices/synth-dsp-v1.md) and [ISA](../isa/synth-dsp-v1.md)
+**Status — implemented, and extended by [revision 2](../devices/synth-dsp-v2.md).** The [device contract](../devices/synth-dsp-v1.md) and [ISA](../isa/synth-dsp-v1.md)
 specify execution. This document defines the required loader and tooling behavior.
 [Kernel v13](kernel-v13.md) and [LIBSND](libsnd-v1.md#programmable-synthesis) implement loading
 and playback on the compact emulator. [Revision 2](../devices/synth-dsp-v2.md) extends this format.
@@ -113,9 +113,9 @@ and retries if it changed. Only read installed metadata while the image-valid bi
 
 ## Factory sound
 
-The boot profile must support the eight [existing control blocks](../../compiler/runtime/include/cons32.h#L107-L116),
+The boot profile must support the eight [existing control blocks](../../compiler/runtime/include/aevum.h#L107-L116),
 including simultaneous gate changes, oscillator and envelope readback. The compatibility target is
-[cons32_voice](../../fpga/sound/cons32_voice.sv) and [cons32_envelope](../../fpga/sound/cons32_envelope.sv).
+[aevum_voice](../../fpga/sound/aevum_voice.sv) and [aevum_envelope](../../fpga/sound/aevum_envelope.sv).
 The factory routine may use private assistance for envelope counters, ring sync and readback. It shares
 the arithmetic hardware. A second bank of eight always-present oscillators defeats the area objective.
 Factory implementation details are private. Uploaded programs cannot select privileged factory operations.

@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 **Superseded by [FAT v2](fat-v2.md)**, which widens names to 40 bytes and adds change stamps. This document remains the reference for the layout, the allocation table, the allocation order and the order of effects that v2 inherits.
 
-This is the file system on the 8 MiB block medium of [peripherals v2](../devices/mmio-v2.md): 16,384 sectors of 512 bytes, LBA 0 to 16,383. It follows [ADR 0011](../../docs/adr/0011-phase5c-kernel.md). The host tool `cons32-disk` and the kernel implement it independently and must produce byte-identical images for the same operations.
+This is the file system on the 8 MiB block medium of [peripherals v2](../devices/mmio-v2.md): 16,384 sectors of 512 bytes, LBA 0 to 16,383. It follows [ADR 0011](../../archive/adr/0011-phase5c-kernel.md). The host tool `aevum-disk` and the kernel implement it independently and must produce byte-identical images for the same operations.
 
 An image file is the raw sectors, with no header, exactly 8,388,608 bytes. This is the format the monitor loads with `--disk` and writes with `--disk-out`. All multi-byte fields are little-endian.
 
@@ -103,9 +103,9 @@ Tools fail without changing the image. The kernel reports the same conditions as
 
 ## Tool
 
-`cons32-disk IMAGE format | ls PATH | mkdir PATH | put HOSTFILE PATH | write HOSTFILE PATH | append HOSTFILE PATH | get PATH HOSTFILE | rm PATH`
+`aevum-disk IMAGE format | ls PATH | mkdir PATH | put HOSTFILE PATH | write HOSTFILE PATH | append HOSTFILE PATH | get PATH HOSTFILE | rm PATH`
 
-`format` creates or replaces IMAGE with an empty 8 MiB image. The other commands need an existing image of exactly 8 MiB with a valid boot block. `ls` prints one line for each live entry other than `.` and `..`, in directory order: `NAME.EXT`, a tab and the size for a file, and `NAME.EXT/`, a tab and `<DIR>` for a directory. Every command that changes the image writes a complete copy and renames it over IMAGE only on success. Errors print `cons32-disk: MESSAGE` to standard error and exit with status 1, and a malformed command line exits with status 2.
+`format` creates or replaces IMAGE with an empty 8 MiB image. The other commands need an existing image of exactly 8 MiB with a valid boot block. `ls` prints one line for each live entry other than `.` and `..`, in directory order: `NAME.EXT`, a tab and the size for a file, and `NAME.EXT/`, a tab and `<DIR>` for a directory. Every command that changes the image writes a complete copy and renames it over IMAGE only on success. Errors print `aevum-disk: MESSAGE` to standard error and exit with status 1, and a malformed command line exits with status 2.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

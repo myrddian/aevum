@@ -9,15 +9,15 @@ package gfxdiff
 import "core:fmt"
 import "core:os"
 import "core:strconv"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
-// cons32-gfxdiff, the LIBGFX identity check (spec/abi/libgfx-v3.md, The identity rule; Graphics
+// aevum-gfxdiff, the LIBGFX identity check (spec/abi/libgfx-v3.md, The identity rule; Graphics
 // V2 Stage 7 rulings L3 and L4). It boots one disk on a V1 machine and on a V2 machine and, at
-// each guest checkpoint, compares the frames cons32_video_compose returns for the two. The V1
+// each guest checkpoint, compares the frames aevum_video_compose returns for the two. The V1
 // machine is the oracle. Exit 0 when every checkpoint matches, 1 at the first difference or
 // missed checkpoint, 2 on a usage or setup error.
 
-USAGE :: "Usage: cons32-gfxdiff [--tram-ways 1|2] [--minimum] [--self] [--skew-second] " +
+USAGE :: "Usage: aevum-gfxdiff [--tram-ways 1|2] [--minimum] [--self] [--skew-second] " +
          "[--gfx-profile FILE [--tram-trace FILE | --bank-trace FILE | --refill-trace FILE]] " +
          "KERNEL.c32n DISK.img COUNT"
 CHECKPOINT_BASE :: u32(0x4758_0000)

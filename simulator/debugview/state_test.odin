@@ -9,7 +9,7 @@ package debugview
 import "core:os"
 import "core:slice"
 import "core:testing"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // CPU, memory and stack reads (state.odin) on the calls fixture.
 

@@ -47,9 +47,9 @@ bool test_fat_trap(void)
 {
     int32_t id = TaskSpawnFn(&disk_trap, "baddisk", TASK_SYSTEM, 1);
 
-    __device uint32_t *status = machine_adapter ? CONS32_SCSI_STATE : CONS32_DISK_STATUS;
+    __device uint32_t *status = machine_adapter ? AEVUM_SCSI_STATE : AEVUM_DISK_STATUS;
     CHECK(id > 0 && TaskWait(id) == -1 && *status == STATUS_COMPLETE);
-    CHECK(disk_read(fat_geometry.root_start, &scratch) == 0 && *status == 0 && *CONS32_DISK_STATUS == 0);
+    CHECK(disk_read(fat_geometry.root_start, &scratch) == 0 && *status == 0 && *AEVUM_DISK_STATUS == 0);
     id = TaskSpawnFn(&file_trap, "badfile", TASK_SYSTEM, 1);
     CHECK(id > 0 && TaskWait(id) == -1);
     CHECK(FileSize("/A.TXT") == 300);

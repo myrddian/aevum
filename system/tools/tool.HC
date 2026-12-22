@@ -11,7 +11,7 @@
 #ifndef TOOL_HC
 #define TOOL_HC
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>

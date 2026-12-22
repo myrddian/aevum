@@ -14,7 +14,7 @@
 UnitStatus unit_entry_check(const Cpu *cpu, const Microinstruction *ins)
 {
     if (fetch_bad_instruction(cpu, ins) || stack_deep_bad(cpu, ins)) {
-        return (UnitStatus){UNIT_FAULT, CONS32_BAD_INSTRUCTION};
+        return (UnitStatus){UNIT_FAULT, AEVUM_BAD_INSTRUCTION};
     }
     uint32_t vector = stack_vector(cpu, ins);
     if (vector == 0) {
@@ -53,7 +53,7 @@ uint32_t unit_read_m(const Cpu *cpu, const Microinstruction *ins)
             return mmu_context_read(cpu, ins->a);
         }
         return ins->a == CTX_LIVE_OPERANDS ? cpu->stack.count : context_read(&cpu->exec, ins->a);
-    default: return ins->m < CONS32_M_WORDS ? cpu->exec.m[ins->m] : fetch_read_m(cpu, ins);
+    default: return ins->m < AEVUM_M_WORDS ? cpu->exec.m[ins->m] : fetch_read_m(cpu, ins);
     }
 }
 
@@ -73,7 +73,7 @@ BusOutcome unit_sample(Cpu *cpu, uint64_t response)
         mmu_walk_reply(cpu, ended.error, ended.data);
     } else if (ended.purpose != BUS_NONE && ended.purpose != BUS_OWN && !ended.error) {
         stack_settle(cpu, ended.purpose, ended.data);
-        if (latched.command == CONS32_BUS_WRITE) {
+        if (latched.command == AEVUM_BUS_WRITE) {
             fetch_snoop_write(cpu, latched.address, 4);
         }
     }
@@ -102,7 +102,7 @@ static UnitStatus translate_own(Cpu *cpu, const Microinstruction *ins, uint32_t 
         return (UnitStatus){UNIT_STALL, 0};
     }
     if (status != MMU_OK) {
-        return (UnitStatus){UNIT_FAULT, CONS32_MEMORY_ERROR};
+        return (UnitStatus){UNIT_FAULT, AEVUM_MEMORY_ERROR};
     }
     return (UnitStatus){UNIT_OK, 0};
 }
@@ -112,7 +112,7 @@ static UnitStatus latch_own(Cpu *cpu, const Microinstruction *ins, bool own_allo
 {
     uint32_t m = unit_read_m(cpu, ins);
     uint32_t l = unit_read_l(cpu, ins);
-    uint32_t value = cons32_alu(ins->alu, l, m, ins->position, ins->width).value;
+    uint32_t value = aevum_alu(ins->alu, l, m, ins->position, ins->width).value;
     bool rpop = ins->m == M_RPOP;
     uint32_t address = ins->mem != MEM_NONE ? value : rpop ? cpu->stack.rsp : cpu->stack.rsp - 4u;
     if ((ins->mem != MEM_NONE && stack_write_back(cpu, value)) || !own_allowed) {
@@ -134,7 +134,7 @@ static UnitStatus latch_own(Cpu *cpu, const Microinstruction *ins, bool own_allo
 UnitStatus unit_poll(Cpu *cpu, const Microinstruction *ins, BusOutcome ended)
 {
     if (ended.error && ended.purpose != BUS_PREFETCH && ended.purpose != BUS_WALK) {
-        return (UnitStatus){UNIT_FAULT, CONS32_MEMORY_ERROR};
+        return (UnitStatus){UNIT_FAULT, AEVUM_MEMORY_ERROR};
     }
     if (ended.purpose == BUS_OWN) {
         return (UnitStatus){UNIT_OK, ended.data};

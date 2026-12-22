@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_NATIVE_DECODE_H
-#define CONS32_NATIVE_DECODE_H
+#ifndef AEVUM_NATIVE_DECODE_H
+#define AEVUM_NATIVE_DECODE_H
 
 #include <stdbool.h>
 #include <stdint.h>

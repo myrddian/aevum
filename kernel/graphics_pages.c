@@ -19,11 +19,11 @@
 #define PAGE_WORDS (1024u * 768u / 4u)
 #define PAGE_FRAMES 8u /* frames a buffered mode or a flip is waited for */
 
-static volatile uint32_t *const window = (volatile uint32_t *)CONS32_HIRES_FRAMEBUFFER;
+static volatile uint32_t *const window = (volatile uint32_t *)AEVUM_HIRES_FRAMEBUFFER;
 
 static bool buffering_active(void)
 {
-    return (*CONS32_RASTER_BUFFER_STATUS & CONS32_BUFFER_1024) != 0;
+    return (*AEVUM_RASTER_BUFFER_STATUS & AEVUM_BUFFER_1024) != 0;
 }
 
 /* Writes value to reg unless h is abandoned. */
@@ -44,7 +44,7 @@ static bool write_live(GraphicsHold *h, volatile uint32_t *reg, uint32_t value)
  * never becomes active would leave the window on the direct store, so its page counts as lost. */
 static bool buffer_on(GraphicsHold *h)
 {
-    if (!write_live(h, CONS32_RASTER_BUFFER_CONTROL, CONS32_BUFFER_1024)) {
+    if (!write_live(h, AEVUM_RASTER_BUFFER_CONTROL, AEVUM_BUFFER_1024)) {
         return false;
     }
     for (uint32_t frames = 0; frames < PAGE_FRAMES && !buffering_active(); frames++) {
@@ -59,18 +59,18 @@ static bool buffer_on(GraphicsHold *h)
 /* Flips the 1024 x 768 pages and waits until the flip is published. */
 static bool flip(GraphicsHold *h)
 {
-    uint32_t flips = *CONS32_RASTER_FLIPS_1024;
+    uint32_t flips = *AEVUM_RASTER_FLIPS_1024;
 
-    if (!write_live(h, CONS32_RASTER_FLIP, CONS32_BUFFER_1024)) {
+    if (!write_live(h, AEVUM_RASTER_FLIP, AEVUM_BUFFER_1024)) {
         return false;
     }
     for (uint32_t frames = 0; frames < PAGE_FRAMES; frames++) {
-        if (*CONS32_RASTER_FLIPS_1024 != flips) {
+        if (*AEVUM_RASTER_FLIPS_1024 != flips) {
             return true;
         }
         WaitFrame();
     }
-    if (*CONS32_RASTER_FLIPS_1024 == flips) {
+    if (*AEVUM_RASTER_FLIPS_1024 == flips) {
         h->refused += PAGE_WORDS; /* the other page was never reached */
     }
     return true;

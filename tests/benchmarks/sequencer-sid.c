@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -31,7 +31,7 @@ enum { PHASE, LINE, COUNT, END, SETUP, SERVICE, CALLS, CATALOG, INITIAL_SERVICE,
 static SndSynthEvent events[MAX_EVENTS];
 static SndSynthClip clip;
 
-static Cons32DeviceStatus build_effect(const char *effect)
+static AevumDeviceStatus build_effect(const char *effect)
 {
     static const uint32_t chord[] = {60, 64, 67};
     SndVoiceSpec voice = {99538, 0x180, SND_VOICE_SAW, 0, 0xf0, 160, 0, 0};
@@ -45,8 +45,8 @@ static Cons32DeviceStatus build_effect(const char *effect)
     }
     bool delayed = strcmp(effect, "vibrato-led") == 0;
     if (delayed || strcmp(effect, "vibrato-fast") == 0) {
-        Cons32DeviceStatus status = snd_clip_vibrato(&voice, 12442, 12, TICK_200, &clip);
-        if (delayed && status == CONS32_DEVICE_OK) {
+        AevumDeviceStatus status = snd_clip_vibrato(&voice, 12442, 12, TICK_200, &clip);
+        if (delayed && status == AEVUM_DEVICE_OK) {
             for (uint32_t i = 0; i < clip.count; i++) {
                 events[i].offset += TICK_50;
             }
@@ -66,7 +66,7 @@ static Cons32DeviceStatus build_effect(const char *effect)
     if (strcmp(effect, "tone-noise") == 0) {
         return snd_clip_tone_noise(&voice, 6 * TICK_50, 14 * TICK_50, &clip);
     }
-    return CONS32_DEVICE_INVALID;
+    return AEVUM_DEVICE_INVALID;
 }
 
 static bool trace_event(const SndSynthEvent *event, uint32_t *control, uint32_t word)
@@ -74,22 +74,22 @@ static bool trace_event(const SndSynthEvent *event, uint32_t *control, uint32_t 
     uint32_t address, value = event->value;
     switch (event->kind) {
     case SND_SYNTH_FREQUENCY:
-        address = (uint32_t)CONS32_VOICE_FREQ(0);
+        address = (uint32_t)AEVUM_VOICE_FREQ(0);
         break;
     case SND_SYNTH_PULSE_WIDTH:
-        address = (uint32_t)CONS32_VOICE_PULSE_WIDTH(0);
+        address = (uint32_t)AEVUM_VOICE_PULSE_WIDTH(0);
         break;
     case SND_SYNTH_VOLUME:
-        address = (uint32_t)CONS32_VOICE_VOLUME(0);
+        address = (uint32_t)AEVUM_VOICE_VOLUME(0);
         break;
     case SND_SYNTH_WAVE:
         *control = (*control & ~0xf0u) | value;
-        address = (uint32_t)CONS32_VOICE_CONTROL(0);
+        address = (uint32_t)AEVUM_VOICE_CONTROL(0);
         value = *control;
         break;
     case SND_SYNTH_GATE:
         *control = (*control & ~1u) | value;
-        address = (uint32_t)CONS32_VOICE_CONTROL(0);
+        address = (uint32_t)AEVUM_VOICE_CONTROL(0);
         value = *control;
         break;
     default:
@@ -122,17 +122,17 @@ static bool service(void)
 {
     for (;;) {
         SndEdge deadline;
-        Cons32DeviceStatus status = snd_next_deadline(&deadline);
-        if (status == CONS32_DEVICE_PENDING) {
+        AevumDeviceStatus status = snd_next_deadline(&deadline);
+        if (status == AEVUM_DEVICE_PENDING) {
             return true;
         }
-        REQUIRE(status == CONS32_DEVICE_OK);
+        REQUIRE(status == AEVUM_DEVICE_OK);
         status = snd_wait(&deadline);
-        REQUIRE(status == CONS32_DEVICE_OK || status == CONS32_DEVICE_PENDING);
+        REQUIRE(status == AEVUM_DEVICE_OK || status == AEVUM_DEVICE_PENDING);
         uint32_t start = TimeEdges();
         status = snd_update();
         uint32_t elapsed = TimeEdges() - start;
-        REQUIRE(status == CONS32_DEVICE_OK || status == CONS32_DEVICE_PENDING);
+        REQUIRE(status == AEVUM_DEVICE_OK || status == AEVUM_DEVICE_PENDING);
         if (RESULT[CALLS] == 0) {
             RESULT[INITIAL_SERVICE] = elapsed;
         } else {
@@ -144,22 +144,22 @@ static bool service(void)
 
 static bool play(const char *effect)
 {
-    REQUIRE(snd_init() == CONS32_DEVICE_OK && snd_set_master(190, 190) == CONS32_DEVICE_OK);
+    REQUIRE(snd_init() == AEVUM_DEVICE_OK && snd_set_master(190, 190) == AEVUM_DEVICE_OK);
     RESULT[PHASE] = READY;
-    while ((*CONS32_MAILBOX_STATUS & 1u) == 0) {
+    while ((*AEVUM_MAILBOX_STATUS & 1u) == 0) {
     }
-    uint32_t epoch = *CONS32_MAILBOX_RECEIVE;
+    uint32_t epoch = *AEVUM_MAILBOX_RECEIVE;
     RESULT[PHASE] = RUNNING;
     uint32_t start = TimeEdges();
-    REQUIRE(build_effect(effect) == CONS32_DEVICE_OK);
+    REQUIRE(build_effect(effect) == AEVUM_DEVICE_OK);
     RESULT[CATALOG] = TimeEdges() - start;
     REQUIRE(record_clip(epoch));
     SndEdge origin = {epoch, 0};
     uint32_t handle;
     start = TimeEdges();
-    REQUIRE(snd_synth_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_OK);
+    REQUIRE(snd_synth_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_OK);
     RESULT[SETUP] = TimeEdges() - start;
-    REQUIRE(service() && snd_shutdown() == CONS32_DEVICE_OK);
+    REQUIRE(service() && snd_shutdown() == AEVUM_DEVICE_OK);
     return true;
 }
 
@@ -168,12 +168,12 @@ int main(int argc, char **argv)
     for (uint32_t i = 0; i < RESULT_WORDS; i++) {
         RESULT[i] = 0;
     }
-    uint32_t irq = *CONS32_IRQ_ENABLE;
+    uint32_t irq = *AEVUM_IRQ_ENABLE;
     if (argc == 3 && strcmp(argv[2], "cpu") == 0) {
-        *CONS32_IRQ_ENABLE = irq & ~(1u << 8);
+        *AEVUM_IRQ_ENABLE = irq & ~(1u << 8);
     }
     bool ok = argc == 3 && play(argv[1]);
-    *CONS32_IRQ_ENABLE = irq;
+    *AEVUM_IRQ_ENABLE = irq;
     RESULT[PHASE] = ok ? DONE : FAILED;
     return ok ? 0 : 1;
 }

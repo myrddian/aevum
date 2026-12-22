@@ -6,7 +6,7 @@
 
 #include "list_internal.h"
 
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 
 bool list_range(uint32_t base, uint32_t bytes, uint32_t address, uint32_t length)
 {
@@ -54,7 +54,7 @@ bool list_config_valid(const ListConfig *config, uint32_t ram_bytes, bool graphi
     /* Graphics scratch is retired on a V2 machine: a scratch claim is an invalid configuration. */
     return !graphics_v2 && (config->authority & LIST_GRAPHICS) != 0 &&
            ((config->graphics_bytes | config->graphics_base) & 3u) == 0 &&
-           list_range(CONS32_BLIT_SCRATCH_BASE, CONS32_BLIT_SCRATCH_BYTES, config->graphics_base,
+           list_range(AEVUM_BLIT_SCRATCH_BASE, AEVUM_BLIT_SCRATCH_BYTES, config->graphics_base,
                       config->graphics_bytes);
 }
 
@@ -76,12 +76,12 @@ bool list_config_conflicts(const ListConfig *config, const ListConfig *other)
 static bool graphics_move_valid(uint32_t address, bool graphics_v2)
 {
     if (list_range(LIST_STAGE_BASE, 4 * LIST_STAGE_WORDS, address, 4) ||
-        address == CONS32_VIDEO_BASE + 0x09cu) {
+        address == AEVUM_VIDEO_BASE + 0x09cu) {
         return true;
     }
-    return !graphics_v2 && (address == CONS32_VIDEO_BASE + 0x004u ||
-                            address == CONS32_VIDEO_BASE + 0x094u ||
-                            address == CONS32_VIDEO_BASE + 0x108u);
+    return !graphics_v2 && (address == AEVUM_VIDEO_BASE + 0x004u ||
+                            address == AEVUM_VIDEO_BASE + 0x094u ||
+                            address == AEVUM_VIDEO_BASE + 0x108u);
 }
 
 bool list_move_valid(const ListConfig *config, uint32_t address, bool graphics_v2)
@@ -89,9 +89,9 @@ bool list_move_valid(const ListConfig *config, uint32_t address, bool graphics_v
     if (address & 3u) {
         return false;
     }
-    uint32_t first = CONS32_SOUND_BASE + 0x400u;
+    uint32_t first = AEVUM_SOUND_BASE + 0x400u;
     if ((config->authority & LIST_SOUND) &&
-        list_range(first, 0x40u * CONS32_SOUND_VOICE_COUNT, address, 4)) {
+        list_range(first, 0x40u * AEVUM_SOUND_VOICE_COUNT, address, 4)) {
         uint32_t offset = address - first;
         uint32_t voice = offset / 0x40u;
         return offset % 0x40u <= 0x1cu && (config->authority & (1u << (8 + voice)));
@@ -102,12 +102,12 @@ bool list_move_valid(const ListConfig *config, uint32_t address, bool graphics_v
 /* The copy windows a V2 machine keeps: the glyph memories and the Display Copper banks. */
 static bool graphics_v2_range(uint32_t address, uint32_t bytes)
 {
-    return list_range(CONS32_GLYPH_MAP_BASE, CONS32_GLYPH_MAP_BYTES, address, bytes) ||
-           list_range(CONS32_GLYPH_RAM_BASE, CONS32_GLYPH_RAM_BYTES, address, bytes) ||
-           list_range(CONS32_COPPER_BANK_BASE + 2 * CONS32_COPPER_BANK_BYTES,
-                      CONS32_COPPER_BANK_BYTES, address, bytes) ||
-           list_range(CONS32_COPPER_BANK_BASE + 3 * CONS32_COPPER_BANK_BYTES,
-                      CONS32_COPPER_BANK_BYTES, address, bytes);
+    return list_range(AEVUM_GLYPH_MAP_BASE, AEVUM_GLYPH_MAP_BYTES, address, bytes) ||
+           list_range(AEVUM_GLYPH_RAM_BASE, AEVUM_GLYPH_RAM_BYTES, address, bytes) ||
+           list_range(AEVUM_COPPER_BANK_BASE + 2 * AEVUM_COPPER_BANK_BYTES,
+                      AEVUM_COPPER_BANK_BYTES, address, bytes) ||
+           list_range(AEVUM_COPPER_BANK_BASE + 3 * AEVUM_COPPER_BANK_BYTES,
+                      AEVUM_COPPER_BANK_BYTES, address, bytes);
 }
 
 static bool graphics_range(const ListConfig *config, uint32_t address, uint32_t bytes)
@@ -115,11 +115,11 @@ static bool graphics_range(const ListConfig *config, uint32_t address, uint32_t 
     const struct {
         uint32_t base, bytes;
     } windows[] = {
-        {CONS32_MMIO_BASE, CONS32_FRAME_BYTES}, {CONS32_GFX_BASE, CONS32_HIRES_BYTES},
+        {AEVUM_MMIO_BASE, AEVUM_FRAME_BYTES}, {AEVUM_GFX_BASE, AEVUM_HIRES_BYTES},
         {UINT32_C(0xf0200000), 262144}, {UINT32_C(0xf0240000), 32768},
         {UINT32_C(0xf0248000), 32768}, {UINT32_C(0xf0250000), 8192},
-        {CONS32_GLYPH_MAP_BASE, CONS32_GLYPH_MAP_BYTES},
-        {CONS32_GLYPH_RAM_BASE, CONS32_GLYPH_RAM_BYTES}
+        {AEVUM_GLYPH_MAP_BASE, AEVUM_GLYPH_MAP_BYTES},
+        {AEVUM_GLYPH_RAM_BASE, AEVUM_GLYPH_RAM_BYTES}
     };
     if (list_range(config->graphics_base, config->graphics_bytes, address, bytes)) {
         return true;
@@ -130,8 +130,8 @@ static bool graphics_range(const ListConfig *config, uint32_t address, uint32_t 
         }
     }
     for (uint32_t i = 0; i < 4; i++) {
-        if (list_range(CONS32_COPPER_BANK_BASE + i * CONS32_COPPER_BANK_BYTES,
-                       CONS32_COPPER_BANK_BYTES, address, bytes)) {
+        if (list_range(AEVUM_COPPER_BANK_BASE + i * AEVUM_COPPER_BANK_BYTES,
+                       AEVUM_COPPER_BANK_BYTES, address, bytes)) {
             return true;
         }
     }

@@ -9,8 +9,8 @@ package machine
 import "core:encoding/endian"
 import "core:fmt"
 import "core:mem"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 // Snapshot v21 (spec/snapshots/format-v21.md): the header, RAM size, machine configuration, CPU
 // block v9, RAM, ROM and the device payload of the configuration's graphics selection, which ends
@@ -78,7 +78,7 @@ save_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	}
 
 	words: [cpu.CPU_SNAPSHOT_WORDS]u64
-	cpu.cons32_cpu_save(machine.cpu_state, &words[0])
+	cpu.aevum_cpu_save(machine.cpu_state, &words[0])
 	copy(data, string(SNAPSHOT_HEADER))
 	if words[SNAPSHOT_MMU_WORD] != 0 {
 		data[4] = SNAPSHOT_VERSION
@@ -101,7 +101,7 @@ save_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 // also a v12 to v18 snapshot, which is read as the v21 image of the same machine and never
 // rewritten. A file older than v21 gains the adapter part, idle and with empty slots.
 // A V2 machine refuses every file older than v19, since those hold V1 graphics. The order is that
-// of the plan: header and version, a configuration cons32_devices_bytes accepts, equality with
+// of the plan: header and version, a configuration aevum_devices_bytes accepts, equality with
 // the machine's, the file length, the payload's configuration words, the staged CPU block, the
 // joint check and then the copy. A rejected snapshot leaves the machine unchanged.
 restore_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
@@ -135,14 +135,14 @@ restore_snapshot :: proc(machine: ^Machine, data: []byte) -> bool {
 	if !snapshot_cpu_words(data, layout, &words) {
 		return false
 	}
-	state_bytes := int(cpu.cons32_cpu_size())
-	staged, err := mem.alloc(state_bytes, int(cpu.cons32_cpu_alignment()), machine.allocator)
+	state_bytes := int(cpu.aevum_cpu_size())
+	staged, err := mem.alloc(state_bytes, int(cpu.aevum_cpu_alignment()), machine.allocator)
 	if err != nil {
 		return false
 	}
 	defer mem.free(staged, machine.allocator)
-	if cpu.cons32_cpu_restore(staged, &words[0]) == 0 ||
-	   cpu.cons32_machine_state_valid(staged, &devices[0], layout.ram_bytes) == 0 {
+	if cpu.aevum_cpu_restore(staged, &words[0]) == 0 ||
+	   cpu.aevum_machine_state_valid(staged, &devices[0], layout.ram_bytes) == 0 {
 		return false
 	}
 	mem.copy(machine.cpu_state, staged, state_bytes)

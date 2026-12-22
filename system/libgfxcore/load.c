@@ -11,7 +11,7 @@
 
 /* LOAD and STORE use byte widths. Keep each view's pitch and permit format
  * reinterpretation only where the two logical rows occupy the same byte count. */
-static Cons32DeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src, bool load)
+static AevumDeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src, bool load)
 {
     CoreSurface d, s;
     if (!gc_frame(frame) || gc_in_bands() || !gc_view(dst, &d) || !gc_view(src, &s) ||
@@ -19,14 +19,14 @@ static Cons32DeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src
         d.height != s.height ||
         (load ? s.space != CORE_VRAM || d.space == CORE_VRAM
               : s.space == CORE_VRAM || d.space != CORE_VRAM)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t width = (s.width * s.bpp + 7u) / 8u;
     if (width != (d.width * d.bpp + 7u) / 8u) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (!load && gc_state.compact) {
-        return CONS32_DEVICE_FAULT_UNAVAILABLE;
+        return AEVUM_DEVICE_FAULT_UNAVAILABLE;
     }
     uint32_t reads = gc_transfers(s.offset, s.stride, width, s.height);
     uint32_t writes = gc_transfers(d.offset, d.stride, width, d.height);
@@ -41,12 +41,12 @@ static Cons32DeviceStatus move_rows(CoreFrame *frame, CoreView dst, CoreView src
     return gc_record_transfer(load ? 0x30u : 0x31u, dst, src, &transfer);
 }
 
-Cons32DeviceStatus core_load(CoreFrame *frame, CoreView dst, CoreView src)
+AevumDeviceStatus core_load(CoreFrame *frame, CoreView dst, CoreView src)
 {
     return move_rows(frame, dst, src, true);
 }
 
-Cons32DeviceStatus core_store(CoreFrame *frame, CoreView dst, CoreView src)
+AevumDeviceStatus core_store(CoreFrame *frame, CoreView dst, CoreView src)
 {
     return move_rows(frame, dst, src, false);
 }

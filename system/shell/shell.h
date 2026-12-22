@@ -11,7 +11,7 @@
 #ifndef SHELL_H
 #define SHELL_H
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>

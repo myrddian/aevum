@@ -8,7 +8,7 @@
 
 #include "seq_internal.h"
 
-#include <cons32_compact.h>
+#include <aevum_compact.h>
 
 #define SYSTEM_FEATURES 0xF005E018u
 #define DRAIN_LOG_MS 1000u /* a drain this long is logged */
@@ -24,14 +24,14 @@ void gfx_device_init(void)
 {
     uint32_t features = 0;
 
-#if __CONS32_PROFILE__
-    if ((*CONS32_IRQ_ENABLE & IRQ_SEQ) != 0) {
+#if __AEVUM_PROFILE__
+    if ((*AEVUM_IRQ_ENABLE & IRQ_SEQ) != 0) {
         __builtin_mmio_read32((const volatile uint32_t *)SYSTEM_FEATURES, &features);
     }
 #endif
-    gfx_device_v2 = (features & CONS32_FEATURE_GRAPHICS_V2) != 0;
-    machine_compact = CONS32_COMPACT_PROFILE(features);
-    machine_adapter = (features & CONS32_FEATURE_ADAPTER) != 0;
+    gfx_device_v2 = (features & AEVUM_FEATURE_GRAPHICS_V2) != 0;
+    machine_compact = AEVUM_COMPACT_PROFILE(features);
+    machine_adapter = (features & AEVUM_FEATURE_ADAPTER) != 0;
 }
 
 void gfx_device_release(void)

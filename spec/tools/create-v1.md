@@ -18,12 +18,12 @@ same way. Press F5 again and take one step right. Your character now starts
 next to the first gem.
 
 The launch target uses a volatile image. For a persistent disk, build
-`build/gui-v2.img`, `build/cons32-desktop` and `build/kernel.c32n`. Copy
+`build/gui-v2.img`, `build/aevum-desktop` and `build/kernel.c32n`. Copy
 the image once to a new file and use that file for subsequent launches.
 
 ```sh
 cp -n build/gui-v2.img games.img
-build/cons32-desktop --graphics v2 --disk games.img build/kernel.c32n
+build/aevum-desktop --graphics v2 --disk games.img build/kernel.c32n
 ```
 
 ## Projects

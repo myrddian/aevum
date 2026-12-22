@@ -39,10 +39,10 @@ static void check_store_exchange(uint32_t depth)
     Bench bench;
     bench_init(&bench, &program);
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
     uint32_t merged = depth == 1 ? 0x55660488u : 0x11220444u;
-    assert(bench_observe(&bench, CONS32_NOS) == merged);
-    assert(bench_observe(&bench, CONS32_TOS) == 1);
+    assert(bench_observe(&bench, AEVUM_NOS) == merged);
+    assert(bench_observe(&bench, AEVUM_TOS) == 1);
     if (depth == 1) assert(bench_a(&bench, 4) == merged);
     bench_free(&bench);
 }

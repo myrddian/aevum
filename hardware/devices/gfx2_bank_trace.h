@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_BANK_TRACE_H
-#define CONS32_GFX2_BANK_TRACE_H
+#ifndef AEVUM_GFX2_BANK_TRACE_H
+#define AEVUM_GFX2_BANK_TRACE_H
 
 #include <stdbool.h>
 #include <stdint.h>

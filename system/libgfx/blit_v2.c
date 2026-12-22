@@ -9,13 +9,13 @@
 /* Blitter v2 for the synchronous calls (spec/abi/libgfx-v1.md#blitter-v2): the session's logic
  * mode, band arithmetic that counts its doubled destination, and expand. */
 
-Cons32DeviceStatus gfx_blit_mode(uint32_t logic)
+AevumDeviceStatus gfx_blit_mode(uint32_t logic)
 {
-    if (logic > CONS32_GFX_OR) {
-        return CONS32_DEVICE_INVALID;
+    if (logic > AEVUM_GFX_OR) {
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status == AEVUM_DEVICE_OK) {
         gfx_state.logic = logic;
     }
     return status;
@@ -34,31 +34,31 @@ uint32_t gfx_band_rows_of(uint32_t row_edges, uint32_t remaining)
     return rows < remaining ? rows : remaining;
 }
 
-Cons32DeviceStatus gfx_issue_command(const GfxCommand *command)
+AevumDeviceStatus gfx_issue_command(const GfxCommand *command)
 {
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
         uint32_t enabled = gfx_irq_save();
         status = gfx_start_command(command);
         gfx_irq_restore(enabled);
-        if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+        if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
             gfx_wait(gfx_state.job.wait);
         }
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 
-Cons32DeviceStatus gfx_drain(void)
+AevumDeviceStatus gfx_drain(void)
 {
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
         uint32_t enabled = gfx_irq_save();
         status = gfx_guard(false);
         gfx_irq_restore(enabled);
-        if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+        if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
             gfx_wait(gfx_state.job.wait);
         }
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 
@@ -68,27 +68,27 @@ void gfx_expand_pixels(const GfxExpand *e, int32_t y, uint32_t u, uint32_t count
     for (uint32_t i = 0; i < count; ++i) {
         uint32_t bit = (uint32_t)e->column + u + i;
         uint32_t set = (*(const volatile uint8_t *)(row + (bit >> 3)) >> (7u - (bit & 7u))) & 1u;
-        if (set == 0 && e->bg == CONS32_GFX_TRANSPARENT) {
+        if (set == 0 && e->bg == AEVUM_GFX_TRANSPARENT) {
             continue;
         }
         gfx_plot(gfx_pixel_address(e->box.left + (int32_t)(u + i), y), set ? e->fg : e->bg);
     }
 }
 
-static Cons32DeviceStatus expand_scalar(const GfxExpand *e)
+static AevumDeviceStatus expand_scalar(const GfxExpand *e)
 {
     uint32_t width = (uint32_t)(e->box.right - e->box.left);
     for (int32_t y = e->box.top; y < e->box.bottom; ++y) {
         for (uint32_t u = 0; u < width;) {
             uint32_t count = width - u > GFX_BATCH ? GFX_BATCH : width - u;
             uint32_t enabled = gfx_irq_save();
-            Cons32DeviceStatus status = gfx_guard(false);
-            if (status == CONS32_DEVICE_OK) {
+            AevumDeviceStatus status = gfx_guard(false);
+            if (status == AEVUM_DEVICE_OK) {
                 gfx_expand_pixels(e, y, u, count);
                 u += count;
             }
             gfx_irq_restore(enabled);
-            if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+            if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
                 gfx_wait(gfx_state.job.wait);
             }
             if (status < 0) {
@@ -96,7 +96,7 @@ static Cons32DeviceStatus expand_scalar(const GfxExpand *e)
             }
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* The Blitter expands from the source byte of the first kept column. A shift within that byte
@@ -126,34 +126,34 @@ uint32_t gfx_expand_band(const GfxExpand *e, uint32_t row, GfxCommand *command)
     command->source.xy = 0;
     command->source.stride = e->source.stride;
     command->destination = gfx_operand(&raster, left, e->box.top + (int32_t)row);
-    command->size = CONS32_PACK_XY((uint32_t)(e->box.right - left), rows);
+    command->size = AEVUM_PACK_XY((uint32_t)(e->box.right - left), rows);
     command->color = e->fg;
-    command->mode = gfx_state.logic | CONS32_BLIT_BACKGROUND(e->bg & 255u) |
-                    (e->bg == CONS32_GFX_TRANSPARENT ? CONS32_BLIT_TRANSPARENT : 0u);
+    command->mode = gfx_state.logic | AEVUM_BLIT_BACKGROUND(e->bg & 255u) |
+                    (e->bg == AEVUM_GFX_TRANSPARENT ? AEVUM_BLIT_TRANSPARENT : 0u);
     command->end = 0;
-    command->operation = CONS32_BLIT_EXPAND;
+    command->operation = AEVUM_BLIT_EXPAND;
     return rows;
 }
 
-static Cons32DeviceStatus expand_buffered(const GfxExpand *e)
+static AevumDeviceStatus expand_buffered(const GfxExpand *e)
 {
     uint32_t height = (uint32_t)(e->box.bottom - e->box.top);
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
-    for (uint32_t row = 0; row < height && status == CONS32_DEVICE_OK;) {
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
+    for (uint32_t row = 0; row < height && status == AEVUM_DEVICE_OK;) {
         GfxCommand command;
         uint32_t rows = gfx_expand_band(e, row, &command);
         status = gfx_issue_command(&command);
         row += rows;
     }
-    return status == CONS32_DEVICE_OK ? gfx_drain() : status;
+    return status == AEVUM_DEVICE_OK ? gfx_drain() : status;
 }
 
 /* Validates an expand of the 1-bit bitmap `handle` and clips it to the session clip. */
 bool gfx_expand_resolve(int32_t x, int32_t y, uint32_t handle, uint32_t w, uint32_t h,
                         uint32_t fg, uint32_t bg, GfxExpand *e)
 {
-    if (!gfx_area_valid(x, y, w, h) || fg > 255u || (bg > 255u && bg != CONS32_GFX_TRANSPARENT) ||
-        handle == CONS32_GFX_RASTER || !gfx_surface(handle, &e->source) ||
+    if (!gfx_area_valid(x, y, w, h) || fg > 255u || (bg > 255u && bg != AEVUM_GFX_TRANSPARENT) ||
+        handle == AEVUM_GFX_RASTER || !gfx_surface(handle, &e->source) ||
         (w + 7u) / 8u > e->source.width || h > e->source.height) {
         return false;
     }
@@ -166,19 +166,19 @@ bool gfx_expand_resolve(int32_t x, int32_t y, uint32_t handle, uint32_t w, uint3
     return true;
 }
 
-Cons32DeviceStatus gfx_expand(int32_t x, int32_t y, uint32_t handle, uint32_t w, uint32_t h,
+AevumDeviceStatus gfx_expand(int32_t x, int32_t y, uint32_t handle, uint32_t w, uint32_t h,
                               uint32_t fg, uint32_t bg)
 {
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     GfxExpand e;
     if (!gfx_expand_resolve(x, y, handle, w, h, fg, bg, &e)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gfx_empty(&e.box)) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (gfx_state.detached) {
         if (!gfx_state.pane) {

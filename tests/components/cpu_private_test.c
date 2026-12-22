@@ -10,8 +10,8 @@ static void start_private(Bench *bench, Program *program)
     Program empty;
     program_init(&empty);
     bench_init(bench, &empty);
-    assert(cons32_cpu_load_private_program(bench->cpu, program->control, program->dispatch));
-    cons32_cpu_reset(bench->cpu);
+    assert(aevum_cpu_load_private_program(bench->cpu, program->control, program->dispatch));
+    aevum_cpu_reset(bench->cpu);
 }
 
 static void full_file(Program *program)
@@ -33,30 +33,30 @@ static void full_depth(void)
     emit(&p, with_stack(to(word(ALU_PASS_L, L_DEEP, 63, M_ZERO), DEST_M_SPACE, DEST_TOS), STACK_PUSH));
     Bench b;
     start_private(&b, &p);
-    assert(!cons32_cpu_load_program(b.cpu, p.control, p.dispatch));
+    assert(!aevum_cpu_load_program(b.cpu, p.control, p.dispatch));
     run_edges(&b, 150);
-    assert(bench_observe(&b, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&b, CONS32_MICRO_PC) == 2);
+    assert(bench_observe(&b, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&b, AEVUM_MICRO_PC) == 2);
     assert(bench_a(&b, 7) == 64 && bench_a(&b, 6) == 4);
-    assert(bench_observe(&b, CONS32_BUFFERED) == 64);
-    assert(bench_observe(&b, CONS32_TOS) == 1);
-    assert(bench_observe(&b, CONS32_DSP) == STACK_BASE);
+    assert(bench_observe(&b, AEVUM_BUFFERED) == 64);
+    assert(bench_observe(&b, AEVUM_TOS) == 1);
+    assert(bench_observe(&b, AEVUM_DSP) == STACK_BASE);
     assert(b.logged == 0);
-    uint64_t words[CONS32_CPU_SNAPSHOT_WORDS];
-    cons32_cpu_save(b.cpu, words);
+    uint64_t words[AEVUM_CPU_SNAPSHOT_WORDS];
+    aevum_cpu_save(b.cpu, words);
     assert(words[6018] == 4 && words[SW_STACK] == 1 && words[SW_STACK + 63] == 4);
-    cons32_cpu_init(b.cpu);
-    assert(cons32_cpu_restore(b.cpu, words));
-    assert(bench_observe(&b, CONS32_BUFFERED) == 64);
-    assert(bench_observe(&b, CONS32_TOS) == 1);
+    aevum_cpu_init(b.cpu);
+    assert(aevum_cpu_restore(b.cpu, words));
+    assert(bench_observe(&b, AEVUM_BUFFERED) == 64);
+    assert(bench_observe(&b, AEVUM_TOS) == 1);
     words[SW_WRITE_BACK] = WRITE_BACK_DONE;
-    assert(!cons32_cpu_restore(b.cpu, words));
+    assert(!aevum_cpu_restore(b.cpu, words));
     words[SW_WRITE_BACK] = 0;
     words[SW_BUFFERED] = 65;
-    assert(!cons32_cpu_restore(b.cpu, words));
+    assert(!aevum_cpu_restore(b.cpu, words));
     words[SW_BUFFERED] = 64;
     words[6018] = 0;
-    assert(!cons32_cpu_restore(b.cpu, words));
+    assert(!aevum_cpu_restore(b.cpu, words));
     bench_free(&b);
 }
 
@@ -73,16 +73,16 @@ static void no_alias(void)
     Bench b;
     start_private(&b, &p);
     run_edges(&b, 150);
-    assert(bench_observe(&b, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&b, CONS32_BUFFERED) == 64 && bench_observe(&b, CONS32_DSP) == 0);
+    assert(bench_observe(&b, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&b, AEVUM_BUFFERED) == 64 && bench_observe(&b, AEVUM_DSP) == 0);
     assert(bench_a(&b, 5) == 1);
     BusEvent events[3];
-    assert(bench_ready(&b, CONS32_BUS_WRITE, events, 3) == 1);
-    assert(bench_ready(&b, CONS32_BUS_READ, events, 3) == 1);
+    assert(bench_ready(&b, AEVUM_BUS_WRITE, events, 3) == 1);
+    assert(bench_ready(&b, AEVUM_BUS_READ, events, 3) == 1);
     stack_snoop_write(b.cpu, 0, UINT32_MAX, 15);
     for (unsigned i = 0; i < 64; i++) {
         uint32_t value;
-        assert(cons32_cpu_stack_buffer(b.cpu, i, &value) && value == 4);
+        assert(aevum_cpu_stack_buffer(b.cpu, i, &value) && value == 4);
     }
     bench_free(&b);
 }
@@ -104,9 +104,9 @@ static void invalid_index(void)
         b.ram[i] = 0xff;
     }
     run_edges(&b, 150);
-    assert(bench_observe(&b, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&b, CONS32_MICRO_PC) == 1);
-    assert(bench_observe(&b, CONS32_BUFFERED) == 64);
+    assert(bench_observe(&b, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&b, AEVUM_MICRO_PC) == 1);
+    assert(bench_observe(&b, AEVUM_BUFFERED) == 64);
     bench_free(&b);
 }
 
@@ -119,12 +119,12 @@ static void failed_store(void)
     Bench b;
     start_private(&b, &p);
     run_edges(&b, 3);
-    assert(bench_observe(&b, CONS32_PHASE) == CONS32_BUS_WAIT);
-    cons32_cpu_tick_bus(b.cpu, 0);
-    assert(bench_observe(&b, CONS32_TOS) == 1);
-    cons32_cpu_tick_bus(b.cpu, CONS32_BUS_ERROR | CONS32_BUS_READY);
-    assert(bench_observe(&b, CONS32_PHASE) == CONS32_FAULTED);
-    assert(bench_observe(&b, CONS32_BUFFERED) == 1 && bench_observe(&b, CONS32_TOS) == 1);
+    assert(bench_observe(&b, AEVUM_PHASE) == AEVUM_BUS_WAIT);
+    aevum_cpu_tick_bus(b.cpu, 0);
+    assert(bench_observe(&b, AEVUM_TOS) == 1);
+    aevum_cpu_tick_bus(b.cpu, AEVUM_BUS_ERROR | AEVUM_BUS_READY);
+    assert(bench_observe(&b, AEVUM_PHASE) == AEVUM_FAULTED);
+    assert(bench_observe(&b, AEVUM_BUFFERED) == 1 && bench_observe(&b, AEVUM_TOS) == 1);
     bench_free(&b);
 }
 

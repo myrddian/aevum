@@ -13,7 +13,7 @@
 
 static void regions_registers(uint8_t *state)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     for (uint32_t i = 0; i < 16; i++) {
         for (uint32_t j = 0; j < 4; j++) {
             copper_word(state, REGION_REG(i, j), i == 0 && j == 1 ? 0x03000400 : 0);
@@ -21,16 +21,16 @@ static void regions_registers(uint8_t *state)
     }
     copper_write(state, REGION_REG(15, 3), 0xffffffff);
     copper_word(state, REGION_REG(15, 3), 0xffffffff);
-    uint64_t width = CONS32_BUS_READY | CONS32_BUS_REFUSED |
-                     (uint64_t)CONS32_REFUSAL_WIDTH << CONS32_BUS_REFUSAL_SHIFT;
-    assert(cons32_devices_bus_profile(state, CONS32_BUS_WRITE, REGION_REG(3, 2), 1, 3,
-                                      CONS32_BUS_PROFILE_V5_1) == width);
-    assert(cons32_devices_bus_profile(state, CONS32_BUS_READ, 0xf005c300, 0, 15,
-                                      CONS32_BUS_PROFILE_V5_1) ==
-           (CONS32_BUS_READY | CONS32_BUS_ERROR));
+    uint64_t width = AEVUM_BUS_READY | AEVUM_BUS_REFUSED |
+                     (uint64_t)AEVUM_REFUSAL_WIDTH << AEVUM_BUS_REFUSAL_SHIFT;
+    assert(aevum_devices_bus_profile(state, AEVUM_BUS_WRITE, REGION_REG(3, 2), 1, 3,
+                                      AEVUM_BUS_PROFILE_V5_1) == width);
+    assert(aevum_devices_bus_profile(state, AEVUM_BUS_READ, 0xf005c300, 0, 15,
+                                      AEVUM_BUS_PROFILE_V5_1) ==
+           (AEVUM_BUS_READY | AEVUM_BUS_ERROR));
     copper_word(state, REGION_REG(3, 2), 0);
-    assert(cons32_devices_valid(state) == 1);
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    assert(aevum_devices_valid(state) == 1);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     copper_word(state, REGION_REG(15, 3), 0);
 }
 
@@ -51,7 +51,7 @@ static void regions_identity(uint8_t *state, uint8_t *pixels)
     assert(memcmp(saved, pixels, 3 * 1024 * 768) == 0);
     free(saved);
 
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     copper_grey_palette(state);
     copper_fill_pattern(state, 640, 480);
     copper_vblank(state);
@@ -132,7 +132,7 @@ static void regions_priority_and_invalid(uint8_t *state, uint8_t *pixels)
     copper_grey(pixels, 1024, 120, 120, raster[1024 * (500 + 74) + 500 + 73]);
     copper_grey(pixels, 1024, 310, 310, copper_pattern(310, 310));
     copper_grey(pixels, 1024, 600, 600, raster[1024 * 767 + 1023]);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 /* Ruling B-R4: a moved word is checked from its row. An invalid region is disabled until a later
@@ -194,12 +194,12 @@ static void regions_leave_scene_and_glyphs(uint8_t *state, uint8_t *pixels)
     copper_write(state, 0xf005c08c, PACK(20, 20));
     copper_write(state, 0xf005c090, 255);
     uint32_t transparent = 1u | 1u << 28;
-    for (uint32_t i = 0; i < CONS32_GLYPH_MAP_BYTES / 4; i++) {
-        le_write(state + CONS32_GLYPH_MAP_OFFSET + 4 * i, transparent);
+    for (uint32_t i = 0; i < AEVUM_GLYPH_MAP_BYTES / 4; i++) {
+        le_write(state + AEVUM_GLYPH_MAP_OFFSET + 4 * i, transparent);
     }
-    memset(state + CONS32_GLYPH_RAM_OFFSET + 16, 0, 16);
-    memset(state + CONS32_GLYPH_RAM_OFFSET + 16 * 257, 0xff, 16);
-    le_write(state + CONS32_GLYPH_MAP_OFFSET + 512 * 22 + 4 * 30, 257 | 200u << 12);
+    memset(state + AEVUM_GLYPH_RAM_OFFSET + 16, 0, 16);
+    memset(state + AEVUM_GLYPH_RAM_OFFSET + 16 * 257, 0xff, 16);
+    le_write(state + AEVUM_GLYPH_MAP_OFFSET + 512 * 22 + 4 * 30, 257 | 200u << 12);
     copper_write(state, 0xf005c0f0, 1);
     copper_vblank(state);
     copper_compose(state, pixels, 1024, 768);
@@ -246,7 +246,7 @@ static void regions_move_the_key_holes(uint8_t *state, uint8_t *pixels)
 /* In raster 0 the source must fit 640 x 480. */
 static void regions_raster0(uint8_t *state, uint8_t *pixels)
 {
-    cons32_devices_reset(state, CONS32_RAM_BYTES);
+    aevum_devices_reset(state, AEVUM_RAM_BYTES);
     copper_grey_palette(state);
     copper_fill_pattern(state, 640, 480);
     TestRegion regions[16] = {
@@ -264,8 +264,8 @@ static void regions_raster0(uint8_t *state, uint8_t *pixels)
 
 void test_video_regions(void)
 {
-    uint8_t *state = calloc(1, CONS32_DEVICE_BYTES);
-    uint8_t *pixels = malloc(CONS32_COMPOSE_MAX_BYTES);
+    uint8_t *state = calloc(1, AEVUM_DEVICE_BYTES);
+    uint8_t *pixels = malloc(AEVUM_COMPOSE_MAX_BYTES);
     assert(state && pixels);
     regions_registers(state);
     regions_identity(state, pixels);

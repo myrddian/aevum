@@ -4,9 +4,9 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_g2.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_g2.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #define CONTROL ((volatile uint32_t *)0xF005C304u) /* GFX_CONTROL */
@@ -16,16 +16,16 @@
  * machine, g2_open after a successful gfx_open returns BUSY, by the kernel's GraphicsOwned. */
 int main(void)
 {
-    if (gfx_open(CONS32_GFX_BUFFERED_1024, 0) != CONS32_DEVICE_OK) {
+    if (gfx_open(AEVUM_GFX_BUFFERED_1024, 0) != AEVUM_DEVICE_OK) {
         Print("LIBG2 both: gfx_open failed\n");
         return 1;
     }
-    uint32_t control = *CONTROL, raster = *CONS32_VIDEO_RASTER, mode = *CONS32_MODE;
-    Cons32DeviceStatus status = g2_open(CONS32_G2_1024, 0);
-    bool untouched = *CONTROL == control && *CONS32_VIDEO_RASTER == raster && *CONS32_MODE == mode;
+    uint32_t control = *CONTROL, raster = *AEVUM_VIDEO_RASTER, mode = *AEVUM_MODE;
+    AevumDeviceStatus status = g2_open(AEVUM_G2_1024, 0);
+    bool untouched = *CONTROL == control && *AEVUM_VIDEO_RASTER == raster && *AEVUM_MODE == mode;
     (void)gfx_close();
     Print("LIBG2 both: g2_open %d\n", status);
-    return status == CONS32_DEVICE_BUSY && untouched ? 0 : 1;
+    return status == AEVUM_DEVICE_BUSY && untouched ? 0 : 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

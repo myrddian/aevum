@@ -32,7 +32,7 @@ sh "$here/kernel/boot_config.sh" "$mcp" "$kernel" "$disk_tool" "$system_img"
 # The page pool: a 5 MiB program file, and CC and LD at once on 16 MiB.
 sh "$here/kernel/pool.sh" "$mcp" "$kernel" "$disk_tool" "$system_img"
 
-# The compiler and ld on CONS-32, against the host's cons32cc and cons32-ld.
+# The compiler and ld on AEVUM, against the host's aevumcc and aevum-ld.
 sh "$here/kernel/cc_ld.sh" "$mcp" "$monitor" "$kernel" "$cc" "$ld" "$disk_tool" "$system_img" "$libc"
 
 echo "kernel_slow: all tests passed"

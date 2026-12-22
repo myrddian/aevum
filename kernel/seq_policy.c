@@ -6,7 +6,7 @@
 
 #include "seq_policy.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 /* Pinned synchronous reads use MOVEW because one list submission per sector costs
  * more than its transfer saves. */
 bool seq_disk_preferred(void)

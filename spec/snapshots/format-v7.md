@@ -11,7 +11,7 @@ Format v7 extends [v6](format-v6.md) with the [peripherals v4](../devices/mmio-v
 
 ## Device payload v4
 
-The graphics block is appended after sample RAM, so every [v3 payload offset](format-v6.md#device-payload-v3) is inherited. General register words 22 and 23, IRQ PENDING and ENABLE, now admit values through `7F`. The existing validation rules apply with the widened mask. `CONS32_DEVICE_BYTES` grows from 10,821,120 to **12,560,128**.
+The graphics block is appended after sample RAM, so every [v3 payload offset](format-v6.md#device-payload-v3) is inherited. General register words 22 and 23, IRQ PENDING and ENABLE, now admit values through `7F`. The existing validation rules apply with the widened mask. `AEVUM_DEVICE_BYTES` grows from 10,821,120 to **12,560,128**.
 
 | Payload offset | Bytes | Contents |
 | --- | --- | --- |

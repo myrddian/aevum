@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Returns the character and attribute of the text cell (x, y), or zeros outside the grid.
 text_cell :: proc(machine: ^Machine, x, y: int) -> (char: u8, attribute: u8) {

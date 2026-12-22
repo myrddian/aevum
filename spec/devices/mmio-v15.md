@@ -5,10 +5,10 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v15: the I/O adapter
+# ÆVUM peripherals v15: the I/O adapter
 
-**Status:** Draft. It specifies the device side of
-[ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md). The C model implements the adapter with
+**Status:** Implemented, except for the later steps named here. It specifies the device side of
+[ADR 0074](../../archive/adr/0074-scsi-style-io-adapter.md). The C model implements the adapter with
 disk targets 0–9, and the RTL of both MiSTer cores implements it with the ten disk slots of the
 MiSTer menu ([The RTL](#the-rtl)). The data link on target 15 and multi-block transfers through
 the COPY channel are later steps of the ADR's migration. Items marked *ruling* were decided by
@@ -27,7 +27,7 @@ every earlier version.
 The adapter exists on every machine: the reference machines, Graphics V1 and V2, the compact
 MiSTer profile and the full MiSTer machine. SYSTEM_FEATURES ([peripherals v12 system](mmio-v12-system.md))
 bit 4 is 1 when it exists (*ruling R1*), so the compact profile reads 24 where it read 8, and the
-full MiSTer machine 19 where it read 3. The compact profile test (`CONS32_COMPACT_PROFILE`)
+full MiSTer machine 19 where it read 3. The compact profile test (`AEVUM_COMPACT_PROFILE`)
 requires exactly 24, and a program built against the old value 8 no longer finds the compact
 profile (*ruling R7*).
 
@@ -103,7 +103,7 @@ big-endian, as in SCSI.
 INQUIRY data: byte 0 is the device type, `00` for a disk slot. Byte 1 is `80`, removable, since a
 slot's image may change under a running machine. Byte 2 is `02`, SCSI-2. Byte 3 is `02`, the
 response data format. Byte 4 is 31, the additional length. Bytes 5–7 are zero. Bytes 8–15 hold
-the vendor `CONS-32 `, bytes 16–31 the product `DISK` padded with spaces, and bytes 32–35 the
+the vendor `AEVUM` padded to eight bytes, bytes 16–31 the product `DISK` padded with spaces, and bytes 32–35 the
 revision `0015`. INQUIRY answers whether or not a medium is present, and a pending unit attention
 neither blocks nor clears.
 
@@ -192,7 +192,7 @@ pending the owner's removal decision.
 
 ## The RTL
 
-Both MiSTer cores implement the adapter in `fpga/io/cons32_disk.sv` and its parts, with the
+Both MiSTer cores implement the adapter in `fpga/io/aevum_disk.sv` and its parts, with the
 registers, refusals, checks and sense above, and differ from the C model only as follows.
 
 - **Slots.** Targets 0–9 are the ten image slots of the MiSTer menu, `S0` to `S9`, and every

@@ -29,12 +29,12 @@ else
     validate_score=no
 fi
 
-build/cons32cc --isa=7 -I kernel/include -o "$scratch/guest.o" tests/benchmarks/tracker-bench-guest.c
-build/cons32-ld --libc build/libc.o -o "$scratch/MODBENCH" "$scratch/guest.o" "$library"
+build/aevumcc --isa=7 -I kernel/include -o "$scratch/guest.o" tests/benchmarks/tracker-bench-guest.c
+build/aevum-ld --libc build/libc.o -o "$scratch/MODBENCH" "$scratch/guest.o" "$library"
 cp build/shell.img "$scratch/tracker.img"
-build/cons32-disk "$scratch/tracker.img" put "$scratch/MODBENCH" /BIN/MODBENCH
-build/cons32-disk "$scratch/tracker.img" put "$module" /MUSIC/TRACKER.MOD
-"${ODIN:-odin}" build tools/trackerbench -collection:cons32=. -o:speed \
+build/aevum-disk "$scratch/tracker.img" put "$scratch/MODBENCH" /BIN/MODBENCH
+build/aevum-disk "$scratch/tracker.img" put "$module" /MUSIC/TRACKER.MOD
+"${ODIN:-odin}" build tools/trackerbench -collection:aevum=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do -vet -out:"$scratch/tracker"
 "$scratch/tracker" build/kernel.c32n "$scratch/tracker.img" "$output" "$backend" > "$output/cpu-tracker.tsv"
 

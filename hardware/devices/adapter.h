@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_ADAPTER_H
-#define CONS32_ADAPTER_H
+#ifndef AEVUM_ADAPTER_H
+#define AEVUM_ADAPTER_H
 
 /* The I/O adapter of peripherals v15 (spec/devices/mmio-v15.md). */
 

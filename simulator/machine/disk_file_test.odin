@@ -9,7 +9,7 @@ package machine
 import "core:os"
 import "core:strings"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The disk window of peripherals v8: the sector buffer, then LBA, STATUS and COMMAND.
 @(private = "file")
@@ -28,7 +28,7 @@ scratch_directory :: proc(t: ^testing.T) -> (string, bool) {
 	if !testing.expect_value(t, temp_error, nil) {
 		return "", false
 	}
-	path, error := os.make_directory_temp(temp, "cons32-disk-*", context.temp_allocator)
+	path, error := os.make_directory_temp(temp, "aevum-disk-*", context.temp_allocator)
 	return path, testing.expect_value(t, error, nil)
 }
 
@@ -43,7 +43,7 @@ write_image :: proc(t: ^testing.T, path: string, size: int) -> bool {
 
 @(private)
 disk_write :: proc(t: ^testing.T, devices: ^u8, offset, value: u32) {
-	reply := cpu.cons32_devices_bus(devices, .Write, DISK_WINDOW + offset, value, 15)
+	reply := cpu.aevum_devices_bus(devices, .Write, DISK_WINDOW + offset, value, 15)
 	testing.expectf(t, reply & cpu.BUS_READY != 0 && reply & cpu.BUS_ERROR == 0, "write %x", offset)
 }
 
@@ -114,9 +114,9 @@ disk_export_is_32_mib :: proc(t: ^testing.T) {
 	disk_write(t, devices, 512, 40_000)
 	disk_write(t, devices, 520, 2)
 	for _ in 0 ..< 32 {
-		cpu.cons32_devices_tick(devices)
+		cpu.aevum_devices_tick(devices)
 	}
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Read, DISK_WINDOW + 516, 0, 15),
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Read, DISK_WINDOW + 516, 0, 15),
 	                     cpu.BUS_READY | 2)
 	if !testing.expect(t, save_disk_file(&system, path)) {
 		return

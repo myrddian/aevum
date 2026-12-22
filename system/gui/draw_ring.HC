@@ -91,7 +91,7 @@ static I32 GpuCall(class RingOp *o, CoreView dst, CoreView src)
 static U0 GpuEmit(class RingOp *o, CoreView dst, CoreView src)
 {
     I32 status = GpuCall(o, dst, src);
-    if (status == CONS32_DEVICE_NO_SPACE) {
+    if (status == AEVUM_DEVICE_NO_SPACE) {
         GpuFlush();
         status = GpuCall(o, dst, src);
     }

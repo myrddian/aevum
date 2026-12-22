@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_IMAGE_PARITY_H
-#define CONS32_COMPILER_IMAGE_PARITY_H
+#ifndef AEVUM_COMPILER_IMAGE_PARITY_H
+#define AEVUM_COMPILER_IMAGE_PARITY_H
 
 #include "emit.h"
 

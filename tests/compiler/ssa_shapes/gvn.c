@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Global value numbering and store-to-load forwarding (docs/superpowers/specs/2026-11-30-compiler-
+// Global value numbering and store-to-load forwarding (archive/designs/2026-11-30-compiler-
 // ssa-design.md, step 3), checked by run_ssa.sh. `// ssa-count: FUNC N TEXT` needs exactly N lines
 // with TEXT in the dump of FUNC, and `// ssa-report: FUNC TEXT` a --ssa-report line of FUNC that
 // ends with TEXT.

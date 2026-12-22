@@ -6,7 +6,7 @@
 
 #include "cpu_list_gfx2_test.h"
 
-/* The joint CPU and device check, cons32_machine_state_valid (snapshot format v19, Restore):
+/* The joint CPU and device check, aevum_machine_state_valid (snapshot format v19, Restore):
  * agreement, the long bank access (ruling H6), the stage record and each channel's next beat. */
 
 #define COMMIT_REG VIDEO_REG(0x30c)
@@ -22,15 +22,15 @@ static uint8_t *v2_array(void)
 {
     uint8_t *devices = calloc(V2_BYTES, 1);
     assert(devices != NULL);
-    assert(cons32_devices_configure(devices, V2_BYTES, CONS32_GRAPHICS_V2, 65536, 16384, 32768,
+    assert(aevum_devices_configure(devices, V2_BYTES, AEVUM_GRAPHICS_V2, 65536, 16384, 32768,
                                     16777216) == V2_BYTES);
-    cons32_devices_reset(devices, CONS32_RAM_BYTES);
+    aevum_devices_reset(devices, AEVUM_RAM_BYTES);
     return devices;
 }
 
 static uint32_t joint(const Bench *bench, const uint8_t *devices)
 {
-    return cons32_machine_state_valid(bench->cpu, devices, CONS32_RAM_BYTES);
+    return aevum_machine_state_valid(bench->cpu, devices, AEVUM_RAM_BYTES);
 }
 
 static void agreement(void)
@@ -40,7 +40,7 @@ static void agreement(void)
     uint8_t *v2 = v2_array();
     assert(joint(&bench, bench.devices) == 1);
     assert(joint(&bench, v2) == 0);
-    assert(cons32_cpu_configure(bench.cpu, 9) == 1);
+    assert(aevum_cpu_configure(bench.cpu, 9) == 1);
     assert(joint(&bench, v2) == 1);
     assert(joint(&bench, bench.devices) == 0);
     free(v2);
@@ -49,12 +49,12 @@ static void agreement(void)
 
 static uint32_t long_access(const uint8_t *devices)
 {
-    return le_read(devices + CONS32_V2_GFX_WORDS_OFFSET + 4 * LONG_ACCESS_WORD);
+    return le_read(devices + AEVUM_V2_GFX_WORDS_OFFSET + 4 * LONG_ACCESS_WORD);
 }
 
 static void set_long_access(uint8_t *devices, uint32_t value)
 {
-    le_write(devices + CONS32_V2_GFX_WORDS_OFFSET + 4 * LONG_ACCESS_WORD, value);
+    le_write(devices + AEVUM_V2_GFX_WORDS_OFFSET + 4 * LONG_ACCESS_WORD, value);
 }
 
 /* A V2 machine whose CPU write to the list bank was first presented inside a copy window: it
@@ -63,14 +63,14 @@ static void v2_bank_write_in_flight(Bench *bench)
 {
     v2_bench(bench);
     Cpu *cpu = bench->cpu;
-    assert(cons32_cpu_configure(cpu, 9) == 1);
-    assert(video_list_cpu_write(bench, COMMIT_REG, 1) == CONS32_BUS_READY);
+    assert(aevum_cpu_configure(cpu, 9) == 1);
+    assert(video_list_cpu_write(bench, COMMIT_REG, 1) == AEVUM_BUS_READY);
     video_list_begin_write(bench, LIST_BANK, UINT32_C(0x12345678));
-    for (uint32_t i = 0; i < 8 && !(cpu->bus.command == CONS32_BUS_WRITE && cpu->bus.waited == 1);
+    for (uint32_t i = 0; i < 8 && !(cpu->bus.command == AEVUM_BUS_WRITE && cpu->bus.waited == 1);
          i++) {
-        assert(list_bench_step(bench, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(bench, NULL) != AEVUM_TRAPPED);
     }
-    assert(cpu->bus.command == CONS32_BUS_WRITE && cpu->bus.address == LIST_BANK);
+    assert(cpu->bus.command == AEVUM_BUS_WRITE && cpu->bus.address == LIST_BANK);
     assert(cpu->bus.waited == 1 && long_access(bench->devices) == 1);
 }
 
@@ -99,7 +99,7 @@ static void long_access_forgeries(Bench *bench)
     /* The banks are not sequencer endpoints, so a list request there cannot own word 18. */
     cpu->bus = (BusState){0};
     cpu->list_bus.request = (ListRequest){
-        .command = CONS32_BUS_WRITE, .address = LIST_BANK, .lanes = 15,
+        .command = AEVUM_BUS_WRITE, .address = LIST_BANK, .lanes = 15,
         .generation = cpu->list.channels[0].generation, .phase = LIST_PHASE_COPY_WRITE};
     cpu->list_bus.waited = 1;
     assert(joint(bench, bench->devices) == 0);
@@ -115,8 +115,8 @@ static void long_access_owner(void)
     assert(joint(&bench, bench.devices) == 1);
     long_access_forgeries(&bench);
     assert(joint(&bench, bench.devices) == 1);
-    for (uint32_t i = 0; i < 4 && ((Cpu *)bench.cpu)->bus.command != CONS32_BUS_IDLE; i++) {
-        assert(list_bench_step(&bench, NULL) != CONS32_TRAPPED);
+    for (uint32_t i = 0; i < 4 && ((Cpu *)bench.cpu)->bus.command != AEVUM_BUS_IDLE; i++) {
+        assert(list_bench_step(&bench, NULL) != AEVUM_TRAPPED);
     }
     assert(long_access(bench.devices) == 0);
     assert(joint(&bench, bench.devices) == 1);
@@ -133,11 +133,11 @@ static void copy_beat(uint32_t target, bool valid_v2)
     start_copy_from(&bench, target, 8, 0);
     const ListChannel *job = video_list_channel(&bench, 0);
     for (uint32_t i = 0; i < 128 && job->phase != LIST_PHASE_COPY_WRITE; i++) {
-        assert(list_bench_step(&bench, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(&bench, NULL) != AEVUM_TRAPPED);
     }
     assert(job->phase == LIST_PHASE_COPY_WRITE && job->desc[1] == target);
     assert(joint(&bench, bench.devices) == 1);
-    assert(cons32_cpu_configure(bench.cpu, 9) == 1);
+    assert(aevum_cpu_configure(bench.cpu, 9) == 1);
     assert(joint(&bench, v2) == (valid_v2 ? 1u : 0u));
     free(v2);
     bench_free(&bench);
@@ -145,13 +145,13 @@ static void copy_beat(uint32_t target, bool valid_v2)
 
 static void next_beat_endpoints(void)
 {
-    copy_beat(CONS32_GFX_BASE, false);
-    copy_beat(CONS32_GLYPH_MAP_BASE, true);
+    copy_beat(AEVUM_GFX_BASE, false);
+    copy_beat(AEVUM_GLYPH_MAP_BASE, true);
 }
 
 static void stage_word(uint8_t *devices, uint32_t word, uint32_t value)
 {
-    le_write(devices + CONS32_V2_SEQ_DEVICE_OFFSET + 4 * word, value);
+    le_write(devices + AEVUM_V2_SEQ_DEVICE_OFFSET + 4 * word, value);
 }
 
 /* The stage record is checked against the channels on a V2 pair too: a record owned by a
@@ -160,13 +160,13 @@ static void stage_record(void)
 {
     Bench bench;
     video_list_bench(&bench);
-    assert(cons32_cpu_configure(bench.cpu, 9) == 1);
+    assert(aevum_cpu_configure(bench.cpu, 9) == 1);
     uint8_t *v2 = v2_array();
     stage_word(v2, STAGE_CHANNEL_WORD, 1);
     stage_word(v2, STAGE_GENERATION_WORD, 1);
     stage_word(v2, STAGE_VALUES_WORD + 8, 1);
     stage_word(v2, STAGE_COVERAGE_WORD, 1u << 8);
-    assert(cons32_devices_valid(v2) == 1);
+    assert(aevum_devices_valid(v2) == 1);
     assert(joint(&bench, v2) == 0);
     stage_word(v2, STAGE_CHANNEL_WORD, 0);
     stage_word(v2, STAGE_GENERATION_WORD, 0);

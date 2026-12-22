@@ -61,7 +61,7 @@ test_live() {
     form ':quit'
     finish "$scratch/live.img"
 
-    expect_lines 2 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.' 'LISP>'
+    expect_lines 2 'AEVUM Lisp bootstrap REPL. Type :quit to leave.' 'LISP>'
     expect_value 3 'LISP> (av-await-probe)' '(NIL T T T)'
     expect_value 4 'LISP> (av-start)' '(1 2)'
     expect_value 5 'LISP> (list :repl (+ 19 23))' '(:REPL 42)'
@@ -110,7 +110,7 @@ capture_disk() {
     finish "$scratch/setup.img" "$scratch/warm.img"
 
     expect_lines 2 'Lisp band restored: /SYS/LISP/WORLD.B generation 2' 'LISP>' \
-        'CONS-32 Lisp warm REPL. Type :quit to leave.'
+        'AEVUM Lisp warm REPL. Type :quit to leave.'
     expect_value 3 'LISP> (band-answer)' '73'
     expect_lines 5 'LISP> :save BAND-ENTRY' 'LISP>' \
         'Lisp band saved: /SYS/LISP/WORLD.A generation 3'

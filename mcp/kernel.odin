@@ -8,8 +8,8 @@ package mcp
 
 import "core:encoding/json"
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Kernel-level debugging tools (ADR 0011 "Debugging through MCP"). They read only the records of
 // spec/abi/kernel-v2.md, found through the info block at 00001000 (or a v1 kernel's at 003FFF00),

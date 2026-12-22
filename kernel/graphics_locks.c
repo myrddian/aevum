@@ -8,7 +8,7 @@
 
 #include "gfx_device.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* The page tracker's table (spec/abi/kernel-v15.md). One table serves every task,
@@ -41,21 +41,21 @@ static struct {
     uint32_t unknown;              /* the newest stamp whose mask is not held, */
     bool has_unknown;              /* while there is one */
     bool shadow;                   /* probes: write a predicted-locked OPEN anyway, to compare */
-    uint32_t stats[CONS32_LOCKS_STATS];
+    uint32_t stats[AEVUM_LOCKS_STATS];
 } locks;
 
 /* The commit state before FRAME_COMMIT and PUBLISHED_COMMIT, as the fences read them, so a start
  * or a publication between the reads is seen as happened. */
 static void look(DeviceLook *d)
 {
-    uint32_t commit = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
+    uint32_t commit = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
 
-    d->seq = *CONS32_GFX2_COMMIT_SEQ;
-    d->pending = commit == CONS32_GFX2_COMMIT_VALIDATING || commit == CONS32_GFX2_COMMIT_PENDING;
-    d->act = *CONS32_GFX2_FRAME_COMMIT;
-    d->pub = *CONS32_GFX2_PUBLISHED_COMMIT;
-    d->stopped = (*CONS32_GFX2_CONTROL & CONS32_GFX2_STOP) != 0 &&
-                 CONS32_GFX2_FRAME_STATE(*CONS32_GFX2_STATUS) == CONS32_GFX2_FRAME_IDLE;
+    d->seq = *AEVUM_GFX2_COMMIT_SEQ;
+    d->pending = commit == AEVUM_GFX2_COMMIT_VALIDATING || commit == AEVUM_GFX2_COMMIT_PENDING;
+    d->act = *AEVUM_GFX2_FRAME_COMMIT;
+    d->pub = *AEVUM_GFX2_PUBLISHED_COMMIT;
+    d->stopped = (*AEVUM_GFX2_CONTROL & AEVUM_GFX2_STOP) != 0 &&
+                 AEVUM_GFX2_FRAME_STATE(*AEVUM_GFX2_STATUS) == AEVUM_GFX2_FRAME_IDLE;
 }
 
 /* What the set with this stamp may lock: its whole mask while it is pending, or active while the
@@ -133,10 +133,10 @@ uint32_t graphics_locks_commit(void)
         locks.any[w] |= set->pages[w];
     }
     locks.count++;
-    locks.stats[CONS32_LOCKS_COMMITS]++;
+    locks.stats[AEVUM_LOCKS_COMMITS]++;
     /* Little follows COMMIT, so the caller's next OPEN can still meet the copy window. */
-    *CONS32_GFX2_COMMIT = 1;
-    set->stamp = *CONS32_GFX2_COMMIT_SEQ;
+    *AEVUM_GFX2_COMMIT = 1;
+    set->stamp = *AEVUM_GFX2_COMMIT_SEQ;
     locks.own = set->stamp;
     return set->stamp;
 }
@@ -148,13 +148,13 @@ void graphics_locks_empty(void)
     locks.count = 0;
     locks.has_unknown = false;
     memset(locks.any, 0, sizeof(locks.any));
-    locks.own = *CONS32_GFX2_COMMIT_SEQ;
+    locks.own = *AEVUM_GFX2_COMMIT_SEQ;
     locks.seen = locks.own;
 }
 
 void graphics_locks_count_lost(void)
 {
-    locks.stats[CONS32_LOCKS_LOSTS]++;
+    locks.stats[AEVUM_LOCKS_LOSTS]++;
 }
 
 /* Whether a page of the range is in what a set holds now. */
@@ -176,22 +176,22 @@ static bool held(uint32_t vram, uint32_t bytes, const DeviceLook *d)
  * after the COMMIT and refused there, as the device's own order has it. */
 static bool device_busy(void)
 {
-    uint32_t state = CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS);
-    uint32_t commit = CONS32_GFX2_COMMIT_STATE(*CONS32_GFX2_STATUS);
+    uint32_t state = AEVUM_GFX2_UPLOAD_STATE(*AEVUM_GFX2_UPLOAD_STATUS);
+    uint32_t commit = AEVUM_GFX2_COMMIT_STATE(*AEVUM_GFX2_STATUS);
 
-    return state != CONS32_GFX2_UPLOAD_IDLE || commit == CONS32_GFX2_COMMIT_VALIDATING;
+    return state != AEVUM_GFX2_UPLOAD_IDLE || commit == AEVUM_GFX2_COMMIT_VALIDATING;
 }
 
 static bool range_valid(uint32_t vram, uint32_t bytes)
 {
-    uint32_t size = *CONS32_GFX2_VRAM_SIZE;
+    uint32_t size = *AEVUM_GFX2_VRAM_SIZE;
 
     return ((vram | bytes) & 3u) == 0 && bytes != 0 && bytes <= size && vram <= size - bytes;
 }
 
 static uint32_t predict(uint32_t vram, uint32_t bytes)
 {
-    uint32_t seq = *CONS32_GFX2_COMMIT_SEQ;
+    uint32_t seq = *AEVUM_GFX2_COMMIT_SEQ;
     DeviceLook d;
 
     /* On compact, draining can finish between this read and OPEN. Always check
@@ -222,13 +222,13 @@ static void count(uint32_t predicted, uint32_t result)
     uint32_t *stats = locks.stats;
 
     if (predicted == PREDICT_UNKNOWN) {
-        stats[CONS32_LOCKS_UNKNOWN]++;
+        stats[AEVUM_LOCKS_UNKNOWN]++;
     } else if (predicted == PREDICT_FREE && result == OPEN_LOCKED) {
-        stats[CONS32_LOCKS_MISSED]++;
+        stats[AEVUM_LOCKS_MISSED]++;
     } else if (predicted == PREDICT_LOCKED && result == OPEN_LOCKED) {
-        stats[CONS32_LOCKS_CONFIRMED]++;
+        stats[AEVUM_LOCKS_CONFIRMED]++;
     } else if (predicted == PREDICT_LOCKED && result == 0) {
-        stats[CONS32_LOCKS_FALSE_BLOCKS]++;
+        stats[AEVUM_LOCKS_FALSE_BLOCKS]++;
     }
 }
 
@@ -247,20 +247,20 @@ uint32_t GraphicsUploadOpen(uint32_t vram, uint32_t bytes)
     }
     uint32_t predicted = predict(vram, bytes);
 
-    locks.stats[CONS32_LOCKS_CHECKS]++;
+    locks.stats[AEVUM_LOCKS_CHECKS]++;
     if (machine_compact && predicted == PREDICT_UNKNOWN) {
-        locks.stats[CONS32_LOCKS_UNKNOWN]++;
-        locks.stats[CONS32_LOCKS_SKIPPED]++;
+        locks.stats[AEVUM_LOCKS_UNKNOWN]++;
+        locks.stats[AEVUM_LOCKS_SKIPPED]++;
         return OPEN_LOCKED;
     }
     if (predicted == PREDICT_LOCKED && !locks.shadow) {
-        locks.stats[CONS32_LOCKS_SKIPPED]++;
+        locks.stats[AEVUM_LOCKS_SKIPPED]++;
         return OPEN_LOCKED;
     }
-    *CONS32_GFX2_UPLOAD_DEST = vram;
-    *CONS32_GFX2_UPLOAD_LENGTH = bytes;
-    *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_OPEN;
-    uint32_t result = CONS32_GFX2_UPLOAD_RESULT(*CONS32_GFX2_UPLOAD_STATUS);
+    *AEVUM_GFX2_UPLOAD_DEST = vram;
+    *AEVUM_GFX2_UPLOAD_LENGTH = bytes;
+    *AEVUM_GFX2_UPLOAD_CONTROL = AEVUM_GFX2_UPLOAD_OPEN;
+    uint32_t result = AEVUM_GFX2_UPLOAD_RESULT(*AEVUM_GFX2_UPLOAD_STATUS);
     count(predicted, result);
     return result;
 }

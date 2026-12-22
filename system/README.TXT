@@ -1,4 +1,4 @@
-CONS-32 system disk
+AEVUM system disk
 
 /HOME is for personal files. /WORK is the project directory shared through MCP.
 /BIN system programs, /BIN/TST test programs, /DEMO demos, /MUSIC MODs.

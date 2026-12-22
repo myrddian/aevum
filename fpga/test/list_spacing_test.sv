@@ -5,7 +5,7 @@ module list_spacing_test;
 	logic [17:0] phase;
 	logic previous_sample, next_sample, expected;
 	wire overlap;
-	cons32_list_spacing spacing (.*);
+	aevum_list_spacing spacing (.*);
 	initial begin
 		string path;
 		int fd, checks;

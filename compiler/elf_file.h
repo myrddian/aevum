@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_ELF_FILE_H
-#define CONS32_COMPILER_ELF_FILE_H
+#ifndef AEVUM_COMPILER_ELF_FILE_H
+#define AEVUM_COMPILER_ELF_FILE_H
 
 #include "buffer.h"
 
@@ -36,10 +36,10 @@ enum {
 #define SHDR_SIZE 40u
 #define SYM_SIZE 16u
 #define REL_SIZE 8u
-#define E_MACHINE_CONS32 0xC032u
-#define E_FLAGS_CONS32 7u
-#define R_CONS32_32 1u  /* S + A in an aligned .data word */
-#define R_CONS32_N32 2u /* S + A in a packed .text long operand */
+#define E_MACHINE_AEVUM 0xC032u
+#define E_FLAGS_AEVUM 7u
+#define R_AEVUM_32 1u  /* S + A in an aligned .data word */
+#define R_AEVUM_N32 2u /* S + A in a packed .text long operand */
 
 /* Per section index: the name and sh_type that spec/abi/elf-v1.md pins. */
 extern const char *const elf_sec_names[SEC_COUNT];

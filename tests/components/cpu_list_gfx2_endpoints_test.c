@@ -24,9 +24,9 @@ static Outcome run_to_error(Bench *bench, uint32_t window, uint32_t bytes)
     Outcome out = {0};
     for (uint32_t i = 0; i < 64 && video_list_channel(bench, 0)->state != LIST_ERROR; i++) {
         uint32_t report[8];
-        assert(list_bench_step(bench, report) != CONS32_TRAPPED);
+        assert(list_bench_step(bench, report) != AEVUM_TRAPPED);
         out.edges++;
-        out.bus_request |= report[0] != CONS32_BUS_IDLE && report[1] - window < bytes;
+        out.bus_request |= report[0] != AEVUM_BUS_IDLE && report[1] - window < bytes;
     }
     const ListChannel *channel = video_list_channel(bench, 0);
     out.state = channel->state;
@@ -86,7 +86,7 @@ static void v2_retired_copies(void)
     uint32_t unlisted = UINT32_C(0xf0280000);
     Outcome want = copy_outcome(unlisted);
     const uint32_t targets[] = {
-        CONS32_MMIO_BASE,   CONS32_GFX_BASE,    UINT32_C(0xf0200000), UINT32_C(0xf0240000),
+        AEVUM_MMIO_BASE,   AEVUM_GFX_BASE,    UINT32_C(0xf0200000), UINT32_C(0xf0240000),
         UINT32_C(0xf0248000), UINT32_C(0xf0250000), UINT32_C(0xf0254000), UINT32_C(0xf0256000),
         UINT32_C(0xf0260000), UINT32_C(0xf0264000), UINT32_C(0xf0270000)};
     for (uint32_t i = 0; i < sizeof targets / sizeof targets[0]; i++) {
@@ -98,29 +98,29 @@ static void expect_copy_done(Bench *bench, uint32_t address, uint32_t count, uin
 {
     start_copy_from(bench, address, count, first);
     video_list_wait(bench, 0, LIST_DONE, 256);
-    assert(cons32_devices_valid(bench->devices) == 1);
+    assert(aevum_devices_valid(bench->devices) == 1);
 }
 
 static void v2_kept_endpoints(void)
 {
     Bench bench;
     v2_bench(&bench);
-    expect_copy_done(&bench, CONS32_COPPER_BANK_BASE + 2 * CONS32_COPPER_BANK_BYTES, 2, 0x5a5a0001);
-    assert(le_read(bench.devices + CONS32_V2_COPPER_BANK_OFFSET + 2 * CONS32_COPPER_BANK_BYTES +
+    expect_copy_done(&bench, AEVUM_COPPER_BANK_BASE + 2 * AEVUM_COPPER_BANK_BYTES, 2, 0x5a5a0001);
+    assert(le_read(bench.devices + AEVUM_V2_COPPER_BANK_OFFSET + 2 * AEVUM_COPPER_BANK_BYTES +
                    4) == 0x5a5a0002);
-    expect_copy_done(&bench, CONS32_COPPER_BANK_BASE + 3 * CONS32_COPPER_BANK_BYTES, 2, 0x5a5a0011);
-    assert(le_read(bench.devices + CONS32_V2_COPPER_BANK_OFFSET + 3 * CONS32_COPPER_BANK_BYTES) ==
+    expect_copy_done(&bench, AEVUM_COPPER_BANK_BASE + 3 * AEVUM_COPPER_BANK_BYTES, 2, 0x5a5a0011);
+    assert(le_read(bench.devices + AEVUM_V2_COPPER_BANK_OFFSET + 3 * AEVUM_COPPER_BANK_BYTES) ==
            0x5a5a0011);
-    expect_copy_done(&bench, CONS32_GLYPH_MAP_BASE, 2, 0x5a5a0021);
-    assert(le_read(bench.devices + CONS32_V2_GLYPH_MAP_OFFSET + 4) == 0x5a5a0022);
-    expect_copy_done(&bench, CONS32_GLYPH_RAM_BASE, 2, 0x5a5a0031);
-    assert(le_read(bench.devices + CONS32_V2_GLYPH_RAM_OFFSET) == 0x5a5a0031);
+    expect_copy_done(&bench, AEVUM_GLYPH_MAP_BASE, 2, 0x5a5a0021);
+    assert(le_read(bench.devices + AEVUM_V2_GLYPH_MAP_OFFSET + 4) == 0x5a5a0022);
+    expect_copy_done(&bench, AEVUM_GLYPH_RAM_BASE, 2, 0x5a5a0031);
+    assert(le_read(bench.devices + AEVUM_V2_GLYPH_RAM_OFFSET) == 0x5a5a0031);
 
     /* The stage alias takes zero words (valid for every staged register). */
     start_copy_from(&bench, LIST_STAGE_BASE, 2, 0);
     uint32_t staged = 0;
     for (uint32_t i = 0; i < 256 && video_list_channel(&bench, 0)->state != LIST_DONE; i++) {
-        assert(list_bench_step(&bench, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(&bench, NULL) != AEVUM_TRAPPED);
         staged |= video_list_read(bench.devices, VIDEO_LIST_STAGE_COVERAGE);
     }
     assert(video_list_channel(&bench, 0)->state == LIST_DONE && (staged & 3u) == 3u);
@@ -139,7 +139,7 @@ static void v2_kept_endpoints(void)
 static void v2_scratch_claim(void)
 {
     ListConfig claim = {.list_base = LIST_WORD, .list_count = 1, .authority = LIST_GRAPHICS,
-                        .graphics_base = CONS32_BLIT_SCRATCH_BASE, .graphics_bytes = 64};
+                        .graphics_base = AEVUM_BLIT_SCRATCH_BASE, .graphics_bytes = 64};
     for (uint32_t v2 = 0; v2 < 2; v2++) {
         Bench bench;
         if (v2) {
@@ -151,7 +151,7 @@ static void v2_scratch_claim(void)
         le_write(bench.ram + LIST_WORD, 0);
         le_write(bench.ram + LIST_WORD + 4, 0);
         uint64_t result = video_list_cpu_write(&bench, VIDEO_CHANNEL_REG(0, 0x24), 1);
-        assert(result == (v2 ? BUS_REFUSAL(VALUE) : CONS32_BUS_READY));
+        assert(result == (v2 ? BUS_REFUSAL(VALUE) : AEVUM_BUS_READY));
         bench_free(&bench);
     }
 }
@@ -162,7 +162,7 @@ static uint32_t edges_to_done(Bench *bench)
     video_list_program(bench, 0, words, 4, (ListConfig){0});
     uint32_t edges = 0;
     while (video_list_channel(bench, 0)->state != LIST_DONE && edges < 64) {
-        assert(list_bench_step(bench, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(bench, NULL) != AEVUM_TRAPPED);
         edges++;
     }
     assert(video_list_channel(bench, 0)->state == LIST_DONE);
@@ -187,12 +187,12 @@ static void v2_array_untouched(void)
     v2_bench(&bench);
     uint32_t words[] = {MOVE_WORD(VIDEO_REG(0x09c)), 2, 0, 0};
     video_list_program(&bench, 0, words, 4, (ListConfig){0});
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x09c), 1) == CONS32_BUS_READY);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x0f0), 0) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x09c), 1) == AEVUM_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x0f0), 0) == AEVUM_BUS_READY);
     video_list_wait(&bench, 0, LIST_DONE, 64);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x0b0), 1) == CONS32_BUS_READY);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x0f0), 1) == CONS32_BUS_READY);
-    assert(cons32_devices_valid(bench.devices) == 1);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x0b0), 1) == AEVUM_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x0f0), 1) == AEVUM_BUS_READY);
+    assert(aevum_devices_valid(bench.devices) == 1);
     assert_v1_words_zero(bench.devices);
     bench_free(&bench);
 }
@@ -232,21 +232,21 @@ static void restore_copy(uint32_t target, bool valid_v2)
     video_list_bench(&bench);
     uint8_t *v2 = calloc(V2_BYTES, 1);
     assert(v2 != NULL);
-    assert(cons32_devices_configure(v2, V2_BYTES, CONS32_GRAPHICS_V2, 65536, 16384, 32768,
+    assert(aevum_devices_configure(v2, V2_BYTES, AEVUM_GRAPHICS_V2, 65536, 16384, 32768,
                                     16777216) == V2_BYTES);
-    cons32_devices_reset(v2, CONS32_RAM_BYTES);
+    aevum_devices_reset(v2, AEVUM_RAM_BYTES);
     start_copy_from(&bench, target, 8, 0);
     Cpu *cpu = bench.cpu;
     const ListChannel *job = &cpu->list.channels[0];
     for (uint32_t i = 0; i < 128 && job->phase != LIST_PHASE_COPY_READ &&
                          job->phase != LIST_PHASE_COPY_WRITE;
          i++) {
-        assert(list_bench_step(&bench, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(&bench, NULL) != AEVUM_TRAPPED);
     }
     assert(job->phase == LIST_PHASE_COPY_READ || job->phase == LIST_PHASE_COPY_WRITE);
-    assert(cons32_machine_state_valid(cpu, bench.devices, CONS32_RAM_BYTES) == 1);
-    assert(cons32_cpu_configure(cpu, 9) == 1);
-    assert(cons32_machine_state_valid(cpu, v2, CONS32_RAM_BYTES) == (valid_v2 ? 1 : 0));
+    assert(aevum_machine_state_valid(cpu, bench.devices, AEVUM_RAM_BYTES) == 1);
+    assert(aevum_cpu_configure(cpu, 9) == 1);
+    assert(aevum_machine_state_valid(cpu, v2, AEVUM_RAM_BYTES) == (valid_v2 ? 1 : 0));
     free(v2);
     bench_free(&bench);
 }
@@ -258,8 +258,8 @@ static void v2_restore_pending_copy(void)
     for (uint32_t i = 0; i < sizeof retired / sizeof retired[0]; i++) {
         restore_copy(retired[i], false);
     }
-    restore_copy(CONS32_COPPER_BANK_BASE + 2 * CONS32_COPPER_BANK_BYTES, true);
-    restore_copy(CONS32_GLYPH_RAM_BASE, true);
+    restore_copy(AEVUM_COPPER_BANK_BASE + 2 * AEVUM_COPPER_BANK_BYTES, true);
+    restore_copy(AEVUM_GLYPH_RAM_BASE, true);
 }
 
 void test_cpu_list_gfx2_endpoints(void)

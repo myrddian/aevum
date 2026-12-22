@@ -20,7 +20,7 @@
 #define SCENE_PAGE0 UINT32_C(0x00180000)
 #define SCENE_PAGE1 UINT32_C(0x001CB000)
 #define SCENE_BYTES UINT32_C(307200)
-#define MEMORY_BYTES (GFX2_MIN_BYTES - CONS32_DEVICE_V2_BASE_BYTES - CONS32_ADAPTER_BYTES)
+#define MEMORY_BYTES (GFX2_MIN_BYTES - AEVUM_DEVICE_V2_BASE_BYTES - AEVUM_ADAPTER_BYTES)
 
 #define BANDS UINT32_C(0x22010001)
 #define ENDB UINT32_C(0x23000000)
@@ -74,12 +74,12 @@ static uint32_t list_result(const uint32_t *list, uint32_t words, uint32_t *cost
 /* Walks the list without memory on a set that holds the 16 x 8 target, leaving the CP in *cp. */
 static uint32_t walk_list(const uint32_t *list, uint32_t words, Gfx2Cp *cp)
 {
-    static uint8_t set[CONS32_V2_SET_BYTES];
+    static uint8_t set[AEVUM_V2_SET_BYTES];
     memset(set, 0, sizeof set);
     for (uint32_t i = 0; i < words; i++) {
         gfx2_le_put(set + 4 * i, list[i]);
     }
-    uint8_t *slot = set + CONS32_V2_LIST_BYTES + 64;
+    uint8_t *slot = set + AEVUM_V2_LIST_BYTES + 64;
     gfx2_le_put(slot, BASE);
     gfx2_le_put(slot + 4, SIZE(16, 8));
     gfx2_le_put(slot + 8, 16);
@@ -140,7 +140,7 @@ static void band_buffers_alternate(void)
     /* Nothing else moved: with the target restored, all of TRAM and VRAM is as it was. */
     memset(gfx2_vram(state) + BASE, 0, 128);
     assert(memcmp(gfx2_tram_input(state), before, MEMORY_BYTES) == 0);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     free(before);
     gfx2_free(state);
 }
@@ -202,7 +202,7 @@ static void band_back_role(void)
     }
     assert(all_bytes(vram + SCENE_PAGE0, SCENE_BYTES, 0));
     assert(vram[SCENE_PAGE1 + SCENE_BYTES] == 0);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 

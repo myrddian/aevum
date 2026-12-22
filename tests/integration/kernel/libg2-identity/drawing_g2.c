@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_g2.h>
+#include <aevum.h>
+#include <aevum_g2.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -17,7 +17,7 @@
  * task, the program run again with the mode's index: until kernel ABI v9 the claim stays the
  * task's after g2_close, so one task opens once (spec/abi/libg2-v1.md#before-kernel-abi-v9). */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 #define FOREVER 0xffffffffu
 #define PROGRAM "/BIN/TST/GFXID2"
 #define MAX_COMMANDS 24u
@@ -27,10 +27,10 @@ typedef struct {
     uint32_t sprite, bits;
 } Page;
 
-static Cons32G2Cmd commands[MAX_COMMANDS];
-static Cons32G2List list;
+static AevumG2Cmd commands[MAX_COMMANDS];
+static AevumG2List list;
 
-static void command(Cons32G2Cmd *cmd, const TwinOp *op, const Page *page)
+static void command(AevumG2Cmd *cmd, const TwinOp *op, const Page *page)
 {
     memset(cmd, 0, sizeof(*cmd));
     cmd->op = op->op;
@@ -61,8 +61,8 @@ static int32_t frame(const TwinFrame *f, const Page *page, uint32_t checkpoint)
         commands[i].next = &commands[i + 1u];
     }
     list.first = &commands[0];
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     (void)gfx_checkpoint(checkpoint);
     return 0;
 }
@@ -70,7 +70,7 @@ static int32_t frame(const TwinFrame *f, const Page *page, uint32_t checkpoint)
 static int32_t asset(const uint8_t *bytes, uint32_t length, uint32_t width, uint32_t height,
                      uint32_t format, uint32_t *handle)
 {
-    uint32_t stride = format == CONS32_G2_1BPP ? width / 8u : width;
+    uint32_t stride = format == AEVUM_G2_1BPP ? width / 8u : width;
     uint32_t done;
 
     OK(g2_asset_alloc(length, 0, handle));
@@ -84,11 +84,11 @@ static int32_t resources(Page *page)
     int32_t result;
 
     OK(g2_list_init(&list));
-    OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, twin_palette, 256u));
-    result = asset(twin_sprite, sizeof(twin_sprite), TWIN_SPRITE_W, TWIN_SPRITE_H, CONS32_G2_8BPP,
+    OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, 0, twin_palette, 256u));
+    result = asset(twin_sprite, sizeof(twin_sprite), TWIN_SPRITE_W, TWIN_SPRITE_H, AEVUM_G2_8BPP,
                    &page->sprite);
     if (result == 0) {
-        result = asset(twin_bits, sizeof(twin_bits), TWIN_BITS_W, TWIN_BITS_H, CONS32_G2_1BPP,
+        result = asset(twin_bits, sizeof(twin_bits), TWIN_BITS_W, TWIN_BITS_H, AEVUM_G2_1BPP,
                        &page->bits);
     }
     return result;
@@ -99,12 +99,12 @@ static int32_t session(uint32_t index)
     Page page = {index == 0 ? 1024 : 640, index == 0 ? 768 : 480, 0, 0};
     int32_t result;
 
-    OK(g2_open(index == 0 ? CONS32_G2_1024 : CONS32_G2_640, 0));
+    OK(g2_open(index == 0 ? AEVUM_G2_1024 : AEVUM_G2_640, 0));
     result = resources(&page);
     for (uint32_t i = 0; result == 0 && i < TWIN_CHECKPOINTS; i++) {
         result = frame(&twin_frames[i], &page, index * TWIN_CHECKPOINTS + i + 1u);
     }
-    if (result == 0 && g2_close() != CONS32_DEVICE_OK) {
+    if (result == 0 && g2_close() != AEVUM_DEVICE_OK) {
         result = __LINE__;
     }
     return result;

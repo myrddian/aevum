@@ -4,20 +4,20 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_OPTIONS_H
-#define CONS32_COMPILER_OPTIONS_H
+#ifndef AEVUM_COMPILER_OPTIONS_H
+#define AEVUM_COMPILER_OPTIONS_H
 
 #include "preproc.h"
 
-/* The command line of cons32cc (README.md, "The C and HolyC32 compiler"). */
+/* The command line of aevumcc (README.md, "The C and HolyC32 compiler"). */
 
 #define MAX_INPUTS 256
 #define MAX_INCLUDES 64
 
-/* A compiler that cons32cc builds, which predefines __CONS32__, runs on CONS-32. There the system
+/* A compiler that aevumcc builds, which predefines __AEVUM__, runs on AEVUM. There the system
  * headers are in /SYS/INCLUDE (ADR 0015), searched after the -I directories in place of the
  * runtime's include directory, and no runtime sources are installed. */
-#ifdef __CONS32__
+#ifdef __AEVUM__
 #define OPTIONS_SYSTEM_INCLUDE "/SYS/INCLUDE"
 #endif
 
@@ -39,7 +39,7 @@ typedef struct Options {
     int cache_loop_locals; /* --cache-loop-locals: opt-in private structured loop cache */
     int no_stack_locals; /* --no-stack-locals: keep every local in the frame, for debugging */
     int no_load_reuse;   /* --no-load-reuse: load and address every value again, to measure */
-    int ssa;             /* --ssa or --no-ssa: the SSA optimiser's path (CONS32CC_SSA_DEFAULT) */
+    int ssa;             /* --ssa or --no-ssa: the SSA optimiser's path (AEVUMCC_SSA_DEFAULT) */
     int no_ssa_guard;    /* measure SSA without the per-function comparison */
     int ssa_naive;       /* --ssa-naive: the SSA path with step 2's lowering, for tests */
     int ssa_dump;        /* --ssa-dump: print each lifted function's SSA form to stderr */

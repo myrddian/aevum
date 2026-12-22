@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v1
+# ÆVUM peripherals v1
 
 The audio block described here is retired by [peripherals v3](mmio-v3.md).
 

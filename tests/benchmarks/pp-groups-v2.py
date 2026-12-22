@@ -61,7 +61,7 @@ def replay(root, case, results):
     missing = {(f, p, m) for f in groups for p in POLICIES for m in MODES}
     output = root / (case + ".groups.csv")
     with output.open("w") as out:
-        subprocess.run(["build/cons32-bankbench", "--groups", root / (case + ".rfl"),
+        subprocess.run(["build/aevum-bankbench", "--groups", root / (case + ".rfl"),
                         root / (case + ".grp")], stdout=out, check=True)
     with output.open() as stream:
         for row in csv.DictReader(stream):

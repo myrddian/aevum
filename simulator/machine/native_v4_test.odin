@@ -8,8 +8,8 @@ package machine
 
 import "core:strings"
 import "core:testing"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 // Native ISA v4 (spec/isa/native-v4.md): the reset layout follows the RAM size T.
 
@@ -102,7 +102,7 @@ v4_image_end_limit :: proc(t: ^testing.T) {
 	fits := image[:native.HEADER_BYTES + 14 * MIB]
 	testing.expect(t, load_native(&system, fits))
 	testing.expect_value(t, system.version, 7)
-	testing.expect_value(t, native_load_error(&system, image[:9]), "invalid CONS-32 native image")
+	testing.expect_value(t, native_load_error(&system, image[:9]), "invalid AEVUM native image")
 }
 
 // A v4 snapshot restores into a machine of the same RAM size and completes identically.

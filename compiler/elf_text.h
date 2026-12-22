@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_ELF_TEXT_H
-#define CONS32_COMPILER_ELF_TEXT_H
+#ifndef AEVUM_COMPILER_ELF_TEXT_H
+#define AEVUM_COMPILER_ELF_TEXT_H
 
 #include "opcode.h"
 

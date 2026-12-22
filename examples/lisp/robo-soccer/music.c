@@ -6,7 +6,7 @@
 
 #include "ui.h"
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 #include "music-score.h"
 
@@ -23,19 +23,19 @@ static bool play_score(void)
     score.loop_length = score.length;
     score.volume = 191;
     score.pan = 128;
-    return snd_sample_rate_hz(SOCCER_SCORE_RATE, &score.rate) == CONS32_DEVICE_OK &&
-           snd_sample_play(&score, 0, &sound.channel) == CONS32_DEVICE_OK;
+    return snd_sample_rate_hz(SOCCER_SCORE_RATE, &score.rate) == AEVUM_DEVICE_OK &&
+           snd_sample_play(&score, 0, &sound.channel) == AEVUM_DEVICE_OK;
 }
 
 void soccer_music_open(void)
 {
-    if (snd_init() != CONS32_DEVICE_OK) {
+    if (snd_init() != AEVUM_DEVICE_OK) {
         return;
     }
     sound.active = snd_sample_upload(soccer_score, sizeof(soccer_score),
-                                     SND_SAMPLE_S8, &sound.sample) == CONS32_DEVICE_OK &&
-                   snd_voice_reserve(0, &sound.whistle) == CONS32_DEVICE_OK &&
-                   snd_set_master(227, 227) == CONS32_DEVICE_OK && play_score();
+                                     SND_SAMPLE_S8, &sound.sample) == AEVUM_DEVICE_OK &&
+                   snd_voice_reserve(0, &sound.whistle) == AEVUM_DEVICE_OK &&
+                   snd_set_master(227, 227) == AEVUM_DEVICE_OK && play_score();
     if (!sound.active) {
         snd_shutdown();
     }
@@ -73,7 +73,7 @@ void soccer_music_event(SoccerEvent event)
     }
     static const uint32_t tones[] = {0, 91, 72, 84, 79};
     SndVoiceSpec cue = {0};
-    if (snd_voice_freq_note(tones[event], &cue.frequency) != CONS32_DEVICE_OK) {
+    if (snd_voice_freq_note(tones[event], &cue.frequency) != AEVUM_DEVICE_OK) {
         return;
     }
     cue.pulse_width = 1280;
@@ -83,8 +83,8 @@ void soccer_music_event(SoccerEvent event)
     cue.volume = 138;
     cue.pan = 128;
     snd_voice_gate(sound.whistle, 0);
-    if (snd_voice_configure(sound.whistle, &cue) == CONS32_DEVICE_OK &&
-        snd_voice_gate(sound.whistle, 1) == CONS32_DEVICE_OK) {
+    if (snd_voice_configure(sound.whistle, &cue) == AEVUM_DEVICE_OK &&
+        snd_voice_gate(sound.whistle, 1) == AEVUM_DEVICE_OK) {
         sound.cue_due = TimeMs() + (event == SOCCER_GOAL ? 240u : 86u);
         sound.cued = true;
     }

@@ -8,7 +8,7 @@ package debugui
 
 import "core:fmt"
 import "core:strings"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
 // The Memory pane: rows of eight words, in hex and then as ASCII in address order.
 //

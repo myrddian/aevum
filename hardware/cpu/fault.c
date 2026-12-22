@@ -25,16 +25,16 @@ void fault_bus_reply(Cpu *cpu, uint64_t response, BusOutcome *ended)
     if (explicit) {
         exec->fault_reply = 0;
     }
-    if (!(response & CONS32_BUS_REFUSED) || ended->error) {
+    if (!(response & AEVUM_BUS_REFUSED) || ended->error) {
         return;
     }
-    uint32_t reason = (response >> CONS32_BUS_REFUSAL_SHIFT) & CONS32_BUS_REFUSAL_MASK;
-    if (!explicit || reason < CONS32_REFUSAL_DIRECTION || reason > CONS32_REFUSAL_SEALED) {
+    uint32_t reason = (response >> AEVUM_BUS_REFUSAL_SHIFT) & AEVUM_BUS_REFUSAL_MASK;
+    if (!explicit || reason < AEVUM_REFUSAL_DIRECTION || reason > AEVUM_REFUSAL_SEALED) {
         ended->error = true;
         return;
     }
 
-    uint32_t kind = reason | (cpu->bus.command == CONS32_BUS_WRITE ? CONS32_FAULT_WRITE : 0);
+    uint32_t kind = reason | (cpu->bus.command == AEVUM_BUS_WRITE ? AEVUM_FAULT_WRITE : 0);
     record_refusal(exec, kind, ended->address);
     ended->refusal = kind;
     ended->error = exec->fault_control != 0;

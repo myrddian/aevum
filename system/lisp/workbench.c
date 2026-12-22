@@ -9,7 +9,7 @@
 #include "output.h"
 #include "source.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,14 +42,14 @@ void lisp_preview_console(const LispPreview *preview)
             break;
         }
         if (scalar == '\n') {
-            cons32_putc('\n');
+            aevum_putc('\n');
         } else {
             lisp_echo_scalar(scalar);
         }
         offset += width;
     }
     if (preview->truncated) {
-        cons32_puts("...");
+        aevum_puts("...");
     }
 }
 
@@ -126,7 +126,7 @@ void lisp_workbench_start(LispWorld *world)
 static void show_location(const Definition *definition)
 {
     if (definition == NULL) {
-        cons32_puts("Source: unavailable\n");
+        aevum_puts("Source: unavailable\n");
         return;
     }
     KFileStat file;
@@ -139,13 +139,13 @@ static void show_location(const Definition *definition)
 static void show_parameters(LispWorld *world, LispValue function, const Definition *definition)
 {
     if (definition != NULL) {
-        cons32_puts("Arguments: ");
+        aevum_puts("Arguments: ");
         lisp_preview_console(&definition->parameters);
-        cons32_putc('\n');
+        aevum_putc('\n');
         if (definition->documentation.length != 0) {
-            cons32_puts("Documentation: ");
+            aevum_puts("Documentation: ");
             lisp_preview_console(&definition->documentation);
-            cons32_putc('\n');
+            aevum_putc('\n');
         }
         return;
     }
@@ -161,9 +161,9 @@ static void show_parameters(LispWorld *world, LispValue function, const Definiti
         LispPreview preview;
         lisp_preview_value(world, native == NULL ? body[0] : native[LISP_CODE_PARAMS], true,
                            &preview);
-        cons32_puts("Arguments: ");
+        aevum_puts("Arguments: ");
         lisp_preview_console(&preview);
-        cons32_putc('\n');
+        aevum_putc('\n');
     }
 }
 

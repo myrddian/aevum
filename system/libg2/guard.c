@@ -18,34 +18,34 @@ uint32_t g2_epoch_now(void)
 
 /* Call the v9 exports directly on the hot path. A call's task cannot change
  * during the call, so g2_submit tests it once (task_known). */
-static Cons32DeviceStatus check_owner(bool epoch)
+static AevumDeviceStatus check_owner(bool epoch)
 {
     if (g2_state.open && program_limit() == 0xF0000000u) {
         return DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_SESSION, g2_state.owner, g2_state.epoch, epoch);
     }
     if (!g2_state.open || (!g2_state.task_known && g2_state.owner != TaskId())) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (g2_state.graphics_owned() != 1) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     if (epoch && g2_state.graphics_epoch() != g2_state.epoch) {
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus g2_owned(void)
+AevumDeviceStatus g2_owned(void)
 {
     return check_owner(false);
 }
 
-Cons32DeviceStatus g2_access(void)
+AevumDeviceStatus g2_access(void)
 {
     return check_owner(true);
 }
 
-uint32_t g2_guard_begin(Cons32DeviceStatus *status)
+uint32_t g2_guard_begin(AevumDeviceStatus *status)
 {
     if (g2_state.probe_before != NULL) {
         g2_state.probe_before();
@@ -60,7 +60,7 @@ uint32_t g2_guard_begin(Cons32DeviceStatus *status)
 }
 
 /* The close's span tests ownership alone: the session ends whatever the epoch. */
-uint32_t g2_guard_owned(Cons32DeviceStatus *status)
+uint32_t g2_guard_owned(AevumDeviceStatus *status)
 {
     uint32_t enabled = gfx_irq_save();
 

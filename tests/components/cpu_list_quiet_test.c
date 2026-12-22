@@ -23,7 +23,7 @@ static void load_stage(Bench *bench)
     le_write(bench->ram + VIDEO_LIST_DESC, VIDEO_LIST_DATA);
     le_write(bench->ram + VIDEO_LIST_DESC + 4, LIST_STAGE_BASE);
     le_write(bench->ram + VIDEO_LIST_DESC + 8, 328);
-    bench->devices[CONS32_SCENE_OFFSET] = 1;
+    bench->devices[AEVUM_SCENE_OFFSET] = 1;
     video_list_program(bench, 1, words, sizeof(words) / sizeof(*words),
                        (ListConfig){.desc_base = VIDEO_LIST_DESC, .desc_count = 1,
                                     .data_base = VIDEO_LIST_DATA, .data_bytes = 328 * 4});
@@ -42,9 +42,9 @@ static void load_audio(Bench *bench, uint32_t count)
     for (uint32_t i = 0; i < count; i++) {
         le_write(bench->ram + AUDIO_DATA + 4 * i, UINT32_C(0xfd020012) + i);
     }
-    assert(video_list_cpu_write(bench, VIDEO_CHANNEL_REG(0, 0x24), 1) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(bench, VIDEO_CHANNEL_REG(0, 0x24), 1) == AEVUM_BUS_READY);
     video_list_wait(bench, 0, LIST_STREAM_BOUND, 64);
-    assert(video_list_cpu_write(bench, VIDEO_CHANNEL_REG(0, 0x48), count) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(bench, VIDEO_CHANNEL_REG(0, 0x48), count) == AEVUM_BUS_READY);
     video_list_wait(bench, 0, LIST_PLAYING, 2048);
     for (uint32_t i = 0; i < 2048 && machine_list_quiet_edges(bench->cpu, bench->devices) == 0; i++) {
         list_bench_step(bench, NULL);
@@ -54,24 +54,24 @@ static void load_audio(Bench *bench, uint32_t count)
 
 static void compare_state(Bench *scalar, Bench *batch)
 {
-    uint64_t a[CONS32_CPU_SNAPSHOT_WORDS], b[CONS32_CPU_SNAPSHOT_WORDS];
-    cons32_cpu_save(scalar->cpu, a);
-    cons32_cpu_save(batch->cpu, b);
+    uint64_t a[AEVUM_CPU_SNAPSHOT_WORDS], b[AEVUM_CPU_SNAPSHOT_WORDS];
+    aevum_cpu_save(scalar->cpu, a);
+    aevum_cpu_save(batch->cpu, b);
     assert(memcmp(a, b, sizeof(a)) == 0);
-    assert(memcmp(scalar->devices, batch->devices, CONS32_DEVICE_BYTES) == 0);
-    assert(memcmp(scalar->ram, batch->ram, CONS32_RAM_BYTES) == 0);
+    assert(memcmp(scalar->devices, batch->devices, AEVUM_DEVICE_BYTES) == 0);
+    assert(memcmp(scalar->ram, batch->ram, AEVUM_RAM_BYTES) == 0);
     assert(((Cpu *)scalar->cpu)->idle.empty == ((Cpu *)batch->cpu)->idle.empty);
 }
 
 static void compare_prefix(Bench *scalar, Bench *batch, uint32_t count)
 {
-    uint32_t event = CONS32_IDLE, retired = 0;
+    uint32_t event = AEVUM_IDLE, retired = 0;
     for (uint32_t i = 0; i < count; i++) {
         event = list_bench_step(scalar, NULL);
-        retired += event == CONS32_RETIRED;
+        retired += event == AEVUM_RETIRED;
     }
     uint32_t actual, batch_retired;
-    assert(cons32_machine_run(batch->cpu, batch->ram, batch->rom, CONS32_RAM_BYTES, batch->devices,
+    assert(aevum_machine_run(batch->cpu, batch->ram, batch->rom, AEVUM_RAM_BYTES, batch->devices,
                               count, 1, &actual, &batch_retired) == event);
     assert(actual == count && batch_retired == retired);
     compare_state(scalar, batch);
@@ -95,21 +95,21 @@ static void quiet_pcm_and_stage(uint32_t pcm_words)
     load_audio(&scalar, pcm_words);
     uint32_t count = sound_pcm_occupancy(scalar.devices);
     assert(pcm_words == 300 ? count == SOUND_PCM_WORDS : count == pcm_words - 1);
-    sound_write(scalar.devices, SOUND_ACCUMULATOR, SOUND_CLOCK_RATE - 48 * CONS32_SAMPLE_RATE);
+    sound_write(scalar.devices, SOUND_ACCUMULATOR, SOUND_CLOCK_RATE - 48 * AEVUM_SAMPLE_RATE);
     video_list_blank_in(&scalar, 64);
-    memcpy(batch.cpu, scalar.cpu, cons32_cpu_size());
-    memcpy(batch.devices, scalar.devices, CONS32_DEVICE_BYTES);
-    memcpy(batch.ram, scalar.ram, CONS32_RAM_BYTES);
+    memcpy(batch.cpu, scalar.cpu, aevum_cpu_size());
+    memcpy(batch.devices, scalar.devices, AEVUM_DEVICE_BYTES);
+    memcpy(batch.ram, scalar.ram, AEVUM_RAM_BYTES);
     assert(machine_list_quiet_edges(batch.cpu, batch.devices) == 47);
 
     compare_prefix(&scalar, &batch, 13);
-    video_list_begin_write(&scalar, CONS32_SOUND_BASE + 8, 0x4070);
-    video_list_begin_write(&batch, CONS32_SOUND_BASE + 8, 0x4070);
+    video_list_begin_write(&scalar, AEVUM_SOUND_BASE + 8, 0x4070);
+    video_list_begin_write(&batch, AEVUM_SOUND_BASE + 8, 0x4070);
     compare_prefix(&scalar, &batch, 2); /* Issue and MMIO presentation inside one batch. */
-    video_list_begin_write(&scalar, CONS32_SOUND_BASE + 8, 0x8080);
-    video_list_begin_write(&batch, CONS32_SOUND_BASE + 8, 0x8080);
+    video_list_begin_write(&scalar, AEVUM_SOUND_BASE + 8, 0x8080);
+    video_list_begin_write(&batch, AEVUM_SOUND_BASE + 8, 0x8080);
     compare_prefix(&scalar, &batch, 1);
-    compare_boundary_trace(&scalar, &batch, CONS32_SOUND_BASE + 8, 1);
+    compare_boundary_trace(&scalar, &batch, AEVUM_SOUND_BASE + 8, 1);
     compare_prefix(&scalar, &batch, 30);
     compare_boundary_trace(&scalar, &batch, 0, 0); /* First mixer event. */
     assert(sound_pcm_occupancy(batch.devices) == count - 1);
@@ -140,24 +140,24 @@ static void quiet_clock_wait(uint64_t origin, bool parked)
     }
     /* Arming used ordinary grants. Finish their arbitration before testing the idle span. */
     for (uint32_t i = 0; i < 4 && cpu->list.normal_grants != 0; i++) {
-        assert(list_bench_step(&scalar, NULL) != CONS32_TRAPPED);
+        assert(list_bench_step(&scalar, NULL) != AEVUM_TRAPPED);
     }
     if (parked) {
         cpu->exec.mir = MICRO_WAIT_IRQ_WORD;
-        assert(cons32_decode(cpu->exec.mir, &cpu->exec.decoded));
+        assert(aevum_decode(cpu->exec.mir, &cpu->exec.decoded));
         cpu->exec.ie = 1;
         cpu->fetch.native_mode = 1;
-        assert(list_bench_step(&scalar, NULL) == CONS32_RETIRED);
-        assert(cpu->exec.phase == CONS32_INTERRUPT_WAIT);
+        assert(list_bench_step(&scalar, NULL) == AEVUM_RETIRED);
+        assert(cpu->exec.phase == AEVUM_INTERRUPT_WAIT);
         reg_write(scalar.devices, IRQ_ENABLE, 1u << IRQ_VBLANK);
     }
     uint32_t remaining = target - (uint32_t)cpu->exec.clocks;
     assert(remaining > 1 && remaining < 160);
     video_list_blank_in(&scalar, remaining);
-    sound_write(scalar.devices, SOUND_ACCUMULATOR, SOUND_CLOCK_RATE - remaining * CONS32_SAMPLE_RATE);
-    memcpy(batch.cpu, scalar.cpu, cons32_cpu_size());
-    memcpy(batch.devices, scalar.devices, CONS32_DEVICE_BYTES);
-    memcpy(batch.ram, scalar.ram, CONS32_RAM_BYTES);
+    sound_write(scalar.devices, SOUND_ACCUMULATOR, SOUND_CLOCK_RATE - remaining * AEVUM_SAMPLE_RATE);
+    memcpy(batch.cpu, scalar.cpu, aevum_cpu_size());
+    memcpy(batch.devices, scalar.devices, AEVUM_DEVICE_BYTES);
+    memcpy(batch.ram, scalar.ram, AEVUM_RAM_BYTES);
     if (!parked) {
         assert(machine_list_quiet_edges(cpu, scalar.devices) == remaining - 10);
         compare_prefix(&scalar, &batch, remaining - 10);
@@ -175,9 +175,9 @@ static void quiet_clock_wait(uint64_t origin, bool parked)
     assert((video_list_channel(&batch, 0)->events & 1u) != 0);
     assert((video_list_channel(&batch, 1)->events & 2u) != 0);
     assert(video_read(batch.devices, VIDEO_FRAME) == 1);
-    assert(!parked || cpu->exec.phase == CONS32_INTERRUPT_WAIT);
+    assert(!parked || cpu->exec.phase == AEVUM_INTERRUPT_WAIT);
     compare_prefix(&scalar, &batch, 1);
-    assert(!parked || cpu->exec.phase != CONS32_INTERRUPT_WAIT);
+    assert(!parked || cpu->exec.phase != AEVUM_INTERRUPT_WAIT);
     bench_free(&scalar);
     bench_free(&batch);
 }

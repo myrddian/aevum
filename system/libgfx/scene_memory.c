@@ -6,7 +6,7 @@
 
 #include "v2_hold.h"
 
-#if !__CONS32_PROFILE__
+#if !__AEVUM_PROFILE__
 /* Copy at most GFX_BATCH words between guards. An unaligned tile source still has
  * a valid byte representation, while map sources must hold complete halfwords. */
 static void copy_scene_bytes(volatile uint8_t *target, const uint8_t *source, uint32_t length)
@@ -26,11 +26,11 @@ static void copy_scene_bytes(volatile uint8_t *target, const uint8_t *source, ui
 
 #endif
 
-static Cons32DeviceStatus scene_upload(volatile uint8_t *target, const uint8_t *source,
+static AevumDeviceStatus scene_upload(volatile uint8_t *target, const uint8_t *source,
                                        uint32_t length)
 {
-    Cons32DeviceStatus status = gfx_scene_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_scene_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (GFX_V2()) {
@@ -46,15 +46,15 @@ static Cons32DeviceStatus scene_upload(volatile uint8_t *target, const uint8_t *
         }
         uint32_t enabled = gfx_irq_save();
         status = gfx_scene_guard();
-        if (status == CONS32_DEVICE_OK) {
-#if __CONS32_PROFILE__
+        if (status == AEVUM_DEVICE_OK) {
+#if __AEVUM_PROFILE__
             status = gfx_copy_bytes(target + n, source + n, count);
 #else
             copy_scene_bytes(target + n, source + n, count);
 #endif
         }
         gfx_irq_restore(enabled);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             break;
         }
         n += count;
@@ -62,51 +62,51 @@ static Cons32DeviceStatus scene_upload(volatile uint8_t *target, const uint8_t *
     return status;
 }
 
-Cons32DeviceStatus gfx_tile_upload(uint32_t first, const uint8_t *bytes, uint32_t length)
+AevumDeviceStatus gfx_tile_upload(uint32_t first, const uint8_t *bytes, uint32_t length)
 {
     if (first > GFX_TILE_COUNT || length > (GFX_TILE_COUNT - first) * GFX_TILE_BYTES ||
         (length & (GFX_TILE_BYTES - 1u)) ||
         !gfx_input_pointer(bytes, length)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    if (GFX_PREPARED_TILES_BUSY && gfx_access() == CONS32_DEVICE_OK) {
-        return CONS32_DEVICE_BUSY;
+    if (GFX_PREPARED_TILES_BUSY && gfx_access() == AEVUM_DEVICE_OK) {
+        return AEVUM_DEVICE_BUSY;
     }
-    return scene_upload(CONS32_TILE_RAM + GFX_TILE_BYTES * first, bytes, length);
+    return scene_upload(AEVUM_TILE_RAM + GFX_TILE_BYTES * first, bytes, length);
 }
 
-Cons32DeviceStatus gfx_map_upload(uint32_t layer, uint32_t first,
+AevumDeviceStatus gfx_map_upload(uint32_t layer, uint32_t first,
                                   const uint16_t *entries, uint32_t length)
 {
     if (layer > 1u || first > 16384u || length > (16384u - first) * 2u || (length & 1u) ||
         ((uint32_t)entries & 1u) || !gfx_input_pointer((const uint8_t *)entries, length)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return scene_upload((volatile uint8_t *)(CONS32_MAP(layer) + first),
+    return scene_upload((volatile uint8_t *)(AEVUM_MAP(layer) + first),
                         (const uint8_t *)entries, length);
 }
 
-Cons32DeviceStatus gfx_scene_palette_set(uint32_t index, uint32_t rgb)
+AevumDeviceStatus gfx_scene_palette_set(uint32_t index, uint32_t rgb)
 {
     if (index > 255u || rgb > 0xffffffu) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_scene_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_scene_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (GFX_PREPARED_BANK_BUSY) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     uint32_t enabled = gfx_irq_save();
     status = gfx_scene_guard();
-    if (status == CONS32_DEVICE_OK) {
-#if __CONS32_PROFILE__
-        status = gfx_write_word(&CONS32_SCENE_PALETTE[index], rgb);
+    if (status == AEVUM_DEVICE_OK) {
+#if __AEVUM_PROFILE__
+        status = gfx_write_word(&AEVUM_SCENE_PALETTE[index], rgb);
 #else
-        CONS32_SCENE_PALETTE[index] = rgb;
+        AEVUM_SCENE_PALETTE[index] = rgb;
 #endif
-        if (GFX_V2() && !gfx_state.scene && status == CONS32_DEVICE_OK) {
+        if (GFX_V2() && !gfx_state.scene && status == AEVUM_DEVICE_OK) {
             gfx2_hold_palette(1, index, rgb);
         }
     }
@@ -114,17 +114,17 @@ Cons32DeviceStatus gfx_scene_palette_set(uint32_t index, uint32_t rgb)
     return status;
 }
 
-Cons32DeviceStatus gfx_scene_palette_get(uint32_t index, uint32_t *rgb)
+AevumDeviceStatus gfx_scene_palette_get(uint32_t index, uint32_t *rgb)
 {
     if (index > 255u || !gfx_word_pointer(rgb)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_scene_idle();
-    if (status == CONS32_DEVICE_OK) {
-#if __CONS32_PROFILE__
-        status = gfx_read_word(&CONS32_SCENE_PALETTE[index], rgb);
+    AevumDeviceStatus status = gfx_scene_idle();
+    if (status == AEVUM_DEVICE_OK) {
+#if __AEVUM_PROFILE__
+        status = gfx_read_word(&AEVUM_SCENE_PALETTE[index], rgb);
 #else
-        *rgb = CONS32_SCENE_PALETTE[index];
+        *rgb = AEVUM_SCENE_PALETTE[index];
 #endif
     }
     return status;

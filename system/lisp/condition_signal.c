@@ -7,7 +7,7 @@
 #include "condition.h"
 #include "transfer.h"
 
-#include <cons32.h>
+#include <aevum.h>
 
 #define SIGNAL_CONDITION 0u
 #define SIGNAL_REMAINING 1u
@@ -50,9 +50,9 @@ void lisp_condition_error(LispWorld *world, LispProcess *process)
 static void unhandled(LispWorld *world, LispProcess *process, LispFrame *frame)
 {
     if (frame->mode == SIGNAL_WARNING) {
-        cons32_puts("Warning: ");
+        aevum_puts("Warning: ");
         lisp_condition_report(world, frame->slots[SIGNAL_CONDITION]);
-        cons32_putc('\n');
+        aevum_putc('\n');
     }
     if (frame->mode != SIGNAL_ERROR) {
         lisp_return_frame(world, process, LISP_NIL);

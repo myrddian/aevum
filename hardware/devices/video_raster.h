@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_VIDEO_RASTER_H
-#define CONS32_VIDEO_RASTER_H
+#ifndef AEVUM_VIDEO_RASTER_H
+#define AEVUM_VIDEO_RASTER_H
 
 #include "video_extension_internal.h"
 

@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The Blitter expand operation, peripherals v11 (ADR 0031 §2). Pixels come from a model written
 // here, and BLIT_EDGES values are spelled out from the counting in mmio-v11.md.
@@ -42,7 +42,7 @@ start_expand :: proc(t: ^testing.T, state: ^u8, e: Expand, loc := #caller_locati
 	signal_reg(t, state, 0x0c4, EXPAND, loc)
 	result := signal_peek(state, 0x0c0) >> 4
 	edges := signal_peek(state, 0x0c8)
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1), loc)
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1), loc)
 	signal_ticks(state, edges)
 	return result, edges
 }
@@ -73,7 +73,7 @@ copy_glyph :: proc(t: ^testing.T, state: ^u8, g, base, stride: u32) {
 @(private = "file")
 rig :: proc(t: ^testing.T) -> []byte {
 	devices := make([]byte, cpu.DEVICE_BYTES)
-	cpu.cons32_devices_reset(&devices[0], cpu.RAM_BYTES)
+	cpu.aevum_devices_reset(&devices[0], cpu.RAM_BYTES)
 	signal_buffered(t, &devices[0])
 	return devices
 }
@@ -247,7 +247,7 @@ expand_refuses_bad_operands :: proc(t: ^testing.T) {
 	testing.expect_value(t, result, u32(0))
 	// START 6 is refused: 5 is the line operation.
 	address := u32(cpu.VIDEO_BASE + 0x0c4)
-	reply := cpu.cons32_devices_bus_profile(state, .Write, address, 6, 15, cpu.BUS_PROFILE_V5_1)
+	reply := cpu.aevum_devices_bus_profile(state, .Write, address, 6, 15, cpu.BUS_PROFILE_V5_1)
 	testing.expect(t, reply & cpu.BUS_REFUSED != 0)
 }
 

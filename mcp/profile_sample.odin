@@ -7,7 +7,7 @@
 package mcp
 
 import "core:slice"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // The sampled profile's report: its samples grouped by function where the kernel view names the
 // address (machine.resolve_address), and by address where it does not.

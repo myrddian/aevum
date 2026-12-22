@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 native ISA v3
+# ÆVUM native ISA v3
 
-Native ISA v3 is a superset of [v2](native-v2.md) and formalizes the trap delivery of [ADR 0011](../../docs/adr/0011-phase5c-kernel.md#native-isa-v3-trap-delivery). Everything in v2 still applies, except where this file amends it: opcodes 00–3B, trap reasons 1–11, interrupts, context registers, the memory layout and the scratchpad conventions. It runs on [CPU v1](../microarchitecture/processor-v1.md) with the ABI v7 `Memory_Error` vector. Opcode words with bits 31:8 nonzero enter vector 5 (reason 8), and an opcode above 3C faults `Dispatch_Missing`.
+Native ISA v3 is a superset of [v2](native-v2.md) and formalizes the trap delivery of [ADR 0011](../../archive/adr/0011-phase5c-kernel.md#native-isa-v3-trap-delivery). Everything in v2 still applies, except where this file amends it: opcodes 00–3B, trap reasons 1–11, interrupts, context registers, the memory layout and the scratchpad conventions. It runs on [CPU v1](../microarchitecture/processor-v1.md) with the ABI v7 `Memory_Error` vector. Opcode words with bits 31:8 nonzero enter vector 5 (reason 8), and an opcode above 3C faults `Dispatch_Missing`.
 
 Clock counts are implementation-defined and not normative, as in v2.
 

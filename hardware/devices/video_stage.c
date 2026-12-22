@@ -18,7 +18,7 @@ enum { GLYPH_WORD = 5, REGION_WORD = 8, PALETTE_WORD = 72 };
 _Static_assert(PALETTE_WORD + VIDEO_PALETTE_BYTES / 4 == VIDEO_LIST_STAGE_WORDS,
                "staging palette ends with the bank");
 _Static_assert(VIDEO_LIST_STAGE_VALUES + VIDEO_LIST_STAGE_WORDS <=
-                   (CONS32_ADAPTER_OFFSET - SOUND_PCM_OFFSET) / 4,
+                   (AEVUM_ADAPTER_OFFSET - SOUND_PCM_OFFSET) / 4,
                "graphics stage fits the v19 device suffix");
 
 static enum video_word stage_register(uint32_t word)
@@ -56,7 +56,7 @@ uint64_t video_stage_write(uint8_t *state, VideoListOwner owner, uint32_t word, 
     video_list_write(state, VIDEO_LIST_STAGE_GENERATION, owner.generation);
     video_list_write(state, VIDEO_LIST_STAGE_VALUES + word, value);
     video_list_write(state, coverage, video_list_read(state, coverage) | (1u << (word % 32)));
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 bool video_stage_blocks_write(const uint8_t *state, uint32_t address)
@@ -64,7 +64,7 @@ bool video_stage_blocks_write(const uint8_t *state, uint32_t address)
     if (video_list_read(state, VIDEO_LIST_STAGE_CHANNEL) == 0) {
         return false;
     }
-    uint32_t offset = address - CONS32_VIDEO_BASE;
+    uint32_t offset = address - AEVUM_VIDEO_BASE;
     return (offset >= 0x80 && offset <= 0x90) || video_glyph_register(offset) ||
            video_region_register(offset) || address - UINT32_C(0xf0252000) < VIDEO_PALETTE_BYTES;
 }

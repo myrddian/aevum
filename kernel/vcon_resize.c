@@ -91,7 +91,7 @@ static void copy_row(const Resize *r, int32_t y)
     uint8_t *to = r->cells + VCON_CELL_BYTES * y * r->width;
 
     const uint8_t *from = vcon_row(c, y - (r->height - c->height));
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     /* Both grids are disjoint page runs. Odd strides alternate alignment. */
     if (((uint32_t)to ^ (uint32_t)from) & 3u) {
         if (!__builtin_moveb(to, from, VCON_CELL_BYTES * columns)) {

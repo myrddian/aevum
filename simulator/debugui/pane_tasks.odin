@@ -8,8 +8,8 @@ package debugui
 
 import "core:fmt"
 import "core:strings"
-import hw "cons32:simulator/bindings"
-import "cons32:simulator/debugview"
+import hw "aevum:simulator/bindings"
+import "aevum:simulator/debugview"
 
 // The Tasks pane: the kernel's task table as the shell's ps prints it, then the last crash record.
 // Both come from the debug view's kernel cache, read once per stop. The crash record's addresses

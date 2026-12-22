@@ -5,12 +5,12 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v6
+# ÆVUM kernel ABI v6
 
 Kernel ABI v6 adds the kernel side of the glyph plane and Blitter signalling of
-[ADR 0030](../../docs/adr/0030-glyph-plane.md) and [peripherals v10](../devices/mmio-v10.md) to
+[ADR 0030](../../archive/adr/0030-glyph-plane.md) and [peripherals v10](../devices/mmio-v10.md) to
 the [native v6 kernel](packed-native-v6.md), `build/kernel.c32n`, and the kernel support of the
-GUI session ([ADR 0028](../../docs/adr/0028-gui-session-support.md), with its Amendment 1). It
+GUI session ([ADR 0028](../../archive/adr/0028-gui-session-support.md), with its Amendment 1). It
 otherwise keeps the [kernel v5 ABI](kernel-v5.md): its export shims, the info-block version, the
 task-table format and the virtual consoles are unchanged, and the calls below only add to them.
 The task table gains one state value, 5 held ([the held state](#the-held-state)).
@@ -66,7 +66,7 @@ With [peripherals v11](../devices/mmio-v11.md) the release also ends Blitter v2 
   queue, or one between entries or in a fetch, ends in that write and draws nothing more; one with
   an entry in flight lets that entry retire and starts no later entry. Either way interrupt source
   7 rises once, and `BlitWait` sleepers wake as for any queue end. A program that exits
-  before the next vertical blank after `gfx_queue_submit(CONS32_GFX_AT_VBLANK)` therefore leaves no
+  before the next vertical blank after `gfx_queue_submit(AEVUM_GFX_AT_VBLANK)` therefore leaves no
   work behind.
 - **The region table.** The kernel writes the reset table, region 0 the 1024 × 768 identity and
   regions 1–15 zero, so the next owner starts with a plain raster. `GraphicsAcquire` does not save
@@ -145,7 +145,7 @@ lender, and the hold's [save list](#the-save-list) includes the glyph map and gl
 | `I32 ConRows(I32 id, U8 *buf, U32 len, ConRowsInfo *info)` | Copies the grid rows of any console written since `info->since` into buf; the grid's size in bytes, or -4 |
 
 `ConRows` lets a reader such as the GUI copy and convert only what changed
-([ADR 0028 Amendment 2](../../docs/adr/0028-gui-session-support.md#amendment-2-2026-12-09-cheaper-text-and-pixel-presents)).
+([ADR 0028 Amendment 2](../../archive/adr/0028-gui-session-support.md#amendment-2-2026-12-09-cheaper-text-and-pixel-presents)).
 `ConRowsInfo` is five u32 words in this order:
 
 | Word | Field | Direction |
@@ -180,7 +180,7 @@ lender, and the hold's [save list](#the-save-list) includes the glyph map and gl
 - **Pixel consoles** have a grid too, and `ConRows` reads it as `ConCells` does.
 
 [`ConCells`](kernel-v5.md#the-console-calls) copies its rows with `MOVEW` too, by the console's
-[block path](../../docs/adr/0028-gui-session-support.md#a5-faster-console-scrolling-in-the-kernel-ruling-r14-of-the-block-operations-plan);
+[block path](../../archive/adr/0028-gui-session-support.md#a5-faster-console-scrolling-in-the-kernel-ruling-r14-of-the-block-operations-plan);
 its results are unchanged.
 
 ## Console events
@@ -188,10 +188,10 @@ its results are unchanged.
 The kernel queues two event types of its own on a console, beside the
 [FIFO's](kernel-v5.md#console-input):
 
-| Type | Bits | `<cons32.h>` |
+| Type | Bits | `<aevum.h>` |
 | --- | --- | --- |
-| 8, resize | width in bits 7:0, height in bits 15:8 | `CONS32_EVENT_RESIZE` |
-| 9, graphics | subtype in bits 7:0 (1 lent, 2 held, 3 returned), task id in bits 15:8, bit 16 when it ended because the save did not fit | `CONS32_EVENT_GRAPHICS` |
+| 8, resize | width in bits 7:0, height in bits 15:8 | `AEVUM_EVENT_RESIZE` |
+| 9, graphics | subtype in bits 7:0 (1 lent, 2 held, 3 returned), task id in bits 15:8, bit 16 when it ended because the save did not fit | `AEVUM_EVENT_GRAPHICS` |
 
 - `ConResize` queues one type-8 event, for the new size, on the console it resized: 40 × 10 is
   `08000A28`. [Lending the screen](#lending-the-screen) queues type 9 on the lender's console:
@@ -253,7 +253,7 @@ The kernel queues two event types of its own on a console, beside the
   [`PagesAlloc`](kernel-v2.md#page-pool)'s scan, as for `ConCreate`. The surface is zeroed in
   steps of 1,024 bytes, each a FILLW with interrupts off, and making and freeing a 1,024 × 768
   console takes about 2.0 million clocks, 0.13 s, with interrupts on between the steps
-  ([perf log](../../docs/research/perf-log.md)). A free serves interrupts after its tasks have
+  ([perf log](../../archive/research/perf-log.md)). A free serves interrupts after its tasks have
   moved and after each run's free ([interrupt windows](#interrupt-windows)), so no span of
   `ConFree`, or of the task end that frees an orphan surface, keeps them off for more than about
   4,500 clocks.
@@ -625,7 +625,7 @@ most one lease is held at a time.
   that is still busy publishes as usual.
 
 **When the lease returns.** The kernel ends the lease, without an event, in each of these cases.
-After a return, the lessee's LIBGFX session reports `CONS32_DEVICE_CONFLICT` for its scene calls,
+After a return, the lessee's LIBGFX session reports `AEVUM_DEVICE_CONFLICT` for its scene calls,
 and the owner's scene calls work again.
 
 | Case | The lease |
@@ -746,7 +746,7 @@ Each entry, by byte offset within it:
   longer text into requests of 16 and stops at the first that pushed fewer than it asked.
 - **Interrupts.** A tick that services a request pushes up to 4 events with interrupts off, and
   may keep them off for up to about 13,042 clocks (measured with 4 pushes that each wake a
-  reader, [perf log](../../docs/research/perf-log.md)). This happens only while an MCP host is
+  reader, [perf log](../../archive/research/perf-log.md)). This happens only while an MCP host is
   sending, when the host runs the machine in steps and no real-time guarantee holds. It is the
   one exception to the 8,295-clock limit on spans with interrupts off; a tick with no request
   waiting adds one compare and stays inside the limit.
@@ -826,7 +826,7 @@ tick after a console key does. The bench lands ticks on purpose straight after t
 steps and a borrow's steps (phases 30 to 36, with a tick that shows another console in 35 and the
 tick after it in 36), and in the input FIFO's drains (phases 37 to 39), whose runs and steps are
 sized for it. `Print`,
-`cons32_print`, `cons32_vprint` and `cons32_puts` write runs of at most 16 characters with
+`aevum_print`, `aevum_vprint` and `aevum_puts` write runs of at most 16 characters with
 interrupts off, not the 32 of [kernel v5](kernel-v5.md#console-output), so another task's output
 may come between any 16; a borrow takes four steps with a window between them. The
 longest chained span it measures is 6,725 clocks, a `Print` run with six events and a show tick

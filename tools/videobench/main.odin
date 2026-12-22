@@ -11,8 +11,8 @@ import "core:os"
 import "core:slice"
 import "core:strconv"
 import "core:time"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 SCENE_WIDTH :: 640
 SCENE_HEIGHT :: 480
@@ -32,7 +32,7 @@ main :: proc() {
 	}
 	iterations, ok := parse_iterations(os.args[1:])
 	if !ok {
-		fmt.eprintln("Usage: cons32-videobench [--iterations N | --transfers]")
+		fmt.eprintln("Usage: aevum-videobench [--iterations N | --transfers]")
 		os.exit(2)
 	}
 	if !benchmark(iterations, false) || !benchmark(iterations, true) || !bench_glyph(iterations) ||
@@ -60,7 +60,7 @@ parse_iterations :: proc(args: []string) -> (int, bool) {
 benchmark :: proc(iterations: int, extended: bool) -> bool {
 	system: machine.Machine
 	if !machine.init(&system) {
-		fmt.eprintln("Could not initialize the CONS-32 machine")
+		fmt.eprintln("Could not initialize the AEVUM machine")
 		return false
 	}
 	defer machine.destroy(&system)
@@ -118,7 +118,7 @@ benchmark :: proc(iterations: int, extended: bool) -> bool {
 
 measure_render :: proc(system: ^machine.Machine, expected_edges: u32) -> (time.Duration, bool) {
 	start := time.tick_now()
-	reply := cpu.cons32_devices_bus(&system.devices[0], .Write, cpu.VIDEO_BASE + 0x004, 1, 15)
+	reply := cpu.aevum_devices_bus(&system.devices[0], .Write, cpu.VIDEO_BASE + 0x004, 1, 15)
 	duration := time.tick_since(start)
 	edges, _ := machine.video_peek(system, machine.VIDEO_RENDER_EDGES_OFFSET)
 	samples, _ := machine.video_peek(system, machine.VIDEO_SPRITE_SAMPLES_OFFSET)
@@ -138,7 +138,7 @@ advance_blank :: proc(system: ^machine.Machine, clock: ^u64) {
 
 advance_edges :: proc(system: ^machine.Machine, clock: ^u64, edges: u64) {
 	for _ in 0..<edges {
-		cpu.cons32_devices_tick(&system.devices[0])
+		cpu.aevum_devices_tick(&system.devices[0])
 	}
 	clock^ += edges
 }
@@ -208,9 +208,9 @@ write_sprite :: proc(devices: ^u8, index: u32, words: []u32) -> bool {
 write_video :: proc(devices: ^u8, address, value: u32) -> bool {
 	reply: u64
 	if address < cpu.GFX_BASE {
-		reply = cpu.cons32_devices_bus(devices, .Write, address, value, 15)
+		reply = cpu.aevum_devices_bus(devices, .Write, address, value, 15)
 	} else {
-		reply = cpu.cons32_video_bus(devices, .Write, address, value, 15, 1)
+		reply = cpu.aevum_video_bus(devices, .Write, address, value, 15, 1)
 	}
 	if reply != cpu.BUS_READY {
 		fmt.eprintfln("Could not write graphics address %08x", address)

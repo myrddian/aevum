@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v9
+# ÆVUM kernel ABI v9
 
 On the [V2 board](../devices/mister-compact-v2.md) GraphicsLend(1)
 and SceneLease return KERR_INVALID. The kernel leaves both list banks to
@@ -15,10 +15,10 @@ ordinary device accesses. Task cleanup silences all twelve PCM channels.
 
 **Status:** Accepted by the owner 2026-12-12 (rulings E1 to E8 and question Q1; Q2 answered).
 Written before any code by Task 9 of
-[the V2 library plan](../../docs/superpowers/plans/2026-12-11-graphics-v2-library.md), from the
+[the V2 library plan](../../archive/plans/2026-12-11-graphics-v2-library.md), from the
 owner decisions of 2026-12-11 and 2026-12-12 and the kernel section of
-[the V2 library design](../../docs/superpowers/specs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2).
-Tasks 10 to 13 of that plan implement it. [ADR 0038](../../docs/adr/0038-graphics-v2-contract.md)
+[the V2 library design](../../archive/designs/2026-12-11-v2-library-design.md#the-kernel-stage-8-for-v2).
+Tasks 10 to 13 of that plan implement it. [ADR 0038](../../archive/adr/0038-graphics-v2-contract.md)
 §10 and §11 record the decisions.
 
 Kernel ABI v9 specifies the kernel on a Graphics V2 machine
@@ -66,7 +66,7 @@ ruling K3.
 ## Exports
 
 The four exports follow `PipeOutputAttached`, the last [kernel v8](kernel-v8.md#exports)
-export, in this order, so no earlier shim moves. In the profile build, the only one `cons32cc`
+export, in this order, so no earlier shim moves. In the profile build, the only one `aevumcc`
 makes, `PipeOutputAttached` is entry 108 of `kernel_exports` counted from 0, and these are
 entries 109 to 112, including the nine entries from `profile_exports.h`. Their prototypes are in `<kernel.h>`.
 
@@ -446,7 +446,7 @@ GRAPHICS_RELEASE by another party leaves a session in CONFLICT for the rest of i
 
 ## Rulings
 
-Stage 8 rulings are those of [the Stage 8 plan](../../docs/superpowers/plans/2026-12-10-graphics-v2-stage8-kernel.md#rulings).
+Stage 8 rulings are those of [the Stage 8 plan](../../archive/plans/2026-12-10-graphics-v2-stage8-kernel.md#rulings).
 "Accepted" means accepted by the owner on the date given.
 
 | Ruling | Status in kernel v9 |

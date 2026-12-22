@@ -9,7 +9,7 @@ package native_tool
 import "core:fmt"
 import "core:io"
 import "core:os"
-import "cons32:native"
+import "aevum:native"
 
 // Enough text to disassemble the largest image into individual raw slots and reassemble it.
 MAX_SOURCE_BYTES :: 16 * native.MAX_CODE_BYTES_V6
@@ -17,8 +17,8 @@ MAX_SOURCE_BYTES :: 16 * native.MAX_CODE_BYTES_V6
 main :: proc() {
 	if len(os.args) != 3 || (os.args[1] != "asm" && os.args[1] != "disasm") {
 		fmt.eprintln("Usage:")
-		fmt.eprintln("  cons32-native asm SOURCE.s32 > PROGRAM.c32n")
-		fmt.eprintln("  cons32-native disasm PROGRAM.c32n")
+		fmt.eprintln("  aevum-native asm SOURCE.s32 > PROGRAM.c32n")
+		fmt.eprintln("  aevum-native disasm PROGRAM.c32n")
 		os.exit(2)
 	}
 	if !process_file(os.args[1], os.args[2]) {

@@ -7,8 +7,8 @@
 package desktop
 
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 // The event adapter's focus routing (Review Focus 5): while the debug window has focus, keys and

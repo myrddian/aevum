@@ -237,9 +237,9 @@ def seed_long(image, folder):
                       "    if (v%d > %d) { tone(%d); }" % (k % 9, k, k), dense][k % 4])
     (folder / "GAME.C").write_text("\n".join(lines) + "\n")
     (folder / "WORLD.DAT").write_bytes(b"WLD1" + bytes(300 + 16 * 64) + art * 4 + bytes(280))
-    subprocess.run(["build/cons32-disk", str(image), "mkdir", "/WORK/LONG"], check=True)
+    subprocess.run(["build/aevum-disk", str(image), "mkdir", "/WORK/LONG"], check=True)
     for name in ("GAME.C", "WORLD.DAT"):
-        subprocess.run(["build/cons32-disk", str(image), "put", str(folder / name), "/WORK/LONG/" + name],
+        subprocess.run(["build/aevum-disk", str(image), "put", str(folder / name), "/WORK/LONG/" + name],
                        check=True)
 
 
@@ -260,7 +260,7 @@ def run(tmp, replay, command):
     shutil.copyfile(create.IMAGE, image)
     if replay is scroll_screen:
         seed_long(image, folder)
-    with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
+    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
         d = Replay(m)
         d.step(8)
         boot = boot_lists(d)

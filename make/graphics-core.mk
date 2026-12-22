@@ -26,16 +26,16 @@ G2_DRIVER_HEADERS = $(wildcard system/libg2/*.h system/libgfx/*.h kernel/*.h ker
 
 # Keep the two target policies separate while sharing the same analysed driver.
 build/libg2-driver-all.o: build/font8x16.h
-build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_RUNTIME) build/cons32cc make/graphics-core.mk
+build/libg2-driver-all.o: $(G2_DRIVER_SOURCES) $(G2_DRIVER_HEADERS) $(COMPILER_RUNTIME) build/aevumcc make/graphics-core.mk
 	$(LIBGFX_CC) --compile-all -c -o $@ $(G2_DRIVER_SOURCES)
 
-build/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/target.o build/cons32-ld make/graphics-core.mk
-	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
+build/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/target.o build/aevum-ld make/graphics-core.mk
+	build/aevum-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
-build/compat/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/cons32-ld \
+build/compat/libg2-driver.o: build/libg2-driver-all.o build/libgfx-objs/compat/target.o build/aevum-ld \
                             make/graphics-core.mk
 	mkdir -p $(@D)
-	build/cons32-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
+	build/aevum-ld --library $(addprefix --export ,$(G2_DRIVER_NAMES)) -o $@ $(filter %.o,$^)
 
 .PHONY: v2-graphics compat-graphics
 v2-graphics: build/libgfx.o build/libg2.o build/libg2-debug.o build/libg2-driver.o
@@ -68,28 +68,28 @@ libgfxcore_exports = core_glyphs core_glyph_rows core_glyph_fill core_glyph_move
 
 define managed_library
 build/managed/$(1).o: $(sort $(wildcard system/$(1)/*.c)) $(MANAGED_HEADERS) $(wildcard kernel/include/*.h) \
-                      $(COMPILER_RUNTIME) build/cons32cc make/graphics-core.mk
+                      $(COMPILER_RUNTIME) build/aevumcc make/graphics-core.mk
 	mkdir -p $$(@D)
 	$(LIBGFX_CC) --compile-all -c -o $$@ $(sort $(wildcard system/$(1)/*.c))
 
-build/$(1).o: build/managed/$(1).o build/cons32-ld make/graphics-core.mk
-	build/cons32-ld --library $(addprefix --export ,$($(1)_exports)) -o $$@ $$<
+build/$(1).o: build/managed/$(1).o build/aevum-ld make/graphics-core.mk
+	build/aevum-ld --library $(addprefix --export ,$($(1)_exports)) -o $$@ $$<
 endef
 $(foreach lib,$(MANAGED_LIBS),$(eval $(call managed_library,$(lib))))
 
 build/pp-test: tests/graphics/pp_test.c system/libpp/builder.c system/libpp/encoding.h \
-               compiler/runtime/include/cons32_pp.h $(wildcard tests/components/gfx2_*.h) build/libcons32.a
+               compiler/runtime/include/aevum_pp.h $(wildcard tests/components/gfx2_*.h) build/libaevum.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
-	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libcons32.a -o $@
+	    -idirafter compiler/runtime/include $< system/libpp/builder.c build/libaevum.a -o $@
 
 PP_GRAVITY := fpga/test/compact/pp_gravitas.c examples/graphics/gravitas/kernels.c
 build/pp-replay: fpga/test/compact/pp_replay.c $(PP_GRAVITY) examples/graphics/gravitas/gravitas.h \
                  examples/graphics/afterglow/glow.h \
                  examples/graphics/afterglow/optics.h system/libpp/builder.c system/libpp/encoding.h \
-                 compiler/runtime/include/cons32_pp.h $(wildcard tests/components/gfx2_*.h) build/libcons32.a
+                 compiler/runtime/include/aevum_pp.h $(wildcard tests/components/gfx2_*.h) build/libaevum.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
 	    -idirafter compiler/runtime/include -idirafter kernel/include $< $(PP_GRAVITY) \
-	    system/libpp/builder.c build/libcons32.a -o $@
+	    system/libpp/builder.c build/libaevum.a -o $@
 
 .PHONY: test-pp-replay test-pp-packed
 test-pp-packed:
@@ -100,33 +100,33 @@ test-pp-replay: build/pp-replay build/font8x16.bin build/GLOW.DAT build/GRAV.DAT
 
 build/draw-device: tests/graphics/draw_device.c system/libdraw/draw.c system/libgfxcore/transfer.c \
                    system/libgfxcore/load.c \
-                   $(MANAGED_HEADERS) $(COMPILER_RUNTIME) $(wildcard tests/components/gfx2_*.h) build/libcons32.a
+                   $(MANAGED_HEADERS) $(COMPILER_RUNTIME) $(wildcard tests/components/gfx2_*.h) build/libaevum.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(C17_FLAGS) -Ihardware/devices -Itests/components \
 	    -idirafter compiler/runtime/include $(filter tests/graphics/%.c system/%.c %.a,$^) -o $@
 
 GRAPHICS_GUEST = $(filter-out tests/graphics/pp_test.c tests/graphics/draw_device.c,$(wildcard tests/graphics/*.c))
-build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/cons32cc
-	build/cons32cc --compile-all --isa=7 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
+build/managed-tests.o: $(GRAPHICS_GUEST) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) build/aevumcc
+	build/aevumcc --compile-all --isa=7 -c -I kernel/include -o $@ $(GRAPHICS_GUEST)
 
-build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/compat/libg2-driver.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/compat/libg2-driver.o
+build/managed-tests: build/managed-tests.o $(MANAGED_OBJECTS) build/compat/libg2-driver.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/compat/libg2-driver.o
 
-build/ppcheck: build/managed-tests.o $(MANAGED_OBJECTS) build/libg2-driver.o build/libc.o build/cons32-ld
-	build/cons32-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/libg2-driver.o
+build/ppcheck: build/managed-tests.o $(MANAGED_OBJECTS) build/libg2-driver.o build/libc.o build/aevum-ld
+	build/aevum-ld --libc build/libc.o -o $@ $< $(MANAGED_OBJECTS) build/libg2-driver.o
 
-build/ppcheck.img: build/system-v2.img build/ppcheck build/cons32-disk
+build/ppcheck.img: build/system-v2.img build/ppcheck build/aevum-disk
 	cp $< $@.tmp
-	build/cons32-disk $@.tmp put build/ppcheck /BIN/PPCHECK
+	build/aevum-disk $@.tmp put build/ppcheck /BIN/PPCHECK
 	mv $@.tmp $@
 
 build/v2-copy: tests/integration/kernel/v2_copy.c build/libgfx.o build/libg2.o build/libc.o \
-               $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/cons32cc build/cons32-ld
-	build/cons32cc --isa=7 -I kernel/include -o $@.o $<
-	build/cons32-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
+               $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgfx.o build/libg2.o
 
 .PHONY: test-v2-copy
 test: test-v2-copy
-test-v2-copy: build/v2-copy build/shell.img build/kernel.c32n build/cons32-mcp build/cons32-disk
+test-v2-copy: build/v2-copy build/shell.img build/kernel.c32n build/aevum-mcp build/aevum-disk
 	python3 -B tests/integration/v2_copy.py
 
 .PHONY: test-libpp test-gfxcore test-libdraw
@@ -136,7 +136,7 @@ test-libdraw: build/draw-device build/libdraw.o
 test-libpp: build/pp-test build/libpp.o
 	build/pp-test
 
-test-gfxcore: build/managed-tests build/ppcheck.img build/kernel.c32n build/cons32-mcp build/cons32-disk
+test-gfxcore: build/managed-tests build/ppcheck.img build/kernel.c32n build/aevum-mcp build/aevum-disk
 	PYTHONPATH=tests/integration python3 -B tests/graphics/run.py
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes

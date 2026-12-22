@@ -14,22 +14,22 @@ int main(void)
     const uint8_t *bytes = (const uint8_t *)input + 1;
     uint32_t words[] = {0xdeadbeefu, 0x11223344u, 0x12345678u};
 
-    if (sizeof(Cons32DeviceStatus) != 4) {
+    if (sizeof(AevumDeviceStatus) != 4) {
         return 1;
     }
-    if (abi_probe(bytes, 4, -65537, 0x10000011u, &words[1]) != CONS32_DEVICE_OK ||
+    if (abi_probe(bytes, 4, -65537, 0x10000011u, &words[1]) != AEVUM_DEVICE_OK ||
         words[1] != 0xeffefe6fu) {
         return 2;
     }
 
     uint32_t *misaligned = (uint32_t *)((uintptr_t)&words[1] + 1u);
-    if (abi_probe(bytes, 17, 0, 0, &words[1]) != CONS32_DEVICE_INVALID ||
-        abi_probe(NULL, 1, 0, 0, &words[1]) != CONS32_DEVICE_INVALID ||
-        abi_probe(bytes, 1, 0, 0, NULL) != CONS32_DEVICE_INVALID ||
-        abi_probe(bytes, 1, 0, 0, misaligned) != CONS32_DEVICE_INVALID) {
+    if (abi_probe(bytes, 17, 0, 0, &words[1]) != AEVUM_DEVICE_INVALID ||
+        abi_probe(NULL, 1, 0, 0, &words[1]) != AEVUM_DEVICE_INVALID ||
+        abi_probe(bytes, 1, 0, 0, NULL) != AEVUM_DEVICE_INVALID ||
+        abi_probe(bytes, 1, 0, 0, misaligned) != AEVUM_DEVICE_INVALID) {
         return 3;
     }
-    if (abi_probe(NULL, 0, 0, 0, &words[1]) != CONS32_DEVICE_PENDING ||
+    if (abi_probe(NULL, 0, 0, 0, &words[1]) != AEVUM_DEVICE_PENDING ||
         words[0] != 0xdeadbeefu || words[1] != 0xeffefe6fu || words[2] != 0x12345678u) {
         return 4;
     }

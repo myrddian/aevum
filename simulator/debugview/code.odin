@@ -7,8 +7,8 @@
 package debugview
 
 import "core:strings"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 // Disassembly of RAM for the Disassembly pane, through the shared disassembler (native) and
 // labelled with the shared symbol resolver (resolve).

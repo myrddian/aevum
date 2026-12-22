@@ -4,11 +4,11 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_MACHINE_LIST_H
-#define CONS32_MACHINE_LIST_H
+#ifndef AEVUM_MACHINE_LIST_H
+#define AEVUM_MACHINE_LIST_H
 
 #include "../devices/graphics_layout.h"
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 #include "cpu_state.h"
 
 typedef struct {
@@ -18,8 +18,8 @@ typedef struct {
 
 static inline bool machine_device_address(uint32_t address)
 {
-    return (CONS32_MMIO_BASE <= address && address < CONS32_MMIO_END) ||
-           (CONS32_GFX_BASE <= address && address < CONS32_GFX_END);
+    return (AEVUM_MMIO_BASE <= address && address < AEVUM_MMIO_END) ||
+           (AEVUM_GFX_BASE <= address && address < AEVUM_GFX_END);
 }
 
 static inline bool machine_device_selected(uint32_t address, const uint8_t *devices)

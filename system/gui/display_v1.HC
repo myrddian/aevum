@@ -34,12 +34,12 @@ static I32 DisplayOpen(Bool boot)
 {
     memset(icon_handles, 0, sizeof(icon_handles));
     look_open = false;
-    return gfx_open(CONS32_GFX_BUFFERED_1024, 0);
+    return gfx_open(AEVUM_GFX_BUFFERED_1024, 0);
 }
 
 static I32 ScreenPlane()
 {
-    Cons32GfxGlyphs glyphs = {1, CONS32_GFX_GLYPH_8X16, 0, 0, 0};
+    AevumGfxGlyphs glyphs = {1, AEVUM_GFX_GLYPH_8X16, 0, 0, 0};
     return gfx_glyphs(&glyphs);
 }
 
@@ -65,24 +65,24 @@ static U0 ScreenFinish(class GuiState *g)
 static Bool ScreenCopy(class Pane *p, I32 x, I32 y, I32 w, I32 h, I32 *now)
 {
     return gfx_raster_copy(p->x + x, p->y + GUI_CELL_H + y, p->surface + y * p->surface_w + x,
-                           p->surface_w, w, h) == CONS32_DEVICE_OK;
+                           p->surface_w, w, h) == AEVUM_DEVICE_OK;
 }
 
 // Adds an entry to this draw's queue, beginning the queue with the first.
-static U0 LookAdd(Cons32GfxBlit *blit, U32 op)
+static U0 LookAdd(AevumGfxBlit *blit, U32 op)
 {
     I32 status;
 
     if (!look_open) {
         status = gfx_queue_begin();
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             LookError("queue", status);
             return;
         }
         look_open = true;
     }
     status = gfx_queue_add(blit, op);
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         LookError("queue", status);
     }
 }
@@ -96,8 +96,8 @@ static Bool LookSubmit()
         return false;
     }
     look_open = false;
-    status = gfx_queue_submit(CONS32_GFX_AT_VBLANK);
-    if (status != CONS32_DEVICE_OK) {
+    status = gfx_queue_submit(AEVUM_GFX_AT_VBLANK);
+    if (status != AEVUM_DEVICE_OK) {
         LookError("queue", status);
     }
     return true;
@@ -105,31 +105,31 @@ static Bool LookSubmit()
 
 static U0 BorderFill(I32 x, I32 y, I32 w, I32 h, U32 colour)
 {
-    Cons32GfxBlit blit;
+    AevumGfxBlit blit;
 
     memset(&blit, 0, sizeof(blit));
-    blit.destination = CONS32_GFX_RASTER;
+    blit.destination = AEVUM_GFX_RASTER;
     blit.destination_x = x;
     blit.destination_y = y;
     blit.width = w;
     blit.height = h;
     blit.key = colour;
-    LookAdd(&blit, CONS32_GFX_QUEUE_FILL);
+    LookAdd(&blit, AEVUM_GFX_QUEUE_FILL);
 }
 
 // A line from (x0, y0) to (x1, y1), both included.
 static U0 BorderLine(I32 x0, I32 y0, I32 x1, I32 y1, U32 colour)
 {
-    Cons32GfxBlit blit;
+    AevumGfxBlit blit;
 
     memset(&blit, 0, sizeof(blit));
-    blit.destination = CONS32_GFX_RASTER;
+    blit.destination = AEVUM_GFX_RASTER;
     blit.destination_x = x0;
     blit.destination_y = y0;
     blit.source_x = x1;
     blit.source_y = y1;
     blit.key = colour;
-    LookAdd(&blit, CONS32_GFX_QUEUE_LINE);
+    LookAdd(&blit, AEVUM_GFX_QUEUE_LINE);
 }
 
 static I32 ScreenIcon(I32 i, U8 *bits)
@@ -137,7 +137,7 @@ static I32 ScreenIcon(I32 i, U8 *bits)
     I32 status;
     if (icon_handles[i] == 0) {
         status = gfx_bitmap_alloc(2, ICON_SIZE, &icon_handles[i]);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             icon_handles[i] = 0;
             return status;
         }
@@ -147,36 +147,36 @@ static I32 ScreenIcon(I32 i, U8 *bits)
 
 static U0 ScreenExpand(I32 i, I32 x, I32 y, U32 fg, U32 bg)
 {
-    Cons32GfxBlit blit;
+    AevumGfxBlit blit;
     memset(&blit, 0, sizeof(blit));
     blit.source = icon_handles[i];
-    blit.destination = CONS32_GFX_RASTER;
+    blit.destination = AEVUM_GFX_RASTER;
     blit.destination_x = x;
     blit.destination_y = y;
     blit.width = ICON_SIZE;
     blit.height = ICON_SIZE;
     blit.key = fg | bg << 8;
-    LookAdd(&blit, CONS32_GFX_QUEUE_EXPAND);
+    LookAdd(&blit, AEVUM_GFX_QUEUE_EXPAND);
 }
 
 // The display Copper list of the frame bar's band.
 static I32 LookBand()
 {
-    I32 status = gfx_copper_begin(CONS32_GFX_COPPER_DISPLAY);
+    I32 status = gfx_copper_begin(AEVUM_GFX_COPPER_DISPLAY);
 
-    if (status == CONS32_DEVICE_OK) {
-        status = gfx_copper_move(0, CONS32_COPPER_GLYPH_CONTROL, 1 | CONS32_GFX_GLYPH_16X16 << 1);
+    if (status == AEVUM_DEVICE_OK) {
+        status = gfx_copper_move(0, AEVUM_COPPER_GLYPH_CONTROL, 1 | AEVUM_GFX_GLYPH_16X16 << 1);
     }
-    if (status == CONS32_DEVICE_OK) {
-        status = gfx_copper_move(0, CONS32_COPPER_GLYPH_FONT, LOOK_LARGE_FONT);
+    if (status == AEVUM_DEVICE_OK) {
+        status = gfx_copper_move(0, AEVUM_COPPER_GLYPH_FONT, LOOK_LARGE_FONT);
     }
-    if (status == CONS32_DEVICE_OK) {
-        status = gfx_copper_move(GUI_CELL_H, CONS32_COPPER_GLYPH_CONTROL, 1);
+    if (status == AEVUM_DEVICE_OK) {
+        status = gfx_copper_move(GUI_CELL_H, AEVUM_COPPER_GLYPH_CONTROL, 1);
     }
-    if (status == CONS32_DEVICE_OK) {
-        status = gfx_copper_move(GUI_CELL_H, CONS32_COPPER_GLYPH_FONT, 0);
+    if (status == AEVUM_DEVICE_OK) {
+        status = gfx_copper_move(GUI_CELL_H, AEVUM_COPPER_GLYPH_FONT, 0);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = gfx_copper_commit(NULL);
     }
     return status;
@@ -184,7 +184,7 @@ static I32 LookBand()
 
 static I32 ScreenDisable()
 {
-    return gfx_copper_disable(CONS32_GFX_COPPER_DISPLAY, NULL);
+    return gfx_copper_disable(AEVUM_GFX_COPPER_DISPLAY, NULL);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -9,9 +9,9 @@ package debugui
 import "core:slice"
 import "core:strings"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 @(test)
 io_pane_tracks_devices_without_consuming_data :: proc(t: ^testing.T) {
@@ -51,8 +51,8 @@ io_pane_tracks_devices_without_consuming_data :: proc(t: ^testing.T) {
 	address, _ := machine.sound_peek(&b.system, 0)
 	testing.expect_value(t, address, 0x20)
 	devices := &b.system.devices[0]
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Read, 0xF0051004, 0, 15), cpu.BUS_READY | 0x07000041)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Read, 0xF0055004, 0, 15), cpu.BUS_READY | 0xBEEF)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Read, 0xF0051004, 0, 15), cpu.BUS_READY | 0x07000041)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Read, 0xF0055004, 0, 15), cpu.BUS_READY | 0xBEEF)
 	out, present := machine.receive_mail(&b.system)
 	testing.expect(t, present)
 	testing.expect_value(t, out, 0xCAFE)
@@ -80,7 +80,7 @@ set_io_fixture :: proc(t: ^testing.T, system: ^machine.Machine) {
 		{0xF005B2C4, 16}, {0xF005B2DC, 1}, {0xF005B548, 0x41}, // channel 7, voice 5
 	}
 	for pair in writes {
-		result := cpu.cons32_devices_bus(devices, .Write, pair.x, pair.y, 15)
+		result := cpu.aevum_devices_bus(devices, .Write, pair.x, pair.y, 15)
 		testing.expect_value(t, result, cpu.BUS_READY)
 	}
 	testing.expect(t, machine.push_input(system, 0x07000041))

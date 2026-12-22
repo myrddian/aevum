@@ -26,7 +26,7 @@ def seconds(m, count):
 
 @contextmanager
 def launch(name):
-    with Machine("build/cons32-mcp", "build/kernel.c32n", os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"),
+    with Machine("build/aevum-mcp", "build/kernel.c32n", os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img"),
                  "--disk-volatile", "--graphics", "emulator_2", "--tram-input-kib", "64") as m:
         for _ in range(3):
             m.step(50_000_000)

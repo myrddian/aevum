@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # CSC 1 · physical bus and device contracts
 
-Selected design for the compact MiSTer following [build 66](compact-66.md). [Option B](csc-shared-bus.md) defines the four shared parallel MMIO slots. The [signal manifest](csc-ports.csv) fixes signal names and bit widths. The [address table](csc-map.md) fixes decode and device behaviour. The [elaborated port inventory](compact-ports.md) includes the [build 68 CPU ports](cpu-ports-68.md). See the [CSC fit](compact-67.md) and the [sequential fetch and ABI results](compact-69.md).
+Selected design for the compact MiSTer following [build 66](../../archive/mister-builds/compact-66.md). [Option B](csc-shared-bus.md) defines the four shared parallel MMIO slots. The [signal manifest](csc-ports.csv) fixes signal names and bit widths. The [address table](csc-map.md) fixes decode and device behaviour. The [elaborated port inventory](compact-ports.md) includes the [build 68 CPU ports](../../archive/mister-builds/cpu-ports-68.md). See the [CSC fit](../../archive/mister-builds/compact-67.md) and the [sequential fetch and ABI results](../../archive/mister-builds/compact-69.md).
 
 ## Ownership and clocks
 
@@ -24,7 +24,7 @@ CPU, MMU → physical CPU port ⇄ CSC arbiter ⇄ list 0, list 1
 
 - **C = 32 MHz, one 31.25 ns period.** The CPU, MMU boundary, CSC, main bus, cache, sequencers, all four peripheral service ports, IRQ collection, memory frontend, loader and board-side guest logic share the same PLL output. One C edge means one rising edge. No divided service clock or alternating bus enable. The CPU owns execution, privilege, translation, virtual fault address, stack, queued instructions and request kind. No live device response enters execution.
 - CSC owns arbitration, address map, one MEM transaction and one CPU request slot, physical RAM cache, boot exclusion, shared parallel MMIO bridge, memory arbitration, two lists and IRQ aggregation. Device engines retain their native clocks. G is 64 MHz for graphics and synth. M is 96 MHz for the PSX-derived controller, forwarded SDRAM clock and PCM transfers. The independent display clock stays unchanged.
-- C, G and M are related PLL clocks. There are two G periods and three M periods per C. Retain the [build 66 reference](../../docs/adr/0055-compact-board-clocks.md) for comparison. This proposal supersedes its guest ratios. Change the existing guest PLL output to 32 MHz. Recheck every derived edge and clock constraint, including the pin audit. No fabric clocks or blanket timing exceptions. Opposite C edges are 15.625 ns apart.
+- C, G and M are related PLL clocks. There are two G periods and three M periods per C. Retain the [build 66 reference](../../archive/adr/0055-compact-board-clocks.md) for comparison. This proposal supersedes its guest ratios. Change the existing guest PLL output to 32 MHz. Recheck every derived edge and clock constraint, including the pin audit. No fabric clocks or blanket timing exceptions. Opposite C edges are 15.625 ns apart.
 - These are internal signal counts per cut, both directions. Each field is unsigned, indexed width−1 down to 0. A link prefix makes each wire unique. Out is relative to the first named source. Each crossing is counted once. Do not add hierarchical cuts to get FPGA pins. ALL_SLOTS fans out to GFX, SND, DISK and SYS. Each slot consumes the same 53 shared bits plus its own 35 bits. AUX rows carry only the listed non-transaction functions.
 
 | Link | Forward direction | MHz | Out | Back | Total |
@@ -64,7 +64,7 @@ Latch the selected offer before accessing memory. Keep the owner through
 waits and deliver completion exclusively to that bank. Only the CPU can
 access list controls. A fault or refusal fails the operation.
 
-### Paired COPY in [build 74](compact-74.md)
+### Paired COPY in [build 74](../../archive/mister-builds/compact-74.md)
 
 The sequencer reads the descriptor once. For each eligible line it offers
 command 1 with `burst=1`, source on `address` and destination on `write_data`.
@@ -171,13 +171,13 @@ Build 69 used a 72/72 bit physical port before the write-back extension. The cur
   Live list state must never drive a grant, MEM request or loader response. Registered responses, list store snoops, CPU write invalidation and BOOT exclusion retain their original ordering. Cold or guest reset clears the outstanding transaction and continuation eligibility. No device command or write can use this optimization.
 
 
-## Main RAM service in [build 71b](compact-71b.md)
+## Main RAM service in [build 71b](../../archive/mister-builds/compact-71b.md)
 
 At the falling C edge in IDLE, read the cache with the registered CPU address.
 At the rising acceptance edge an aligned, enabled RAM miss or store may start
 MEM. Retain its payload through completion. A cache hit suppresses MEM. Only a
 successful full-word reply can validate a cache line. Build 73 replaces the earlier
-word stream with a bounded physical line refill. The [PSX port](../memory/compact/cons32_psx_port.sv)
+word stream with a bounded physical line refill. The [PSX port](../memory/compact/aevum_psx_port.sv)
 fetches the next line within a 2 KiB stripe after consecutive line reads
 and a scalar RAM store. A matching store, including a masked write,
 invalidates the line. PCM and demand take priority over starting a refill.
@@ -224,19 +224,19 @@ and 95:64 of each extra data bus carry the following three words in order.
 All lanes are enabled. Every scalar main RAM read miss fills four independently tagged
 banks. Only aligned RAM COPY groups may write a line. A scalar request,
 including a descriptor read, still returns one word to its requester.
-[Build 73](compact-73.md) uses separate read and write grants. Build 74
+[Build 73](../../archive/mister-builds/compact-73.md) uses separate read and write grants. Build 74
 pairs them inside CSC using the same device, CPU, list and MEM ports.
 
 ### Rates inside devices
 
 - SYS accepts bus requests on every eligible C edge. Preserve existing timer units with a local enable once per two advancing C edges. Reset the divider on guest reset and define the second advancing edge as the first tick. Period writes and timer acknowledgements commit on that tick, waiting if required. IRQ registers and other devices never wait for this enable. Count CPU cycles at 32 MHz separately.
-- Rebase [PCM sample timing](../sound/compact/gus12.sv) to 44,100 ticks per 32,000,000 C clocks. One implementation adds 441 modulo 320,000 with a 19-bit accumulator, asserting one tick on wrap. Preserve the sample rate through bus waits. Rework the [synth handoff](../sound/compact/cons32_audio_endpoint.sv) for two G edges per C instead of four. Transfer each tick and program write once and return stable data. Preserve ordering when a write collides with a tick.
-- Rework the [graphics adapter](../graphic/compact/cons32_video_port.sv) for two G edges per C. Separate MMIO acceptance from the frame timebase. For a refresh accumulator advanced once per C, add 3 modulo 1,600,000 (21 bits) for 60 Hz. Preserve deferred-blank handling. The 64 MHz render and scanout work remains independent. Never acknowledge the same slot twice on the two G edges. Transfer each IRQ event once into C.
+- Rebase [PCM sample timing](../sound/compact/gus12.sv) to 44,100 ticks per 32,000,000 C clocks. One implementation adds 441 modulo 320,000 with a 19-bit accumulator, asserting one tick on wrap. Preserve the sample rate through bus waits. Rework the [synth handoff](../sound/compact/aevum_audio_endpoint.sv) for two G edges per C instead of four. Transfer each tick and program write once and return stable data. Preserve ordering when a write collides with a tick.
+- Rework the [graphics adapter](../graphic/compact/aevum_video_port.sv) for two G edges per C. Separate MMIO acceptance from the frame timebase. For a refresh accumulator advanced once per C, add 3 modulo 1,600,000 (21 bits) for 60 Hz. Preserve deferred-blank handling. The 64 MHz render and scanout work remains independent. Never acknowledge the same slot twice on the two G edges. Transfer each IRQ event once into C.
 - The MiSTer host interface, input adapters, disk buffer port and file strobes currently use [the guest clock](compact/emu.sv). Validate them at C with one capture per host beat and existing host wait semantics. Synchronize any remaining external inputs at the board boundary.
 
 ## Memory service, boot and reset
 
-**MEM in the link table names the CSC request port only.** [Build 73](compact-73.md) changes the physical memory clock but leaves the guest and slot service clocks unchanged.
+**MEM in the link table names the CSC request port only.** [Build 73](../../archive/mister-builds/compact-73.md) changes the physical memory clock but leaves the guest and slot service clocks unchanged.
 
 | Memory path | Build 66 | Build 73 |
 |---|---:|---:|
@@ -244,15 +244,15 @@ pairs them inside CSC using the same device, CPU, list and MEM ports.
 | SDRAM controller and PCM memory service | 128 MHz | 96 MHz |
 | External SDRAM_CLK at the module | 64 MHz | 96 MHz |
 
-[Build 80](compact-80.md#sdram-timing-model) adds a phase-shifted 96 MHz
+[Build 80](../../archive/mister-builds/compact-80.md#sdram-timing-model) adds a phase-shifted 96 MHz
 PLL output for the forwarded clock only. The controller, DQ capture and
 PCM service continue to use the unshifted memory clock.
 
 The controller gets three M cycles per new guest cycle, down from eight. A bus transaction may span multiple guest cycles. Hold the request until completion without changing SDRAM command or data timing.
 
-**RAM hit and miss.** Keep one physical 8 KiB direct-mapped data array in CSC at C. Index A[12:2], tag A[RAM_BITS-1:13] plus valid after checking A[31:RAM_BITS]=0. CPU and lists share it. Move the cache from [the build 66 backend](../memory/compact/cons32_sdram.sv), avoiding two incoherent copies. Return a hit through registered completion. On a RAM read miss request F lanes from MEM, fill the entire word on success, then mask the original lanes. Never cache a masked word. ROM bypasses this cache. A write uses the original enables, commits once when the controller accepts the store and preserves ordering against later reads. Install a full successful RAM write, invalidate a partial write, leave cache state unchanged on failure. No verification read. Snoop successful list stores before completing the list beat.
+**RAM hit and miss.** Keep one physical 8 KiB direct-mapped data array in CSC at C. Index A[12:2], tag A[RAM_BITS-1:13] plus valid after checking A[31:RAM_BITS]=0. CPU and lists share it. Move the cache from [the build 66 backend](../memory/compact/aevum_sdram.sv), avoiding two incoherent copies. Return a hit through registered completion. On a RAM read miss request F lanes from MEM, fill the entire word on success, then mask the original lanes. Never cache a masked word. ROM bypasses this cache. A write uses the original enables, commits once when the controller accepts the store and preserves ordering against later reads. Install a full successful RAM write, invalidate a partial write, leave cache state unchanged on failure. No verification read. Snoop successful list stores before completing the list beat.
 
-MEM owns initialization, refresh and physical transfers. The C side holds a request until acknowledgement. The [96 MHz controller](../memory/compact/cons32_psx96.sv) uses CL2 with BL2 reads and single-column writes. Capture initialized for boot supervision. MEM done on a successful write transfers irrevocable responsibility to the memory controller. Keep its accepted queue and all data beats alive through guest reset. Service older writes before a later read or BOOT access. If that cannot be guaranteed, delay MEM done until both beats drain. Only cold reinitialization may discard them.
+MEM owns initialization, refresh and physical transfers. The C side holds a request until acknowledgement. The [96 MHz controller](../memory/compact/aevum_psx96.sv) uses CL2 with BL2 reads and single-column writes. Capture initialized for boot supervision. MEM done on a successful write transfers irrevocable responsibility to the memory controller. Keep its accepted queue and all data beats alive through guest reset. Service older writes before a later read or BOOT access. If that cannot be guaranteed, delay MEM done until both beats drain. Only cold reinitialization may discard them.
 
 **PCM.** SND is also a master on the CSC memory service's independent M-clock sample port. Only this port maps the separate 4 MiB sample partition. On a rising M edge with valid and accept take one 20-bit word index (32-bit data at byte offset word × 4) plus write and data. Source holds them until accept. A write completes at accept. A read waits for one reply with valid rdata. Ignore the controller's auxiliary reply after writes. Keep one read outstanding. Sample RAM is at physical SDRAM offsets 02000000–023FFFFF after 32 MiB of main RAM. ROM backing occupies 02400000–0241FFFF. The production build requires at least 36.125 MiB of usable storage with the dual-chip SDRAM layout. PCM addresses are 22-bit byte offsets or 21-bit indices for 16-bit samples. The 32-bit upload port wraps only after offset 003FFFFC. No CPU alias. Preserve refresh and bounded sample service while guest MMIO waits, including a sound request waiting for its own sample data. No bus lock may hold this port off. Verify worst sample deadline under continuous CPU and list traffic.
 
@@ -316,11 +316,11 @@ is consumed or cancelled.
 
 GFX_AUX carries the graphics startup indication and IRQ events. SND_AUX and DISK_AUX carry IRQ events. DISK_AUX and SYS_AUX advance are C-domain run enables for disk and SYS. SYS derives the local timer tick from its run enable. CSC collects the six external event bits and forwards them on SYS_AUX. SYS owns the IRQ registers and returns the enabled IRQ level. See [event ordering](csc-map.md#sound-interrupt-and-lists). Internal SYS paths to the five functions are private. The text mirror receives one successful text write and the board mux receives text_selected.
 
-TIME carries the machine timebase ([ADR 0072](../../docs/adr/0072-machine-timebase.md)). SYS counts its timer ticks in a 64-bit register and drives it to the CPU. Only the CPU clock context reads it. It is registered and carries no transaction state, so the CPU transaction rules above still hold.
+TIME carries the machine timebase ([ADR 0072](../../archive/adr/0072-machine-timebase.md)). SYS counts its timer ticks in a 64-bit register and drives it to the CPU. Only the CPU clock context reads it. It is registered and carries no transaction state, so the CPU transaction rules above still hold.
 
-The combined loader's initialized input comes from MEM and the supervisor incorporates hold_cpu into boot_hold. A supervisor port budget for this function is 14 bits. Inputs are clk_c, cold, warm, download, native_dl, rom_dl, hold_cpu, loaded, sup_quiesced and sup_start_ready. Outputs are sup_quiesce, guest_reset, boot_hold and the host wait contribution. The board combines the latter with loader stall. The supervisor keeps this boot status flow separate from guest MMIO. LOADER produces address, data and both programming strobes and consumes program_accepted. For graphics the packed DDR3 and scaler member lists are unchanged in [v2_review_pkg](../graphic/compact/v2_review_pkg.sv#L292-L318). Host SD, keyboard, stereo and video payloads retain the [board protocols](compact/cons32_machine.sv). Input push samples one event at C, disk data uses the SD acknowledgement window, audio publishes stereo on sample ticks and the video mux changes selection in blank. These data paths never enter the physical CPU read mux.
+The combined loader's initialized input comes from MEM and the supervisor incorporates hold_cpu into boot_hold. A supervisor port budget for this function is 14 bits. Inputs are clk_c, cold, warm, download, native_dl, rom_dl, hold_cpu, loaded, sup_quiesced and sup_start_ready. Outputs are sup_quiesce, guest_reset, boot_hold and the host wait contribution. The board combines the latter with loader stall. The supervisor keeps this boot status flow separate from guest MMIO. LOADER produces address, data and both programming strobes and consumes program_accepted. For graphics the packed DDR3 and scaler member lists are unchanged in [v2_review_pkg](../graphic/compact/v2_review_pkg.sv#L292-L318). Host SD, keyboard, stereo and video payloads retain the [board protocols](compact/aevum_machine.sv). Input push samples one event at C, disk data uses the SD acknowledgement window, audio publishes stereo on sample ticks and the video mux changes selection in blank. These data paths never enter the physical CPU read mux.
 
-Compare like-for-like boundary cuts with build 66. The CPU's whole block previously included 367 bits including diagnostics. GFX had 373, SND 204, MEM 234, DISK 267 and each sequencer 178. Narrower counts also reflect removed probes or unused legacy inputs. These are logical module bits, not ALM savings. The earlier full-board fit used 145 physical pins and zero virtual pins. Builds 73 and 74 have no fit results. See [the resource comparison](compact-67.md#area).
+Compare like-for-like boundary cuts with build 66. The CPU's whole block previously included 367 bits including diagnostics. GFX had 373, SND 204, MEM 234, DISK 267 and each sequencer 178. Narrower counts also reflect removed probes or unused legacy inputs. These are logical module bits, not ALM savings. The earlier full-board fit used 145 physical pins and zero virtual pins. Builds 73 and 74 have no fit results. See [the resource comparison](../../archive/mister-builds/compact-67.md#area).
 
 ## Review gates before a board build
 

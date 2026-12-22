@@ -19,7 +19,7 @@ module io_test;
 	wire [2:0] refusal;
 	wire [31:0] readback, sd_lba;
 	wire [15:0] buffer_q;
-	cons32_system_io dev (.*,  .list_owner(1'b0), .disk_target(32'd0), .console_target(32'd0),
+	aevum_system_io dev (.*,  .list_owner(1'b0), .disk_target(32'd0), .console_target(32'd0),
 		.start_disk(1'b0), .disk_locked(1'b0), .console_locked(1'b0), .disk_idle(), .disk_done(), .disk_failed());
 	localparam [31:0] DISK=32'hf0054000, INPUT=32'hf0051000, TIMER=32'hf0052000;
 	task automatic cycle(input int op, addr, value, mask, expected, reason);

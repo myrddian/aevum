@@ -12,7 +12,7 @@ package machine
 // adds the run lengths of consecutive free edges. It is for benches, never for test assertions.
 
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 Bus_Idle :: struct {
 	edges, idle, prefetch, empty: u64,
@@ -39,10 +39,10 @@ Idle_Trace :: struct {
 bus_idle :: proc(machine: ^Machine) -> Bus_Idle {
 	state := machine.cpu_state
 	return {
-		edges = cpu.cons32_cpu_observe(state, .Clocks),
-		idle = cpu.cons32_cpu_observe(state, .Idle_Edges),
-		prefetch = cpu.cons32_cpu_observe(state, .Idle_Prefetch_Edges),
-		empty = cpu.cons32_cpu_observe(state, .Idle_Empty_Edges),
+		edges = cpu.aevum_cpu_observe(state, .Clocks),
+		idle = cpu.aevum_cpu_observe(state, .Idle_Edges),
+		prefetch = cpu.aevum_cpu_observe(state, .Idle_Prefetch_Edges),
+		empty = cpu.aevum_cpu_observe(state, .Idle_Empty_Edges),
 	}
 }
 
@@ -86,7 +86,7 @@ trace_bus_idle :: proc(machine: ^Machine, trace: ^Idle_Trace, edges: u64) -> boo
 			return false
 		}
 		after := bus_idle(machine)
-		phase := cpu.Phase(cpu.cons32_cpu_observe(machine.cpu_state, .Phase))
+		phase := cpu.Phase(cpu.aevum_cpu_observe(machine.cpu_state, .Phase))
 		empty := after.empty != before.empty
 		idle := empty || after.prefetch != before.prefetch
 		parked := empty && phase == .Interrupt_Wait

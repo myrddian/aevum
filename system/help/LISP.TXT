@@ -2,7 +2,7 @@ usage: lisp [--no-debugger] [--pair-pages N]
        lisp [--pair-pages N] [--] SOURCE [ARG...]
        lisp [--pair-pages N] --batch SOURCE [REPORT]
 
-Start the CONS-32 Lisp REPL. A saved world takes precedence when no
+Start the AEVUM Lisp REPL. A saved world takes precedence when no
 source argument is given. The standard system disk includes the native
 compiler and library caches. A disk without them builds the compiler
 from source and saves its cache. That cold build can take a long time.

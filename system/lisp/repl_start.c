@@ -8,7 +8,7 @@
 #include "heap.h"
 #include "module.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <string.h>
 
 static uint32_t pair_pages_option(const char *text)
@@ -35,7 +35,7 @@ bool lisp_repl_options(int32_t argc, char **argv, LispReplOptions *options)
     if (argc > first && strcmp(argv[first], "--pair-pages") == 0) {
         options->pages = argc > first + 1 ? pair_pages_option(argv[first + 1]) : 0;
         if (options->pages == 0) {
-            cons32_puts("LISP: --pair-pages needs 1 to 1024 pages\n");
+            aevum_puts("LISP: --pair-pages needs 1 to 1024 pages\n");
             return false;
         }
         first += 2;
@@ -45,7 +45,7 @@ bool lisp_repl_options(int32_t argc, char **argv, LispReplOptions *options)
         options->mode = LISP_BATCH;
         first++;
         if (argc - first < 1 || argc - first > 2) {
-            cons32_puts("usage: lisp --batch SOURCE [REPORT]\n");
+            aevum_puts("usage: lisp --batch SOURCE [REPORT]\n");
             return false;
         }
     } else if (first < argc && strcmp(argv[first], "--repl") == 0) {
@@ -56,7 +56,7 @@ bool lisp_repl_options(int32_t argc, char **argv, LispReplOptions *options)
         if (strcmp(argv[first], "--") == 0) {
             first++;
             if (first == argc) {
-                cons32_puts("usage: lisp SOURCE [ARG...]\n");
+                aevum_puts("usage: lisp SOURCE [ARG...]\n");
                 return false;
             }
         }
@@ -74,7 +74,7 @@ bool lisp_repl_source_world(LispWorld *world, int32_t count, char **sources, boo
     }
     bool native_boot = count == 0;
     if (native_boot && announce) {
-        cons32_puts("Starting native Lisp...\n");
+        aevum_puts("Starting native Lisp...\n");
     }
     bool ready =
         native_boot ? lisp_compiler_start(world) : lisp_load_source(world, "/LISP/CONDITIONS.LSP");

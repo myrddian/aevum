@@ -4,11 +4,11 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* GFXLEND, for tests/integration/kernel/gfx_lend_v2.sh: a LIBGFX lender on a Graphics V2 machine
  * (owner decision Q2 (a), spec/abi/kernel-v9.md#the-callers). It draws in 640 x 480, lends its screen to a
@@ -30,7 +30,7 @@ static uint32_t graphics_event(void)
     for (;;) {
         int32_t e = GetEvent();
 
-        if (e < 0 || EVENT_TYPE(e) == CONS32_EVENT_GRAPHICS) {
+        if (e < 0 || EVENT_TYPE(e) == AEVUM_EVENT_GRAPHICS) {
             return (uint32_t)e;
         }
     }
@@ -40,9 +40,9 @@ int main(void)
 {
     uint32_t fence = 0;
 
-    if (gfx_open(CONS32_GFX_BUFFERED_640, 0) != CONS32_DEVICE_OK ||
-        gfx_fill(0, 0, 640, 480, FIRST) != CONS32_DEVICE_OK ||
-        gfx_present(&fence) != CONS32_DEVICE_OK || GraphicsLend(1) != 0) {
+    if (gfx_open(AEVUM_GFX_BUFFERED_640, 0) != AEVUM_DEVICE_OK ||
+        gfx_fill(0, 0, 640, 480, FIRST) != AEVUM_DEVICE_OK ||
+        gfx_present(&fence) != AEVUM_DEVICE_OK || GraphicsLend(1) != 0) {
         Print("GFXLEND setup failed\n");
         return 1;
     }
@@ -53,8 +53,8 @@ int main(void)
     uint32_t lent = graphics_event() & 0xFFu;
     uint32_t returned = graphics_event() & 0xFFu;
     int32_t ended = TaskWait(child);
-    Cons32DeviceStatus fill = gfx_fill(0, 0, 640, 480, AFTER);
-    Cons32DeviceStatus present = gfx_present(&fence);
+    AevumDeviceStatus fill = gfx_fill(0, 0, 640, 480, AFTER);
+    AevumDeviceStatus present = gfx_present(&fence);
     Print("GFXLEND lent %u returned %u ended %d fill %d present %d\n", lent, returned, ended, fill,
           present);
     for (;;) {

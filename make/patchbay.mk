@@ -6,22 +6,22 @@ BAY_LIBS = build/libpp.o build/libgfxcore.o build/libdraw.o build/libg2-driver.o
 BAY_SRC = $(BAY)/main.c $(BAY)/compile.c $(BAY)/shape.c $(BAY)/music.c $(BAY)/panel.c
 
 build/patchbay: $(BAY_SRC) $(BAY)/bay.h $(BAY_LIBS) $(COMPILER_RUNTIME) $(KERNEL_HEADERS) \
-                build/cons32cc build/cons32-ld build/libc.o make/patchbay.mk
-	build/cons32cc --compile-all --isa=7 -c -I kernel/include -I $(BAY) -o $@.o $(BAY_SRC)
-	build/cons32-ld --libc build/libc.o -o $@ $@.o $(BAY_LIBS)
+                build/aevumcc build/aevum-ld build/libc.o make/patchbay.mk
+	build/aevumcc --compile-all --isa=7 -c -I kernel/include -I $(BAY) -o $@.o $(BAY_SRC)
+	build/aevum-ld --libc build/libc.o -o $@ $@.o $(BAY_LIBS)
 
 build/BAY.DAT: $(BAY)/panel.py build/font8x16.bin
 	python3 -B $< $@ build/font8x16.bin
 
-build/patchbay-demo.img: build/patchbay.img build/cons32-disk
+build/patchbay-demo.img: build/patchbay.img build/aevum-disk
 	cp $< $@.tmp
 	printf 'SESSION=/DEMO/PATCHBAY\n' > $@.cfg
-	build/cons32-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
+	build/aevum-disk $@.tmp write $@.cfg /SYS/BOOT.CFG
 	mv $@.tmp $@
 
 .PHONY: demo-patchbay test-patchbay
-demo-patchbay: build/patchbay-demo.img build/kernel.c32n build/cons32-desktop
-	build/cons32-desktop --graphics v2 --disk $< --disk-volatile build/kernel.c32n
+demo-patchbay: build/patchbay-demo.img build/kernel.c32n build/aevum-desktop
+	build/aevum-desktop --graphics v2 --disk $< --disk-volatile build/kernel.c32n
 
-test-patchbay: build/shell.img build/patchbay-demo.img build/kernel.c32n build/cons32-mcp
+test-patchbay: build/shell.img build/patchbay-demo.img build/kernel.c32n build/aevum-mcp
 	PYTHONPATH=tests/integration python3 -B tests/benchmarks/patchbay/run.py

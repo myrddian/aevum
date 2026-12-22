@@ -26,7 +26,7 @@ typedef struct Mark {
 
 static Mark marks[MARKS];
 static const uint32_t page_words[3] = {0, 1000, PAGE_LAST};
-static volatile uint32_t *const window = (volatile uint32_t *)CONS32_HIRES_FRAMEBUFFER;
+static volatile uint32_t *const window = (volatile uint32_t *)AEVUM_HIRES_FRAMEBUFFER;
 static volatile int32_t started, handle, with_job;
 volatile int32_t hold_fx_go, hold_fx_pages_ok, hold_fx_direct, hold_fx_blits;
 volatile uint32_t hold_fx_progress, hold_fx_job_pages;
@@ -40,31 +40,31 @@ static void set_mark(uint32_t i, volatile uint32_t *at, uint32_t value)
 /* Words of every memory and register of the save list, with the borrower's values. */
 static void make_marks(void)
 {
-    volatile uint32_t *tile = (volatile uint32_t *)CONS32_TILE_RAM;
-    volatile uint32_t *scratch = (volatile uint32_t *)CONS32_BLIT_SCRATCH;
+    volatile uint32_t *tile = (volatile uint32_t *)AEVUM_TILE_RAM;
+    volatile uint32_t *scratch = (volatile uint32_t *)AEVUM_BLIT_SCRATCH;
 
     set_mark(0, tile, 0xA1000001u);
     set_mark(1, tile + 65535, 0xA1000002u);
-    set_mark(2, (volatile uint32_t *)CONS32_MAP(1) + 8191, 0xA2000001u);
-    set_mark(3, CONS32_SPRITE(127) + 15, 0xA3000001u);
-    set_mark(4, CONS32_SCENE_PALETTE + 7, 0x00112233u);
-    set_mark(5, CONS32_DISPLAY_COPPER_BANK(1) + 9, 0xA4000001u);
+    set_mark(2, (volatile uint32_t *)AEVUM_MAP(1) + 8191, 0xA2000001u);
+    set_mark(3, AEVUM_SPRITE(127) + 15, 0xA3000001u);
+    set_mark(4, AEVUM_SCENE_PALETTE + 7, 0x00112233u);
+    set_mark(5, AEVUM_DISPLAY_COPPER_BANK(1) + 9, 0xA4000001u);
     set_mark(6, scratch + 65535, 0xA5000001u);
-    set_mark(7, CONS32_GLYPH_MAP + 12287, 0xA6000001u);
-    set_mark(8, (volatile uint32_t *)CONS32_GLYPH_RAM + 3, 0xA7000001u);
-    set_mark(9, CONS32_PALETTE + 200, 0x00ABCDEFu);
-    set_mark(10, CONS32_REGION(3, 0), CONS32_PACK_XY(10, 20));
-    set_mark(11, CONS32_REGION(3, 3), CONS32_PACK_XY(5, 6));
-    set_mark(12, CONS32_SCENE_COPPER_BANK(0) + 2, 0xA8000001u);
-    set_mark(13, CONS32_GLYPH_CONTROL, 1u);
-    set_mark(14, CONS32_GLYPH_FONT, 7u);
-    set_mark(15, CONS32_GLYPH_ORIGIN, CONS32_PACK_XY(3, 4));
-    set_mark(16, CONS32_BLIT_MODE, 1u);
-    set_mark(17, CONS32_BLIT_END_XY, CONS32_PACK_XY(5, 6));
-    set_mark(18, CONS32_BLIT_QUEUE_CONTROL, 1u);
-    set_mark(19, CONS32_BLIT_COLOR, 0x42u);
-    set_mark(20, CONS32_PRESENT_KEY, 99u);
-    set_mark(21, CONS32_VIDEO_BACKDROP, 12u);
+    set_mark(7, AEVUM_GLYPH_MAP + 12287, 0xA6000001u);
+    set_mark(8, (volatile uint32_t *)AEVUM_GLYPH_RAM + 3, 0xA7000001u);
+    set_mark(9, AEVUM_PALETTE + 200, 0x00ABCDEFu);
+    set_mark(10, AEVUM_REGION(3, 0), AEVUM_PACK_XY(10, 20));
+    set_mark(11, AEVUM_REGION(3, 3), AEVUM_PACK_XY(5, 6));
+    set_mark(12, AEVUM_SCENE_COPPER_BANK(0) + 2, 0xA8000001u);
+    set_mark(13, AEVUM_GLYPH_CONTROL, 1u);
+    set_mark(14, AEVUM_GLYPH_FONT, 7u);
+    set_mark(15, AEVUM_GLYPH_ORIGIN, AEVUM_PACK_XY(3, 4));
+    set_mark(16, AEVUM_BLIT_MODE, 1u);
+    set_mark(17, AEVUM_BLIT_END_XY, AEVUM_PACK_XY(5, 6));
+    set_mark(18, AEVUM_BLIT_QUEUE_CONTROL, 1u);
+    set_mark(19, AEVUM_BLIT_COLOR, 0x42u);
+    set_mark(20, AEVUM_PRESENT_KEY, 99u);
+    set_mark(21, AEVUM_VIDEO_BACKDROP, 12u);
 }
 
 /* The lender's scribble: a value the borrower never wrote, still valid for a register. */
@@ -85,18 +85,18 @@ bool hold_fx_marks_hold(void)
 
 static void wait_flip(void)
 {
-    uint32_t flips = *CONS32_RASTER_FLIPS_1024;
+    uint32_t flips = *AEVUM_RASTER_FLIPS_1024;
 
-    *CONS32_RASTER_FLIP = CONS32_BUFFER_1024;
-    for (uint32_t frames = 0; frames < 10 && *CONS32_RASTER_FLIPS_1024 == flips; frames++) {
+    *AEVUM_RASTER_FLIP = AEVUM_BUFFER_1024;
+    for (uint32_t frames = 0; frames < 10 && *AEVUM_RASTER_FLIPS_1024 == flips; frames++) {
         WaitFrame();
     }
 }
 
 static void buffer_on(void)
 {
-    *CONS32_RASTER_BUFFER_CONTROL = CONS32_BUFFER_1024;
-    for (uint32_t frames = 0; frames < 10 && !(*CONS32_RASTER_BUFFER_STATUS & 2u); frames++) {
+    *AEVUM_RASTER_BUFFER_CONTROL = AEVUM_BUFFER_1024;
+    for (uint32_t frames = 0; frames < 10 && !(*AEVUM_RASTER_BUFFER_STATUS & 2u); frames++) {
         WaitFrame();
     }
 }
@@ -147,7 +147,7 @@ static void filler(void)
     while (!hold_fx_go) {
         if (!hold_fx_blits) {
             window[PROGRESS_WORD] = hold_fx_progress++;
-        } else if ((*CONS32_BLIT_STATUS & CONS32_BLIT_BUSY) == 0) {
+        } else if ((*AEVUM_BLIT_STATUS & AEVUM_BLIT_BUSY) == 0) {
             lend_fx_long_fill(); /* so a hold finds the Blitter at work */
         }
     }
@@ -177,9 +177,9 @@ int32_t hold_fx_start(void (*borrower)(void), volatile int32_t *ready)
 
     lend_fx_own_console();
     GraphicsAcquire();
-    *CONS32_MODE = 0;
-    *CONS32_VIDEO_RASTER = 1;
-    *CONS32_PRESENT_KEY = LENDER_KEY;
+    *AEVUM_MODE = 0;
+    *AEVUM_VIDEO_RASTER = 1;
+    *AEVUM_PRESENT_KEY = LENDER_KEY;
     GraphicsLend(1);
     child = lend_fx_spawn_on_console(borrower, "filler", TASK_BACKGROUND);
     lend_fx_wait(ready, 3000);

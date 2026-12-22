@@ -8,9 +8,9 @@ package videobench
 
 import "core:fmt"
 import "core:time"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Blitter v2 cases of ADR 0031 §7: a full-page expand, 1,000 lines and a queue of 200 icon
 // copies. Each reports the Blitter's edges, the guest CPU edges a hand-packed native program
@@ -38,7 +38,7 @@ Blitter_Case :: struct {
 bench_blitter_v2 :: proc() -> bool {
 	system: machine.Machine
 	if !machine.init(&system) {
-		fmt.eprintln("Could not initialize the CONS-32 machine")
+		fmt.eprintln("Could not initialize the AEVUM machine")
 		return false
 	}
 	defer machine.destroy(&system)
@@ -87,7 +87,7 @@ measure_expand :: proc(system: ^machine.Machine) -> (result: Blitter_Case, ok: b
 	result.cpu_edges = run_fixture(system, finish(&builder), nil) or_return
 	drain(system) or_return
 
-	reply := cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + BLIT_START, 4, 15)
+	reply := cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + BLIT_START, 4, 15)
 	ticks := drain(system) or_return
 	result.host = timed_run(system, BLIT_START, 4, ticks) or_return
 	edges, _ := machine.video_peek(system, BLIT_DURATION)
@@ -113,7 +113,7 @@ measure_queue :: proc(system: ^machine.Machine, descriptors: []u32) -> (result: 
 	drain(system) or_return
 
 	devices := &system.devices[0]
-	reply := cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + BLIT_QUEUE_REG, DESCRIPTOR_BASE, 15)
+	reply := cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + BLIT_QUEUE_REG, DESCRIPTOR_BASE, 15)
 	ticks := drain(system) or_return
 	result.host = timed_run(system, BLIT_QUEUE_REG, DESCRIPTOR_BASE, ticks) or_return
 	status, _ := machine.video_peek(system, BLIT_QUEUE_STATUS_REG)
@@ -190,9 +190,9 @@ run_fixture :: proc(system: ^machine.Machine, image: []byte, data: []u32) -> (u6
 timed_run :: proc(system: ^machine.Machine, register, value: u32, edges: u64) -> (time.Duration, bool) {
 	devices := &system.devices[0]
 	start := time.tick_now()
-	reply := cpu.cons32_devices_bus(devices, .Write, cpu.VIDEO_BASE + register, value, 15)
+	reply := cpu.aevum_devices_bus(devices, .Write, cpu.VIDEO_BASE + register, value, 15)
 	for _ in 0 ..< edges {
-		cpu.cons32_devices_tick(devices)
+		cpu.aevum_devices_tick(devices)
 	}
 	elapsed := time.tick_since(start)
 	status, _ := machine.video_peek(system, BLIT_STATUS)
@@ -210,7 +210,7 @@ drain :: proc(system: ^machine.Machine) -> (u64, bool) {
 		if status & 1 == 0 {
 			return ticks, true
 		}
-		cpu.cons32_devices_tick(&system.devices[0])
+		cpu.aevum_devices_tick(&system.devices[0])
 	}
 	fmt.eprintln("The Blitter did not go idle")
 	return 0, false

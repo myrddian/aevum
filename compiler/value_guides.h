@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_VALUE_GUIDES_H
-#define CONS32_COMPILER_VALUE_GUIDES_H
+#ifndef AEVUM_COMPILER_VALUE_GUIDES_H
+#define AEVUM_COMPILER_VALUE_GUIDES_H
 
 #include "value_model.h"
 

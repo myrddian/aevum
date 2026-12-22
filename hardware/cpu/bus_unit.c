@@ -13,7 +13,7 @@
 
 bool bus_free(const Cpu *cpu)
 {
-    return cpu->bus.command == CONS32_BUS_IDLE;
+    return cpu->bus.command == AEVUM_BUS_IDLE;
 }
 
 void bus_latch(Cpu *cpu, enum bus_purpose purpose, uint32_t command, uint32_t address,
@@ -35,12 +35,12 @@ BusOutcome bus_sample(Cpu *cpu, uint64_t response)
     if (bus_free(cpu)) {
         return outcome;
     }
-    if (!(response & CONS32_BUS_READY)) {
+    if (!(response & AEVUM_BUS_READY)) {
         cpu->bus.waited += !cpu->list_bus.enabled || cpu->bus.waited != UINT32_MAX;
         return outcome;
     }
     outcome.purpose = cpu->bus.purpose;
-    outcome.error = (response & CONS32_BUS_ERROR) != 0;
+    outcome.error = (response & AEVUM_BUS_ERROR) != 0;
     outcome.data = (uint32_t)response;
     outcome.address = cpu->bus.address;
     fault_bus_reply(cpu, response, &outcome);
@@ -57,11 +57,11 @@ BusRequest bus_memory_request(const Microinstruction *ins, uint32_t address, uin
 {
     uint32_t word = address & ~UINT32_C(3);
     switch (ins->mem) {
-    case MEM_LOAD: return (BusRequest){CONS32_BUS_READ, address, 0, FULL_LANES};
-    case MEM_STORE: return (BusRequest){CONS32_BUS_WRITE, address, m, FULL_LANES};
-    case MEM_LOADB: return (BusRequest){CONS32_BUS_READ, word, 0, FULL_LANES};
+    case MEM_LOAD: return (BusRequest){AEVUM_BUS_READ, address, 0, FULL_LANES};
+    case MEM_STORE: return (BusRequest){AEVUM_BUS_WRITE, address, m, FULL_LANES};
+    case MEM_LOADB: return (BusRequest){AEVUM_BUS_READ, word, 0, FULL_LANES};
     default:
-        return (BusRequest){CONS32_BUS_WRITE, word, (m & BYTE_MASK) << byte_shift(address),
+        return (BusRequest){AEVUM_BUS_WRITE, word, (m & BYTE_MASK) << byte_shift(address),
                             UINT32_C(1) << (address & 3u)};
     }
 }
@@ -71,7 +71,7 @@ uint32_t bus_loaded_value(const Microinstruction *ins, uint32_t address, uint32_
     return ins->mem == MEM_LOADB ? (word >> byte_shift(address)) & BYTE_MASK : word;
 }
 
-uint32_t cons32_cpu_bus_request(const void *state, uint32_t *address, uint32_t *data,
+uint32_t aevum_cpu_bus_request(const void *state, uint32_t *address, uint32_t *data,
                                 uint32_t *lanes, uint32_t *waited)
 {
     const Cpu *cpu = state;

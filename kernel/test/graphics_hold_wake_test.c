@@ -45,7 +45,7 @@ static bool strike_now(const Task *b)
         return false;
     }
     return want == (int32_t)EVENT_WAIT_BLIT ||
-           (*CONS32_RASTER_BUFFER_STATUS & CONS32_BUFFER_PENDING(CONS32_BUFFER_1024)) != 0;
+           (*AEVUM_RASTER_BUFFER_STATUS & AEVUM_BUFFER_PENDING(AEVUM_BUFFER_1024)) != 0;
 }
 
 /* At background priority, so it runs once HOLD and every other task sleeps, and looks without a
@@ -70,7 +70,7 @@ static bool lists_whole(void)
     bool whole = true;
 
     for (uint32_t i = 0; i < 5 && whole; i++) {
-        uint32_t frame = *CONS32_VIDEO_FRAME;
+        uint32_t frame = *AEVUM_VIDEO_FRAME;
 
         whole = WaitFrame() != frame;
         kernel_lock();

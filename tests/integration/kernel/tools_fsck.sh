@@ -7,7 +7,7 @@
 # Usage: tools_fsck.sh MCP KERNEL.c32n DISK-TOOL SYSTEM-IMG
 # FSCK (system/tools/fsck.HC, ADR 0015) and the DiskRead call it reads the disk with, run from the
 # shell on the real kernel through MCP. The system disk has no problem. A scratch copy gets files
-# in /F from cons32-disk, then the host damages it with byte edits at offsets it finds by walking
+# in /F from aevum-disk, then the host damages it with byte edits at offsets it finds by walking
 # the image itself (spec/disk/fat-v3.md), one damage of each kind FSCK checks for, chosen so that
 # no damage causes another: FSCK must report each one once, in its walk order, and exit 1.
 set -eu

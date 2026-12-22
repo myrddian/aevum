@@ -43,8 +43,8 @@ static int32_t line_octants(void)
     for (uint32_t x = 0; x < 36 && probe_v1(); ++x) {
         CHECK(PIXEL_640(x, 3) == 49);
     }
-    CHECK(gfx_line(-32769, 0, 0, 0, 1) == CONS32_DEVICE_INVALID);
-    CHECK(gfx_fill(32767, 32767, 1024, 768, 1) == CONS32_DEVICE_OK);
+    CHECK(gfx_line(-32769, 0, 0, 0, 1) == AEVUM_DEVICE_INVALID);
+    CHECK(gfx_fill(32767, 32767, 1024, 768, 1) == AEVUM_DEVICE_OK);
     return 0;
 }
 
@@ -55,7 +55,7 @@ static int32_t overlap(void)
     for (uint32_t x = 0; x < 80 && v1; ++x) {
         PIXEL_640(x, y) = (uint8_t)x;
     }
-    Cons32GfxBlit copy = {0, 0, 0, 60, 5, 60, 72, 1, 0};
+    AevumGfxBlit copy = {0, 0, 0, 60, 5, 60, 72, 1, 0};
     OK(gfx_blit(&copy));
     for (uint32_t x = 0; x < 72 && v1; ++x) {
         CHECK(PIXEL_640(x + 5, y) == x);
@@ -77,13 +77,13 @@ static int32_t overlap(void)
  * the calls run, and the identity programs compare what they draw. */
 static int32_t direct_logic(void)
 {
-    Cons32GfxBlit copy = {0, 0, 0, 100, 20, 110, 8, 1, 0};
+    AevumGfxBlit copy = {0, 0, 0, 100, 20, 110, 8, 1, 0};
     int32_t v1 = probe_v1();
     OK(gfx_fill(0, 100, 40, 20, 0x30));
     if (v1) {
         PIXEL_640(3, 100) = 0x0C;
     }
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     for (uint32_t pass = 0; pass < 2u; ++pass) {
         OK(gfx_fill(4, 104, 9, 3, 0x0F));
         OK(gfx_blit(&copy));
@@ -102,7 +102,7 @@ static int32_t direct_logic(void)
             CHECK(PIXEL_640(30, 104) == 0x30);
         }
     }
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     for (uint32_t y = 100; y < 120 && v1; ++y) {
         for (uint32_t x = 0; x < 40; ++x) {
             CHECK(PIXEL_640(x, y) == (x == 3 && y == 100 ? 0x0C : 0x30));
@@ -119,7 +119,7 @@ static int32_t palette_and_outlines(void)
     OK(gfx_palette_set(92, 0x012345u));
     OK(gfx_palette_get(92, &rgb));
     CHECK(rgb == 0x012345u);
-    CHECK(gfx_palette_set(92, 0x1000000u) == CONS32_DEVICE_INVALID);
+    CHECK(gfx_palette_set(92, 0x1000000u) == AEVUM_DEVICE_INVALID);
     OK(gfx_palette_get(92, &rgb));
     CHECK(rgb == 0x012345u);
     OK(gfx_palette_set(92, prior));
@@ -136,7 +136,7 @@ int32_t probe_drawing(void)
     if (!fills && !lines && !blits) {
         return 0;
     }
-    OK(gfx_open(CONS32_GFX_DIRECT_640, 0));
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
     int32_t result = fills ? palette_and_outlines() : 0;
     if (result == 0 && lines) {
         result = line_octants();

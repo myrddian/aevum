@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_CONTEXT_H
-#define CONS32_CPU_CONTEXT_H
+#ifndef AEVUM_CPU_CONTEXT_H
+#define AEVUM_CPU_CONTEXT_H
 
 #include "cpu_state.h"
 

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SOUND_INTERNAL_H
-#define CONS32_SOUND_INTERNAL_H
+#ifndef AEVUM_SOUND_INTERNAL_H
+#define AEVUM_SOUND_INTERNAL_H
 
 #include "graphics_layout.h"
 
@@ -26,13 +26,13 @@ enum sound_word {
     SOUND_CHANNEL_BASE = 16,
     SOUND_CHANNEL_WORDS = 16,
     SOUND_VOICE_WORDS = 16,
-    SOUND_VOICE_BASE = SOUND_CHANNEL_BASE + CONS32_SOUND_CHANNEL_COUNT * SOUND_CHANNEL_WORDS,
-    SOUND_STATE_WORDS = SOUND_VOICE_BASE + CONS32_SOUND_VOICE_COUNT * SOUND_VOICE_WORDS
+    SOUND_VOICE_BASE = SOUND_CHANNEL_BASE + AEVUM_SOUND_CHANNEL_COUNT * SOUND_CHANNEL_WORDS,
+    SOUND_STATE_WORDS = SOUND_VOICE_BASE + AEVUM_SOUND_VOICE_COUNT * SOUND_VOICE_WORDS
 };
 
 #define SOUND_STATE_OFFSET (REGISTER_OFFSET + 4 * REGISTER_WORDS)
 #define SOUND_RING_OFFSET (SOUND_STATE_OFFSET + 4 * SOUND_STATE_WORDS)
-#define SOUND_RAM_OFFSET (SOUND_RING_OFFSET + 4 * CONS32_SAMPLE_CAPACITY)
+#define SOUND_RAM_OFFSET (SOUND_RING_OFFSET + 4 * AEVUM_SAMPLE_CAPACITY)
 #define SOUND_CLOCK_RATE UINT32_C(16000000)
 #define SOUND_PHASE_MASK UINT32_C(0xffffff)
 #define SOUND_LFSR_MASK UINT32_C(0x7fffff)
@@ -126,7 +126,7 @@ void sound_tick_ingress(uint8_t *state, uint32_t packed);
 void sound_mix_add(SoundMix *mix, int32_t value, uint32_t pan, bool filtered);
 int16_t sound_mix_side(int32_t sum, uint32_t master);
 
-enum { COMPACT_PCM_BYTES = CONS32_COMPACT_PCM_BYTES, COMPACT_ROW_OFFSET = 0x40000, COMPACT_PCM_CHANNELS = 12 };
+enum { COMPACT_PCM_BYTES = AEVUM_COMPACT_PCM_BYTES, COMPACT_ROW_OFFSET = 0x40000, COMPACT_PCM_CHANNELS = 12 };
 void sound_compact_reset(uint8_t *state);
 bool sound_compact_valid(const uint8_t *state);
 uint32_t sound_compact_read(const uint8_t *state, uint32_t channel, uint32_t reg);

@@ -8,8 +8,8 @@ package monitor
 
 import "core:bytes"
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // The Graphics V2 frame timeline exports (plan ruling F19): --gfx-timeline writes the whole
 // level-1 list of the active set as CSV, and --gfx-timeline-event N with --gfx-timeline-detail

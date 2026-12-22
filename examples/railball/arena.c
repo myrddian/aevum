@@ -8,7 +8,7 @@
 #include "raster.h"
 #include "scoreboard.h"
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 
 enum { SPR_BALL = RUNNERS, SPR_CURSOR, SPR_TRAIL };
 static int camera_x, camera_y;
@@ -16,22 +16,22 @@ static uint32_t wait_event;
 
 bool arena_open(void)
 {
-    const Cons32GfxComposition view = {3, 0, VIEW_Y, {0, VIEW_Y, VIEW_W * 2, VIEW_H * 2}, SCENE_KEY};
+    const AevumGfxComposition view = {3, 0, VIEW_Y, {0, VIEW_Y, VIEW_W * 2, VIEW_H * 2}, SCENE_KEY};
     if (arena_raster) {
         return scoreboard_open() && arena_load_tiles();
     }
-    Cons32GfxCaps caps;
-    if (gfx_caps(&caps) != CONS32_DEVICE_OK) {
+    AevumGfxCaps caps;
+    if (gfx_caps(&caps) != AEVUM_DEVICE_OK) {
         return false;
     }
-    wait_event = caps.driver == CONS32_GFX_DRIVER_V2 ? CONS32_GFX_FRAME_PUBLISHED : 0;
+    wait_event = caps.driver == AEVUM_GFX_DRIVER_V2 ? AEVUM_GFX_FRAME_PUBLISHED : 0;
 
     if (!scoreboard_open() || !arena_load_tiles()) {
         return false;
     }
-    return gfx_scene_size(VIEW_W, VIEW_H, 0) == CONS32_DEVICE_OK &&
-           gfx_sprites_disable(0, 128) == CONS32_DEVICE_OK &&
-           gfx_scene_compose(&view) == CONS32_DEVICE_OK;
+    return gfx_scene_size(VIEW_W, VIEW_H, 0) == AEVUM_DEVICE_OK &&
+           gfx_sprites_disable(0, 128) == AEVUM_DEVICE_OK &&
+           gfx_scene_compose(&view) == AEVUM_DEVICE_OK;
 }
 
 static int clamp(int value, int low, int high)
@@ -69,9 +69,9 @@ static bool draw_rink(const Match *match)
 
 static bool sprite(uint32_t index, int x, int y, uint32_t tile, uint32_t bank, uint32_t priority)
 {
-    const Cons32GfxSprite desc = {
+    const AevumGfxSprite desc = {
         x - camera_x, y - camera_y, 4, 4, tile, 1, 1,
-        CONS32_GFX_SPRITE_ENABLE, priority, bank, {0}, {0}
+        AEVUM_GFX_SPRITE_ENABLE, priority, bank, {0}, {0}
     };
     return arena_sprite(index, &desc);
 }
@@ -127,17 +127,17 @@ static bool draw_runners(const Match *match)
         int facing = throw_pose ? runner->throw_facing : runner->facing;
         int pose = runner_pose(runner, in_play);
         int tile = SKATER + (view * SKATE_POSES + pose) * SKATER_TILES;
-        uint32_t flags = CONS32_GFX_SPRITE_ENABLE;
+        uint32_t flags = AEVUM_GFX_SPRITE_ENABLE;
         if ((view == SKATE_SIDE && facing < 0) ||
             (view != SKATE_SIDE && pose >= CARVE_FIRST && pose < BRAKE_FIRST && runner->bank < 0)) {
-            flags |= CONS32_GFX_SPRITE_HFLIP;
+            flags |= AEVUM_GFX_SPRITE_HFLIP;
         }
         int width = SKATER_W;
         if (runner->knocked_down) {
             width = FALL_W;
             tile = FALL_TILE + (view * FALL_FRAMES + fall_frame(runner->stagger)) * FALL_TILES;
         }
-        const Cons32GfxSprite skater = {
+        const AevumGfxSprite skater = {
             runner->x - camera_x, runner->y - camera_y, width * 4, 15, tile, width, SKATER_H,
             flags, 1, i < TEAM_SIZE ? 1 : 2, {0}, {0}
         };
@@ -172,9 +172,9 @@ static bool draw_ball(const Ball *ball, int tick)
     int phase = moving ? (tick % 24) * 65536 / 24 : 0;
     int32_t cosine = gfx_cos(phase);
     int32_t sine = gfx_sin(phase);
-    const Cons32GfxSprite puck = {
+    const AevumGfxSprite puck = {
         ball->x / BALL_SCALE - camera_x, ball->y / BALL_SCALE - camera_y, 4, 4, PUCK, 1, 1,
-        CONS32_GFX_SPRITE_ENABLE | CONS32_GFX_SPRITE_AFFINE, 0, 3,
+        AEVUM_GFX_SPRITE_ENABLE | AEVUM_GFX_SPRITE_AFFINE, 0, 3,
         {cosine, sine, -sine, cosine}, {-6, -6, 12, 12}
     };
     return arena_sprite(SPR_BALL, &puck);
@@ -197,30 +197,30 @@ bool arena_draw(const Match *match, bool muted)
     if (wait_event != 0) {
         /* Publish the first scoreboard before reveal. During play, prepare
          * the next tick while this frame renders. */
-        if (gfx_scene_submit_next(flip ? CONS32_GFX_FLIP : 0, &fence) != CONS32_DEVICE_OK ||
-            gfx_frame_wait(fence, wait_event, 1000) != CONS32_DEVICE_OK) {
+        if (gfx_scene_submit_next(flip ? AEVUM_GFX_FLIP : 0, &fence) != AEVUM_DEVICE_OK ||
+            gfx_frame_wait(fence, wait_event, 1000) != AEVUM_DEVICE_OK) {
             return false;
         }
-        wait_event = CONS32_GFX_FRAME_STARTED;
+        wait_event = AEVUM_GFX_FRAME_STARTED;
         return true;
     }
-    if (gfx_scene_submit(&fence) != CONS32_DEVICE_OK) {
+    if (gfx_scene_submit(&fence) != AEVUM_DEVICE_OK) {
         return false;
     }
     /* The raster flip and the ready scene can publish on the same vblank. */
     if (flip) {
-        if (gfx_present(0) != CONS32_DEVICE_OK) {
+        if (gfx_present(0) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
-    Cons32DeviceStatus status = gfx_scene_poll(fence);
-    while (status == CONS32_DEVICE_PENDING) {
-        if (gfx_wait_frame(0) != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_scene_poll(fence);
+    while (status == AEVUM_DEVICE_PENDING) {
+        if (gfx_wait_frame(0) != AEVUM_DEVICE_OK) {
             return false;
         }
         status = gfx_scene_poll(fence);
     }
-    return status == CONS32_DEVICE_OK;
+    return status == AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

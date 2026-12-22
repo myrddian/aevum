@@ -9,9 +9,9 @@ package debugui
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
-// The command line's commands (docs/adr/0014-host-debugger.md, Global Constraints):
+// The command line's commands (archive/adr/0014-host-debugger.md, Global Constraints):
 //
 //	run | pause | step [n] | over | go ADDR | break ADDR | clear ADDR | mem ADDR | dis ADDR
 //	help [2]

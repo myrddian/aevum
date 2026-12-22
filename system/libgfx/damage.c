@@ -55,7 +55,7 @@ static void record(GfxDamage *damage, GfxBox box)
         }
     }
 
-    if (damage->count == CONS32_GFX_DAMAGE_LIMIT) {
+    if (damage->count == AEVUM_GFX_DAMAGE_LIMIT) {
         for (i = 0; i < damage->count; ++i) {
             box = union_box(&damage->areas[i], &box);
         }
@@ -64,14 +64,14 @@ static void record(GfxDamage *damage, GfxBox box)
     damage->areas[damage->count++] = box;
 }
 
-Cons32DeviceStatus gfx_damage_add(const Cons32GfxRect *area)
+AevumDeviceStatus gfx_damage_add(const AevumGfxRect *area)
 {
     if (!gfx_word_buffer(area, sizeof(*area)) ||
         !gfx_area_valid(area->x, area->y, area->width, area->height)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
@@ -88,18 +88,18 @@ Cons32DeviceStatus gfx_damage_add(const Cons32GfxRect *area)
         }
         gfx_damage_advance();
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_damage_read(Cons32GfxRect *areas, uint32_t capacity, uint32_t *count,
+AevumDeviceStatus gfx_damage_read(AevumGfxRect *areas, uint32_t capacity, uint32_t *count,
                                    uint32_t *generation)
 {
     if (count == generation || !gfx_word_pointer(count) || !gfx_word_pointer(generation) ||
         (capacity && !gfx_word_pointer(areas))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
 
@@ -107,21 +107,21 @@ Cons32DeviceStatus gfx_damage_read(Cons32GfxRect *areas, uint32_t capacity, uint
     bool current = GFX_CURRENT();
     gfx_irq_restore(enabled);
     if (!current) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     const GfxDamage *damage = draw_damage();
     if (capacity < damage->count) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     uint32_t extent = damage->count * sizeof(*areas);
     if (extent && !gfx_word_buffer(areas, extent)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t start = (uint32_t)areas;
     uint32_t end = start + extent;
     if (((uint32_t)count >= start && (uint32_t)count < end) ||
         ((uint32_t)generation >= start && (uint32_t)generation < end)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     for (uint32_t i = 0; i < damage->count; ++i) {
         const GfxBox *box = &damage->areas[i];
@@ -133,17 +133,17 @@ Cons32DeviceStatus gfx_damage_read(Cons32GfxRect *areas, uint32_t capacity, uint
     *count = damage->count;
     *generation = gfx_state.damage_generation;
     gfx_state.damage_enumerated = true;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_damage_ack(uint32_t generation)
+AevumDeviceStatus gfx_damage_ack(uint32_t generation)
 {
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!gfx_state.damage_enumerated || generation != gfx_state.damage_generation) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
 
     uint32_t enabled = gfx_irq_save();
@@ -154,7 +154,7 @@ Cons32DeviceStatus gfx_damage_ack(uint32_t generation)
         gfx_damage_advance();
     }
     gfx_irq_restore(enabled);
-    return current ? CONS32_DEVICE_OK : CONS32_DEVICE_CONFLICT;
+    return current ? AEVUM_DEVICE_OK : AEVUM_DEVICE_CONFLICT;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_PREPROC_H
-#define CONS32_COMPILER_PREPROC_H
+#ifndef AEVUM_COMPILER_PREPROC_H
+#define AEVUM_COMPILER_PREPROC_H
 
 #include "buffer.h"
 #include "token.h"
@@ -13,8 +13,8 @@
 /*
  * Preprocesses one translation unit (C99 translation phases 1 to 6): the result has macros
  * replaced, directives carried out, constants valued and adjacent string literals joined. isa is
- * the native ISA version of the image, the value of the predefined macro __CONS32_ISA__.
- * keep_frames predefines __CONS32_FRAMES__ when physical frames are requested.
+ * the native ISA version of the image, the value of the predefined macro __AEVUM_ISA__.
+ * keep_frames predefines __AEVUM_FRAMES__ when physical frames are requested.
  * include_dirs is a NULL-terminated list searched for <name> and, after the including file's
  * directory, for "name". Errors go through diag_error; the caller checks diag_count(). The
  * list stays valid until the compiler exits.

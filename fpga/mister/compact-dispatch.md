@@ -31,7 +31,7 @@ physical board pins and no virtual pins.
 - **42b** adds one registered issue word between the walker and the
   PP or blitter, captures input and map TRAM reads after arbitration
   and releases cold reset locally at the CPU loaders. See
-  [ADR 0054](../../docs/adr/0054-compact-graphics-dispatch.md).
+  [ADR 0054](../../archive/adr/0054-compact-graphics-dispatch.md).
 
 ## Timing by destination
 
@@ -130,7 +130,7 @@ The probes used temporary benches and did not change production RTL.
 
 1. **A fatal engine fault can leave the two devices disagreeing.**
    [The walker](../graphic/compact/cp_walk.sv) pulses failed for one
-   graphics clock and parks in ABORTED. [The CP](../graphic/compact/cons32_cp.sv)
+   graphics clock and parks in ABORTED. [The CP](../graphic/compact/aevum_cp.sv)
    remembers the fatal condition. [The controller](../graphic/compact/vr_control.sv)
    sees the pulse but has no persistent fault or acknowledged start.
    Injecting a scoreboard fault at each of four phases produced a second

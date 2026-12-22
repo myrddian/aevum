@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TESTS_PTEST_H
-#define CONS32_TESTS_PTEST_H
+#ifndef AEVUM_TESTS_PTEST_H
+#define AEVUM_TESTS_PTEST_H
 
 /* What the protected test kernel (main.c) and its protected program (ptest.c) share: the words of
  * the parameter page, the modes and the exit codes. */

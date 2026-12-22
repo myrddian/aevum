@@ -4,7 +4,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# The rectangle operations from every toolchain: cons32_block.h in C and HolyC32 on the host and
+# The rectangle operations from every toolchain: aevum_block.h in C and HolyC32 on the host and
 # with the actual CC and LD on the kernel, the asm mnemonics, the -S writer, the disassembler,
 # the kernel's ELF loader, and /BIN/TST/BLOCKRECT, the brief's 64 x 48 keyed sprite.
 set -eu
@@ -48,7 +48,7 @@ for name in MOVER FILLR MOVEK; do
     grep -E "^    $name$" "$scratch/rect.s32" >/dev/null || fail "-S output lacks $name"
     grep -E "^$name ; " "$scratch/disassembled.s32" >/dev/null || fail "disassembly lacks $name"
 done
-printf '%s\n' '#include <cons32_block.h>' 'int main(void) { return __builtin_mover(0, 0); }' \
+printf '%s\n' '#include <aevum_block.h>' 'int main(void) { return __builtin_mover(0, 0); }' \
     >"$scratch/arity.c"
 if "$cc" --isa=7 --check -I system/include "$scratch/arity.c" 2>"$scratch/arity-diag"; then
     fail "builtin accepted extra operands"
@@ -79,7 +79,7 @@ for name in rect_hc.o RECTHC; do
     cmp "$scratch/$name" "$scratch/guest-$name" || fail "guest and host differ for $name"
 done
 
-echo 'block rect: cons32_block.h in C and HolyC32, guest CC and LD parity, mnemonics and sprite passed'
+echo 'block rect: aevum_block.h in C and HolyC32, guest CC and LD parity, mnemonics and sprite passed'
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

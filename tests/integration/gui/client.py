@@ -283,9 +283,9 @@ with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
     for graphics in ("v1", "v2"):
         shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img", image)
-        subprocess.run(["build/cons32-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
-        subprocess.run(["build/cons32-disk", image, "put", "build/wake-probe", "/WORK/WAKE"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+        subprocess.run(["build/aevum-disk", image, "put", "build/gui-probe", "/WORK/PROBE"], check=True)
+        subprocess.run(["build/aevum-disk", image, "put", "build/wake-probe", "/WORK/WAKE"], check=True)
+        with Machine("build/aevum-mcp", "build/kernel.c32n", image,
                      "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-volatile") as machine:
             run(machine)
             backlog(machine)

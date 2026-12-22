@@ -7,7 +7,7 @@
 package machine
 
 import "core:encoding/endian"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The machine configuration (config.odin) in snapshot format v19 (spec/snapshots/format-v19.md,
 // File layout): the graphics selection G and the sizes I, M, O and V, five words after R in the
@@ -59,7 +59,7 @@ put_snapshot_config :: proc(data: []byte, config: Machine_Config) {
 @(private)
 device_config :: proc(devices: []byte) -> (Machine_Config, bool) {
 	words: [CONFIG_WORDS]u32
-	if len(devices) < cpu.DEVICE_V2_BASE_BYTES || cpu.cons32_devices_config(&devices[0], &words) == 0 {
+	if len(devices) < cpu.DEVICE_V2_BASE_BYTES || cpu.aevum_devices_config(&devices[0], &words) == 0 {
 		return {}, false
 	}
 	return config_from_words(words), true

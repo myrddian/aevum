@@ -139,7 +139,7 @@ static bool tlbs_fit(const uint64_t *words)
 static bool frames_valid(uint64_t frames)
 {
     uint64_t bytes = frames << MMU_PAGE_SHIFT;
-    return bytes % CONS32_RAM_UNIT_BYTES == 0 && bytes >= CONS32_RAM_BYTES && bytes <= CONS32_RAM_MAX_BYTES;
+    return bytes % AEVUM_RAM_UNIT_BYTES == 0 && bytes >= AEVUM_RAM_BYTES && bytes <= AEVUM_RAM_MAX_BYTES;
 }
 
 /* Word 15 and words 48-63 are reserved. A CPU without the profile stores 64 zero words. */
@@ -205,7 +205,7 @@ static bool walk_consistent(const MmuState *mmu)
 bool mmu_walk_consistent(const Cpu *cpu)
 {
     const BusState *bus = &cpu->bus;
-    return cpu->mmu.walk_state != WALK_IDLE && bus->command == CONS32_BUS_READ && bus->lanes == FULL_LANES &&
+    return cpu->mmu.walk_state != WALK_IDLE && bus->command == AEVUM_BUS_READ && bus->lanes == FULL_LANES &&
            bus->address == cpu->mmu.walk_address;
 }
 

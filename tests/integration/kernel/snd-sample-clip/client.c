@@ -4,14 +4,14 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 #include <string.h>
 
 #include "../../../../kernel/seq_abi.h"
 
-#define OK CONS32_DEVICE_OK
+#define OK AEVUM_DEVICE_OK
 #define SENTINEL 0x12345678u
 #define START_LEAD 320000u
 #define FIRST_EVENT 640000u
@@ -27,16 +27,16 @@ static SndEdge after(SndEdge start, uint32_t delta)
 
 static bool wait_until(SndEdge deadline)
 {
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
         status = snd_wait(&deadline);
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status == OK;
 }
 
 static bool playing(uint32_t channel)
 {
-    return (*CONS32_CHANNEL_CONTROL(channel) & CONS32_CHANNEL_PLAY) != 0;
+    return (*AEVUM_CHANNEL_CONTROL(channel) & AEVUM_CHANNEL_PLAY) != 0;
 }
 
 static SndSamplePlay segment(uint32_t sample, uint32_t loop_length)
@@ -62,26 +62,26 @@ static bool reject_invalid(uint32_t sample)
     SndEdge origin;
     uint32_t handle = SENTINEL;
     CHECK(snd_time(&origin) == OK);
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, NULL) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, NULL) == AEVUM_DEVICE_INVALID);
     events[0].offset = 0;
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_INVALID);
     events[0].offset = events[1].offset + 1;
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_INVALID);
     events[0].offset = FIRST_EVENT;
     events[0].value = 256;
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_INVALID);
     events[0].kind = SND_SAMPLE_CLIP_RETRIGGER;
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_INVALID);
     events[0].value = 0;
     events[0].kind = SND_SAMPLE_CLIP_STOP;
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_INVALID);
     events[0].kind = SND_SAMPLE_CLIP_RETRIGGER;
     events[1].kind = SND_SAMPLE_CLIP_VOLUME;
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_INVALID);
     events[1].kind = SND_SAMPLE_CLIP_STOP;
     clip.capacity = 1;
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == CONS32_DEVICE_INVALID);
-    CHECK(handle == SENTINEL && snd_next_deadline(&origin) == CONS32_DEVICE_PENDING);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == AEVUM_DEVICE_INVALID);
+    CHECK(handle == SENTINEL && snd_next_deadline(&origin) == AEVUM_DEVICE_PENDING);
     return true;
 }
 
@@ -95,12 +95,12 @@ static bool cancel_pending(void)
     CHECK(snd_time(&origin) == OK);
     origin = after(origin, START_LEAD);
     CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == OK);
-    CHECK(snd_sample_free(sample) == CONS32_DEVICE_BUSY && !playing(0));
+    CHECK(snd_sample_free(sample) == AEVUM_DEVICE_BUSY && !playing(0));
     CHECK(snd_sample_clip_cancel(handle) == OK);
-    CHECK(snd_sample_clip_cancel(handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_cancel(handle) == AEVUM_DEVICE_INVALID);
     CHECK(snd_sample_free(sample) == OK);
     CHECK(wait_until(after(origin, FIRST_EVENT + 8000u)) && snd_update() == OK);
-    CHECK(!playing(0) && snd_next_deadline(&origin) == CONS32_DEVICE_PENDING);
+    CHECK(!playing(0) && snd_next_deadline(&origin) == AEVUM_DEVICE_PENDING);
     return true;
 }
 
@@ -118,27 +118,27 @@ static bool replay_one_shot(uint32_t sample, bool delegated)
     CHECK(snd_time(&origin) == OK);
     origin = after(origin, START_LEAD);
     CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == OK);
-    CHECK(snd_sample_clip_at(&clip, 0, &origin, &other) == CONS32_DEVICE_BUSY && other == SENTINEL);
+    CHECK(snd_sample_clip_at(&clip, 0, &origin, &other) == AEVUM_DEVICE_BUSY && other == SENTINEL);
     events[0].value = 0;
     events[1].value = 255;
     events[2].value = 255;
     clip.play.rate = 0;
     CHECK(start(&origin));
-    CHECK(*CONS32_CHANNEL_RATE(0) == 0x10000u);
+    CHECK(*AEVUM_CHANNEL_RATE(0) == 0x10000u);
     CHECK(wait_until(after(origin, 180000u)));
-    CHECK(!playing(0) && *CONS32_CHANNEL_POSITION(0) == sizeof pcm);
-    CHECK(snd_sample_free(sample) == CONS32_DEVICE_BUSY);
+    CHECK(!playing(0) && *AEVUM_CHANNEL_POSITION(0) == sizeof pcm);
+    CHECK(snd_sample_free(sample) == AEVUM_DEVICE_BUSY);
     CHECK(wait_until(after(origin, FIRST_EVENT + 2600u)));
     CHECK(playing(0) == delegated);
-    CHECK(*CONS32_CHANNEL_VOLUME(0) == (delegated ? 225u : 100u));
+    CHECK(*AEVUM_CHANNEL_VOLUME(0) == (delegated ? 225u : 100u));
     CHECK(snd_update() == OK);
-    CHECK(playing(0) && *CONS32_CHANNEL_POSITION(0) < sizeof pcm);
-    CHECK(*CONS32_CHANNEL_RATE(0) == 0x15000u && *CONS32_CHANNEL_VOLUME(0) == 225u);
-    CHECK(*CONS32_CHANNEL_PAN(0) == 40u);
+    CHECK(playing(0) && *AEVUM_CHANNEL_POSITION(0) < sizeof pcm);
+    CHECK(*AEVUM_CHANNEL_RATE(0) == 0x15000u && *AEVUM_CHANNEL_VOLUME(0) == 225u);
+    CHECK(*AEVUM_CHANNEL_PAN(0) == 40u);
     CHECK(wait_until(after(origin, FIRST_EVENT + 26000u)) && snd_update() == OK);
-    CHECK(!playing(0) && *CONS32_CHANNEL_POSITION(0) < sizeof pcm);
-    CHECK(snd_sample_clip_cancel(handle) == CONS32_DEVICE_INVALID);
-    CHECK(snd_next_deadline(&origin) == CONS32_DEVICE_PENDING);
+    CHECK(!playing(0) && *AEVUM_CHANNEL_POSITION(0) < sizeof pcm);
+    CHECK(snd_sample_clip_cancel(handle) == AEVUM_DEVICE_INVALID);
+    CHECK(snd_next_deadline(&origin) == AEVUM_DEVICE_PENDING);
     return true;
 }
 
@@ -159,12 +159,12 @@ static bool steal_after_prefix(uint32_t sample)
         CHECK(snd_sample_play(&replacement, 2, &others[i]) == OK && (others[i] & 63u) == 5u + i);
     }
     CHECK(wait_until(after(origin, FIRST_EVENT + 18000u)) && snd_update() == OK);
-    CHECK(*CONS32_CHANNEL_RATE(4) == 0x17000u);
-    CHECK(snd_sample_play(&replacement, 0, &taken) == CONS32_DEVICE_BUSY && taken == SENTINEL);
+    CHECK(*AEVUM_CHANNEL_RATE(4) == 0x17000u);
+    CHECK(snd_sample_play(&replacement, 0, &taken) == AEVUM_DEVICE_BUSY && taken == SENTINEL);
     CHECK(snd_sample_play(&replacement, 1, &taken) == OK && (taken & 63u) == 4u);
-    CHECK(snd_sample_clip_cancel(handle) == CONS32_DEVICE_INVALID);
+    CHECK(snd_sample_clip_cancel(handle) == AEVUM_DEVICE_INVALID);
     CHECK(wait_until(after(origin, FIRST_EVENT + 940000u)) && snd_update() == OK);
-    CHECK(playing(4) && *CONS32_CHANNEL_RATE(4) == 0x10000u && *CONS32_CHANNEL_PAN(4) == 128u);
+    CHECK(playing(4) && *AEVUM_CHANNEL_RATE(4) == 0x10000u && *AEVUM_CHANNEL_PAN(4) == 128u);
     CHECK(snd_sample_stop(taken) == OK);
     for (uint32_t i = 0; i < 3; i++) {
         CHECK(snd_sample_stop(others[i]) == OK);
@@ -192,8 +192,8 @@ static bool refuse_list(uint32_t sample)
     CHECK(blocker > 0);
     CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == OK && start(&origin));
     CHECK(wait_until(after(origin, FIRST_EVENT + 8000u)));
-    CHECK(*CONS32_CHANNEL_VOLUME(0) == 100u);
-    CHECK(snd_update() == OK && *CONS32_CHANNEL_VOLUME(0) == 212u);
+    CHECK(*AEVUM_CHANNEL_VOLUME(0) == 100u);
+    CHECK(snd_update() == OK && *AEVUM_CHANNEL_VOLUME(0) == 212u);
     CHECK(snd_sample_clip_cancel(handle) == OK && !playing(0));
     CHECK(close_job((uint32_t)blocker) == 0);
     return true;
@@ -218,34 +218,34 @@ static bool recover_after_prefix(uint32_t sample)
     origin = after(origin, START_LEAD);
     CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == OK && start(&origin));
     CHECK(wait_until(after(origin, FIRST_EVENT + 8000u)));
-    CHECK(*CONS32_CHANNEL_VOLUME(0) == 201u);
+    CHECK(*AEVUM_CHANNEL_VOLUME(0) == 201u);
 
     /* Fault injection: an out-of-range staged segment rejects the next grouped
      * retrigger. The stationary sample keeps that invalid pending set latched. */
-    uint32_t address = *CONS32_CHANNEL_START(0);
-    *CONS32_CHANNEL_START(0) = SND_SAMPLE_BYTES - 1u;
-    *CONS32_CHANNEL_VOLUME(0) = 143u;
+    uint32_t address = *AEVUM_CHANNEL_START(0);
+    *AEVUM_CHANNEL_START(0) = SND_SAMPLE_BYTES - 1u;
+    *AEVUM_CHANNEL_VOLUME(0) = 143u;
 
     /* Waiting for another sound deadline must still observe this clip's earlier fault. */
     SndEdge other = after(origin, second + 8000000u);
     CHECK(snd_effect_sample_at(&effect, 0, &other, &pending) == OK);
     CHECK(snd_next_deadline(&deadline) == OK && deadline.low == other.low && deadline.high == other.high);
-    CHECK(snd_wait(&deadline) == CONS32_DEVICE_PENDING && snd_time(&woke) == OK);
+    CHECK(snd_wait(&deadline) == AEVUM_DEVICE_PENDING && snd_time(&woke) == OK);
     CHECK(woke.low - after(origin, second).low < 320000u);
-    CHECK(*CONS32_CHANNEL_PAN(0) == 128u && *CONS32_CHANNEL_POSITION(0) == 0);
-    *CONS32_CHANNEL_START(0) = address;
+    CHECK(*AEVUM_CHANNEL_PAN(0) == 128u && *AEVUM_CHANNEL_POSITION(0) == 0);
+    *AEVUM_CHANNEL_START(0) = address;
 
     /* A caller that keeps waiting without service consumes this notification only once. */
     deadline = after(woke, 32000u);
     CHECK(snd_wait(&deadline) == OK && snd_time(&woke) == OK);
     CHECK((int32_t)(woke.low - deadline.low) >= 0);
     CHECK(snd_effect_cancel(pending) == OK);
-    CHECK(snd_update() == OK && *CONS32_CHANNEL_PAN(0) == 231u);
-    CHECK(*CONS32_CHANNEL_VOLUME(0) == 143u);
+    CHECK(snd_update() == OK && *AEVUM_CHANNEL_PAN(0) == 231u);
+    CHECK(*AEVUM_CHANNEL_VOLUME(0) == 143u);
     CHECK(wait_until(after(origin, rate + 20000u)) && snd_update() == OK);
-    CHECK(*CONS32_CHANNEL_RATE(0) == 0x10000u);
+    CHECK(*AEVUM_CHANNEL_RATE(0) == 0x10000u);
     CHECK(wait_until(after(origin, stop + 20000u)) && snd_update() == OK);
-    CHECK(!playing(0) && snd_sample_clip_cancel(handle) == CONS32_DEVICE_INVALID);
+    CHECK(!playing(0) && snd_sample_clip_cancel(handle) == AEVUM_DEVICE_INVALID);
     return true;
 }
 
@@ -261,19 +261,19 @@ static bool shutdown_playing(uint32_t sample)
     CHECK(snd_sample_clip_at(&clip, 0, &origin, &handle) == OK && start(&origin));
     CHECK(playing(0) && snd_shutdown() == OK && !playing(0));
     CHECK(snd_init() == OK && wait_until(after(origin, FIRST_EVENT + 520000u)));
-    CHECK(!playing(0) && *CONS32_CHANNEL_PAN(0) == 128u);
-    CHECK(snd_next_deadline(&origin) == CONS32_DEVICE_PENDING);
-    CHECK(snd_sample_clip_cancel(handle) == CONS32_DEVICE_INVALID);
-    CHECK(snd_sample_free(sample) == CONS32_DEVICE_INVALID);
+    CHECK(!playing(0) && *AEVUM_CHANNEL_PAN(0) == 128u);
+    CHECK(snd_next_deadline(&origin) == AEVUM_DEVICE_PENDING);
+    CHECK(snd_sample_clip_cancel(handle) == AEVUM_DEVICE_INVALID);
+    CHECK(snd_sample_free(sample) == AEVUM_DEVICE_INVALID);
     return true;
 }
 
 int main(int argc, char **argv)
 {
-    uint32_t irq = *CONS32_IRQ_ENABLE;
+    uint32_t irq = *AEVUM_IRQ_ENABLE;
     bool force_cpu = argc > 1 && strcmp(argv[1], "cpu") == 0;
     if (force_cpu) {
-        *CONS32_IRQ_ENABLE = irq & ~(1u << 8);
+        *AEVUM_IRQ_ENABLE = irq & ~(1u << 8);
     }
     bool delegated = !force_cpu && (irq & (1u << 8)) != 0;
     uint32_t sample;
@@ -283,7 +283,7 @@ int main(int argc, char **argv)
               (!delegated || (refuse_list(sample) && recover_after_prefix(sample))) &&
               shutdown_playing(sample) && snd_shutdown() == OK;
     if (force_cpu) {
-        *CONS32_IRQ_ENABLE = irq;
+        *AEVUM_IRQ_ENABLE = irq;
     }
     if (ok) {
         Print("snd-sample-clip lifecycle passed\n");

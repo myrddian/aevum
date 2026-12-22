@@ -34,7 +34,7 @@ enum {
     FRAME_TRAP_RS_LIMIT,
     FRAME_TRAP_RS_BASE,
     FRAME_TRAP_RSP,
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     FRAME_REFUSAL_CAUSE,
 #endif
     FRAME_WORDS
@@ -99,7 +99,7 @@ static void record_crash(const Task *task)
     record[CRASH_BACKTRACE_COUNT] =
         trap_backtrace(task->entry->id, trap_frame[FRAME_RSP], trap_frame[FRAME_FP],
                        &record[CRASH_BACKTRACE]);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     record[CRASH_REFUSAL_CAUSE] = trap_frame[FRAME_REASON] == KTRAP_DEVICE_REFUSAL ?
                                   trap_frame[FRAME_REFUSAL_CAUSE] : 0;
 #endif
@@ -131,7 +131,7 @@ static bool can_recover(const Task *task)
            ((1u << reason) & guard->reason_mask) != 0 && trap_frame[FRAME_STATUS] == 1 &&
            trap_frame[FRAME_IE] == 1 && sched_trap_recoverable() && !fs_call_active(task) &&
            original_stacks(task->entry->id)
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
            && (reason != KTRAP_DEVICE_REFUSAL ||
                trap_guard_device_matches(task, trap_frame[FRAME_FAULT_ADDRESS],
                                          trap_frame[FRAME_REFUSAL_CAUSE]))
@@ -150,7 +150,7 @@ static void recover(Task *task)
     KTrapResult *result = &task->trap_result;
 
     task->trap_guard.recovery_entry = 0;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     task->trap_guard_address = 0;
     task->trap_guard_opcode = 0;
     task->trap_refusal_cause = trap_frame[FRAME_REASON] == KTRAP_DEVICE_REFUSAL ?
@@ -168,7 +168,7 @@ static void recover(Task *task)
     task->context[CONTEXT_PAIR_BASE] = pair_base;
     task->context[CONTEXT_PAIR_CURSOR] = pair_cursor;
     task->context[CONTEXT_PAIR_LIMIT] = pair_limit;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     task->context[CONTEXT_FAULT_COUNT] = __builtin_rdctx(11);
     task->context[CONTEXT_FAULT_FIRST] = __builtin_rdctx(12);
     task->context[CONTEXT_FAULT_KIND] = __builtin_rdctx(13);

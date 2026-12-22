@@ -6,8 +6,8 @@
 
 package debugui
 
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 import mu "vendor:microui"
 
 // The text-row grid the panes draw on, and the pointer on it. A pane body holds whole rows

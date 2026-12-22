@@ -15,7 +15,7 @@ microcode=$5
 disk_tool=$6
 source_disk=$7
 band_disk=${8:-}
-scratch=$(mktemp -d /tmp/cons32-lisp.XXXXXX)
+scratch=$(mktemp -d /tmp/aevum-lisp.XXXXXX)
 socket="$scratch/live.sock"
 desktop_pid=
 bridge_pid=
@@ -186,7 +186,7 @@ mkfifo "$scratch/requests"
 bridge_pid=$!
 exec 3>"$scratch/requests"
 request initialize '{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"lisp-desktop-test","version":"1"}}'
-expect '.result.serverInfo.name == "cons32-live"'
+expect '.result.serverInfo.name == "aevum-live"'
 printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}' >&3
 
 wait_console '' '/>'
@@ -206,12 +206,12 @@ command '/>' 'run /BIN/TST/HELLO' '/>' 'HELLO from HolyC32' 'exit 0'
 measure_pool 'shell after HELLO exit'
 [ "$pool_used" -eq "$shell_pages" ] || fail 'HELLO retained pool pages after exit'
 if [ -n "$band_disk" ]; then
-    command '/>' 'run lisp --seed' 'LISP>' 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
+    command '/>' 'run lisp --seed' 'LISP>' 'AEVUM Lisp bootstrap REPL. Type :quit to leave.'
     command 'LISP>' ':load /LISP/PRELUDE.LSP' 'LISP>'
     command 'LISP>' ':load /LISP/CONTROL.LSP' 'LISP>'
     command 'LISP>' ':load /LISP/COMPILER.LSP' 'LISP>'
 else
-    command '/>' 'run lisp' 'LISP>' 'CONS-32 Lisp native REPL. Type :quit to leave.'
+    command '/>' 'run lisp' 'LISP>' 'AEVUM Lisp native REPL. Type :quit to leave.'
     if grep -q '^Lisp compiler' "$scratch/console"; then fail 'cached boot rebuilt the compiler'; fi
 fi
 command 'LISP>' ':compile /LISP/BEFORE.LSP' 'LISP>'
@@ -272,7 +272,7 @@ rm "$scratch/screen.ppm"
 start_desktop "$scratch/warm.img" "$scratch/warm-out.img"
 wait_console '' 'LISP>'
 line_in_console "Lisp band restored: /SYS/LISP/WORLD.$slot generation $generation"
-line_in_console 'CONS-32 Lisp warm REPL. Type :quit to leave.'
+line_in_console 'AEVUM Lisp warm REPL. Type :quit to leave.'
 if grep -q '^Lisp compiler' "$scratch/console"; then fail 'warm boot attempted a rebuild'; fi
 cat "$scratch/console"
 if [ "$slot" = A ]; then

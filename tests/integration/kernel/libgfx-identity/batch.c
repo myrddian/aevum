@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_gfx.h>
+#include <aevum.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 
 #include "../libgfx/checkpoint.h"
@@ -16,7 +16,7 @@
  * only the V2 device has, its commit count and its front index, is read under the V2 driver
  * alone, at addresses written out here. */
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 #define CHECK(value) do { if (!(value)) return __LINE__; } while (0)
 
 #define GFX_STATUS ((const __device uint32_t *)0xF005C308u)
@@ -25,9 +25,9 @@
 
 static int32_t v2_driver(void)
 {
-    Cons32GfxCaps caps;
+    AevumGfxCaps caps;
 
-    return gfx_caps(&caps) == CONS32_DEVICE_OK && caps.driver == CONS32_GFX_DRIVER_V2;
+    return gfx_caps(&caps) == AEVUM_DEVICE_OK && caps.driver == AEVUM_GFX_DRIVER_V2;
 }
 
 /* A direct session is one raster on two pages. The first frame draws the page and a box, the
@@ -38,16 +38,16 @@ static int32_t direct_one_raster(void)
 {
     uint32_t frame = 0, fence = 0;
 
-    OK(gfx_open(CONS32_GFX_DIRECT_640, 0));
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
     OK(gfx_fill(0, 0, 640, 480, 1));
     OK(gfx_fill(20, 20, 100, 60, 2));
     OK(gfx_flush(0, &fence));
     OK(gfx_fill(200, 150, 90, 70, 3));
     OK(gfx_wait_frame(&frame));
     OK(gfx_fill(400, 300, 80, 50, 4));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_fill(60, 40, 400, 300, 0x70));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
     OK(gfx_present(&fence));
     (void)gfx_checkpoint(1);
     OK(gfx_close());
@@ -63,12 +63,12 @@ static int32_t batch_full(void)
     int32_t v2;
     uint32_t seq = 0, front = 0, fence = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     v2 = v2_driver();
     OK(gfx_fill(0, 0, 640, 480, 5));
     OK(gfx_flush(0, &fence));
     if (v2) {
-        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 0xffffffffu));
+        OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 0xffffffffu));
         seq = *COMMIT_SEQ;
         front = RASTER_FRONT(*GFX_STATUS);
     }
@@ -93,7 +93,7 @@ static int32_t present_fence(void)
 {
     uint32_t fences[3] = {0, 0, 0};
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     for (uint32_t i = 0; i < 3u; i++) {
         OK(gfx_fill(0, 0, 1024, 768, 14 + i));
         OK(gfx_fill((int32_t)(100u * i), 50, 80, 600, 20 + i));
@@ -113,7 +113,7 @@ static int32_t present_fence(void)
  * page, not only what the last part drew. */
 static int32_t direct_full(void)
 {
-    OK(gfx_open(CONS32_GFX_DIRECT_640, 0));
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, 0));
     OK(gfx_fill(0, 0, 640, 480, 30));
     OK(gfx_flush(0, NULL));
     for (int32_t i = 0; i < 230; i++) {

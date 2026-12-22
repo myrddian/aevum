@@ -4,16 +4,16 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_MUSIC_FIXTURE_H
-#define CONS32_SND_MUSIC_FIXTURE_H
+#ifndef AEVUM_SND_MUSIC_FIXTURE_H
+#define AEVUM_SND_MUSIC_FIXTURE_H
 
-#include <cons32.h>
-#include <cons32_snd.h>
+#include <aevum.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 
-#define OK CONS32_DEVICE_OK
-#define BUSY CONS32_DEVICE_BUSY
-#define PENDING CONS32_DEVICE_PENDING
+#define OK AEVUM_DEVICE_OK
+#define BUSY AEVUM_DEVICE_BUSY
+#define PENDING AEVUM_DEVICE_PENDING
 #define SCORE "/MUSIC/TEST.MOD"
 #define LARGE "/MUSIC/REPLACE.MOD"
 

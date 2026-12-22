@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#ifndef CONS32_SOUND_DSP_H
-#define CONS32_SOUND_DSP_H
+#ifndef AEVUM_SOUND_DSP_H
+#define AEVUM_SOUND_DSP_H
 
 #include "sound_internal.h"
 
@@ -28,7 +28,7 @@ enum dsp_word {
     DSP_END = DSP_DELAY + 32768
 };
 
-_Static_assert(DSP_BASE + DSP_END * 4 <= CONS32_VIDEO_OFFSET, "DSP fits compact private allocation");
+_Static_assert(DSP_BASE + DSP_END * 4 <= AEVUM_VIDEO_OFFSET, "DSP fits compact private allocation");
 
 enum dsp_mode { DSP_FACTORY, DSP_STOPPED, DSP_LOADING, DSP_PRIME, DSP_RUNNING, DSP_FAILED };
 enum dsp_command {

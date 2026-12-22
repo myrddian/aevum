@@ -8,9 +8,9 @@ package monitor
 
 import "core:fmt"
 import "core:os"
-import "cons32:simulator/hostfile"
-import "cons32:simulator/machine"
-import cpu "cons32:simulator/bindings"
+import "aevum:simulator/hostfile"
+import "aevum:simulator/machine"
+import cpu "aevum:simulator/bindings"
 
 // The host files the monitor reads and writes: native images, ROM, MMU handlers and snapshots.
 
@@ -65,7 +65,7 @@ restore_file :: proc(system: ^machine.Machine, path: string) -> bool {
 		} else if message := machine.snapshot_config_mismatch(system, data[:count]); message != "" {
 			fmt.eprintfln("%s: %s", path, message)
 		} else {
-			fmt.eprintfln("%s: invalid CONS-32 snapshot", path)
+			fmt.eprintfln("%s: invalid AEVUM snapshot", path)
 		}
 		return false
 	}

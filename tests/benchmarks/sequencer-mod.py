@@ -15,7 +15,7 @@ selected = Path.cwd() / 'build'
 
 def measure(build):
     disk = build / 'shell.img' if (build / 'shell.img').exists() else build / 'system.img'
-    with subprocess.Popen([build / 'cons32-mcp', '--disk', disk,
+    with subprocess.Popen([build / 'aevum-mcp', '--disk', disk,
                            build / 'kernel.c32n'], text=True, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as server:
         def send(method, params, ident=None):

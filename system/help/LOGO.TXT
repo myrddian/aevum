@@ -1,8 +1,8 @@
 usage: LOGO
 
 Type LOGO for full screen at the shell or a window on the desktop.
-You can also click LOGO at the top right or press F10 and enter LOGO.
-Click LOGO again to return to your drawing. F11 switches panes.
+You can also click the Logo icon on the desktop, or press F10 and enter
+LOGO. Do it again to return to your drawing. F11 switches panes.
 
 Type FD 100 and press Enter. Try REPEAT 4 [FD 60 RT 90].
 Up recalls your last command. CS clears the paper and returns home.

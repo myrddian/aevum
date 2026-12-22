@@ -109,13 +109,13 @@ with tempfile.TemporaryDirectory() as directory:
     image = str(Path(directory) / "gui.img")
     for graphics in ("v1", "v2"):
         shutil.copyfile("build/gui-v2.img" if graphics == "v2" else "build/gui-v1.img", image)
-        subprocess.run(["build/cons32-disk", image, "put", "build/clip-probe", "/WORK/CLIP"], check=True)
+        subprocess.run(["build/aevum-disk", image, "put", "build/clip-probe", "/WORK/CLIP"], check=True)
         saved = str(Path(directory) / f"{graphics}.img")
         sprite = Path(directory) / f"{graphics}.px"
-        with Machine("build/cons32-mcp", "build/kernel.c32n", image,
+        with Machine("build/aevum-mcp", "build/kernel.c32n", image,
                      "--graphics", "emulator_2" if graphics == "v2" else "emulator_1", "--disk-out", saved) as machine:
             run(machine)
-        subprocess.run(["build/cons32-disk", saved, "get", "/WORK/B.PX", str(sprite)], check=True)
+        subprocess.run(["build/aevum-disk", saved, "get", "/WORK/B.PX", str(sprite)], check=True)
         rows = ["0" * 16] * 16
         rows[6] = "0000000099990000"
         assert sprite.read_bytes() == ("\n".join(rows) + "\n").encode("ascii")

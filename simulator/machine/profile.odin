@@ -7,8 +7,8 @@
 package machine
 
 import "core:reflect"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 PROFILE_OPCODE_COUNT :: 256
 
@@ -67,15 +67,15 @@ profile_start :: proc(machine: ^Machine, options := Profile_Options{}) -> bool {
 	machine.profile = {
 		present = true,
 		active = true,
-		start_clock = cpu.cons32_cpu_observe(machine.cpu_state, .Clocks),
-		last_native_count = cpu.cons32_cpu_observe(machine.cpu_state, .Native_Count),
+		start_clock = cpu.aevum_cpu_observe(machine.cpu_state, .Clocks),
+		last_native_count = cpu.aevum_cpu_observe(machine.cpu_state, .Native_Count),
 	}
 	return true
 }
 
 // Freezes at the current edge without advancing the CPU. Repeated stops keep the same report.
 profile_stop :: proc(machine: ^Machine) -> bool {
-	clock := cpu.cons32_cpu_observe(machine.cpu_state, .Clocks)
+	clock := cpu.aevum_cpu_observe(machine.cpu_state, .Clocks)
 	profile := &machine.profile
 	if profile.active {
 		profile.end_clock = clock
@@ -116,7 +116,7 @@ profile_read :: proc(machine: ^Machine, from_opcode: u32, rows: []Profile_Row) -
 	}
 	end := profile.end_clock
 	if profile.active {
-		end = cpu.cons32_cpu_observe(machine.cpu_state, .Clocks)
+		end = cpu.aevum_cpu_observe(machine.cpu_state, .Clocks)
 	}
 	report := Profile_Report{
 		version = 1,
@@ -165,11 +165,11 @@ profile_row :: proc(opcode: u32, entry: Profile_Opcode, open: bool) -> Profile_R
 profile_edge :: proc(machine: ^Machine) {
 	profile := &machine.profile
 	state := machine.cpu_state
-	count := cpu.cons32_cpu_observe(state, .Native_Count)
+	count := cpu.aevum_cpu_observe(state, .Native_Count)
 	if count == profile.last_native_count {
 		return
 	}
-	clock := cpu.cons32_cpu_observe(state, .Clocks)
+	clock := cpu.aevum_cpu_observe(state, .Clocks)
 	opcode := observe(state, .IR)
 	if profile.dispatches == 0 {
 		profile.first_clock = clock

@@ -15,13 +15,13 @@
 /* The seven registers a session saves at open and restores at close. */
 static void display_read(uint32_t *words)
 {
-    words[0] = *CONS32_MODE;
-    words[1] = *CONS32_VIDEO_RASTER;
-    words[2] = *CONS32_PRESENT_CONTROL;
-    words[3] = *CONS32_PRESENT_ORIGIN;
-    words[4] = *CONS32_PRESENT_CLIP_ORIGIN;
-    words[5] = *CONS32_PRESENT_CLIP_SIZE;
-    words[6] = *CONS32_PRESENT_KEY;
+    words[0] = *AEVUM_MODE;
+    words[1] = *AEVUM_VIDEO_RASTER;
+    words[2] = *AEVUM_PRESENT_CONTROL;
+    words[3] = *AEVUM_PRESENT_ORIGIN;
+    words[4] = *AEVUM_PRESENT_CLIP_ORIGIN;
+    words[5] = *AEVUM_PRESENT_CLIP_SIZE;
+    words[6] = *AEVUM_PRESENT_KEY;
 }
 
 static int32_t display_is(const uint32_t *expected)
@@ -39,10 +39,10 @@ static int32_t display_is(const uint32_t *expected)
 static int32_t caps_v2(void)
 {
     uint32_t words[9] = {9, 9, 9, 9, 9, 9, 9, 9, 9};
-    Cons32GfxCaps *caps = (Cons32GfxCaps *)words;
+    AevumGfxCaps *caps = (AevumGfxCaps *)words;
 
     OK(gfx_caps(caps));
-    CHECK(caps->driver == CONS32_GFX_DRIVER_V2 && caps->tram_input == 524288u);
+    CHECK(caps->driver == AEVUM_GFX_DRIVER_V2 && caps->tram_input == 524288u);
     CHECK(caps->tram_map == 65536u && caps->tram_output == 32768u && caps->vram == 16777216u);
     CHECK(caps->asset_free == 8388608u && caps->reserved[0] == 0 && caps->reserved[1] == 0);
     CHECK(words[8] == 9);
@@ -54,20 +54,20 @@ static int32_t caps_v2(void)
 static int32_t open_close_v2(void)
 {
     uint32_t found[DISPLAY_WORDS], before[DISPLAY_WORDS];
-    Cons32GfxCaps closed;
+    AevumGfxCaps closed;
 
     display_read(found);
-    *CONS32_PRESENT_ORIGIN = 0x00030005u;
-    *CONS32_PRESENT_CLIP_ORIGIN = 0x00020001u;
-    *CONS32_PRESENT_CLIP_SIZE = 0x00C80140u;
-    *CONS32_PRESENT_KEY = 7u;
+    *AEVUM_PRESENT_ORIGIN = 0x00030005u;
+    *AEVUM_PRESENT_CLIP_ORIGIN = 0x00020001u;
+    *AEVUM_PRESENT_CLIP_SIZE = 0x00C80140u;
+    *AEVUM_PRESENT_KEY = 7u;
     display_read(before);
     CHECK(*FRAME_PUBLISHED == 0 && *COMMIT_SEQ == 0);
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     CHECK(caps_v2() == 0);
     CHECK(*FRAME_PUBLISHED == 1u && *FRAME_STARTED == 1u && *COMMIT_SEQ == 1u);
-    CHECK(*CONS32_VIDEO_RASTER == 1u && *CONS32_MODE == 0 && *CONS32_PRESENT_CONTROL == 0);
+    CHECK(*AEVUM_VIDEO_RASTER == 1u && *AEVUM_MODE == 0 && *AEVUM_PRESENT_CONTROL == 0);
     CHECK(SLOT(0)[0] == 0 && SLOT(0)[1] == 0x000C0000u && SLOT(0)[2] == 0x00180000u);
     CHECK(SLOT(0)[3] == 0x001CB000u && SLOT(0)[5] == 3u);
     CHECK(SLOT(1)[0] == 0 && SLOT(1)[1] == 0x03000400u && SLOT(1)[2] == 1024u);
@@ -75,19 +75,19 @@ static int32_t open_close_v2(void)
     CHECK(LIST[0] == FENCE && LIST[1] == JUMP_512);
     OK(gfx_close());
     CHECK(display_is(before) == 0);
-    CHECK(gfx_caps(&closed) == CONS32_DEVICE_INVALID && *FRAME_PUBLISHED == 1u);
+    CHECK(gfx_caps(&closed) == AEVUM_DEVICE_INVALID && *FRAME_PUBLISHED == 1u);
 
-    OK(gfx_open(CONS32_GFX_DIRECT_640, CONS32_GFX_TEXT_OVERLAY));
-    CHECK(*CONS32_VIDEO_RASTER == 0 && *CONS32_MODE == 2u && *FRAME_PUBLISHED == 2u);
+    OK(gfx_open(AEVUM_GFX_DIRECT_640, AEVUM_GFX_TEXT_OVERLAY));
+    CHECK(*AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 2u && *FRAME_PUBLISHED == 2u);
     CHECK(SLOT(0)[0] == 0x00220000u && SLOT(0)[1] == 0x002E0000u && SLOT(0)[5] == 3u);
     CHECK(SLOT(1)[1] == 0x01E00280u && SLOT(1)[2] == 640u && SLOT(2)[2] == 640u);
     OK(gfx_close());
     CHECK(display_is(before) == 0);
 
-    *CONS32_PRESENT_ORIGIN = found[3];
-    *CONS32_PRESENT_CLIP_ORIGIN = found[4];
-    *CONS32_PRESENT_CLIP_SIZE = found[5];
-    *CONS32_PRESENT_KEY = found[6];
+    *AEVUM_PRESENT_ORIGIN = found[3];
+    *AEVUM_PRESENT_CLIP_ORIGIN = found[4];
+    *AEVUM_PRESENT_CLIP_SIZE = found[5];
+    *AEVUM_PRESENT_KEY = found[6];
     return 0;
 }
 
@@ -96,12 +96,12 @@ static int32_t finish(uint32_t *result)
 {
     for (uint32_t i = 0; i < 600u; i++) {
         int32_t status = gfx_step(NULL, 0, result);
-        if (status != CONS32_DEVICE_PENDING) {
+        if (status != AEVUM_DEVICE_PENDING) {
             return status;
         }
         WaitFrame();
     }
-    return CONS32_DEVICE_PENDING;
+    return AEVUM_DEVICE_PENDING;
 }
 
 /* The synchronous drawing calls with interrupts off while the earlier flush has not started:
@@ -109,16 +109,16 @@ static int32_t finish(uint32_t *result)
 static int32_t busy_calls(void)
 {
     static const uint8_t bytes[16] = {1, 2, 3};
-    Cons32GfxBlit copy = {0, 0, 0, 0, 30, 30, 8, 8, 0};
-    Cons32GfxBand band = {40 * 256, 90 * 256, 0, 0, 100, 3, 7};
+    AevumGfxBlit copy = {0, 0, 0, 0, 30, 30, 8, 8, 0};
+    AevumGfxBand band = {40 * 256, 90 * 256, 0, 0, 100, 3, 7};
 
-    CHECK(gfx_rect(20, 20, 9, 9, 7) == CONS32_DEVICE_BUSY);
-    CHECK(gfx_line(0, 0, 9, 9, 7) == CONS32_DEVICE_BUSY);
-    CHECK(gfx_blit(&copy) == CONS32_DEVICE_BUSY);
-    CHECK(gfx_blit_key(&copy) == CONS32_DEVICE_BUSY);
-    CHECK(gfx_buffered_bands(&band, 1) == CONS32_DEVICE_BUSY);
-    CHECK(gfx_raster_copy(0, 0, bytes, 4, 4, 4) == CONS32_DEVICE_BUSY);
-    CHECK(gfx_text(0, 0, bytes, 3, 7, 8) == CONS32_DEVICE_BUSY);
+    CHECK(gfx_rect(20, 20, 9, 9, 7) == AEVUM_DEVICE_BUSY);
+    CHECK(gfx_line(0, 0, 9, 9, 7) == AEVUM_DEVICE_BUSY);
+    CHECK(gfx_blit(&copy) == AEVUM_DEVICE_BUSY);
+    CHECK(gfx_blit_key(&copy) == AEVUM_DEVICE_BUSY);
+    CHECK(gfx_buffered_bands(&band, 1) == AEVUM_DEVICE_BUSY);
+    CHECK(gfx_raster_copy(0, 0, bytes, 4, 4, 4) == AEVUM_DEVICE_BUSY);
+    CHECK(gfx_text(0, 0, bytes, 3, 7, 8) == AEVUM_DEVICE_BUSY);
     return 0;
 }
 
@@ -128,12 +128,12 @@ static int32_t step_forms(void)
 {
     uint32_t fence = 0, first = 0;
 
-    OK(gfx_open(CONS32_GFX_BUFFERED_640, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_640, 0));
     OK(gfx_fill_begin(0, 0, 640, 480, 1));
     OK(gfx_rect_begin(5, 5, 20, 20, 2));
-    CHECK(gfx_present_begin() == CONS32_DEVICE_PENDING);
-    CHECK(gfx_fill(0, 0, 4, 4, 3) == CONS32_DEVICE_BUSY);
-    CHECK(finish(&fence) == CONS32_DEVICE_OK && fence == 1u);
+    CHECK(gfx_present_begin() == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_fill(0, 0, 4, 4, 3) == AEVUM_DEVICE_BUSY);
+    CHECK(finish(&fence) == AEVUM_DEVICE_OK && fence == 1u);
 
     /* Force a real queue behind a long no-flip frame. */
     OK(gfx_fill(0, 0, 640, 480, 4));
@@ -143,36 +143,36 @@ static int32_t step_forms(void)
     uint32_t seq = *COMMIT_SEQ;
     __builtin_di();
     int32_t fill = gfx_fill(8, 0, 8, 8, 5);
-    int32_t flush = gfx_flush(CONS32_GFX_FLIP, &fence);
+    int32_t flush = gfx_flush(AEVUM_GFX_FLIP, &fence);
     int32_t others = busy_calls();
     __builtin_ei();
-    CHECK(fill == CONS32_DEVICE_BUSY && flush == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq);
+    CHECK(fill == AEVUM_DEVICE_BUSY && flush == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq);
     if (others != 0) {
         return others;
     }
-    CHECK(gfx_fill_begin(16, 0, 8, 8, 6) == CONS32_DEVICE_PENDING);
-    CHECK(gfx_fill(0, 0, 1, 1, 1) == CONS32_DEVICE_BUSY);
-    CHECK(finish(NULL) == CONS32_DEVICE_OK && gfx2_started(first));
+    CHECK(gfx_fill_begin(16, 0, 8, 8, 6) == AEVUM_DEVICE_PENDING);
+    CHECK(gfx_fill(0, 0, 1, 1, 1) == AEVUM_DEVICE_BUSY);
+    CHECK(finish(NULL) == AEVUM_DEVICE_OK && gfx2_started(first));
     __builtin_di();
     fill = gfx_fill(8, 0, 8, 8, 5);
     __builtin_ei();
-    CHECK(fill == CONS32_DEVICE_OK && *COMMIT_SEQ == seq);
+    CHECK(fill == AEVUM_DEVICE_OK && *COMMIT_SEQ == seq);
     /* The new batch holds the fill that waited and this one, and nothing of the busy calls. */
     CHECK(LIST[1] == 0x350000C0u && SLOT(192)[3] == 16u && SLOT(192)[7] == 6u);
     CHECK(LIST[2] == 0x350000C1u && SLOT(193)[3] == 8u && SLOT(193)[7] == 5u);
 
     /* A flush with the flip is a publication too: the session's second, and the present its
      * third. The damage lists follow the page each one frees. */
-    Cons32GfxRect areas[CONS32_GFX_DAMAGE_LIMIT];
+    AevumGfxRect areas[AEVUM_GFX_DAMAGE_LIMIT];
     uint32_t count = 0, generation = 0, later = 0;
-    OK(gfx_damage_read(areas, CONS32_GFX_DAMAGE_LIMIT, &count, &generation));
-    OK(gfx_flush(CONS32_GFX_FLIP, &first));
-    OK(gfx_damage_read(areas, CONS32_GFX_DAMAGE_LIMIT, &count, &later));
+    OK(gfx_damage_read(areas, AEVUM_GFX_DAMAGE_LIMIT, &count, &generation));
+    OK(gfx_flush(AEVUM_GFX_FLIP, &first));
+    OK(gfx_damage_read(areas, AEVUM_GFX_DAMAGE_LIMIT, &count, &later));
     CHECK(later != generation && first == *COMMIT_SEQ);
     OK(gfx_present(&fence));
     CHECK(fence == 3u && *COMMIT_SEQ == seq + 2u);
 
-    CHECK(gfx_present_begin() == CONS32_DEVICE_PENDING);
+    CHECK(gfx_present_begin() == AEVUM_DEVICE_PENDING);
     OK(gfx_close());
     CHECK((*GFX_CONTROL & 1u) != 0 && (*GFX_STATUS & 3u) == 0 && *COMMIT_SEQ == seq + 3u);
     return 0;

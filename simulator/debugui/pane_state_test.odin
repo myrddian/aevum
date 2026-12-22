@@ -8,8 +8,8 @@ package debugui
 
 import "core:fmt"
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 @(test)
 disassembly_can_show_export_and_elf_details :: proc(t: ^testing.T) {
@@ -78,7 +78,7 @@ panes_on_a_paused_bare_program :: proc(t: ^testing.T) {
 	expect_row(t, stacks, "BACKTRACE")
 
 	tasks := pane_text(&b, .Tasks)
-	expect_prefix(t, tasks[0], "no kernel view: no CONS-32 kernel")
+	expect_prefix(t, tasks[0], "no kernel view: no AEVUM kernel")
 	expect_row(t, tasks, "task table and crash record cannot be shown")
 }
 

@@ -5,9 +5,9 @@
 # Report the worst direct register path in each direction between devices.
 # A register in the machine wrapper terminates a path. No timing exceptions.
 package require ::quartus::project
-if {$argc != 1} {error "supply the fitted compact CONS32 directory"}
+if {$argc != 1} {error "supply the fitted compact AEVUM directory"}
 cd [lindex $argv 0]
-project_open CONS32
+project_open AEVUM
 create_timing_netlist
 read_sdc
 update_timing_netlist
@@ -74,7 +74,7 @@ set forbidden(cp) {pp_engine}
 set forbidden(pp_engine) {cp}
 set specific {mmio drain walker private_cpu cp pp_engine}
 foreach_in_collection macro [get_all_global_assignments -name VERILOG_MACRO] {
-    if {[lindex $macro 2] ne "CONS32_SPLIT_NATIVE=1"} {continue}
+    if {[lindex $macro 2] ne "AEVUM_SPLIT_NATIVE=1"} {continue}
     set regs(dirty_rows) [get_registers {*|machine|soc|cpu|datapath|local_data.cache|dirty_rows*}]
     set regs(copy_data) [get_registers {*|machine|csc|copy_data*}]
     set regs(ioctl_index) [get_registers {*|host|ioctl_index*}]

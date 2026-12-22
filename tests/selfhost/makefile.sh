@@ -21,7 +21,7 @@ for path in $1; do
 done
 shift
 
-echo "# /SRC/CC/MAKEFILE: CC, the compiler, built on CONS-32 from its own sources (ADR 0015)."
+echo "# /SRC/CC/MAKEFILE: CC, the compiler, built on AEVUM from its own sources (ADR 0015)."
 echo "# Generated from the Makefile's source list by tests/selfhost/makefile.sh."
 echo "HEADERS =$headers"
 

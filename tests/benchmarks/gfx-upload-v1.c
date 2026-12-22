@@ -9,7 +9,7 @@
 
 static int32_t prepare(void)
 {
-    OK(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
+    OK(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
     return 0;
 }
 
@@ -25,9 +25,9 @@ static int32_t upload(uint32_t bytes, uint32_t offset, bool locked)
     /* In the compatibility run give each large sample its own replay log.
      * Otherwise two 1 MiB payloads plus headers exhaust it during the second. */
     if (bytes == MIB) {
-        Cons32GfxCaps caps;
+        AevumGfxCaps caps;
         OK(gfx_caps(&caps));
-        if (caps.driver == CONS32_GFX_DRIVER_V2) {
+        if (caps.driver == AEVUM_GFX_DRIVER_V2) {
             OK(gfx_close());
             OK(prepare());
         }

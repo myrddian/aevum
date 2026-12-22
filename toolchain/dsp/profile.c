@@ -10,7 +10,7 @@ static void slot(const DspImage *img, unsigned clock, const char *section, unsig
                  unsigned pc)
 {
     printf("%4u  %-7s %2u %3u  ", clock, section, voice, pc);
-    cons32_dsp_decode(stdout, img->program[pc]);
+    aevum_dsp_decode(stdout, img->program[pc]);
     putchar('\n');
 }
 
@@ -43,22 +43,22 @@ static void schedule(const DspImage *img)
     }
 }
 
-void cons32_dsp_profile(const DspImage *img, bool detail)
+void aevum_dsp_profile(const DspImage *img, bool detail)
 {
     unsigned body = img->length[VOICE];
     unsigned ctrl = img->length[CONTROL];
     unsigned effects = img->length[FX];
-    unsigned issues = cons32_dsp_issues(img);
-    unsigned gaps = cons32_dsp_gaps(img);
+    unsigned issues = aevum_dsp_issues(img);
+    unsigned gaps = aevum_dsp_gaps(img);
     unsigned used = issues + gaps;
     unsigned first = FIRST_ISSUE + ctrl + (ctrl ? 8 : 0);
     unsigned ceiling = (DSP_BUDGET - gaps - ctrl - effects) / body;
     ceiling = ceiling > 32 ? 32 : ceiling - ceiling % 4;
 
     printf("revision %u  patch 0x%08" PRIx32 "  shape 0x%08" PRIx32 "\n",
-           img->version, img->patch, cons32_dsp_shape(img));
+           img->version, img->patch, aevum_dsp_shape(img));
     printf("voices %u  body %u  control %u  fx %u  stride %u\n",
-           img->voices, body, ctrl, effects, cons32_dsp_stride(img->voices));
+           img->voices, body, ctrl, effects, aevum_dsp_stride(img->voices));
     printf("issues %u  high-water %u  handoff %u  clocks %u/%u  unused %u\n", issues,
            issues, gaps, used, DSP_BUDGET, DSP_BUDGET - used);
     printf("prime %u ticks  timing-only voice ceiling %u\n", effects ? 24 : 1, ceiling);

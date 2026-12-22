@@ -59,12 +59,12 @@ typedef struct {
 
 static void append(GfxQueueDraft *draft, const GfxCommand *command)
 {
-    if (draft->count == CONS32_GFX_QUEUE_LIMIT) {
+    if (draft->count == AEVUM_GFX_QUEUE_LIMIT) {
         draft->full = true;
         return;
     }
-    bool needs_source = command->operation != CONS32_BLIT_FILL &&
-                        command->operation != CONS32_BLIT_LINE;
+    bool needs_source = command->operation != AEVUM_BLIT_FILL &&
+                        command->operation != AEVUM_BLIT_LINE;
     if (command->destination.base != gfx_state.raster_base ||
         (needs_source && command->source.base != gfx_state.raster_base)) {
         draft->raster_only = false;
@@ -72,12 +72,12 @@ static void append(GfxQueueDraft *draft, const GfxCommand *command)
     store(draft->count++, command);
 }
 
-static void add_rectangles(GfxQueueDraft *draft, const Cons32GfxBlit *blit, uint32_t op)
+static void add_rectangles(GfxQueueDraft *draft, const AevumGfxBlit *blit, uint32_t op)
 {
     GfxSurface source, destination;
     GfxBox box;
     int32_t sx, sy;
-    if (op == CONS32_GFX_QUEUE_FILL) {
+    if (op == AEVUM_GFX_QUEUE_FILL) {
         gfx_surface(blit->destination, &destination);
         source = destination;
         GfxBox area = gfx_box(blit->destination_x, blit->destination_y, blit->width, blit->height);
@@ -97,8 +97,8 @@ static void add_rectangles(GfxQueueDraft *draft, const Cons32GfxBlit *blit, uint
 
     uint32_t width = (uint32_t)(box.right - box.left);
     uint32_t height = (uint32_t)(box.bottom - box.top);
-    uint32_t operands = op == CONS32_GFX_QUEUE_FILL ? 1u : 2u;
-    bool reverse = op != CONS32_GFX_QUEUE_FILL && source.base == destination.base &&
+    uint32_t operands = op == AEVUM_GFX_QUEUE_FILL ? 1u : 2u;
+    bool reverse = op != AEVUM_GFX_QUEUE_FILL && source.base == destination.base &&
                    (box.top > sy || (box.top == sy && box.left > sx));
     for (uint32_t done = 0; done < height;) {
         uint32_t rows = gfx_band_rows(width, height - done, operands);
@@ -106,13 +106,13 @@ static void add_rectangles(GfxQueueDraft *draft, const Cons32GfxBlit *blit, uint
         GfxCommand command = {
             {0, 0, 0},
             gfx_operand(&destination, box.left, box.top + top),
-            CONS32_PACK_XY(width, rows),
-            op == CONS32_GFX_QUEUE_COPY ? 0u : blit->key,
+            AEVUM_PACK_XY(width, rows),
+            op == AEVUM_GFX_QUEUE_COPY ? 0u : blit->key,
             gfx_state.logic,
             0,
             op,
         };
-        if (op != CONS32_GFX_QUEUE_FILL) {
+        if (op != AEVUM_GFX_QUEUE_FILL) {
             command.source = gfx_operand(&source, sx, sy + top);
         }
         append(draft, &command);
@@ -122,12 +122,12 @@ static void add_rectangles(GfxQueueDraft *draft, const Cons32GfxBlit *blit, uint
 
 /* An expand's key holds the foreground in bits 7:0 and the background in bits 15:8, and bit 16
  * skips the background. The source is a 1-bit bitmap from its origin. */
-static bool add_expand(GfxQueueDraft *draft, const Cons32GfxBlit *blit)
+static bool add_expand(GfxQueueDraft *draft, const AevumGfxBlit *blit)
 {
     GfxExpand e;
-    uint32_t bg = (blit->key & CONS32_BLIT_TRANSPARENT) ? CONS32_GFX_TRANSPARENT
+    uint32_t bg = (blit->key & AEVUM_BLIT_TRANSPARENT) ? AEVUM_GFX_TRANSPARENT
                                                          : (blit->key >> 8) & 255u;
-    if (blit->destination != CONS32_GFX_RASTER || blit->source_x != 0 || blit->source_y != 0 ||
+    if (blit->destination != AEVUM_GFX_RASTER || blit->source_x != 0 || blit->source_y != 0 ||
         blit->key > 0x1ffffu ||
         !gfx_expand_resolve(blit->destination_x, blit->destination_y, blit->source, blit->width,
                             blit->height, blit->key & 255u, bg, &e)) {
@@ -150,11 +150,11 @@ static bool add_expand(GfxQueueDraft *draft, const Cons32GfxBlit *blit)
 
 /* A line runs from the destination point to the source point in colour `key`, on the raster
  * with the session clip at the whole page. */
-static bool add_line(GfxQueueDraft *draft, const Cons32GfxBlit *blit)
+static bool add_line(GfxQueueDraft *draft, const AevumGfxBlit *blit)
 {
     int32_t x0 = blit->destination_x;
     int32_t y0 = blit->destination_y;
-    if (blit->destination != CONS32_GFX_RASTER || blit->key > 255u ||
+    if (blit->destination != AEVUM_GFX_RASTER || blit->key > 255u ||
         !gfx_coordinates(x0, y0) || !gfx_coordinates(blit->source_x, blit->source_y) ||
         !gfx_line_hardware(x0, y0, blit->source_x, blit->source_y)) {
         return false;
@@ -164,25 +164,25 @@ static bool add_line(GfxQueueDraft *draft, const Cons32GfxBlit *blit)
     return true;
 }
 
-bool gfx_queue_rectangles_valid(const Cons32GfxBlit *blit, uint32_t op)
+bool gfx_queue_rectangles_valid(const AevumGfxBlit *blit, uint32_t op)
 {
     GfxSurface source, destination;
     if (!gfx_area_valid(blit->destination_x, blit->destination_y, blit->width, blit->height) ||
         !gfx_surface(blit->destination, &destination) ||
-        (op != CONS32_GFX_QUEUE_COPY && blit->key > 255u)) {
+        (op != AEVUM_GFX_QUEUE_COPY && blit->key > 255u)) {
         return false;
     }
-    if (op == CONS32_GFX_QUEUE_FILL) {
+    if (op == AEVUM_GFX_QUEUE_FILL) {
         return !destination.raster || gfx_state.route != 0;
     }
     return gfx_coordinates(blit->source_x, blit->source_y) && gfx_surface(blit->source, &source) &&
            ((!source.raster && !destination.raster) || gfx_state.route != 0);
 }
 
-Cons32DeviceStatus gfx_queue_begin(void)
+AevumDeviceStatus gfx_queue_begin(void)
 {
-    Cons32DeviceStatus status = GFX_V2() ? gfx_admit(false) : gfx_hardware_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = GFX_V2() ? gfx_admit(false) : gfx_hardware_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (GFX_V2()) {
@@ -191,7 +191,7 @@ Cons32DeviceStatus gfx_queue_begin(void)
     if (gfx_state.queue_handle == 0) {
         GfxSurface area;
         status = gfx_bitmap_alloc(1024u, GFX_QUEUE_ROWS, &gfx_state.queue_handle);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             gfx_state.queue_handle = 0;
             return status;
         }
@@ -200,7 +200,7 @@ Cons32DeviceStatus gfx_queue_begin(void)
     }
     /* A queue still running reads the descriptor area, so the new one waits for its end. */
     status = gfx_drain();
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         gfx_queue_close_seq();
         gfx_state.queue_count = 0;
         gfx_state.queue_open = true;
@@ -209,14 +209,14 @@ Cons32DeviceStatus gfx_queue_begin(void)
     return status;
 }
 
-Cons32DeviceStatus gfx_queue_add(const Cons32GfxBlit *blit, uint32_t op)
+AevumDeviceStatus gfx_queue_add(const AevumGfxBlit *blit, uint32_t op)
 {
-    if (!gfx_word_buffer(blit, sizeof(*blit)) || op < CONS32_GFX_QUEUE_COPY ||
-        op > CONS32_GFX_QUEUE_LINE) {
-        return CONS32_DEVICE_INVALID;
+    if (!gfx_word_buffer(blit, sizeof(*blit)) || op < AEVUM_GFX_QUEUE_COPY ||
+        op > AEVUM_GFX_QUEUE_LINE) {
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_hardware_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_hardware_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (GFX_V2()) {
@@ -224,9 +224,9 @@ Cons32DeviceStatus gfx_queue_add(const Cons32GfxBlit *blit, uint32_t op)
     }
     GfxQueueDraft draft = {gfx_state.queue_count, false, gfx_state.queue_raster_only};
     bool valid = gfx_state.queue_open;
-    if (valid && op == CONS32_GFX_QUEUE_EXPAND) {
+    if (valid && op == AEVUM_GFX_QUEUE_EXPAND) {
         valid = add_expand(&draft, blit);
-    } else if (valid && op == CONS32_GFX_QUEUE_LINE) {
+    } else if (valid && op == AEVUM_GFX_QUEUE_LINE) {
         valid = add_line(&draft, blit);
     } else if (valid) {
         valid = gfx_queue_rectangles_valid(blit, op);
@@ -235,32 +235,32 @@ Cons32DeviceStatus gfx_queue_add(const Cons32GfxBlit *blit, uint32_t op)
         }
     }
     if (!valid) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (draft.full) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     gfx_state.queue_count = draft.count;
     gfx_state.queue_raster_only = draft.raster_only;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Starts the queue once the Blitter and renderer are idle, at once or at the next vertical
  * blank. It returns when the queue is accepted; BlitWait or any later Blitter call waits for it. */
-Cons32DeviceStatus gfx_queue_submit(uint32_t flags)
+AevumDeviceStatus gfx_queue_submit(uint32_t flags)
 {
-    if (flags > CONS32_GFX_AT_VBLANK) {
-        return CONS32_DEVICE_INVALID;
+    if (flags > AEVUM_GFX_AT_VBLANK) {
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_hardware_idle();
-    if (status != CONS32_DEVICE_OK || !gfx_state.queue_open) {
-        return status != CONS32_DEVICE_OK ? status : CONS32_DEVICE_INVALID;
+    AevumDeviceStatus status = gfx_hardware_idle();
+    if (status != AEVUM_DEVICE_OK || !gfx_state.queue_open) {
+        return status != AEVUM_DEVICE_OK ? status : AEVUM_DEVICE_INVALID;
     }
     gfx_state.queue_open = false;
     /* The V2 driver keeps its entries, and their count, itself (v2_queue.c): its sessions leave
      * queue_count at 0, so the V1 driver's submit meets no test of the driver on its way. */
     if (gfx_state.queue_count == 0) {
-        return GFX_V2() ? gfx2_queue_submit(flags) : CONS32_DEVICE_OK;
+        return GFX_V2() ? gfx2_queue_submit(flags) : AEVUM_DEVICE_OK;
     }
     descriptor(gfx_state.queue_count - 1u)[11] = 0;
     if (gfx_queue_try_seq(flags, &status)) {
@@ -269,18 +269,18 @@ Cons32DeviceStatus gfx_queue_submit(uint32_t flags)
     do {
         uint32_t enabled = gfx_irq_save();
         status = gfx_guard(true);
-        if (status == CONS32_DEVICE_OK) {
-            *CONS32_BLIT_QUEUE_CONTROL = flags;
-            *CONS32_BLIT_QUEUE = (uint32_t)descriptor(0);
-            if (CONS32_QUEUE_RESULT(*CONS32_BLIT_QUEUE_STATUS) != 0) {
-                status = CONS32_DEVICE_CONFLICT;
+        if (status == AEVUM_DEVICE_OK) {
+            *AEVUM_BLIT_QUEUE_CONTROL = flags;
+            *AEVUM_BLIT_QUEUE = (uint32_t)descriptor(0);
+            if (AEVUM_QUEUE_RESULT(*AEVUM_BLIT_QUEUE_STATUS) != 0) {
+                status = AEVUM_DEVICE_CONFLICT;
             }
         }
         gfx_irq_restore(enabled);
-        if (status == CONS32_DEVICE_PENDING && enabled != 0) {
+        if (status == AEVUM_DEVICE_PENDING && enabled != 0) {
             gfx_wait(gfx_state.job.wait);
         }
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 

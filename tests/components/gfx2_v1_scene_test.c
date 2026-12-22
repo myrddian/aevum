@@ -44,7 +44,7 @@ static uint8_t *v2_published(const uint8_t *v1, const Rendering *rendering)
     gfx2_v1_build(v1, v2, &rendering->options);
     gfx2_v1_publish(v2);
     assert(gfx2_reg(v2, FRAME_COST) == gfx2_reg(v2, COMMIT_COST));
-    assert(cons32_devices_valid(v2) == 1);
+    assert(aevum_devices_valid(v2) == 1);
     return v2;
 }
 
@@ -87,7 +87,7 @@ static uint32_t list_count(uint8_t *v2, uint32_t opcode)
 
 static void scene_backgrounds(void)
 {
-    assert(cons32_devices_bytes(CONS32_GRAPHICS_V2, GFX2_V1_INPUT, GFX2_V1_MAP, GFX2_V1_OUTPUT,
+    assert(aevum_devices_bytes(AEVUM_GRAPHICS_V2, GFX2_V1_INPUT, GFX2_V1_MAP, GFX2_V1_OUTPUT,
                                 GFX2_V1_VRAM) == GFX2_V1_BYTES);
     scene_check(v1_scene_base, &plain48, 1);
 
@@ -97,7 +97,7 @@ static void scene_backgrounds(void)
     const uint8_t *reference = gfx2_v1_reference(v1);
     bool seen[256] = {false};
     uint32_t distinct = 0;
-    for (uint32_t i = 0; i < CONS32_SCENE_BYTES; i++) {
+    for (uint32_t i = 0; i < AEVUM_SCENE_BYTES; i++) {
         distinct += !seen[reference[i]];
         seen[reference[i]] = true;
     }
@@ -169,14 +169,14 @@ static void scene_compose(void)
     const uint8_t *reference = gfx2_v1_reference(v1);
     uint8_t *v2 = v2_published(v1, &plain48);
 
-    uint8_t *rgb = malloc(2 * CONS32_COMPOSE_MAX_BYTES);
+    uint8_t *rgb = malloc(2 * AEVUM_COMPOSE_MAX_BYTES);
     assert(rgb != NULL);
     uint32_t width, height;
     copper_compose(v1, rgb, 640, 480);
-    assert(cons32_video_compose(v2, rgb + CONS32_COMPOSE_MAX_BYTES, CONS32_COMPOSE_MAX_BYTES,
+    assert(aevum_video_compose(v2, rgb + AEVUM_COMPOSE_MAX_BYTES, AEVUM_COMPOSE_MAX_BYTES,
                                 &width, &height) == 1);
     assert(width == 640 && height == 480);
-    assert(memcmp(rgb, rgb + CONS32_COMPOSE_MAX_BYTES, 3 * 640 * 480) == 0);
+    assert(memcmp(rgb, rgb + AEVUM_COMPOSE_MAX_BYTES, 3 * 640 * 480) == 0);
     /* Display pixel (9, 6) is scene pixel (0, 0) in its palette colour. */
     copper_rgb(rgb, 640, 9, 6, v1_scene_noise(reference[0]) & 0xffffffu);
     free(rgb);
@@ -214,7 +214,7 @@ static void scene_cost_stable(void)
         assert((gfx2_reg(v2, GFX_STATUS) & SCENE_FRONT_BIT) != front);
         assert(gfx2_reg(v2, FRAME_COST) == cost && gfx2_reg(v2, COMMIT_COST) == cost);
         assert(gfx2_v1_equal(reference, v2, size));
-        assert(cons32_devices_valid(v2) == 1);
+        assert(aevum_devices_valid(v2) == 1);
         free(v2);
         free(v1);
     }

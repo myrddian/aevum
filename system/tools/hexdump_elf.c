@@ -57,17 +57,17 @@ static bool page_name(ElfPage *page, int32_t column, const char *name)
         uint8_t c = (uint8_t)*name;
 
         if (column >= page->width - 1) {
-            cons32_putc('\n');
+            aevum_putc('\n');
             if (!page_row(page)) {
                 return false;
             }
             Print("    ");
             column = 4;
         }
-        cons32_putc(c >= ' ' && c <= '~' ? c : '?');
+        aevum_putc(c >= ' ' && c <= '~' ? c : '?');
         column++;
     }
-    cons32_putc('\n');
+    aevum_putc('\n');
     return true;
 }
 
@@ -168,7 +168,7 @@ static bool show_relocations(ElfPage *page, const ElfObject *object, uint32_t re
     }
     for (i = 0; i < count; i++, records += ELF_REL_WORDS) {
         uint32_t index = records[1] >> 8;
-        const char *type = rel == ELF_REL_TEXT ? "R_CONS32_N32" : "R_CONS32_32";
+        const char *type = rel == ELF_REL_TEXT ? "R_AEVUM_N32" : "R_AEVUM_32";
         ElfSymbol symbol;
         int32_t column;
 
@@ -211,7 +211,7 @@ static void inspect(const ElfObject *object, int32_t operation)
     page.page_rows = height - 3;
     page.rows_left = page.page_rows;
     page_row(&page);
-    Print("ELF32 little-endian CONS-32 relocatable object (ISA 7)\n");
+    Print("ELF32 little-endian AEVUM relocatable object (ISA 7)\n");
     if ((operation == 1 || operation == 4) && !show_sections(&page, object)) {
         return;
     }
@@ -269,7 +269,7 @@ int32_t HexdumpElf(const char *path)
         }
         free(object.file);
     } else if (result == KERR_NOT_PROGRAM) {
-        Print("hexdump: '%s' is not a supported CONS-32 ELF object (use -r for raw bytes)\n", path);
+        Print("hexdump: '%s' is not a supported AEVUM ELF object (use -r for raw bytes)\n", path);
     } else {
         Print("hexdump: cannot inspect '%s' (error %d)\n", path, result);
     }

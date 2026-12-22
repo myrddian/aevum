@@ -201,7 +201,7 @@ uint64_t video_blit_start(uint8_t *state, uint32_t value)
     } else {
         video_blit_issue(state, value, 0, false, 0);
     }
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 /* A descriptor fetch edge of a queue does no other Blitter work. */

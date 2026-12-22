@@ -8,7 +8,7 @@
 #include "control.h"
 #include "music.h"
 #include "view.h"
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <kernel.h>
 #include <stddef.h>
 
@@ -35,7 +35,7 @@ bool rm_show(const FactoryView *view)
         floor_shown = 0;
         last_event = -1;
         if (!rm_scene_open() || !rm_hud_open() ||
-            (rm_compact ? !rm_flush() : gfx_present(NULL) != CONS32_DEVICE_OK)) {
+            (rm_compact ? !rm_flush() : gfx_present(NULL) != AEVUM_DEVICE_OK)) {
             rm_view_close();
             return false;
         }

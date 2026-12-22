@@ -153,7 +153,7 @@ static void printer(void)
     uint32_t i;
 
     for (i = 0;; i++) {
-        cons32_putc(i % 16u == 15u ? '\n' : 'p');
+        aevum_putc(i % 16u == 15u ? '\n' : 'p');
     }
 }
 
@@ -246,8 +246,8 @@ static void bench_trap(void)
 
 void KernelMain(void)
 {
-    PutcFn putc_fn = (PutcFn)export_named("cons32_putc");
-    PutsFn puts_fn = (PutsFn)export_named("cons32_puts");
+    PutcFn putc_fn = (PutcFn)export_named("aevum_putc");
+    PutsFn puts_fn = (PutsFn)export_named("aevum_puts");
     PrintFn print_fn = (PrintFn)export_named("Print");
     GotoFn goto_fn = (GotoFn)export_named("ConGoto");
     ClearFn clear_fn = (ClearFn)export_named("ConClear");

@@ -7,20 +7,20 @@
 #include "lease.h"
 
 #define TELL(value) OK(gfx_scene_palette_set(SIGNAL, value))
-#define WAIT(value) CHECK(received(CONS32_PALETTE, value))
+#define WAIT(value) CHECK(received(AEVUM_PALETTE, value))
 
 static int32_t lessee_refusals(void)
 {
     uint32_t fence = 0;
 
-    IS(gfx_open(CONS32_GFX_DIRECT_640, 0), CONS32_GFX_REFUSED);
-    OK(gfx_open(CONS32_GFX_DEFAULT, 0));
-    IS(gfx_fill(0, 0, 1, 1, 3), CONS32_GFX_REFUSED);
-    IS(gfx_palette_set(4, 0), CONS32_GFX_REFUSED);
-    IS(gfx_copper_begin(CONS32_GFX_COPPER_DISPLAY), CONS32_GFX_REFUSED);
-    IS(gfx_queue_begin(), CONS32_GFX_REFUSED);
-    IS(gfx_present(&fence), CONS32_GFX_REFUSED);
-    IS(gfx_flush(CONS32_GFX_FLIP, &fence), CONS32_GFX_REFUSED);
+    IS(gfx_open(AEVUM_GFX_DIRECT_640, 0), AEVUM_GFX_REFUSED);
+    OK(gfx_open(AEVUM_GFX_DEFAULT, 0));
+    IS(gfx_fill(0, 0, 1, 1, 3), AEVUM_GFX_REFUSED);
+    IS(gfx_palette_set(4, 0), AEVUM_GFX_REFUSED);
+    IS(gfx_copper_begin(AEVUM_GFX_COPPER_DISPLAY), AEVUM_GFX_REFUSED);
+    IS(gfx_queue_begin(), AEVUM_GFX_REFUSED);
+    IS(gfx_present(&fence), AEVUM_GFX_REFUSED);
+    IS(gfx_flush(AEVUM_GFX_FLIP, &fence), AEVUM_GFX_REFUSED);
     CHECK(fence == 0);
     return 0;
 }
@@ -35,15 +35,15 @@ static int32_t released(uint32_t first)
     WAIT(RELEASE);
     if (v2_driver()) {
         /* READY follows publication. The owner now keeps the renderer busy. */
-        OK(gfx_frame_wait(first, CONS32_GFX_FRAME_PUBLISHED, 0));
+        OK(gfx_frame_wait(first, AEVUM_GFX_FRAME_PUBLISHED, 0));
     } else {
         WaitFrame();
     }
     OK(gfx_scene_submit(&fence));
     if (v2_driver()) {
-        IS(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 0), CONS32_DEVICE_PENDING);
+        IS(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 0), AEVUM_DEVICE_PENDING);
         TELL(SUBMITTED);
-        IS(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, 1000), CONS32_DEVICE_CONFLICT);
+        IS(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, 1000), AEVUM_DEVICE_CONFLICT);
         TELL(DISCARDED);
         WAIT(REOPEN);
     }
@@ -61,7 +61,7 @@ static int32_t pending_kill(void)
     WAIT(KILL);
     if (v2_driver()) {
         OK(gfx_scene_submit(&fence));
-        IS(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 0), CONS32_DEVICE_PENDING);
+        IS(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 0), AEVUM_DEVICE_PENDING);
     }
     TELL(SUBMITTED);
     for (;;) {
@@ -87,14 +87,14 @@ static int32_t run(bool kill)
     OK(gfx_scene_size(160, 120, 1));
     if (v2_driver()) {
         /* The owner's 64th transfer still occupies the first sprite slot. */
-        IS(gfx_scene_submit(&fence), CONS32_DEVICE_BUSY);
+        IS(gfx_scene_submit(&fence), AEVUM_DEVICE_BUSY);
         CHECK(fence == 0);
         TELL(BLOCKED);
         WAIT(START);
     }
     OK(gfx_scene_submit(&fence));
     if (v2_driver()) {
-        OK(gfx_frame_wait(fence, CONS32_GFX_FRAME_PUBLISHED, FOREVER));
+        OK(gfx_frame_wait(fence, AEVUM_GFX_FRAME_PUBLISHED, FOREVER));
     } else {
         OK(gfx_scene_wait(fence));
     }
@@ -110,13 +110,13 @@ static int32_t run(bool kill)
     TELL(SHOWN);
     WAIT(RETURN);
     CHECK(SceneReturn() == 0);
-    IS(gfx_scene_poll(fence), CONS32_DEVICE_CONFLICT);
+    IS(gfx_scene_poll(fence), AEVUM_DEVICE_CONFLICT);
     if (v2_driver()) {
-        Cons32GfxFrame frame;
-        IS(gfx_frame_status(&frame), CONS32_DEVICE_CONFLICT);
-        IS(gfx_frame_wait(fence, CONS32_GFX_FRAME_STARTED, 0), CONS32_DEVICE_CONFLICT);
+        AevumGfxFrame frame;
+        IS(gfx_frame_status(&frame), AEVUM_DEVICE_CONFLICT);
+        IS(gfx_frame_wait(fence, AEVUM_GFX_FRAME_STARTED, 0), AEVUM_DEVICE_CONFLICT);
     }
-    IS(gfx_scene_size(32, 32, 0), CONS32_DEVICE_CONFLICT);
+    IS(gfx_scene_size(32, 32, 0), AEVUM_DEVICE_CONFLICT);
     OK(gfx_close());
     return 0;
 }

@@ -4,14 +4,14 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_TYPE_H
-#define CONS32_COMPILER_TYPE_H
+#ifndef AEVUM_COMPILER_TYPE_H
+#define AEVUM_COMPILER_TYPE_H
 
 #include "arena.h"
 #include "token.h"
 
 /*
- * C types on CONS-32: char is 1 byte and signed, short 2, int, long and pointers 4, _Bool 1.
+ * C types on AEVUM: char is 1 byte and signed, short 2, int, long and pointers 4, _Bool 1.
  * long and int have the same width but stay distinct types, so long + unsigned int is
  * unsigned long (C99 6.3.1.8). Floating types, long long and VLAs never reach a Type.
  */
@@ -60,7 +60,7 @@ typedef struct Record {
     Type *variants;
 } Record;
 
-/* The kinds of volatile in Type.is_volatile (docs/adr/0035-value-model.md#source-tags). Each
+/* The kinds of volatile in Type.is_volatile (archive/adr/0035-value-model.md#source-tags). Each
  * makes every access a fresh read; they differ in what they document and, for __device, in that
  * accesses are never merged, dropped or reordered relative to each other. */
 #define QUAL_VOLATILE 1u /* volatile */

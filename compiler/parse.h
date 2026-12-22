@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_PARSE_H
-#define CONS32_COMPILER_PARSE_H
+#ifndef AEVUM_COMPILER_PARSE_H
+#define AEVUM_COMPILER_PARSE_H
 
 /* Shared state of the parser and checker: parse_*.c, scope.c, sema*.c and init. */
 
@@ -30,7 +30,7 @@ typedef struct Scope {
 } Scope;
 
 /* Recursive constructs whose depth is capped, so that deep input cannot exhaust the stack (the
- * return stack on CONS-32 is 1 MB). C99 5.2.4.1 asks for 63 nested parentheses and 127
+ * return stack on AEVUM is 1 MB). C99 5.2.4.1 asks for 63 nested parentheses and 127
  * nested blocks; the cap is MAX_NESTING of each kind. */
 typedef enum NestKind {
     NEST_EXPR,

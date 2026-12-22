@@ -10,23 +10,23 @@ WIN_ODIN = $(ODIN) build $< $(ODIN_FLAGS) $(ODIN_STYLE) -vet -out:$@
 WIN_OBJECTS = build/hw/cpu-unit.obj $(patsubst build/devices/%.o,build/hw/%.obj,$(DEVICE_OBJECTS))
 
 .PHONY: windows-host
-windows-host: build/cons32cc.exe build/cons32-ld.exe build/cons32-lispcache.exe build/logo-book.exe \
-              build/railball/skater-art.exe build/cons32-modgen.exe build/cons32-disk.exe \
-              build/cons32-native.exe build/cons32-fontgen.exe build/cons32-microasm.exe
+windows-host: build/aevumcc.exe build/aevum-ld.exe build/aevum-lispcache.exe build/logo-book.exe \
+              build/railball/skater-art.exe build/aevum-modgen.exe build/aevum-disk.exe \
+              build/aevum-native.exe build/aevum-fontgen.exe build/aevum-microasm.exe
 
-build/cons32-fontgen.exe: tools/fontgen $(wildcard tools/fontgen/*.odin)
+build/aevum-fontgen.exe: tools/fontgen $(wildcard tools/fontgen/*.odin)
 	$(WIN_ODIN)
 
-build/cons32-microasm.exe: toolchain/microassembler $(wildcard toolchain/microassembler/*.odin) $(MICROCODE_SOURCES)
+build/aevum-microasm.exe: toolchain/microassembler $(wildcard toolchain/microassembler/*.odin) $(MICROCODE_SOURCES)
 	$(WIN_ODIN)
 
-build/cons32-native.exe: toolchain/native $(wildcard toolchain/native/*.odin) $(NATIVE_SOURCES)
+build/aevum-native.exe: toolchain/native $(wildcard toolchain/native/*.odin) $(NATIVE_SOURCES)
 	$(WIN_ODIN)
 
-build/cons32-disk.exe: toolchain/disk $(wildcard toolchain/disk/*.odin)
+build/aevum-disk.exe: toolchain/disk $(wildcard toolchain/disk/*.odin)
 	$(WIN_ODIN)
 
-build/cons32-modgen.exe: tools/modgen $(wildcard tools/modgen/*.odin)
+build/aevum-modgen.exe: tools/modgen $(wildcard tools/modgen/*.odin)
 	$(WIN_ODIN)
 
 # Host tools have separate object directories because their source names overlap.
@@ -36,14 +36,14 @@ define windows_tool
 	cl $(WIN_CFLAGS) $(2) /Fo$@-obj/ /Fe$@ @$@.rsp /link /STACK:16777216
 endef
 
-build/cons32cc.exe: $(SSA_MODE_STAMP) $(COMPILER_SOURCES) $(COMPILER_HEADERS)
-	$(call windows_tool,$(COMPILER_SOURCES),/DCONS32CC_SSA_DEFAULT=$(CONS32CC_SSA))
+build/aevumcc.exe: $(SSA_MODE_STAMP) $(COMPILER_SOURCES) $(COMPILER_HEADERS)
+	$(call windows_tool,$(COMPILER_SOURCES),/DAEVUMCC_SSA_DEFAULT=$(AEVUMCC_SSA))
 
-build/cons32-ld.exe: $(LD_SOURCES) $(LD_HEADERS) compiler/sys_host.c
+build/aevum-ld.exe: $(LD_SOURCES) $(LD_HEADERS) compiler/sys_host.c
 	$(call windows_tool,$(LD_SOURCES) compiler/sys_host.c,/Icompiler)
 
-build/cons32-lispcache.exe: WIN_CFLAGS += /wd4311 /wd4312
-build/cons32-lispcache.exe: $(LISP_HOST_SOURCES) $(LISP_HEADERS) tools/lispcache/cons32.h $(KERNEL_HEADERS)
+build/aevum-lispcache.exe: WIN_CFLAGS += /wd4311 /wd4312
+build/aevum-lispcache.exe: $(LISP_HOST_SOURCES) $(LISP_HEADERS) tools/lispcache/aevum.h $(KERNEL_HEADERS)
 	$(call windows_tool,$(LISP_HOST_SOURCES),/DLISP_HOST_COMPILER /Itools/lispcache /Isystem/lisp /Ikernel/include)
 
 build/railball/skater-art.exe: $(RAILBALL_ART) $(wildcard $(RAILBALL_DIR)/*.h) | build/railball
@@ -81,12 +81,12 @@ windows-desktop: build/cpu-unit.c build/font8x16.h build/font8x16.bin build/nati
 ifeq ($(WIN_PROFILE),1)
 	mkdir -p build/pgo
 	$(WIN_CPU) /clang:-fprofile-instr-generate /Fobuild/hw/cpu-unit.obj
-	lib /nologo /OUT:build/pgo/libcons32.a @build/lib.rsp
+	lib /nologo /OUT:build/pgo/libaevum.a @build/lib.rsp
 	$(ODIN) build tools/emulatorbench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed \
-	    -define:CONS32_PGO_TRAIN=true -out:build/pgo/train.exe \
+	    -define:AEVUM_PGO_TRAIN=true -out:build/pgo/train.exe \
 	    -extra-linker-flags:"/include:__llvm_profile_runtime clang_rt.profile-x86_64.lib"
 	rm -f build/pgo/cpu.profraw
-	CONS32_EMULATOR_MIN_MHZ=0 CONS32_EMULATOR_DEBUG= CONS32_BUS_IDLE_RUNS= CONS32_EMULATOR_GRAPHICS=emulator_2 \
+	AEVUM_EMULATOR_MIN_MHZ=0 AEVUM_EMULATOR_DEBUG= AEVUM_BUS_IDLE_RUNS= AEVUM_EMULATOR_GRAPHICS=emulator_2 \
 	    LLVM_PROFILE_FILE=build/pgo/cpu.profraw build/pgo/train.exe build/kernel.c32n $(WIN_TRAIN)
 	llvm-profdata merge -o build/pgo/cpu.profdata build/pgo/cpu.profraw
 	$(WIN_CPU) /clang:-fprofile-instr-use=build/pgo/cpu.profdata \
@@ -94,8 +94,8 @@ ifeq ($(WIN_PROFILE),1)
 else
 	cl $(WIN_CFLAGS) $(CPPFLAGS) /c build/cpu-unit.c /Fobuild/hw/cpu-unit.obj
 endif
-	lib /nologo /OUT:build/libcons32.a @build/lib.rsp
-	$(ODIN) build simulator/desktop $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:build/cons32-desktop.exe
+	lib /nologo /OUT:build/libaevum.a @build/lib.rsp
+	$(ODIN) build simulator/desktop $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -out:build/aevum-desktop.exe
 
 .PHONY: windows-fixtures
 windows-fixtures: build/memory-demo.c32u build/pairs-demo.c32n build/graphics-v2-fill.c32n \

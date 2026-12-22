@@ -70,10 +70,10 @@ static void write_image(const Program *p, const char *path)
 {
     FILE *f = fopen(path, "wb");
     assert(f && fwrite("C32U\3\0\0\0", 1, 8, f) == 8);
-    for (unsigned i = 0; i < CONS32_CONTROL_WORDS; i++) {
+    for (unsigned i = 0; i < AEVUM_CONTROL_WORDS; i++) {
         for (unsigned j = 0; j < 8; j++) assert(fputc((int)(p->control[i] >> (8 * j) & 255), f) != EOF);
     }
-    for (unsigned i = 0; i < CONS32_DISPATCH_WORDS; i++) {
+    for (unsigned i = 0; i < AEVUM_DISPATCH_WORDS; i++) {
         assert(fputc(p->dispatch[i] & 255, f) != EOF && fputc(p->dispatch[i] >> 8, f) != EOF);
     }
     assert(fclose(f) == 0);
@@ -89,7 +89,7 @@ int main(int argc, char **argv)
     assert(commands || ram_peer || strcmp(argv[2], "scratch") == 0);
     Program p;
     if (commands) command_program(&p, conflict ? 718 : waits ? 720 : 0);
-    else make_program(&p, ram_peer ? PEER : CONS32_BLIT_SCRATCH_BASE);
+    else make_program(&p, ram_peer ? PEER : AEVUM_BLIT_SCRATCH_BASE);
     write_image(&p, argv[1]);
     Bench b;
     bench_init(&b, &p);
@@ -97,19 +97,19 @@ int main(int argc, char **argv)
     cpu->list_bus.enabled = true;
     ListChannel *ch = &cpu->list.channels[0];
     ch->config = (ListConfig){.authority = LIST_GRAPHICS, .data_base = DATA, .data_bytes = 4 * WORDS,
-                              .graphics_base = CONS32_BLIT_SCRATCH_BASE, .graphics_bytes = 4 * WORDS};
+                              .graphics_base = AEVUM_BLIT_SCRATCH_BASE, .graphics_bytes = 4 * WORDS};
     if (commands) ch->config = (ListConfig){.authority = LIST_SOUND | 0x100};
     unsigned writes = 0;
-    while (cpu->exec.phase != CONS32_HALTED) {
-        assert(cpu->exec.phase != CONS32_FAULTED && cpu->exec.clocks < 4096);
+    while (cpu->exec.phase != AEVUM_HALTED) {
+        assert(cpu->exec.phase != AEVUM_FAULTED && cpu->exec.clocks < 4096);
         uint32_t bus[8];
         list_bench_step(&b, bus);
         // Public v12 admits a scratch peer. Rebind the admitted window for the ordinary-RAM FPGA profile.
         if (ram_peer && ch->state == LIST_ACCEPTED) ch->config.graphics_base = PEER;
         if (conflict && cpu->exec.clocks == 718) {
-            assert(bus[5] == 1 && bus[0] == CONS32_BUS_READ && bus[7] == 0);
+            assert(bus[5] == 1 && bus[0] == AEVUM_BUS_READ && bus[7] == 0);
         }
-        if (commands && bus[5] == 2 && bus[0] == CONS32_BUS_WRITE && bus[7] == 1) {
+        if (commands && bus[5] == 2 && bus[0] == AEVUM_BUS_WRITE && bus[7] == 1) {
             assert(bus[1] == VOICE);
             if (bus[2] == 0x4321) assert(cpu->exec.clocks == (conflict ? 720u : 721u));
             fprintf(stderr, "C MOVE %x on edge %llu\n", bus[2], (unsigned long long)cpu->exec.clocks);

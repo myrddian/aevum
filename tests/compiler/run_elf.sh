@@ -117,7 +117,7 @@ elf_data_word() {
     done
 }
 
-# &array[3] in a static initializer: one R_CONS32_32 in .rel.data naming array, and 12 in place
+# &array[3] in a static initializer: one R_AEVUM_32 in .rel.data naming array, and 12 in place
 # in the .data word at its r_offset.
 run_elf_addend() {
     name="elf addend"

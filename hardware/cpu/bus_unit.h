@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_BUS_UNIT_H
-#define CONS32_BUS_UNIT_H
+#ifndef AEVUM_BUS_UNIT_H
+#define AEVUM_BUS_UNIT_H
 
 #include "cpu_state.h"
 

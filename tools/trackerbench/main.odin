@@ -10,8 +10,8 @@ import "core:encoding/endian"
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 CAPTURE_START :: 96_000_000
 CAPTURE_EDGES :: 96_000_000
@@ -121,7 +121,7 @@ observe_store :: proc(system: ^machine.Machine, trial: ^Trial, bus: cpu.Machine_
 		trial.voices |= 1 << (index / 64)
 	}
 	actual_sample: u32
-	if cpu.cons32_machine_seq_peek(system.cpu_state, &system.devices[0], SAMPLE_COUNTER, &actual_sample) == 0 ||
+	if cpu.aevum_machine_seq_peek(system.cpu_state, &system.devices[0], SAMPLE_COUNTER, &actual_sample) == 0 ||
 	   u64(actual_sample) != u64(clock) * SAMPLE_RATE / CLOCK_RATE {
 		return false
 	}
@@ -151,12 +151,12 @@ collect :: proc(system: ^machine.Machine, trial: ^Trial, selected: bool) -> bool
 	if !sequence_unused(system) || !machine.send_mail(system, CAPTURE_START + CAPTURE_EDGES) {
 		return false
 	}
-	initial_dispatches := cpu.cons32_cpu_observe(system.cpu_state, .Native_Count)
+	initial_dispatches := cpu.aevum_cpu_observe(system.cpu_state, .Native_Count)
 	for delta in 1 ..= CAPTURE_EDGES {
-		phase := cpu.Phase(cpu.cons32_cpu_observe(system.cpu_state, .Phase))
+		phase := cpu.Phase(cpu.aevum_cpu_observe(system.cpu_state, .Phase))
 		trial.active += u64(phase != .Interrupt_Wait)
 		bus: cpu.Machine_Bus_Report
-		event := cpu.cons32_machine_step(system.cpu_state, &system.ram[0], &system.rom[0],
+		event := cpu.aevum_machine_step(system.cpu_state, &system.ram[0], &system.rom[0],
 			system.ram_bytes, &system.devices[0], &bus)
 		if event == .Trapped || event == .Idle || (!selected && bus.source > 1) {
 			return false
@@ -178,7 +178,7 @@ collect :: proc(system: ^machine.Machine, trial: ^Trial, selected: bool) -> bool
 			}
 		}
 	}
-	trial.dispatches = cpu.cons32_cpu_observe(system.cpu_state, .Native_Count) - initial_dispatches
+	trial.dispatches = cpu.aevum_cpu_observe(system.cpu_state, .Native_Count) - initial_dispatches
 	return len(trial.pcm) == 2 * SAMPLE_RATE * (CAPTURE_EDGES / CLOCK_RATE) && trial.writes > 0 &&
 	       (selected || sequence_unused(system))
 }
@@ -232,7 +232,7 @@ run :: proc() -> bool {
 	strings.write_string(&trial.live.commits, "edge\tchannel\tgeneration\tprogress\tpc\tcount\tstores\n")
 	if !collect(&system, &trial, os.args[4] == "list") {
 		fmt.eprintfln("Capture failed at guest edge %d, guest error line %d, update %d, writes %d",
-			cpu.cons32_cpu_observe(system.cpu_state, .Clocks), word(&system, .Error), trial.count, trial.writes)
+			cpu.aevum_cpu_observe(system.cpu_state, .Clocks), word(&system, .Error), trial.count, trial.writes)
 		return false
 	}
 	first, nonzero, peak, ok := write_capture(&trial, output)
@@ -266,7 +266,7 @@ run :: proc() -> bool {
 
 main :: proc() {
 	if !run() {
-		fmt.eprintln("Usage: cons32-trackerbench KERNEL DISK OUTPUT_DIR cpu|list [GUEST_COMMAND]")
+		fmt.eprintln("Usage: aevum-trackerbench KERNEL DISK OUTPUT_DIR cpu|list [GUEST_COMMAND]")
 		os.exit(1)
 	}
 }

@@ -28,7 +28,7 @@ static void assert_event(uint32_t ordinal, uint32_t start, uint32_t duration, ui
 
 static void assert_summary(const uint32_t *summary, const uint32_t *expected)
 {
-    for (uint32_t i = 0; i < CONS32_GFX_TIMELINE_SUMMARY_WORDS; i++) {
+    for (uint32_t i = 0; i < AEVUM_GFX_TIMELINE_SUMMARY_WORDS; i++) {
         assert(summary[i] == expected[i]);
     }
 }
@@ -97,7 +97,7 @@ static void sums_case(const DrawSet *draw)
 
     gfx2_run_frame(state);
     uint32_t frame[16];
-    assert(cons32_gfx_frame(state, frame) == 1 && frame[0] == 1);
+    assert(aevum_gfx_frame(state, frame) == 1 && frame[0] == 1);
     assert(timeline_all(state, SET_ACTIVE, words, summary) == count);
     timeline_contiguous(words, count, summary);
     assert(summary[2] == frame[FRAME_WORD_COST]);
@@ -184,9 +184,9 @@ static void timeline_refused_sets(void)
     assert_refused(state, 0);
     gfx2_free(state);
 
-    uint8_t *v1 = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *v1 = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(v1 != NULL);
-    cons32_devices_reset(v1, CONS32_RAM_BYTES);
+    aevum_devices_reset(v1, AEVUM_RAM_BYTES);
     assert_refused(v1, SET_WORKING);
     assert_refused(v1, SET_PENDING);
     assert_refused(v1, SET_ACTIVE);
@@ -203,20 +203,20 @@ static void timeline_window(void)
 
     uint32_t window[2 * EVENT_WORDS + 1];
     memset(window, 0x5a, sizeof window);
-    assert(cons32_gfx_timeline(state, SET_WORKING, 3, window, 2, summary) == 26);
+    assert(aevum_gfx_timeline(state, SET_WORKING, 3, window, 2, summary) == 26);
     assert(memcmp(window, all + 3 * EVENT_WORDS, 2 * EVENT_WORDS * 4) == 0);
     assert(window[2 * EVENT_WORDS] == 0x5a5a5a5a);
 
     memset(window, 0x5a, sizeof window);
-    assert(cons32_gfx_timeline(state, SET_WORKING, 25, window, 2, summary) == 26);
+    assert(aevum_gfx_timeline(state, SET_WORKING, 25, window, 2, summary) == 26);
     assert(memcmp(window, all + 25 * EVENT_WORDS, EVENT_WORDS * 4) == 0);
     assert(window[EVENT_WORDS] == 0x5a5a5a5a);
 
     memset(window, 0x5a, sizeof window);
-    assert(cons32_gfx_timeline(state, SET_WORKING, 26, window, 2, summary) == 26);
-    assert(cons32_gfx_timeline(state, SET_WORKING, 0xffffffff, window, 2, summary) == 26);
+    assert(aevum_gfx_timeline(state, SET_WORKING, 26, window, 2, summary) == 26);
+    assert(aevum_gfx_timeline(state, SET_WORKING, 0xffffffff, window, 2, summary) == 26);
     assert(window[0] == 0x5a5a5a5a);
-    assert(cons32_gfx_timeline(state, SET_WORKING, 0, NULL, 0, summary) == 26);
+    assert(aevum_gfx_timeline(state, SET_WORKING, 0, NULL, 0, summary) == 26);
     assert(summary[7] == 26 && summary[2] == 86132);
     gfx2_free(state);
 }

@@ -102,7 +102,7 @@ form '*k*'
 form ':quit'
 finish
 
-expect_lines 1 '/> run lisp' 'LISP>' 'Starting native Lisp...' 'CONS-32 Lisp native REPL. Type :quit to leave.'
+expect_lines 1 '/> run lisp' 'LISP>' 'Starting native Lisp...' 'AEVUM Lisp native REPL. Type :quit to leave.'
 expect_lines 2 'LISP> (dotimes (i 5 i))' 'LISP>' '5'
 expect_lines 3 'LISP> (let ((a nil)) (dotimes (i 4 a) (setq a (cons i a))))' 'LISP>' '(3 2 1 0)'
 expect_lines 4 "LISP> (dolist (x '(1 2 3) 'done) (format t \"~d~%\" x))" 'LISP>' 1 2 3 DONE

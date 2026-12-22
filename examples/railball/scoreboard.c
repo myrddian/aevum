@@ -7,7 +7,7 @@
 #include "scoreboard.h"
 #include "raster.h"
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <string.h>
 
 enum { RASTER_W = 640, RASTER_H = 480 };
@@ -30,13 +30,13 @@ static bool print_at(int x, int y, const char *text, uint32_t color)
     if (arena_raster) {
         return raster_label(x, y, text, color, PANEL);
     }
-    return gfx_text(x, y, (const uint8_t *)text, strlen(text), color, PANEL) == CONS32_DEVICE_OK;
+    return gfx_text(x, y, (const uint8_t *)text, strlen(text), color, PANEL) == AEVUM_DEVICE_OK;
 }
 
 static bool load_hud_colors(void)
 {
     for (uint32_t i = 0; i < sizeof(hud_colors) / sizeof(hud_colors[0]); i++) {
-        if (raster_color(SCENE_KEY + i, hud_colors[i]) != CONS32_DEVICE_OK) {
+        if (raster_color(SCENE_KEY + i, hud_colors[i]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -45,15 +45,15 @@ static bool load_hud_colors(void)
 
 static bool draw_chrome(void)
 {
-    return raster_fill(0, 0, RASTER_W, VIEW_Y, PANEL) == CONS32_DEVICE_OK &&
-           (arena_raster || raster_fill(0, VIEW_Y, RASTER_W, VIEW_H * 2, SCENE_KEY) == CONS32_DEVICE_OK) &&
+    return raster_fill(0, 0, RASTER_W, VIEW_Y, PANEL) == AEVUM_DEVICE_OK &&
+           (arena_raster || raster_fill(0, VIEW_Y, RASTER_W, VIEW_H * 2, SCENE_KEY) == AEVUM_DEVICE_OK) &&
            raster_fill(0, VIEW_Y + VIEW_H * 2, RASTER_W, RASTER_H - VIEW_Y - VIEW_H * 2, PANEL) ==
-               CONS32_DEVICE_OK &&
-           raster_fill(0, VIEW_Y - 2, RASTER_W, 2, RIM) == CONS32_DEVICE_OK &&
-           raster_fill(0, VIEW_Y + VIEW_H * 2, RASTER_W, 2, RIM) == CONS32_DEVICE_OK &&
-           raster_fill(16, 10, 3, 34, MINT) == CONS32_DEVICE_OK &&
+               AEVUM_DEVICE_OK &&
+           raster_fill(0, VIEW_Y - 2, RASTER_W, 2, RIM) == AEVUM_DEVICE_OK &&
+           raster_fill(0, VIEW_Y + VIEW_H * 2, RASTER_W, 2, RIM) == AEVUM_DEVICE_OK &&
+           raster_fill(16, 10, 3, 34, MINT) == AEVUM_DEVICE_OK &&
            print_at(28, 12, "R A I L B A L L", WHITE) &&
-           print_at(28, 30, "CONS-32 ARENA", GRAY) &&
+           print_at(28, 30, "AEVUM ARENA", GRAY) &&
            print_at(212, 21, "VOLT", MINT) &&
            print_at(428, 21, "CINDER", EMBER);
 }
@@ -64,7 +64,7 @@ bool scoreboard_open(void)
     if (!load_hud_colors()) {
         return false;
     }
-    return arena_raster || (draw_chrome() && gfx_present(0) == CONS32_DEVICE_OK && draw_chrome());
+    return arena_raster || (draw_chrome() && gfx_present(0) == AEVUM_DEVICE_OK && draw_chrome());
 }
 
 static bool draw_digit(int x, int digit, uint32_t color)
@@ -77,7 +77,7 @@ static bool draw_digit(int x, int digit, uint32_t color)
     for (int i = 0; i < 7; i++) {
         const uint8_t *seg = segments[i];
         uint32_t ink = digits[digit] & (1 << i) ? color : DIM;
-        if (raster_fill(x + seg[0], 10 + seg[1], seg[2], seg[3], ink) != CONS32_DEVICE_OK) {
+        if (raster_fill(x + seg[0], 10 + seg[1], seg[2], seg[3], ink) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
@@ -132,7 +132,7 @@ bool scoreboard_draw(const Match *match, bool muted, bool *flip)
         return false;
     }
     if (back->message != message || back->muted != muted) {
-        if (raster_fill(16, 449, 608, 22, PANEL) != CONS32_DEVICE_OK ||
+        if (raster_fill(16, 449, 608, 22, PANEL) != AEVUM_DEVICE_OK ||
             !print_at(16, 452, messages[message], message == 2 || message >= 6 ? GOLD : GRAY) ||
             !print_at(552, 452, muted ? "MUTED" : "AUDIO ON", muted ? GRAY : MINT)) {
             return false;

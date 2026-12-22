@@ -11,7 +11,7 @@
 /* The ALU slot by direct calls (pixel-processor ISA v1, §ALU slot). Each case loads R1 with a
  * and R2 with b, applies one slot and reads R0 or P. */
 
-static uint8_t bytes[CONS32_V2_SET_BYTES];
+static uint8_t bytes[AEVUM_V2_SET_BYTES];
 static Gfx2Cp cp;
 static Gfx2PpRow row;
 
@@ -133,8 +133,8 @@ static void alu_bank_remap(void)
     assert(alui(GFX2_AOP_BANK, 5, 0x13) == 53);
     assert(alu(GFX2_AOP_BANK, 5, 0x13) == 53);
 
-    gfx2_le_put(bytes + CONS32_V2_LIST_BYTES + 64 * 40 + 4, 0x0000ab00);
-    gfx2_le_put(bytes + CONS32_V2_LIST_BYTES + 64 * 41, 0x000000cd);
+    gfx2_le_put(bytes + AEVUM_V2_LIST_BYTES + 64 * 40 + 4, 0x0000ab00);
+    gfx2_le_put(bytes + AEVUM_V2_LIST_BYTES + 64 * 41, 0x000000cd);
     cp.remap[2] = 40;
     assert(alui(GFX2_AOP_REMAP, 5, 2) == 0xab);
     assert(alui(GFX2_AOP_REMAP, 64, 2) == 0xcd);

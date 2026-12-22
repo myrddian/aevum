@@ -7,7 +7,7 @@
 package debugui
 
 import "core:fmt"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 
 // The three bottom lines, top to bottom: the command row, the mouse documentation line (mouse help
 // only) and the who line.

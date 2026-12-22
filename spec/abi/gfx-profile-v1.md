@@ -17,7 +17,7 @@ back into the machine. They have no MMIO address, interrupt, snapshot field or r
 
 - Pass `--gfx-profile path.jsonl` to the monitor on V2, with a run budget long enough for
   a frame's memory effects. The monitor writes one object per retained frame, oldest first. No frame is an error.
-  The same switch on `cons32-gfxdiff` records the second machine and prints checkpoint to frame
+  The same switch on `aevum-gfxdiff` records the second machine and prints checkpoint to frame
   mappings. The timeline still describes the selected set at inspection time.
 - In standalone or attached MCP, call `gfx_profile` with `{"action":"start"}`, run the machine,
   then call `{"action":"read","back":0,"first":0,"count":16}`. The three integers are optional.
@@ -37,15 +37,15 @@ back into the machine. They have no MMIO address, interrupt, snapshot field or r
 
 ## Capture storage
 
-Use [cons32_machine.h](../../hardware/include/cons32_machine.h). The caller supplies a dedicated
-zeroed buffer of `cons32_gfx_profile_size()` bytes aligned to 8, owned by one machine. The
-`cons32_machine_step_profile` and `cons32_machine_run_watched_profile` forms append that pointer
+Use [aevum_machine.h](../../hardware/include/aevum_machine.h). The caller supplies a dedicated
+zeroed buffer of `aevum_gfx_profile_size()` bytes aligned to 8, owned by one machine. The
+`aevum_machine_step_profile` and `aevum_machine_run_watched_profile` forms append that pointer
 to the corresponding v22 arguments. NULL disables capture. Existing entry points take no buffer.
 Keep it alive during calls, read between calls and zero it to start over. Storage holds up to
 512 frames and 65,536 events. Each capture reserves room for 4,096 commands by evicting whole
 oldest frames. Compare `captured` with `kept` to detect lost history.
 
-`cons32_gfx_profile_read(profile, back, summary, words, capacity)` returns zero for a missing
+`aevum_gfx_profile_read(profile, back, summary, words, capacity)` returns zero for a missing
 frame, otherwise its command count. Provide nine u32s for the summary and space for `capacity`
 records of 36 u32s each. It copies up to that many records. A zero capacity permits NULL words.
 The header in order is `captured, kept, frame, commit, blank, cost, unique, commands, phase`.
@@ -127,11 +127,11 @@ cross-band pipelining, guest submission overhead or physical fit.
 
 ## Optional ordered TRAM trace v1
 
-The monitor and `cons32-gfxdiff` accept `--tram-trace FILE` alongside `--gfx-profile FILE`.
+The monitor and `aevum-gfxdiff` accept `--tram-trace FILE` alongside `--gfx-profile FILE`.
 Use separate output files. Start before the first LOAD. An aggregate profile cannot
 reconstruct source addresses after software reuses a region of TRAM.
 
-`cons32_gfx_profile_trace(void *profile, uint32_t *words, uint32_t capacity)` attaches
+`aevum_gfx_profile_trace(void *profile, uint32_t *words, uint32_t capacity)` attaches
 a separate caller-owned buffer to a live profile. Capacity is in native-endian u32s.
 Use at least five words and preserve the buffer unchanged until detach with NULL and
 zero. Clearing the parent profile drops the attachment. The hosts reserve 256 MiB only
@@ -164,11 +164,11 @@ occur in trace order. These records describe addresses and potential writes only
 ## Optional grouped PP bank trace v1
 
 Use `--bank-trace FILE` in place of `--tram-trace FILE` on the monitor or
-`cons32-gfxdiff`, alongside `--gfx-profile FILE`. The ordered byte stream lacks
+`aevum-gfxdiff`, alongside `--gfx-profile FILE`. The ordered byte stream lacks
 the group boundaries needed for lane conflicts. The grouped stream omits VRAM
 changes and cannot replay residency. Both are host-only observations.
 
-`cons32_gfx_profile_banks(void *profile, uint32_t *words, uint32_t capacity)`
+`aevum_gfx_profile_banks(void *profile, uint32_t *words, uint32_t capacity)`
 uses the same attachment, lifetime, byte order and overflow conventions as the TRAM
 trace. Supply at least two words. The CLI reserves 512 MiB on request. The header
 holds `0x424E4B01` and the total used word count, including the header.
@@ -189,14 +189,14 @@ Run `PATH="/usr/bin:$PATH" make bench-banks-v2`. For offline replay alone, run
 bench executable built. Standalone synthetic cases run with `odin test tools/bankbench`.
 The [layout sweep](../../tools/bankbench/layout.odin) emits one row per frame,
 memory and layout. The driver checks the frame and sample counts and the original
-bank-conflict counters against the JSONL. The [measurement](../../docs/research/perf-log.md#pp-tram-banking)
+bank-conflict counters against the JSONL. The [measurement](../../archive/research/perf-log.md#pp-tram-banking)
 defines the timing assumptions and the paired layouts. No throughput threshold applies.
 
 ## Optional PP refill trace v1
 
 Use `--refill-trace FILE` alongside `--gfx-profile FILE` on the monitor or gfxdiff.
 Select just one of the ordered, grouped and refill trace formats at a time.
-`cons32_gfx_profile_refills(void *profile, uint32_t *words, uint32_t capacity)`
+`aevum_gfx_profile_refills(void *profile, uint32_t *words, uint32_t capacity)`
 selects this format on the grouped capture buffer. Its lifetime, size, overflow
 and detach rules are identical. This observation adds no guest-facing state.
 
@@ -221,7 +221,7 @@ each variant against the host profile for issued words, barrier count and total
 charged fill bytes. In the CSV, `clocks` sums `issued`, `reads`, `latency`,
 `dependency`, `blocked` and `drain`. The `overlap` column counts clocks that
 service a read during a write. It is already included. The [experiment
-notes](../../docs/research/perf-log.md#pp-bank-refill-schedules) define the schedules.
+notes](../../archive/research/perf-log.md#pp-bank-refill-schedules) define the schedules.
 
 ### Offline PP group replay
 
@@ -237,7 +237,7 @@ The decoder checks command boundaries, group lengths and frame markers.
 stages. The columns no longer sum to elapsed time. `isolated` counts groups held
 apart on misses or ROWTAB activity. `batches` counts sets of groups walked together,
 and `launch_wait` counts clocks waiting to reuse a slot or consume a map result.
-The [schedule comparison](../../docs/research/perf-log.md#pp-groups-in-flight)
+The [schedule comparison](../../archive/research/perf-log.md#pp-groups-in-flight)
 holds the captured cache decisions fixed and checks the serial control against the
 split refill replay for each frame and policy.
 
@@ -245,7 +245,7 @@ split refill replay for each frame and policy.
 
 Run `PATH="/usr/bin:$PATH" make bench-tram-v2` for all eight Phase 1 captures, or
 `python3 -B tests/benchmarks/tram-v2.py build/tram-v2` to replay existing traces.
-`build/cons32-trambench FILE.tram` emits one CSV row per frame, space (0 input,
+`build/aevum-trambench FILE.tram` emits one CSV row per frame, space (0 input,
 1 map) and configuration. The paired profile supplies command costs. Missing frames
 and mismatched LOAD or sample byte counts invalidate the comparison.
 Standalone decoder and cache checks run with `odin test tools/trambench`.

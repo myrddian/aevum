@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_CPU_FAULT_H
-#define CONS32_CPU_FAULT_H
+#ifndef AEVUM_CPU_FAULT_H
+#define AEVUM_CPU_FAULT_H
 
 #include "bus_unit.h"
 

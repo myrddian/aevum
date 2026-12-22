@@ -7,8 +7,8 @@
 package machine
 
 import "core:testing"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
 
 // Hand-packed C32N fixtures. Operand helpers use explicit long forms to keep label placement
 // independent of assembler relaxation. Raw slots allow invalid-opcode fixtures.

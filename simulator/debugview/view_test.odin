@@ -7,8 +7,8 @@
 package debugview
 
 import "core:testing"
-import "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Execution control (view.odin) on the fixtures in tests/debugview. Addresses come from their
 // listings. A stop lands on a NATIVE dispatch edge: the instruction at the PC is dispatched and

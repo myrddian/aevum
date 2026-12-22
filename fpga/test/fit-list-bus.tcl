@@ -3,7 +3,7 @@
 package require ::quartus::project
 load_package flow
 if {$argc != 1} {error "supply a fresh build directory"}
-set rtl [file normalize [file join [file dirname [info script]] .. processor cons32_list_bus.sv]]
+set rtl [file normalize [file join [file dirname [info script]] .. processor aevum_list_bus.sv]]
 set output [file normalize [lindex $argv 0]]
 if {[file exists $output]} {error "build directory already exists: $output"}
 file mkdir $output
@@ -11,7 +11,7 @@ cd $output
 project_new list_bus
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name DEVICE 5CSEBA6U23I7
-set_global_assignment -name TOP_LEVEL_ENTITY cons32_list_bus
+set_global_assignment -name TOP_LEVEL_ENTITY aevum_list_bus
 set_global_assignment -name SYSTEMVERILOG_FILE $rtl
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 4
 set_location_assignment PIN_V11 -to clk

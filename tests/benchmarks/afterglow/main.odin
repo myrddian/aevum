@@ -9,7 +9,7 @@ package afterglow
 import "core:fmt"
 import "core:os"
 import "core:slice"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 REFRESHES :: 180 * 60
 AUDIO_PER_BLANK :: machine.SAMPLE_RATE / 60

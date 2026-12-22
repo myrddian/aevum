@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_PROTECTED_H
-#define CONS32_KERNEL_PROTECTED_H
+#ifndef AEVUM_KERNEL_PROTECTED_H
+#define AEVUM_KERNEL_PROTECTED_H
 
 /* Protected programs on stack-v6-mmu. See spec/abi/kernel-v18.md. */
 

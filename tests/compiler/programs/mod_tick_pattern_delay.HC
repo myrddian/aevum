@@ -41,8 +41,8 @@ I32 main()
             return 2;
         }
         ModTick(&Song);
-        if (*CONS32_CHANNEL_VOLUME(0) != volume[tick] ||
-            *CONS32_CHANNEL_RATE(1) != 5270959u / period[tick]) {
+        if (*AEVUM_CHANNEL_VOLUME(0) != volume[tick] ||
+            *AEVUM_CHANNEL_RATE(1) != 5270959u / period[tick]) {
             return 10 + tick;
         }
     }

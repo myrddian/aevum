@@ -18,8 +18,8 @@ static ModSong Song;
 
 static U0 WaitEdges(U32 edges)
 {
-    *CONS32_TIMER_PERIOD(0) = edges;
-    while (*CONS32_TIMER_EXPIRED(0) == 0) {
+    *AEVUM_TIMER_PERIOD(0) = edges;
+    while (*AEVUM_TIMER_EXPIRED(0) == 0) {
     }
 }
 
@@ -53,31 +53,31 @@ I32 main()
     ModStart(&Song);
     ModTick(&Song);
     // 901 begins at byte 256 and queues the full loop from byte 200.
-    if (*CONS32_CHANNEL_CONTROL(0) != 1 || *CONS32_CHANNEL_START(0) != 200 ||
-        *CONS32_CHANNEL_LENGTH(0) != 120) {
+    if (*AEVUM_CHANNEL_CONTROL(0) != 1 || *AEVUM_CHANNEL_START(0) != 200 ||
+        *AEVUM_CHANNEL_LENGTH(0) != 120) {
         return 2;
     }
     WaitEdges(480000);
     ModTick(&Song);
-    position = *CONS32_CHANNEL_POSITION(0);
+    position = *AEVUM_CHANNEL_POSITION(0);
     ModTick(&Song);
     // A new instrument with no note leaves the current sample running to its loop end.
-    if (position < 40 || *CONS32_CHANNEL_START(0) != 320 ||
-        *CONS32_CHANNEL_POSITION(0) < position) {
+    if (position < 40 || *AEVUM_CHANNEL_START(0) != 320 ||
+        *AEVUM_CHANNEL_POSITION(0) < position) {
         return 3;
     }
     WaitEdges(130000);
-    if (*CONS32_CHANNEL_CONTROL(0) != 1 || *CONS32_CHANNEL_POSITION(0) >= 32) {
+    if (*AEVUM_CHANNEL_CONTROL(0) != 1 || *AEVUM_CHANNEL_POSITION(0) >= 32) {
         return 4;
     }
     ModTick(&Song);
     ModTick(&Song);
     WaitEdges(20000);
-    if (*CONS32_CHANNEL_POSITION(0) < 8) {
+    if (*AEVUM_CHANNEL_POSITION(0) < 8) {
         return 5;
     }
     ModTick(&Song);
-    return *CONS32_CHANNEL_POSITION(0) < 4 ? 0x600D : 6;
+    return *AEVUM_CHANNEL_POSITION(0) < 4 ? 0x600D : 6;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

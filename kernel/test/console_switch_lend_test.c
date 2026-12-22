@@ -29,7 +29,7 @@ static void focus_lender(void)
     int32_t shown_id = mine <= 9 ? mine : VCON_SYSTEM;
     GraphicsHold *h;
 
-    CONS32_PALETTE[5] = 0x00123456u; /* the borrower's theme, as the borrower would set it */
+    AEVUM_PALETTE[5] = 0x00123456u; /* the borrower's theme, as the borrower would set it */
     switch_fx_function(shown_id);
     text_over = switch_fx_text() && vcon_shown() == shown_id && lend_borrower() != NULL &&
                 hold_of(lend_borrower()) == NULL;
@@ -95,7 +95,7 @@ static void text_lender(void)
     child = lend_fx_spawn_on_console(&quick_borrower, "borrower", TASK_INTERACTIVE);
     TaskWait(child);
     lender_back = lend_event(LEND_RETURNED, child) && switch_fx_theme_holds(switch_fx_theme(4)) &&
-                  *CONS32_PRESENT_KEY == LEND_FX_KEY && graphics_owner() == sched_current();
+                  *AEVUM_PRESENT_KEY == LEND_FX_KEY && graphics_owner() == sched_current();
     GraphicsLend(0);
     TaskExit(0);
 }

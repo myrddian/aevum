@@ -9,7 +9,7 @@ package debugview
 import "core:fmt"
 import "core:os"
 import "core:testing"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 // Test machines. The images are built by `make test-debugview` before the tests run: the
 // fixtures in tests/debugview, the kernel, its object and the system disk. Paths are relative to the

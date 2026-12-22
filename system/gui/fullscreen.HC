@@ -35,7 +35,7 @@ static I32 ScreenOpen(Bool boot)
 {
     I32 status = DisplayOpen(boot);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         if (boot) {
             "GUI graphics error %d\n", status;
         }
@@ -59,7 +59,7 @@ static I32 ScreenOpen(Bool boot)
         return status;
     }
     status = ScreenPlane();
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         if (boot) {
             "GUI glyphs error %d\n", status;
         }

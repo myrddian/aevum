@@ -47,7 +47,7 @@ uint32_t gfx_pane_atlas_key(uint32_t fg)
     return (fg + 1u) & 0xFFu;
 }
 
-/* The slot for foreground fg on background bg (CONS32_GFX_TRANSPARENT for none), or
+/* The slot for foreground fg on background bg (AEVUM_GFX_TRANSPARENT for none), or
  * GFX_PANE_NO_ATLAS when the heap has no room for one. */
 uint32_t gfx_pane_atlas(uint32_t fg, uint32_t bg)
 {
@@ -90,7 +90,7 @@ const uint8_t *gfx_pane_atlas_glyph(uint32_t slot, uint32_t glyph)
         const uint32_t *table = gfx_pane_row_masks();
         uint32_t fg = (atlas->color & 0xFFu) * 0x01010101u;
         uint32_t bg = atlas->color >> 8;
-        uint32_t clear = (bg == CONS32_GFX_TRANSPARENT ? gfx_pane_atlas_key(fg & 0xFFu) : bg) *
+        uint32_t clear = (bg == AEVUM_GFX_TRANSPARENT ? gfx_pane_atlas_key(fg & 0xFFu) : bg) *
                          0x01010101u;
         uint32_t mix = fg ^ clear;
         const volatile uint8_t *font = gfx_font_source();

@@ -30,7 +30,7 @@ hotspot_report_keeps_lowest_pc_first_on_ties :: proc(t: ^testing.T) {
 
 @(test)
 full_hotspot_reservoir_and_report_fit_memory_budget :: proc(t: ^testing.T) {
-	file, err := os.create_temp_file("", "cons32-hotspots-*")
+	file, err := os.create_temp_file("", "aevum-hotspots-*")
 	if !testing.expect_value(t, err, nil) {
 		return
 	}

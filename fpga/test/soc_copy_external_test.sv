@@ -12,7 +12,7 @@ module soc_copy_external_test #(parameter bit WITH_WAIT = 1);
 	wire [31:0] address, wdata;
 	wire [1:0] command, waited;
 	wire [3:0] lanes;
-	cons32_single_soc #(.WITH_WAIT(WITH_WAIT)) soc (.*);
+	aevum_single_soc #(.WITH_WAIT(WITH_WAIT)) soc (.*);
 	always #5 clk = !clk;
 
 	initial begin

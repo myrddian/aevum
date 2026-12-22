@@ -26,9 +26,9 @@ int32_t DriverRequest(uint32_t driver, uint32_t op, uint32_t a, uint32_t b, uint
     return 0;
 }
 
-Cons32DeviceStatus snd_owner(void)
+AevumDeviceStatus snd_owner(void)
 {
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 void snd_sample_clip_reassign(void)
@@ -47,7 +47,7 @@ void snd_mod_quiesce(void)
 int32_t SoundWait(uint32_t mask)
 {
     (void)mask;
-    return CONS32_DEVICE_FAULT_UNAVAILABLE;
+    return AEVUM_DEVICE_FAULT_UNAVAILABLE;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

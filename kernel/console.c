@@ -11,8 +11,8 @@
 
 /* The console exports (spec/abi/kernel-v5.md#console-output). Each writes the calling task's
  * console. The kernel links these in place of the runtime's compiler/runtime/console.c, and
- * formats Print, cons32_print and cons32_vprint with the runtime's cons32_vformat into a buffer
- * that it writes as cons32_puts writes a string. Interrupts are off only around each run of at
+ * formats Print, aevum_print and aevum_vprint with the runtime's aevum_vformat into a buffer
+ * that it writes as aevum_puts writes a string. Interrupts are off only around each run of at
  * most RUN characters, which ends after a character that scrolls, never across a whole call:
  * another task's output may come between two runs. A scroll of the shown console repaints the
  * screen a row at a time after the run (vcon_settle), once for the whole call. A task that traps
@@ -37,11 +37,11 @@ void console_palette_init(void)
 {
     uint32_t left = 16;
 
-#if __CONS32_PROFILE__
-    left = __builtin_movew(CONS32_PALETTE, TEXT_PALETTE, 16);
+#if __AEVUM_PROFILE__
+    left = __builtin_movew(AEVUM_PALETTE, TEXT_PALETTE, 16);
 #endif
     for (uint32_t i = 16 - left; i < 16; i++) {
-        CONS32_PALETTE[i] = TEXT_PALETTE[i];
+        AEVUM_PALETTE[i] = TEXT_PALETTE[i];
     }
 }
 
@@ -70,7 +70,7 @@ static void write_text(const char *text, int len)
 /* Formats into the caller's console, a buffer at a time. */
 int console_vprint(const char *fmt, va_list ap)
 {
-    int count = cons32_vformat(&write_text, CONS32_FORMAT_BUFFER, fmt, ap);
+    int count = aevum_vformat(&write_text, AEVUM_FORMAT_BUFFER, fmt, ap);
 
     if (VCON_REPAINT_PENDING()) {
         vcon_settle();
@@ -89,13 +89,13 @@ int console_print(const char *fmt, ...)
     return count;
 }
 
-/* cons32_putc is in vcon_grid.c, beside the grid writes it inlines. */
+/* aevum_putc is in vcon_grid.c, beside the grid writes it inlines. */
 
 /* Writes s a run at a time: the lock and the console lookup are taken once for each run of at
  * most RUN characters, and a run ends after a character that scrolls, so interrupts stay off
  * for at most one scroll of the grid. Each character is read with interrupts off, so a fault on
  * a bad string is taken inside the export, as before. */
-void cons32_puts(const char *s)
+void aevum_puts(const char *s)
 {
     bool ended = false;
 
@@ -117,7 +117,7 @@ void cons32_puts(const char *s)
     }
 }
 
-void cons32_set_attr(uint8_t attr)
+void aevum_set_attr(uint8_t attr)
 {
     kernel_lock();
     vcon_caller()->attr = attr;

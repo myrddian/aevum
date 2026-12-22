@@ -25,10 +25,10 @@
 
 uint64_t device_bus_reply(uint64_t reply, uint32_t profile, bool write, uint32_t lanes)
 {
-    if (!(reply & CONS32_BUS_REFUSED)) {
+    if (!(reply & AEVUM_BUS_REFUSED)) {
         return reply;
     }
-    if (profile != CONS32_BUS_PROFILE_V5_1) {
+    if (profile != AEVUM_BUS_PROFILE_V5_1) {
         return BUS_FAILURE;
     }
     if (!write) {
@@ -43,10 +43,10 @@ uint64_t device_bus_reply(uint64_t reply, uint32_t profile, bool write, uint32_t
 
 uint64_t device_bus_v8_reply(uint64_t reply, bool list, bool write, uint32_t lanes)
 {
-    if (list && reply == CONS32_BUS_LOCK_WAIT) {
+    if (list && reply == AEVUM_BUS_LOCK_WAIT) {
         reply = BUS_REFUSAL(LOCKED);
     }
-    return device_bus_reply(reply, CONS32_BUS_PROFILE_V5_1, write, lanes);
+    return device_bus_reply(reply, AEVUM_BUS_PROFILE_V5_1, write, lanes);
 }
 
 uint64_t device_transfer_bytes(uint8_t *bytes, bool write, uint32_t data, uint32_t lanes)
@@ -57,7 +57,7 @@ uint64_t device_transfer_bytes(uint8_t *bytes, bool write, uint32_t data, uint32
                 bytes[lane] = (uint8_t)(data >> (8 * lane));
             }
         }
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     }
 
     uint32_t value = 0;
@@ -66,7 +66,7 @@ uint64_t device_transfer_bytes(uint8_t *bytes, bool write, uint32_t data, uint32
             value |= (uint32_t)bytes[lane] << (8 * lane);
         }
     }
-    return CONS32_BUS_READY | value;
+    return AEVUM_BUS_READY | value;
 }
 
 static uint64_t input_read(uint8_t *state, uint32_t offset)
@@ -74,19 +74,19 @@ static uint64_t input_read(uint8_t *state, uint32_t offset)
     uint32_t count = reg_read(state, INPUT_COUNT);
     switch (offset) {
     case 0:
-        return CONS32_BUS_READY | count;
+        return AEVUM_BUS_READY | count;
     case 4: {
         if (count == 0) {
-            return CONS32_BUS_READY;
+            return AEVUM_BUS_READY;
         }
         uint32_t head = reg_read(state, INPUT_HEAD);
         uint32_t value = reg_read(state, INPUT_FIFO + head);
         reg_write(state, INPUT_HEAD, (head + 1) % INPUT_CAPACITY);
         reg_write(state, INPUT_COUNT, count - 1);
-        return CONS32_BUS_READY | value;
+        return AEVUM_BUS_READY | value;
     }
     case 8:
-        return CONS32_BUS_READY | reg_read(state, INPUT_DROPPED);
+        return AEVUM_BUS_READY | reg_read(state, INPUT_DROPPED);
     default:
         return BUS_FAILURE;
     }
@@ -103,28 +103,28 @@ static uint64_t timer_access(uint8_t *state, uint32_t offset, bool write, uint32
         return BUS_REFUSAL(DIRECTION);
     }
     if (!write) {
-        return CONS32_BUS_READY | reg_read(state, timer + field);
+        return AEVUM_BUS_READY | reg_read(state, timer + field);
     }
     if (field == 0) {
         reg_write(state, timer, data);
         reg_write(state, timer + 1, data);
     }
     reg_write(state, timer + 2, 0);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 static uint64_t mail_access(uint8_t *state, uint32_t offset, bool write, uint32_t data)
 {
     uint32_t flags = reg_read(state, MAIL_FLAGS);
     if (!write && offset == 0) {
-        return CONS32_BUS_READY | flags;
+        return AEVUM_BUS_READY | flags;
     }
     if (!write && offset == 4) {
         if (!(flags & 1)) {
-            return CONS32_BUS_READY;
+            return AEVUM_BUS_READY;
         }
         reg_write(state, MAIL_FLAGS, flags & ~UINT32_C(1));
-        return CONS32_BUS_READY | reg_read(state, MAIL_IN);
+        return AEVUM_BUS_READY | reg_read(state, MAIL_IN);
     }
     if (write && offset == 8) {
         if (flags & 2) {
@@ -132,7 +132,7 @@ static uint64_t mail_access(uint8_t *state, uint32_t offset, bool write, uint32_
         }
         reg_write(state, MAIL_OUT, data);
         reg_write(state, MAIL_FLAGS, flags | 2);
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     }
     return BUS_REFUSAL(DIRECTION);
 }
@@ -141,13 +141,13 @@ static uint64_t mail_access(uint8_t *state, uint32_t offset, bool write, uint32_
 static uint8_t *buffer_window(uint8_t *state, uint32_t address)
 {
     if (address >= PALETTE_BASE && address < PALETTE_BASE + 1024) {
-        return state + CONS32_PALETTE_OFFSET + (address - PALETTE_BASE);
+        return state + AEVUM_PALETTE_OFFSET + (address - PALETTE_BASE);
     }
-    if (address >= TEXT_RAM_BASE && address < TEXT_RAM_BASE + CONS32_TEXT_BYTES) {
-        return state + CONS32_TEXT_OFFSET + (address - TEXT_RAM_BASE);
+    if (address >= TEXT_RAM_BASE && address < TEXT_RAM_BASE + AEVUM_TEXT_BYTES) {
+        return state + AEVUM_TEXT_OFFSET + (address - TEXT_RAM_BASE);
     }
-    if (address >= FONT_RAM_BASE && address < FONT_RAM_BASE + CONS32_FONT_BYTES) {
-        return state + CONS32_FONT_OFFSET + (address - FONT_RAM_BASE);
+    if (address >= FONT_RAM_BASE && address < FONT_RAM_BASE + AEVUM_FONT_BYTES) {
+        return state + AEVUM_FONT_OFFSET + (address - FONT_RAM_BASE);
     }
     return NULL;
 }
@@ -164,11 +164,11 @@ static bool word_register_mapped(const uint8_t *state, uint32_t address)
         (address >= MAIL_BASE && address <= MAIL_BASE + 8)) {
         return true;
     }
-    if (address >= CONS32_SOUND_BASE && address < CONS32_SOUND_BASE + 0x1000) {
-        return sound_register_mapped(state, address - CONS32_SOUND_BASE);
+    if (address >= AEVUM_SOUND_BASE && address < AEVUM_SOUND_BASE + 0x1000) {
+        return sound_register_mapped(state, address - AEVUM_SOUND_BASE);
     }
-    if (address >= CONS32_VIDEO_BASE && address < CONS32_VIDEO_BASE + 0x300) {
-        return video_register_mapped(state, address - CONS32_VIDEO_BASE);
+    if (address >= AEVUM_VIDEO_BASE && address < AEVUM_VIDEO_BASE + 0x300) {
+        return video_register_mapped(state, address - AEVUM_VIDEO_BASE);
     }
     return false;
 }
@@ -208,7 +208,7 @@ static uint64_t compact_access(uint32_t address, bool write, uint32_t lanes)
             return BUS_REFUSAL(WIDTH);
         }
         /* SYSTEM_FEATURES: Graphics V2 (bit 3) and the I/O adapter (bit 4). */
-        return write ? BUS_REFUSAL(DIRECTION) : CONS32_BUS_READY | 8u | 16u;
+        return write ? BUS_REFUSAL(DIRECTION) : AEVUM_BUS_READY | 8u | 16u;
     }
     if (address >= MAIL_BASE && address < TEXT_BASE) {
         return BUS_FAILURE;
@@ -222,15 +222,15 @@ static uint64_t compact_access(uint32_t address, bool write, uint32_t lanes)
 static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
                               uint32_t lanes)
 {
-    if (command == CONS32_BUS_IDLE) {
+    if (command == AEVUM_BUS_IDLE) {
         return 0;
     }
     if ((address & 3u) || lanes == 0 || lanes > 15 ||
-        (command != CONS32_BUS_READ && command != CONS32_BUS_WRITE)) {
+        (command != AEVUM_BUS_READ && command != AEVUM_BUS_WRITE)) {
         return BUS_FAILURE;
     }
 
-    bool write = command == CONS32_BUS_WRITE;
+    bool write = command == AEVUM_BUS_WRITE;
     if (graphics_is_compact(state)) {
         if (write && address >= PALETTE_BASE && address < PALETTE_BASE + 1024 &&
             gfx2_word(state, GFX2_PALETTE_PENDING)) {
@@ -243,27 +243,27 @@ static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address
     }
     if (graphics_is_v2(state)) {
         /* The legacy framebuffer is retired, and the video pages follow peripherals v14. */
-        if (address < CONS32_MMIO_BASE + CONS32_FRAME_BYTES) {
+        if (address < AEVUM_MMIO_BASE + AEVUM_FRAME_BYTES) {
             return BUS_FAILURE;
         }
-        if (address >= CONS32_VIDEO_BASE && address < CONS32_VIDEO_BASE + GFX2_PAGE_END) {
-            return gfx2_page_access(state, address - CONS32_VIDEO_BASE, write, data, lanes);
+        if (address >= AEVUM_VIDEO_BASE && address < AEVUM_VIDEO_BASE + GFX2_PAGE_END) {
+            return gfx2_page_access(state, address - AEVUM_VIDEO_BASE, write, data, lanes);
         }
     }
-    if (address >= CONS32_MMIO_BASE && address < CONS32_MMIO_BASE + CONS32_FRAME_BYTES) {
+    if (address >= AEVUM_MMIO_BASE && address < AEVUM_MMIO_BASE + AEVUM_FRAME_BYTES) {
         enum video_surface surface = video_raster_surface(state, false, false);
-        return video_surface_transfer(state, surface, address - CONS32_MMIO_BASE, write, data,
+        return video_surface_transfer(state, surface, address - AEVUM_MMIO_BASE, write, data,
                                       lanes);
     }
     uint8_t *window = buffer_window(state, address);
     if (window != NULL) {
         return device_transfer_bytes(window, write, data, lanes);
     }
-    if (address >= DISK_BASE && address < DISK_BASE + CONS32_SECTOR_BYTES) {
+    if (address >= DISK_BASE && address < DISK_BASE + AEVUM_SECTOR_BYTES) {
         return disk_buffer_access(state, address, write, data, lanes);
     }
     if (lanes != 15) {
-        if (graphics_is_compact(state) && address - CONS32_SOUND_BASE < 0x1000) {
+        if (graphics_is_compact(state) && address - AEVUM_SOUND_BASE < 0x1000) {
             dsp_put(state, DSP_PROBE, 0);
         }
         return word_register_mapped(state, address) ? BUS_REFUSAL(WIDTH) : BUS_FAILURE;
@@ -283,11 +283,11 @@ static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address
     if (address >= TIMER_BASE && address < TIMER_BASE + 32) {
         return timer_access(state, address - TIMER_BASE, write, data);
     }
-    if (address >= CONS32_SOUND_BASE && address < CONS32_SOUND_BASE + 0x1000) {
-        return sound_register_access(state, address - CONS32_SOUND_BASE, write, data);
+    if (address >= AEVUM_SOUND_BASE && address < AEVUM_SOUND_BASE + 0x1000) {
+        return sound_register_access(state, address - AEVUM_SOUND_BASE, write, data);
     }
-    if (address >= CONS32_VIDEO_BASE && address < CONS32_VIDEO_BASE + 0x300) {
-        return video_register_access(state, address - CONS32_VIDEO_BASE, write, data);
+    if (address >= AEVUM_VIDEO_BASE && address < AEVUM_VIDEO_BASE + 0x300) {
+        return video_register_access(state, address - AEVUM_VIDEO_BASE, write, data);
     }
     if (address >= DISK_LBA_ADDRESS && address <= DISK_SECTORS_ADDRESS) {
         return disk_register_access(state, address, write, data);
@@ -301,26 +301,26 @@ static uint64_t device_access(uint8_t *state, uint32_t command, uint32_t address
     return BUS_FAILURE;
 }
 
-uint64_t cons32_devices_bus_profile(uint8_t *state, uint32_t command, uint32_t address,
+uint64_t aevum_devices_bus_profile(uint8_t *state, uint32_t command, uint32_t address,
                                     uint32_t data, uint32_t lanes, uint32_t profile)
 {
     uint64_t reply = device_access(state, command, address, data, lanes);
-    return device_bus_reply(reply == CONS32_BUS_LOCK_WAIT ? 0 : reply, profile,
-                            command == CONS32_BUS_WRITE, lanes);
+    return device_bus_reply(reply == AEVUM_BUS_LOCK_WAIT ? 0 : reply, profile,
+                            command == AEVUM_BUS_WRITE, lanes);
 }
 
-uint64_t cons32_devices_bus_v8(uint8_t *state, uint32_t command, uint32_t address,
+uint64_t aevum_devices_bus_v8(uint8_t *state, uint32_t command, uint32_t address,
                               uint32_t data, uint32_t lanes, bool list)
 {
     uint64_t reply = device_access(state, command, address, data, lanes);
-    return device_bus_v8_reply(reply, list, command == CONS32_BUS_WRITE, lanes);
+    return device_bus_v8_reply(reply, list, command == AEVUM_BUS_WRITE, lanes);
 }
 
-uint64_t cons32_devices_bus(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
+uint64_t aevum_devices_bus(uint8_t *state, uint32_t command, uint32_t address, uint32_t data,
                             uint32_t lanes)
 {
-    return cons32_devices_bus_profile(state, command, address, data, lanes,
-                                      CONS32_BUS_PROFILE_LEGACY);
+    return aevum_devices_bus_profile(state, command, address, data, lanes,
+                                      AEVUM_BUS_PROFILE_LEGACY);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

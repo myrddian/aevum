@@ -7,7 +7,7 @@
 #include <kernel.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* FLOOD, for the GUI's text pane tests and make bench-gui (GUI plan G2 Task 2, Review Focus 1):
  * it prints numbered lines, 1, 2, 3 and so on, in attribute 01, blue on black. The Workstation
@@ -45,7 +45,7 @@ static void flood(uint32_t frames)
     uint32_t n = 0;
 
     while (TimeMs() - start < span) {
-        cons32_print("%u\n", ++n);
+        aevum_print("%u\n", ++n);
     }
 }
 
@@ -55,7 +55,7 @@ static void paced(uint32_t frames)
 
     for (n = 1; n <= frames; n++) {
         WaitFrame();
-        cons32_print("%u\n", n);
+        aevum_print("%u\n", n);
     }
 }
 
@@ -65,13 +65,13 @@ int main(void)
     char **argv = TaskArgv(&argc);
     uint32_t frames = decimal(argc > 1 ? argv[1] : NULL, FLOOD_FRAMES);
 
-    cons32_set_attr(FLOOD_ATTR);
+    aevum_set_attr(FLOOD_ATTR);
     if (argc > 2 && decimal(argv[2], 0) == 1u) {
         paced(frames);
     } else {
         flood(frames);
     }
-    cons32_set_attr(FLOOD_PLAIN);
+    aevum_set_attr(FLOOD_PLAIN);
     return 0;
 }
 

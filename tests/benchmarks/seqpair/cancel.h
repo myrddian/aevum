@@ -37,7 +37,7 @@ static inline bool space_read(const Cpu *cpu, uint32_t bytes, uint32_t policy, b
  * still owns the port. Only a discarded wait needs extra settlement. */
 static inline bool guard_settle(Cpu *cpu, bool guarded)
 {
-    if (!guarded || cpu->refresh_age == 0 || cpu->bus.command != CONS32_BUS_IDLE) {
+    if (!guarded || cpu->refresh_age == 0 || cpu->bus.command != AEVUM_BUS_IDLE) {
         return false;
     }
     cpu->refresh_age = 0;

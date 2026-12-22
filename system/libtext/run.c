@@ -91,23 +91,23 @@ static bool place(Font *font, Run *run)
     return false;
 }
 
-Cons32DeviceStatus text_reserve(TextFont id, uint32_t capacity, TextRun *out)
+AevumDeviceStatus text_reserve(TextFont id, uint32_t capacity, TextRun *out)
 {
     Font *font = text_find_font(id);
     if (!font || !capacity || capacity > TEXT_COLUMNS || !gc_buffer(out, sizeof(*out))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     uint32_t width = (capacity + 3u) & ~3u;
     Run *run = malloc(sizeof(Run) + width * TEXT_HEIGHT);
     if (!run) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     memset(run, 0, sizeof(*run));
     run->width = width;
     run->id = gc_gen();
     if (!run->id || !place(font, run)) {
         free(run);
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
     run->pixels = (uint8_t *)(run + 1);
     run->font = font;
@@ -118,41 +118,41 @@ Cons32DeviceStatus text_reserve(TextFont id, uint32_t capacity, TextRun *out)
     buckets[bucket] = run;
     font->runs++;
     *out = run->id;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus text_release(TextRun id)
+AevumDeviceStatus text_release(TextRun id)
 {
     Run **link = lookup(id);
     Run *run = *link;
     if (!run || !gc_context(run->font->ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     Font *font = run->font;
     if (run->frozen) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (run->last && font->epoch == gc_epoch()) {
-        Cons32DeviceStatus status = core_wait(font->ctx, run->last, CORE_PUBLISHED, 0);
-        if (status != CONS32_DEVICE_OK) {
-            return status == CONS32_DEVICE_PENDING ? CONS32_DEVICE_BUSY : status;
+        AevumDeviceStatus status = core_wait(font->ctx, run->last, CORE_PUBLISHED, 0);
+        if (status != AEVUM_DEVICE_OK) {
+            return status == AEVUM_DEVICE_PENDING ? AEVUM_DEVICE_BUSY : status;
         }
     }
     font->used[run->line] &= ~(span(run->width) << (run->column / 4));
     font->runs--;
     *link = run->next;
     free(run);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus text_set(TextRun id, const uint8_t *glyphs, uint32_t count)
+AevumDeviceStatus text_set(TextRun id, const uint8_t *glyphs, uint32_t count)
 {
     Run *run = text_find_run(id);
     if (!run || count > run->capacity || !gc_bytes(glyphs, count)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (run->frozen) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     if (run->count != count || (count && memcmp(run->glyphs, glyphs, count))) {
         if (count) {
@@ -161,28 +161,28 @@ Cons32DeviceStatus text_set(TextRun id, const uint8_t *glyphs, uint32_t count)
         run->count = count;
         changed(run);
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus text_measure(TextRun id, CoreRect *bounds)
+AevumDeviceStatus text_measure(TextRun id, CoreRect *bounds)
 {
     Run *run = text_find_run(id);
     if (!run || !gc_buffer(bounds, sizeof(*bounds))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     CoreRect area = {0, 0, run->count * 8u, TEXT_HEIGHT};
     *bounds = area;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus text_revision(TextRun id, uint32_t *out)
+AevumDeviceStatus text_revision(TextRun id, uint32_t *out)
 {
     Run *run = text_find_run(id);
     if (!run || !gc_buffer(out, sizeof(*out))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *out = run->revision;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

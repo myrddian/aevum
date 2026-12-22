@@ -17,9 +17,9 @@ Run `make demo-gravitas` to boot directly into the simulator demo or
 also includes `/BIN/PPCHECK`.
 
 For the MiSTer bundle copy the contents of `sd` to the SD card root,
-keeping your existing CONS32_PP64.rbf if its hash matches. Select
-**CONS32-GravitasVR** for autoboot. The kernel restarts the session on exit.
-Select **CONS32-GravitasVR-Shell** to return to the shell after quitting.
+keeping your existing AEVUM_PP64.rbf if its hash matches. Select
+**AEVUM-GravitasVR** for autoboot. The kernel restarts the session on exit.
+Select **AEVUM-GravitasVR-Shell** to return to the shell after quitting.
 
 | Key | Action |
 | --- | --- |
@@ -73,7 +73,7 @@ to try native TEX16 for projection, TEX32 for state and TEX16S for force.
 The guest checks PP capability bit 4 and prints a confirmation when enabled.
 Without that capability it runs the byte baseline. The ordinary demo and
 `bench` keep using byte assembly because the serial gather lost throughput
-in the [RTL comparison](../../../docs/research/machine-review/pp-evolution.md).
+in the [RTL comparison](../../../archive/research/machine-review/pp-evolution.md).
 Both paths keep the repeated gravity loop on single-byte samples.
 
 ## Reading the counters

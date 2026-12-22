@@ -8,12 +8,12 @@ package debugui
 
 import "core:fmt"
 import "core:strings"
-import "cons32:native"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 import mu "vendor:microui"
 
-// The Disassembly pane (docs/adr/0014-host-debugger.md, "The look"). One line per instruction:
+// The Disassembly pane (archive/adr/0014-host-debugger.md, "The look"). One line per instruction:
 //
 //	* 00000002  10FE 0014 0000    CALL.long 0x00000014    ; main+8  -> count+0
 //

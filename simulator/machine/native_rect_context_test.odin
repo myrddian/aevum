@@ -9,7 +9,7 @@ package machine
 import "core:bytes"
 import "core:slice"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Rectangles across interrupts, a sealed draw page and snapshots (ADR 0029 Review Focus 1, 2
 // and 5). Behaviour only: no edge counts.
@@ -155,7 +155,7 @@ sealing_program :: proc(strict: bool) -> (image: []byte, trap_pc: u32) {
 
 @(private = "file")
 draw_page_word :: proc(system: ^Machine, address: u32) -> u32 {
-	reply := cpu.cons32_video_bus_profile(&system.devices[0], .Read, address, 0, 0xf, 1,
+	reply := cpu.aevum_video_bus_profile(&system.devices[0], .Read, address, 0, 0xf, 1,
 	                                      cpu.BUS_PROFILE_V5_1)
 	return u32(reply)
 }

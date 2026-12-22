@@ -5,34 +5,34 @@
  * redistribution.
  */
 
-#include <cons32_math.h>
+#include <aevum_math.h>
 
 /* Index with the foreground nibble above the background nibble. */
-Cons32DeviceStatus math_blend4(MathTable *out, uint32_t alpha)
+AevumDeviceStatus math_blend4(MathTable *out, uint32_t alpha)
 {
     if (!out || alpha > 255) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     for (uint32_t i = 0; i < 256; i++) {
         uint32_t fg = i >> 4;
         uint32_t bg = i & 15u;
         out->bytes[i] = (uint8_t)((fg * alpha + bg * (255u - alpha) + 127u) / 255u);
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Unit vectors have length 127. Supply 256 normals in texture index order. */
-Cons32DeviceStatus math_diffuse(MathTable *out, const MathVector *normals, const MathVector *light)
+AevumDeviceStatus math_diffuse(MathTable *out, const MathVector *normals, const MathVector *light)
 {
     if (!out || !normals || !light) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     for (uint32_t i = 0; i < 256; i++) {
         const MathVector *n = &normals[i];
         int32_t dot = n->x * light->x + n->y * light->y + n->z * light->z;
         out->bytes[i] = math_quantize(dot, 0, 127 * 127);
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 int16_t math_q15_mac(int16_t acc, int16_t a, int16_t b)

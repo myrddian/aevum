@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_STDLIB_H
-#define CONS32_STDLIB_H
+#ifndef AEVUM_STDLIB_H
+#define AEVUM_STDLIB_H
 
 #include <stddef.h>
 

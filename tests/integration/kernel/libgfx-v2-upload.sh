@@ -38,7 +38,7 @@ printf 'SESSION=/BIN/TST/GFXUP\n' >"$scratch/boot.cfg"
 "$monitor" --native "$kernel" --disk "$scratch/upload.img" --disk-volatile --graphics emulator_2 \
     --tram-input-kib 512 --tram-map-kib 64 --vblanks "$BLANKS" --save "$scratch/upload.c32s" \
     --text "$scratch/screen.txt" >"$scratch/monitor.log" ||
-    fail "cons32-monitor failed: $(cat "$scratch/monitor.log")"
+    fail "aevum-monitor failed: $(cat "$scratch/monitor.log")"
 grep -F -q 'LIBGFX V2 upload checks passed' "$scratch/screen.txt" ||
     fail "the probe did not pass: $(grep -v '^ *$' "$scratch/screen.txt")"
 

@@ -7,7 +7,7 @@
 #include "seq_internal.h"
 #include "machine_profile.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 /* The register seam of the sequencer (ADR 0075). The full machine's four channels have every
  * register of the job protocol. The compact machine's two DMA banks have the list, control,
  * status, event and progress registers at the same offsets, and none of the rest: this file

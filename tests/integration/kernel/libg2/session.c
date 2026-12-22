@@ -18,13 +18,13 @@ typedef uint32_t (*EpochFn)(void);
 
 void probe_display_read(uint32_t *words)
 {
-    words[0] = *CONS32_MODE;
-    words[1] = *CONS32_VIDEO_RASTER;
-    words[2] = *CONS32_PRESENT_CONTROL;
-    words[3] = *CONS32_PRESENT_ORIGIN;
-    words[4] = *CONS32_PRESENT_CLIP_ORIGIN;
-    words[5] = *CONS32_PRESENT_CLIP_SIZE;
-    words[6] = *CONS32_PRESENT_KEY;
+    words[0] = *AEVUM_MODE;
+    words[1] = *AEVUM_VIDEO_RASTER;
+    words[2] = *AEVUM_PRESENT_CONTROL;
+    words[3] = *AEVUM_PRESENT_ORIGIN;
+    words[4] = *AEVUM_PRESENT_CLIP_ORIGIN;
+    words[5] = *AEVUM_PRESENT_CLIP_SIZE;
+    words[6] = *AEVUM_PRESENT_KEY;
 }
 
 int32_t probe_display_is(const uint32_t *expected)
@@ -57,14 +57,14 @@ static int32_t original(uint32_t *words)
 /* After a close: the device stopped and idle, and no call has a session. */
 static int32_t closed(void)
 {
-    Cons32G2Caps caps;
+    AevumG2Caps caps;
 
     if (DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1 && !GraphicsOwned()) {
         CHECK(*GFX_CONTROL == 0 && (*GFX_STATUS & 3u) == 0);
     } else {
         CHECK((*GFX_CONTROL & 1u) != 0 && (*GFX_STATUS & 3u) == 0);
     }
-    CHECK(g2_caps(&caps) == CONS32_DEVICE_INVALID && g2_close() == CONS32_DEVICE_INVALID);
+    CHECK(g2_caps(&caps) == AEVUM_DEVICE_INVALID && g2_close() == AEVUM_DEVICE_INVALID);
     return 0;
 }
 
@@ -73,7 +73,7 @@ static int32_t closed(void)
 static int32_t caps_v2(void)
 {
     uint32_t words[9] = {9, 9, 9, 9, 9, 9, 9, 9, 9};
-    Cons32G2Caps *caps = (Cons32G2Caps *)words;
+    AevumG2Caps *caps = (AevumG2Caps *)words;
     EpochFn epoch = (EpochFn)SymLookup("GraphicsEpoch");
 
     OK(g2_caps(caps));
@@ -81,8 +81,8 @@ static int32_t caps_v2(void)
     CHECK(caps->tram_output == 32768u && caps->vram == 16777216u);
     CHECK(caps->asset_free == 8388608u && caps->pass_transfers == 223u);
     CHECK(caps->epoch == (epoch != NULL ? epoch() : 0u) && words[8] == 9u);
-    CHECK(g2_caps(NULL) == CONS32_DEVICE_INVALID);
-    CHECK(g2_caps((Cons32G2Caps *)((uint8_t *)words + 2)) == CONS32_DEVICE_INVALID);
+    CHECK(g2_caps(NULL) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_caps((AevumG2Caps *)((uint8_t *)words + 2)) == AEVUM_DEVICE_INVALID);
     return 0;
 }
 
@@ -108,31 +108,31 @@ static int32_t open_close(void)
     uint32_t found[DISPLAY_WORDS], before[DISPLAY_WORDS];
 
     CHECK(original(found) == 0);
-    *CONS32_PRESENT_ORIGIN = 0x00030005u;
-    *CONS32_PRESENT_CLIP_ORIGIN = 0x00020001u;
-    *CONS32_PRESENT_CLIP_SIZE = 0x00C80140u;
-    *CONS32_PRESENT_KEY = 7u;
+    *AEVUM_PRESENT_ORIGIN = 0x00030005u;
+    *AEVUM_PRESENT_CLIP_ORIGIN = 0x00020001u;
+    *AEVUM_PRESENT_CLIP_SIZE = 0x00C80140u;
+    *AEVUM_PRESENT_KEY = 7u;
     CHECK(original(before) == 0);
     CHECK(*FRAME_PUBLISHED == 0 && *COMMIT_SEQ == 0 && closed() == 0);
 
-    CHECK(g2_open(CONS32_G2_1024, CONS32_G2_TEXT_OVERLAY) == CONS32_DEVICE_INVALID);
-    CHECK(g2_open(2u, 0) == CONS32_DEVICE_INVALID && *COMMIT_SEQ == 0);
-    OK(g2_open(CONS32_G2_1024, 0));
+    CHECK(g2_open(AEVUM_G2_1024, AEVUM_G2_TEXT_OVERLAY) == AEVUM_DEVICE_INVALID);
+    CHECK(g2_open(2u, 0) == AEVUM_DEVICE_INVALID && *COMMIT_SEQ == 0);
+    OK(g2_open(AEVUM_G2_1024, 0));
     CHECK(*FRAME_PUBLISHED == 1u && *FRAME_STARTED == 1u && *COMMIT_SEQ == 1u);
-    CHECK(*CONS32_VIDEO_RASTER == 1u && *CONS32_MODE == 0 && *CONS32_PRESENT_CONTROL == 0);
+    CHECK(*AEVUM_VIDEO_RASTER == 1u && *AEVUM_MODE == 0 && *AEVUM_PRESENT_CONTROL == 0);
     CHECK(*GLYPH_CONTROL == 0 && (*GFX_CONTROL & 3u) == 3u);
     CHECK(bound(0, 0x000C0000u, 1024u, 768u) == 0 && caps_v2() == 0);
-    CHECK(g2_open(CONS32_G2_1024, 0) == CONS32_DEVICE_BUSY && *COMMIT_SEQ == 1u);
+    CHECK(g2_open(AEVUM_G2_1024, 0) == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == 1u);
     gfx_checkpoint(1);
 
     OK(g2_close());
     CHECK(probe_display_is(before) == 0 && closed() == 0 && *FRAME_PUBLISHED == 1u);
-    CHECK(g2_open(CONS32_G2_640, 0) == CONS32_DEVICE_BUSY && *COMMIT_SEQ == 1u);
+    CHECK(g2_open(AEVUM_G2_640, 0) == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == 1u);
 
-    *CONS32_PRESENT_ORIGIN = found[3];
-    *CONS32_PRESENT_CLIP_ORIGIN = found[4];
-    *CONS32_PRESENT_CLIP_SIZE = found[5];
-    *CONS32_PRESENT_KEY = found[6];
+    *AEVUM_PRESENT_ORIGIN = found[3];
+    *AEVUM_PRESENT_CLIP_ORIGIN = found[4];
+    *AEVUM_PRESENT_CLIP_SIZE = found[5];
+    *AEVUM_PRESENT_KEY = found[6];
     return 0;
 }
 
@@ -142,8 +142,8 @@ static int32_t open_640(void)
     uint32_t before[DISPLAY_WORDS];
 
     CHECK(original(before) == 0);
-    OK(g2_open(CONS32_G2_640, CONS32_G2_TEXT_OVERLAY));
-    CHECK(*CONS32_VIDEO_RASTER == 0 && *CONS32_MODE == 2u);
+    OK(g2_open(AEVUM_G2_640, AEVUM_G2_TEXT_OVERLAY));
+    CHECK(*AEVUM_VIDEO_RASTER == 0 && *AEVUM_MODE == 2u);
     CHECK(bound(0x00220000u, 0x002E0000u, 640u, 480u) == 0);
     gfx_checkpoint(2);
     OK(g2_close());
@@ -156,28 +156,28 @@ static int32_t open_640(void)
 static int32_t close_irq_off(void)
 {
     uint32_t before[DISPLAY_WORDS], stamp = 0;
-    Cons32G2Caps caps;
+    AevumG2Caps caps;
 
     CHECK(original(before) == 0);
-    OK(g2_open(CONS32_G2_1024, 0));
+    OK(g2_open(AEVUM_G2_1024, 0));
     uint32_t published = *FRAME_PUBLISHED;
     bool user = DriverRequest(DRIVER_GRAPHICS, GFX_REQUEST_PROBE, 0, 0, 0) == 1;
     __builtin_di();
     uint32_t enabled = __builtin_rdctx(7);
-    Cons32DeviceStatus committed = g2_commit(0, 0, &stamp);
-    Cons32DeviceStatus busy = g2_close();
+    AevumDeviceStatus committed = g2_commit(0, 0, &stamp);
+    AevumDeviceStatus busy = g2_close();
     uint32_t unpublished = *FRAME_PUBLISHED;
     uint32_t control = *GFX_CONTROL;
     __builtin_ei();
     if (user) {
         /* User DI leaves the frame interrupt enabled. Close must wait
          * for publication and terminate the session successfully. */
-        CHECK(enabled && committed == CONS32_DEVICE_OK && busy == CONS32_DEVICE_OK);
+        CHECK(enabled && committed == AEVUM_DEVICE_OK && busy == AEVUM_DEVICE_OK);
         CHECK(unpublished == published + 1u && stamp == *COMMIT_SEQ);
         CHECK(probe_display_is(before) == 0 && closed() == 0);
         return 0;
     }
-    CHECK(committed == CONS32_DEVICE_OK && busy == CONS32_DEVICE_BUSY && unpublished == published);
+    CHECK(committed == AEVUM_DEVICE_OK && busy == AEVUM_DEVICE_BUSY && unpublished == published);
     CHECK(stamp == *COMMIT_SEQ && control == 3u);
     OK(g2_caps(&caps));
     OK(g2_close());
@@ -191,7 +191,7 @@ int32_t main(int argc, char **argv)
     int32_t result;
     const char *name = argc > 1 ? argv[1] : "";
 
-    if ((*CONS32_SYSTEM_FEATURES & SYSTEM_V2) == 0) {
+    if ((*AEVUM_SYSTEM_FEATURES & SYSTEM_V2) == 0) {
         result = probe_v1();
     } else if (strcmp(name, "640") == 0) {
         result = open_640();

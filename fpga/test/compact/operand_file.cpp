@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "Vcons32_operand_file.h"
+#include "Vaevum_operand_file.h"
 
 #include <algorithm>
 #include <cassert>
@@ -12,7 +12,7 @@
 
 // Linear, oldest-first specification. No ring slots or RAM addresses.
 class Fixture {
-    Vcons32_operand_file rtl;
+    Vaevum_operand_file rtl;
     std::vector<uint32_t> words;
     unsigned edge = 0;
     uint32_t slot(unsigned d) const {

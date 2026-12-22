@@ -4,7 +4,7 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
 /* TERM's history probe (tests/integration/gui/term.py term_history, term_flood_history): prints 60

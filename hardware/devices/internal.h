@@ -4,10 +4,10 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_DEVICES_INTERNAL_H
-#define CONS32_DEVICES_INTERNAL_H
+#ifndef AEVUM_DEVICES_INTERNAL_H
+#define AEVUM_DEVICES_INTERNAL_H
 
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 
 #include <stdbool.h>
 
@@ -45,19 +45,19 @@ enum register_index {
     REGISTER_WORDS = 64
 };
 
-#define REGISTER_OFFSET (CONS32_FONT_OFFSET + CONS32_FONT_BYTES)
-#define SECTOR_OFFSET (CONS32_FRAME_BYTES + UINT32_C(1024))
+#define REGISTER_OFFSET (AEVUM_FONT_OFFSET + AEVUM_FONT_BYTES)
+#define SECTOR_OFFSET (AEVUM_FRAME_BYTES + UINT32_C(1024))
 #define INPUT_CAPACITY UINT32_C(32)
 
-#define BUS_FAILURE (CONS32_BUS_READY | CONS32_BUS_ERROR)
-#define BUS_REFUSAL(kind) (CONS32_BUS_READY | CONS32_BUS_REFUSED | \
-                           ((uint64_t)CONS32_REFUSAL_ ## kind << CONS32_BUS_REFUSAL_SHIFT))
+#define BUS_FAILURE (AEVUM_BUS_READY | AEVUM_BUS_ERROR)
+#define BUS_REFUSAL(kind) (AEVUM_BUS_READY | AEVUM_BUS_REFUSED | \
+                           ((uint64_t)AEVUM_REFUSAL_ ## kind << AEVUM_BUS_REFUSAL_SHIFT))
 
 uint64_t device_bus_reply(uint64_t reply, uint32_t profile, bool write, uint32_t lanes);
 uint64_t device_bus_v8_reply(uint64_t reply, bool list, bool write, uint32_t lanes);
-uint64_t cons32_devices_bus_v8(uint8_t *state, uint32_t command, uint32_t address,
+uint64_t aevum_devices_bus_v8(uint8_t *state, uint32_t command, uint32_t address,
                               uint32_t data, uint32_t lanes, bool list);
-uint64_t cons32_video_bus_v8(uint8_t *state, uint32_t command, uint32_t address,
+uint64_t aevum_video_bus_v8(uint8_t *state, uint32_t command, uint32_t address,
                             uint32_t data, uint32_t lanes, uint32_t waited, bool list);
 
 #define TEXT_MODES UINT32_C(3)

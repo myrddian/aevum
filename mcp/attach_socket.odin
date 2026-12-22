@@ -12,7 +12,7 @@ import "core:strings"
 import "core:sys/posix"
 import "core:time"
 
-ATTACH_PREFIX :: "CONS32-ATTACH-1 "
+ATTACH_PREFIX :: "AEVUM-ATTACH-1 "
 ATTACH_TIMEOUT :: 3 * time.Second
 INVALID_SOCKET :: posix.FD(-1)
 

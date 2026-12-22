@@ -22,7 +22,7 @@ No physical boot was attempted.
 | Failing hold or removal endpoints | 0 | 0 |
 | Unexpected device pairs of 155 | 1 | 0 |
 
-The [CPU clock change](../../docs/adr/0055-compact-board-clocks.md)
+The [CPU clock change](../../archive/adr/0055-compact-board-clocks.md)
 keeps all four core clock rates unchanged. Run 43a also includes the
 three CP changes below. The resource delta covers the whole batch.
 
@@ -45,7 +45,7 @@ three CP changes below. The resource delta covers the whole batch.
 
 ## Same-route reanalysis
 
-Applying the [reply limit](cons32.sdc) to the fitted database changes
+Applying the [reply limit](aevum.sdc) to the fitted database changes
 only the 42 RAM reply endpoints, including replicas. All 168 failing
 corner measurements for those endpoints clear. The other 52 failing
 corner measurements retain their exact original slack. Counts below

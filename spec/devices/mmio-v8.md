@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v8
+# ÆVUM peripherals v8
 
-Peripherals v8 extends [v7](mmio-v7.md) with a 32 MiB block medium ([ADR 0023](../../docs/adr/0023-32mib-disk.md)). Every other device keeps its v7 register, refusal and timing contract.
+Peripherals v8 extends [v7](mmio-v7.md) with a 32 MiB block medium ([ADR 0023](../../archive/adr/0023-32mib-disk.md)). Every other device keeps its v7 register, refusal and timing contract.
 
 ## Block medium
 

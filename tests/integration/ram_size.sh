@@ -6,7 +6,7 @@
 
 # Checks --ram-mib and the RAM_SIZE register (bus memory v5) in the monitor and MCP. The desktop's
 # option is checked by tests/integration/desktop.sh.
-# Usage: sh tests/integration/ram_size.sh build/cons32-monitor build/cons32-native build/cons32-mcp
+# Usage: sh tests/integration/ram_size.sh build/aevum-monitor build/aevum-native build/aevum-mcp
 set -eu
 
 monitor=$1

@@ -156,7 +156,7 @@ static uint32_t heap_request(const ElfObject *object)
 
 /* Prints why the object cannot load: the first name nobody exports, or, for an object that
  * imports __cc_libc_init, that it was not linked with the C library, which defines that name
- * (spec/abi/elf-v1.md#the-c-library), as a cons32cc object run without LD is not. */
+ * (spec/abi/elf-v1.md#the-c-library), as a aevumcc object run without LD is not. */
 static void report_missing(const ElfObject *object, const char *missing, const char *name)
 {
     ElfSymbol symbol;

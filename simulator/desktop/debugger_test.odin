@@ -7,8 +7,8 @@
 package desktop
 
 import "core:testing"
-import "cons32:simulator/debugview"
-import "cons32:simulator/machine"
+import "aevum:simulator/debugview"
+import "aevum:simulator/machine"
 
 // The run loop's frame with the debugger open (main.odin, advance_frame): why a running machine
 // stopped goes to the command row, and a frame that only uses its budget says nothing.

@@ -7,10 +7,10 @@
 package gfxdiff
 
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
-// One composed frame: the RGB bytes and the dimensions that cons32_video_compose reported. The
+// One composed frame: the RGB bytes and the dimensions that aevum_video_compose reported. The
 // pixel buffer is allocated once per side and reused at every checkpoint.
 Frame :: struct {
 	pixels: []byte,
@@ -32,7 +32,7 @@ frame_delete :: proc(frame: ^Frame) {
 compose :: proc(system: ^machine.Machine, frame: ^Frame) -> bool {
 	capacity := u32(len(frame.pixels))
 	devices, pixels := &system.devices[0], &frame.pixels[0]
-	return cpu.cons32_video_compose(devices, pixels, capacity, &frame.width, &frame.height) != 0
+	return cpu.aevum_video_compose(devices, pixels, capacity, &frame.width, &frame.height) != 0
 }
 
 // Composes both machines at checkpoint n and compares dimensions, then bytes. Prints the first

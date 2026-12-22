@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,22 +28,22 @@ void gfx2_scene_record_free(void)
 }
 
 /* The record, for a session that still has its display. Every slot is out of date at first. */
-Cons32DeviceStatus gfx2_scene_record(Gfx2Scene **scene)
+AevumDeviceStatus gfx2_scene_record(Gfx2Scene **scene)
 {
     if (!gfx2_route_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     if (held == NULL) {
         held = malloc(sizeof(Gfx2Scene));
         if (held == NULL) {
-            return CONS32_DEVICE_NO_SPACE;
+            return AEVUM_DEVICE_NO_SPACE;
         }
         memset(held, 0, sizeof(Gfx2Scene));
         memset(held->dirty, 0xff, sizeof(held->dirty));
         held->size = GFX2_SCENE_SIZE_RESET;
     }
     *scene = held;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* A sprite's cost and rows, for the budget and the frame's cost, and the range of the tile
@@ -63,17 +63,17 @@ static void measure(Gfx2Scene *scene, uint32_t index)
 }
 
 /* A new size changes what the viewport keeps of every sprite. */
-Cons32DeviceStatus gfx2_scene_size(uint32_t width, uint32_t height, uint32_t backdrop)
+AevumDeviceStatus gfx2_scene_size(uint32_t width, uint32_t height, uint32_t backdrop)
 {
     Gfx2Scene *scene;
-    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+    AevumDeviceStatus status = gfx2_scene_record(&scene);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     scene->backdrop = backdrop;
-    if (scene->size != CONS32_PACK_XY(width, height)) {
-        scene->size = CONS32_PACK_XY(width, height);
+    if (scene->size != AEVUM_PACK_XY(width, height)) {
+        scene->size = AEVUM_PACK_XY(width, height);
         for (uint32_t i = 0; i < GFX2_SPRITES; i++) {
             if ((scene->enabled[i / 32u] >> (i & 31u)) & 1u) {
                 measure(scene, i);
@@ -83,14 +83,14 @@ Cons32DeviceStatus gfx2_scene_size(uint32_t width, uint32_t height, uint32_t bac
     return status;
 }
 
-Cons32DeviceStatus gfx2_scene_background(uint32_t layer, const Cons32GfxBackground *background)
+AevumDeviceStatus gfx2_scene_background(uint32_t layer, const AevumGfxBackground *background)
 {
     Gfx2Scene *scene;
-    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+    AevumDeviceStatus status = gfx2_scene_record(&scene);
 
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         uint32_t *values = scene->layer[layer];
-        values[0] = CONS32_PACK_XY(background->scroll_x, background->scroll_y);
+        values[0] = AEVUM_PACK_XY(background->scroll_x, background->scroll_y);
         values[1] = background->control;
         if (layer == 1u) {
             values[2] = (uint32_t)background->matrix.pa;
@@ -106,12 +106,12 @@ Cons32DeviceStatus gfx2_scene_background(uint32_t layer, const Cons32GfxBackgrou
 
 /* The words are the caller's locals, in the data-stack homes, which a block move may not read:
  * they are stored one by one. */
-Cons32DeviceStatus gfx2_scene_sprite(uint32_t index, const uint32_t *words)
+AevumDeviceStatus gfx2_scene_sprite(uint32_t index, const uint32_t *words)
 {
     Gfx2Scene *scene;
-    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+    AevumDeviceStatus status = gfx2_scene_record(&scene);
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     uint32_t bit = 1u << (index & 31u);
@@ -129,12 +129,12 @@ Cons32DeviceStatus gfx2_scene_sprite(uint32_t index, const uint32_t *words)
 }
 
 /* Only an enabled sprite has anything to clear. */
-Cons32DeviceStatus gfx2_sprites_disable(uint32_t first, uint32_t count)
+AevumDeviceStatus gfx2_sprites_disable(uint32_t first, uint32_t count)
 {
     Gfx2Scene *scene;
-    Cons32DeviceStatus status = gfx2_scene_record(&scene);
+    AevumDeviceStatus status = gfx2_scene_record(&scene);
 
-    for (uint32_t i = first; status == CONS32_DEVICE_OK && i < first + count; i++) {
+    for (uint32_t i = first; status == AEVUM_DEVICE_OK && i < first + count; i++) {
         uint32_t *enabled = &scene->enabled[i / 32u];
         if (*enabled == 0) {
             i |= 31u;

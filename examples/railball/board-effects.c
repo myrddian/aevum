@@ -7,7 +7,7 @@
 #include "tiles.h"
 #include "raster.h"
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <stdlib.h>
 
 typedef struct {
@@ -17,9 +17,9 @@ typedef struct {
 static bool stamp(EffectSprites *sprites, int x, int y, int tile, int bank, int priority,
                   uint32_t flips)
 {
-    const Cons32GfxSprite sprite = {
+    const AevumGfxSprite sprite = {
         x - sprites->camera_x, y - sprites->camera_y, 0, 0, tile, 1, 1,
-        CONS32_GFX_SPRITE_ENABLE | flips, priority, bank, {0}, {0}
+        AEVUM_GFX_SPRITE_ENABLE | flips, priority, bank, {0}, {0}
     };
     return arena_sprite(sprites->slot++, &sprite);
 }
@@ -48,8 +48,8 @@ static bool shake_panel(EffectSprites *sprites, const BoardImpact *hit, int age)
                 continue;
             }
             uint16_t entry = arena_map_entry(tx, ty);
-            uint32_t flips = (entry & 0x400 ? CONS32_GFX_SPRITE_HFLIP : 0) |
-                             (entry & 0x800 ? CONS32_GFX_SPRITE_VFLIP : 0);
+            uint32_t flips = (entry & 0x400 ? AEVUM_GFX_SPRITE_HFLIP : 0) |
+                             (entry & 0x800 ? AEVUM_GFX_SPRITE_VFLIP : 0);
             if (!stamp(sprites, tx * 8 + hit->nx * shift, ty * 8 + hit->ny * shift,
                        entry & 0x3ff, entry >> 12, 2, flips)) {
                 return false;
@@ -79,7 +79,7 @@ static bool spray_ice(EffectSprites *sprites, const BoardImpact *hit, int age)
         int y = hit->y + hit->nx * spread - hit->ny * inward - lift;
         int tile = age + 4 >= life || i == 2 ? ICE_GRAIN : ICE_CHIP;
         if (!stamp(sprites, x - 4, y - 4, tile, 4, 0,
-                   chips[i][0] < 0 ? CONS32_GFX_SPRITE_HFLIP : 0)) {
+                   chips[i][0] < 0 ? AEVUM_GFX_SPRITE_HFLIP : 0)) {
             return false;
         }
     }

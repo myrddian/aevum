@@ -141,7 +141,7 @@ static bool fatal_entry(void (*start)(void), uint32_t entry)
 
 bool test_guard_kernel_context(void)
 {
-    uint32_t mask = *CONS32_IRQ_ENABLE;
+    uint32_t mask = *AEVUM_IRQ_ENABLE;
     int32_t id = run_guard("wait");
     uint32_t pc;
     int (*foreign)(void);
@@ -154,9 +154,9 @@ bool test_guard_kernel_context(void)
 
     /* The guest fixture enables IE explicitly. With external IRQs masked this isolates
      * rejection by scheduler lock depth from rejection by the saved IE flag. */
-    *CONS32_IRQ_ENABLE = 0;
+    *AEVUM_IRQ_ENABLE = 0;
     blocked = fatal_entry(locked_fault, pc);
-    *CONS32_IRQ_ENABLE = mask;
+    *AEVUM_IRQ_ENABLE = mask;
 
     CHECK(blocked && fatal_entry(file_fault, pc));
     CHECK(TaskKill(id) == 0 && TaskWait(id) == -1);

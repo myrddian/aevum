@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_CODEGEN_H
-#define CONS32_COMPILER_CODEGEN_H
+#ifndef AEVUM_COMPILER_CODEGEN_H
+#define AEVUM_COMPILER_CODEGEN_H
 
 #include "ast.h"
 #include "emit.h"
@@ -27,8 +27,8 @@
  * With verify_loop_stacks set, report loop proofs without changing the generated instructions.
  * With cache_loop_locals set, rewrite supported private native-image loops with one cache word.
  * With stack_locals set, and neither loop-stack mode, keep eligible word locals on the data stack
- * (docs/adr/0034-stack-resident-locals.md). With value_reuse set as well, keep a value loaded or
- * computed again in a straight line on the data stack instead (docs/adr/0035-value-model.md).
+ * (archive/adr/0034-stack-resident-locals.md). With value_reuse set as well, keep a value loaded or
+ * computed again in a straight line on the data stack instead (archive/adr/0035-value-model.md).
  * The ssa bits select the SSA optimiser's options: CODEGEN_SSA its path, which lifts each
  * function it accepts, allocates its values to stack slots and the frame and lowers it again in
  * place of the stack-locals pass; CODEGEN_SSA_NAIVE step 2's lowering to frame slots instead, with

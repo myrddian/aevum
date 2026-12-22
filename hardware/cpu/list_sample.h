@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIST_SAMPLE_H
-#define CONS32_LIST_SAMPLE_H
+#ifndef AEVUM_LIST_SAMPLE_H
+#define AEVUM_LIST_SAMPLE_H
 
 #include "list_engine.h"
 

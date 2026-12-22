@@ -10,8 +10,8 @@
 #include "graphics_layout.h"
 
 #define VIDEO_MAX_RENDER_EDGES                                                                     \
-    (VIDEO_RENDER_EDGE_COUNT(2 * CONS32_SCENE_STRIDE * CONS32_SCREEN_HEIGHT,                       \
-                             CONS32_SPRITE_BUDGET) +                                               \
+    (VIDEO_RENDER_EDGE_COUNT(2 * AEVUM_SCENE_STRIDE * AEVUM_SCREEN_HEIGHT,                       \
+                             AEVUM_SPRITE_BUDGET) +                                               \
      VIDEO_COPPER_MAX_SCENE_EDGES)
 
 _Static_assert(VIDEO_MAX_RENDER_EDGES < VIDEO_CLOCK_HZ / VIDEO_REFRESH_HZ,
@@ -21,8 +21,8 @@ static bool scene_size_valid(uint32_t value)
 {
     uint32_t width = value & 0xffff;
     uint32_t height = value >> 16;
-    return width >= 1 && width <= CONS32_SCENE_STRIDE && height >= 1 &&
-           height <= CONS32_SCREEN_HEIGHT;
+    return width >= 1 && width <= AEVUM_SCENE_STRIDE && height >= 1 &&
+           height <= AEVUM_SCREEN_HEIGHT;
 }
 
 static bool background_control_valid(uint32_t value, bool bg1)
@@ -85,7 +85,7 @@ bool video_word_valid(enum video_word word, uint32_t value)
     case VIDEO_SPRITE_RESULT:
         return sprite_result_valid(value);
     case VIDEO_SPRITE_SAMPLES:
-        return value <= CONS32_SPRITE_BUDGET;
+        return value <= AEVUM_SPRITE_BUDGET;
     case VIDEO_GLYPH_CONTROL:
     case VIDEO_DISPLAY_GLYPH_CONTROL:
         return video_glyph_control_valid(value);
@@ -279,7 +279,7 @@ static bool extension_valid(const uint8_t *state, bool render_busy)
 
 uint32_t video_valid(const uint8_t *state)
 {
-    for (uint32_t index = 0; index < CONS32_VIDEO_WORDS; index++) {
+    for (uint32_t index = 0; index < AEVUM_VIDEO_WORDS; index++) {
         enum video_word word = (enum video_word)index;
         if (!video_word_valid(word, video_read(state, word))) {
             return 0;

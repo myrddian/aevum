@@ -8,7 +8,7 @@
 #include "audio/score.h"
 #include "bass.h"
 
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 #include <kernel.h>
 #include <stddef.h>
 
@@ -43,16 +43,16 @@ static void play(enum RmScore track)
         return;
     }
     stop_track();
-    if (snd_mod_load_begin(paths[track]) != CONS32_DEVICE_OK) {
+    if (snd_mod_load_begin(paths[track]) != AEVUM_DEVICE_OK) {
         return;
     }
     uint32_t omitted = 0;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
         status = snd_mod_load_step(&omitted);
-    } while (status == CONS32_DEVICE_PENDING);
-    if (status == CONS32_DEVICE_OK) {
-        if (omitted == 0 && snd_mod_play() == CONS32_DEVICE_OK) {
+    } while (status == AEVUM_DEVICE_PENDING);
+    if (status == AEVUM_DEVICE_OK) {
+        if (omitted == 0 && snd_mod_play() == AEVUM_DEVICE_OK) {
             playing = track;
             rm_bass_start();
         } else {
@@ -68,7 +68,7 @@ bool rm_audio_active(void)
 
 void rm_audio_open(void)
 {
-    if (!opened && snd_init() == CONS32_DEVICE_OK) {
+    if (!opened && snd_init() == AEVUM_DEVICE_OK) {
         opened = true;
         snd_set_master(SCORE_GAIN, SCORE_GAIN);
     }
@@ -76,17 +76,17 @@ void rm_audio_open(void)
 
 static void update_score(void)
 {
-    Cons32DeviceStatus status = snd_update();
+    AevumDeviceStatus status = snd_update();
     if (playing == RM_SCORE_COUNT) {
         return;
     }
     /* A graphics hold revokes this task's sequencer jobs. LIBSND stops the
      * tracker on reconciliation. Restart both parts on one beat. */
-    if (status == CONS32_DEVICE_REFUSED) {
+    if (status == AEVUM_DEVICE_REFUSED) {
         SndModPosition position;
-        if (snd_mod_position(&position) == CONS32_DEVICE_OK && position.state == SND_MOD_STOPPED) {
+        if (snd_mod_position(&position) == AEVUM_DEVICE_OK && position.state == SND_MOD_STOPPED) {
             rm_bass_stop();
-            if (snd_mod_play() != CONS32_DEVICE_OK) {
+            if (snd_mod_play() != AEVUM_DEVICE_OK) {
                 stop_track();
                 return;
             }

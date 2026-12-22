@@ -8,7 +8,7 @@ package debugui
 
 import mu "vendor:microui"
 
-// microui's frame hook, which is where the monochrome look is decided (docs/adr/0014-host-debugger.md).
+// microui's frame hook, which is where the monochrome look is decided (archive/adr/0014-host-debugger.md).
 //
 //   - A pressed button (BUTTON_FOCUS: microui focuses a button only while it is held) is filled black.
 //     render.odin then draws the text inside it inverse, so the label stays readable.

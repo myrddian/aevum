@@ -9,8 +9,8 @@ package seqbench
 import "core:encoding/endian"
 import "core:fmt"
 import "core:os"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 TRACKER_WAVE_HEADER :: 44
 TRACKER_PRIMED :: 5
@@ -32,7 +32,7 @@ tracker_word :: proc(system: ^machine.Machine, field: Tracker_PCM_Field) -> u32 
 }
 
 tracker_observe :: proc(system: ^machine.Machine, field: cpu.Signal) -> u64 {
-	return cpu.cons32_cpu_observe(system.cpu_state, field)
+	return cpu.aevum_cpu_observe(system.cpu_state, field)
 }
 
 when cpu.ABI_VERSION >= 19 {

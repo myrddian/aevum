@@ -8,7 +8,7 @@
 
 #include <stdio.h>
 
-/* Liveness (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 4): a value is live
+/* Liveness (archive/designs/2026-11-30-compiler-ssa-design.md, step 4): a value is live
  * into every block between its definition and its uses, a value passed to a successor's parameter
  * is live out of the predecessor only, and a block's weight is 8 per loop level up to 4. */
 

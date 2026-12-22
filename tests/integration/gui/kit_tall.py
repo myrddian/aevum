@@ -83,7 +83,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "kit_tall.img"
         shutil.copyfile(IMAGE, disk)
-        subprocess.run([BUILD / "cons32-disk", disk, "put", BUILD / "gui-probe", "/BIN/TST/GUIPROBE"], check=True)
+        subprocess.run([BUILD / "aevum-disk", disk, "put", BUILD / "gui-probe", "/BIN/TST/GUIPROBE"], check=True)
         tall(disk)
         least(disk)
     print("V2 desktop told a 1024 x 736 window its 1024 x 720 body above the taskbar, and kept a window"

@@ -39,13 +39,13 @@ with wave.open(str(root / 'reference.wav'), 'wb') as normalized:
     normalized.writeframes(frames)
 PY
 
-odin build tools/seqbench -collection:cons32=. -o:speed \
+odin build tools/seqbench -collection:aevum=. -o:speed \
     -warnings-as-errors -strict-style -vet-tabs -disallow-do "-out:$results/seqbench"
-build/cons32cc --isa=7 -I kernel/include -o "$results/tracker-pcm.o" tests/benchmarks/sequencer-tracker-pcm.c
-build/cons32-ld --libc build/libc.o -o "$results/TRKPCM" "$results/tracker-pcm.o"
+build/aevumcc --isa=7 -I kernel/include -o "$results/tracker-pcm.o" tests/benchmarks/sequencer-tracker-pcm.c
+build/aevum-ld --libc build/libc.o -o "$results/TRKPCM" "$results/tracker-pcm.o"
 cp build/shell.img "$results/tracker-pcm.img"
-build/cons32-disk "$results/tracker-pcm.img" put "$results/TRKPCM" /BIN/TRKPCM
-build/cons32-disk "$results/tracker-pcm.img" put "$results/tracker.pcm" /TRACKER.PCM
+build/aevum-disk "$results/tracker-pcm.img" put "$results/TRKPCM" /BIN/TRKPCM
+build/aevum-disk "$results/tracker-pcm.img" put "$results/tracker.pcm" /TRACKER.PCM
 
 header='mode\tframes\tpayload_bytes\tring_bytes\tstaging_bytes\tlive_refills\tprep_edges\tprep_retired_microwords\tprep_dispatches\tprep_read_edges\tprep_copy_edges\tplay_edges\tplay_retired_microwords\tplay_dispatches\tplay_read_edges\tplay_copy_edges\tmin_fifo_before_final_256\taccepted_frames'
 printf '%b\n' "$header" > "$results/replay.tsv"

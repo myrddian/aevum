@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 /*
- * The portability layer for a compiler image running on CONS-32 before the machine has a file
+ * The portability layer for a compiler image running on AEVUM before the machine has a file
  * system. Every entry point aborts, which halts with TOS 0xDEADBEEF, so the self-check can prove
  * that the self-compiled image loads, starts and reaches its first host request.
  */

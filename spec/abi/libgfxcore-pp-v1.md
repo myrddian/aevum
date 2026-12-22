@@ -8,8 +8,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBGFXCORE v1 · Programmable pixel draws
 
 **Guest ABI · 13 December 2026.** This extends the
-[CORE recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
-under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md).
+[CORE recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md).
 A game can run its own [PP v1 program](../graphics/pixel-processor-v1.md)
 in the same frame as a scene, a transfer or text. The command processor
 (CP) selects state and dispatches draws. The pixel processor (PP) executes
@@ -17,7 +17,7 @@ the program on groups of four pixels. CORE owns the CP list and submission.
 
 ## Interface
 
-These declarations belong in `<cons32_gfxcore.h>`. The program input is
+These declarations belong in `<aevum_gfxcore.h>`. The program input is
 ordinary guest memory. [LIBPP](libpp-v1.md), an offline tool and a constant
 array all produce the same format. CORE links independently of LIBPP.
 
@@ -27,24 +27,24 @@ typedef uint32_t CoreBinding;
 
 #define CORE_PP_V1 1u
 
-Cons32DeviceStatus core_program(CoreContext ctx, uint32_t isa,
+AevumDeviceStatus core_program(CoreContext ctx, uint32_t isa,
                                 const uint32_t *words, uint32_t pairs,
                                 CoreProgram *out);
-Cons32DeviceStatus core_drop_program(CoreContext ctx, CoreProgram program);
-Cons32DeviceStatus core_bind(CoreContext ctx, CoreProgram program, CoreBinding *out);
-Cons32DeviceStatus core_drop_binding(CoreContext ctx, CoreBinding binding);
-Cons32DeviceStatus core_bind_surface(CoreContext ctx, CoreBinding binding,
+AevumDeviceStatus core_drop_program(CoreContext ctx, CoreProgram program);
+AevumDeviceStatus core_bind(CoreContext ctx, CoreProgram program, CoreBinding *out);
+AevumDeviceStatus core_drop_binding(CoreContext ctx, CoreBinding binding);
+AevumDeviceStatus core_bind_surface(CoreContext ctx, CoreBinding binding,
                                      uint32_t s, CoreView view);
-Cons32DeviceStatus core_bind_uniform(CoreContext ctx, CoreBinding binding,
+AevumDeviceStatus core_bind_uniform(CoreContext ctx, CoreBinding binding,
                                      uint32_t u, uint32_t value);
-Cons32DeviceStatus core_bind_remap(CoreContext ctx, CoreBinding binding,
+AevumDeviceStatus core_bind_remap(CoreContext ctx, CoreBinding binding,
                                    uint32_t t, const uint8_t *indices);
-Cons32DeviceStatus core_bind_rows(CoreContext ctx, CoreBinding binding,
+AevumDeviceStatus core_bind_rows(CoreContext ctx, CoreBinding binding,
                                   CoreView rows, uint32_t first, uint32_t count);
-Cons32DeviceStatus core_begin_bands(CoreFrame *frame, CoreView target,
+AevumDeviceStatus core_begin_bands(CoreFrame *frame, CoreView target,
                                     uint32_t backdrop);
-Cons32DeviceStatus core_draw(CoreFrame *frame, CoreBinding binding, CoreRect area);
-Cons32DeviceStatus core_end_bands(CoreFrame *frame);
+AevumDeviceStatus core_draw(CoreFrame *frame, CoreBinding binding, CoreRect area);
+AevumDeviceStatus core_end_bands(CoreFrame *frame);
 ```
 
 ## Programs and bindings
@@ -113,10 +113,10 @@ extended commands. Unsupported devices return FAULT_UNAVAILABLE.
 
 ```c
 #define CORE_PALETTE_ALL 16u
-Cons32DeviceStatus core_bind_table(CoreContext ctx, CoreBinding binding, uint32_t t, CoreView source);
-Cons32DeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t bank);
-Cons32DeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits);
-Cons32DeviceStatus core_readback(CoreFrame *frame, uint32_t first, uint32_t bytes, void *out);
+AevumDeviceStatus core_bind_table(CoreContext ctx, CoreBinding binding, uint32_t t, CoreView source);
+AevumDeviceStatus core_palette_load(CoreFrame *frame, CoreView source, uint32_t bank);
+AevumDeviceStatus core_compute(CoreFrame *frame, CoreView target, CoreBinding id, uint32_t bits);
+AevumDeviceStatus core_readback(CoreFrame *frame, uint32_t first, uint32_t bytes, void *out);
 ```
 
 Use word-aligned, role-zero, 8 bpp VRAM views. The first row of a table
@@ -159,11 +159,11 @@ covers reuse of one allocation, a 256-pair program and a prepared list.
 
 ~~~c
 typedef uint32_t CoreJob;
-Cons32DeviceStatus core_job_start(CoreFrame *frame, CoreJob *job);
-Cons32DeviceStatus core_job_poll(CoreContext ctx, CoreJob job);
-Cons32DeviceStatus core_job_finish(CoreContext ctx, CoreJob job, uint32_t first,
+AevumDeviceStatus core_job_start(CoreFrame *frame, CoreJob *job);
+AevumDeviceStatus core_job_poll(CoreContext ctx, CoreJob job);
+AevumDeviceStatus core_job_finish(CoreContext ctx, CoreJob job, uint32_t first,
                                    uint32_t bytes, void *out);
-Cons32DeviceStatus core_job_dma(CoreContext ctx, CoreJob job, uint32_t first,
+AevumDeviceStatus core_job_dma(CoreContext ctx, CoreJob job, uint32_t first,
                                 uint32_t bytes, void *out, uint32_t bank);
 ~~~
 
@@ -207,7 +207,7 @@ list shortcuts do not survive a job. A failed bank write, a rejected job
 or a lost context invalidates the shadow. Use core_status after start
 to inspect this submission's write counts. See the
 [guest checks](../../tests/graphics/io.c) and the
-[PP64 measurements](../../docs/research/machine-review/pp-io.md).
+[PP64 measurements](../../archive/research/machine-review/pp-io.md).
 
 ### Capture and reuse
 

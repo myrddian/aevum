@@ -8,14 +8,14 @@ package main
 
 import "core:fmt"
 import "core:os"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
-USAGE :: "Usage: cons32-mcp [PROGRAM.c32u | PROGRAM.c32n] [--disk FILE [--disk-out FILE | --disk-volatile]]\n" +
+USAGE :: "Usage: aevum-mcp [PROGRAM.c32u | PROGRAM.c32n] [--disk FILE [--disk-out FILE | --disk-volatile]]\n" +
 	"                   [--disk N=FILE ...] [--disk-ro N=FILE ...]  (I/O adapter slots 1-9)\n" +
 	"                   [--ram-mib N] [--symbols KERNEL.o]\n" +
 	"                   " + machine.CONFIG_USAGE + "\n" +
-	"       cons32-mcp --attach SOCKET"
+	"       aevum-mcp --attach SOCKET"
 
 Options :: struct {
 	program, disk, disk_out, symbols, attach: string,

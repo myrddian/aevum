@@ -4,28 +4,28 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_DEVICE_TEST_H
-#define CONS32_DEVICE_TEST_H
+#ifndef AEVUM_DEVICE_TEST_H
+#define AEVUM_DEVICE_TEST_H
 
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 
 #define DISK UINT32_C(0xf0054000)
-#define FAILURE (CONS32_BUS_READY | CONS32_BUS_ERROR)
+#define FAILURE (AEVUM_BUS_READY | AEVUM_BUS_ERROR)
 
 static inline uint64_t read_word(uint8_t *state, uint32_t address)
 {
-    return cons32_devices_bus(state, CONS32_BUS_READ, address, 0, 15);
+    return aevum_devices_bus(state, AEVUM_BUS_READ, address, 0, 15);
 }
 
 static inline uint64_t write_word(uint8_t *state, uint32_t address, uint32_t value)
 {
-    return cons32_devices_bus(state, CONS32_BUS_WRITE, address, value, 15);
+    return aevum_devices_bus(state, AEVUM_BUS_WRITE, address, value, 15);
 }
 
 static inline void tick(uint8_t *state, uint32_t clocks)
 {
     for (uint32_t i = 0; i < clocks; i++) {
-        cons32_devices_tick(state);
+        aevum_devices_tick(state);
     }
 }
 

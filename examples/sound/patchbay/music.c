@@ -18,7 +18,7 @@ static uint32_t increment(int midi)
     return midi < 60 ? step >> (5 - midi/12) : step << (midi/12 - 5);
 }
 
-static Cons32DeviceStatus params(int v, int midi, bool start)
+static AevumDeviceStatus params(int v, int midi, bool start)
 {
     static const int ratio[17] = {25, 50, 75, 99, 100, 101, 125, 150, 175,
                                    199, 200, 201, 250, 300, 350, 400, 500};
@@ -48,7 +48,7 @@ static Cons32DeviceStatus params(int v, int midi, bool start)
     return snd_dsp_apply(batch, n);
 }
 
-static Cons32DeviceStatus note(int v, int midi, uint32_t deadline)
+static AevumDeviceStatus note(int v, int midi, uint32_t deadline)
 {
     end[v] = deadline;
     ui.notes[v] = midi;
@@ -56,7 +56,7 @@ static Cons32DeviceStatus note(int v, int midi, uint32_t deadline)
     return params(v, midi, true);
 }
 
-static Cons32DeviceStatus off(int v)
+static AevumDeviceStatus off(int v)
 {
     SndDspEdit edit;
     edit.index = v*32 + 3;
@@ -65,17 +65,17 @@ static Cons32DeviceStatus off(int v)
     return snd_dsp_apply(&edit, 1);
 }
 
-static Cons32DeviceStatus mute_sample(void)
+static AevumDeviceStatus mute_sample(void)
 {
     uint32_t pos;
     if (sample_channel && !snd_sample_position(sample_channel, &pos)) {
         TRY(snd_sample_stop(sample_channel));
     }
     sample_channel = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus transport(void)
+AevumDeviceStatus transport(void)
 {
     for (int v = 0; v < VOICES; v++) {
         TRY(off(v));
@@ -83,11 +83,11 @@ Cons32DeviceStatus transport(void)
     TRY(mute_sample());
     ui.playing = !ui.playing;
     ui.step = -1;
-    next = *CONS32_DSP_FRAME;
-    return CONS32_DEVICE_OK;
+    next = *AEVUM_DSP_FRAME;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus adjust(void)
+AevumDeviceStatus adjust(void)
 {
     SndDspEdit wet;
     for (int i = 0; i < WARP; i++) {
@@ -101,14 +101,14 @@ Cons32DeviceStatus adjust(void)
             TRY(params(v, ui.notes[v], false));
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus install(void)
+AevumDeviceStatus install(void)
 {
     ui.status = compile();
     if (ui.status != LIVE) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     /* Until validation succeeds all writes are to CPU memory or PP scratch.
      * The previous DSP graph keeps running on a rejected edit. */
@@ -131,11 +131,11 @@ Cons32DeviceStatus install(void)
     memset(ui.notes, 0, sizeof(ui.notes));
     TRY(adjust());
     ui.step = -1;
-    next = *CONS32_DSP_FRAME;
+    next = *AEVUM_DSP_FRAME;
     return tick();
 }
 
-static Cons32DeviceStatus strike(int midi, int pan)
+static AevumDeviceStatus strike(int midi, int pan)
 {
     SndSamplePlay spec = {0, 0, 16384, 0, 0, 0, 48, 0, 0};
     spec.sample = pluck;
@@ -147,7 +147,7 @@ static Cons32DeviceStatus strike(int midi, int pan)
 
 /* Four bars in D minor. The offbeat GUS pluck plays the PP table at
  * 512 sample points per cycle, alongside six sequenced DSP voices. */
-static Cons32DeviceStatus step(void)
+static AevumDeviceStatus step(void)
 {
     static const int chord[4][5] = {
         {38, 53, 57, 60, 64}, {34, 53, 57, 62, 65},
@@ -178,14 +178,14 @@ static Cons32DeviceStatus step(void)
         TRY(strike(c[arp[i]], i&2 ? 64 : 192));
     }
     next += SIXTEENTH;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus tick(void)
+AevumDeviceStatus tick(void)
 {
-    uint32_t now = *CONS32_DSP_FRAME;
-    if ((*CONS32_DSP_STATUS & DSP_STATE) != DSP_RUNNING) {
-        return CONS32_DEVICE_LOST;
+    uint32_t now = *AEVUM_DSP_FRAME;
+    if ((*AEVUM_DSP_STATUS & DSP_STATE) != DSP_RUNNING) {
+        return AEVUM_DEVICE_LOST;
     }
     for (int v = 0; v < VOICES; v++) {
         if (ui.notes[v] && (int32_t)(now-end[v]) >= 0) {
@@ -195,10 +195,10 @@ Cons32DeviceStatus tick(void)
     if (ui.playing && (int32_t)(now-next) >= 0) {
         TRY(step());
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus manual(int key, bool down)
+AevumDeviceStatus manual(int key, bool down)
 {
     static int last;
     const char *keys = "awsedftgyhujk";
@@ -207,24 +207,24 @@ Cons32DeviceStatus manual(int key, bool down)
         i++;
     }
     if (!keys[i]) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     int first = ui.playing ? 6 : 0;
     int slot = -1;
     for (int v = first; v < VOICES; v++) {
         if (ui.notes[v] == i+60) {
-            return down ? CONS32_DEVICE_OK : off(v);
+            return down ? AEVUM_DEVICE_OK : off(v);
         }
         if (!ui.notes[v] && slot < 0) {
             slot = v;
         }
     }
     if (!down) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
     if (slot < 0) {
         last = (last + 1) % (VOICES-first);
         slot = first + last;
     }
-    return note(slot, i+60, *CONS32_DSP_FRAME + 176400);
+    return note(slot, i+60, *AEVUM_DSP_FRAME + 176400);
 }

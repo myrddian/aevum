@@ -1,4 +1,4 @@
-; CONS32 boot font, 8 x 16, 256 glyphs. Original work of this project.
+; AEVUM boot font, 8 x 16, 256 glyphs. Original work of this project.
 ; Each glyph is its code in hex, then 16 rows of 8 pixels: # set, . clear.
 ; Rows are top to bottom and the leftmost character is the most significant bit.
 ; 0x20-0x7E are ASCII, 0xB0-0xDF are the shades, box pieces and blocks of code page 437,

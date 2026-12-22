@@ -1,4 +1,4 @@
-# CONS-32 processor RTL
+# ÆVUM processor RTL
 
 The processor boots a writable microprogram and runs packed native instructions.
 The production control image used in simulation is `build/native-stack-v6.c32u`.
@@ -24,12 +24,12 @@ merged value immediately. A free write edge drains it to the RAM copies.
 Indexed writes use the depth before a push or pop. The stack
 unit also tracks RAM spill and fill boundaries, native return-stack bounds,
 and byte-lane coherence. The bus unit arbitrates the pending transfers with
-explicit memory operations and prefetch. See [ADR 0033](../../docs/adr/0033-stack-exchange.md).
+explicit memory operations and prefetch. See [ADR 0033](../../archive/adr/0033-stack-exchange.md).
 
 ## Connecting the 85-pin interface
 
-The `cons32_processor` top level has two shared 32-bit buses and 21 single-bit
-signal equivalents. The separate internal CPU datapath lives in `cons32_cpu`.
+The `aevum_processor` top level has two shared 32-bit buses and 21 single-bit
+signal equivalents. The separate internal CPU datapath lives in `aevum_cpu`.
 The simulation wrapper in `fpga/test` can inspect its state.
 
 | Signals | Bits | Purpose |
@@ -89,11 +89,11 @@ and edge events through the terminal clock. Component fixtures exercise bus
 waits and refusals, coherent writes, packed fetch, returns, interrupts and
 faults. Native guests cover near and RAM-backed stack exchange, stack
 underflow and a compiled recursive C function with byte loads and stores.
-See the [test programs and runner](../test/).
+See the [test programs and runner](../test).
 
 ## Four-channel list bus arbitration
 
-The standalone `cons32_list_bus` arbitrates one physical bus on each advancing
+The standalone `aevum_list_bus` arbitrates one physical bus on each advancing
 16 MHz CPU edge. The CPU retains its logical request during a certified graphics
 lock loan. A timed write or critical refill can borrow the port. Its completion
 returns the port to a surviving CPU request, with its logical wait count intact.
@@ -152,10 +152,10 @@ resource use at that clock constraint. Instruction timing differs by CPU.
 
 | CPU | ALMs | M10Ks | DSP blocks | Signal I/O | Worst internal setup / hold slack |
 | --- | ---: | ---: | ---: | ---: | --- |
-| CONS-32 | 4,354 | 32 | 2 | 85 | +20.156 / +0.151 ns |
+| ÆVUM | 4,354 | 32 | 2 | 85 | +20.156 / +0.151 ns |
 | Neo Geo MiSTer FX68K | 2,089 | 6 | 0 | 80 | +48.213 / +0.138 ns |
 
-The CONS-32 control store contains 4,096 writable 64-bit words and uses the
+The ÆVUM control store contains 4,096 writable 64-bit words and uses the
 32 M10Ks. Its resident stack unit accounts for about 823 ALMs. Before the stack
 RAM and interface changes, the standalone fit used 9,908 ALMs, including
 about 4,715 in the stack, and exposed 1,296 virtual pins.
@@ -163,6 +163,6 @@ about 4,715 in the stack, and exposed 1,296 virtual pins.
 For the reference fit, compile `fx68k.sv`, `fx68kAlu.sv` and `uaddrPla.sv` with
 top `fx68k`. Place `microrom.mem` and `nanorom.mem` in the build working
 directory. Use the same device, clock constraint, clock uncertainty, and V11
-clock assignment as the CONS-32 fit. No upstream multicycle exceptions were
+clock assignment as the ÆVUM fit. No upstream multicycle exceptions were
 applied in this comparison. The generated reference settings and reports are
 under `build/fpga-test/fx68k/`. [Pinned MiSTer FX68K source](https://github.com/MiSTer-devel/NeoGeo_MiSTer/tree/ffaab14cd6cc8683bcf88b710cb7d52934f0ec68/rtl/cpu/FX68K)

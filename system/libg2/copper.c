@@ -7,7 +7,7 @@
 #include "internal.h"
 
 /* The Display Copper (spec/abi/libg2-v1.md#palette-and-display). A list is `count` moves, each
- * CONS32_COPPER_MOVE(line, target) and its value, checked as LIBGFX v1's gfx_copper_move checks
+ * AEVUM_COPPER_MOVE(line, target) and its value, checked as LIBGFX v1's gfx_copper_move checks
  * a display move. The library writes it and its END to the bank that is not live, selects that
  * bank and waits for the latch, which a running frame delays to its publication (peripherals
  * v14 ruling R5). A call that would wait returns BUSY with interrupts off and writes nothing. */
@@ -23,24 +23,24 @@
 static bool target_valid(uint32_t target, uint32_t value)
 {
     if (g2_state.single_raster) {
-        return target >= CONS32_COPPER_RASTER_RGB(0) && target <= CONS32_COPPER_RASTER_RGB(255) &&
+        return target >= AEVUM_COPPER_RASTER_RGB(0) && target <= AEVUM_COPPER_RASTER_RGB(255) &&
                value <= 0xFFFFFFu;
     }
-    if (target <= CONS32_COPPER_PRESENT_KEY) {
-        return (target != CONS32_COPPER_PRESENT_CONTROL || value <= 3u) &&
-               (target != CONS32_COPPER_PRESENT_KEY || value <= 255u);
+    if (target <= AEVUM_COPPER_PRESENT_KEY) {
+        return (target != AEVUM_COPPER_PRESENT_CONTROL || value <= 3u) &&
+               (target != AEVUM_COPPER_PRESENT_KEY || value <= 255u);
     }
-    if (target == CONS32_COPPER_GLYPH_CONTROL) {
+    if (target == AEVUM_COPPER_GLYPH_CONTROL) {
         return value <= 5u;
     }
-    if (target == CONS32_COPPER_GLYPH_FONT) {
+    if (target == AEVUM_COPPER_GLYPH_FONT) {
         return value <= 0xFFFu;
     }
-    if (target == CONS32_COPPER_GLYPH_ORIGIN ||
-        (target >= CONS32_COPPER_REGION(0, 0) && target <= CONS32_COPPER_REGION(15, 3))) {
+    if (target == AEVUM_COPPER_GLYPH_ORIGIN ||
+        (target >= AEVUM_COPPER_REGION(0, 0) && target <= AEVUM_COPPER_REGION(15, 3))) {
         return true;
     }
-    return target >= CONS32_COPPER_RASTER_RGB(0) && target <= CONS32_COPPER_SCENE_RGB(255) &&
+    return target >= AEVUM_COPPER_RASTER_RGB(0) && target <= AEVUM_COPPER_SCENE_RGB(255) &&
            value <= 0xFFFFFFu;
 }
 
@@ -71,100 +71,100 @@ static bool list_valid(const uint32_t *moves, uint32_t count)
 /* The bank to write: the one the selection does not name, or with no selection the one the
  * live list is not in. A bank still live because the last selection has not latched is waited
  * for. */
-static Cons32DeviceStatus writable_bank(uint32_t *bank)
+static AevumDeviceStatus writable_bank(uint32_t *bank)
 {
     for (uint32_t blanks = 0; blanks <= G2_SETTLE_FRAMES; blanks++) {
-        Cons32DeviceStatus status;
+        AevumDeviceStatus status;
         uint32_t enabled = g2_guard_begin(&status);
-        uint32_t requested = *CONS32_DISPLAY_COPPER;
-        uint32_t live = *CONS32_DISPLAY_COPPER_STATUS & 3u;
+        uint32_t requested = *AEVUM_DISPLAY_COPPER;
+        uint32_t live = *AEVUM_DISPLAY_COPPER_STATUS & 3u;
         g2_guard_end(enabled);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
-        uint32_t named = (requested & CONS32_COPPER_ENABLE) ? requested : live;
-        *bank = (named & CONS32_COPPER_ENABLE) ? ((named >> 1) & 1u) ^ 1u : 0u;
-        if (live != (CONS32_COPPER_ENABLE | (*bank << 1))) {
-            return CONS32_DEVICE_OK;
+        uint32_t named = (requested & AEVUM_COPPER_ENABLE) ? requested : live;
+        *bank = (named & AEVUM_COPPER_ENABLE) ? ((named >> 1) & 1u) ^ 1u : 0u;
+        if (live != (AEVUM_COPPER_ENABLE | (*bank << 1))) {
+            return AEVUM_DEVICE_OK;
         }
-        gfx_wait(CONS32_GFX_WAIT_FRAME);
+        gfx_wait(AEVUM_GFX_WAIT_FRAME);
     }
-    return CONS32_DEVICE_CONFLICT;
+    return AEVUM_DEVICE_CONFLICT;
 }
 
 /* Selects `selection` and waits, at most G2_SETTLE_FRAMES blanks, until it is live. The status
  * is read in a guarded span, so a lent session never takes a borrower's selection for its own.
  * A list is live with the bad-list flag clear (the library's lists pass the device's checks);
  * no list is live once the effective selection is 0, whatever the flag of an older list. */
-static Cons32DeviceStatus select_and_wait(uint32_t selection)
+static AevumDeviceStatus select_and_wait(uint32_t selection)
 {
     uint32_t mask = selection != 0 ? COPPER_LIVE : COPPER_SELECTED;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     uint32_t enabled = g2_guard_begin(&status);
 
-    if (status == CONS32_DEVICE_OK) {
-        *CONS32_DISPLAY_COPPER = selection;
+    if (status == AEVUM_DEVICE_OK) {
+        *AEVUM_DISPLAY_COPPER = selection;
     }
     g2_guard_end(enabled);
-    for (uint32_t blanks = 0; status == CONS32_DEVICE_OK; blanks++) {
+    for (uint32_t blanks = 0; status == AEVUM_DEVICE_OK; blanks++) {
         enabled = g2_guard_begin(&status);
-        bool live = (*CONS32_DISPLAY_COPPER_STATUS & mask) == selection;
+        bool live = (*AEVUM_DISPLAY_COPPER_STATUS & mask) == selection;
         g2_guard_end(enabled);
-        if (status != CONS32_DEVICE_OK || live) {
+        if (status != AEVUM_DEVICE_OK || live) {
             return status;
         }
         if (blanks == G2_SETTLE_FRAMES) {
-            return CONS32_DEVICE_CONFLICT;
+            return AEVUM_DEVICE_CONFLICT;
         }
-        gfx_wait(CONS32_GFX_WAIT_FRAME);
+        gfx_wait(AEVUM_GFX_WAIT_FRAME);
     }
     return status;
 }
 
-static Cons32DeviceStatus may_wait(void)
+static AevumDeviceStatus may_wait(void)
 {
-    Cons32DeviceStatus status = g2_access();
+    AevumDeviceStatus status = g2_access();
 
-    if (status == CONS32_DEVICE_OK && !g2_interrupts_enabled()) {
-        status = CONS32_DEVICE_BUSY;
+    if (status == AEVUM_DEVICE_OK && !g2_interrupts_enabled()) {
+        status = AEVUM_DEVICE_BUSY;
     }
     return status;
 }
 
-Cons32DeviceStatus g2_copper_commit(const uint32_t *moves, uint32_t count)
+AevumDeviceStatus g2_copper_commit(const uint32_t *moves, uint32_t count)
 {
     static const uint32_t end[2] = {0, 0};
     uint32_t bank = 0;
 
-    Cons32DeviceStatus status = g2_access();
+    AevumDeviceStatus status = g2_access();
 
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!list_valid(moves, count)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     status = may_wait();
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = writable_bank(&bank);
     }
-    if (status == CONS32_DEVICE_OK) {
-        status = g2_copy_words(CONS32_DISPLAY_COPPER_BANK(bank), moves, 2u * count);
+    if (status == AEVUM_DEVICE_OK) {
+        status = g2_copy_words(AEVUM_DISPLAY_COPPER_BANK(bank), moves, 2u * count);
     }
-    if (status == CONS32_DEVICE_OK) {
-        status = g2_copy_words(CONS32_DISPLAY_COPPER_BANK(bank) + 2u * count, end, 2u);
+    if (status == AEVUM_DEVICE_OK) {
+        status = g2_copy_words(AEVUM_DISPLAY_COPPER_BANK(bank) + 2u * count, end, 2u);
     }
-    if (status == CONS32_DEVICE_OK) {
-        status = select_and_wait(CONS32_COPPER_ENABLE | (bank << 1));
+    if (status == AEVUM_DEVICE_OK) {
+        status = select_and_wait(AEVUM_COPPER_ENABLE | (bank << 1));
     }
     return status;
 }
 
-Cons32DeviceStatus g2_copper_disable(void)
+AevumDeviceStatus g2_copper_disable(void)
 {
-    Cons32DeviceStatus status = may_wait();
+    AevumDeviceStatus status = may_wait();
 
-    return status == CONS32_DEVICE_OK ? select_and_wait(0) : status;
+    return status == AEVUM_DEVICE_OK ? select_and_wait(0) : status;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

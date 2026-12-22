@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LIBGFX_V2_SCENE_H
-#define CONS32_LIBGFX_V2_SCENE_H
+#ifndef AEVUM_LIBGFX_V2_SCENE_H
+#define AEVUM_LIBGFX_V2_SCENE_H
 
 /* Scenes under the V2 driver (spec/abi/libgfx-v3-frames.md#building-a-scene, #residency),
  * included by v2_internal.h: the scene record, the sprite budget, the stores, the residency
@@ -70,17 +70,17 @@ typedef struct {
  * gfx2_scene_place commits a frame of the scene part that only places the staged map entries,
  * and waits for its publication. With interrupts off it cannot wait: it commits the frame, so
  * that a later call finds the entries placed, and is busy. gfx2_scene_place_step is its commit
- * alone, for a step, which never sleeps: CONS32_DEVICE_BUSY asks for another step. */
-Cons32DeviceStatus gfx2_scene_size(uint32_t width, uint32_t height, uint32_t backdrop);
-Cons32DeviceStatus gfx2_scene_background(uint32_t layer, const Cons32GfxBackground *background);
-Cons32DeviceStatus gfx2_scene_sprite(uint32_t index, const uint32_t *words);
-Cons32DeviceStatus gfx2_sprites_disable(uint32_t first, uint32_t count);
-Cons32DeviceStatus gfx2_scene_submit(uint32_t *fence);
-Cons32DeviceStatus gfx2_scene_poll(uint32_t fence);
-Cons32DeviceStatus gfx2_scene_place(void);
-Cons32DeviceStatus gfx2_scene_place_step(uint32_t *stamp);
+ * alone, for a step, which never sleeps: AEVUM_DEVICE_BUSY asks for another step. */
+AevumDeviceStatus gfx2_scene_size(uint32_t width, uint32_t height, uint32_t backdrop);
+AevumDeviceStatus gfx2_scene_background(uint32_t layer, const AevumGfxBackground *background);
+AevumDeviceStatus gfx2_scene_sprite(uint32_t index, const uint32_t *words);
+AevumDeviceStatus gfx2_sprites_disable(uint32_t first, uint32_t count);
+AevumDeviceStatus gfx2_scene_submit(uint32_t *fence);
+AevumDeviceStatus gfx2_scene_poll(uint32_t fence);
+AevumDeviceStatus gfx2_scene_place(void);
+AevumDeviceStatus gfx2_scene_place_step(uint32_t *stamp);
 void gfx2_scene_reset(void);
-Cons32DeviceStatus gfx2_scene_record(Gfx2Scene **scene);
+AevumDeviceStatus gfx2_scene_record(Gfx2Scene **scene);
 void gfx2_scene_record_free(void);
 
 /* v2_rowtab.c: the committed scene Copper and its three tables. Table 0 belongs to the
@@ -89,10 +89,10 @@ typedef struct {
     uint32_t source, words, height;
 } Gfx2RowTable;
 
-Cons32DeviceStatus gfx2_copper_select(bool commit);
+AevumDeviceStatus gfx2_copper_select(bool commit);
 void gfx2_copper_reset(void);
 bool gfx2_display_deferred(void);
-Cons32DeviceStatus gfx2_rowtabs(const Gfx2Scene *scene);
+AevumDeviceStatus gfx2_rowtabs(const Gfx2Scene *scene);
 const Gfx2RowTable *gfx2_rowtab(uint32_t index);
 bool gfx2_rowtab_need(uint32_t index);
 
@@ -286,7 +286,7 @@ void gfx2_stream_committed(void);
  * scene staging: gfx2_stores_head begins a scene part with the COPYs that place them,
  * gfx2_stores_placed forgets them once that part is committed, and gfx2_stores_staged counts
  * them. */
-Cons32DeviceStatus gfx2_store_upload(uint32_t address, const uint8_t *bytes, uint32_t length);
+AevumDeviceStatus gfx2_store_upload(uint32_t address, const uint8_t *bytes, uint32_t length);
 void gfx2_stores_head(Gfx2Part *part);
 void gfx2_stores_placed(void);
 uint32_t gfx2_stores_staged(void);

@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_SCSI_H
-#define CONS32_KERNEL_SCSI_H
+#ifndef AEVUM_KERNEL_SCSI_H
+#define AEVUM_KERNEL_SCSI_H
 
 #include <stdbool.h>
 #include <stdint.h>

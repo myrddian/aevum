@@ -6,8 +6,8 @@
 
 // CREATE keeps the source, world and build log in the studio's task, in a LIBKIT window on the
 // desktop. The game runs as a separate program with its own graphics lease.
-#include <cons32.h>
-#include <cons32_gui.h>
+#include <aevum.h>
+#include <aevum_gui.h>
 #include <string.h>
 #include "kit.h"
 #define SCORE_DATA_ONLY 1

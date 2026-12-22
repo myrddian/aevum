@@ -7,10 +7,10 @@
 package debugui
 
 import "core:fmt"
-import "cons32:simulator/debugview"
+import "aevum:simulator/debugview"
 import mu "vendor:microui"
 
-// The word buttons at the right end of the command row (docs/adr/0014-host-debugger.md,
+// The word buttons at the right end of the command row (archive/adr/0014-host-debugger.md,
 // "Controls"): Run, Pause, Step, Over and To. Each is a bordered microui button in the monochrome
 // style of frame.odin, so a pressed button is filled black and its label drawn inverse. A button
 // runs the command line's command of the same name through execute, so its result lands in the

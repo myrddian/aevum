@@ -9,9 +9,9 @@ package monitor
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/hostfile"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/hostfile"
+import "aevum:simulator/machine"
 
 export_devices :: proc(system: ^machine.Machine, options: Options, audio: []byte) -> bool {
 	if options.frame != "" && !export_frame(system, options.frame) {

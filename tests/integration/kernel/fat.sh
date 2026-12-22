@@ -10,7 +10,7 @@
 # fat_full_test.c and fat_task_test.c). prepare makes the image the test kernel boots with: a
 # copy of the system disk, whose /BIN/TST programs the load tests run, with /BIG.DAT taking all
 # but 200 of the free clusters, so the full-disk test is short. compare builds the same image
-# again, replays every change the fat tests make with cons32-disk, in the kernel's order, and
+# again, replays every change the fat tests make with aevum-disk, in the kernel's order, and
 # checks the image the monitor saved (KERNEL-OUT) is byte-identical, stamps and the change counter
 # included (spec/disk/fat-v3.md). The fill takes every free slot and cluster, which hides how
 # earlier calls left them, so the checkpoint modes mark the boot block's reserved bytes after the
@@ -187,7 +187,7 @@ mark() {
 
 same() {
     cmp "$image" "$1" >"$work/cmp" 2>&1 ||
-        fail "the kernel's image differs from cons32-disk's$2: $(cat "$work/cmp")"
+        fail "the kernel's image differs from aevum-disk's$2: $(cat "$work/cmp")"
 }
 
 case $mode in

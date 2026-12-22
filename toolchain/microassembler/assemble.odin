@@ -7,7 +7,7 @@
 package microassembler
 
 import "core:strings"
-import "cons32:microcode"
+import "aevum:microcode"
 
 // A diagnostic names the source file (the path given to assemble, or "" for anonymous source)
 // and the line within that file.

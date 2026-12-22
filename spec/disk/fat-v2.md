@@ -7,9 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # FAT-simple disk format v2
 
-Version 2 of the file system on the 8 MiB block medium of [peripherals v2](../devices/mmio-v2.md). It follows [ADR 0015](../../docs/adr/0015-system-utilities.md). Names grow from 8.3 to 40 bytes, so that the compiler's own sources fit, and every change takes a stamp from a disk-wide counter, so that `make` can compare file ages.
+Version 2 of the file system on the 8 MiB block medium of [peripherals v2](../devices/mmio-v2.md). It follows [ADR 0015](../../archive/adr/0015-system-utilities.md). Names grow from 8.3 to 40 bytes, so that the compiler's own sources fit, and every change takes a stamp from a disk-wide counter, so that `make` can compare file ages.
 
-[FAT v1](fat-v1.md) defines everything that this document does not change: the image and sector geometry, the allocation table, the allocation order, the cluster chain rules, the order of effects of `format`, `put`, `write` and `append`, `get` and `rm`, the subdirectory growth rule and the path syntax. Read both. The host tool `cons32-disk` and the kernel implement v2 independently and must produce byte-identical images, stamps and counter included, for the same operations. All multi-byte fields are little-endian.
+[FAT v1](fat-v1.md) defines everything that this document does not change: the image and sector geometry, the allocation table, the allocation order, the cluster chain rules, the order of effects of `format`, `put`, `write` and `append`, `get` and `rm`, the subdirectory growth rule and the path syntax. Read both. The host tool `aevum-disk` and the kernel implement v2 independently and must produce byte-identical images, stamps and counter included, for the same operations. All multi-byte fields are little-endian.
 
 ## What changes
 
@@ -112,7 +112,7 @@ Adding before deleting means that a rename interrupted between steps 1 and 2, by
 
 ## Upgrading a v1 image
 
-`cons32-disk IMAGE upgrade` replaces a v1 image with a v2 image. The result is defined as the image that `format` of v2 followed by these operations produces. It walks the v1 directory tree depth first, to a nesting depth of at most 64 directories below the root, and fails beyond that. It visits the live entries of a directory in slot order, other than `.` and `..`, and it handles a subdirectory immediately after its own entry, before the next entry of the same directory. For each entry it creates a directory with `mkdir`, or a file with `put` of the same bytes. The names are the v1 names, which are uppercase and valid v2 names. Consequently:
+`aevum-disk IMAGE upgrade` replaces a v1 image with a v2 image. The result is defined as the image that `format` of v2 followed by these operations produces. It walks the v1 directory tree depth first, to a nesting depth of at most 64 directories below the root, and fails beyond that. It visits the live entries of a directory in slot order, other than `.` and `..`, and it handles a subdirectory immediately after its own entry, before the next entry of the same directory. For each entry it creates a directory with `mkdir`, or a file with `put` of the same bytes. The names are the v1 names, which are uppercase and valid v2 names. Consequently:
 
 - File contents, directory structure and names are kept. Deleted slots, free space and the old cluster numbers are not, and the clusters are allocated afresh in the allocation order.
 - The stamps are 1, 2, … in the walk order, and the counter ends equal to the number of entries.
@@ -120,12 +120,12 @@ Adding before deleting means that a rename interrupted between steps 1 and 2, by
 
 ## Tool
 
-`cons32-disk IMAGE format | ls [-l] PATH | mkdir PATH | put HOSTFILE PATH | write HOSTFILE PATH | append HOSTFILE PATH | get PATH HOSTFILE | rm PATH | rename FROM TO | upgrade`
+`aevum-disk IMAGE format | ls [-l] PATH | mkdir PATH | put HOSTFILE PATH | write HOSTFILE PATH | append HOSTFILE PATH | get PATH HOSTFILE | rm PATH | rename FROM TO | upgrade`
 
 Everything in the [v1 tool section](fat-v1.md#tool) applies, with these additions.
 
 - `format` writes a v2 image.
-- Every command except `format` and `upgrade` refuses a v1 image, with an error that names `cons32-disk IMAGE upgrade`, and changes nothing.
+- Every command except `format` and `upgrade` refuses a v1 image, with an error that names `aevum-disk IMAGE upgrade`, and changes nothing.
 - `ls -l PATH` prints the stamp after the size: `NAME`, a tab, the size or `<DIR>`, a tab, and the stamp in decimal.
 - `rename FROM TO` is [rename](#rename). Both are absolute paths.
 - `upgrade` needs a v1 image and writes the v2 image over it, only on success.

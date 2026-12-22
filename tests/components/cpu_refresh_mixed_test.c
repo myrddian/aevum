@@ -29,7 +29,7 @@ static void microcode_mix(Program *program)
     program_init(program);
     emit(program, to(word(ALU_NOT, L_A, 255, M_ZERO), DEST_M_SPACE, 15));
     emit_constant(program, 0, REFRESH_DATA_WORD);
-    emit_constant(program, 2, CONS32_ROM_BASE);
+    emit_constant(program, 2, AEVUM_ROM_BASE);
     emit_constant(program, 3, STORE_WORD);
     uint32_t loop = emit(program, memory_word(0, M_ZERO, MEM_LOAD, 1));
     emit(program, to(word(ALU_ADD, L_A, 1, M_ONE), DEST_A, 1));
@@ -63,7 +63,7 @@ static void batched(Bench *bench)
     for (uint32_t chunk = 1; done < EDGES; chunk = chunk * 3 + 1) {
         uint32_t span = chunk < EDGES - done ? chunk : EDGES - done;
         uint32_t clocks = 0, retired = 0;
-        (void)cons32_machine_run(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES,
+        (void)aevum_machine_run(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES,
                                  bench->devices, span, 1, &clocks, &retired);
         assert(clocks == span);
         done += span;
@@ -82,10 +82,10 @@ static void mixed(const Program *program, bool with_native)
     uint32_t refreshes = spacing(&step);
     assert(refreshes >= EDGES / 115);
     uint32_t phase = refresh_cpu(&step)->exec.phase;
-    assert(phase != CONS32_HALTED && phase != CONS32_FAULTED);
+    assert(phase != AEVUM_HALTED && phase != AEVUM_FAULTED);
     batched(&run);
-    assert(memcmp(step.cpu, run.cpu, cons32_cpu_size()) == 0);
-    assert(memcmp(step.ram, run.ram, CONS32_RAM_BYTES) == 0);
+    assert(memcmp(step.cpu, run.cpu, aevum_cpu_size()) == 0);
+    assert(memcmp(step.ram, run.ram, AEVUM_RAM_BYTES) == 0);
     bench_free(&step);
     bench_free(&run);
 }

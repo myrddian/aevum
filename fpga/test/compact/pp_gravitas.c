@@ -12,7 +12,7 @@ bool numeric_tex;
 static DrawSet *descriptors;
 static uint32_t first_free;
 
-Cons32DeviceStatus core_program(CoreContext context, uint32_t isa, const uint32_t *words,
+AevumDeviceStatus core_program(CoreContext context, uint32_t isa, const uint32_t *words,
                                 uint32_t pairs, CoreProgram *out)
 {
     assert(context == ctx && isa == CORE_PP_V1);
@@ -22,7 +22,7 @@ Cons32DeviceStatus core_program(CoreContext context, uint32_t isa, const uint32_
     draw_set_program(descriptors, slot, words, pairs);
     *out = 0x11000000u | ((pairs - 1) << 8) | slot;
     fprintf(stderr, "GRAVITAS slot=%u pairs=%u\n", slot, pairs);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 static void initial_state(uint8_t *vram, const char *path)

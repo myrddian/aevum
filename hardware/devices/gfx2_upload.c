@@ -167,10 +167,10 @@ static uint64_t upload_write(uint8_t *state, uint32_t offset, uint32_t data)
     switch (offset) {
     case UPLOAD_DEST_REG:
         gfx2_word_write(state, GFX2_UPLOAD_DEST, data);
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     case UPLOAD_LENGTH_REG:
         gfx2_word_write(state, GFX2_UPLOAD_LENGTH, data);
-        return CONS32_BUS_READY;
+        return AEVUM_BUS_READY;
     case UPLOAD_CONTROL_REG:
         break;
     default:
@@ -183,7 +183,7 @@ static uint64_t upload_write(uint8_t *state, uint32_t offset, uint32_t data)
     } else {
         return BUS_REFUSAL(VALUE);
     }
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 uint64_t gfx2_upload_register(uint8_t *state, uint32_t offset, bool write, uint32_t data,
@@ -198,5 +198,5 @@ uint64_t gfx2_upload_register(uint8_t *state, uint32_t offset, bool write, uint3
     if (offset == UPLOAD_CONTROL_REG) {
         return BUS_REFUSAL(DIRECTION);
     }
-    return CONS32_BUS_READY | gfx2_upload_read(state, offset);
+    return AEVUM_BUS_READY | gfx2_upload_read(state, offset);
 }

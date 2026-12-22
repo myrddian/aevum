@@ -8,9 +8,9 @@
 
 #include <string.h>
 
-#define OK CONS32_DEVICE_OK
-#define BAD CONS32_DEVICE_INVALID
-#define BUSY CONS32_DEVICE_BUSY
+#define OK AEVUM_DEVICE_OK
+#define BAD AEVUM_DEVICE_INVALID
+#define BUSY AEVUM_DEVICE_BUSY
 #define PROGRAM "/SND/CSOUND"
 
 static void cold_thread(void)
@@ -42,17 +42,17 @@ static bool check_core(void)
     CHECK(expect_child(cold_thread));
     CHECK(snd_init() == OK && snd_init() == OK);
     CHECK(expect_child(sibling));
-    CHECK(snd_set_master(200, 201) == OK && *CONS32_SOUND_MASTER_VOLUME == 0xc9c8u);
-    CHECK(snd_set_master(256, 0) == BAD && *CONS32_SOUND_MASTER_VOLUME == 0xc9c8u);
+    CHECK(snd_set_master(200, 201) == OK && *AEVUM_SOUND_MASTER_VOLUME == 0xc9c8u);
+    CHECK(snd_set_master(256, 0) == BAD && *AEVUM_SOUND_MASTER_VOLUME == 0xc9c8u);
     CHECK(snd_set_filter(1023, 7, SND_FILTER_LOW | SND_FILTER_HIGH) == OK);
     CHECK(snd_set_filter(2, 16, 0) == BAD);
-    CHECK(*CONS32_SOUND_FILTER_CUTOFF == 1023 && *CONS32_SOUND_FILTER_RESONANCE == 7);
-    CHECK(*CONS32_SOUND_FILTER_MODE == 5);
+    CHECK(*AEVUM_SOUND_FILTER_CUTOFF == 1023 && *AEVUM_SOUND_FILTER_RESONANCE == 7);
+    CHECK(*AEVUM_SOUND_FILTER_MODE == 5);
     CHECK(check_samples() && check_voices());
 
     CHECK(snd_sample_begin(64, SND_SAMPLE_S8, &handle) == OK);
     CHECK(snd_shutdown() == OK && snd_set_master(1, 1) == BAD);
-    CHECK(*CONS32_SOUND_FILTER_MODE == 0);
+    CHECK(*AEVUM_SOUND_FILTER_MODE == 0);
     CHECK(snd_init() == OK && snd_sample_free(handle) == BAD);
     CHECK(snd_sample_begin(64, SND_SAMPLE_S8, &invalid) == OK && invalid != handle);
     CHECK(snd_shutdown() == OK);
@@ -77,8 +77,8 @@ static bool sounding(uint32_t *resident)
 
 static bool quiet(void)
 {
-    return *CONS32_CHANNEL_CONTROL(0) == 0 && *CONS32_VOICE_CONTROL(0) == 0 &&
-           *CONS32_SOUND_FILTER_MODE == 0;
+    return *AEVUM_CHANNEL_CONTROL(0) == 0 && *AEVUM_VOICE_CONTROL(0) == 0 &&
+           *AEVUM_SOUND_FILTER_MODE == 0;
 }
 
 static bool check_lifetime(void)
@@ -95,7 +95,7 @@ static bool check_lifetime(void)
     id = TaskRunWith(PROGRAM, "hold", TASK_BACKGROUND, 1);
     CHECK(id > 0);
     TaskSleep(20);
-    CHECK(*CONS32_CHANNEL_CONTROL(0) == 1 && snd_init() == BUSY);
+    CHECK(*AEVUM_CHANNEL_CONTROL(0) == 1 && snd_init() == BUSY);
     CHECK(TaskKill(id) == 0 && quiet());
     CHECK(snd_init() == OK && snd_sample_free((uint32_t)old_sample) == BAD);
     CHECK(snd_sample_begin(SND_SAMPLE_BYTES, SND_SAMPLE_S8, &fresh) == OK);

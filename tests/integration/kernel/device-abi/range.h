@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_DEVICE_ABI_RANGE_H
-#define CONS32_DEVICE_ABI_RANGE_H
+#ifndef AEVUM_DEVICE_ABI_RANGE_H
+#define AEVUM_DEVICE_ABI_RANGE_H
 
-#include <cons32_device.h>
+#include <aevum_device.h>
 
-Cons32DeviceStatus abi_probe_range(const uint8_t *bytes, uint32_t length, const uint32_t *output);
+AevumDeviceStatus abi_probe_range(const uint8_t *bytes, uint32_t length, const uint32_t *output);
 
 #endif
 

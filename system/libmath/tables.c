@@ -5,32 +5,32 @@
  * redistribution.
  */
 
-#include <cons32_math.h>
+#include <aevum_math.h>
 #include <string.h>
 
 #include "math_tables.h"
 
-Cons32DeviceStatus math_load(MathTable *out, const uint8_t *bytes, uint32_t count)
+AevumDeviceStatus math_load(MathTable *out, const uint8_t *bytes, uint32_t count)
 {
     if (!out || !bytes || count != sizeof(out->bytes)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     memmove(out->bytes, bytes, count);
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus math_generate(MathTable *out, uint32_t kind)
+AevumDeviceStatus math_generate(MathTable *out, uint32_t kind)
 {
     if (kind >= MATH_COUNT) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     return math_load(out, math_tables + kind * 256u, 256);
 }
 
-Cons32DeviceStatus math_build(MathTable *out, MathSample sample, void *context)
+AevumDeviceStatus math_build(MathTable *out, MathSample sample, void *context)
 {
     if (!out || !sample) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     MathTable result;
     for (uint32_t i = 0; i < 256; i++) {
@@ -40,10 +40,10 @@ Cons32DeviceStatus math_build(MathTable *out, MathSample sample, void *context)
     return math_load(out, result.bytes, 256);
 }
 
-Cons32DeviceStatus math_compose(MathTable *out, const MathTable *first, const MathTable *second)
+AevumDeviceStatus math_compose(MathTable *out, const MathTable *first, const MathTable *second)
 {
     if (!out || !first || !second) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     MathTable result;
     for (uint32_t i = 0; i < 256; i++) {

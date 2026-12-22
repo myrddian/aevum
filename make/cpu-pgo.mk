@@ -40,23 +40,23 @@ build/pgo:
 build/pgo/cpu-unit.o: build/cpu-unit.c $(CPU_UNIT_SOURCES) $(C_HEADERS) build/cpu-config | build/pgo
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(CPU_UNIT_CFLAGS) $(C17_FLAGS) -fprofile-instr-generate -c $< -o $@
 
-build/pgo/libcons32.a: build/pgo/cpu-unit.o $(DEVICE_OBJECTS)
+build/pgo/libaevum.a: build/pgo/cpu-unit.o $(DEVICE_OBJECTS)
 	rm -f $@.tmp && $(AR) rcs $@.tmp $^ && mv $@.tmp $@
 
-build/pgo/train: $(MACHINE_SOURCES) $(wildcard tools/emulatorbench/*.odin) build/pgo/libcons32.a make/cpu-pgo.mk
-	$(ODIN) build tools/emulatorbench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -define:CONS32_PGO_TRAIN=true \
+build/pgo/train: $(MACHINE_SOURCES) $(wildcard tools/emulatorbench/*.odin) build/pgo/libaevum.a make/cpu-pgo.mk
+	$(ODIN) build tools/emulatorbench $(ODIN_FLAGS) $(ODIN_STYLE) -vet -o:speed -define:AEVUM_PGO_TRAIN=true \
 	    -extra-linker-flags:"-u ___llvm_profile_runtime \"$(CPU_PROFILE_RUNTIME)\"" -out:$@
 
 # The two sessions need only their own executable and boot selection.
-build/pgo/DUEL.img: build/bench-soccer/DUEL build/cons32-disk scripts/cpu-training-disk.sh | build/pgo
+build/pgo/DUEL.img: build/bench-soccer/DUEL build/aevum-disk scripts/cpu-training-disk.sh | build/pgo
 	sh scripts/cpu-training-disk.sh $< $@
 
-build/pgo/GFXPANEL.img: build/programs/GFXPANEL build/cons32-disk scripts/cpu-training-disk.sh | build/pgo
+build/pgo/GFXPANEL.img: build/programs/GFXPANEL build/aevum-disk scripts/cpu-training-disk.sh | build/pgo
 	sh scripts/cpu-training-disk.sh $< $@
 
 build/pgo/cpu.profdata: build/pgo/train build/kernel.c32n build/pgo/DUEL.img build/pgo/GFXPANEL.img
 	rm -f build/pgo/cpu.profraw
-	CONS32_EMULATOR_MIN_MHZ=0 CONS32_EMULATOR_DEBUG= CONS32_BUS_IDLE_RUNS= \
+	AEVUM_EMULATOR_MIN_MHZ=0 AEVUM_EMULATOR_DEBUG= AEVUM_BUS_IDLE_RUNS= \
 	    LLVM_PROFILE_FILE=build/pgo/cpu.profraw $^
 	$(LLVM_PROFDATA) merge -o $@.tmp build/pgo/cpu.profraw && mv $@.tmp $@
 

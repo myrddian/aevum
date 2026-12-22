@@ -8,16 +8,16 @@
 #include "gfx_device.h"
 #include "seq_internal.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <gfx_working_set.h>
 
 /* Retire the parts which have started, then arm the requested part(s)
  * for the next COMMIT. This is LIBGFX's single-owner working set only. */
 static void replace_gates(uint32_t part, uint32_t flip, uint32_t size)
 {
-    volatile uint32_t *record = CONS32_GFX2_SLOT(GFX2_SLOT_GATES);
-    volatile uint32_t *frame = CONS32_GFX2_SLOT(GFX2_SLOT_FRAME);
-    uint32_t stamp = *CONS32_GFX2_COMMIT_SEQ + 1u;
+    volatile uint32_t *record = AEVUM_GFX2_SLOT(GFX2_SLOT_GATES);
+    volatile uint32_t *frame = AEVUM_GFX2_SLOT(GFX2_SLOT_FRAME);
+    uint32_t stamp = *AEVUM_GFX2_COMMIT_SEQ + 1u;
     uint32_t flags = frame[GFX2_FRAME_FLAGS];
 
     for (uint32_t i = GFX2_PART_OWNER; i <= GFX2_PART_SCENE; i++) {
@@ -26,7 +26,7 @@ static void replace_gates(uint32_t part, uint32_t flip, uint32_t size)
         uint32_t gate = scene ? GFX2_SCENE_GATE : GFX2_OWNER_GATE;
 
         if (record[2u * i]) {
-            CONS32_GFX2_LIST[gate] = GFX2_JUMP(scene ? GFX2_LIST_END : GFX2_SCENE_GATE);
+            AEVUM_GFX2_LIST[gate] = GFX2_JUMP(scene ? GFX2_LIST_END : GFX2_SCENE_GATE);
             flags &= ~mask;
             record[2u * i] = 0;
             record[scene ? GFX2_SCENE_AUTHOR : GFX2_OWNER_WIDE] = 0;
@@ -36,7 +36,7 @@ static void replace_gates(uint32_t part, uint32_t flip, uint32_t size)
         }
         record[2u * i + 1u] = stamp;
         record[2u * i] = 1;
-        CONS32_GFX2_LIST[gate] = GFX2_FENCE;
+        AEVUM_GFX2_LIST[gate] = GFX2_FENCE;
         if (part == GFX2_PART_BOTH ? flip & (1u << i) : flip) {
             if (scene) {
                 if (!(flags & mask)) {
@@ -57,17 +57,17 @@ static void replace_gates(uint32_t part, uint32_t flip, uint32_t size)
  * With interrupts masked only our caller can arm a new part. */
 int32_t gfx_prepare_gates(uint32_t part, uint32_t flip, uint32_t size)
 {
-    const volatile uint32_t *record = CONS32_GFX2_SLOT(GFX2_SLOT_GATES);
+    const volatile uint32_t *record = AEVUM_GFX2_SLOT(GFX2_SLOT_GATES);
     uint32_t enabled = __builtin_rdctx(7);
     int32_t changed = 0;
 
     __builtin_di();
     if (part <= GFX2_PART_BOTH && flip <= (part == GFX2_PART_BOTH ? 3u : 1u) &&
         gfx_device_v2 && graphics_owned(sched_current()) && !SceneLessee() && !record[GFX2_SCENE_AUTHOR]) {
-        uint32_t started = *CONS32_GFX2_FRAME_COMMIT;
+        uint32_t started = *AEVUM_GFX2_FRAME_COMMIT;
         if ((!record[0] || GFX2_REACHED(started, record[1])) &&
             (!record[2] || GFX2_REACHED(started, record[3]))) {
-            *CONS32_GFX2_CONTROL = CONS32_GFX2_STOP | CONS32_GFX2_ONCE;
+            *AEVUM_GFX2_CONTROL = AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE;
             replace_gates(part, flip, size);
             changed = 1;
         }

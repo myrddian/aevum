@@ -8,8 +8,8 @@ package desktop
 
 import "core:fmt"
 import "core:os"
-import "cons32:simulator/hostfile"
-import "cons32:simulator/machine"
+import "aevum:simulator/hostfile"
+import "aevum:simulator/machine"
 import sdl "vendor:sdl2"
 
 Display :: struct {

@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110" role="img" aria-labelledby="title desc">
+  <title id="title">What runs in an ÆVUM GUI session</title>
+  <desc id="desc">The kernel at the bottom runs every program as a protected process, keeps a virtual console for each pane, carries messages and shared RAM between tasks, tracks graphics ownership and routes input to the console being shown.
+    The GUI session program /BIN/GUI owns console 1, the keyboard and pointer, the screen layout and the Graphics V2 raster, runs the LIBKIT windows' draw lists on the GPU, and composites every window into one 1024 x 768 frame. It keeps a Run box, bar messages, a window list in its System corner and a taskbar on the bottom row.
+    LIBKIT applications such as CREATE and TERM send draw lists and menus to the GUI; PIXEL, MUSIC and LOGO open LIBGUI pixel windows and send images; the GUI posts their input events back. TERM runs a shell on its own virtual console, pushes keys to it and draws its changed rows.
+    A full-screen program can borrow the raster once the GUI offers it, and gives it back when it ends.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+  <text x="40" y="56" class="title">A GUI session on ÆVUM 32</text>
+  <text x="42" y="88" class="sub">Every program is a protected process. The GUI owns the screen; applications talk to it through kernel ports and shared RAM.</text>
+
+  <text x="40" y="128" class="tag">APPLICATION TASKS</text>
+  <text x="640" y="128" class="tag">SESSION PROGRAM · /BIN/GUI</text>
+  <text x="1180" y="128" class="tag">DEVICES</text>
+
+  <!-- Application tasks -->
+  <rect x="40" y="140" width="440" height="130" rx="12" class="cpu"/>
+  <text x="60" y="174" class="head">CREATE studio</text>
+  <text x="60" y="204" class="sub">LIBKIT widgets and menus over LIBGUI</text>
+  <text x="60" y="230" class="sub">draws with draw lists, not pixels</text>
+
+  <rect x="40" y="290" width="440" height="130" rx="12" class="cpu"/>
+  <text x="60" y="324" class="head">PIXEL, MUSIC, LOGO</text>
+  <text x="60" y="354" class="sub">LIBGUI pixel windows</text>
+  <text x="60" y="380" class="sub">two images in one shared RAM buffer</text>
+
+  <rect x="40" y="440" width="440" height="130" rx="12" class="cpu"/>
+  <text x="60" y="474" class="head">Full-screen program</text>
+  <text x="60" y="504" class="sub">AFTERGLOW, GRAVITAS, a CREATE game</text>
+  <text x="60" y="530" class="sub">claims the raster the GUI offers once</text>
+
+  <rect x="40" y="590" width="440" height="150" rx="12" class="cpu"/>
+  <text x="60" y="624" class="head">TERM with a shell</text>
+  <text x="60" y="654" class="sub">LIBKIT terminal, smooth font; runs</text>
+  <text x="60" y="680" class="sub">/BIN/SHELL on its own virtual console</text>
+  <text x="60" y="706" class="sub">and draws its rows as draw lists</text>
+
+  <!-- GUI task -->
+  <rect x="640" y="140" width="400" height="620" rx="14" class="cpu"/>
+  <text x="660" y="174" class="head">GUI desktop task</text>
+  <rect x="660" y="190" width="360" height="70" rx="10" class="out"/>
+  <text x="676" y="218" class="med">Compositor</text>
+  <text x="676" y="244" class="sub">1024 × 768; draw lists on the GPU</text>
+  <rect x="660" y="275" width="360" height="70" rx="10" class="out"/>
+  <text x="676" y="303" class="med">Window manager</text>
+  <text x="676" y="329" class="sub">stack, focus, 6 windows, 16 panes</text>
+  <rect x="660" y="360" width="360" height="70" rx="10" class="out"/>
+  <text x="676" y="388" class="med">Menu bar, settings corner</text>
+  <text x="676" y="414" class="sub">window menus, themes, window list</text>
+  <rect x="660" y="445" width="360" height="70" rx="10" class="out"/>
+  <text x="676" y="473" class="med">Desktop objects</text>
+  <text x="676" y="499" class="sub">.OBJ files in /HOME/USER/DESKTOP</text>
+  <rect x="660" y="530" width="360" height="70" rx="10" class="out"/>
+  <text x="676" y="558" class="med">Session clipboard</text>
+  <text x="676" y="584" class="sub">one item, up to four formats</text>
+  <rect x="660" y="615" width="360" height="70" rx="10" class="out"/>
+  <text x="676" y="643" class="med">Run box, messages, taskbar</text>
+  <text x="676" y="669" class="sub">F10 commands; last-row buttons</text>
+  <text x="660" y="726" class="sub">Console 1: its log, keyboard and pointer</text>
+
+  <!-- Devices -->
+  <rect x="1180" y="140" width="380" height="260" rx="12" class="gfx"/>
+  <text x="1200" y="174" class="head">Graphics V2</text>
+  <text x="1200" y="204" class="sub">command processor and PP64</text>
+  <text x="1200" y="230" class="sub">draw one 1024 × 768 raster</text>
+  <text x="1200" y="264" class="sub">owned by the GUI, lent once</text>
+  <text x="1200" y="290" class="sub">to a full-screen program and</text>
+  <text x="1200" y="316" class="sub">returned when it ends</text>
+  <text x="1200" y="350" class="sub">display out: the video signal</text>
+
+  <rect x="1180" y="430" width="380" height="150" rx="12" class="out"/>
+  <text x="1200" y="460" class="tag">LEGEND</text>
+  <path d="M1200 488H1260" class="link"/><text x="1276" y="494" class="sub">LIBGUI request</text>
+  <path d="M1200 516H1260" class="data"/><text x="1276" y="522" class="sub">draw lists, pixels, text</text>
+  <path d="M1200 544H1260" class="signal"/><text x="1276" y="550" class="sub">input events</text>
+  <path d="M1200 568H1260" class="ctl"/><text x="1276" y="574" class="sub">ports, raster loan</text>
+
+  <rect x="1180" y="600" width="380" height="140" rx="12" class="io"/>
+  <text x="1200" y="634" class="head">Keyboard and mouse</text>
+  <text x="1200" y="664" class="sub">input FIFO of 32-bit event words,</text>
+  <text x="1200" y="690" class="sub">IRQ 2 while it holds events</text>
+
+  <!-- Kernel -->
+  <rect x="40" y="880" width="1520" height="200" rx="14" class="mem"/>
+  <text x="60" y="914" class="head">Kernel</text>
+  <rect x="60" y="930" width="270" height="130" rx="10" class="out"/>
+  <text x="76" y="962" class="med">Tasks</text>
+  <text x="76" y="990" class="sub">up to 64; each program</text>
+  <text x="76" y="1016" class="sub">a protected process; it</text>
+  <text x="76" y="1042" class="sub">restarts the session</text>
+  <rect x="350" y="930" width="300" height="130" rx="10" class="out"/>
+  <text x="366" y="962" class="med">Virtual consoles</text>
+  <text x="366" y="990" class="sub">1 GUI log, 2 rescue SHELL</text>
+  <text x="366" y="1016" class="sub">more: cell grid, input queue</text>
+  <rect x="670" y="930" width="300" height="130" rx="10" class="out"/>
+  <text x="686" y="962" class="med">Ports and shared RAM</text>
+  <text x="686" y="990" class="sub">gui.v1, gui.input.NN</text>
+  <text x="686" y="1016" class="sub">desktop.v1, clipboard item</text>
+  <text x="686" y="1042" class="sub">16 KiB draw-list buffers</text>
+  <rect x="990" y="930" width="260" height="130" rx="10" class="out"/>
+  <text x="1006" y="962" class="med">Graphics ownership</text>
+  <text x="1006" y="990" class="sub">one owner, an epoch</text>
+  <text x="1006" y="1016" class="sub">one-shot raster handoff</text>
+  <text x="1006" y="1042" class="sub">VxD drivers, requests</text>
+  <rect x="1270" y="930" width="270" height="130" rx="10" class="out"/>
+  <text x="1286" y="962" class="med">Input routing</text>
+  <text x="1286" y="990" class="sub">to the shown console</text>
+  <text x="1286" y="1016" class="sub">Ctrl+Alt+F1–F12 keys</text>
+
+  <!-- Applications and GUI -->
+  <path d="M480 190H636" class="link"/>
+  <text x="560" y="180" class="sub mid">draw lists, menus</text>
+  <path d="M640 236H484" class="signal"/>
+  <text x="560" y="226" class="sub mid">events</text>
+  <path d="M480 340H636" class="link"/>
+  <text x="560" y="330" class="sub mid">open, present</text>
+  <path d="M640 386H484" class="signal"/>
+  <text x="560" y="376" class="sub mid">events</text>
+  <path d="M480 505H636" class="ctl"/>
+  <text x="560" y="495" class="sub mid">borrows raster</text>
+
+  <!-- GUI to graphics -->
+  <path d="M1040 236H1176" class="data"/>
+  <text x="1110" y="226" class="sub mid">frames</text>
+
+  <!-- TERM, its shell and its console -->
+  <path d="M480 640H636" class="link"/>
+  <text x="560" y="630" class="sub mid">draw lists</text>
+  <path d="M636 700H484" class="signal"/>
+  <text x="560" y="690" class="sub mid">events</text>
+  <path d="M420 930V744" class="data"/>
+  <text x="412" y="850" class="sub edge">changed rows</text>
+  <path d="M460 740V926" class="signal"/>
+  <text x="468" y="850" class="sub">keys, ConPush</text>
+  <path d="M620 930V820H700V764" class="data"/>
+  <text x="628" y="874" class="sub">rows of text panes</text>
+
+  <!-- Ports -->
+  <path d="M820 930V764" class="ctl"/>
+  <text x="828" y="850" class="sub">messages</text>
+
+  <!-- Input -->
+  <path d="M1370 740V926" class="signal"/>
+  <text x="1380" y="850" class="sub">event words</text>
+  <path d="M1290 930V800H1000V764" class="signal"/>
+  <text x="1060" y="790" class="sub">console 1 events</text>
+</svg>

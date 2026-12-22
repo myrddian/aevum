@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_FS_H
-#define CONS32_KERNEL_FS_H
+#ifndef AEVUM_KERNEL_FS_H
+#define AEVUM_KERNEL_FS_H
 
 /* The file system's internal declarations (spec/disk/fat-v3.md). disk.c moves sectors, fat.c
  * owns the allocation table, stamp.c the change counter, chain.c a file's data, entry.c the
@@ -96,7 +96,7 @@ int32_t disk_idle_locked(void);
 bool disk_lock(void);
 void disk_unlock(bool acquired);
 uint32_t disk_settle(__device uint32_t *status_register);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 int32_t disk_read_words(uint32_t lba, uint32_t *out);
 bool disk_file_pin(uint32_t frame, uint8_t *out, uint32_t bytes);
 void disk_file_unpin(void);

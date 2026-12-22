@@ -84,9 +84,9 @@ static void expect_order(void)
 
     CHECK((doomed = TaskSpawnFn(doomed_alarm, "doomed-alarm", TASK_SYSTEM, 1)) > 1);
     TaskYield();
-    CHECK(*CONS32_TIMER_PERIOD(1) > 1);
-    CHECK(TaskKill(doomed) == 0 && *CONS32_TIMER_PERIOD(1) == 0);
-    CHECK((*CONS32_IRQ_PENDING & 2u) == 0);
+    CHECK(*AEVUM_TIMER_PERIOD(1) > 1);
+    CHECK(TaskKill(doomed) == 0 && *AEVUM_TIMER_PERIOD(1) == 0);
+    CHECK((*AEVUM_IRQ_PENDING & 2u) == 0);
 
     /* From a tick, so the tied wake lands 70,000 clocks into a slice whatever the code's layout:
      * a slice that ends as the two wake would put the first behind the second. */
@@ -101,7 +101,7 @@ static void expect_order(void)
     RESULT[12] = order[1];
     RESULT[13] = order[2];
     CHECK(order_count == 3 && order[0] == 2 && order[1] == 0 && order[2] == 1);
-    CHECK(*CONS32_TIMER_PERIOD(1) == 0);
+    CHECK(*AEVUM_TIMER_PERIOD(1) == 0);
 }
 
 static void high_waiter(void)
@@ -117,7 +117,7 @@ static void masking_runner(void)
     }
     CHECK(preempted_edge == 0);
     release_edge = TimeEdges();
-    CHECK((*CONS32_IRQ_PENDING & 2u) != 0);
+    CHECK((*AEVUM_IRQ_PENDING & 2u) != 0);
     __builtin_ei();
 }
 

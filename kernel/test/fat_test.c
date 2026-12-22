@@ -11,7 +11,7 @@
 
 /* The file calls on a disk image (spec/disk/fat-v2.md). The test kernel boots with an image that
  * tests/integration/kernel/fat.sh made from the system disk by putting /BIG.DAT, and the tests run
- * in order: fat.sh replays every change they make with cons32-disk and compares the image the
+ * in order: fat.sh replays every change they make with aevum-disk and compares the image the
  * monitor saves with its own, byte for byte. A change here needs the same change there. File
  * data is pattern(seed, n), byte i being 'A' + (seed + i) % 26, which fat.sh makes as well. */
 
@@ -195,7 +195,7 @@ static bool buffers_checked(void)
 {
     CHECK(FileAppend("/A.TXT", RAM_TOP_LESS_256, 0x200) == KERR_INVALID);
     CHECK(FileWrite("/A.TXT", RAM_TOP_LESS_256, 0x200) == KERR_INVALID);
-    CHECK(FileWrite("/A.TXT", (uint8_t *)CONS32_DISK_BUFFER, 0x10) == KERR_INVALID);
+    CHECK(FileWrite("/A.TXT", (uint8_t *)AEVUM_DISK_BUFFER, 0x10) == KERR_INVALID);
     CHECK(FileAppend("/NEW.TXT", WRAPS, 0x20) == KERR_INVALID);
     CHECK(FileRead("/A.TXT", RAM_TOP_LESS_256, 0x200) == KERR_INVALID);
     CHECK(DirList("/", WRAPS, 0x20) == KERR_INVALID);

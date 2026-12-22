@@ -13,18 +13,18 @@ enum { DISK_IDLE, DISK_BUSY, DISK_COMPLETE, DISK_INVALID };
 enum { COMMAND_ACKNOWLEDGE, COMMAND_READ, COMMAND_WRITE };
 
 static Task *disk_waiter;
-#define SECTOR_WORDS 128u /* SECTOR_BYTES / 4, written out: cons32cc folds no constants */
+#define SECTOR_WORDS 128u /* SECTOR_BYTES / 4, written out: aevumcc folds no constants */
 
-static volatile uint32_t *const buffer = (volatile uint32_t *)CONS32_DISK_BUFFER;
+static volatile uint32_t *const buffer = (volatile uint32_t *)AEVUM_DISK_BUFFER;
 
 /* Called with scheduling locked. A previous sticky IRQ can arrive while a new
  * command is still busy. Only a terminal controller status releases the owner. During an adapter
  * command the v9 status is idle, so every IRQ releases it and disk_settle checks STATE again. */
 void disk_interrupt(void)
 {
-    *CONS32_IRQ_ACK = IRQ_DISK_READY;
-    if (disk_waiter != NULL && *CONS32_DISK_STATUS != DISK_BUSY) {
-        *CONS32_IRQ_ENABLE &= ~IRQ_DISK_READY;
+    *AEVUM_IRQ_ACK = IRQ_DISK_READY;
+    if (disk_waiter != NULL && *AEVUM_DISK_STATUS != DISK_BUSY) {
+        *AEVUM_IRQ_ENABLE &= ~IRQ_DISK_READY;
         if (task_blocked(disk_waiter)) {
             sched_ready(disk_waiter);
         }
@@ -36,7 +36,7 @@ void disk_waiter_end(Task *task)
 {
     if (disk_waiter == task) {
         disk_waiter = NULL;
-        *CONS32_IRQ_ENABLE &= ~IRQ_DISK_READY;
+        *AEVUM_IRQ_ENABLE &= ~IRQ_DISK_READY;
     }
 }
 
@@ -52,7 +52,7 @@ uint32_t disk_settle(__device uint32_t *status_register)
     if (sched_can_block_locked() && fs_call_active(self)) {
         do {
             disk_waiter = self;
-            *CONS32_IRQ_ENABLE |= IRQ_DISK_READY;
+            *AEVUM_IRQ_ENABLE |= IRQ_DISK_READY;
             self->entry->state = TASK_BLOCKED;
             Schedule();
             status = *status_register;
@@ -70,13 +70,13 @@ uint32_t disk_settle(__device uint32_t *status_register)
  * also ends with it, so a status is left behind only by a command that never finished. */
 int32_t disk_idle_locked(void)
 {
-    uint32_t status = disk_settle(CONS32_DISK_STATUS);
+    uint32_t status = disk_settle(AEVUM_DISK_STATUS);
 
     if (status == DISK_BUSY) {
         return KERR_IO;
     }
     if (status != DISK_IDLE) {
-        *CONS32_DISK_COMMAND = COMMAND_ACKNOWLEDGE;
+        *AEVUM_DISK_COMMAND = COMMAND_ACKNOWLEDGE;
     }
     return 0;
 }
@@ -84,9 +84,9 @@ int32_t disk_idle_locked(void)
 /* Runs command on lba from the idle status and waits for it to complete. */
 static int32_t transfer(uint32_t lba, uint32_t command)
 {
-    *CONS32_DISK_LBA = lba;
-    *CONS32_DISK_COMMAND = command;
-    return disk_settle(CONS32_DISK_STATUS) == DISK_COMPLETE ? 0 : KERR_IO;
+    *AEVUM_DISK_LBA = lba;
+    *AEVUM_DISK_COMMAND = command;
+    return disk_settle(AEVUM_DISK_STATUS) == DISK_COMPLETE ? 0 : KERR_IO;
 }
 
 /* Scheduled raw kernel callers use the same ownership as ordinary filesystem calls. */
@@ -113,7 +113,7 @@ int32_t disk_read(uint32_t lba, Sector *sector)
     if (machine_adapter) {
         return scsi_read(volume_active, lba, 1, sector->words) == 0 ? 0 : KERR_IO;
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     /* Keep the scalar access and fault behavior for destinations outside an aligned RAM span. */
     if (((uint32_t)sector & 3u) == 0 && fs_check_buffer(sector, SECTOR_BYTES) == 0) {
         return disk_read_words(lba, sector->words);
@@ -137,7 +137,7 @@ int32_t disk_read(uint32_t lba, Sector *sector)
     return result;
 }
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 /* Kernel sectors and pinned file destinations use the CPU's checked block transfer. A short
  * transfer leaves the same remaining words for the scalar path to finish. */
 int32_t disk_read_words(uint32_t lba, uint32_t *out)
@@ -187,7 +187,7 @@ int32_t disk_write(uint32_t lba, const Sector *sector)
 /* The medium's size in sectors, its read-only SECTORS register. */
 uint32_t disk_sectors(void)
 {
-    return machine_adapter ? volume_sectors() : *CONS32_DISK_SECTORS;
+    return machine_adapter ? volume_sectors() : *AEVUM_DISK_SECTORS;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

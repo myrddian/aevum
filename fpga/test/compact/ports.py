@@ -35,13 +35,13 @@ def extract(netlist, top):
 
 def check_expansion(machine, expanded):
     widened = {
-        ("cons32_cache_bank", "data"),
-        ("cons32_cache_bank", "q"),
-        ("cons32_dcache", "victim_tag"),
-        ("cons32_data_path", "probe_tag"),
-        ("cons32_cpu", "probe_tag"),
-        ("cons32_csc_cpu", "cpu_probe_tag"),
-        ("cons32_csc", "cpu_probe_tag"),
+        ("aevum_cache_bank", "data"),
+        ("aevum_cache_bank", "q"),
+        ("aevum_dcache", "victim_tag"),
+        ("aevum_data_path", "probe_tag"),
+        ("aevum_cpu", "probe_tag"),
+        ("aevum_csc_cpu", "cpu_probe_tag"),
+        ("aevum_csc", "cpu_probe_tag"),
     }
     found = set()
     for module, variants in machine.items():
@@ -49,12 +49,12 @@ def check_expansion(machine, expanded):
         for ports in variants:
             profile = []
             for direction, name, bits in ports:
-                if module == "cons32_cache_bank" and name in ("data", "q") and bits in (8, 20):
+                if module == "aevum_cache_bank" and name in ("data", "q") and bits in (8, 20):
                     profile.append((direction, name, bits))
                     continue
                 if (module, name) in widened:
                     found.add((module, name))
-                    if module == "cons32_cache_bank":
+                    if module == "aevum_cache_bank":
                         assert bits in (44, 45)
                     else:
                         assert bits == 13
@@ -75,8 +75,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact board port contract
 
-The table covers the hierarchy rooted at `cons32_machine` and the wrapper's
-[board synchronizers](../../docs/adr/0056-mister-wrapper.md).
+The table covers the hierarchy rooted at `aevum_machine` and the wrapper's
+[board synchronizers](../../archive/adr/0056-mister-wrapper.md).
 Each row counts all bits in one direction, including clocks, resets and
 packed fields. Bidirectional pins appear once. Repeated instances with
 identical ports share a row. The counts describe module boundaries and
@@ -97,10 +97,10 @@ compares these names, directions and widths with the elaborated design.
 
 
 if __name__ == "__main__":
-    machine = extract(ElementTree.parse(sys.argv[1]).find("netlist"), "cons32_machine")
-    sync = extract(ElementTree.parse(sys.argv[2]).find("netlist"), "cons32_board_sync")
+    machine = extract(ElementTree.parse(sys.argv[1]).find("netlist"), "aevum_machine")
+    sync = extract(ElementTree.parse(sys.argv[2]).find("netlist"), "aevum_board_sync")
     if len(sys.argv) == 4:
-        expanded = extract(ElementTree.parse(sys.argv[3]).find("netlist"), "cons32_machine")
+        expanded = extract(ElementTree.parse(sys.argv[3]).find("netlist"), "aevum_machine")
         check_expansion(machine, expanded)
         machine = expanded
     machine.update(sync)

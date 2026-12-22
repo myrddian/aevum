@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The host helpers that read display memory must follow the machine's graphics selection: a V1
 // offset applied to a V2 device array reads other state. Each test writes through the guest bus,
@@ -22,9 +22,9 @@ TEXT_RAM :: u32(0xf0057000)
 bus_write :: proc(t: ^testing.T, system: ^Machine, address, value, lanes: u32) {
 	reply: u64
 	if address >= cpu.GFX_BASE {
-		reply = cpu.cons32_video_bus(&system.devices[0], .Write, address, value, lanes, 1)
+		reply = cpu.aevum_video_bus(&system.devices[0], .Write, address, value, lanes, 1)
 	} else {
-		reply = cpu.cons32_devices_bus(&system.devices[0], .Write, address, value, lanes)
+		reply = cpu.aevum_devices_bus(&system.devices[0], .Write, address, value, lanes)
 	}
 	testing.expect_value(t, reply, cpu.BUS_READY)
 }

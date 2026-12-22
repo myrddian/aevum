@@ -67,7 +67,7 @@ run :: proc(words: []u32) -> bool {
 
 main :: proc() {
 	if len(os.args) != 2 {
-		fmt.eprintln("Usage: cons32-trambench FILE.tram")
+		fmt.eprintln("Usage: aevum-trambench FILE.tram")
 		os.exit(2)
 	}
 	data, err := os.read_entire_file(os.args[1], context.allocator)

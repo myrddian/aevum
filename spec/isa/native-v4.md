@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 native ISA v4
+# ÆVUM native ISA v4
 
-Native ISA v4 is [v3](native-v3.md) with the power-on layout of [ADR 0016](../../docs/adr/0016-memory-layout.md#native-isa-v4): the stacks sit at the top of RAM, wherever that is, and the pair heap starts empty. Opcodes 00–3C, trap reasons 1–12, trap delivery, interrupts, context registers and the scratchpad conventions are those of v3 and v2, except where this file amends them. It runs on [CPU v1](../microarchitecture/processor-v1.md) with the ABI v7 `Memory_Error` vector, on RAM of any size that [bus memory v5](../bus/memory-v5.md) allows.
+Native ISA v4 is [v3](native-v3.md) with the power-on layout of [ADR 0016](../../archive/adr/0016-memory-layout.md#native-isa-v4): the stacks sit at the top of RAM, wherever that is, and the pair heap starts empty. Opcodes 00–3C, trap reasons 1–12, trap delivery, interrupts, context registers and the scratchpad conventions are those of v3 and v2, except where this file amends them. It runs on [CPU v1](../microarchitecture/processor-v1.md) with the ABI v7 `Memory_Error` vector, on RAM of any size that [bus memory v5](../bus/memory-v5.md) allows.
 
 Clock counts are implementation-defined and not normative, as in v2 and v3.
 
@@ -50,7 +50,7 @@ A C32N v4 image starts with `43 33 32 4e 04 00 00 00`. It holds code and data mi
 
 **Assembly.** A source whose first directive is `.version 4` assembles to a v4 image. It accepts exactly what a `.version 3` source does, and the assembler keeps the 12 MiB code limit of v2. The disassembler prints `.version 4` first for a v4 image.
 
-**Compiler.** `cons32cc --isa=4` writes v4 images ([C builtins](../lang/c-builtins-v1.md#target-options)). The compiler cannot know the board's RAM, so its own limit stays `00C00000`, and the loader enforces `T − 200000h`.
+**Compiler.** `aevumcc --isa=4` writes v4 images ([C builtins](../lang/c-builtins-v1.md#target-options)). The compiler cannot know the board's RAM, so its own limit stays `00C00000`, and the loader enforces `T − 200000h`.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

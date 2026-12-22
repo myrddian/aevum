@@ -22,16 +22,16 @@
 #define SHIFT_X 16
 #define SHIFT_Y 8
 
-static Cons32G2Cmd nodes[NODES];
-static Cons32G2Cmd cmds[230];
-static Cons32G2List list;
+static AevumG2Cmd nodes[NODES];
+static AevumG2Cmd cmds[230];
+static AevumG2List list;
 
-static Cons32G2Cmd fill_cmd(int16_t x, int16_t y, int16_t w, int16_t h, uint32_t color)
+static AevumG2Cmd fill_cmd(int16_t x, int16_t y, int16_t w, int16_t h, uint32_t color)
 {
-    Cons32G2Cmd cmd;
+    AevumG2Cmd cmd;
 
     memset(&cmd, 0, sizeof(cmd));
-    cmd.op = CONS32_G2_OP_FILL;
+    cmd.op = AEVUM_G2_OP_FILL;
     cmd.x = x;
     cmd.y = y;
     cmd.w = w;
@@ -51,7 +51,7 @@ static void link(uint32_t count)
 }
 
 /* A submit that must fail with `status` and commit nothing. */
-static int32_t refused(uint32_t flags, Cons32DeviceStatus status)
+static int32_t refused(uint32_t flags, AevumDeviceStatus status)
 {
     uint32_t sequence = *COMMIT_SEQ;
     uint32_t fence = 0;
@@ -67,14 +67,14 @@ static int32_t expand_colour(void)
     uint32_t asset, fence;
 
     OK(g2_asset_alloc(64u, 0, &asset));
-    OK(g2_asset_surface(asset, 32u, 16u, 4u, CONS32_G2_1BPP));
+    OK(g2_asset_surface(asset, 32u, 16u, 4u, AEVUM_G2_1BPP));
     cmds[3] = fill_cmd(40, 40, 32, 16, 0x20000u);
-    cmds[3].op = CONS32_G2_OP_EXPAND;
+    cmds[3].op = AEVUM_G2_OP_EXPAND;
     cmds[3].source = asset;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3].color = 0x1FFFFu;
     OK(g2_submit(&list, 0, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     OK(g2_asset_free(asset));
     cmds[3] = fill_cmd(40, 40, 8, 8, 2u);
     return 0;
@@ -83,10 +83,10 @@ static int32_t expand_colour(void)
 /* A node that is not word-aligned, and one outside RAM. */
 static int32_t bad_nodes(void)
 {
-    cmds[2].next = (Cons32G2Cmd *)((uint32_t)&cmds[3] + 2u);
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
-    cmds[2].next = (Cons32G2Cmd *)0xF0000000u;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    cmds[2].next = (AevumG2Cmd *)((uint32_t)&cmds[3] + 2u);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
+    cmds[2].next = (AevumG2Cmd *)0xF0000000u;
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[2].next = &cmds[3];
     return 0;
 }
@@ -95,41 +95,41 @@ static int32_t bad_nodes(void)
  * flag is INVALID. cmds[3] is the last of the list. */
 static int32_t bad_commands(void)
 {
-    cmds[3].op = CONS32_G2_OP_TEXT;
+    cmds[3].op = AEVUM_G2_OP_TEXT;
     cmds[3].sy = 8; /* a capacity of 8 and no glyph */
-    CHECK(refused(0, CONS32_DEVICE_NO_SPACE) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_NO_SPACE) == 0);
     cmds[3].op = 8u;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, 8, 8, 256u);
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, -1, 8, 2u);
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, 8, 8, 2u);
     cmds[3].mode = 4u;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, 8, 8, 2u);
-    cmds[3].op = CONS32_G2_OP_COPY;
+    cmds[3].op = AEVUM_G2_OP_COPY;
     cmds[3].source = 12345u;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
-    cmds[3].op = CONS32_G2_OP_EXPAND;
-    cmds[3].source = CONS32_G2_FRONT;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
+    cmds[3].op = AEVUM_G2_OP_EXPAND;
+    cmds[3].source = AEVUM_G2_FRONT;
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, 8, 8, 2u);
     cmds[3].reserved = 1u;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, 8, 8, 256u);
-    cmds[3].op = CONS32_G2_OP_KEY;
-    cmds[3].source = CONS32_G2_FRONT;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    cmds[3].op = AEVUM_G2_OP_KEY;
+    cmds[3].source = AEVUM_G2_FRONT;
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(16384, 40, 8, 8, 2u);
-    cmds[3].op = CONS32_G2_OP_LINE;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    cmds[3].op = AEVUM_G2_OP_LINE;
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, -1, 8, 0);
-    cmds[3].op = CONS32_G2_OP_CLIP;
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    cmds[3].op = AEVUM_G2_OP_CLIP;
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[3] = fill_cmd(40, 40, 8, 8, 2u);
-    CHECK(refused(16u, CONS32_DEVICE_INVALID) == 0);
-    CHECK(g2_submit(&list, 0, NULL) == CONS32_DEVICE_INVALID);
+    CHECK(refused(16u, AEVUM_DEVICE_INVALID) == 0);
+    CHECK(g2_submit(&list, 0, NULL) == AEVUM_DEVICE_INVALID);
     cmds[3] = fill_cmd(40, 40, 8, 8, 2u);
     return 0;
 }
@@ -137,16 +137,16 @@ static int32_t bad_commands(void)
 /* list_rules: what a list may hold and the counts (passes.c tests the pass limits). */
 static int32_t list_rules(void)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     uint32_t fence;
 
     OK(g2_list_init(&list));
-    CHECK(g2_list_init(NULL) == CONS32_DEVICE_INVALID);
+    CHECK(g2_list_init(NULL) == AEVUM_DEVICE_INVALID);
     for (uint32_t i = 0; i < 224u; i++) {
         cmds[i] = fill_cmd((int16_t)(4u * (i % 200u)), (int16_t)(i / 2u), 4, 4, i & 255u);
     }
     link(223u);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     OK(g2_frame_status(&frame));
     CHECK(frame.passes == 1u && frame.transfers == 223u && frame.commands == 223u);
     CHECK(frame.bank_words == 223u * 16u + 224u && fence == *COMMIT_SEQ);
@@ -154,12 +154,12 @@ static int32_t list_rules(void)
     /* A hidden command and a CLIP take nothing; one the clip removes takes nothing. */
     cmds[0] = fill_cmd(0, 0, 1024, 768, BASE_COLOR);
     cmds[1] = fill_cmd(0, 0, 8, 8, 2u);
-    cmds[1].mode = CONS32_G2_HIDE;
+    cmds[1].mode = AEVUM_G2_HIDE;
     cmds[2] = fill_cmd(10, 10, 20, 20, 0);
-    cmds[2].op = CONS32_G2_OP_CLIP;
+    cmds[2].op = AEVUM_G2_OP_CLIP;
     cmds[3] = fill_cmd(40, 40, 8, 8, 2u);
     link(4u);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     OK(g2_frame_status(&frame));
     CHECK(frame.transfers == 1u && frame.commands == 1u && frame.passes == 1u);
 
@@ -167,9 +167,9 @@ static int32_t list_rules(void)
 
     /* Raw mode owns the list bank: BUSY before any wait (Task 6's raw gate). */
     OK(g2_raw_begin());
-    CHECK(refused(CONS32_G2_FLIP, CONS32_DEVICE_BUSY) == 0);
+    CHECK(refused(AEVUM_G2_FLIP, AEVUM_DEVICE_BUSY) == 0);
     OK(g2_raw_end());
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     return 0;
 }
 
@@ -203,7 +203,7 @@ static void spoiled(void)
 static int32_t list_changed(void)
 {
     static void (*const changes[4])(void) = {to_cycle, grown, cut, spoiled};
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     uint32_t fence;
 
     for (uint32_t c = 0; c < 4u; c++) {
@@ -212,23 +212,23 @@ static int32_t list_changed(void)
         }
         link(SECOND);
         OK(g2_frame_status(&frame));
-        OK(g2_frame_wait(frame.issued, CONS32_G2_PUBLISHED, FOREVER));
+        OK(g2_frame_wait(frame.issued, AEVUM_G2_PUBLISHED, FOREVER));
         uint32_t sequence = *COMMIT_SEQ;
         uint32_t front = *GFX_STATUS & 0x1000u;
         fence = 0;
         g2_probe_on_wait(changes[c]);
-        Cons32DeviceStatus status = g2_submit(&list, CONS32_G2_FLIP, &fence);
+        AevumDeviceStatus status = g2_submit(&list, AEVUM_G2_FLIP, &fence);
         g2_probe_on_wait(NULL);
-        CHECK(status == CONS32_DEVICE_INVALID && fence == 0 && *COMMIT_SEQ == sequence + 1u);
-        OK(g2_frame_wait(sequence + 1u, CONS32_G2_PUBLISHED, FOREVER));
+        CHECK(status == AEVUM_DEVICE_INVALID && fence == 0 && *COMMIT_SEQ == sequence + 1u);
+        OK(g2_frame_wait(sequence + 1u, AEVUM_G2_PUBLISHED, FOREVER));
         CHECK((*GFX_STATUS & 0x1000u) == front);
     }
     for (uint32_t i = 0; i < 6u; i++) {
         cmds[i] = fill_cmd((int16_t)(20u * i), 300, 16, 16, 5u);
     }
     link(6u);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -240,21 +240,21 @@ static int32_t walk_bound(void)
 
     for (uint32_t i = 0; i < NODES; i++) {
         nodes[i] = fill_cmd(0, 0, 1, 1, 0);
-        nodes[i].mode = CONS32_G2_HIDE;
+        nodes[i].mode = AEVUM_G2_HIDE;
         nodes[i].next = i + 1u < NODES ? &nodes[i + 1u] : NULL;
     }
     list.first = &nodes[1];
     OK(g2_submit(&list, 0, &fence));
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     list.first = &nodes[0];
-    CHECK(refused(0, CONS32_DEVICE_INVALID) == 0);
+    CHECK(refused(0, AEVUM_DEVICE_INVALID) == 0);
     cmds[0] = fill_cmd(0, 0, 8, 8, 2u);
     cmds[1] = fill_cmd(8, 0, 8, 8, 2u);
     cmds[2] = fill_cmd(16, 0, 8, 8, 2u);
     link(3u);
     cmds[2].next = &cmds[0];
-    CHECK(refused(CONS32_G2_FLIP, CONS32_DEVICE_INVALID) == 0);
-    CHECK(*CONS32_VIDEO_FRAME - blank < 30u);
+    CHECK(refused(AEVUM_G2_FLIP, AEVUM_DEVICE_INVALID) == 0);
+    CHECK(*AEVUM_VIDEO_FRAME - blank < 30u);
     return 0;
 }
 
@@ -262,7 +262,7 @@ static int32_t walk_bound(void)
  * published on 60 blanks in a row, 61 counted from the blank before the first. */
 static int32_t sixty_hertz(void)
 {
-    Cons32G2Frame frame;
+    AevumG2Frame frame;
     uint32_t fence = 0;
 
     for (uint32_t i = 0; i < 20u; i++) {
@@ -270,13 +270,13 @@ static int32_t sixty_hertz(void)
     }
     link(20u);
     WaitFrame();
-    uint32_t blank = *CONS32_VIDEO_FRAME;
+    uint32_t blank = *AEVUM_VIDEO_FRAME;
     for (uint32_t i = 0; i < 60u; i++) {
         cmds[i % 20u].x = (int16_t)(cmds[i % 20u].x + 1);
-        OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
+        OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
     }
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
-    uint32_t blanks = *CONS32_VIDEO_FRAME - blank;
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
+    uint32_t blanks = *AEVUM_VIDEO_FRAME - blank;
     OK(g2_frame_status(&frame));
     CHECK(frame.commands == 20u && frame.transfers == 20u && frame.submit_cost < 200000u);
     if (blanks > 61u) {
@@ -294,20 +294,20 @@ static int32_t front_source(void)
     uint32_t mark_rgb = 0xEE8811u;
     uint32_t fence;
 
-    OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, 0, rgb, 4u));
-    OK(g2_palette_set(CONS32_G2_PALETTE_RASTER, MARK, &mark_rgb, 1u));
+    OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, 0, rgb, 4u));
+    OK(g2_palette_set(AEVUM_G2_PALETTE_RASTER, MARK, &mark_rgb, 1u));
     cmds[0] = fill_cmd(0, 0, 1024, 768, BASE_COLOR);
     cmds[1] = fill_cmd(200, 200, 100, 100, MARK);
     link(2u);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     cmds[0] = fill_cmd(0, 0, 1024, 768, STRIP);
     cmds[1] = fill_cmd(SHIFT_X, SHIFT_Y, 1024, 768, 0);
-    cmds[1].op = CONS32_G2_OP_COPY;
-    cmds[1].source = CONS32_G2_FRONT;
+    cmds[1].op = AEVUM_G2_OP_COPY;
+    cmds[1].source = AEVUM_G2_FRONT;
     link(2u);
-    OK(g2_submit(&list, CONS32_G2_FLIP, &fence));
-    OK(g2_frame_wait(fence, CONS32_G2_PUBLISHED, FOREVER));
+    OK(g2_submit(&list, AEVUM_G2_FLIP, &fence));
+    OK(g2_frame_wait(fence, AEVUM_G2_PUBLISHED, FOREVER));
     return 0;
 }
 
@@ -318,7 +318,7 @@ int32_t main(void)
     int32_t result = 0;
     uint32_t test = 0;
 
-    if (g2_open(CONS32_G2_1024, 0) != CONS32_DEVICE_OK) {
+    if (g2_open(AEVUM_G2_1024, 0) != AEVUM_DEVICE_OK) {
         result = -1;
     }
     for (; result == 0 && test < sizeof(tests) / sizeof(tests[0]); test++) {

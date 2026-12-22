@@ -9,7 +9,7 @@ package machine
 import "core:os"
 import "core:strings"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The host media of the adapter's slots (disk_slots.odin, spec/devices/mmio-v15.md).
 
@@ -18,13 +18,13 @@ ADAPTER :: 0xF0054210
 
 @(private = "file")
 adapter_word :: proc(system: ^Machine, offset: u32) -> u32 {
-	return u32(cpu.cons32_devices_bus(&system.devices[0], .Read, ADAPTER + offset, 0, 15))
+	return u32(cpu.aevum_devices_bus(&system.devices[0], .Read, ADAPTER + offset, 0, 15))
 }
 
 // The first word of the 512-byte buffer at F0054000.
 @(private = "file")
 buffer_word :: proc(system: ^Machine) -> u32 {
-	return u32(cpu.cons32_devices_bus(&system.devices[0], .Read, 0xF0054000, 0, 15))
+	return u32(cpu.aevum_devices_bus(&system.devices[0], .Read, 0xF0054000, 0, 15))
 }
 
 // Issues a command of one CDB word plus LBA and length words to target and ticks to its end.
@@ -33,13 +33,13 @@ command :: proc(t: ^testing.T, system: ^Machine, target: u32, cdb: [3]u32) -> u3
 	devices := &system.devices[0]
 	words := [5]u32{target, cdb[0], cdb[1], cdb[2], 1}
 	for value, index in words {
-		reply := cpu.cons32_devices_bus(devices, .Write, ADAPTER + 4 * u32(index), value, 15)
+		reply := cpu.aevum_devices_bus(devices, .Write, ADAPTER + 4 * u32(index), value, 15)
 		testing.expect_value(t, reply, cpu.BUS_READY)
 	}
 	for _ in 0 ..< 3 {
-		cpu.cons32_devices_tick(devices)
+		cpu.aevum_devices_tick(devices)
 		if serve_adapter(system) {
-			cpu.cons32_devices_tick(devices)
+			cpu.aevum_devices_tick(devices)
 		}
 	}
 	return adapter_word(system, 0x14)
@@ -48,7 +48,7 @@ command :: proc(t: ^testing.T, system: ^Machine, target: u32, cdb: [3]u32) -> u3
 @(test)
 disk_slot_serves_and_saves :: proc(t: ^testing.T) {
 	temp, temp_error := os.temp_directory(context.temp_allocator)
-	directory, error := os.make_directory_temp(temp, "cons32-slot-*", context.temp_allocator)
+	directory, error := os.make_directory_temp(temp, "aevum-slot-*", context.temp_allocator)
 	if !testing.expect_value(t, temp_error, nil) || !testing.expect_value(t, error, nil) {
 		return
 	}
@@ -94,7 +94,7 @@ disk_slot_serves_and_saves :: proc(t: ^testing.T) {
 	testing.expect_value(t, command(t, &system, 2, {0x28, 0x0300, 0x01}), 2)
 	testing.expect_value(t, adapter_word(&system, 0x18), 0)
 	testing.expect_value(t, buffer_word(&system), 0x3C)
-	cpu.cons32_devices_bus(&system.devices[0], .Write, 0xF0054000, 0xA5, 15)
+	cpu.aevum_devices_bus(&system.devices[0], .Write, 0xF0054000, 0xA5, 15)
 	testing.expect_value(t, command(t, &system, 2, {0x2A, 0x0100, 0x01}), 2)
 	testing.expect_value(t, adapter_word(&system, 0x18), 0)
 	testing.expect(t, system.disk_slots[2].changed)
@@ -117,7 +117,7 @@ disk_slot_serves_and_saves :: proc(t: ^testing.T) {
 @(test)
 disk_slot_read_only :: proc(t: ^testing.T) {
 	temp, temp_error := os.temp_directory(context.temp_allocator)
-	directory, error := os.make_directory_temp(temp, "cons32-slot-*", context.temp_allocator)
+	directory, error := os.make_directory_temp(temp, "aevum-slot-*", context.temp_allocator)
 	if !testing.expect_value(t, temp_error, nil) || !testing.expect_value(t, error, nil) {
 		return
 	}
@@ -138,7 +138,7 @@ disk_slot_read_only :: proc(t: ^testing.T) {
 	defer destroy(&system)
 	testing.expect(t, mount_disk_slots(&system, slots))
 	testing.expect_value(t, command(t, &system, 4, {0, 0, 0}), 2) // the mount's unit attention
-	cpu.cons32_devices_bus(&system.devices[0], .Write, 0xF0054000, 0xA5, 15)
+	cpu.aevum_devices_bus(&system.devices[0], .Write, 0xF0054000, 0xA5, 15)
 	testing.expect_value(t, command(t, &system, 4, {0x2A, 0x0100, 0x01}), 2)
 	testing.expect_value(t, adapter_word(&system, 0x18), 2) // CHECK CONDITION
 	testing.expect_value(t, command(t, &system, 4, {0x03, 18, 0}), 2)

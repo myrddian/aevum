@@ -36,7 +36,7 @@ host_capacity_record :: proc(m: ^Host_Capacity, edges: u64, work: time.Duration)
 
 host_capacity_title :: proc(window: ^sdl.Window, mhz: f64) {
 	buf: [96]byte
-	fmt.bprintf(buf[:], "CONS-32  |  HOST_MAX_CPU %.2f MHz", mhz)
+	fmt.bprintf(buf[:], "AEVUM  |  HOST_MAX_CPU %.2f MHz", mhz)
 	sdl.SetWindowTitle(window, cstring(&buf[0]))
 }
 

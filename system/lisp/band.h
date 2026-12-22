@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_BAND_H
-#define CONS32_LISP_BAND_H
+#ifndef AEVUM_LISP_BAND_H
+#define AEVUM_LISP_BAND_H
 
 #include "module.h"
 

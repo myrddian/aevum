@@ -17,7 +17,7 @@ IMAGE = "build/desktop-v2.img"
 
 
 def disk(image, *args):
-    subprocess.run(["build/cons32-disk", image, *args], check=True)
+    subprocess.run(["build/aevum-disk", image, *args], check=True)
 
 
 def write(image, path, data):
@@ -27,7 +27,7 @@ def write(image, path, data):
 
 
 def boot(image, *options):
-    return Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2", *options)
+    return Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2", *options)
 
 
 class Desktop:
@@ -199,7 +199,7 @@ def users(image):
         machine.step(40_000_000)
         assert "PIXEL" in d.lines(6), d.lines(6)
         d.click(60, 68)
-        d.until(7, "CONS-32 shell")
+        d.until(7, "AEVUM shell")
     disk(image, "mkdir", "/HOME/ADA")
     disk(image, "mkdir", "/HOME/ADA/DESKTOP")
     with boot(image, "--disk-volatile") as machine:

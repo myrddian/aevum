@@ -4,15 +4,15 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_MMU_H
-#define CONS32_MMU_H
+#ifndef AEVUM_MMU_H
+#define AEVUM_MMU_H
 
 #include "cpu_state.h"
 
 /*
  * The protected CPU profile: privilege, the two TLBs, the page walker and the user trap record of
- * fpga/processor/split/mmu.md, mirroring fpga/processor/compact/cons32_mmu.sv and the user exits of
- * cons32_cpu.sv and cons32_fetch.sv. mmu.c owns lookup, control and exits, mmu_walk.c the walker
+ * fpga/processor/split/mmu.md, mirroring fpga/processor/compact/aevum_mmu.sv and the user exits of
+ * aevum_cpu.sv and aevum_fetch.sv. mmu.c owns lookup, control and exits, mmu_walk.c the walker
  * and mmu_snapshot.c the snapshot words. Every entry point is a no-op or reports supervisor
  * behaviour on a CPU without the profile, so the standard stack-v6 path is unchanged.
  */
@@ -46,7 +46,7 @@ static inline bool mmu_user(const Cpu *cpu)
 /* Decodes a control word under the CPU's operand ABI and profile (microinstruction.c). */
 bool decode_cpu(const Cpu *cpu, uint64_t word, Microinstruction *out);
 
-/* The ABI v23 signals of cons32_cpu_observe, and zero for any other signal. */
+/* The ABI v23 signals of aevum_cpu_observe, and zero for any other signal. */
 uint64_t mmu_observe(const Cpu *cpu, uint32_t signal);
 
 /* Resets the architectural MMU state and keeps the profile configuration. */
@@ -60,15 +60,15 @@ void mmu_invalidate(Cpu *cpu);
  * or a fault status 2-5. Write permission is checked on every data lookup.
  */
 uint32_t mmu_translate(const Cpu *cpu, bool data, uint32_t va, bool write, uint32_t *physical);
-/* Whether a supervisor fetch may read address: main RAM or ROM (cons32_fetch.sv executable). */
+/* Whether a supervisor fetch may read address: main RAM or ROM (aevum_fetch.sv executable). */
 bool mmu_fetchable(const Cpu *cpu, uint32_t address);
 
 /* Selectors 24-29 read through CTX in supervisor mode. Other reads keep their legacy value. */
 bool mmu_reads_context(const Cpu *cpu, uint32_t selector);
 uint32_t mmu_context_read(const Cpu *cpu, uint32_t selector);
-/* A retiring CTX write to selector 24, 25 or 29. Ignored in user mode, as cons32_cpu.sv does. */
+/* A retiring CTX write to selector 24, 25 or 29. Ignored in user mode, as aevum_cpu.sv does. */
 void mmu_context_write(Cpu *cpu, uint32_t selector, uint32_t value);
-/* ENTER with CTRL ENABLE clear stops the machine with TRAP (cons32_cpu.sv retire_fault 8). */
+/* ENTER with CTRL ENABLE clear stops the machine with TRAP (aevum_cpu.sv retire_fault 8). */
 bool mmu_enter_disarmed(const Cpu *cpu, const Microinstruction *ins);
 
 /* The virtual address of the microword's own data access, before the edge. */
@@ -87,7 +87,7 @@ uint32_t mmu_fetch_exit(Cpu *cpu, uint32_t reason, uint32_t va);
 void mmu_trap_exit(Cpu *cpu, const Microinstruction *ins);
 /* A retiring FAULT_VECTOR write: clearing it in user mode is the software trap exit. */
 void mmu_fault_vector_written(Cpu *cpu, const Microinstruction *ins, uint32_t value);
-/* Opcodes user mode may not dispatch (cons32_fetch.sv restricted). */
+/* Opcodes user mode may not dispatch (aevum_fetch.sv restricted). */
 bool mmu_restricted(uint32_t opcode);
 
 /* mmu_fetch.c. The exit reason of a poisoned queue word: 1 is a bus ERROR, 2-5 a translation. */
@@ -109,7 +109,7 @@ void mmu_walk_reply(Cpu *cpu, bool error, uint32_t data);
 /* Drops the walk and a latched read. Code-only cancellation follows a fetch redirect. */
 void mmu_walk_cancel(Cpu *cpu);
 void mmu_walk_cancel_code(Cpu *cpu);
-/* The result status of a table word at the current walk level (cons32_mmu.sv result). */
+/* The result status of a table word at the current walk level (aevum_mmu.sv result). */
 uint32_t mmu_walk_result(const MmuState *mmu, bool error, uint32_t data);
 
 #endif

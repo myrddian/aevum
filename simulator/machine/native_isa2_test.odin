@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Native ISA v2 groups on the v2 microcode image. Expected words are derived by hand from
 // spec/isa/native-v2.md. Programs record results at RESULTS, top of stack first.

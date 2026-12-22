@@ -6,8 +6,8 @@
 
 package debugview
 
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 // Snapshots of the CPU, the trap frame, memory, stacks and device state through the machine package.
 // Memory is RAM only. The I/O snapshot reads device state without a guest bus transaction.

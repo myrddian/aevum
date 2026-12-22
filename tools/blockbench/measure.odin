@@ -11,8 +11,8 @@ package blockbench
 
 import "core:fmt"
 import "core:time"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 EDGE_LIMIT :: 20_000_000
 MIB :: 1 << 20

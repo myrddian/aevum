@@ -25,10 +25,10 @@ static Space bank_space(const uint8_t *state, enum gfx2_role role, bool descript
     const uint8_t *set = gfx2_set_const(state, role);
     if (role == GFX2_PENDING && gfx2_word(state, GFX2_COMMIT_STATE) != GFX2_COMMIT_VALIDATING &&
         gfx2_word(state, GFX2_COMMIT_STATE) != GFX2_COMMIT_PENDING) {
-        return (Space){NULL, descriptors ? DESCRIPTOR_BYTES : CONS32_V2_LIST_BYTES};
+        return (Space){NULL, descriptors ? DESCRIPTOR_BYTES : AEVUM_V2_LIST_BYTES};
     }
-    return descriptors ? (Space){set + CONS32_V2_LIST_BYTES, DESCRIPTOR_BYTES}
-                       : (Space){set, CONS32_V2_LIST_BYTES};
+    return descriptors ? (Space){set + AEVUM_V2_LIST_BYTES, DESCRIPTOR_BYTES}
+                       : (Space){set, AEVUM_V2_LIST_BYTES};
 }
 
 /* bytes is NULL for a space that reads as zero; size is 0 for an unknown space. */
@@ -59,7 +59,7 @@ static Space find_space(const uint8_t *state, uint32_t space)
     }
 }
 
-uint32_t cons32_gfx_read(const uint8_t *state, uint32_t space, uint32_t address, uint8_t *bytes,
+uint32_t aevum_gfx_read(const uint8_t *state, uint32_t space, uint32_t address, uint8_t *bytes,
                          uint32_t count)
 {
     if (!graphics_is_v2(state) || count == 0) {
@@ -77,7 +77,7 @@ uint32_t cons32_gfx_read(const uint8_t *state, uint32_t space, uint32_t address,
     return count;
 }
 
-uint32_t cons32_gfx_frame(const uint8_t *state, uint32_t *words)
+uint32_t aevum_gfx_frame(const uint8_t *state, uint32_t *words)
 {
     if (!graphics_is_v2(state)) {
         return 0;

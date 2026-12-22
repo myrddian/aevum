@@ -8,9 +8,9 @@
 #include "../include/address_limit.h"
 #include "storage.h"
 
-#include <cons32.h>
-#include <cons32_compact.h>
-#include <cons32_g2_driver.h>
+#include <aevum.h>
+#include <aevum_compact.h>
+#include <aevum_g2_driver.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -49,7 +49,7 @@ bool gc_bytes(const void *ptr, uint32_t bytes)
     if (bytes == 0) {
         return true;
     }
-#ifdef __CONS32__
+#ifdef __AEVUM__
     uint32_t address = (uint32_t)ptr;
     uint32_t limit = program_limit();
     return address != 0 && address < limit && bytes <= limit - address;
@@ -104,9 +104,9 @@ bool gc_shortage(uint32_t budget, uint32_t required, uint32_t available)
 
 /* The context and CPU programs survive a handover. Asset handles still describe the
  * extents that the caller must repopulate. All views and decoded bindings expire. */
-Cons32DeviceStatus gc_result(Cons32DeviceStatus status)
+AevumDeviceStatus gc_result(AevumDeviceStatus status)
 {
-    if (status == CONS32_DEVICE_LOST && !gc_state.lost) {
+    if (status == AEVUM_DEVICE_LOST && !gc_state.lost) {
         gc_state.lost = true;
         gc_state.epoch++;
         gc_retire(0);
@@ -118,16 +118,16 @@ Cons32DeviceStatus gc_result(Cons32DeviceStatus status)
     return status;
 }
 
-static Cons32DeviceStatus acquire(void)
+static AevumDeviceStatus acquire(void)
 {
-    Cons32G2Caps hw;
-    Cons32DeviceStatus status = g2_caps(&hw);
-    if (status != CONS32_DEVICE_OK) {
+    AevumG2Caps hw;
+    AevumDeviceStatus status = g2_caps(&hw);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     /* Cache once per acquisition so recording a transfer never touches the device. */
-    gc_state.compact = (*CONS32_IRQ_ENABLE & (1u << 8)) != 0 &&
-                       CONS32_COMPACT_PROFILE(*CONS32_SYSTEM_FEATURES);
+    gc_state.compact = (*AEVUM_IRQ_ENABLE & (1u << 8)) != 0 &&
+                       AEVUM_COMPACT_PROFILE(*AEVUM_SYSTEM_FEATURES);
     gc_state.caps.tram_input = hw.tram_input;
     gc_state.caps.tram_map = hw.tram_map;
     gc_state.caps.tram_output = hw.tram_output;
@@ -137,25 +137,25 @@ static Cons32DeviceStatus acquire(void)
     return g2_raw_begin();
 }
 
-Cons32DeviceStatus core_open(uint32_t mode, uint32_t flags, CoreContext *out)
+AevumDeviceStatus core_open(uint32_t mode, uint32_t flags, CoreContext *out)
 {
     if (!gc_buffer(out, sizeof(*out)) || mode > CORE_640 || flags > CORE_HIDDEN ||
         (mode == CORE_1024 && flags != 0)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.id) {
-        return CONS32_DEVICE_BUSY;
+        return AEVUM_DEVICE_BUSY;
     }
     CoreContext id = gc_gen();
     if (!id) {
-        return CONS32_DEVICE_NO_SPACE;
+        return AEVUM_DEVICE_NO_SPACE;
     }
-    Cons32DeviceStatus status = g2_driver_open(mode, flags);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = g2_driver_open(mode, flags);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = acquire();
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         g2_close();
         return status;
     }
@@ -167,16 +167,16 @@ Cons32DeviceStatus core_open(uint32_t mode, uint32_t flags, CoreContext *out)
     gc_state.caps.width = mode == CORE_640 ? 640u : 1024u;
     gc_state.caps.height = mode == CORE_640 ? 480u : 768u;
     *out = gc_state.id;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_close(CoreContext ctx)
+AevumDeviceStatus core_close(CoreContext ctx)
 {
     if (!gc_context(ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = g2_close();
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = g2_close();
+    if (status == AEVUM_DEVICE_OK) {
         gc_retire(0);
         while (cleanups) {
             cleanup[--cleanups]();
@@ -191,76 +191,76 @@ Cons32DeviceStatus core_close(CoreContext ctx)
     return status;
 }
 
-Cons32DeviceStatus core_restore(CoreContext ctx)
+AevumDeviceStatus core_restore(CoreContext ctx)
 {
     if (!gc_context(ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (!gc_state.lost) {
-        Cons32G2Frame frame;
-        Cons32DeviceStatus status = gc_result(g2_frame_status(&frame));
-        if (status != CONS32_DEVICE_LOST) {
+        AevumG2Frame frame;
+        AevumDeviceStatus status = gc_result(g2_frame_status(&frame));
+        if (status != AEVUM_DEVICE_LOST) {
             return status;
         }
     }
-    Cons32DeviceStatus status = g2_restore();
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = g2_restore();
+    if (status == AEVUM_DEVICE_OK) {
         status = acquire();
-        gc_state.lost = status != CONS32_DEVICE_OK;
+        gc_state.lost = status != AEVUM_DEVICE_OK;
     }
     return status;
 }
 
-Cons32DeviceStatus core_caps(CoreContext ctx, CoreCaps *out)
+AevumDeviceStatus core_caps(CoreContext ctx, CoreCaps *out)
 {
     if (!gc_context(ctx) || !gc_buffer(out, sizeof(*out))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *out = gc_state.caps;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_status(CoreContext ctx, CoreStatus *out)
+AevumDeviceStatus core_status(CoreContext ctx, CoreStatus *out)
 {
     if (!gc_context(ctx) || !gc_buffer(out, sizeof(*out))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     *out = gc_state.status;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus core_palette(CoreContext ctx, uint32_t which, uint32_t first,
+AevumDeviceStatus core_palette(CoreContext ctx, uint32_t which, uint32_t first,
                                 const uint32_t *rgb, uint32_t count)
 {
     if (!gc_context(ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     if (gc_state.lost) {
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
     return gc_result(g2_palette_set(which, first, rgb, count));
 }
 
-Cons32DeviceStatus core_copper_commit(CoreContext ctx, const uint32_t *moves, uint32_t count)
+AevumDeviceStatus core_copper_commit(CoreContext ctx, const uint32_t *moves, uint32_t count)
 {
     if (!gc_context(ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return gc_state.lost ? CONS32_DEVICE_LOST : gc_result(g2_copper_commit(moves, count));
+    return gc_state.lost ? AEVUM_DEVICE_LOST : gc_result(g2_copper_commit(moves, count));
 }
 
-Cons32DeviceStatus core_copper_disable(CoreContext ctx)
+AevumDeviceStatus core_copper_disable(CoreContext ctx)
 {
     if (!gc_context(ctx)) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    return gc_state.lost ? CONS32_DEVICE_LOST : gc_result(g2_copper_disable());
+    return gc_state.lost ? AEVUM_DEVICE_LOST : gc_result(g2_copper_disable());
 }
 
-Cons32DeviceStatus gc_font_read(uint8_t *bytes)
+AevumDeviceStatus gc_font_read(uint8_t *bytes)
 {
     if (gc_state.lost) {
-        return CONS32_DEVICE_LOST;
+        return AEVUM_DEVICE_LOST;
     }
     return gc_result(g2_font_read(0, bytes, 256));
 }

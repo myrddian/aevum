@@ -14,19 +14,19 @@
 
 static void device_write(Bench *bench, uint32_t address, uint32_t value)
 {
-    assert(cons32_devices_bus(bench->devices, CONS32_BUS_WRITE, address, value, 15) ==
-           CONS32_BUS_READY);
+    assert(aevum_devices_bus(bench->devices, AEVUM_BUS_WRITE, address, value, 15) ==
+           AEVUM_BUS_READY);
 }
 
 static uint32_t adapter_state(Bench *bench)
 {
-    return (uint32_t)cons32_devices_bus(bench->devices, CONS32_BUS_READ, ADAPTER + 0x14, 0, 15);
+    return (uint32_t)aevum_devices_bus(bench->devices, AEVUM_BUS_READ, ADAPTER + 0x14, 0, 15);
 }
 
 static uint32_t run(Bench *bench, uint32_t budget)
 {
     uint32_t clocks = 0, retired = 0;
-    cons32_machine_run(bench->cpu, bench->ram, bench->rom, CONS32_RAM_BYTES, bench->devices,
+    aevum_machine_run(bench->cpu, bench->ram, bench->rom, AEVUM_RAM_BYTES, bench->devices,
                        budget, 0, &clocks, &retired);
     return clocks;
 }
@@ -35,11 +35,11 @@ void test_cpu_adapter_run(void)
 {
     Program program;
     Bench bench;
-    uint8_t block[CONS32_SECTOR_BYTES] = {0x5a};
+    uint8_t block[AEVUM_SECTOR_BYTES] = {0x5a};
     uint32_t target = 0, lba = 0, tag = 0;
     list_loop(&program);
     list_bench_init(&bench, &program);
-    assert(cons32_adapter_mount(bench.devices, 1, 8, 0));
+    assert(aevum_adapter_mount(bench.devices, 1, 8, 0));
     device_write(&bench, ADAPTER, 1);
     device_write(&bench, ADAPTER + 4, 0x28); /* READ(10), LBA 2, one block */
     device_write(&bench, ADAPTER + 8, 0x0200);
@@ -48,13 +48,13 @@ void test_cpu_adapter_run(void)
     assert(run(&bench, 1000) == 1000 && adapter_state(&bench) == 2); /* the mount's attention */
     device_write(&bench, ADAPTER + 16, 1);
     assert(run(&bench, 1000) == 2 && adapter_state(&bench) == 1);
-    assert(cons32_adapter_request(bench.devices, &target, &lba, &tag, NULL) == CONS32_ADAPTER_READ);
+    assert(aevum_adapter_request(bench.devices, &target, &lba, &tag, NULL) == AEVUM_ADAPTER_READ);
     assert(target == 1 && lba == 2);
     assert(run(&bench, 10) == 10 && adapter_state(&bench) == 1); /* a held request waits */
-    assert(cons32_adapter_reply(bench.devices, target, lba, tag, 1, block));
+    assert(aevum_adapter_reply(bench.devices, target, lba, tag, 1, block));
     assert(run(&bench, 1000) == 1000 && adapter_state(&bench) == 2);
-    assert(cons32_devices_bus(bench.devices, CONS32_BUS_READ, 0xf0054000, 0, 15) ==
-           (CONS32_BUS_READY | 0x5a));
+    assert(aevum_devices_bus(bench.devices, AEVUM_BUS_READ, 0xf0054000, 0, 15) ==
+           (AEVUM_BUS_READY | 0x5a));
     bench_free(&bench);
 }
 

@@ -24,23 +24,23 @@ static const uint8_t picture[32] = {
     41, 42, 43, 44, 0, 46, 47, 48,
 };
 static const uint8_t stencil[2] = {0x80u, 0x01u};
-static const Cons32GfxGlyphs glyphs_off = {0, 0, 0, 0, 0};
-static const Cons32GfxBand band = {0, 256, 0, 0, 0, 1, 1};
-static const Cons32GfxRegion region = {0, 0, 0, 0, 0, 0, 0, 0};
+static const AevumGfxGlyphs glyphs_off = {0, 0, 0, 0, 0};
+static const AevumGfxBand band = {0, 256, 0, 0, 0, 1, 1};
+static const AevumGfxRegion region = {0, 0, 0, 0, 0, 0, 0, 0};
 static const uint32_t cell = 0;
 
 /* The hardware's calls, which a pane session refuses. */
 static int32_t refusals(void)
 {
     uint32_t fence = 0;
-    Cons32GfxCaps caps;
-    Cons32GfxFrame frame;
+    AevumGfxCaps caps;
+    AevumGfxFrame frame;
 
     REFUSED(gfx_caps(&caps));
-    REFUSED(gfx_frame_wait(0, CONS32_GFX_FRAME_STARTED, 0));
+    REFUSED(gfx_frame_wait(0, AEVUM_GFX_FRAME_STARTED, 0));
     REFUSED(gfx_frame_status(&frame));
     REFUSED(gfx_scene_submit(&fence));
-    REFUSED(gfx_copper_begin(CONS32_GFX_COPPER_DISPLAY));
+    REFUSED(gfx_copper_begin(AEVUM_GFX_COPPER_DISPLAY));
     REFUSED(gfx_buffered_bands(&band, 1));
     REFUSED(gfx_glyphs(&glyphs_off));
     REFUSED(gfx_glyph_cells(0, 0, &cell, 1));
@@ -59,17 +59,17 @@ static int32_t drawing(void)
     OK(gfx_fill(0, 0, W, H, 5));
     OK(gfx_pixel(3, 4, 9));
     OK(gfx_line(0, 0, 63, 31, 7));
-    OK(gfx_text(0, 16, (const uint8_t *)"A", 1, 2, CONS32_GFX_TRANSPARENT));
-    OK(gfx_blit_mode(CONS32_GFX_XOR));
+    OK(gfx_text(0, 16, (const uint8_t *)"A", 1, 2, AEVUM_GFX_TRANSPARENT));
+    OK(gfx_blit_mode(AEVUM_GFX_XOR));
     OK(gfx_fill(40, 2, 4, 2, 3));
     OK(gfx_rect(44, 6, 6, 4, 1));
     OK(gfx_rect(44, 6, 6, 4, 1));
-    OK(gfx_blit_mode(CONS32_GFX_REPLACE));
+    OK(gfx_blit_mode(AEVUM_GFX_REPLACE));
 
     CHECK(AT(63, 0) == 5 && AT(30, 31) == 5 && AT(3, 4) == 9);
     CHECK(AT(0, 0) == 7 && AT(63, 31) == 7 && AT(61, 30) == 7 && AT(62, 31) == 7);
     for (uint32_t row = 0; row < 16; ++row) {
-        uint32_t bits = CONS32_FONT_RAM['A' * 16 + row];
+        uint32_t bits = AEVUM_FONT_RAM['A' * 16 + row];
         for (uint32_t x = 0; x < 8; ++x) {
             CHECK(AT(x, 16 + row) == ((bits >> (7u - x)) & 1u ? 2 : 5));
         }
@@ -90,19 +90,19 @@ static int32_t bitmaps(void)
 
     OK(gfx_bitmap_alloc(8, 4, &image));
     OK(gfx_bitmap_upload(image, picture, sizeof picture, 8));
-    Cons32GfxBlit copy = {image, CONS32_GFX_RASTER, 0, 0, 10, 8, 8, 4, 0};
+    AevumGfxBlit copy = {image, AEVUM_GFX_RASTER, 0, 0, 10, 8, 8, 4, 0};
     OK(gfx_blit(&copy));
-    Cons32GfxBlit shift = {CONS32_GFX_RASTER, CONS32_GFX_RASTER, 10, 8, 11, 8, 8, 4, 0};
+    AevumGfxBlit shift = {AEVUM_GFX_RASTER, AEVUM_GFX_RASTER, 10, 8, 11, 8, 8, 4, 0};
     OK(gfx_blit(&shift));
     for (uint32_t i = 0; i < 4; ++i) {
         below[i] = AT(i, 31);
         past[i] = surface[W * H + i];
     }
-    Cons32GfxBlit keyed = {image, CONS32_GFX_RASTER, 0, 0, 60, 30, 8, 4, 0};
+    AevumGfxBlit keyed = {image, AEVUM_GFX_RASTER, 0, 0, 60, 30, 8, 4, 0};
     OK(gfx_blit_key(&keyed));
     OK(gfx_bitmap_alloc(1, 2, &bits));
     OK(gfx_bitmap_upload(bits, stencil, sizeof stencil, 1));
-    OK(gfx_expand(20, 20, bits, 8, 2, 13, CONS32_GFX_TRANSPARENT));
+    OK(gfx_expand(20, 20, bits, 8, 2, 13, AEVUM_GFX_TRANSPARENT));
 
     for (uint32_t row = 0; row < 4; ++row) {
         CHECK(AT(10, 8 + row) == picture[row * 8]);
@@ -141,10 +141,10 @@ static int32_t pane(void)
     uint32_t handle = 0;
     int32_t result;
 
-    REFUSED(gfx_open(CONS32_GFX_BUFFERED_1024, 0));
-    REFUSED(gfx_open(CONS32_GFX_DIRECT_640, 0));
-    OK(gfx_open(CONS32_GFX_DEFAULT, 0));
-    CHECK(gfx_open(CONS32_GFX_DEFAULT, 0) == CONS32_DEVICE_BUSY);
+    REFUSED(gfx_open(AEVUM_GFX_BUFFERED_1024, 0));
+    REFUSED(gfx_open(AEVUM_GFX_DIRECT_640, 0));
+    OK(gfx_open(AEVUM_GFX_DEFAULT, 0));
+    CHECK(gfx_open(AEVUM_GFX_DEFAULT, 0) == AEVUM_DEVICE_BUSY);
     result = refusals();
     if (result == 0) {
         result = drawing();
@@ -168,11 +168,11 @@ static int32_t pane(void)
         return result;
     }
     OK(gfx_palette_set(20, 0x123456u));
-    CHECK(CONS32_PALETTE[20] == 0x123456u);
+    CHECK(AEVUM_PALETTE[20] == 0x123456u);
     REFUSED(gfx_palette_set(3, 0x111111u));
     OK(gfx_wait_frame(&frame));
     OK(gfx_close());
-    OK(gfx_open(CONS32_GFX_DEFAULT, 0));
+    OK(gfx_open(AEVUM_GFX_DEFAULT, 0));
     OK(gfx_bitmap_alloc(64, 32, &handle));
     OK(gfx_close());
     return 0;

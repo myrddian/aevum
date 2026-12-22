@@ -4,13 +4,13 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_INTERNAL_H
-#define CONS32_SND_INTERNAL_H
+#ifndef AEVUM_SND_INTERNAL_H
+#define AEVUM_SND_INTERNAL_H
 
 #include "seq_policy.h"
 
 #include <stdbool.h>
-#include <cons32_snd.h>
+#include <aevum_snd.h>
 
 #define SND_CHANNELS 8u
 #define SND_SAMPLE_SLOTS 64u
@@ -72,7 +72,7 @@ typedef struct SndSession {
 
 extern SndSession snd_session;
 
-Cons32DeviceStatus snd_owner(void);
+AevumDeviceStatus snd_owner(void);
 uint32_t snd_dsp_stride(uint32_t shape);
 bool snd_buffer(const void *data, uint32_t length, uint32_t alignment);
 uint32_t snd_handle(uint32_t kind, uint32_t index, uint32_t generation);
@@ -96,16 +96,16 @@ void snd_effect_voice_reassign(uint32_t voice);
 void snd_clip_voice_reassign(uint32_t voice);
 void snd_sample_clip_reassign(void);
 bool snd_channel_settings(uint32_t rate, uint32_t volume, uint32_t pan);
-Cons32DeviceStatus snd_prepare_channel(const SndSamplePlay *play, SndChannelSetup *setup);
+AevumDeviceStatus snd_prepare_channel(const SndSamplePlay *play, SndChannelSetup *setup);
 void snd_start_channel(uint32_t channel, const SndSamplePlay *play, const SndChannelSetup *setup);
 
-Cons32DeviceStatus snd_music_stage_empty(uint32_t channel);
+AevumDeviceStatus snd_music_stage_empty(uint32_t channel);
 
 void snd_backend_master(uint32_t left, uint32_t right);
 void snd_backend_filter(uint32_t cutoff, uint32_t resonance, uint32_t mode);
 void snd_backend_quiet(void);
-#if __CONS32_PROFILE__
-Cons32DeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uint32_t length);
+#if __AEVUM_PROFILE__
+AevumDeviceStatus snd_backend_upload(uint32_t address, const uint8_t *data, uint32_t length);
 #else
 void snd_backend_upload(uint32_t address, const uint8_t *data, uint32_t length);
 #endif

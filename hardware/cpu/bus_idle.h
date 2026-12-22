@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_BUS_IDLE_H
-#define CONS32_BUS_IDLE_H
+#ifndef AEVUM_BUS_IDLE_H
+#define AEVUM_BUS_IDLE_H
 
 #include "refresh.h"
 #include "sequencer.h"
@@ -19,22 +19,22 @@
 static inline void bus_idle_count(Cpu *cpu, bool presented)
 {
     uint64_t unpresented = !presented;
-    cpu->idle.empty += unpresented & (cpu->bus.command == CONS32_BUS_IDLE);
+    cpu->idle.empty += unpresented & (cpu->bus.command == AEVUM_BUS_IDLE);
     cpu->idle.prefetch += unpresented & (cpu->bus.purpose == BUS_PREFETCH);
 }
 
 /*
- * One sequencer edge with the refresh rule and the bus-idle count, for cons32_cpu_tick_bus.
- * cons32_machine_run in hardware/memory/machine_run.c inlines the same sequence with its own
+ * One sequencer edge with the refresh rule and the bus-idle count, for aevum_cpu_tick_bus.
+ * aevum_machine_run in hardware/memory/machine_run.c inlines the same sequence with its own
  * copy of the bus: keep the two in step.
  */
 static inline uint32_t bus_idle_edge(Cpu *cpu, uint64_t response)
 {
-    bool presented = cpu->bus.command != CONS32_BUS_IDLE;
-    bool forced = refresh_gate(cpu, !presented || (response & CONS32_BUS_READY));
-    uint32_t event = cons32_sequencer_edge(cpu, response);
-    if (event != CONS32_IDLE) {
-        refresh_settle(cpu, forced, !presented && cpu->bus.command == CONS32_BUS_IDLE);
+    bool presented = cpu->bus.command != AEVUM_BUS_IDLE;
+    bool forced = refresh_gate(cpu, !presented || (response & AEVUM_BUS_READY));
+    uint32_t event = aevum_sequencer_edge(cpu, response);
+    if (event != AEVUM_IDLE) {
+        refresh_settle(cpu, forced, !presented && cpu->bus.command == AEVUM_BUS_IDLE);
         bus_idle_count(cpu, presented);
     }
     return event;

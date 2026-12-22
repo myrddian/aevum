@@ -4,14 +4,14 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_ELF_OUT_H
-#define CONS32_COMPILER_ELF_OUT_H
+#ifndef AEVUM_COMPILER_ELF_OUT_H
+#define AEVUM_COMPILER_ELF_OUT_H
 
 #include "buffer.h"
 #include "emit.h"
 
 /*
- * The relocatable object writer of cons32cc (spec/abi/packed-native-v6.md). It works from the laid-out
+ * The relocatable object writer of aevumcc (spec/abi/packed-native-v6.md). It works from the laid-out
  * image list of an object build (codegen with object set): instructions go to .text and data
  * words to .data in list order, BSS blocks to .bss, and every operand or data word that names a
  * symbol in a section or an undefined one becomes a relocation with its addend in place.

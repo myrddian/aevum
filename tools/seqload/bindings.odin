@@ -14,7 +14,7 @@ Result :: struct {
 }
 
 foreign experiment {
-	cons32_seqload_run :: proc "c" (
+	aevum_seqload_run :: proc "c" (
 		state: rawptr, ram, rom: ^u8, bytes: u32, devices: ^u8, mode, gap, lead, guard: u32,
 		result: ^Result,
 	) -> u32 ---

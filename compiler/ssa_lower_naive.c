@@ -10,7 +10,7 @@
 #include <string.h>
 
 /*
- * Step 2's lowering (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, "Lowering, step 2
+ * Step 2's lowering (archive/designs/2026-11-30-compiler-ssa-design.md, "Lowering, step 2
  * form"). The blocks are written in their original order, each with its labels; an unreachable
  * block keeps only its labels, or all of itself when it is a switch table's data. Within a block
  * the operations keep their order and their original instructions:

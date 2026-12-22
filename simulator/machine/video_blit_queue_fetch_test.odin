@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The descriptor fetch schedule, peripherals v11 (ruling B-R2'): fetch edge k of a descriptor
 // reads half (k - 1) / 2 in the tick of each odd k, so a CPU write to a half counts only if its
@@ -28,7 +28,7 @@ retarget :: proc(t: ^testing.T, edge: u32) -> (x, y: u32) {
 	queue_chain(t, state, entries[:])
 	signal_reg(t, state, QUEUE_REG, queue_descriptor_at(0))
 	signal_ticks(state, FIRST + edge)
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	signal_write(t, state, queue_descriptor_at(1) + 12, 200 << 16 | 300)
 	signal_ticks(state, 2 * FIRST)
 	testing.expect_value(t, queue_status(state), u32(2) << 16)
@@ -68,7 +68,7 @@ queue_release_during_a_fetch :: proc(t: ^testing.T) {
 	signal_reg(t, state, 0x0b0, 1)
 	testing.expect(t, signal_pending_blit(state))
 	testing.expect_value(t, queue_status(state), u32(1) << 16)
-	testing.expect_value(t, cpu.cons32_devices_valid(state), u32(1))
+	testing.expect_value(t, cpu.aevum_devices_valid(state), u32(1))
 	signal_ticks(state, 2 * FIRST)
 	testing.expect_value(t, queue_draw_byte(state, 100, 500), u8(0))
 }

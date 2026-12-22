@@ -56,7 +56,7 @@ static uint32_t word0_result(uint32_t fetch, uint32_t alu)
 
 static void set_slot(uint8_t *set, uint32_t slot, uint32_t word, uint32_t value)
 {
-    gfx2_le_put(set + CONS32_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word), value);
+    gfx2_le_put(set + AEVUM_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word), value);
 }
 
 static void set_program(uint8_t *set, const uint32_t *words, uint32_t count)
@@ -73,7 +73,7 @@ static void prog_select(void)
     assert(prog_commit(PROG_AT_32(2), tile_program, 2, &cost) == 0);
     assert(cost == 4162);
 
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     gfx2_le_put(set, PROG_AT_32(2));
     set_program(set, tile_program, 2);
     Gfx2Cp cp;
@@ -93,7 +93,7 @@ static void prog_select(void)
 
 static void prog_spans_slots(void)
 {
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     for (uint32_t w = 0; w < 16; w++) {
         set_slot(set, 32, w, 0x100 + w);
         set_slot(set, 33, w, 0x200 + w);
@@ -146,7 +146,7 @@ static void prog_alu_codes(void)
 
 static uint32_t charge_of(const uint32_t *words, uint32_t count)
 {
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     set_program(set, words, count);
     Gfx2Cp cp = {.set = set};
     assert(gfx2_program_decode(&cp, 32, count, false) == 0);
@@ -177,7 +177,7 @@ static void prog_charges(void)
 
 static void prog_resets_per_frame(void)
 {
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     Gfx2Cp cp;
     gfx2_cp_reset(&cp, set);
     cp.program = (Gfx2Program){32, 2, 1};
@@ -198,7 +198,7 @@ static void set_surface(uint8_t *set, uint32_t slot, uint32_t format, uint32_t s
  * 4 or 8 bpp input, SPR 4 bpp input. */
 static void prog_bound(void)
 {
-    uint8_t *set = calloc(CONS32_V2_SET_BYTES, 1);
+    uint8_t *set = calloc(AEVUM_V2_SET_BYTES, 1);
     set_surface(set, 1, 2, GFX2_SPACE_INPUT);
     set_surface(set, 2, 3, GFX2_SPACE_INPUT);
     set_surface(set, 3, 2, GFX2_SPACE_MAP);

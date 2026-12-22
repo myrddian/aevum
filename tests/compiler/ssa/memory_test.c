@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Memory states and bases (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 2,
+/* Memory states and bases (archive/designs/2026-11-30-compiler-ssa-design.md, step 2,
  * "Memory"): one token chain orders the effects, each access records its base, and
  * ssa_memory_clobbers says which effects may change a load's bytes. */
 

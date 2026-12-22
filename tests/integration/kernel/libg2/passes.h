@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBG2_PASSES_H
-#define CONS32_TEST_LIBG2_PASSES_H
+#ifndef AEVUM_TEST_LIBG2_PASSES_H
+#define AEVUM_TEST_LIBG2_PASSES_H
 
 #include "probe.h"
 
@@ -16,11 +16,11 @@
 #define FULL_FIXED 4168u /* what every frame costs before its transfers */
 #define PART_COST 8000000u
 
-extern Cons32G2Cmd pool[POOL];
-extern Cons32G2List list;
+extern AevumG2Cmd pool[POOL];
+extern AevumG2List list;
 
 /* A FILL; pool[0 .. count - 1] linked in order as the list. */
-Cons32G2Cmd fill_cmd(int16_t x, int16_t y, int16_t w, int16_t h, uint32_t color);
+AevumG2Cmd fill_cmd(int16_t x, int16_t y, int16_t w, int16_t h, uint32_t color);
 void link(uint32_t count);
 /* `count` fills of `size` pixels, laid out on the page, from pool[0]. */
 void fills(uint32_t count, int16_t size);

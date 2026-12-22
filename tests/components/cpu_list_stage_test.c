@@ -23,7 +23,7 @@ static void stage_data(Bench *bench)
     le_write(bench->ram + VIDEO_LIST_DESC, VIDEO_LIST_DATA);
     le_write(bench->ram + VIDEO_LIST_DESC + 4, LIST_STAGE_BASE);
     le_write(bench->ram + VIDEO_LIST_DESC + 8, 328);
-    bench->devices[CONS32_SCENE_OFFSET] = 1;
+    bench->devices[AEVUM_SCENE_OFFSET] = 1;
 }
 
 static void stage_program(Bench *bench, uint32_t frame)
@@ -39,10 +39,10 @@ static void stage_program(Bench *bench, uint32_t frame)
 
 static uint32_t pixel_zero(const uint8_t *state)
 {
-    uint8_t *pixel = malloc(CONS32_COMPOSE_MAX_BYTES);
+    uint8_t *pixel = malloc(AEVUM_COMPOSE_MAX_BYTES);
     assert(pixel != NULL);
     uint32_t width, height;
-    assert(cons32_video_compose(state, pixel, CONS32_COMPOSE_MAX_BYTES, &width, &height));
+    assert(aevum_video_compose(state, pixel, AEVUM_COMPOSE_MAX_BYTES, &width, &height));
     assert(width == 640 && height == 480);
     uint32_t rgb = ((uint32_t)pixel[0] << 16) | ((uint32_t)pixel[1] << 8) | pixel[2];
     free(pixel);
@@ -68,10 +68,10 @@ static void stage_publish(void)
     video_list_bench(&bench);
     Cpu *cpu = bench.cpu;
     stage_program(&bench, 1);
-    assert(cons32_machine_seq_overlap(cpu, LIST_WORD, 1));
-    assert(cons32_machine_seq_overlap(cpu, VIDEO_LIST_DESC + 15, 1));
-    assert(cons32_machine_seq_overlap(cpu, VIDEO_LIST_DATA + 328 * 4 - 1, 1));
-    assert(!cons32_machine_seq_overlap(cpu, VIDEO_LIST_DATA + 328 * 4, 1));
+    assert(aevum_machine_seq_overlap(cpu, LIST_WORD, 1));
+    assert(aevum_machine_seq_overlap(cpu, VIDEO_LIST_DESC + 15, 1));
+    assert(aevum_machine_seq_overlap(cpu, VIDEO_LIST_DATA + 328 * 4 - 1, 1));
+    assert(!aevum_machine_seq_overlap(cpu, VIDEO_LIST_DATA + 328 * 4, 1));
     partial_fetch(&bench, LIST_PHASE_PAIR1, 0);
     partial_fetch(&bench, LIST_PHASE_DESCRIPTOR, 2);
     video_list_wait(&bench, 0, LIST_ARMED, 4096);
@@ -91,14 +91,14 @@ static void stage_publish(void)
     assert(video_read(bench.devices, VIDEO_FRAME) == 1 && pixel_zero(bench.devices) == 0x123456);
     assert(video_read(bench.devices, VIDEO_PRESENT_CONTROL) == 1);
     assert(video_read(bench.devices, VIDEO_DISPLAY_GLYPH_FONT) == 7);
-    assert(le_read(bench.devices + CONS32_REGION_OFFSET + 4) == 0x01e00280);
+    assert(le_read(bench.devices + AEVUM_REGION_OFFSET + 4) == 0x01e00280);
     assert(video_list_channel(&bench, 0)->pc == 2);
     assert(video_list_channel(&bench, 0)->events == LIST_EVENT_PUBLISHED);
     assert((reg_read(bench.devices, IRQ_PENDING) & (1u << 8)) != 0);
     assert(video_stage_owner(bench.devices).channel == 0);
     assert(list_video_state_valid(&cpu->list, bench.devices));
 
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x80), 0) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x80), 0) == AEVUM_BUS_READY);
     assert(pixel_zero(bench.devices) == 0x123456);
     video_list_wait(&bench, 0, LIST_DONE, 32);
     video_list_blank_in(&bench, 1);
@@ -111,11 +111,11 @@ static void stage_cancel_on_blank(uint32_t address, uint32_t data)
 {
     Bench bench;
     video_list_bench(&bench);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x84), 17) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x84), 17) == AEVUM_BUS_READY);
     stage_program(&bench, 1);
     video_list_wait(&bench, 0, LIST_ARMED, 4096);
     video_list_blank_in(&bench, 2);
-    assert(video_list_cpu_write(&bench, address, data) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(&bench, address, data) == AEVUM_BUS_READY);
     assert(video_read(bench.devices, VIDEO_FRAME) == 1);
     assert(video_read(bench.devices, VIDEO_DISPLAY_ORIGIN) == 17);
     assert(pixel_zero(bench.devices) == 0);
@@ -173,18 +173,18 @@ static void stage_queue_fails_on_blank(void)
     Bench bench;
     video_list_bench(&bench);
     uint32_t words[] = {
-        COPY_COMMAND, 0, UINT32_C(0x1005c108), CONS32_BLIT_SCRATCH_BASE, PUBLISH_COMMAND, 1, 0, 0,
+        COPY_COMMAND, 0, UINT32_C(0x1005c108), AEVUM_BLIT_SCRATCH_BASE, PUBLISH_COMMAND, 1, 0, 0,
     };
     stage_data(&bench);
-    assert(video_list_cpu_write(&bench, VIDEO_REG(0x84), 17) == CONS32_BUS_READY);
+    assert(video_list_cpu_write(&bench, VIDEO_REG(0x84), 17) == AEVUM_BUS_READY);
     /* The first descriptor's COLOR is invalid independently of its operands. */
-    le_write(bench.devices + CONS32_BLIT_SCRATCH_OFFSET + 28, 256);
+    le_write(bench.devices + AEVUM_BLIT_SCRATCH_OFFSET + 28, 256);
     ListConfig config = {
         .desc_base = VIDEO_LIST_DESC,
         .desc_count = 1,
         .data_base = VIDEO_LIST_DATA,
         .data_bytes = 328 * 4,
-        .graphics_base = CONS32_BLIT_SCRATCH_BASE,
+        .graphics_base = AEVUM_BLIT_SCRATCH_BASE,
         .graphics_bytes = 48,
     };
     video_list_program(&bench, 0, words, 8, config);

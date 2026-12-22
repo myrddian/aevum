@@ -31,8 +31,8 @@ int main(int argc, char **argv)
 {
     bool application = argc == 4 && strcmp(argv[1], "--demo") == 0;
     if (argc != 3 && !application) {
-        fputs("Usage: cons32-lispcache compiler|/LISP/SOURCE.LSP OUTPUT\n"
-              "       cons32-lispcache --demo SOURCE OUTPUT\n", stderr);
+        fputs("Usage: aevum-lispcache compiler|/LISP/SOURCE.LSP OUTPUT\n"
+              "       aevum-lispcache --demo SOURCE OUTPUT\n", stderr);
         return 2;
     }
     lisp_host_arena = calloc(1, HOST_RAM_BYTES);
@@ -47,7 +47,7 @@ int main(int argc, char **argv)
     bool built = ready && lisp_host_compile_module(&world, input, application, &module);
     bool written = built && write_cache(output, &module);
     if (!written) {
-        fprintf(stderr, "cons32-lispcache: %s\n", !ready ? "cannot allocate seed arenas" :
+        fprintf(stderr, "aevum-lispcache: %s\n", !ready ? "cannot allocate seed arenas" :
                 !built && world.error != NULL ? world.error : "cannot write compiler module");
     }
     free(module.bytes);

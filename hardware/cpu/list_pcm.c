@@ -39,7 +39,7 @@ bool list_pcm_request(const ListEngine *engine, const ListPcmView *before, const
         .channel = index, .generation = channel->generation, .phase = LIST_PHASE_PCM_READ,
         .priority = before->occupancy < 64 ? LIST_CRITICAL :
                     before->occupancy < 128 ? LIST_URGENT : LIST_NORMAL,
-        .command = CONS32_BUS_READ, .address = pcm_address(channel), .lanes = 15,
+        .command = AEVUM_BUS_READ, .address = pcm_address(channel), .lanes = 15,
     };
     return true;
 }
@@ -57,7 +57,7 @@ void list_pcm_complete(ListEngine *engine, uint8_t *devices, const ListRequest *
         return;
     }
     channel->pcm_slot_reserved = 0;
-    if ((reply & (CONS32_BUS_ERROR | CONS32_BUS_REFUSED)) != 0 ||
+    if ((reply & (AEVUM_BUS_ERROR | AEVUM_BUS_REFUSED)) != 0 ||
         request->address != pcm_address(channel) || !sound_pcm_push(devices, (uint32_t)reply)) {
         list_terminal(engine, index, LIST_ERROR, LIST_ENDPOINT, request->address);
         return;

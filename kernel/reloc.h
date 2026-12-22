@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_RELOC_H
-#define CONS32_KERNEL_RELOC_H
+#ifndef AEVUM_KERNEL_RELOC_H
+#define AEVUM_KERNEL_RELOC_H
 
 /* Placing and relocating an ELF object that elf_parse accepted (spec/abi/packed-native-v6.md#elf-objects-v2),
  * shared by the program loader (load.c) and the boot stage (boot/stage.c). The object is placed in

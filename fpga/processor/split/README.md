@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 [Integrated CPU](integration.md) · [Application IPC](ipc.md) · [Fixed-work benchmarks](fixed.md)
 
 The sections below describe standalone mode. The board simulation selects
-the integrated mode through CONS32_SPLIT_NATIVE.
+the integrated mode through AEVUM_SPLIT_NATIVE.
 Use a 32 MHz target for later fitting. Each block samples the rising clock.
 All reset and flush signals are synchronous. No chip or device pins change.
 The bench provides predecoded arithmetic operations and logical slots
@@ -29,7 +29,7 @@ operations here. The branch unit is a separate experiment.
 | out_dst, out_value, out_flags, out_fault | out | 6, 32, 3, 4 | Destination, value, C/N/Z, trap number |
 | empty | out | 1 | Host drain indication |
 
-cons32_split_exec has 131 input and 48 output bits. These are internal connections. No physical or virtual FPGA pin assignments. Reset discards
+aevum_split_exec has 131 input and 48 output bits. These are internal connections. No physical or virtual FPGA pin assignments. Reset discards
 all work and invalidates the register file. Flush discards all unretired work
 while preserving committed slots. Neither edge accepts a request or commits.
 A response is stable under backpressure until accepted, reset or flush.
@@ -61,13 +61,13 @@ can feed an XOR from 3 while slot 2 is unavailable. A read of 2 must wait.
 All execute units receive operands from the issuer. Only the queue consumes
 their results. Queue tags identify a reserved slot and never leave the block.
 
-* Existing cons32_alu takes op[4], l[32], m[32], position[5],
+* Existing aevum_alu takes op[4], l[32], m[32], position[5],
   width_minus_one[5] and returns value[32], flags[3] combinationally.
   The boundary stays at 78 in and 35 out.
-* cons32_split_mul takes clk, clear, start, tag[2], mode[2], x[32], y[32]
+* aevum_split_mul takes clk, clear, start, tag[2], mode[2], x[32], y[32]
   (71 in) and produces done, result_tag[2], value[32] (35 out).
   Start accepts every clock. Mode 0 is low, 1 high and 2 Q16.16.
-* cons32_radix4 takes clk, clear, start, tag[2], signed_mode, modulo,
+* aevum_radix4 takes clk, clear, start, tag[2], signed_mode, modulo,
   x[32], y[32] (71 in) and returns busy, done, result_tag[2], value[32]
   (36 out). Accept only when idle. The issuer handles zero before launch.
   Clear cancels all pending results in each unit. A done pulse always
@@ -75,7 +75,7 @@ their results. Queue tags identify a reserved slot and never leave the block.
 
 ## Decode predictor
 
-cons32_predict has 119 inputs and 32 outputs. Inputs are clk, reset,
+aevum_predict has 119 inputs and 32 outputs. Inputs are clk, reset,
 pc[32], opcode[8], wide, target[32], resolve, resolved_pc[32],
 resolved_opcode[8], resolved_wide, taken and clear_stack. The host provides
 the current decoded instruction and one older, resolved instruction.

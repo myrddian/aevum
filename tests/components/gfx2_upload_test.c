@@ -21,21 +21,21 @@
 
 static void set_range(uint8_t *state, uint32_t dest, uint32_t length)
 {
-    assert(gfx2_write(state, GFX2_PAGE + DEST, dest) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_PAGE + LENGTH, length) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + DEST, dest) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + LENGTH, length) == AEVUM_BUS_READY);
 }
 
 /* OPEN with a range; returns the result in STATUS bits 7:4. */
 static uint32_t open_range(uint8_t *state, uint32_t dest, uint32_t length)
 {
     set_range(state, dest, length);
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 1) == AEVUM_BUS_READY);
     return (gfx2_reg(state, STATUS) >> 4) & 15;
 }
 
 static void abort_upload(uint8_t *state)
 {
-    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + CONTROL, 2) == AEVUM_BUS_READY);
 }
 
 static void reset_registers(void)
@@ -43,7 +43,7 @@ static void reset_registers(void)
     uint8_t *state = gfx2_machine();
     for (uint32_t offset = DEST; offset <= LEVEL; offset += 4) {
         if (offset != CONTROL) {
-            assert(gfx2_read(state, GFX2_PAGE + offset) == CONS32_BUS_READY);
+            assert(gfx2_read(state, GFX2_PAGE + offset) == AEVUM_BUS_READY);
         }
     }
     set_range(state, 0xffffffff, 0xffffffff);
@@ -60,7 +60,7 @@ static void open_accept(void)
     assert(gfx2_le(gfx2_gfx_word(state, 38)) == 0 && gfx2_le(gfx2_gfx_word(state, 39)) == 8);
     set_range(state, 0x1000, 4);
     assert(gfx2_le(gfx2_gfx_word(state, 38)) == 0 && gfx2_le(gfx2_gfx_word(state, 39)) == 8);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
     gfx2_free(state);
 }
 
@@ -91,7 +91,7 @@ static void open_results(void)
 static void open_validating(void)
 {
     uint8_t *state = gfx2_machine();
-    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x30c, 1) == AEVUM_BUS_READY);
     assert(open_range(state, 0, 4) == 2 && gfx2_reg(state, REFUSALS) == 1);
     gfx2_ticks(state, 1);
     assert(open_range(state, 0, 4) == 2);
@@ -125,11 +125,11 @@ static void open_locked(void)
     abort_upload(state);
 
     /* The set becomes active with STOP clear. */
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == CONS32_BUS_READY);
-    cons32_devices_tick(state);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 0) == AEVUM_BUS_READY);
+    aevum_devices_tick(state);
     assert(gfx2_frame_state(state) == 1 && gfx2_commit_state(state) == 0);
     assert(open_range(state, 0, 4) == 4);
-    assert(gfx2_write(state, GFX2_PAGE + 0x304, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x304, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, ZERO_COST);
     assert(gfx2_frame_state(state) == 2 && open_range(state, 0, 4) == 4);
 
@@ -154,11 +154,11 @@ static void abort_cases(void)
     abort_upload(state);
     assert(gfx2_reg(state, STATUS) == 0 && gfx2_reg(state, REMAINING) == 8);
     assert(gfx2_reg(state, LEVEL) == 0);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 
     /* An OPEN upload is aborted by GRAPHICS_RELEASE. */
     assert(open_range(state, 0, 8) == 0);
-    assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x0b0, 1) == AEVUM_BUS_READY);
     assert(gfx2_reg(state, STATUS) == 0 && gfx2_reg(state, REMAINING) == 8);
     gfx2_free(state);
 }
@@ -169,9 +169,9 @@ static void check_refusal(uint8_t *state, uint32_t command, uint32_t offset, uin
     uint8_t before[32 * 4];
     memcpy(before, gfx2_gfx_word(state, 32), sizeof before);
     uint64_t reply = gfx2_bus(state, command, GFX2_PAGE + offset, data, lanes,
-                              CONS32_BUS_PROFILE_V5_1);
+                              AEVUM_BUS_PROFILE_V5_1);
     assert((reply & ~UINT64_C(0xffffffff)) == gfx2_refusal(kind));
-    reply = gfx2_bus(state, command, GFX2_PAGE + offset, data, lanes, CONS32_BUS_PROFILE_LEGACY);
+    reply = gfx2_bus(state, command, GFX2_PAGE + offset, data, lanes, AEVUM_BUS_PROFILE_LEGACY);
     assert((reply & ~UINT64_C(0xffffffff)) == GFX2_ERROR);
     assert(memcmp(before, gfx2_gfx_word(state, 32), sizeof before) == 0);
 }
@@ -179,14 +179,14 @@ static void check_refusal(uint8_t *state, uint32_t command, uint32_t offset, uin
 static void register_refusals(void)
 {
     uint8_t *state = gfx2_machine();
-    check_refusal(state, CONS32_BUS_READ, DEST, 0, 3, CONS32_REFUSAL_WIDTH);
-    check_refusal(state, CONS32_BUS_WRITE, DEST, 5, 3, CONS32_REFUSAL_WIDTH);
-    check_refusal(state, CONS32_BUS_WRITE, STATUS, 0, 15, CONS32_REFUSAL_DIRECTION);
-    check_refusal(state, CONS32_BUS_WRITE, REMAINING, 0, 15, CONS32_REFUSAL_DIRECTION);
-    check_refusal(state, CONS32_BUS_WRITE, LEVEL, 0, 15, CONS32_REFUSAL_DIRECTION);
-    check_refusal(state, CONS32_BUS_READ, CONTROL, 0, 15, CONS32_REFUSAL_DIRECTION);
-    check_refusal(state, CONS32_BUS_WRITE, CONTROL, 0, 15, CONS32_REFUSAL_VALUE);
-    check_refusal(state, CONS32_BUS_WRITE, CONTROL, 3, 15, CONS32_REFUSAL_VALUE);
+    check_refusal(state, AEVUM_BUS_READ, DEST, 0, 3, AEVUM_REFUSAL_WIDTH);
+    check_refusal(state, AEVUM_BUS_WRITE, DEST, 5, 3, AEVUM_REFUSAL_WIDTH);
+    check_refusal(state, AEVUM_BUS_WRITE, STATUS, 0, 15, AEVUM_REFUSAL_DIRECTION);
+    check_refusal(state, AEVUM_BUS_WRITE, REMAINING, 0, 15, AEVUM_REFUSAL_DIRECTION);
+    check_refusal(state, AEVUM_BUS_WRITE, LEVEL, 0, 15, AEVUM_REFUSAL_DIRECTION);
+    check_refusal(state, AEVUM_BUS_READ, CONTROL, 0, 15, AEVUM_REFUSAL_DIRECTION);
+    check_refusal(state, AEVUM_BUS_WRITE, CONTROL, 0, 15, AEVUM_REFUSAL_VALUE);
+    check_refusal(state, AEVUM_BUS_WRITE, CONTROL, 3, 15, AEVUM_REFUSAL_VALUE);
     gfx2_free(state);
 }
 

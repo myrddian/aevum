@@ -7,7 +7,7 @@
 #include <kernel.h>
 #include <stddef.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* CCBUILD, the session of the monitor run in kernel/cc_ld.sh: in /SRC/T it runs the steps of the
  * shell session's compile-link-run test, CC twice, LD and the linked HELLO, each with the default
@@ -30,7 +30,7 @@ static int run_steps(void)
         int32_t id = TaskRunWith(programs[i], arguments[i], TASK_INTERACTIVE, 0);
         int32_t code = id < 0 ? id : TaskWait(id);
 
-        cons32_print("CCBUILD %s: %d at %u ms\n", programs[i], code, TimeMs());
+        aevum_print("CCBUILD %s: %d at %u ms\n", programs[i], code, TimeMs());
         if (code != (i == STEPS - 1 ? 7 : 0)) {
             return 0;
         }
@@ -41,9 +41,9 @@ static int run_steps(void)
 int main(void)
 {
     if (DirChange("/SRC/T") != 0) {
-        cons32_print("CCBUILD: no /SRC/T\n");
+        aevum_print("CCBUILD: no /SRC/T\n");
     } else if (run_steps()) {
-        cons32_print("CCBUILD done\n");
+        aevum_print("CCBUILD done\n");
     }
     for (;;) {
         TaskSleep(1000u);

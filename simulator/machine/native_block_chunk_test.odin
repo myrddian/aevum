@@ -8,7 +8,7 @@ package machine
 
 import "core:bytes"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Fault reports, refusals and snapshots inside a chunk (ADR 0029). Behaviour only: no edge counts.
 @(private = "file")
@@ -99,11 +99,11 @@ block_flagged_port_refusal_returns_exact_count :: proc(t: ^testing.T) {
 		if clock_edge(&system, nil) == .Idle {
 			break
 		}
-		if len(received) < DRAINED && cpu.cons32_mail_receive(&system.devices[0], &word) != 0 {
+		if len(received) < DRAINED && cpu.aevum_mail_receive(&system.devices[0], &word) != 0 {
 			append(&received, word)
 		}
 	}
-	if cpu.cons32_mail_receive(&system.devices[0], &word) != 0 {
+	if cpu.aevum_mail_receive(&system.devices[0], &word) != 0 {
 		append(&received, word)
 	}
 	state := inspect(&system)

@@ -7,10 +7,10 @@
 
 static int usage(void)
 {
-    fputs("usage: cons32-dsp asm SOURCE -o IMAGE [--map FILE]\n"
-          "       cons32-dsp disasm IMAGE [-o SOURCE]\n"
-          "       cons32-dsp check IMAGE\n"
-          "       cons32-dsp profile IMAGE [--schedule]\n", stderr);
+    fputs("usage: aevum-dsp asm SOURCE -o IMAGE [--map FILE]\n"
+          "       aevum-dsp disasm IMAGE [-o SOURCE]\n"
+          "       aevum-dsp check IMAGE\n"
+          "       aevum-dsp profile IMAGE [--schedule]\n", stderr);
     return 2;
 }
 
@@ -21,7 +21,7 @@ static bool read_input(const char *path, bool source, DspImage *img)
         perror(path);
         return false;
     }
-    bool ok = source ? cons32_dsp_assemble(in, img) : cons32_dsp_read(in, img);
+    bool ok = source ? aevum_dsp_assemble(in, img) : aevum_dsp_read(in, img);
     if (fclose(in) != 0) {
         perror(path);
         return false;
@@ -40,15 +40,15 @@ static bool write_output(const char *path, Output mode, const DspImage *img)
     }
     bool ok = true;
     if (mode == BINARY) {
-        ok = cons32_dsp_write(out, img);
+        ok = aevum_dsp_write(out, img);
     } else if (mode == SOURCE) {
-        cons32_dsp_source(out, img);
+        aevum_dsp_source(out, img);
     } else {
-        cons32_dsp_map(out, img);
+        aevum_dsp_map(out, img);
     }
     ok = ok && !ferror(out);
     if (fclose(out) || !ok) {
-        fprintf(stderr, "cons32-dsp: failed to write %s\n", path ? path : "stdout");
+        fprintf(stderr, "aevum-dsp: failed to write %s\n", path ? path : "stdout");
         return false;
     }
     return true;
@@ -59,7 +59,7 @@ static int assemble(const char *input, const char *output, const char *map, cons
     size_t size = strlen(output) + sizeof ".map";
     char *name = malloc(size);
     if (!name) {
-        perror("cons32-dsp");
+        perror("aevum-dsp");
         return 1;
     }
     if (!map) {
@@ -68,7 +68,7 @@ static int assemble(const char *input, const char *output, const char *map, cons
     }
     int rc = 1;
     if (!strcmp(input, output) || !strcmp(input, map) || !strcmp(output, map)) {
-        fputs("cons32-dsp: source, image and map require separate paths\n", stderr);
+        fputs("aevum-dsp: source, image and map require separate paths\n", stderr);
     } else if (write_output(map, MAP, img) && write_output(output, BINARY, img)) {
         rc = 0;
     }
@@ -108,7 +108,7 @@ int main(int argc, char **argv)
         return write_output(output ? argv[4] : NULL, SOURCE, &img) ? 0 : 1;
     }
     if (profile) {
-        cons32_dsp_profile(&img, argc == 4);
+        aevum_dsp_profile(&img, argc == 4);
     } else {
         printf("valid C32D revision %u\n", img.version);
     }

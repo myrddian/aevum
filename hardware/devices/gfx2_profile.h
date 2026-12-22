@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_PROFILE_H
-#define CONS32_GFX2_PROFILE_H
+#ifndef AEVUM_GFX2_PROFILE_H
+#define AEVUM_GFX2_PROFILE_H
 
 #include "gfx2_pp.h"
 #include "gfx2_transfer.h"

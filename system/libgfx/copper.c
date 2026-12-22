@@ -15,44 +15,44 @@ void gfx_copper_reset(void)
 
 static bool move_valid(uint32_t line, uint32_t target, uint32_t value)
 {
-    if (gfx_copper_draft.domain == CONS32_GFX_COPPER_SCENE) {
-        return line < 480u && target <= CONS32_COPPER_BG1_REF_Y &&
-               (target != CONS32_COPPER_BACKDROP || value <= 255u);
+    if (gfx_copper_draft.domain == AEVUM_GFX_COPPER_SCENE) {
+        return line < 480u && target <= AEVUM_COPPER_BG1_REF_Y &&
+               (target != AEVUM_COPPER_BACKDROP || value <= 255u);
     }
     if (line >= 768u) {
         return false;
     }
     if (gfx_single_raster()) {
-        return target >= CONS32_COPPER_RASTER_RGB(0) && target <= CONS32_COPPER_RASTER_RGB(255) &&
+        return target >= AEVUM_COPPER_RASTER_RGB(0) && target <= AEVUM_COPPER_RASTER_RGB(255) &&
                value <= 0xffffffu;
     }
-    if (target <= CONS32_COPPER_PRESENT_KEY) {
-        return (target != CONS32_COPPER_PRESENT_CONTROL || value <= 3u) &&
-               (target != CONS32_COPPER_PRESENT_KEY || value <= 255u);
+    if (target <= AEVUM_COPPER_PRESENT_KEY) {
+        return (target != AEVUM_COPPER_PRESENT_CONTROL || value <= 3u) &&
+               (target != AEVUM_COPPER_PRESENT_KEY || value <= 255u);
     }
     /* Peripherals v11: the glyph registers obey their bus value rules, and region words take
      * every value. */
-    if (target == CONS32_COPPER_GLYPH_CONTROL) {
+    if (target == AEVUM_COPPER_GLYPH_CONTROL) {
         return value <= 5u;
     }
-    if (target == CONS32_COPPER_GLYPH_FONT) {
+    if (target == AEVUM_COPPER_GLYPH_FONT) {
         return value <= 0xfffu;
     }
-    if (target == CONS32_COPPER_GLYPH_ORIGIN ||
-        (target >= CONS32_COPPER_REGION(0, 0) && target <= CONS32_COPPER_REGION(15, 3))) {
+    if (target == AEVUM_COPPER_GLYPH_ORIGIN ||
+        (target >= AEVUM_COPPER_REGION(0, 0) && target <= AEVUM_COPPER_REGION(15, 3))) {
         return true;
     }
-    return target >= CONS32_COPPER_RASTER_RGB(0) && target <= CONS32_COPPER_SCENE_RGB(255) &&
+    return target >= AEVUM_COPPER_RASTER_RGB(0) && target <= AEVUM_COPPER_SCENE_RGB(255) &&
            value <= 0xffffffu;
 }
 
-Cons32DeviceStatus gfx_copper_begin(uint32_t domain)
+AevumDeviceStatus gfx_copper_begin(uint32_t domain)
 {
-    if (domain > CONS32_GFX_COPPER_DISPLAY) {
-        return CONS32_DEVICE_INVALID;
+    if (domain > AEVUM_GFX_COPPER_DISPLAY) {
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_copper_begin_idle(domain);
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_copper_begin_idle(domain);
+    if (status == AEVUM_DEVICE_OK) {
         gfx_copper_draft.domain = domain;
         gfx_copper_draft.count = 0;
         gfx_copper_draft.line = 0;
@@ -62,74 +62,74 @@ Cons32DeviceStatus gfx_copper_begin(uint32_t domain)
     return status;
 }
 
-Cons32DeviceStatus gfx_copper_move(uint32_t line, uint32_t target, uint32_t value)
+AevumDeviceStatus gfx_copper_move(uint32_t line, uint32_t target, uint32_t value)
 {
     /* Only the private draft changes here. For an idle display session
      * validate the caller locally. Commit still requires a live claim,
      * epoch and free bank before any device write. */
-    Cons32DeviceStatus status;
-    if (gfx_copper_draft.domain == CONS32_GFX_COPPER_DISPLAY && gfx_state.opened &&
+    AevumDeviceStatus status;
+    if (gfx_copper_draft.domain == AEVUM_GFX_COPPER_DISPLAY && gfx_state.opened &&
         !gfx_state.scene && !gfx_state.pane && gfx_state.job.kind == GFX_NONE && !gfx_state.queue_job) {
         status = gfx_access();
     } else {
         status = gfx_copper_idle(gfx_copper_draft.domain);
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     if (!gfx_copper_draft.open || !move_valid(line, target, value) || line < gfx_copper_draft.line ||
         (line == gfx_copper_draft.line && gfx_copper_draft.on_line == 8u) || gfx_copper_draft.count == 1023u) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
-    gfx_copper_draft.words[gfx_copper_draft.count * 2u] = CONS32_COPPER_MOVE(line, target);
+    gfx_copper_draft.words[gfx_copper_draft.count * 2u] = AEVUM_COPPER_MOVE(line, target);
     gfx_copper_draft.words[gfx_copper_draft.count * 2u + 1u] = value;
     gfx_copper_draft.count++;
     gfx_copper_draft.on_line = line == gfx_copper_draft.line ? gfx_copper_draft.on_line + 1u : 1u;
     gfx_copper_draft.line = line;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 volatile uint32_t *gfx_copper_selector(uint32_t domain)
 {
-    return domain == CONS32_GFX_COPPER_SCENE ? CONS32_SCENE_COPPER : CONS32_DISPLAY_COPPER;
+    return domain == AEVUM_GFX_COPPER_SCENE ? AEVUM_SCENE_COPPER : AEVUM_DISPLAY_COPPER;
 }
 
-Cons32DeviceStatus gfx_copper_emit_guard(uint32_t domain)
+AevumDeviceStatus gfx_copper_emit_guard(uint32_t domain)
 {
-    if (domain == CONS32_GFX_COPPER_SCENE) {
+    if (domain == AEVUM_GFX_COPPER_SCENE) {
         return gfx_scene_guard();
     }
-    return GFX_CURRENT() ? CONS32_DEVICE_OK : CONS32_DEVICE_CONFLICT;
+    return GFX_CURRENT() ? AEVUM_DEVICE_OK : AEVUM_DEVICE_CONFLICT;
 }
 
 uint32_t gfx_copper_choose_bank(uint32_t requested, uint32_t effective)
 {
-    if ((requested & CONS32_COPPER_ENABLE) == 0) {
-        return (effective & CONS32_COPPER_ENABLE) ? ((effective >> 1) ^ 1u) : 0u;
+    if ((requested & AEVUM_COPPER_ENABLE) == 0) {
+        return (effective & AEVUM_COPPER_ENABLE) ? ((effective >> 1) ^ 1u) : 0u;
     }
     return (requested >> 1) ^ 1u;
 }
 
-Cons32DeviceStatus gfx_copper_check_bank(uint32_t domain, uint32_t requested, uint32_t next)
+AevumDeviceStatus gfx_copper_check_bank(uint32_t domain, uint32_t requested, uint32_t next)
 {
-    Cons32DeviceStatus status = gfx_copper_emit_guard(domain);
-    if (status == CONS32_DEVICE_OK && *gfx_copper_selector(domain) != requested) {
-        return CONS32_DEVICE_CONFLICT;
+    AevumDeviceStatus status = gfx_copper_emit_guard(domain);
+    if (status == AEVUM_DEVICE_OK && *gfx_copper_selector(domain) != requested) {
+        return AEVUM_DEVICE_CONFLICT;
     }
-    if (status == CONS32_DEVICE_OK && domain == CONS32_GFX_COPPER_DISPLAY &&
-        (*CONS32_DISPLAY_COPPER_STATUS & COPPER_SELECTED) == next) {
-        return CONS32_DEVICE_BUSY;
+    if (status == AEVUM_DEVICE_OK && domain == AEVUM_GFX_COPPER_DISPLAY &&
+        (*AEVUM_DISPLAY_COPPER_STATUS & COPPER_SELECTED) == next) {
+        return AEVUM_DEVICE_BUSY;
     }
     return status;
 }
 
-static Cons32DeviceStatus write_list(uint32_t domain, uint32_t bank, uint32_t requested)
+static AevumDeviceStatus write_list(uint32_t domain, uint32_t bank, uint32_t requested)
 {
-    volatile uint32_t *target = CONS32_DISPLAY_COPPER_BANK(bank);
-    if (domain == CONS32_GFX_COPPER_SCENE) {
-        target = CONS32_SCENE_COPPER_BANK(bank);
+    volatile uint32_t *target = AEVUM_DISPLAY_COPPER_BANK(bank);
+    if (domain == AEVUM_GFX_COPPER_SCENE) {
+        target = AEVUM_SCENE_COPPER_BANK(bank);
     }
-    uint32_t next = CONS32_COPPER_ENABLE | (bank << 1);
+    uint32_t next = AEVUM_COPPER_ENABLE | (bank << 1);
     uint32_t count = 2u * (gfx_copper_draft.count + 1u);
     for (uint32_t offset = 0; offset < count; offset += GFX_BATCH) {
         uint32_t end = offset + GFX_BATCH;
@@ -137,133 +137,133 @@ static Cons32DeviceStatus write_list(uint32_t domain, uint32_t bank, uint32_t re
             end = count;
         }
         uint32_t enabled = gfx_irq_save();
-        Cons32DeviceStatus status = gfx_copper_check_bank(domain, requested, next);
-        if (status == CONS32_DEVICE_OK && enabled == 2u && domain == CONS32_GFX_COPPER_DISPLAY) {
+        AevumDeviceStatus status = gfx_copper_check_bank(domain, requested, next);
+        if (status == AEVUM_DEVICE_OK && enabled == 2u && domain == AEVUM_GFX_COPPER_DISPLAY) {
             if (__builtin_movew(target + offset, gfx_copper_draft.words + offset, end - offset)) {
-                status = CONS32_DEVICE_REFUSED;
+                status = AEVUM_DEVICE_REFUSED;
             }
-        } else if (status == CONS32_DEVICE_OK) {
+        } else if (status == AEVUM_DEVICE_OK) {
             for (uint32_t i = offset; i < end; i++) {
                 target[i] = gfx_copper_draft.words[i];
             }
         }
         gfx_irq_restore(enabled);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-Cons32DeviceStatus gfx_copper_poll_display(uint32_t selection, uint32_t before,
+AevumDeviceStatus gfx_copper_poll_display(uint32_t selection, uint32_t before,
                                             uint32_t *result)
 {
     uint32_t enabled = gfx_irq_save();
-    uint32_t frame = *CONS32_VIDEO_FRAME;
-    uint32_t effective = *CONS32_DISPLAY_COPPER_STATUS;
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
+    uint32_t effective = *AEVUM_DISPLAY_COPPER_STATUS;
     bool deferred = effective != selection && GFX_V2() && gfx2_display_deferred();
-    bool stable = *CONS32_VIDEO_FRAME == frame;
-    bool requested = GFX_CURRENT() && *CONS32_DISPLAY_COPPER == selection;
+    bool stable = *AEVUM_VIDEO_FRAME == frame;
+    bool requested = GFX_CURRENT() && *AEVUM_DISPLAY_COPPER == selection;
     gfx_irq_restore(enabled);
     if (!requested) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     if (!stable || frame == before || deferred) {
-        return CONS32_DEVICE_PENDING;
+        return AEVUM_DEVICE_PENDING;
     }
     if (effective != selection) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
     if (result) {
         *result = frame;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus wait_display(uint32_t selection, uint32_t before, uint32_t *result)
+static AevumDeviceStatus wait_display(uint32_t selection, uint32_t before, uint32_t *result)
 {
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     do {
         status = gfx_copper_poll_display(selection, before, result);
-        if (status == CONS32_DEVICE_PENDING && __builtin_rdctx(7) != 0 &&
-            *CONS32_VIDEO_FRAME == before) {
-            gfx_wait(CONS32_GFX_WAIT_FRAME);
+        if (status == AEVUM_DEVICE_PENDING && __builtin_rdctx(7) != 0 &&
+            *AEVUM_VIDEO_FRAME == before) {
+            gfx_wait(AEVUM_GFX_WAIT_FRAME);
         }
-    } while (status == CONS32_DEVICE_PENDING);
+    } while (status == AEVUM_DEVICE_PENDING);
     return status;
 }
 
-static Cons32DeviceStatus select_copper(uint32_t domain, uint32_t selection, uint32_t *result)
+static AevumDeviceStatus select_copper(uint32_t domain, uint32_t selection, uint32_t *result)
 {
     uint32_t enabled = gfx_irq_save();
-    Cons32DeviceStatus status = gfx_copper_emit_guard(domain);
-    uint32_t frame = *CONS32_VIDEO_FRAME;
-    if (status == CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_copper_emit_guard(domain);
+    uint32_t frame = *AEVUM_VIDEO_FRAME;
+    if (status == AEVUM_DEVICE_OK) {
         *gfx_copper_selector(domain) = selection;
         /* Sample after the store. If a blank intervened, recheck on the next blank. */
-        if (*CONS32_VIDEO_FRAME != frame) {
-            frame = *CONS32_VIDEO_FRAME;
+        if (*AEVUM_VIDEO_FRAME != frame) {
+            frame = *AEVUM_VIDEO_FRAME;
         }
     }
     gfx_irq_restore(enabled);
-    if (status == CONS32_DEVICE_OK && domain == CONS32_GFX_COPPER_DISPLAY) {
+    if (status == AEVUM_DEVICE_OK && domain == AEVUM_GFX_COPPER_DISPLAY) {
         return wait_display(selection, frame, result);
     }
     return status;
 }
 
-Cons32DeviceStatus gfx_copper_commit(uint32_t *display_frame)
+AevumDeviceStatus gfx_copper_commit(uint32_t *display_frame)
 {
-    Cons32DeviceStatus status = gfx_copper_idle(gfx_copper_draft.domain);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_copper_idle(gfx_copper_draft.domain);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
-    if (!gfx_copper_draft.open || (display_frame && (gfx_copper_draft.domain == CONS32_GFX_COPPER_SCENE ||
+    if (!gfx_copper_draft.open || (display_frame && (gfx_copper_draft.domain == AEVUM_GFX_COPPER_SCENE ||
                                           !gfx_word_pointer(display_frame)))) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
     uint32_t domain = gfx_copper_draft.domain;
-    if (GFX_V2() && domain == CONS32_GFX_COPPER_SCENE) {
+    if (GFX_V2() && domain == AEVUM_GFX_COPPER_SCENE) {
         return gfx2_copper_select(true);
     }
     uint32_t requested = *gfx_copper_selector(domain);
-    uint32_t effective = domain == CONS32_GFX_COPPER_DISPLAY ?
-                             (*CONS32_DISPLAY_COPPER_STATUS & COPPER_SELECTED) : 0u;
+    uint32_t effective = domain == AEVUM_GFX_COPPER_DISPLAY ?
+                             (*AEVUM_DISPLAY_COPPER_STATUS & COPPER_SELECTED) : 0u;
     uint32_t bank = gfx_copper_choose_bank(requested, effective);
     gfx_copper_draft.words[gfx_copper_draft.count * 2u] = 0;
     gfx_copper_draft.words[gfx_copper_draft.count * 2u + 1u] = 0;
     status = write_list(domain, bank, requested);
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         /* Check the same requested selector again, with IE held through the final selection. */
         uint32_t enabled = gfx_irq_save();
-        uint32_t next = CONS32_COPPER_ENABLE | (bank << 1);
+        uint32_t next = AEVUM_COPPER_ENABLE | (bank << 1);
         status = gfx_copper_check_bank(domain, requested, next);
-        uint32_t frame = *CONS32_VIDEO_FRAME;
-        if (status == CONS32_DEVICE_OK) {
+        uint32_t frame = *AEVUM_VIDEO_FRAME;
+        if (status == AEVUM_DEVICE_OK) {
             *gfx_copper_selector(domain) = next;
-            frame = *CONS32_VIDEO_FRAME;
+            frame = *AEVUM_VIDEO_FRAME;
             gfx_copper_draft.open = false;
         }
         gfx_irq_restore(enabled);
-        if (status == CONS32_DEVICE_OK && domain == CONS32_GFX_COPPER_DISPLAY) {
+        if (status == AEVUM_DEVICE_OK && domain == AEVUM_GFX_COPPER_DISPLAY) {
             return wait_display(next, frame, display_frame);
         }
     }
     return status;
 }
 
-Cons32DeviceStatus gfx_copper_disable(uint32_t domain, uint32_t *display_frame)
+AevumDeviceStatus gfx_copper_disable(uint32_t domain, uint32_t *display_frame)
 {
-    if (domain > CONS32_GFX_COPPER_DISPLAY ||
-        (display_frame && (domain == CONS32_GFX_COPPER_SCENE || !gfx_word_pointer(display_frame)))) {
-        return CONS32_DEVICE_INVALID;
+    if (domain > AEVUM_GFX_COPPER_DISPLAY ||
+        (display_frame && (domain == AEVUM_GFX_COPPER_SCENE || !gfx_word_pointer(display_frame)))) {
+        return AEVUM_DEVICE_INVALID;
     }
-    Cons32DeviceStatus status = gfx_copper_idle(domain);
-    if (status == CONS32_DEVICE_OK && GFX_V2() && domain == CONS32_GFX_COPPER_SCENE) {
+    AevumDeviceStatus status = gfx_copper_idle(domain);
+    if (status == AEVUM_DEVICE_OK && GFX_V2() && domain == AEVUM_GFX_COPPER_SCENE) {
         return gfx2_copper_select(false);
     }
-    return status == CONS32_DEVICE_OK ? select_copper(domain, 0, display_frame) : status;
+    return status == AEVUM_DEVICE_OK ? select_copper(domain, 0, display_frame) : status;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

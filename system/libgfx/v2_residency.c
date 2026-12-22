@@ -6,7 +6,7 @@
 
 #include "v2_needs.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* Residency (spec/abi/libgfx-v3-frames.md#residency): TRAM keeps its contents between frames,
@@ -64,8 +64,8 @@ bool gfx2_residency_holds(const Gfx2Extent *range)
 
 static uint32_t space_bytes(const Gfx2Need *need)
 {
-    uint32_t bytes = need->space == GFX2_SPACE_MAP ? *CONS32_GFX2_TRAM_MAP_SIZE
-                                                   : *CONS32_GFX2_TRAM_INPUT_SIZE;
+    uint32_t bytes = need->space == GFX2_SPACE_MAP ? *AEVUM_GFX2_TRAM_MAP_SIZE
+                                                   : *AEVUM_GFX2_TRAM_INPUT_SIZE;
     return need->low && bytes > GFX2_SPRITE_AREA ? GFX2_SPRITE_AREA : bytes;
 }
 

@@ -5,9 +5,9 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v12
+# ÆVUM peripherals v12
 
-[ADR 0032](../../docs/adr/0032-sequencer.md) adds four command-list channels owned by the
+[ADR 0032](../../archive/adr/0032-sequencer.md) adds four command-list channels owned by the
 CPU bus unit. [Peripherals v11](mmio-v11.md) and [bus v8](../bus/memory-v8.md) specify
 the existing devices and the ordering of external bus transactions. All numbers that
 follow are unsigned 32-bit little-endian words unless specified otherwise.
@@ -136,14 +136,14 @@ The general graphics upload path uses COPY. MOVE is restricted to valid voice
 parameters, the stage alias, Copper select, scene SUBMIT and the guarded queue
 kick described below.
 
-The [single-list FPGA profile](../../docs/adr/0042-software-admitted-copy.md) takes
+The [single-list FPGA profile](../../archive/adr/0042-software-admitted-copy.md) takes
 software-admitted COPY descriptors. Before START, software checks both full spans,
 alignment, direction and count on the immutable descriptor. Each bus address is in
 bytes and advances by four per completed word. Software uses a CPU byte copy for
 odd byte lengths or unaligned addresses. This profile preserves the bus and completion
 edges of valid descriptors and propagates live endpoint faults. Submitting a malformed
 raw COPY descriptor directly to this profile has unspecified behavior.
-The [compact FPGA profile](../../docs/adr/0043-copy-only-fpga.md) defines its smaller channel bank and command subset.
+The [compact FPGA profile](../../archive/adr/0043-copy-only-fpga.md) defines its smaller channel bank and command subset.
 
 STREAM descriptor is `{ram_address, capacity_words, final_word_count, 0}`.
 Capacity is a power of two in 64..65,536. A zero final count means continuous.

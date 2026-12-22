@@ -73,17 +73,17 @@ static U0 LookScreen(class GuiState *g, Bool fresh)
         LookError("icons", status);
     }
     g->large = false;
-    status = g->theme.large ? LookFontLoad() : CONS32_DEVICE_OK;
-    if (status != CONS32_DEVICE_OK) {
+    status = g->theme.large ? LookFontLoad() : AEVUM_DEVICE_OK;
+    if (status != AEVUM_DEVICE_OK) {
         LookError("font", status);
     } else if (g->theme.large) {
         status = LookBand();
-        g->large = status == CONS32_DEVICE_OK;
+        g->large = status == AEVUM_DEVICE_OK;
     }
     if (!g->large) {
         status = ScreenDisable();
     }
-    if (status != CONS32_DEVICE_OK) {
+    if (status != AEVUM_DEVICE_OK) {
         LookError("band", status);
     }
 }

@@ -10,8 +10,8 @@ import "core:encoding/endian"
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 Wav_Trace :: struct {
 	retired: u64,
@@ -61,7 +61,7 @@ when cpu.ABI_VERSION >= 19 {
 		status := machine.read_register(system, machine.DISK_STATUS_INDEX)
 		for _ in 0 ..< WAV_BUDGET {
 			bus: cpu.Machine_Bus_Report
-			event := cpu.cons32_machine_step(system.cpu_state, &system.ram[0], &system.rom[0],
+			event := cpu.aevum_machine_step(system.cpu_state, &system.ram[0], &system.rom[0],
 			                                 system.ram_bytes, &system.devices[0], &bus)
 			if event == .Idle || event == .Trapped {
 				return false

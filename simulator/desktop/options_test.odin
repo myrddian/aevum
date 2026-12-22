@@ -8,8 +8,8 @@ package desktop
 
 import "core:strings"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 @(test)
 desktop_options :: proc(t: ^testing.T) {

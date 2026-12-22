@@ -4,13 +4,13 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBGFX_CHECKPOINT_H
-#define CONS32_TEST_LIBGFX_CHECKPOINT_H
+#ifndef AEVUM_TEST_LIBGFX_CHECKPOINT_H
+#define AEVUM_TEST_LIBGFX_CHECKPOINT_H
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 
-/* Identity checkpoints for cons32-gfxdiff (Graphics V2 Stage 7, ruling L3). A checkpoint sends
+/* Identity checkpoints for aevum-gfxdiff (Graphics V2 Stage 7, ruling L3). A checkpoint sends
  * 47580000 + n over the binary mailbox, which the kernel does not use, and sleeps a frame at a
  * time until the host answers with the same word. The host composes the screen while the program
  * waits, so nothing is drawn past the checkpoint. Bit 16 of an answer is a test flag that the
@@ -29,10 +29,10 @@
 /* Sends word and returns the host's answer to it, flags included. Other words are discarded. */
 static uint32_t gfx_checkpoint_word(uint32_t word)
 {
-    *CONS32_MAILBOX_SEND = word;
+    *AEVUM_MAILBOX_SEND = word;
     for (;;) {
-        while ((*CONS32_MAILBOX_STATUS & 1u) != 0) {
-            uint32_t answer = *CONS32_MAILBOX_RECEIVE;
+        while ((*AEVUM_MAILBOX_STATUS & 1u) != 0) {
+            uint32_t answer = *AEVUM_MAILBOX_RECEIVE;
             if ((answer & ~GFX_CHECKPOINT_SKEW) == word) {
                 return answer;
             }

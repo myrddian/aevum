@@ -23,7 +23,7 @@ void graphics_epoch_bump(void)
     /* The next owner must never inherit the previous owner's diagnostic mode. */
     (void)GraphicsLocks(0, NULL);
     epoch++;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     graphics_waiters_wake();
 #endif
 }

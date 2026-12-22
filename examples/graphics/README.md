@@ -40,7 +40,7 @@ PATH="/usr/bin:$PATH" make compare-flux
 
 The first times setup and 120 frames of each demo. The second pauses the two
 affine programs at each publication for a full turn and compares their composed RGB
-bytes with `cons32-gfxdiff`. Both targets are opt-in.
+bytes with `aevum-gfxdiff`. Both targets are opt-in.
 
 # Prepared graphics jobs
 
@@ -61,7 +61,7 @@ checks that the transfer progresses while it builds its collision map.
 
 The benchmark saw a 27% shorter joint upload and computation window with 64 KiB
 already staged. The preparation cost reversed the gain when charged to the same
-window. For small ordinary uploads, use `gfx_tile_upload`. [Tile benchmark](../../docs/research/sequencer-tile-upload.md)
+window. For small ordinary uploads, use `gfx_tile_upload`. [Tile benchmark](../../archive/research/sequencer-tile-upload.md)
 
 ## Change a room’s palette and display layout together
 
@@ -73,15 +73,15 @@ after terminal completion. The runnable example changes the scene palette and
 presentation origin together and demonstrates cancelling a second armed update.
 
 Use this operation for coordinated frame changes. For a small isolated palette
-edit, `gfx_scene_palette_set` has less setup. [Frame publication benchmark](../../docs/research/sequencer-frame-publication.md)
+edit, `gfx_scene_palette_set` has less setup. [Frame publication benchmark](../../archive/research/sequencer-frame-publication.md)
 
 ## Run the guest example
 
 ```sh
-make build/gfx-prepared build/cons32-desktop build/kernel.c32n build/shell.img
+make build/gfx-prepared build/aevum-desktop build/kernel.c32n build/shell.img
 cp build/shell.img build/gfx-prepared.img
-build/cons32-disk build/gfx-prepared.img put build/gfx-prepared /BIN/GFXPREP
-build/cons32-desktop --disk build/gfx-prepared.img build/kernel.c32n
+build/aevum-disk build/gfx-prepared.img put build/gfx-prepared /BIN/GFXPREP
+build/aevum-desktop --disk build/gfx-prepared.img build/kernel.c32n
 ```
 
 Enter `run gfxprep` at the guest prompt. It reports the copy progress, the target

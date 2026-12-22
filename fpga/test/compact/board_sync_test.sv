@@ -6,7 +6,7 @@ module board_sync_test;
 	always #31.25 cpu_clk = !cpu_clk;
 	always #10 clk_50 = !clk_50;
 	wire board_reset, user_led, disk_led;
-	cons32_board_sync dut(.*);
+	aevum_board_sync dut(.*);
 
 	time last_cpu;
 	always @(posedge cpu_clk) last_cpu = $time;

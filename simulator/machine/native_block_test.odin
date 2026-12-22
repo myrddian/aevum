@@ -8,7 +8,7 @@ package machine
 
 import "core:bytes"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private)
 BLOCK_BUFFER :: 0x7000
@@ -25,7 +25,7 @@ trap_operands :: proc(t: ^testing.T, system: ^Machine, words: []u32, loc := #cal
 		testing.expect_value(t, observe(system.cpu_state, .Buffered), u32(len(words)), loc)
 		for expected, index in words {
 			value: u32
-			testing.expect(t, cpu.cons32_cpu_stack_buffer(system.cpu_state, u32(index), &value), loc = loc)
+			testing.expect(t, cpu.aevum_cpu_stack_buffer(system.cpu_state, u32(index), &value), loc = loc)
 			testing.expect_value(t, value, expected, loc)
 		}
 		return

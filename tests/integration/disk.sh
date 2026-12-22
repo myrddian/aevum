@@ -4,8 +4,8 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# Runs cons32-disk through the formatting, file, directory, rename, error and upgrade cases.
-# Usage: sh tests/integration/disk.sh build/cons32-disk
+# Runs aevum-disk through the formatting, file, directory, rename, error and upgrade cases.
+# Usage: sh tests/integration/disk.sh build/aevum-disk
 set -eu
 
 tool=$1

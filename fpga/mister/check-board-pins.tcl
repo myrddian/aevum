@@ -16,7 +16,7 @@ foreach path {sys/sys.tcl sys/sys_analog.tcl} {
     }
     close $f
 }
-set f [open output_files/CONS32.fit.summary r]
+set f [open output_files/AEVUM.fit.summary r]
 set summary [read $f]
 close $f
 if {![regexp -line {^Total virtual pins\s*:\s*0\s*$} $summary]} {
@@ -25,7 +25,7 @@ if {![regexp -line {^Total virtual pins\s*:\s*0\s*$} $summary]} {
 if {![regexp -line {^Total pins\s*:\s*([0-9]+)\s*/} $summary -> total]} {
     error "missing fitted pin count"
 }
-project_open CONS32
+project_open AEVUM
 load_report
 set checked 0
 foreach table {{Input Pins} {Output Pins} {Bidir Pins}} {

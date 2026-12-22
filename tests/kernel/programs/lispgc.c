@@ -5,7 +5,7 @@
  */
 
 #include <kernel.h>
-#include <cons32.h>
+#include <aevum.h>
 
 #include "execution.h"
 #include "heap.h"
@@ -22,7 +22,7 @@ static volatile bool peer_stop;
 
 static void frame_peer(void)
 {
-    uint32_t previous = *CONS32_VIDEO_FRAME;
+    uint32_t previous = *AEVUM_VIDEO_FRAME;
     while (!peer_stop) {
         uint32_t now = WaitFrame();
         peer_steps++;
@@ -265,7 +265,7 @@ int main(void)
         frames < 4 || missed_frames != 0 || peer_steps < frames) {
         return 5;
     }
-    cons32_puts("Lisp collector reclaimed cycles and preserved live roots.\n");
+    aevum_puts("Lisp collector reclaimed cycles and preserved live roots.\n");
     return 0;
 }
 

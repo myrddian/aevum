@@ -35,7 +35,7 @@ static int32_t commit_once(void)
     OK(gfx2_commit_start(GFX2_PART_OWNER, 0, &stamp));
     CHECK(stamp == 1u && *COMMIT_SEQ == 1u && *GFX_CONTROL == 3u);
     CHECK(LIST[0] == FENCE && SLOT(255)[0] == 1u && SLOT(255)[1] == 1u);
-    CHECK(gfx2_commit_settle() == CONS32_DEVICE_PENDING);
+    CHECK(gfx2_commit_settle() == AEVUM_DEVICE_PENDING);
     OK(core_settle());
     CHECK(*GFX_CONTROL == 3u && gfx2_started(stamp));
     OK(core_started(stamp));
@@ -81,7 +81,7 @@ static int32_t xor_once(void)
     core_empty(GFX2_PART_OWNER);
     OK(gfx2_commit(GFX2_PART_OWNER, 1, &stamp));
     CHECK((SLOT(0)[5] & 0x10u) != 0);
-    OK(gfx2_wait(stamp, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx2_wait(stamp, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     CHECK(*FRAME_STARTED == started + 2u);
     gfx_checkpoint(1);
     return 0;
@@ -103,7 +103,7 @@ static int32_t both_parts(void)
     CHECK(SLOT(255)[0] == 1u && SLOT(255)[2] == 1u && SLOT(255)[3] == scene);
     OK(core_started(scene));
     CHECK(gfx2_started(owner) && !gfx2_published(owner) && !gfx2_published(scene));
-    OK(gfx2_wait(scene, CONS32_GFX_FRAME_PUBLISHED, 0xffffffffu));
+    OK(gfx2_wait(scene, AEVUM_GFX_FRAME_PUBLISHED, 0xffffffffu));
     CHECK(*FRAME_STARTED == started + 1u && *FRAME_COMMIT == seq + 1u);
     CHECK(gfx2_published(owner));
     gfx_checkpoint(2);
@@ -116,10 +116,10 @@ static int32_t refused_is_io(void)
 
     CHECK(*COMMIT_REFUSALS == 0);
     LIST[1] = 0x41000000u;
-    CHECK(gfx2_commit(GFX2_PART_OWNER, 1, &stamp) == CONS32_DEVICE_IO);
+    CHECK(gfx2_commit(GFX2_PART_OWNER, 1, &stamp) == AEVUM_DEVICE_IO);
     CHECK(*COMMIT_REFUSALS == 1u && *COMMIT_SEQ == seq + 1u && stamp == seq + 1u);
     CHECK(LIST[0] == JUMP_512 && SLOT(255)[0] == 0 && (SLOT(0)[5] & 0x10u) == 0);
-    CHECK(gfx2_wait(stamp, CONS32_GFX_FRAME_STARTED, 0) == CONS32_DEVICE_CONFLICT);
+    CHECK(gfx2_wait(stamp, AEVUM_GFX_FRAME_STARTED, 0) == AEVUM_DEVICE_CONFLICT);
     core_frames(2);
     CHECK(*FRAME_STARTED == started && (*GFX_CONTROL & 1u) != 0);
     core_empty(GFX2_PART_OWNER);
@@ -139,7 +139,7 @@ static int32_t busy_without_sleep(void)
     int32_t status = gfx2_commit(GFX2_PART_OWNER, 0, &second);
     uint32_t after = *COMMIT_SEQ;
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_BUSY && after == seq && second == 0);
+    CHECK(status == AEVUM_DEVICE_BUSY && after == seq && second == 0);
     OK(core_settle());
     OK(core_started(first));
 
@@ -147,7 +147,7 @@ static int32_t busy_without_sleep(void)
     status = gfx2_commit(GFX2_PART_SCENE, 0, &second);
     uint32_t control = *GFX_CONTROL;
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_OK && second == seq + 1u && control == 3u);
+    CHECK(status == AEVUM_DEVICE_OK && second == seq + 1u && control == 3u);
     return core_started(second);
 }
 

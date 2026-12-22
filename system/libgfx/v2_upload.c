@@ -7,7 +7,7 @@
 #include "internal.h"
 #include "../include/address_limit.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 #include <string.h>
 
 /* Uploads (spec/abi/libgfx-v3.md#uploads-refusal-and-retry, spec/devices/mmio-v14-upload.md).
@@ -17,7 +17,7 @@
  * which a block store may not read, go through the chunk buffer, and so do rows that must be
  * packed. */
 
-#define CHUNK_BYTES CONS32_GFX2_UPLOAD_CHUNK
+#define CHUNK_BYTES AEVUM_GFX2_UPLOAD_CHUNK
 #define OPEN_RANGE 3u
 #define OPEN_LOCKED 4u
 #define PUSH_REFUSED 5u /* not an OPEN result: the window refused a push */
@@ -51,8 +51,8 @@ static uint32_t chunk(uint32_t vram, const uint32_t *words, uint32_t bytes)
     }
     uint32_t result = gfx2_upload_open(vram, bytes);
     if (result == 0 &&
-        __builtin_movew((volatile uint32_t *)CONS32_GFX2_UPLOAD_WINDOW, words, bytes / 4u) != 0) {
-        *CONS32_GFX2_UPLOAD_CONTROL = CONS32_GFX2_UPLOAD_ABORT;
+        __builtin_movew((volatile uint32_t *)AEVUM_GFX2_UPLOAD_WINDOW, words, bytes / 4u) != 0) {
+        *AEVUM_GFX2_UPLOAD_CONTROL = AEVUM_GFX2_UPLOAD_ABORT;
         result = PUSH_REFUSED;
     }
     gfx_irq_restore(enabled);
@@ -66,34 +66,34 @@ static uint32_t chunk(uint32_t vram, const uint32_t *words, uint32_t bytes)
  * keeps its lock for good, and a session that lost its display has nothing to upload for. A
  * stopped, idle device holds no lock: OK then asks for another try at once, and `idle` counts
  * those, so that a lock which the device should not have cannot spin the caller. */
-static Cons32DeviceStatus lock_wait(uint32_t *idle)
+static AevumDeviceStatus lock_wait(uint32_t *idle)
 {
     /* A commit made by a step still needs its PENDING span before its frame can start. */
-    Cons32DeviceStatus settled = gfx2_commit_settle();
-    uint32_t control = *CONS32_GFX2_CONTROL;
-    uint32_t status = *CONS32_GFX2_STATUS;
-    uint32_t commit = CONS32_GFX2_COMMIT_STATE(status);
+    AevumDeviceStatus settled = gfx2_commit_settle();
+    uint32_t control = *AEVUM_GFX2_CONTROL;
+    uint32_t status = *AEVUM_GFX2_STATUS;
+    uint32_t commit = AEVUM_GFX2_COMMIT_STATE(status);
 
-    if (settled != CONS32_DEVICE_OK && settled != CONS32_DEVICE_PENDING) {
+    if (settled != AEVUM_DEVICE_OK && settled != AEVUM_DEVICE_PENDING) {
         return settled;
     }
-    if ((control & (CONS32_GFX2_STOP | CONS32_GFX2_ONCE)) == 0) {
-        return CONS32_GFX_REFUSED;
+    if ((control & (AEVUM_GFX2_STOP | AEVUM_GFX2_ONCE)) == 0) {
+        return AEVUM_GFX_REFUSED;
     }
     if (!gfx2_route_current()) {
-        return CONS32_DEVICE_CONFLICT;
+        return AEVUM_DEVICE_CONFLICT;
     }
-    if ((control & CONS32_GFX2_STOP) != 0 &&
-        CONS32_GFX2_FRAME_STATE(status) == CONS32_GFX2_FRAME_IDLE &&
-        commit != CONS32_GFX2_COMMIT_VALIDATING && commit != CONS32_GFX2_COMMIT_PENDING) {
-        return ++*idle > IDLE_TRIES ? CONS32_DEVICE_IO : CONS32_DEVICE_OK;
+    if ((control & AEVUM_GFX2_STOP) != 0 &&
+        AEVUM_GFX2_FRAME_STATE(status) == AEVUM_GFX2_FRAME_IDLE &&
+        commit != AEVUM_GFX2_COMMIT_VALIDATING && commit != AEVUM_GFX2_COMMIT_PENDING) {
+        return ++*idle > IDLE_TRIES ? AEVUM_DEVICE_IO : AEVUM_DEVICE_OK;
     }
     gfx_wait(GFX2_WAIT_HINT());
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Sends one chunk. Busy and locked are waited on where the caller can sleep. */
-static Cons32DeviceStatus send(uint32_t vram, const uint32_t *words, uint32_t bytes, bool sleeps)
+static AevumDeviceStatus send(uint32_t vram, const uint32_t *words, uint32_t bytes, bool sleeps)
 {
     uint32_t idle = 0;
 
@@ -104,27 +104,27 @@ static Cons32DeviceStatus send(uint32_t vram, const uint32_t *words, uint32_t by
             if (gfx_state.retain) {
                 gfx_state.retain(vram, words, bytes);
             }
-            return CONS32_DEVICE_OK;
+            return AEVUM_DEVICE_OK;
         }
         if (result == SESSION_LOST) {
-            return CONS32_DEVICE_CONFLICT;
+            return AEVUM_DEVICE_CONFLICT;
         }
         if (result == OPEN_RANGE) {
-            return CONS32_DEVICE_IO;
+            return AEVUM_DEVICE_IO;
         }
         if (result == PUSH_REFUSED) {
-            return CONS32_DEVICE_REFUSED;
+            return AEVUM_DEVICE_REFUSED;
         }
         if (!sleeps) {
-            return CONS32_DEVICE_BUSY;
+            return AEVUM_DEVICE_BUSY;
         }
         if (result == OPEN_LOCKED) {
-            Cons32DeviceStatus status = lock_wait(&idle);
-            if (status != CONS32_DEVICE_OK) {
+            AevumDeviceStatus status = lock_wait(&idle);
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
         } else {
-            gfx_wait(CONS32_GFX_WAIT_NONE);
+            gfx_wait(AEVUM_GFX_WAIT_NONE);
         }
     }
 }
@@ -181,23 +181,23 @@ static const uint32_t *chunk_words(const uint8_t *bytes, uint32_t count)
     return buffer.words;
 }
 
-Cons32DeviceStatus gfx2_upload_step(uint32_t vram, const uint8_t *bytes, uint32_t length)
+AevumDeviceStatus gfx2_upload_step(uint32_t vram, const uint8_t *bytes, uint32_t length)
 {
     uint32_t count = length > CHUNK_BYTES ? CHUNK_BYTES : length;
 
     return send(vram, chunk_words(bytes, count), count, false);
 }
 
-Cons32DeviceStatus gfx2_upload(uint32_t vram, const uint8_t *bytes, uint32_t length,
+AevumDeviceStatus gfx2_upload(uint32_t vram, const uint8_t *bytes, uint32_t length,
                                uint32_t *done)
 {
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
     uint32_t sent = 0;
 
-    while (sent < length && status == CONS32_DEVICE_OK) {
+    while (sent < length && status == AEVUM_DEVICE_OK) {
         uint32_t count = length - sent > CHUNK_BYTES ? CHUNK_BYTES : length - sent;
         status = send(vram + sent, chunk_words(bytes + sent, count), count, true);
-        if (status == CONS32_DEVICE_OK) {
+        if (status == AEVUM_DEVICE_OK) {
             sent += count;
         }
     }
@@ -209,14 +209,14 @@ Cons32DeviceStatus gfx2_upload(uint32_t vram, const uint8_t *bytes, uint32_t len
 
 /* Whether no upload is open or draining. A chunk's last words drain within four edges of its
  * span, so this is busy only while another task's upload is open. */
-Cons32DeviceStatus gfx2_uploads_drained(void)
+AevumDeviceStatus gfx2_uploads_drained(void)
 {
     for (uint32_t poll = 0; poll < DRAIN_POLLS; poll++) {
-        if (CONS32_GFX2_UPLOAD_STATE(*CONS32_GFX2_UPLOAD_STATUS) == CONS32_GFX2_UPLOAD_IDLE) {
-            return CONS32_DEVICE_OK;
+        if (AEVUM_GFX2_UPLOAD_STATE(*AEVUM_GFX2_UPLOAD_STATUS) == AEVUM_GFX2_UPLOAD_IDLE) {
+            return AEVUM_DEVICE_OK;
         }
     }
-    return CONS32_DEVICE_BUSY;
+    return AEVUM_DEVICE_BUSY;
 }
 
 void gfx2_pack_begin(uint32_t vram)
@@ -243,14 +243,14 @@ void gfx2_pack_add(const uint8_t *bytes, uint32_t count, uint32_t zeros)
 }
 
 /* Sends what is packed, whole words, as one chunk, and moves on in VRAM. */
-Cons32DeviceStatus gfx2_pack_send(bool sleeps)
+AevumDeviceStatus gfx2_pack_send(bool sleeps)
 {
-    Cons32DeviceStatus status = CONS32_DEVICE_OK;
+    AevumDeviceStatus status = AEVUM_DEVICE_OK;
 
     if (buffer.fill != 0) {
         status = send(buffer.vram, buffer.words, buffer.fill, sleeps);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         buffer.vram += buffer.fill;
         buffer.fill = 0;
     }
@@ -276,7 +276,7 @@ static void pack_row(const uint8_t *bytes, uint32_t width, uint32_t pitch, bool 
 /* Rows of `width` bytes, `stride` apart in RAM, to rows `pitch` apart in VRAM, each padded with
  * zero bytes to the pitch, which is a multiple of 4 and at most a chunk. Rows that already lie so
  * in RAM go as one range. The others are packed, whole rows to a chunk. */
-Cons32DeviceStatus gfx2_upload_rows(uint32_t vram, const uint8_t *source, uint32_t stride,
+AevumDeviceStatus gfx2_upload_rows(uint32_t vram, const uint8_t *source, uint32_t stride,
                                     uint32_t width, uint32_t rows, uint32_t pitch)
 {
     bool block = block_readable(source, (rows - 1u) * stride + width);
@@ -287,8 +287,8 @@ Cons32DeviceStatus gfx2_upload_rows(uint32_t vram, const uint8_t *source, uint32
     gfx2_pack_begin(vram);
     for (uint32_t row = 0; row < rows; row++) {
         if (CHUNK_BYTES - buffer.fill < pitch) {
-            Cons32DeviceStatus status = gfx2_pack_send(true);
-            if (status != CONS32_DEVICE_OK) {
+            AevumDeviceStatus status = gfx2_pack_send(true);
+            if (status != AEVUM_DEVICE_OK) {
                 return status;
             }
         }

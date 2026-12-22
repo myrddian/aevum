@@ -16,7 +16,7 @@
  * shadow stays true from one commit to the next. */
 
 typedef struct {
-    Cons32DeviceStatus status; /* OK until a span fails */
+    AevumDeviceStatus status; /* OK until a span fails */
     uint32_t words; /* bank words written */
 } Writer;
 
@@ -66,7 +66,7 @@ bool g2_shadow_holds(uint32_t n, const Gfx2Transfer *t)
 
 static uint32_t span_open(Writer *w)
 {
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
     uint32_t enabled = g2_guard_begin(&status);
 
     w->status = status;
@@ -77,15 +77,15 @@ static uint32_t span_open(Writer *w)
 static void slot_whole(Writer *w, uint32_t slot, const uint32_t *from, uint32_t used,
                        uint32_t *row)
 {
-    uint32_t words[CONS32_GFX2_SLOT_WORDS] = {0};
+    uint32_t words[AEVUM_GFX2_SLOT_WORDS] = {0};
 
     for (uint32_t i = 0; i < used; i++) {
         words[i] = from[i];
     }
     uint32_t enabled = span_open(w);
-    if (w->status == CONS32_DEVICE_OK) {
+    if (w->status == AEVUM_DEVICE_OK) {
         gfx2_slot_write(slot, words);
-        w->words += CONS32_GFX2_SLOT_WORDS;
+        w->words += AEVUM_GFX2_SLOT_WORDS;
         for (uint32_t i = 0; i < used; i++) {
             row[i] = from[i];
         }
@@ -105,9 +105,9 @@ static void slot_changed(Writer *w, uint32_t slot, const uint32_t *from, uint32_
     if (i == used) {
         return;
     }
-    volatile uint32_t *bank = CONS32_GFX2_SLOT(slot);
+    volatile uint32_t *bank = AEVUM_GFX2_SLOT(slot);
     uint32_t enabled = span_open(w);
-    if (w->status == CONS32_DEVICE_OK) {
+    if (w->status == AEVUM_DEVICE_OK) {
         for (; i < used; i++) {
             if (from[i] != row[i]) {
                 bank[i] = from[i];
@@ -122,7 +122,7 @@ static void slot_changed(Writer *w, uint32_t slot, const uint32_t *from, uint32_
 static void slot_put(Writer *w, uint32_t slot, const uint32_t *from, uint32_t used,
                      uint32_t *row, bool known)
 {
-    if (w->status != CONS32_DEVICE_OK) {
+    if (w->status != AEVUM_DEVICE_OK) {
         return;
     }
     if (known) {
@@ -140,7 +140,7 @@ static void surfaces_put(Writer *w, const G2PassHead *head)
         slot_put(w, GFX2_SLOT_OWNER_SURFACES + i, words, G2_SURFACE_USED, shadow.surface[i],
                  i < shadow.surfaces_known);
     }
-    if (w->status == CONS32_DEVICE_OK && shadow.surfaces_known < head->surfaces) {
+    if (w->status == AEVUM_DEVICE_OK && shadow.surfaces_known < head->surfaces) {
         shadow.surfaces_known = head->surfaces;
     }
     if (head->surfaces > shadow.surfaces_live) {
@@ -160,7 +160,7 @@ static void patch_transfers(Writer *w, const G2Part *part)
         if (part->same[i]) {
             continue;
         }
-        uint32_t first = g2_part_slot(i) * CONS32_GFX2_SLOT_WORDS;
+        uint32_t first = g2_part_slot(i) * AEVUM_GFX2_SLOT_WORDS;
         for (uint32_t j = 0; j < G2_SLOT_USED; j++) {
             uint32_t value = part->slot[i][j];
             if (value != shadow.slot[i][j]) {
@@ -203,7 +203,7 @@ static void transfers_put(Writer *w, const G2Part *part)
                      i < shadow.slots_known);
         }
     }
-    if (w->status == CONS32_DEVICE_OK && shadow.slots_known < count) {
+    if (w->status == AEVUM_DEVICE_OK && shadow.slots_known < count) {
         shadow.slots_known = count;
     }
 }
@@ -216,15 +216,15 @@ static void list_run(Writer *w, const uint32_t *words, uint32_t first, uint32_t 
     while (i < run && first + i < shadow.list_known && words[i] == shadow.list[first + i]) {
         i++;
     }
-    if (i == run || w->status != CONS32_DEVICE_OK) {
+    if (i == run || w->status != AEVUM_DEVICE_OK) {
         return;
     }
     uint32_t enabled = span_open(w);
-    if (w->status == CONS32_DEVICE_OK) {
+    if (w->status == AEVUM_DEVICE_OK) {
         for (; i < run; i++) {
             uint32_t at = first + i;
             if (at >= shadow.list_known || words[i] != shadow.list[at]) {
-                CONS32_GFX2_LIST[at] = words[i];
+                AEVUM_GFX2_LIST[at] = words[i];
                 shadow.list[at] = words[i];
                 w->words++;
             }
@@ -239,7 +239,7 @@ static void list_put(Writer *w, const G2Part *part)
     uint32_t count = part->words;
     uint32_t words[G2_SPAN_WORDS];
 
-    for (uint32_t done = 0; done <= count && w->status == CONS32_DEVICE_OK;) {
+    for (uint32_t done = 0; done <= count && w->status == AEVUM_DEVICE_OK;) {
         uint32_t run = 0;
         for (; run < G2_SPAN_WORDS && done + run <= count; run++) {
             uint32_t n = done + run;
@@ -248,7 +248,7 @@ static void list_put(Writer *w, const G2Part *part)
         list_run(w, words, GFX2_OWNER_FIRST + done, run);
         done += run;
     }
-    if (w->status == CONS32_DEVICE_OK && shadow.list_known < GFX2_OWNER_FIRST + count + 1u) {
+    if (w->status == AEVUM_DEVICE_OK && shadow.list_known < GFX2_OWNER_FIRST + count + 1u) {
         shadow.list_known = GFX2_OWNER_FIRST + count + 1u;
     }
 }
@@ -261,25 +261,25 @@ static void surfaces_withdraw(Writer *w, uint32_t used)
     uint32_t enabled = 0;
     bool open = false;
 
-    for (uint32_t i = used; i < shadow.surfaces_live && w->status == CONS32_DEVICE_OK; i++) {
+    for (uint32_t i = used; i < shadow.surfaces_live && w->status == AEVUM_DEVICE_OK; i++) {
         if (i < shadow.surfaces_known && shadow.surface[i][3] == 0) {
             continue;
         }
         if (!open) {
             enabled = span_open(w);
             open = true;
-            if (w->status != CONS32_DEVICE_OK) {
+            if (w->status != AEVUM_DEVICE_OK) {
                 break;
             }
         }
-        CONS32_GFX2_SLOT(GFX2_SLOT_OWNER_SURFACES + i)[3] = 0;
+        AEVUM_GFX2_SLOT(GFX2_SLOT_OWNER_SURFACES + i)[3] = 0;
         shadow.surface[i][3] = 0;
         w->words++;
     }
     if (open) {
         g2_guard_end(enabled);
     }
-    if (w->status == CONS32_DEVICE_OK) {
+    if (w->status == AEVUM_DEVICE_OK) {
         shadow.surfaces_live = used;
     }
 }
@@ -293,24 +293,24 @@ static void copy_views(Writer *w, const Gfx2Copies *copies)
     if (used > live) {
         shadow.copies_live = used;
     }
-    for (uint32_t i = 0; i < shadow.copies_live && w->status == CONS32_DEVICE_OK; i++) {
+    for (uint32_t i = 0; i < shadow.copies_live && w->status == AEVUM_DEVICE_OK; i++) {
         const Gfx2SurfaceKey *v = &copies->views[i];
         uint32_t data[4] = {v->base, v->size, v->stride, i < used ? v->word3 : 0};
         slot_put(w, GFX2_SLOT_SCENE_SURFACES + i, data, 4, shadow.surface[GFX2_OWNER_SURFACES + i],
                  i < shadow.copies_known);
     }
-    if (w->status == CONS32_DEVICE_OK) {
+    if (w->status == AEVUM_DEVICE_OK) {
         shadow.copies_live = used;
         shadow.copies_known = used;
     }
 }
 
-Cons32DeviceStatus g2_shadow_write(const G2Part *part, uint32_t *words)
+AevumDeviceStatus g2_shadow_write(const G2Part *part, uint32_t *words)
 {
-    Writer w = {CONS32_DEVICE_OK, 0};
+    Writer w = {AEVUM_DEVICE_OK, 0};
 
     if (part->generation != shadow.generation) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
     surfaces_put(&w, &part->head);
     transfers_put(&w, part);
@@ -318,7 +318,7 @@ Cons32DeviceStatus g2_shadow_write(const G2Part *part, uint32_t *words)
     surfaces_withdraw(&w, part->head.surfaces);
     copy_views(&w, &part->copies);
     *words += w.words;
-    if (w.status != CONS32_DEVICE_OK) {
+    if (w.status != AEVUM_DEVICE_OK) {
         g2_shadow_invalidate();
     }
     return w.status;

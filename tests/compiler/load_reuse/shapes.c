@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Value model shapes (docs/adr/0035-value-model.md), checked by run_load_reuse.sh. Each
+// Value model shapes (archive/adr/0035-value-model.md), checked by run_load_reuse.sh. Each
 //   // loads: FUNCTION WITH WITHOUT
 // line gives the number of load instructions in FUNCTION's -S code by default and with
 // --no-load-reuse. Each

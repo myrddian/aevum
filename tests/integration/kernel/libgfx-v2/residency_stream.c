@@ -29,9 +29,9 @@ static int32_t scene_320(void)
  * three rows lie where BG0's block begins, so each band loads those rows of each group again,
  * and nothing else: the first streamed frame loads the rest once, which is far less than a
  * load of both blocks in each band, and the frames after it load less than one block in all. */
-static int32_t reloads_overwritten_rows(Cons32GfxFrame *resident, Cons32GfxFrame *steady)
+static int32_t reloads_overwritten_rows(AevumGfxFrame *resident, AevumGfxFrame *steady)
 {
-    Cons32GfxFrame first, repeat;
+    AevumGfxFrame first, repeat;
 
     PART(residency_ground(0, 0, 1));
     PART(residency_ground(1, 1, 1));
@@ -58,7 +58,7 @@ static int32_t reloads_overwritten_rows(Cons32GfxFrame *resident, Cons32GfxFrame
  * first rows the sprites' group wrote over: BG1's block and both maps were kept. */
 static int32_t keeps_what_it_loaded_once(void)
 {
-    Cons32GfxFrame touched, repeat, back;
+    AevumGfxFrame touched, repeat, back;
 
     OK(gfx_tile_upload(1029, (const uint8_t *)residency_tiles, 32));
     PART(residency_shown(&touched));
@@ -75,7 +75,7 @@ static int32_t keeps_what_it_loaded_once(void)
 
 int32_t residency_streamed(void)
 {
-    Cons32GfxFrame resident, steady;
+    AevumGfxFrame resident, steady;
 
     PART(scene_640());
     PART(reloads_overwritten_rows(&resident, &steady));
@@ -89,7 +89,7 @@ int32_t residency_streamed(void)
  * sprite budget. */
 static int32_t whole_tram_runs(uint32_t count)
 {
-    Cons32GfxSprite sprite = {-500, 20, 0, 0, 0, 64, 32, CONS32_GFX_SPRITE_ENABLE, 0, 1,
+    AevumGfxSprite sprite = {-500, 20, 0, 0, 0, 64, 32, AEVUM_GFX_SPRITE_ENABLE, 0, 1,
                               {65536, 0, 0, 65536}, {0, 0, 0, 0}};
 
     OK(gfx_sprites_disable(0, 128));
@@ -107,7 +107,7 @@ static int32_t whole_tram_runs(uint32_t count)
  * eight and a half: the scene is refused, nothing is committed, and the next scene is drawn. */
 static int32_t cost_cap(void)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     PART(whole_tram_runs(5));
     PART(residency_shown(&frame));
@@ -126,15 +126,15 @@ static int32_t cost_cap(void)
  * 2,560 commands, and are refused. The same sprites, all plain, are 1,280 and are drawn. */
 static int32_t commands_cap(void)
 {
-    Cons32GfxSprite sprite = {0, 20, 0, 0, 4096, 1, 1, CONS32_GFX_SPRITE_ENABLE, 0, 1,
+    AevumGfxSprite sprite = {0, 20, 0, 0, 4096, 1, 1, AEVUM_GFX_SPRITE_ENABLE, 0, 1,
                               {65536, 0, 0, 65536}, {0, 0, 8, 8}};
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     for (uint32_t pass = 0; pass < 2u; pass++) {
         for (uint32_t i = 0; i < 128u; i++) {
             sprite.x = 4 * (int32_t)i;
-            sprite.flags = CONS32_GFX_SPRITE_ENABLE |
-                           (pass == 0 && (i & 1u) != 0 ? CONS32_GFX_SPRITE_AFFINE : 0u);
+            sprite.flags = AEVUM_GFX_SPRITE_ENABLE |
+                           (pass == 0 && (i & 1u) != 0 ? AEVUM_GFX_SPRITE_AFFINE : 0u);
             OK(gfx_scene_sprite(i, &sprite));
         }
         if (pass == 0) {

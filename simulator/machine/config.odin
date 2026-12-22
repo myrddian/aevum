@@ -7,7 +7,7 @@
 package machine
 
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The machine configuration of C/Odin ABI v22 (spec/abi/c-odin-v22.md, Creating a machine): the
 // graphics selection and the four sizes of the V2 device. A machine is given one at init and
@@ -43,7 +43,7 @@ EMULATOR_2_MIN_CONFIG :: Machine_Config {
 // Every device array length comes from here, never from cpu.DEVICE_BYTES (ABI v22 ruling A7).
 config_device_bytes :: proc(config: Machine_Config) -> int {
 	return int(
-		cpu.cons32_devices_bytes(
+		cpu.aevum_devices_bytes(
 			config.graphics,
 			config.tram_input,
 			config.tram_map,

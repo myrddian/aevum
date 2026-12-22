@@ -21,11 +21,11 @@ HEADERS = {".c32u": b"C32U\x03\0\0\0", ".c32n": b"C32N\x06\0\0\0"}
 
 
 def rebuild(root):
-    subprocess.run(["make", "-C", root, "CC=clang", "build/cons32cc",
-                    "build/cons32-microasm", "build/native-stack-v6.c32u"], check=True)
+    subprocess.run(["make", "-C", root, "CC=clang", "build/aevumcc",
+                    "build/aevum-microasm", "build/native-stack-v6.c32u"], check=True)
     build = root / "build"
-    asm = build / "cons32-microasm"
-    subprocess.run([build / "cons32cc", "--compile-all", "-nostart", GUEST,
+    asm = build / "aevum-microasm"
+    subprocess.run([build / "aevumcc", "--compile-all", "-nostart", GUEST,
                     "-o", build / "guest.c32n"], check=True)
     images = {
         "stack.c32u": (build / "native-stack-v6.c32u").read_bytes(),

@@ -43,7 +43,7 @@ static uint32_t taken; /* bit n: F1 + n is down as a key the kernel took, so its
 void input_init(void)
 {
     input_queues_init();
-    *CONS32_IRQ_ENABLE |= IRQ_INPUT;
+    *AEVUM_IRQ_ENABLE |= IRQ_INPUT;
 }
 
 static uint32_t held_bit(uint32_t scancode)

@@ -8,7 +8,7 @@ package microassembler
 
 import "core:strings"
 import "core:testing"
-import "cons32:microcode"
+import "aevum:microcode"
 
 // The depth syntax of ADR 0033: DEEP as an L operand, DEEP and XCHG as destinations, with a
 // fixed depth suffix .0 to .63 or none for the operand latch (A field 255).

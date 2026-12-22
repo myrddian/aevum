@@ -12,7 +12,7 @@ import "core:encoding/endian"
 import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 FS_TOOL_COUNT :: 3
 FS_METADATA_TOOL_COUNT :: 2

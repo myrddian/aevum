@@ -95,7 +95,7 @@ void lisp_device_park(LispProcess *process, bool hardware_wait)
 {
     process->yield = true;
     if (hardware_wait) {
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
         lisp_device_wait_hardware(process);
 #else
         process->wake = TimeMs() + 1u;
@@ -171,7 +171,7 @@ static void start_call(LispWorld *world, LispProcess *process, LispFrame *frame,
 {
     if (!allowed(world, process, signature)) {
         if (world->error == NULL) {
-            lisp_device_status(world, process, frame, CONS32_DEVICE_BUSY);
+            lisp_device_status(world, process, frame, AEVUM_DEVICE_BUSY);
         }
         return;
     }
@@ -188,9 +188,9 @@ static void start_call(LispWorld *world, LispProcess *process, LispFrame *frame,
         lisp_store(world, &frame->slots[2], box);
     }
     int32_t status = lisp_device_invoke(signature->target, call->count, call->words);
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (signature->action == DEVICE_SOUND_AWAIT && status >= 0) {
-        if (status == CONS32_DEVICE_PENDING) {
+        if (status == AEVUM_DEVICE_PENDING) {
             lisp_return_frame(world, process, LISP_NIL);
         } else if (lisp_device_wait_sound(process, call->output[0], call->output[1])) {
             frame->index = call->output[0];
@@ -204,32 +204,32 @@ static void start_call(LispWorld *world, LispProcess *process, LispFrame *frame,
 #endif
     if (signature->action == DEVICE_VALUE) {
         call->output[0] = (uint32_t)status;
-        status = CONS32_DEVICE_OK;
+        status = AEVUM_DEVICE_OK;
     }
     if (status >= 0 && opening(signature->action)) {
         claim(world, signature, process);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         if (signature->action == DEVICE_MOD_LOAD) {
             continue_call(world, process, frame, signature, call);
         } else {
             finish(world, process, frame, signature, call, box);
         }
-    } else if (status == CONS32_DEVICE_PENDING && continued(signature->action)) {
+    } else if (status == AEVUM_DEVICE_PENDING && continued(signature->action)) {
         continue_call(world, process, frame, signature, call);
-    } else if (status == CONS32_DEVICE_PENDING && signature->action == DEVICE_POLL) {
+    } else if (status == AEVUM_DEVICE_PENDING && signature->action == DEVICE_POLL) {
         lisp_return_frame(world, process, LISP_NIL);
     } else {
         lisp_device_status(world, process, frame, status);
     }
 }
 
-static Cons32DeviceStatus gfx_advance(LispWorld *world, LispFrame *frame, uint32_t *result,
+static AevumDeviceStatus gfx_advance(LispWorld *world, LispFrame *frame, uint32_t *result,
                                       uint32_t *wait)
 {
-    Cons32GfxProgress progress;
-    Cons32DeviceStatus status = gfx_progress(&progress);
-    if (status != CONS32_DEVICE_PENDING) {
+    AevumGfxProgress progress;
+    AevumDeviceStatus status = gfx_progress(&progress);
+    if (status != AEVUM_DEVICE_PENDING) {
         return status;
     }
     const uint8_t *data = NULL;
@@ -238,11 +238,11 @@ static Cons32DeviceStatus gfx_advance(LispWorld *world, LispFrame *frame, uint32
         data = lisp_device_slice(world, &slice, progress.offset, progress.length);
         if (data == NULL) {
             world->devices->cancel_gfx = true;
-            return CONS32_DEVICE_INVALID;
+            return AEVUM_DEVICE_INVALID;
         }
     }
     status = gfx_step(data, progress.length, result);
-    if (status == CONS32_DEVICE_PENDING && gfx_progress(&progress) == CONS32_DEVICE_PENDING) {
+    if (status == AEVUM_DEVICE_PENDING && gfx_progress(&progress) == AEVUM_DEVICE_PENDING) {
         *wait = progress.wait;
     }
     return status;
@@ -251,19 +251,19 @@ static Cons32DeviceStatus gfx_advance(LispWorld *world, LispFrame *frame, uint32
 static void advance(LispWorld *world, LispProcess *process, LispFrame *frame,
                     const DeviceSignature *signature, DeviceCall *call)
 {
-    Cons32DeviceStatus status;
-    uint32_t wait = CONS32_GFX_WAIT_NONE;
+    AevumDeviceStatus status;
+    uint32_t wait = AEVUM_GFX_WAIT_NONE;
     if (signature->action == DEVICE_MOD_LOAD) {
         status = snd_mod_load_step(&call->output[0]);
     } else if (signature->action == DEVICE_GFX_FENCE) {
         status = gfx_scene_poll(frame->index);
-        wait = CONS32_GFX_WAIT_RENDER;
+        wait = AEVUM_GFX_WAIT_RENDER;
     } else {
         status = gfx_advance(world, frame, &call->output[0], &wait);
     }
-    if (status == CONS32_DEVICE_PENDING) {
-        lisp_device_park(process, wait != CONS32_GFX_WAIT_NONE);
-    } else if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_PENDING) {
+        lisp_device_park(process, wait != AEVUM_GFX_WAIT_NONE);
+    } else if (status == AEVUM_DEVICE_OK) {
         finish(world, process, frame, signature, call, LISP_NIL);
     } else {
         if (signature->action == DEVICE_GFX_OPEN) {
@@ -278,7 +278,7 @@ void lisp_device_step(LispWorld *world, LispProcess *process, LispFrame *frame)
 {
     const DeviceSignature *signature = frame_signature(frame);
     DeviceCall call;
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (frame->phase == DEVICE_PROGRESS && signature->action == DEVICE_SOUND_AWAIT) {
         if (!lisp_device_wait_sound(process, frame->index, frame->limit)) {
             lisp_return_frame(world, process, LISP_TRUE);

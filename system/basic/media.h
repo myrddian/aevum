@@ -4,11 +4,11 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_BASIC_MEDIA_H
-#define CONS32_BASIC_MEDIA_H
+#ifndef AEVUM_BASIC_MEDIA_H
+#define AEVUM_BASIC_MEDIA_H
 
 #include "basic.h"
-#include <cons32_scene2.h>
+#include <aevum_scene2.h>
 
 enum { GROUP, RGB_VALUE, HELD_KEY, TAP_KEY, JOYSTICK, SPRITE_X, SPRITE_Y };
 typedef enum {

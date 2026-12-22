@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "cons32.h"
+#include "aevum.h"
 
 /* SCREEN, for the console call tests: it clears the screen, puts an X at column 10 of row 5
  * and a Z in the last cell, tries cells and cursor positions off the screen, which change
@@ -34,7 +34,7 @@ int main(void)
     ConSize(NULL, NULL);
     ConSize((int32_t *)DEVICES, (int32_t *)DEVICES);
     ConSize(&w, &h);
-    cons32_print("here %d %d %02x\n", w, h, CONS32_TEXT_RAM[2 * (5 * 80 + 10) + 1]);
+    aevum_print("here %d %d %02x\n", w, h, AEVUM_TEXT_RAM[2 * (5 * 80 + 10) + 1]);
     return 0;
 }
 

@@ -7,7 +7,7 @@
 #include "seq_internal.h"
 #include "machine_profile.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #define SQ_FOREVER 0xffffffffu
 
 static bool check_wait(const SeqJob *job, uint32_t now)
@@ -59,7 +59,7 @@ void seq_interrupt(void)
                 receive(&seq_jobs[i], i);
             }
         }
-        *CONS32_IRQ_ACK = IRQ_SEQ;
+        *AEVUM_IRQ_ACK = IRQ_SEQ;
         seq_reap();
         return;
     }
@@ -69,7 +69,7 @@ void seq_interrupt(void)
             receive(&seq_jobs[i], i);
         }
     }
-    *CONS32_IRQ_ACK = IRQ_SEQ;
+    *AEVUM_IRQ_ACK = IRQ_SEQ;
     seq_reap();
 }
 

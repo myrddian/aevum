@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Review Focus 5 of the glyph-plane plan: a STORE, a MOVEW and a MOVER into the Blitter's
 // destination during a blit each wait, complete on the edge after the blit retires with the

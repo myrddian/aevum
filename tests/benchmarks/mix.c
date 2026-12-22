@@ -76,7 +76,7 @@ int main(void)
     for (i = 0; i < ITEMS; i++) {
         checksum = checksum * 5u + values[i];
     }
-    return (int)(checksum ^ hash_string("CONS-32 native profiling benchmark") ^ walk());
+    return (int)(checksum ^ hash_string("AEVUM native profiling benchmark") ^ walk());
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

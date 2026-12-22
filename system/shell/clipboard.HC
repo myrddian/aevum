@@ -6,7 +6,7 @@
 
 // The GUI clipboard holds the editable command without its prompt. Paste is one
 // edit. Never treat a clipboard newline as a request to execute a command.
-#include <cons32_gui.h>
+#include <aevum_gui.h>
 
 static U0 PasteDraft(class EditableLine *edit)
 {

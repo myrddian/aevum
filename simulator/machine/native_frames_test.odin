@@ -7,7 +7,7 @@
 package machine
 
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // Stack shuffles, indirect calls and frames of native ISA v2 (spec/isa/native-v2.md). The v2
 // layout starts with DSP = DS_BASE = 00F00000, RSP = RS_BASE = FP = 01000000.

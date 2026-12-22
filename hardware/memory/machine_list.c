@@ -37,7 +37,7 @@ MachinePort machine_port(const Cpu *cpu)
             .source = request->channel + 2,
         };
     }
-    return (MachinePort){.bus = cpu->bus, .source = cpu->bus.command != CONS32_BUS_IDLE};
+    return (MachinePort){.bus = cpu->bus, .source = cpu->bus.command != AEVUM_BUS_IDLE};
 }
 
 ListDeviceView machine_list_device_view(const Cpu *cpu, const uint8_t *devices, uint32_t ram_bytes)
@@ -137,7 +137,7 @@ void machine_list_idle_cooldown(Cpu *cpu)
     }
 }
 
-/* cons32_machine probes every F0 address except directly selected peripherals.
+/* aevum_machine probes every F0 address except directly selected peripherals.
  * Even holes inside a system page bypass the graphics probe. */
 static bool compact_direct_io(uint32_t address)
 {
@@ -151,7 +151,7 @@ static bool compact_direct_io(uint32_t address)
     default:
         return (address >= 0xf0056000 && address < 0xf005600c) ||
                (address >= 0xf0057000 && address < 0xf00582c0) ||
-               (address >= CONS32_IRQ_BASE && address < CONS32_IRQ_BASE + 12) ||
+               (address >= AEVUM_IRQ_BASE && address < AEVUM_IRQ_BASE + 12) ||
                address == LIST_CONTROL_BASE + 0x18;
     }
 }
@@ -172,10 +172,10 @@ uint64_t machine_compact_cycle(uint8_t *devices, BusState bus, bool list)
         }
         bus.waited -= 3;
     }
-    if (bus.address < CONS32_MMIO_END) {
-        return cons32_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, list);
+    if (bus.address < AEVUM_MMIO_END) {
+        return aevum_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, list);
     }
-    return cons32_video_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, bus.waited, list);
+    return aevum_video_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, bus.waited, list);
 }
 
 static uint64_t port_device_cycle(Cpu *cpu, uint8_t *devices, uint32_t ram_bytes, MachinePort port)
@@ -191,24 +191,24 @@ static uint64_t port_device_cycle(Cpu *cpu, uint8_t *devices, uint32_t ram_bytes
     if (!list && bus.address >= LIST_CONTROL_BASE && bus.address - LIST_CONTROL_BASE < LIST_CONTROL_SIZE) {
         ListDeviceView view = machine_list_device_view(cpu, devices, ram_bytes);
         return list_control_access(&cpu->list, devices, &view, bus.command, bus.address, bus.data,
-                                   bus.lanes, CONS32_BUS_PROFILE_V5_1);
+                                   bus.lanes, AEVUM_BUS_PROFILE_V5_1);
     }
-    if (!list && bus.address >= CONS32_IRQ_BASE && bus.address <= CONS32_IRQ_BASE + 8) {
-        return cons32_devices_seq_irq_access(devices, bus.command, bus.address, bus.data, bus.lanes,
-                                             CONS32_BUS_PROFILE_V5_1);
+    if (!list && bus.address >= AEVUM_IRQ_BASE && bus.address <= AEVUM_IRQ_BASE + 8) {
+        return aevum_devices_seq_irq_access(devices, bus.command, bus.address, bus.data, bus.lanes,
+                                             AEVUM_BUS_PROFILE_V5_1);
     }
     if (bus.address >= DISK_BASE && bus.address <= ADAPTER_END_ADDRESS) {
         if (list) {
             return list_disk_read_word(&cpu->list, devices, &cpu->list_bus.request);
         }
-        if (bus.command == CONS32_BUS_WRITE &&
+        if (bus.command == AEVUM_BUS_WRITE &&
             list_disk_cpu_write_locked(&cpu->list, bus.address, bus.lanes)) {
             return BUS_REFUSAL(BUSY);
         }
     }
     /* Large graphics windows check authorization on their ordinary completion edge. */
-    if (bus.address < CONS32_MMIO_END || bus.waited != 0) {
-        if (bus.command == CONS32_BUS_WRITE) {
+    if (bus.address < AEVUM_MMIO_END || bus.waited != 0) {
+        if (bus.command == AEVUM_BUS_WRITE) {
             const ListRequest *request = list ? &cpu->list_bus.request : NULL;
             uint64_t console = list_console_guard(&cpu->list, bus.address, bus.data, bus.lanes,
                                                   request);
@@ -217,16 +217,16 @@ static uint64_t port_device_cycle(Cpu *cpu, uint8_t *devices, uint32_t ram_bytes
             }
         }
         uint64_t guarded = list ? list_video_bus_list(&cpu->list, devices, &cpu->list_bus.request) :
-                           bus.command == CONS32_BUS_WRITE ?
+                           bus.command == AEVUM_BUS_WRITE ?
                                list_video_bus_cpu(&cpu->list, devices, bus.address, bus.data, bus.lanes) : 0;
         if (guarded != 0) {
             return guarded;
         }
     }
-    if (bus.address < CONS32_MMIO_END) {
-        return cons32_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, list);
+    if (bus.address < AEVUM_MMIO_END) {
+        return aevum_devices_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, list);
     }
-    return cons32_video_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, bus.waited,
+    return aevum_video_bus_v8(devices, bus.command, bus.address, bus.data, bus.lanes, bus.waited,
                                list);
 }
 
@@ -245,7 +245,7 @@ static void tick_and_events(Cpu *cpu, uint8_t *devices, const ListDeviceView *at
     list_events(&cpu->list, at_arm, &after_tick, armed);
     list_sample_events(&cpu->list, &after_tick);
     if (list_irq_pending(&cpu->list)) {
-        cons32_devices_seq_irq(devices);
+        aevum_devices_seq_irq(devices);
     }
 }
 
@@ -272,11 +272,11 @@ uint32_t machine_list_edge(Cpu *cpu, uint8_t *ram, const uint8_t *rom, uint32_t 
     BusState bus = port.bus;
     bool compact = graphics_is_compact(devices);
     ListPcmView pcm = compact ? (ListPcmView){0} : list_pcm_view(&cpu->list, devices);
-    *reply = machine_device_selected(bus.address, devices) && bus.command != CONS32_BUS_IDLE ?
+    *reply = machine_device_selected(bus.address, devices) && bus.command != AEVUM_BUS_IDLE ?
              port_device_cycle(cpu, devices, ram_bytes, port) :
-             cons32_memory_cycle(ram, rom, ram_bytes, bus.command, bus.address, bus.data, bus.lanes,
+             aevum_memory_cycle(ram, rom, ram_bytes, bus.command, bus.address, bus.data, bus.lanes,
                                   bus.waited);
-    bool presented = bus.command != CONS32_BUS_IDLE;
+    bool presented = bus.command != AEVUM_BUS_IDLE;
     if (compact) {
         uint32_t event = compact_list_bus_edge(cpu, *reply, ram_bytes, presented, devices);
         devices_tick_profile(devices, profile);

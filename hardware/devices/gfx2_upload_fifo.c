@@ -48,7 +48,7 @@ uint64_t gfx2_upload_push(uint8_t *state, bool write, uint32_t data, uint32_t la
     if (remaining == 0) {
         gfx2_word_write(state, GFX2_UPLOAD_STATE, GFX2_UPLOAD_DRAINING);
     }
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 /* Writes the oldest word to VRAM at the next address of the recorded range. Fail closed: a word

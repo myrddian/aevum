@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_LISP_READER_H
-#define CONS32_LISP_READER_H
+#ifndef AEVUM_LISP_READER_H
+#define AEVUM_LISP_READER_H
 
 #include "source.h"
 

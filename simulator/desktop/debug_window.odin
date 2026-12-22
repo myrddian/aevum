@@ -6,10 +6,10 @@
 
 package desktop
 
-import "cons32:simulator/debugui"
+import "aevum:simulator/debugui"
 import sdl "vendor:sdl2"
 
-// The debug window's SDL side (docs/adr/0014-host-debugger.md): the window and its renderer, the
+// The debug window's SDL side (archive/adr/0014-host-debugger.md): the window and its renderer, the
 // 8 x 16 font as a texture and the Draw that debugui renders through. debug_input.odin turns SDL
 // events into the held-state debugui.Input. debugui itself never calls SDL.
 //
@@ -18,7 +18,7 @@ import sdl "vendor:sdl2"
 // samples its nearest texel, so every glyph pixel is a sharp square of device pixels. Layout, clip
 // rectangles and mouse positions stay in points.
 
-DEBUG_TITLE :: "CONS-32 Debugger"
+DEBUG_TITLE :: "AEVUM Debugger"
 DEBUG_WIDTH :: 1600
 DEBUG_HEIGHT :: 1000
 DEBUG_MIN_WIDTH :: 640

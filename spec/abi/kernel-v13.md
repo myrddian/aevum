@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v13 · Programmable audio discovery
+# ÆVUM kernel ABI v13 · Programmable audio discovery
 
 This extension to [kernel v12](kernel-v12.md) appends
 `U32 SoundDspVersion()` at profile export index 124, after `ConScrollback`.

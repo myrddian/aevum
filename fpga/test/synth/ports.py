@@ -6,7 +6,7 @@ from xml.etree import ElementTree
 
 xml = ElementTree.parse(sys.argv[1])
 ports = {}
-for pin in xml.findall(".//module[@name='cons32_synth']/var[@dir]"):
+for pin in xml.findall(".//module[@name='aevum_synth']/var[@dir]"):
     typ = xml.find(".//typetable/basicdtype[@id='%s']" % pin.get("dtype_id"))
     width = int(typ.get("left", "0")) - int(typ.get("right", "0")) + 1
     ports[pin.get("name")] = (pin.get("dir"), width)

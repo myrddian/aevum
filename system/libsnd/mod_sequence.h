@@ -4,8 +4,8 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SND_MOD_SEQUENCE_H
-#define CONS32_SND_MOD_SEQUENCE_H
+#ifndef AEVUM_SND_MOD_SEQUENCE_H
+#define AEVUM_SND_MOD_SEQUENCE_H
 
 #include "schedule.h"
 

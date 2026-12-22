@@ -5,11 +5,11 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# cons32cc optimisations
+# aevumcc optimisations
 
-This is the list of known optimisations in `cons32cc`: those that are on, those behind a flag,
+This is the list of known optimisations in `aevumcc`: those that are on, those behind a flag,
 and candidates still open. Update it in the same change that adds, enables
-or drops an optimisation. Gains come from [the perf log](research/perf-log.md) and are measured,
+or drops an optimisation. Gains come from [the perf log](../archive/research/perf-log.md) and are measured,
 never asserted in tests.
 
 ## Rule: track values by default, mark the exceptions
@@ -19,7 +19,7 @@ untagged object, as C allows. An object that an interrupt, another task or a dev
 behind the code's back is the exception: it is tagged `__shared` (or `volatile`), or `__device`
 for a hardware register, and only then is every access a fresh read. Code must not rely on
 re-reads of objects that aren't marked (owner's direction, 2026-11-30). The tags, the classes and
-the table are in [ADR 0035](adr/0035-value-model.md).
+the table are in [ADR 0035](../archive/adr/0035-value-model.md).
 
 To do this the code generator needs a model, not pattern matching:
 
@@ -32,11 +32,11 @@ To do this the code generator needs a model, not pattern matching:
 | Optimisation | What it does | Off switch | Measured | Record |
 | --- | --- | --- | --- | --- |
 | Call-free loops in functions with saves | Carries initialized, non-escaping integer locals in private registers between a single entry and exit. Returns modified locals to their frame before the next call. | `--no-stack-locals` | See the register loop regression fixture | [Calling convention](../spec/abi/c-calling-v7.md#calls) |
-| SSA optimisation and placement | Lifts eligible functions, optimises values and loops, places values on the data stack, closes dead slots and folds immediate ADD updates. Can select the frame-based backend per function. | `--no-ssa` or `make CONS32CC_SSA=0` | 1.70% fewer clocks across four fixed workloads, 10,258 fewer full-console spills | [ADR 0037](adr/0037-default-ssa.md) |
-| Peephole bundle | Conditions as jumps, `a != b` as `SUB; JZ`, constant folding, no mask before a narrow store, symbol plus offset as one addend, pure operands reordered instead of swapped, and more | none | loader −15.6 %, boot −10.5 %, REPL −7.1 %, `.text` −9 to −14 % | [perf log 2026-11-30](research/perf-log.md), study fix 3 |
-| Stack exchange use | `PICK n` / `PUT n` / `XCH n` at 1 clock to depth 62; `SWAP` kept as `XCH 1`'s short form | none (ISA) | see the next row | [ADR 0033](adr/0033-stack-exchange.md) |
-| Stack-resident locals | Up to 12 word locals per function kept on the data stack; parameters stay where the caller pushed them; `ENTER`/`LEAVE` dropped when no frame access is left | `--no-stack-locals` | loader −29 %, boot −37 %, REPL −43 %, ConClear −45 % | [ADR 0034](adr/0034-stack-resident-locals.md) |
-| Straight-line value reuse | Track untagged values across safe operations with stack-resident locals. Stores invalidate overlapping values. Volatile, shared and device accesses stay fresh. | `--no-load-reuse` | DUEL loader −1.2% instructions, REPL −0.4% instructions | [ADR 0035 and tag audit](adr/0035-value-model.md) |
+| SSA optimisation and placement | Lifts eligible functions, optimises values and loops, places values on the data stack, closes dead slots and folds immediate ADD updates. Can select the frame-based backend per function. | `--no-ssa` or `make AEVUMCC_SSA=0` | 1.70% fewer clocks across four fixed workloads, 10,258 fewer full-console spills | [ADR 0037](../archive/adr/0037-default-ssa.md) |
+| Peephole bundle | Conditions as jumps, `a != b` as `SUB; JZ`, constant folding, no mask before a narrow store, symbol plus offset as one addend, pure operands reordered instead of swapped, and more | none | loader −15.6 %, boot −10.5 %, REPL −7.1 %, `.text` −9 to −14 % | [perf log 2026-11-30](../archive/research/perf-log.md), study fix 3 |
+| Stack exchange use | `PICK n` / `PUT n` / `XCH n` at 1 clock to depth 62; `SWAP` kept as `XCH 1`'s short form | none (ISA) | see the next row | [ADR 0033](../archive/adr/0033-stack-exchange.md) |
+| Stack-resident locals | Up to 12 word locals per function kept on the data stack; parameters stay where the caller pushed them; `ENTER`/`LEAVE` dropped when no frame access is left | `--no-stack-locals` | loader −29 %, boot −37 %, REPL −43 %, ConClear −45 % | [ADR 0034](../archive/adr/0034-stack-resident-locals.md) |
+| Straight-line value reuse | Track untagged values across safe operations with stack-resident locals. Stores invalidate overlapping values. Volatile, shared and device accesses stay fresh. | `--no-load-reuse` | DUEL loader −1.2% instructions, REPL −0.4% instructions | [ADR 0035 and tag audit](../archive/adr/0035-value-model.md) |
 
 ## Behind a flag
 
@@ -53,7 +53,7 @@ The older experimental switches have narrower coverage.
 
 ## Candidates
 
-From the [codegen study](research/codegen-study-2026-11-30.md) and later analysis. Estimates are not
+From the [codegen study](../archive/research/codegen-study-2026-11-30.md) and later analysis. Estimates are not
 measurements.
 
 | Candidate | Needs ISA? | Notes |

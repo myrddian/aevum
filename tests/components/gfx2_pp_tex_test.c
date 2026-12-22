@@ -74,7 +74,7 @@ static void run_frame(uint8_t *state)
     uint32_t committed = gfx2_reg(state, COMMIT_COST);
     gfx2_run_frame(state);
     assert(gfx2_reg(state, FRAME_COST) == committed);
-    assert(cons32_devices_valid(state) == 1);
+    assert(aevum_devices_valid(state) == 1);
 }
 
 static uint8_t pixel(uint8_t *state, uint32_t x, uint32_t y)
@@ -332,19 +332,19 @@ static void managed_tex(void)
     gfx2_run_frame(state);
     assert(pixel(state, 0, 0) == 67);
     assert(gfx2_reg(state, FRAME_COST) == cost + 48);
-    uint32_t summary[CONS32_GFX_TIMELINE_SUMMARY_WORDS];
-    assert(cons32_gfx_timeline(state, GFX2_READ_ACTIVE_LIST, 0, NULL, 0, summary));
+    uint32_t summary[AEVUM_GFX_TIMELINE_SUMMARY_WORDS];
+    assert(aevum_gfx_timeline(state, GFX2_READ_ACTIVE_LIST, 0, NULL, 0, summary));
     assert(summary[GFX2_TL_COST] == cost + 48 && summary[GFX2_TL_TOTAL_BYTES] == 384);
-    assert(cons32_devices_valid(state));
+    assert(aevum_devices_valid(state));
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
     run_frame(state);
     assert(pixel(state, 0, 0) == 67);
     gfx2_ticks(state, gfx2_edges_to_vblank(state));
 
-    assert(gfx2_write(state, GFX2_PAGE + 0x340, base) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_PAGE + 0x344, 4) == CONS32_BUS_READY);
-    assert(gfx2_write(state, GFX2_PAGE + 0x348, 1) == CONS32_BUS_READY);
-    assert(cons32_video_bus(state, CONS32_BUS_WRITE, 0xf0270000, 97, 15, 1) == CONS32_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x340, base) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x344, 4) == AEVUM_BUS_READY);
+    assert(gfx2_write(state, GFX2_PAGE + 0x348, 1) == AEVUM_BUS_READY);
+    assert(aevum_video_bus(state, AEVUM_BUS_WRITE, 0xf0270000, 97, 15, 1) == AEVUM_BUS_READY);
     gfx2_ticks(state, 8);
     assert(gfx2_commit(state) == 0);
     gfx2_run_frame(state);

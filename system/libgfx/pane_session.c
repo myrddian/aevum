@@ -21,27 +21,27 @@ bool gfx_pane_console(void)
     return ConSurface(0, NULL, NULL, NULL) == 0;
 }
 
-Cons32DeviceStatus gfx_hardware_idle(void)
+AevumDeviceStatus gfx_hardware_idle(void)
 {
-    Cons32DeviceStatus status = gfx_idle();
-    if (status == CONS32_DEVICE_OK && gfx_state.pane) {
-        return CONS32_GFX_REFUSED;
+    AevumDeviceStatus status = gfx_idle();
+    if (status == AEVUM_DEVICE_OK && gfx_state.pane) {
+        return AEVUM_GFX_REFUSED;
     }
     return status;
 }
 
 /* gfx_open_begin has validated mode and flags and found no session open. Only
- * CONS32_GFX_DEFAULT opens a pane: the hardware modes belong to full-screen programs. */
-Cons32DeviceStatus gfx_pane_open(uint32_t mode)
+ * AEVUM_GFX_DEFAULT opens a pane: the hardware modes belong to full-screen programs. */
+AevumDeviceStatus gfx_pane_open(uint32_t mode)
 {
-    if (mode != CONS32_GFX_DEFAULT) {
-        return CONS32_GFX_REFUSED;
+    if (mode != AEVUM_GFX_DEFAULT) {
+        return AEVUM_GFX_REFUSED;
     }
     uint8_t *pixels = NULL;
     int32_t width = 0;
     int32_t height = 0;
     if (ConSurface(0, &pixels, &width, &height) != 0) {
-        return CONS32_DEVICE_INVALID;
+        return AEVUM_DEVICE_INVALID;
     }
 
     gfx_job_begin(GFX_NONE);
@@ -59,18 +59,18 @@ Cons32DeviceStatus gfx_pane_open(uint32_t mode)
     gfx_state.drawn = gfx_box(0, 0, 0, 0);
     gfx_state.presents = 0;
     gfx_damage_reset();
-    gfx_state.logic = CONS32_GFX_REPLACE;
+    gfx_state.logic = AEVUM_GFX_REPLACE;
     gfx_state.queue_open = false;
     gfx_state.queue_handle = 0;
     gfx_state.opened = true;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Like v1's close, it also ends an upload that is still taking steps. */
-Cons32DeviceStatus gfx_pane_close(void)
+AevumDeviceStatus gfx_pane_close(void)
 {
-    if (gfx_access() != CONS32_DEVICE_OK || !gfx_state.opened) {
-        return CONS32_DEVICE_INVALID;
+    if (gfx_access() != AEVUM_DEVICE_OK || !gfx_state.opened) {
+        return AEVUM_DEVICE_INVALID;
     }
     gfx_job_begin(GFX_NONE);
     gfx_pane_release_all();
@@ -80,7 +80,7 @@ Cons32DeviceStatus gfx_pane_close(void)
     gfx_state.detached = false;
     gfx_state.opened = false;
     gfx_state.owner = 0;
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Adds a box the session drew to the union that the next present reports. */
@@ -102,11 +102,11 @@ void gfx_pane_mark(const GfxBox *box)
 
 /* Marks the union of the drawing since the last present with ConDamage. The fence counts the
  * session's presents from 1. A console freed under the session is no longer the caller's, so
- * ConDamage's -4 comes back as CONS32_DEVICE_INVALID. */
-Cons32DeviceStatus gfx_pane_present(uint32_t *fence)
+ * ConDamage's -4 comes back as AEVUM_DEVICE_INVALID. */
+AevumDeviceStatus gfx_pane_present(uint32_t *fence)
 {
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     GfxBox *drawn = &gfx_state.drawn;
@@ -114,7 +114,7 @@ Cons32DeviceStatus gfx_pane_present(uint32_t *fence)
         int32_t marked = ConDamage(0, drawn->left, drawn->top, drawn->right - drawn->left,
                                    drawn->bottom - drawn->top);
         if (marked != 0) {
-            return marked == KERR_INVALID ? CONS32_DEVICE_INVALID : CONS32_GFX_REFUSED;
+            return marked == KERR_INVALID ? AEVUM_DEVICE_INVALID : AEVUM_GFX_REFUSED;
         }
     }
     *drawn = gfx_box(0, 0, 0, 0);
@@ -122,32 +122,32 @@ Cons32DeviceStatus gfx_pane_present(uint32_t *fence)
     if (fence) {
         *fence = gfx_state.presents;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* Sleeps for one frame, 16 ms (the plan's ruling), and gives the hardware's frame count after. */
-Cons32DeviceStatus gfx_pane_wait_frame(uint32_t *frame)
+AevumDeviceStatus gfx_pane_wait_frame(uint32_t *frame)
 {
-    Cons32DeviceStatus status = gfx_idle();
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = gfx_idle();
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     TaskSleep(PANE_FRAME_MS);
     if (frame) {
-        *frame = *CONS32_VIDEO_FRAME;
+        *frame = *AEVUM_VIDEO_FRAME;
     }
-    return CONS32_DEVICE_OK;
+    return AEVUM_DEVICE_OK;
 }
 
 /* PaletteSet's -1, for an entry 0 to 15 from a task without the graphics claim, is
- * CONS32_GFX_REFUSED. */
-Cons32DeviceStatus gfx_pane_palette_set(uint32_t index, uint32_t rgb)
+ * AEVUM_GFX_REFUSED. */
+AevumDeviceStatus gfx_pane_palette_set(uint32_t index, uint32_t rgb)
 {
     int32_t result = PaletteSet((int32_t)index, rgb);
     if (result == 0) {
-        return CONS32_DEVICE_OK;
+        return AEVUM_DEVICE_OK;
     }
-    return result == KERR_INVALID ? CONS32_DEVICE_INVALID : CONS32_GFX_REFUSED;
+    return result == KERR_INVALID ? AEVUM_DEVICE_INVALID : AEVUM_GFX_REFUSED;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

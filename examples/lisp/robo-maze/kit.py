@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Original one-shot factory instruments and an eight-lane CONS-32 MOD writer."""
+"""Original one-shot factory instruments and an eight-lane AEVUM MOD writer."""
 from functools import lru_cache
 from math import exp, sin, sqrt, tanh, tau
 from pathlib import Path

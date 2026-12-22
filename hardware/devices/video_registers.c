@@ -52,7 +52,7 @@ static VideoRegister decode(uint32_t offset)
     return registers[offset / 4];
 }
 
-uint32_t cons32_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
+uint32_t aevum_video_peek(const uint8_t *state, uint32_t offset, uint32_t *value)
 {
     /* A V2 machine answers its register page and the V1 registers peripherals v14 keeps. A
      * retired V1 offset reads as unmapped and never reaches the V1 word it once named. */
@@ -108,11 +108,11 @@ uint64_t video_register_access(uint8_t *state, uint32_t offset, bool write, uint
 {
     if (!write) {
         uint32_t value;
-        if (!cons32_video_peek(state, offset, &value)) {
+        if (!aevum_video_peek(state, offset, &value)) {
             return offset == 4 || video_extension_register_write_only(offset)
                        ? BUS_REFUSAL(DIRECTION) : BUS_FAILURE;
         }
-        return CONS32_BUS_READY | value;
+        return AEVUM_BUS_READY | value;
     }
     if (offset == 4) {
         return data == 1 ? video_submit(state) : BUS_REFUSAL(VALUE);
@@ -143,7 +143,7 @@ uint64_t video_register_access(uint8_t *state, uint32_t offset, bool write, uint
         return BUS_REFUSAL(VALUE);
     }
     video_write(state, reg.word, data);
-    return CONS32_BUS_READY;
+    return AEVUM_BUS_READY;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

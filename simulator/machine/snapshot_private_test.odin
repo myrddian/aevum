@@ -5,7 +5,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(test)
 private_snapshot_full_file :: proc(t: ^testing.T) {

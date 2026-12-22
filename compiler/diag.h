@@ -4,12 +4,12 @@
  * See COPYING.LESSER and LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_COMPILER_DIAG_H
-#define CONS32_COMPILER_DIAG_H
+#ifndef AEVUM_COMPILER_DIAG_H
+#define AEVUM_COMPILER_DIAG_H
 
 /*
  * Reports "file:line:col: error: message" through sys_diag. A NULL file or a line of 0 drops the
- * position, giving "cons32cc: error: message" for command-line problems. The format supports
+ * position, giving "aevumcc: error: message" for command-line problems. The format supports
  * %s, %d, %u, %x, %c and %%. After DIAG_MAX_ERRORS errors the compiler says so and exits with 1.
  */
 #include <stdarg.h>

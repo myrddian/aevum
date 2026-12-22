@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "gravitas.h"
-#include <cons32_pp.h>
-#include <cons32_draw.h>
+#include <aevum_pp.h>
+#include <aevum_draw.h>
 
 static CoreView projected, cells, glow;
 static CoreBinding project[2], nearest[2], paint;
@@ -60,7 +60,7 @@ static void velocity(PPProgram *p, uint32_t axis, uint32_t delta, uint32_t speed
     pp_emit_r(p, 0, PP_SEL, speed, 5, speed);
 }
 
-static Cons32DeviceStatus map_kernel(CoreProgram *code)
+static AevumDeviceStatus map_kernel(CoreProgram *code)
 {
     PPProgram p;
     pp_begin(&p);
@@ -100,7 +100,7 @@ static Cons32DeviceStatus map_kernel(CoreProgram *code)
     return core_program(ctx, CORE_PP_V1, p.words, p.pairs, code);
 }
 
-static Cons32DeviceStatus sampler(CoreView map)
+static AevumDeviceStatus sampler(CoreView map)
 {
     CoreResource atlas;
     CoreView tiles;
@@ -131,7 +131,7 @@ static Cons32DeviceStatus sampler(CoreView map)
     return core_bind_uniform(ctx, paint, 21, 43691);
 }
 
-Cons32DeviceStatus lights_init(void)
+AevumDeviceStatus lights_init(void)
 {
     CoreProgram coords, grid;
     CoreResource table, storage, ink;
@@ -159,7 +159,7 @@ Cons32DeviceStatus lights_init(void)
     return sampler(map);
 }
 
-Cons32DeviceStatus lights(CoreFrame *frame, uint32_t bank, CoreView back)
+AevumDeviceStatus lights(CoreFrame *frame, uint32_t bank, CoreView back)
 {
     TRY(core_bind_uniform(ctx, nearest[bank], 0, sim.scene));
     TRY(core_compute(frame, projected, project[bank], 8));

@@ -16,7 +16,7 @@ module endpoint_test;
 	wire signed [15:0] left, right;
 	logic aux_reply;
 	always_ff @(posedge clk_mem) aux_reply <= aux_valid;
-	cons32_audio_endpoint dut (.*, .aux_accept(aux_valid), .aux_q(32'h08000800));
+	aevum_audio_endpoint dut (.*, .aux_accept(aux_valid), .aux_q(32'h08000800));
 
 	// Sample between DSP edges, away from the coincident PLL transitions.
 	// A single CPU tick must qualify exactly one rising DSP edge.

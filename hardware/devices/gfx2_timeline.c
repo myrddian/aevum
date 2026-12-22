@@ -102,7 +102,7 @@ static void fill_summary(uint32_t *summary, const Gfx2Cp *cp, const Emitter *out
 uint32_t gfx2_timeline_walk(const uint8_t *state, const uint8_t *set, Gfx2TimelineSink *sink,
                             void *context, uint32_t *summary)
 {
-    memset(summary, 0, 4 * CONS32_GFX_TIMELINE_SUMMARY_WORDS);
+    memset(summary, 0, 4 * AEVUM_GFX_TIMELINE_SUMMARY_WORDS);
     uint32_t cost = 0;
     uint32_t index = 0;
     uint32_t code = gfx2_validate(set, state, &cost, &index);
@@ -155,7 +155,7 @@ static bool window_sink(void *context, const Gfx2TimelineEvent *event)
     if (event->ordinal < window->first || event->ordinal - window->first >= window->capacity) {
         return true;
     }
-    uint32_t offset = CONS32_GFX_TIMELINE_EVENT_WORDS * (event->ordinal - window->first);
+    uint32_t offset = AEVUM_GFX_TIMELINE_EVENT_WORDS * (event->ordinal - window->first);
     uint32_t *words = window->words + offset;
     const Gfx2Band *band = &event->before.band;
     words[GFX2_TL_START] = event->start;
@@ -169,10 +169,10 @@ static bool window_sink(void *context, const Gfx2TimelineEvent *event)
     return true;
 }
 
-uint32_t cons32_gfx_timeline(const uint8_t *state, uint32_t set, uint32_t first, uint32_t *words,
+uint32_t aevum_gfx_timeline(const uint8_t *state, uint32_t set, uint32_t first, uint32_t *words,
                              uint32_t capacity, uint32_t *summary)
 {
-    memset(summary, 0, 4 * CONS32_GFX_TIMELINE_SUMMARY_WORDS);
+    memset(summary, 0, 4 * AEVUM_GFX_TIMELINE_SUMMARY_WORDS);
     const uint8_t *bank = gfx2_timeline_set(state, set);
     if (bank == NULL) {
         return 0;
@@ -205,7 +205,7 @@ bool gfx2_timeline_seek(const uint8_t *state, const uint8_t *set, uint32_t ordin
         return false;
     }
     Seek seek = {ordinal, event, false};
-    uint32_t summary[CONS32_GFX_TIMELINE_SUMMARY_WORDS];
+    uint32_t summary[AEVUM_GFX_TIMELINE_SUMMARY_WORDS];
     (void)gfx2_timeline_walk(state, set, seek_sink, &seek, summary);
     return seek.found && event->kind != GFX2_TL_MEM_LATENCY &&
            event->kind != GFX2_TL_MEM_TRANSFER;

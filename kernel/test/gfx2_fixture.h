@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_TEST_GFX2_FIXTURE_H
-#define CONS32_KERNEL_TEST_GFX2_FIXTURE_H
+#ifndef AEVUM_KERNEL_TEST_GFX2_FIXTURE_H
+#define AEVUM_KERNEL_TEST_GFX2_FIXTURE_H
 
 /* A Graphics V2 frame for the kernel's tests (gfx_device_test.c, graphics_wait_test.c,
  * blit_wait_test.c): one FILL of 1024 x 512 bytes in VRAM no display page uses, about 598,000
@@ -13,7 +13,7 @@
 
 #include "test.h"
 
-#include <cons32_gfx2.h>
+#include <aevum_gfx2.h>
 
 /* Zeroes the working set and writes the frame's surface, transfer and list. */
 void gfx2_fill_load(void);

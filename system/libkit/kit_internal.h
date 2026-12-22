@@ -5,8 +5,8 @@
  * redistribution.
  */
 
-#ifndef CONS32_LIBKIT_INTERNAL_H
-#define CONS32_LIBKIT_INTERNAL_H
+#ifndef AEVUM_LIBKIT_INTERNAL_H
+#define AEVUM_LIBKIT_INTERNAL_H
 
 #include "kit.h"
 

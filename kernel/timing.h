@@ -4,12 +4,12 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_TIMING_H
-#define CONS32_KERNEL_TIMING_H
+#ifndef AEVUM_KERNEL_TIMING_H
+#define AEVUM_KERNEL_TIMING_H
 
 #include "kernel.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #define IRQ_TIMER_1 (1u << 1)
 
 void clock_read(KEdge *edge);

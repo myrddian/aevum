@@ -7,9 +7,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFXCORE v1 · Managed V2 graphics
 
-**Guest ABI · 13 December 2026.** [cons32_gfxcore.h](../../compiler/runtime/include/cons32_gfxcore.h)
-defines the types and signatures. [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md)
-assigns ownership of a managed session to CORE. The [recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+**Guest ABI · 13 December 2026.** [aevum_gfxcore.h](../../compiler/runtime/include/aevum_gfxcore.h)
+defines the types and signatures. [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md)
+assigns ownership of a managed session to CORE. The [recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
 defines shared coordinates, status conventions, ordering and lifetime.
 [Programmable draws](libgfxcore-pp-v1.md) are part of this ABI.
 
@@ -21,12 +21,12 @@ object with the application and the normal C runtime.
 
 | Object | Header | Depends on |
 | --- | --- | --- |
-| LIBGFXCORE.O | cons32_gfxcore.h | [LIBG2DRV.O](libg2-driver-v1.md) |
-| LIBSCENE2.O | [cons32_scene2.h](libscene-v2.md) | LIBGFXCORE.O |
-| LIBDRAW.O | [cons32_draw.h](libdraw-v1.md) | LIBGFXCORE.O |
-| LIBTEXT.O | [cons32_text.h](libtext-v1.md) | LIBGFXCORE.O |
-| LIBMATH.O | [cons32_math.h](libmath-v1.md) | Runtime only for CPU lookup. PP helpers use LIBPP.O and LIBGFXCORE.O. |
-| LIBPP.O | [cons32_pp.h](libpp-v1.md) | None beyond the runtime |
+| LIBGFXCORE.O | aevum_gfxcore.h | [LIBG2DRV.O](libg2-driver-v1.md) |
+| LIBSCENE2.O | [aevum_scene2.h](libscene-v2.md) | LIBGFXCORE.O |
+| LIBDRAW.O | [aevum_draw.h](libdraw-v1.md) | LIBGFXCORE.O |
+| LIBTEXT.O | [aevum_text.h](libtext-v1.md) | LIBGFXCORE.O |
+| LIBMATH.O | [aevum_math.h](libmath-v1.md) | Runtime only for CPU lookup. PP helpers use LIBPP.O and LIBGFXCORE.O. |
+| LIBPP.O | [aevum_pp.h](libpp-v1.md) | None beyond the runtime |
 
 The `gc_` symbols are private between matching builds of the libraries.
 Use the `core_` calls from applications. The standalone [LIBSCENE.O](libscene-v1.md)
@@ -83,7 +83,7 @@ two pitches. Neither call translates pixels. Record transfers outside
 [band groups](libgfxcore-pp-v1.md#recording-and-composition).
 
 On [V2](../devices/mister-compact-v2.md#graphics-submission-and-errors),
-a valid `core_store` call returns `CONS32_DEVICE_FAULT_UNAVAILABLE` without
+a valid `core_store` call returns `AEVUM_DEVICE_FAULT_UNAVAILABLE` without
 changing the draft, reserving descriptors or charging the frame. Invalid arguments
 still return INVALID. Keep data needed for later reuse in VRAM or main memory.
 `core_load` and the automatic output transfer at `core_end_bands` remain available.
@@ -94,26 +94,26 @@ The caller owns the context, the back view, the scene and presentation
 timing. A failed submit can also be retried while the draft remains open.
 
 ```c
-#include <cons32_draw.h>
-#include <cons32_scene2.h>
+#include <aevum_draw.h>
+#include <aevum_scene2.h>
 
-Cons32DeviceStatus present(CoreContext ctx, SceneId world, CoreView screen,
+AevumDeviceStatus present(CoreContext ctx, SceneId world, CoreView screen,
                            CoreFence *out)
 {
     CoreFrame frame;
     CoreRect panel = {8, 8, 128, 24};
-    Cons32DeviceStatus status = core_begin(ctx, &frame);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = core_begin(ctx, &frame);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = scene_render(&frame, screen, world);
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = draw_fill(&frame, screen, panel, 3, 0);
     }
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = core_submit(&frame, out);
     }
-    if (status != CONS32_DEVICE_OK && status != CONS32_DEVICE_LOST) {
+    if (status != AEVUM_DEVICE_OK && status != AEVUM_DEVICE_LOST) {
         core_discard(&frame);
     }
     return status;
@@ -175,7 +175,7 @@ context. See the [driver transfer rules](libg2-driver-v1.md#glyph-transfers).
 ## Display Copper
 
 Use `core_copper_commit(ctx, moves, count)` to select a complete list of
-`CONS32_COPPER_MOVE(line, target)` and value pairs. Count moves, up to
+`AEVUM_COPPER_MOVE(line, target)` and value pairs. Count moves, up to
 1,023 in ascending scanline order with ties allowed and at most eight per
 line. Use `core_copper_disable(ctx)` to restore baseline display settings.
 Both calls are synchronous and independent of the draft and compiled lists.
@@ -200,16 +200,16 @@ generations and fixed costs. A list holds no device session of its own.
 For example, prepare a built-in scene after loading the atlas and maps.
 
 ```c
-Cons32DeviceStatus prepare_world(CoreContext ctx, SceneId world, CoreView screen,
+AevumDeviceStatus prepare_world(CoreContext ctx, SceneId world, CoreView screen,
                                  CoreList *list)
 {
     CoreFrame frame;
-    Cons32DeviceStatus status = core_begin(ctx, &frame);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = core_begin(ctx, &frame);
+    if (status != AEVUM_DEVICE_OK) {
         return status;
     }
     status = scene_render(&frame, screen, world);
-    if (status == CONS32_DEVICE_OK) {
+    if (status == AEVUM_DEVICE_OK) {
         status = core_compile(&frame, list);
     }
     core_discard(&frame);

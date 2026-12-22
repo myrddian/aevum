@@ -14,7 +14,7 @@ int gen_is_word(const Type *t)
 }
 
 /* Marks the load or store just generated with how it reaches an object of type t, for the value
- * model (docs/adr/0035-value-model.md). */
+ * model (archive/adr/0035-value-model.md). */
 static void mark_access(Gen *g, const Type *t)
 {
     InsnAccess access = ACCESS_TRACKED;

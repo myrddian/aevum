@@ -7,7 +7,7 @@
 package machine
 
 import "core:fmt"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // All hosts use this parser. V2 has the fixed hardware geometry.
 // Only emulator_2 accepts the four optional memory sizes.
@@ -209,7 +209,7 @@ parse_tram_ways :: proc(value: string) -> u32 {
 }
 
 set_tram_ways :: proc(m: ^Machine, ways: u32) -> bool {
-	return cpu.cons32_gfx_set_cache_ways(&m.devices[0], ways) == 1
+	return cpu.aevum_gfx_set_cache_ways(&m.devices[0], ways) == 1
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -7,7 +7,7 @@
 package machine
 
 import "core:mem"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 // The raw capture uses only u32 fields in ABI order. Each record describes one
 // invocation, so two passes through the same list index remain distinguishable.
@@ -56,7 +56,7 @@ gfx_profile_start :: proc(m: ^Machine) -> bool {
 		return false
 	}
 	if m.gfx_profile == nil {
-		data, err := mem.alloc(int(cpu.cons32_gfx_profile_size()), 8, m.allocator)
+		data, err := mem.alloc(int(cpu.aevum_gfx_profile_size()), 8, m.allocator)
 		if err != nil {
 			return false
 		}
@@ -68,7 +68,7 @@ gfx_profile_start :: proc(m: ^Machine) -> bool {
 
 gfx_profile_clear :: proc(m: ^Machine) {
 	if m.gfx_profile != nil {
-		mem.zero(m.gfx_profile, int(cpu.cons32_gfx_profile_size()))
+		mem.zero(m.gfx_profile, int(cpu.aevum_gfx_profile_size()))
 	}
 }
 
@@ -118,15 +118,15 @@ accumulate :: proc(t: ^Gfx_Profile_Total, r: Gfx_Work) {
 // one edge per band. Attribute one to each band in the band table only.
 gfx_profile_read :: proc(m: ^Machine, back: u32) -> (p: Gfx_Profile, ok: bool) {
 	h: [cpu.GFX_PROFILE_HEADER]u32
-	n := cpu.cons32_gfx_profile_read(m.gfx_profile, back, &h, nil, 0)
+	n := cpu.aevum_gfx_profile_read(m.gfx_profile, back, &h, nil, 0)
 	if n == 0 {
 		return {}, false
 	}
 	raw := make([]Gfx_Work, n)
 	defer delete(raw)
-	cpu.cons32_gfx_profile_read(m.gfx_profile, back, &h, cast([^]u32)raw_data(raw), n)
+	cpu.aevum_gfx_profile_read(m.gfx_profile, back, &h, cast([^]u32)raw_data(raw), n)
 	p.config = m.config
-	p.tram_ways = cpu.cons32_gfx_cache_ways(&m.devices[0])
+	p.tram_ways = cpu.aevum_gfx_cache_ways(&m.devices[0])
 	p.captured, p.kept, p.frame, p.commit = h[0], h[1], h[2], h[3]
 	p.blank, p.cost, p.unique, p.commands = h[4], h[5], h[6], h[7]
 	p.start_edge = (u64(p.blank) * 16_000_000 + u64(h[8])) / 60

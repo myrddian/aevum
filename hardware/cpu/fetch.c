@@ -22,7 +22,7 @@ static bool writes(const Microinstruction *ins, uint32_t dest)
 
 static bool native_taken(const Cpu *cpu, const Microinstruction *ins)
 {
-    return ins->seq == SEQ_NATIVE && cons32_condition(ins->cond, cpu->exec.flags);
+    return ins->seq == SEQ_NATIVE && aevum_condition(ins->cond, cpu->exec.flags);
 }
 
 /* Queued words that did not arrive on this edge. Arrivals are always at the end of the queue. */
@@ -73,9 +73,9 @@ uint32_t fetch_read_m(const Cpu *cpu, const Microinstruction *ins)
 void fetch_latch_return(Cpu *cpu, const Microinstruction *ins, uint32_t address, uint32_t value)
 {
     if (ins->m == M_RPOP) {
-        bus_latch(cpu, BUS_OWN, CONS32_BUS_READ, address, 0, FULL_LANES);
+        bus_latch(cpu, BUS_OWN, AEVUM_BUS_READ, address, 0, FULL_LANES);
     } else {
-        bus_latch(cpu, BUS_OWN, CONS32_BUS_WRITE, address, value, FULL_LANES);
+        bus_latch(cpu, BUS_OWN, AEVUM_BUS_WRITE, address, value, FULL_LANES);
     }
 }
 
@@ -87,7 +87,7 @@ void fetch_begin_edge(Cpu *cpu)
 void fetch_settle(Cpu *cpu, bool error, uint32_t data)
 {
     FetchState *fetch = &cpu->fetch;
-    if (fetch->queued >= CONS32_PREFETCH_WORDS) {
+    if (fetch->queued >= AEVUM_PREFETCH_WORDS) {
         return;
     }
     fetch->words[fetch->queued] = error ? 0 : data;
@@ -102,8 +102,8 @@ void fetch_flush(Cpu *cpu)
     if (prefetch_latched(cpu)) {
         cpu->bus = (BusState){0}; /* The bus is free for steps 4 and 5 of this edge. */
     }
-    mmu_walk_cancel_code(cpu); /* A redirect drops a code walk (cons32_mmu.sv cancel_code). */
-    for (uint32_t index = 0; index < CONS32_PREFETCH_WORDS; index++) {
+    mmu_walk_cancel_code(cpu); /* A redirect drops a code walk (aevum_mmu.sv cancel_code). */
+    for (uint32_t index = 0; index < AEVUM_PREFETCH_WORDS; index++) {
         fetch->words[index] = 0;
         fetch->poisoned[index] = 0;
     }
@@ -190,7 +190,7 @@ void fetch_snoop_write(Cpu *cpu, uint32_t address, uint32_t length)
 
 /*
  * A rejected fetch at address. In user mode it leaves through vector 7 with the reason
- * (cons32_fetch.sv fetch_reason). Otherwise it is a Memory_Error, which may vector.
+ * (aevum_fetch.sv fetch_reason). Otherwise it is a Memory_Error, which may vector.
  */
 static FetchKind fetch_error(Cpu *cpu, uint32_t address, uint32_t reason, uint32_t *result)
 {
@@ -201,7 +201,7 @@ static FetchKind fetch_error(Cpu *cpu, uint32_t address, uint32_t reason, uint32
     cpu->exec.fault_pc = cpu->fetch.npc;
     cpu->exec.fault_address = address;
     cpu->exec.fault_cause = 0;
-    *result = CONS32_MEMORY_ERROR;
+    *result = AEVUM_MEMORY_ERROR;
     return FETCH_FAULT;
 }
 
@@ -233,11 +233,11 @@ static FetchKind admit(Cpu *cpu, NativeInstruction instruction, uint32_t *result
     if (mmu_user(cpu) && mmu_restricted(instruction.opcode)) {
         return user_event(cpu, MMU_REASON_PRIVILEGE, result);
     }
-    if (target == CONS32_DISPATCH_UNSET) {
+    if (target == AEVUM_DISPATCH_UNSET) {
         if (mmu_user(cpu)) {
             return user_event(cpu, MMU_DENIED, result);
         }
-        *result = CONS32_DISPATCH_MISSING;
+        *result = AEVUM_DISPATCH_MISSING;
         return FETCH_FAULT;
     }
     fetch->ir = instruction.opcode;
@@ -303,7 +303,7 @@ void fetch_prefetch(Cpu *cpu)
 {
     const FetchState *fetch = &cpu->fetch;
     if (mmu_walk_latch(cpu) || !fetch->native_mode || (fetch->npc & 1u) != 0 || !bus_free(cpu) ||
-        fetch->queued >= CONS32_PREFETCH_WORDS) {
+        fetch->queued >= AEVUM_PREFETCH_WORDS) {
         return;
     }
     if (cpu->list_bus.deny & BUS_DENY_PREFETCH) {
@@ -314,7 +314,7 @@ void fetch_prefetch(Cpu *cpu)
     if (cpu->mmu.present && !mmu_prefetch_translate(cpu, &address)) {
         return;
     }
-    bus_latch(cpu, BUS_PREFETCH, CONS32_BUS_READ, address, 0, FULL_LANES);
+    bus_latch(cpu, BUS_PREFETCH, AEVUM_BUS_READ, address, 0, FULL_LANES);
 }
 
 void fetch_cancel(Cpu *cpu)

@@ -4,8 +4,8 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32.h>
-#include <cons32_math.h>
+#include <aevum.h>
+#include <aevum_math.h>
 #include <string.h>
 
 #define CHECK(test)                                                                                \
@@ -58,12 +58,12 @@ static int custom(void)
     CHECK(math_build(&a, ramp, &bias) == 0);
     CHECK(math_lookup(&a, 0) == 0 && math_lookup(&a, 100) == 136 && math_lookup(&a, 255) == 255);
     CHECK(math_load(&b, a.bytes, sizeof(a)) == 0);
-    CHECK(math_load(&b, a.bytes, 255) == CONS32_DEVICE_INVALID);
-    CHECK(math_load(&b, a.bytes, 257) == CONS32_DEVICE_INVALID);
-    CHECK(math_generate(&b, MATH_COUNT) == CONS32_DEVICE_INVALID);
-    CHECK(math_build(&b, NULL, NULL) == CONS32_DEVICE_INVALID);
-    CHECK(math_compose(&b, &a, NULL) == CONS32_DEVICE_INVALID);
-    CHECK(math_blend4(&b, 256) == CONS32_DEVICE_INVALID);
+    CHECK(math_load(&b, a.bytes, 255) == AEVUM_DEVICE_INVALID);
+    CHECK(math_load(&b, a.bytes, 257) == AEVUM_DEVICE_INVALID);
+    CHECK(math_generate(&b, MATH_COUNT) == AEVUM_DEVICE_INVALID);
+    CHECK(math_build(&b, NULL, NULL) == AEVUM_DEVICE_INVALID);
+    CHECK(math_compose(&b, &a, NULL) == AEVUM_DEVICE_INVALID);
+    CHECK(math_blend4(&b, 256) == AEVUM_DEVICE_INVALID);
     CHECK(memcmp(a.bytes, b.bytes, 256) == 0);
     for (uint32_t i = 0; i < 256; i++) {
         b.bytes[i] = (uint8_t)(255u - i);

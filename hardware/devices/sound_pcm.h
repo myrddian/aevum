@@ -4,15 +4,15 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_SOUND_PCM_H
-#define CONS32_SOUND_PCM_H
+#ifndef AEVUM_SOUND_PCM_H
+#define AEVUM_SOUND_PCM_H
 
-#include "cons32_devices.h"
+#include "aevum_devices.h"
 
 #include <stdbool.h>
 
 #define SOUND_PCM_WORDS 256u
-#define SOUND_PCM_OFFSET CONS32_SEQ_DEVICE_OFFSET
+#define SOUND_PCM_OFFSET AEVUM_SEQ_DEVICE_OFFSET
 
 uint32_t sound_pcm_sample(const uint8_t *state);
 uint32_t sound_pcm_occupancy(const uint8_t *state);

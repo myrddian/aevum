@@ -5,13 +5,13 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel interface v1
+# ÆVUM kernel interface v1
 
-Kernel interface [v2](kernel-v2.md) supersedes this one with the memory layout of [ADR 0016](../../docs/adr/0016-memory-layout.md).
+Kernel interface [v2](kernel-v2.md) supersedes this one with the memory layout of [ADR 0016](../../archive/adr/0016-memory-layout.md).
 
-This is the interface of the CONS-32 kernel described in [ADR 0011](../../docs/adr/0011-phase5c-kernel.md). It pins the memory map, the records that the kernel keeps in RAM for debuggers, the symbol table and its shims, the error codes, and the names and signatures of the core kernel calls. A later kernel keeps every name in the [core API](#core-api) with the meaning given here. Every other export is available but unversioned.
+This is the interface of the ÆVUM kernel described in [ADR 0011](../../archive/adr/0011-phase5c-kernel.md). It pins the memory map, the records that the kernel keeps in RAM for debuggers, the symbol table and its shims, the error codes, and the names and signatures of the core kernel calls. A later kernel keeps every name in the [core API](#core-api) with the meaning given here. Every other export is available but unversioned.
 
-The kernel is C, compiled by `cons32cc` into a [C32N v3 image](../isa/native-v3.md#native-image) that the host loads. Programs reach it only through [shims](#shims). All multi-byte fields are little-endian 32-bit words unless a field says otherwise.
+The kernel is C, compiled by `aevumcc` into a [C32N v3 image](../isa/native-v3.md#native-image) that the host loads. Programs reach it only through [shims](#shims). All multi-byte fields are little-endian 32-bit words unless a field says otherwise.
 
 Signatures use the HolyC32 type names of [HolyC32 v1](../lang/holyc32-v1.md#types). In C, `U0` is `void`, `I32` is `int32_t`, `U32` is `uint32_t` and `Bool` is `bool`. Strings (names, paths and messages) are `U8 *` in HolyC32 and `const char *` in C. Byte buffers are `U8 *` in HolyC32 and `uint8_t *` in C. The C declarations are in `kernel/include/kernel.h`, which C and HolyC32 programs can both include.
 
@@ -39,7 +39,7 @@ The code at address 0 calls `_start`, as for every C program ([startup](c-callin
 2. Move onto stack slot 0, the idle task's, with a load-only `__builtin_switch_context(0, context)` ([context switch](../lang/c-builtins-v1.md#context-switch)). The context is a fresh one: DS_LIMIT `00E00000`, DS_BASE and DSP `00E04000`, RS_LIMIT `00F00000`, RS_BASE and FP `00F04000`, RSP `00F03FFC` holding the address of the boot continuation, and IE 0. The switch ends in `RET`, so the continuation runs with interrupts off, and it never returns. The default stacks are abandoned, so no task's slot overlaps a live kernel stack. Every later step runs on slot 0.
 3. Give the allocator the system heap, from `__heap_start` to `003FFF00`.
 4. Select text mode and clear the console. Then load palette entries 0–15 with the standard 16-colour text palette, `000000 0000AA 00AA00 00AAAA AA0000 AA00AA AA5500 AAAAAA 555555 5555FF 55FF55 55FFFF FF5555 FF55FF FFFF55 FFFFFF` in order, so attribute `07` shows light gray on black. The boot palette is RGB332, where index 7 is nearly pure blue. Entries 16–255 keep their values. Later kernel versions repeat this step unchanged.
-5. Check the system heap's size, empty the page pool, make the boot code task 0, the idle task, export the kernel's functions in [export table](#exports) order, write the [info block](#info-block) (the magic last), install the [trap handler](#traps) and print `CONS-32 kernel 1` on the first line of the console. Then mount the disk ([files and directories](#files-and-directories)). A mount that fails prints `disk: not mounted, error <code>` with the code in decimal and is not fatal.
+5. Check the system heap's size, empty the page pool, make the boot code task 0, the idle task, export the kernel's functions in [export table](#exports) order, write the [info block](#info-block) (the magic last), install the [trap handler](#traps) and print `AEVUM kernel 1` on the first line of the console. Then mount the disk ([files and directories](#files-and-directories)). A mount that fails prints `disk: not mounted, error <code>` with the code in decimal and is not fatal.
 6. Enable interrupt source 2, input FIFO not empty ([console input](#console-input)). Start timer 0 with a period of 160,000 edges, enable interrupt source 0 and enable interrupts ([scheduling](#scheduling)).
 7. Spawn `KernelMain()` as task 1, named `kernel`, at system priority with no heap pages of its own, so it allocates from the system heap. It runs at once, and if it returns the task ends with exit code 0. The real kernel's `KernelMain` runs the [session](#session).
 8. Loop on `TaskYield()` as the idle task. The [interrupt-wait extension](kernel-v4.md#idle-task)
@@ -98,7 +98,7 @@ The crash record is 128 bytes in kernel memory, at the address in the info block
 
 The [trap handler](#traps) writes every field but the sequence first and bumps the sequence last, so a reader that sees the sequence change sees a whole record. Backtrace entries past the count are 0.
 
-The backtrace comes from the task's return stack, scanned from the trapped RSP up (`kernel/backtrace.c`), because a compiled function whose locals all live on the data stack has no frame ([ADR 0034](../../docs/adr/0034-stack-resident-locals.md)) and the FP chain skips its caller. A frame that FP names gives its return address directly and the scan follows the saved FP. Any other word is taken when it points just after a `CALL` or `CALLI` in the kernel image or a program's code block. A frame's locals can in principle hold such a word, so a scanned entry is very likely, not certainly, a return address.
+The backtrace comes from the task's return stack, scanned from the trapped RSP up (`kernel/backtrace.c`), because a compiled function whose locals all live on the data stack has no frame ([ADR 0034](../../archive/adr/0034-stack-resident-locals.md)) and the FP chain skips its caller. A frame that FP names gives its return address directly and the scan follows the saved FP. Any other word is taken when it points just after a `CALL` or `CALLI` in the kernel image or a program's code block. A frame's locals can in principle hold such a word, so a scanned entry is very likely, not certainly, a return address.
 
 ## Task table
 
@@ -148,7 +148,7 @@ The page pool is 1,024 pages of 4 KiB from `00800000`. A page is free or allocat
 
 ### Task heaps
 
-A task spawned by `TaskSpawnFn` owns one run of heap pages from the pool, which the runtime's allocator manages as a heap of its own (`cons32_heap_create` and the other `cons32_heap_` calls of `cons32.h`). The exported `malloc`, `free`, `realloc` and `calloc` work on the calling task's heap. When the task ends, however it ends, its pages return to the pool, and so does everything it allocated. The kernel's own tasks, idle and `kernel`, have no pages and allocate from the system heap, and the exports lock the system heap while they use it.
+A task spawned by `TaskSpawnFn` owns one run of heap pages from the pool, which the runtime's allocator manages as a heap of its own (`aevum_heap_create` and the other `aevum_heap_` calls of `aevum.h`). The exported `malloc`, `free`, `realloc` and `calloc` work on the calling task's heap. When the task ends, however it ends, its pages return to the pool, and so does everything it allocated. The kernel's own tasks, idle and `kernel`, have no pages and allocate from the system heap, and the exports lock the system heap while they use it.
 
 ## Errors
 
@@ -174,7 +174,7 @@ At boot the kernel exports each entry of its export table, in order, so the firs
 | Group | Exports |
 | --- | --- |
 | Strings | `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp`, `strncmp`, `strchr` |
-| Console | `Print`, `cons32_print`, `cons32_vprint`, `cons32_putc`, `cons32_puts`, `cons32_set_attr` |
+| Console | `Print`, `aevum_print`, `aevum_vprint`, `aevum_putc`, `aevum_puts`, `aevum_set_attr` |
 | Memory | `malloc`, `free`, `realloc`, `calloc` |
 | Program end | `exit`, `abort` |
 | Other | `abs` |
@@ -229,7 +229,7 @@ A task runs a function on its own stacks: task i has stack slot i and task table
 
 ### Traps
 
-At boot the kernel fills the trap stack fields (offsets 52–72) of a 76-byte [trap frame](../isa/native-v3.md#trap-frame) in kernel BSS, with a 2 KiB data stack (1 KiB before compiled locals moved onto the data stack, [ADR 0034](../../docs/adr/0034-stack-resident-locals.md)) and a 4 KiB return stack also in kernel BSS, sets STATUS to 0 and installs the handler `KernelTrap` with `__builtin_settvec`. Every trap with reason 1–12 is then delivered to `KernelTrap`, on the trap stack with interrupts off, which:
+At boot the kernel fills the trap stack fields (offsets 52–72) of a 76-byte [trap frame](../isa/native-v3.md#trap-frame) in kernel BSS, with a 2 KiB data stack (1 KiB before compiled locals moved onto the data stack, [ADR 0034](../../archive/adr/0034-stack-resident-locals.md)) and a 4 KiB return stack also in kernel BSS, sets STATUS to 0 and installs the handler `KernelTrap` with `__builtin_settvec`. Every trap with reason 1–12 is then delivered to `KernelTrap`, on the trap stack with interrupts off, which:
 
 1. Copies frame words 4–48 into the [crash record](#crash-record), with the trapped task's id and name.
 2. Scans the trapped task's return stack from the frame's RSP up to the top of its return-stack slot ([backtrace](#crash-record)), so the callers of functions without a frame are found too. Where the frame's FP, and then each saved FP above it, names a frame, it takes that frame's return address at FP + 4 and follows the saved FP at FP. Any other word counts when it points just after a `CALL` or `CALLI` in the kernel image or a program's code block, so such an entry is very likely, not certainly, a return address. It stores at most 13 return addresses, innermost first, and gives none when RSP lies outside the slot or is misaligned.
@@ -247,7 +247,7 @@ A task can also trap inside the scheduler, for example when it runs out of stack
 
 ### Files and directories
 
-The file system is [FAT-simple v2](../disk/fat-v2.md) on the block medium of [peripherals v2](../devices/mmio-v2.md#block-medium). The calls have the effects of its [operations](../disk/fat-v2.md#operations), in the order given there, change stamps included: the same calls on the same image leave the same bytes as `cons32-disk` running the matching commands. Each call checks everything that can make it fail before it changes the medium, so a call that fails changes nothing, the change counter included.
+The file system is [FAT-simple v2](../disk/fat-v2.md) on the block medium of [peripherals v2](../devices/mmio-v2.md#block-medium). The calls have the effects of its [operations](../disk/fat-v2.md#operations), in the order given there, change stamps included: the same calls on the same image leave the same bytes as `aevum-disk` running the matching commands. Each call checks everything that can make it fail before it changes the medium, so a call that fails changes nothing, the change counter included.
 
 - **Mount.** At boot the kernel checks the boot block, keeps a copy of it for the change counter and reads the allocation table into memory. Every table change, and every new counter value with the rest of the boot block as mounted, is written through to the medium before the call returns. If the boot block is not FAT-simple v2, a v1 image included, the mount fails with -8, or -5 for a failed transfer, and every call below except `DirCurrent` returns that code.
 - **Paths.** A path that starts with `/` is absolute. Any other path is relative to the calling task's current directory. Names follow [names and paths](../disk/fat-v2.md#names-and-paths): 1 to 40 bytes, each in 20–7E and not `/`, found without regard to the case of `a`–`z` and created as written. `.` and `..` are resolved lexically before lookup and `..` at the root stays at the root. An empty path, an empty component, a trailing `/`, a name that breaks the name rule, a path that holds more than 16 names at any point of its resolution and a resolved path whose canonical form is longer than 255 bytes are -4, and so is a NULL path.
@@ -311,7 +311,7 @@ Copper at vertical blank. An admitted blit completes on its original schedule.
 
 ### Programs
 
-A program is one program object of [ELF objects v1](elf-v1.md), as `cons32cc` writes it, in a file. It is linked against the symbol table, so it reaches the kernel and every other program only through shims.
+A program is one program object of [ELF objects v1](elf-v1.md), as `aevumcc` writes it, in a file. It is linked against the symbol table, so it reaches the kernel and every other program only through shims.
 
 | Signature | Result |
 | --- | --- |
@@ -325,7 +325,7 @@ A program is one program object of [ELF objects v1](elf-v1.md), as `cons32cc` wr
 2. Checks it against ELF objects v1: the header, the nine sections by name, type and extent, every symbol name and section, and every relocation's type, symbol and word. Each section and the section header table must start at a multiple of 4, `.text`, `.data` and `.bss` must be whole words, and the header, the section header table and the file extents of the sections other than `.bss` must not overlap.
 3. Takes one code-area block for `.text`, `.data` and `.bss`, in that order, copies in `.text` and `.data` and zeroes `.bss`.
 4. Gives every symbol its final address: a defined symbol its section's address plus its value, an `SHN_ABS` symbol its value, and an undefined symbol the shim address of the exported name (`SymLookup`).
-5. Applies each `R_CONS32_32` of `.rel.text` and `.rel.data`: the word at `r_offset` in its section becomes S + A, A being the word in place.
+5. Applies each `R_AEVUM_32` of `.rel.text` and `.rel.data`: the word at `r_offset` in its section becomes S + A, A being the word in place.
 6. Exports each global `STT_FUNC` symbol of `.text` other than `__cc_entry` and `main` ([symbol calls](#symbol-calls)), so its shim jumps into the program.
 7. Creates the task with its heap and places its arguments there, then starts it. The task calls `__cc_entry` with interrupts on and then `TaskExit` with its result.
 
@@ -420,9 +420,9 @@ Both are as defined in [symbol calls](#symbol-calls).
 
 ## Shell
 
-The shell is the HolyC32 program `/BIN/SHELL`, built with `cons32cc` from `system/shell/shell.HC`, which includes the other `system/shell/*.HC` files and the error texts it shares with the tools, `system/include/error_text.HC` ([ADR 0011](../../docs/adr/0011-phase5c-kernel.md)). It is one translation unit and every function in it is `static`, so it exports nothing ([export policy](#programs)) and a program may use any name. It is the system disk's [session](#session), so the kernel runs it at boot and runs it again whenever it ends. It uses only exported kernel calls.
+The shell is the HolyC32 program `/BIN/SHELL`, built with `aevumcc` from `system/shell/shell.HC`, which includes the other `system/shell/*.HC` files and the error texts it shares with the tools, `system/include/error_text.HC` ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md)). It is one translation unit and every function in it is `static`, so it exports nothing ([export policy](#programs)) and a program may use any name. It is the system disk's [session](#session), so the kernel runs it at boot and runs it again whenever it ends. It uses only exported kernel calls.
 
-- **Prompt.** At start it prints `CONS-32 shell. Type help for the commands.`, then for each command the prompt `<cwd>> `, for example `/> `.
+- **Prompt.** At start it prints `AEVUM shell. Type help for the commands.`, then for each command the prompt `<cwd>> `, for example `/> `.
 - **Input.** The shell reads console events with `GetEvent`. Printable ASCII (U+0020–U+007E) inserts at the cursor. The line wraps at the console width and accepts up to 512 characters. Left and Right move one character, Home and End jump to the ends, Delete removes the character at the cursor, and Backspace (U+0008 or U+007F) removes the preceding one. Enter (U+000A or U+000D) submits the whole line. The shell uses key presses for navigation and Delete, and uses character events for Backspace and Enter.
 - **History.** Up and Down move through the last 32 nonblank commands of the current shell session. Consecutive identical commands take one slot. A recalled command can be edited independently. Down past the newest entry restores the draft and its cursor position.
 - **Commands.** Unquoted spaces delimit arguments. Single or double quotes keep their contents in one argument, and adjacent quoted and unquoted fragments form one word. Empty quotes pass an empty argument. Outside quotes, a backslash quotes a space, bar, ampersand, greater-than sign, quote, or backslash. Inside double quotes it quotes a double quote or backslash. Inside single quotes it is literal. An unclosed quote rejects the whole line before launching anything. The first word names the command, case-insensitively. Addresses and values are hex, with an optional `0x`, and counts and task ids are decimal.

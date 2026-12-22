@@ -4,10 +4,10 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBG2_IDENTITY_DISPLAY_H
-#define CONS32_TEST_LIBG2_IDENTITY_DISPLAY_H
+#ifndef AEVUM_TEST_LIBG2_IDENTITY_DISPLAY_H
+#define AEVUM_TEST_LIBG2_IDENTITY_DISPLAY_H
 
-#include <cons32_gfx_values.h>
+#include <aevum_gfx_values.h>
 #include <stdint.h>
 
 /* What the twins of identity_display (plan ruling N4) both show: display_g1.c through LIBGFX on
@@ -51,7 +51,7 @@ static void twin_data(void)
     }
     for (uint32_t i = 0; i < TWIN_MOVES; i++) {
         uint32_t entry = (i & 1u) != 0 ? 0u : 16u + i;
-        twin_moves[2u * i] = CONS32_COPPER_MOVE(16u * i, CONS32_COPPER_RASTER_RGB(entry));
+        twin_moves[2u * i] = AEVUM_COPPER_MOVE(16u * i, AEVUM_COPPER_RASTER_RGB(entry));
         twin_moves[2u * i + 1u] = (i * 0x050301u + 0x102030u) & 0xFFFFFFu;
     }
 }

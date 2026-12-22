@@ -148,7 +148,7 @@ static U0 MenuBarDraw(class GuiState *g)
     }
     if (!BarNote(SYS_GEAR_X / GUI_CELL_W - 1, role[MENU_INK], -1) && start + width < 58) {
         ArtEmblem();
-        ArtText(61, "CONS-32", 64);
+        ArtText(61, "AEVUM", 64);
     }
     SysGearDraw(g, drop.open && drop.pane == MENU_SYSTEM, role[MENU_INK]);
     RowPut(GUI_BAR_ROW);

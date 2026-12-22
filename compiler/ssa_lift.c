@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-/* The lifting driver (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 2): the
+/* The lifting driver (archive/designs/2026-11-30-compiler-ssa-design.md, step 2): the
  * refusals, then each reachable block in reverse post-order from the stack its predecessors
  * leave. A block with one predecessor continues that predecessor's exit stack; the entry and
  * every join take their entry stack as parameters, so a back edge processed later only has to

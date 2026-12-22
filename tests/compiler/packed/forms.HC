@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#if __CONS32_ISA__ != 7 || __CONS32_PROFILE__ != 1
+#if __AEVUM_ISA__ != 7 || __AEVUM_PROFILE__ != 1
 #error packed native code must have the extended instruction profile
 #endif
 

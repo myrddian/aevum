@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1530" viewBox="0 0 1800 1530"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Proposed AEVUM PP · one four-lane FETCH / ALU pair per clock</title>
+  <desc id="desc">One scheduler launches texture vectors from up to twelve groups. A second
+    picks a ready pair. TEX.REG waits for its own coordinate producers. REMAP uses local
+    tables alongside the integer ALUs. Two write banks retire one pair. Finished groups
+    update band memory and report completion to the command processor in order.</desc>
+  <defs>
+    <style>
+      text { font: 18px Helvetica, Arial, sans-serif; fill: #132f45 }
+      .title { font-size: 37px; font-weight: bold; letter-spacing: -0.8px }
+      .name { font-weight: bold; font-size: 22px }
+      .bold { font-weight: bold; font-size: 19px }
+      .small { font-size: 17px; fill: #365168 }
+      .tag { font-size: 15px; font-weight: bold; letter-spacing: 1.35px }
+      .mono { font: bold 16px Menlo, monospace }
+      .mid { text-anchor: middle }
+      .end { text-anchor: end }
+      .white { fill: #fff }
+      .blue { fill: #12599c }
+      .green { fill: #006b61 }
+      .amber { fill: #9c4515 }
+      rect { stroke-width: 1.6 }
+      .ctl { stroke: #447dbc; fill: #eff6ff }
+      .score { stroke: #278f81; fill: #ebf8f4 }
+      .aux { stroke: #8197aa; fill: #f4f7fb }
+      .blit { stroke: #b26738; fill: #fff6eb }
+      .control, .reply, .ready, .copy { fill: none; stroke-linejoin: round; stroke-width: 2.7 }
+      .control { stroke: #1961a8; marker-end: url(#c) }
+      .reply { stroke: #007a6a; marker-end: url(#r) }
+      .ready { stroke: #52697d; stroke-dasharray: 7 5; marker-end: url(#f) }
+      .copy { stroke: #ad511b; marker-end: url(#b) }
+    </style>
+    <marker id="c" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#1961a8"/></marker>
+    <marker id="r" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#007a6a"/></marker>
+    <marker id="f" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#52697d"/></marker>
+    <marker id="b" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+      <path d="M0 0L5 2.5 0 5Z" fill="#ad511b"/></marker>
+  </defs>
+  <rect width="1800" height="1530" fill="#fff"/>
+  <text x="48" y="54" class="title">AEVUM  /  Proposed PP pipeline</text>
+  <text x="50" y="87" class="small">Design study   ·   MiSTer compact V2   ·   Build 51 baseline   ·   64 MHz target</text>
+  <path d="M878 47h42" class="control"/><text x="935" y="53">Pair flow</text>
+  <path d="M1053 47h42" class="reply"/><text x="1110" y="53">Texture</text>
+  <path d="M1229 47h42" class="copy"/><text x="1286" y="53">REMAP</text>
+  <path d="M1395 47h42" class="ready"/><text x="1452" y="53">State and completion</text>
+  <text x="1750" y="87" class="small end">Peak after pipeline fill   ·   One pair across four pixels per clock   ·   Timing unverified</text>
+
+  <g id="admission">
+    <rect x="48" y="114" width="1704" height="76" rx="7" fill="#153d60"/>
+    <text x="72" y="146" class="name white">Command processor · existing 45-bit issue interface</text>
+    <text x="72" y="174" class="white">CONFIG loads the program and tables. GROUP admits four adjacent pixels.</text>
+    <text x="1726" y="146" class="bold white end">35-bit return · READY / DONE / FAULT / row data</text>
+    <text x="1726" y="174" class="white end">Proposed CP limit · 12 groups including the issue register (build 51 allows 8)</text>
+    <path d="M290 190V232" class="control"/><path d="M900 190V232" class="control"/>
+    <rect x="99" y="235" width="408" height="142" rx="6" class="aux"/>
+    <text x="119" y="267" class="name">Program store</text>
+    <text x="119" y="295">1–16 pairs · 32 + 32 bits</text>
+    <text x="119" y="324" class="small">Predecode the next TEX and its sources.</text>
+    <text x="119" y="352" class="small">Separate reads for fetch and execution.</text>
+    <path d="M508 304H555" class="control"/>
+    <rect x="558" y="235" width="710" height="142" rx="6" class="ctl"/>
+    <text x="580" y="267" class="name">12 group contexts · one shared four-lane array</text>
+    <text x="580" y="295">Each holds its own PC, fetch cursor, coverage, coordinates and band index.</text>
+    <text x="580" y="324" class="small">Each lane starts with R0–R7 = 0 and P = 1. Keep results private until output.</text>
+    <text x="580" y="352" class="small">One executing pair per group. Independent texture reads can run ahead.</text>
+    <path d="M1268 304H1315" class="ready"/>
+    <rect x="1318" y="235" width="380" height="142" rx="6" class="aux"/>
+    <text x="1338" y="267" class="name">Existing paths</text>
+    <text x="1338" y="294">Keep arithmetic and span paths.</text>
+    <text x="1338" y="323" class="small">Use the general path for TILE, SPR,</text>
+    <text x="1338" y="350" class="small">DST, local reads or multiple OUTs.</text>
+    <path d="M728 377V407H319V449" class="reply"/>
+    <path d="M1088 377V407H886V449" class="control"/>
+    <text x="337" y="434" class="mono green">Next texture</text>
+    <text x="906" y="434" class="mono blue">Next pair in each group</text>
+  </g>
+
+  <g id="texture">
+    <rect x="99" y="452" width="475" height="141" rx="6" class="score"/>
+    <text x="120" y="483" class="name">T  /  Select a texture request</text>
+    <text x="120" y="513">LIN and AFF can prefetch. TEX.REG reads</text>
+    <text x="120" y="539">the two committed coordinate registers.</text>
+    <text x="120" y="569" class="small">If either is pending, choose another group.</text>
+    <path d="M319 593V636" class="reply"/>
+    <rect x="99" y="639" width="475" height="139" rx="6" class="score"/>
+    <text x="120" y="671" class="name">Four lane addresses</text>
+    <text x="120" y="701">Read → step / wrap → offset → bounds</text>
+    <text x="120" y="730" class="small">Reserve a reply slot before launch. Hold a</text>
+    <text x="120" y="756" class="small">blocked vector stable. Queue group ID and PC.</text>
+    <path d="M319 778V821" class="reply"/>
+    <text x="338" y="805" class="mono green">101-bit demand</text>
+    <rect x="99" y="824" width="475" height="142" rx="6" class="score"/>
+    <text x="120" y="856" class="name">Managed cache · vr_refill</text>
+    <text x="120" y="886">64 KiB input TRAM · eight byte slices</text>
+    <text x="120" y="915" class="small">A split or bank conflict extends service.</text>
+    <text x="120" y="942" class="small">Miss → fabric → DDR3 → 128-byte refill</text>
+    <path d="M319 966V1009" class="reply"/>
+    <text x="338" y="993" class="mono green">35-bit reply</text>
+    <rect x="99" y="1012" width="475" height="136" rx="6" class="score"/>
+    <text x="120" y="1045" class="name">Match replies in request order</text>
+    <text x="120" y="1075">Two reserved samples per group</text>
+    <text x="120" y="1104" class="small">Pop the local tag, unpack the four lanes and</text>
+    <text x="120" y="1130" class="small">mark that group’s sample ready.</text>
+    <path d="M574 1076H611V526H670" class="reply"/>
+    <text x="638" y="812" transform="rotate(-90 638 812)" class="mono green mid">Sample ready · group + PC</text>
+  </g>
+  <g id="execute">
+    <rect x="673" y="452" width="1025" height="141" rx="6" class="ctl"/>
+    <text x="695" y="483" class="name">I  /  Pick one ready pair</text>
+    <text x="695" y="513">Check the head PC of each group. Select a free group with its FETCH result ready or a NOP fetch.</text>
+    <text x="695" y="541" class="small">Keep PC order within a group. Other groups can use a clock that a dependent fetch would leave idle.</text>
+    <text x="695" y="568" class="mono blue">Carry group ID · PC · sample · destinations · predicate and mask information</text>
+    <path d="M1175 593V636" class="control"/>
+    <rect x="673" y="639" width="1025" height="139" rx="6" class="ctl"/>
+    <text x="695" y="671" class="name">R  /  Read and forward operands</text>
+    <text x="695" y="703">Select the last writer of each source. Forward this pair’s sample to either matching ALU input.</text>
+    <rect x="695" y="721" width="476" height="39" rx="4" fill="#d6e8fb"/>
+    <text x="933" y="747" class="mono mid">TEX → R0   +   ADD R1, R0, 1</text>
+    <rect x="1185" y="721" width="490" height="39" rx="4" fill="#fae7d8"/>
+    <text x="1430" y="747" class="mono mid">TEX → R0   +   REMAP R0, R0, table 0</text>
+    <path d="M931 778V821" class="control"/>
+    <path d="M1448 778V821" class="copy"/>
+    <rect x="673" y="824" width="501" height="142" rx="6" class="ctl"/>
+    <text x="695" y="856" class="name">X  /  Integer ALU or predicate</text>
+    <text x="695" y="885">Four 32-bit lanes · one shared opcode</text>
+    <g fill="#d4e7fa">
+      <rect x="695" y="907" width="106" height="39" rx="4"/><rect x="812" y="907" width="106" height="39" rx="4"/>
+      <rect x="929" y="907" width="106" height="39" rx="4"/><rect x="1046" y="907" width="106" height="39" rx="4"/>
+    </g>
+    <text x="748" y="933" class="mono mid">ALU 0</text><text x="865" y="933" class="mono mid">ALU 1</text>
+    <text x="982" y="933" class="mono mid">ALU 2</text><text x="1099" y="933" class="mono mid">ALU 3</text>
+    <rect x="1196" y="824" width="502" height="142" rx="6" class="blit"/>
+    <text x="1217" y="856" class="name">X  /  Local REMAP lookup</text>
+    <text x="1217" y="885">One table read per lane · no DDR3 request</text>
+    <g fill="#fae2cf">
+      <rect x="1217" y="907" width="106" height="39" rx="4"/><rect x="1334" y="907" width="106" height="39" rx="4"/>
+      <rect x="1451" y="907" width="106" height="39" rx="4"/><rect x="1568" y="907" width="106" height="39" rx="4"/>
+    </g>
+    <text x="1270" y="933" class="mono mid">LUT 0</text><text x="1387" y="933" class="mono mid">LUT 1</text>
+    <text x="1504" y="933" class="mono mid">LUT 2</text><text x="1621" y="933" class="mono mid">LUT 3</text>
+    <path d="M931 966V1009" class="control"/>
+    <path d="M1448 966V1009" class="copy"/>
+    <text x="950" y="993" class="mono blue">Result</text>
+    <text x="1466" y="993" class="mono amber">Table byte</text>
+    <rect x="673" y="1012" width="1025" height="136" rx="6" class="ctl"/>
+    <text x="695" y="1045" class="name">W  /  Retire one complete pair</text>
+    <text x="695" y="1075">Per lane, write the FETCH byte and the 32-bit ALU result into separate banks. ALU wins a tie.</text>
+    <text x="695" y="1104" class="small">Update P or capture OUT where enabled. Advance this PC and release dependent reads on the next clock.</text>
+    <text x="695" y="1130" class="mono blue">One shared retirement slot · one group changes state · four lanes together</text>
+    <path d="M735 1148V1175H57V518H96" class="ready"/>
+    <text x="41" y="844" transform="rotate(-90 41 844)" class="mono mid">Committed coordinates · release TEX.REG</text>
+    <path d="M1698 1074H1721V495H1701" class="ready"/>
+    <text x="1747" y="785" transform="rotate(-90 1747 785)" class="mono mid">Group ready for its next pair</text>
+  </g>
+  <g id="commit">
+    <path d="M1185 1148V1200" class="control"/>
+    <text x="1204" y="1183" class="mono blue">Final pair only</text>
+    <rect x="99" y="1203" width="770" height="109" rx="6" class="aux"/>
+    <text x="120" y="1235" class="name">Band TRAM · vr_scratch</text>
+    <text x="120" y="1264">One 32-bit word with four byte enables. Wait for write completion.</text>
+    <text x="120" y="1291" class="small">An empty mask skips the write. The blitter can read the other bank.</text>
+    <rect x="951" y="1203" width="747" height="109" rx="6" class="ctl"/>
+    <text x="973" y="1235" class="name">Commit completed groups in CP order</text>
+    <text x="973" y="1264">Hold younger results behind the oldest unfinished group.</text>
+    <text x="973" y="1291" class="small">Return one DONE per success. A terminal fault suppresses younger writes.</text>
+    <path d="M951 1241H872" class="control"/><path d="M869 1279H948" class="ready"/>
+    <path d="M1698 1255H1772V156H1755" class="ready"/>
+    <rect x="48" y="1349" width="1704" height="143" rx="7" fill="#153d60"/>
+    <text x="73" y="1385" class="name white">Retirement example</text>
+    <text x="73" y="1417" class="white">Four groups with ready operands</text>
+    <text x="73" y="1446" class="small white">Each group returns four clocks later.</text>
+    <text x="73" y="1472" class="small white">Every column retires one four-lane pair.</text>
+    <text x="518" y="1402" class="mono white end">Clock</text>
+    <text x="518" y="1452" class="mono white end">W</text>
+    <g fill="#e1efff">
+      <rect x="544" y="1422" width="135" height="47" rx="4"/><rect x="691" y="1422" width="135" height="47" rx="4"/>
+      <rect x="838" y="1422" width="135" height="47" rx="4"/><rect x="985" y="1422" width="135" height="47" rx="4"/>
+      <rect x="1132" y="1422" width="135" height="47" rx="4"/><rect x="1279" y="1422" width="135" height="47" rx="4"/>
+      <rect x="1426" y="1422" width="135" height="47" rx="4"/><rect x="1573" y="1422" width="135" height="47" rx="4"/>
+    </g>
+    <g class="mid">
+      <text x="611" y="1402" class="white">3</text><text x="758" y="1402" class="white">4</text>
+      <text x="905" y="1402" class="white">5</text><text x="1052" y="1402" class="white">6</text>
+      <text x="1199" y="1402" class="white">7</text><text x="1346" y="1402" class="white">8</text>
+      <text x="1493" y="1402" class="white">9</text><text x="1640" y="1402" class="white">10</text>
+      <text x="611" y="1452" class="mono">A · PC 0</text><text x="758" y="1452" class="mono">B · PC 0</text>
+      <text x="905" y="1452" class="mono">C · PC 0</text><text x="1052" y="1452" class="mono">D · PC 0</text>
+      <text x="1199" y="1452" class="mono">A · PC 1</text><text x="1346" y="1452" class="mono">B · PC 1</text>
+      <text x="1493" y="1452" class="mono">C · PC 1</text><text x="1640" y="1452" class="mono">D · PC 1</text>
+    </g>
+  </g>
+</svg>
+<!--
+SPDX-FileCopyrightText: 2026 Enzo Reyes
+SPDX-License-Identifier: GPL-3.0-or-later
+-->

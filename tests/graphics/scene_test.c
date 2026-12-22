@@ -4,9 +4,9 @@
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#include <cons32_draw.h>
-#include <cons32_gfx2.h>
-#include <cons32_scene2.h>
+#include <aevum_draw.h>
+#include <aevum_gfx2.h>
+#include <aevum_scene2.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -16,9 +16,9 @@
             return __LINE__;                                                                       \
         }                                                                                          \
     } while (0)
-#define OK(call) CHECK((call) == CONS32_DEVICE_OK)
-#define INVALID(call) CHECK((call) == CONS32_DEVICE_INVALID)
-#define BUSY(call) CHECK((call) == CONS32_DEVICE_BUSY)
+#define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
+#define INVALID(call) CHECK((call) == AEVUM_DEVICE_INVALID)
+#define BUSY(call) CHECK((call) == AEVUM_DEVICE_BUSY)
 #define RUN(call)                                                                                  \
     do {                                                                                           \
         int result = (call);                                                                       \
@@ -76,8 +76,8 @@ static int edits(Fixture *f)
 {
     SceneConfig config = {0};
     SceneId id = 999;
-    Cons32SceneSprite sprite = {-1, 0, 0, 1, 1, 4, CONS32_SCENE_FLIP_X | CONS32_SCENE_FLIP_Y};
-    uint32_t xy[2] = {CONS32_SCENE_XY(-32768, 32767), CONS32_SCENE_XY(4, 0)};
+    AevumSceneSprite sprite = {-1, 0, 0, 1, 1, 4, AEVUM_SCENE_FLIP_X | AEVUM_SCENE_FLIP_Y};
+    uint32_t xy[2] = {AEVUM_SCENE_XY(-32768, 32767), AEVUM_SCENE_XY(4, 0)};
     config.tiles = f->tiles;
     config.tile_count = 1;
     config.layer_count = 1;
@@ -85,7 +85,7 @@ static int edits(Fixture *f)
     config.layers[0].cells = f->cells;
     config.layers[0].width = 32;
     config.layers[0].height = 32;
-    config.layers[0].flags = CONS32_SCENE_OPAQUE;
+    config.layers[0].flags = AEVUM_SCENE_OPAQUE;
     config.layers[0].block = 1;
     INVALID(scene_attach(f->ctx, &config, &id));
     CHECK(id == 999);
@@ -129,7 +129,7 @@ static int drafts(Fixture *f)
     OK(core_end_bands(&frame));
     OK(scene_render(&frame, f->target, other));
     /* A second 128-slot contribution cannot fit. The previous draft must survive. */
-    CHECK(scene_render(&frame, f->target, f->world) == CONS32_DEVICE_NO_SPACE);
+    CHECK(scene_render(&frame, f->target, f->world) == AEVUM_DEVICE_NO_SPACE);
     OK(core_discard(&frame));
     OK(scene_detach(other));
     INVALID(scene_detach(other));
@@ -209,7 +209,7 @@ static int repeated(Fixture *f)
     SceneConfig config = {0};
     CoreView half;
     CoreRect bounds = {0, 0, 8, 8};
-    Cons32SceneSprite sprite = {8, 0, 0, 1, 1, 0, 0};
+    AevumSceneSprite sprite = {8, 0, 0, 1, 1, 0, 0};
     SceneId id;
     config.tiles = f->tiles;
     config.tile_count = 1;
@@ -242,7 +242,7 @@ static int submit_list(Fixture *f, CoreList list, uint32_t words)
     OK(core_submit_list(f->ctx, list, &fence));
     OK(core_wait(f->ctx, fence, CORE_PUBLISHED, 1000));
     OK(core_status(f->ctx, &status));
-    CHECK(status.cost == *CONS32_GFX2_FRAME_COST);
+    CHECK(status.cost == *AEVUM_GFX2_FRAME_COST);
     if (words != UINT32_MAX) {
         CHECK(!status.list_words && status.descriptor_words == words);
     }
@@ -258,13 +258,13 @@ static int motion(Fixture *f, CoreList list)
         OK(scene_set_position(f->world, 127, x[i], i < 8 ? 0 : -3));
         RUN(submit_list(f, list, 1));
     }
-    uint32_t xy[] = {CONS32_SCENE_XY(2, -3)};
+    uint32_t xy[] = {AEVUM_SCENE_XY(2, -3)};
     OK(scene_set_position(f->world, 127, 8, 3));
     OK(scene_set_positions(f->world, 127, xy, 1));
     RUN(submit_list(f, list, 0));
     OK(scene_set_sprite(f->world, 127, NULL));
     RUN(submit_list(f, list, 2));
-    Cons32SceneSprite sprite = {4, 0, 0, 1, 1, 0, 0};
+    AevumSceneSprite sprite = {4, 0, 0, 1, 1, 0, 0};
     OK(scene_set_sprite(f->world, 127, &sprite));
     OK(scene_set_positions(f->world, 127, xy, 1));
     RUN(submit_list(f, list, 2));
@@ -281,7 +281,7 @@ static int ranges(Fixture *f, CoreList list)
     for (uint32_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         uint32_t n = sizes[i];
         for (uint32_t j = 0; j < n; j++) {
-            xy[j] = CONS32_SCENE_XY(j + 1, i + 1);
+            xy[j] = AEVUM_SCENE_XY(j + 1, i + 1);
         }
         OK(scene_set_positions(f->world, 128 - n, xy, n));
         RUN(submit_list(f, list, n));
@@ -318,7 +318,7 @@ static int prepared(Fixture *f)
     OK(scene_render(&frame, f->target, f->world));
     OK(core_measure(&frame, &before));
     /* An unsuccessful second range must leave the first layout intact. */
-    CHECK(scene_render(&frame, half, f->world) == CONS32_DEVICE_NO_SPACE);
+    CHECK(scene_render(&frame, half, f->world) == AEVUM_DEVICE_NO_SPACE);
     OK(core_compile(&frame, &list));
     OK(core_discard(&frame));
     OK(core_begin_list(ctx, list, &frame));
@@ -343,7 +343,7 @@ static int prepared(Fixture *f)
     OK(core_measure(&frame, &after));
     CHECK(after.list_words > before.list_words);
     RUN(publish(ctx, &frame));
-    CHECK(after.cost == *CONS32_GFX2_FRAME_COST);
+    CHECK(after.cost == *AEVUM_GFX2_FRAME_COST);
     RUN(submit_list(f, list, UINT32_MAX));
     RUN(submit_list(f, list, 0));
     OK(core_drop_view(ctx, half));

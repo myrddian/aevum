@@ -5,13 +5,13 @@
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 fpga=$(dirname "$tests")
-contract="$fpga/../docs/adr/0043-copy-only-fpga.md"
+contract="$fpga/../archive/adr/0043-copy-only-fpga.md"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export LC_ALL=C
 
 awk -F '|' '
-    /^### `cons32_single_/ { module = $0; sub(/^### `/, "", module); sub(/`$/, "", module); next }
+    /^### `aevum_single_/ { module = $0; sub(/^### `/, "", module); sub(/`$/, "", module); next }
     /^#/ { module = "" }
     module && /^\*\*[0-9]+ input bits and [0-9]+ output bits\.\*\*/ {
         line = $0
@@ -28,9 +28,9 @@ awk -F '|' '
 ' "$contract" > "$work/documented"
 sort "$work/documented" > "$work/expected"
 
-iverilog -g2012 -s cons32_single_soc -o "$work/design" \
-    "$fpga/io/cons32_single_dma.sv" "$fpga/io/cons32_single_sequencer.sv" \
-    "$fpga/processor"/*.sv "$fpga/mister/cons32_download.sv" \
+iverilog -g2012 -s aevum_single_soc -o "$work/design" \
+    "$fpga/io/aevum_single_dma.sv" "$fpga/io/aevum_single_sequencer.sv" \
+    "$fpga/processor"/*.sv "$fpga/mister/aevum_download.sv" \
     2>"$work/compile.log" || {
     cat "$work/compile.log" >&2
     exit 1
@@ -40,7 +40,7 @@ awk '
         split($0, scope, "\"")
         module = scope[4]
     }
-    $1 == ".port_info" && module ~ /^cons32_single_(soc|cpu_port|sequencer|dma)$/ {
+    $1 == ".port_info" && module ~ /^aevum_single_(soc|cpu_port|sequencer|dma)$/ {
         gsub(/[";]/, "", $5)
         direction = substr($3,2)
         print module, direction, $4, $5

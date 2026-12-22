@@ -7,7 +7,7 @@
 #include "module.h"
 #include "execution.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <kernel.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,7 +52,7 @@ static bool parse_forms(LispWorld *world, const char *source, LispValue *forms, 
 
 static bool rebuild(LispWorld *world, LispValue forms, ModuleBuffer *b1, ModuleBuffer *b2)
 {
-    cons32_puts("Lisp compiler: interpreting the source seed\n");
+    aevum_puts("Lisp compiler: interpreting the source seed\n");
     uint32_t start = TimeMs();
     if (!lisp_compile_forms(world, forms, b1)) {
         return false;

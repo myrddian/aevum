@@ -7,7 +7,7 @@
 #include "tiles.h"
 #include "raster.h"
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 #include <stdlib.h>
 
 #include "skater-tiles.h"
@@ -134,11 +134,11 @@ bool arena_scroll(int x, int y)
         return raster_scroll(x, y);
     }
     enum { MAP_64_WIDE = 1 << 4, BG_ENABLE = 1, BACK_PRIORITY = 3 << 1 };
-    const Cons32GfxBackground floor = {MAP_64_WIDE | BG_ENABLE | BACK_PRIORITY, x, y, {0}, 0, 0};
-    return gfx_scene_background(0, &floor) == CONS32_DEVICE_OK;
+    const AevumGfxBackground floor = {MAP_64_WIDE | BG_ENABLE | BACK_PRIORITY, x, y, {0}, 0, 0};
+    return gfx_scene_background(0, &floor) == AEVUM_DEVICE_OK;
 }
 
-static Cons32DeviceStatus palette(uint32_t index, uint32_t color)
+static AevumDeviceStatus palette(uint32_t index, uint32_t color)
 {
     if (arena_raster) {
         return raster_color(index < 16 ? index : index + 64, color);
@@ -148,7 +148,7 @@ static Cons32DeviceStatus palette(uint32_t index, uint32_t color)
 
 bool arena_load_tiles(void)
 {
-    const Cons32GfxBackground off = {0};
+    const AevumGfxBackground off = {0};
     build_tiles();
     for (int y = 0; y < ARENA_H / 8; y++) {
         for (int x = 0; x < ARENA_W / 8; x++) {
@@ -156,14 +156,14 @@ bool arena_load_tiles(void)
         }
     }
     for (uint32_t i = 0; i < 16; i++) {
-        if (palette(i, arena_colors[i]) != CONS32_DEVICE_OK) {
+        if (palette(i, arena_colors[i]) != AEVUM_DEVICE_OK) {
             return false;
         }
     }
     for (uint32_t bank = 0; bank < 4; bank++) {
         uint32_t count = bank < 2 ? sizeof(sprite_colors[0]) / sizeof(sprite_colors[0][0]) : 8;
         for (uint32_t i = 1; i < count; i++) {
-            if (palette((bank + 1) * 16 + i, sprite_colors[bank][i]) != CONS32_DEVICE_OK) {
+            if (palette((bank + 1) * 16 + i, sprite_colors[bank][i]) != AEVUM_DEVICE_OK) {
                 return false;
             }
         }
@@ -171,10 +171,10 @@ bool arena_load_tiles(void)
     if (arena_raster) {
         return raster_tiles(&tiles[0][0], skater_tiles, sizeof(skater_tiles), &map[0][0]);
     }
-    return gfx_tile_upload(0, &tiles[0][0], sizeof(tiles)) == CONS32_DEVICE_OK &&
-           gfx_tile_upload(SKATER, skater_tiles, sizeof(skater_tiles)) == CONS32_DEVICE_OK &&
-           gfx_map_upload(0, 0, &map[0][0], sizeof(map)) == CONS32_DEVICE_OK &&
-           gfx_scene_background(1, &off) == CONS32_DEVICE_OK;
+    return gfx_tile_upload(0, &tiles[0][0], sizeof(tiles)) == AEVUM_DEVICE_OK &&
+           gfx_tile_upload(SKATER, skater_tiles, sizeof(skater_tiles)) == AEVUM_DEVICE_OK &&
+           gfx_map_upload(0, 0, &map[0][0], sizeof(map)) == AEVUM_DEVICE_OK &&
+           gfx_scene_background(1, &off) == AEVUM_DEVICE_OK;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

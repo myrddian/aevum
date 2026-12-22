@@ -57,8 +57,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         image = Path(tmp) / "in.img"
         shutil.copyfile("build/compat/default.img", image)
-        subprocess.run(["build/cons32-disk", str(image), "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
-        with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
+        subprocess.run(["build/aevum-disk", str(image), "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
+        with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
             d = Desk(m)
             d.step(8)
             empty = screen(d)

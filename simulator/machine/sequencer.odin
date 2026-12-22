@@ -6,7 +6,7 @@
 
 package machine
 
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 SEQUENCER_CHANNELS :: 4
 
@@ -37,7 +37,7 @@ inspect_sequencer :: proc(machine: ^Machine) -> ([SEQUENCER_CHANNELS]Sequencer_C
 	channels: [SEQUENCER_CHANNELS]Sequencer_Channel
 	for &channel, idx in channels[:sequencer_channel_count(machine)] {
 		words: [20]u32
-		if cpu.cons32_machine_seq_channel(machine.cpu_state, &machine.devices[0], u32(idx), &words[0]) == 0 {
+		if cpu.aevum_machine_seq_channel(machine.cpu_state, &machine.devices[0], u32(idx), &words[0]) == 0 {
 			return {}, false
 		}
 		channel = {

@@ -25,14 +25,14 @@ IMAGE = os.environ.get("GUI_DESKTOP_IMAGE", "build/default.img")
 
 
 def guest(build, disk=None):
-    return Machine(build / "cons32-mcp", build / "kernel.c32n", disk or Path(IMAGE),
+    return Machine(build / "aevum-mcp", build / "kernel.c32n", disk or Path(IMAGE),
                    "--disk-volatile", "--graphics", "v2")
 
 
 def load_disk(build, tmp):
     disk = Path(tmp) / "console.img"
     shutil.copyfile(IMAGE, disk)
-    subprocess.run([build / "cons32-disk", disk, "put", "build/gui-console-load",
+    subprocess.run([build / "aevum-disk", disk, "put", "build/gui-console-load",
                     "/BIN/TST/LOAD"], check=True)
     return disk
 

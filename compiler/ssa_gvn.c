@@ -7,7 +7,7 @@
 #include "ssa_gvn.h"
 
 /*
- * Global value numbering and store-to-load forwarding (docs/superpowers/specs/2026-11-30-compiler-
+ * Global value numbering and store-to-load forwarding (archive/designs/2026-11-30-compiler-
  * ssa-design.md, step 3), over the dominator tree with the scoped table of ssa_gvn_table.c, so an
  * operation only ever takes the value of one that dominates it.
  *

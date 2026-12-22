@@ -12,7 +12,7 @@
 
 /* The ready-queue link is free while a task waits for a frame or the Blitter. The single sound
  * claim has at most one sleeper. All access runs under the scheduler lock, and the interrupt
- * handlers take waiters off, so the lists are __shared (docs/adr/0035-value-model.md#the-audit):
+ * handlers take waiters off, so the lists are __shared (archive/adr/0035-value-model.md#the-audit):
  * a walk's link (TaskLink) is read fresh. */
 typedef Task *__shared TaskLink;
 
@@ -30,7 +30,7 @@ uint32_t WaitFrame(void)
 
     kernel_lock();
     task = sched_current();
-    frame = *CONS32_VIDEO_FRAME;
+    frame = *AEVUM_VIDEO_FRAME;
     if (task->entry->id != 0) {
         task->wake_value = frame;
         task->entry->state = TASK_BLOCKED;
@@ -62,8 +62,8 @@ void frame_interrupt(void)
     uint32_t frame;
     TaskLink *at = &frames;
 
-    *CONS32_IRQ_ACK = CONS32_IRQ_VBLANK;
-    frame = *CONS32_VIDEO_FRAME;
+    *AEVUM_IRQ_ACK = AEVUM_IRQ_VBLANK;
+    frame = *AEVUM_VIDEO_FRAME;
     while (*at != NULL) {
         Task *task = *at;
 
@@ -117,7 +117,7 @@ void blit_interrupt(void)
 {
     Task *task = blits;
 
-    *CONS32_IRQ_ACK = CONS32_IRQ_BLIT;
+    *AEVUM_IRQ_ACK = AEVUM_IRQ_BLIT;
     blits = NULL;
     blit_tail = &blits;
     while (task != NULL) {
@@ -147,7 +147,7 @@ static bool sound_mask_enabled(uint32_t mask)
     uint32_t channel;
 
     for (channel = 0; mask != 0; channel++, mask >>= 1) {
-        if ((mask & 1u) != 0 && (*CONS32_CHANNEL_CONTROL(channel) & CONS32_CHANNEL_IRQ) == 0) {
+        if ((mask & 1u) != 0 && (*AEVUM_CHANNEL_CONTROL(channel) & AEVUM_CHANNEL_IRQ) == 0) {
             return false;
         }
     }
@@ -156,10 +156,10 @@ static bool sound_mask_enabled(uint32_t mask)
 
 static uint32_t consume_sound(uint32_t mask)
 {
-    uint32_t ready = *CONS32_SOUND_STATUS & mask;
+    uint32_t ready = *AEVUM_SOUND_STATUS & mask;
 
     if (ready != 0) {
-        *CONS32_SOUND_STATUS = ready;
+        *AEVUM_SOUND_STATUS = ready;
     }
     return ready;
 }
@@ -197,7 +197,7 @@ void sound_interrupt(void)
 {
     uint32_t ready;
 
-    *CONS32_IRQ_ACK = CONS32_IRQ_SOUND;
+    *AEVUM_IRQ_ACK = AEVUM_IRQ_SOUND;
     if (sound_waiter == NULL) {
         return;
     }
@@ -278,17 +278,17 @@ void device_interrupts(uint32_t pending)
     if ((pending & IRQ_TIMER_1) != 0) {
         alarm_interrupt();
     }
-    if ((pending & CONS32_IRQ_VBLANK) != 0) {
+    if ((pending & AEVUM_IRQ_VBLANK) != 0) {
         frame_interrupt();
         graphics_lost_poll(); /* kernel v15: a device LOST, at most a frame late */
     }
-    if ((pending & CONS32_IRQ_FRAME_PUBLISHED) != 0) {
+    if ((pending & AEVUM_IRQ_FRAME_PUBLISHED) != 0) {
         publish_interrupt();
     }
-    if ((pending & CONS32_IRQ_BLIT) != 0) {
+    if ((pending & AEVUM_IRQ_BLIT) != 0) {
         blit_interrupt();
     }
-    if ((pending & CONS32_IRQ_SOUND) != 0) {
+    if ((pending & AEVUM_IRQ_SOUND) != 0) {
         sound_interrupt();
     }
     if ((pending & IRQ_SEQ) != 0) {

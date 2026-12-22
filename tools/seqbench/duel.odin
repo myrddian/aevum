@@ -8,7 +8,7 @@ package seqbench
 
 import "core:fmt"
 import "core:os"
-import "cons32:simulator/machine"
+import "aevum:simulator/machine"
 
 duel_main :: proc() -> bool {
 	if len(os.args) != 4 {

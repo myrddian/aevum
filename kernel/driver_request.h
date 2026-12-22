@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_DRIVER_REQUEST_H
-#define CONS32_DRIVER_REQUEST_H
+#ifndef AEVUM_DRIVER_REQUEST_H
+#define AEVUM_DRIVER_REQUEST_H
 
 #include "kernel.h"
 

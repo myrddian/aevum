@@ -71,15 +71,15 @@ def install_fixtures(image, directory):
         commands.append(["mkdir", deep])
     commands.append(["put", str(small), deep + "/Q.TXT"])
     for command in commands:
-        subprocess.run(["build/cons32-disk", image, *command], check=True)
+        subprocess.run(["build/aevum-disk", image, *command], check=True)
 
 
 def theme_run(directory):
     image = str(Path(directory) / "gui.img")
     shutil.copyfile("build/gui-v2.img", image)
-    subprocess.run(["build/cons32-disk", image, "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
+    subprocess.run(["build/aevum-disk", image, "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
     install_fixtures(image, directory)
-    with Machine("build/cons32-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2",
+    with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "emulator_2",
                  "--disk-volatile") as machine:
         for _ in range(3):
             machine.step(50_000_000)
@@ -131,9 +131,9 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         image = Path(directory) / "kit.img"
         shutil.copyfile("build/shell.img", image)
-        subprocess.run(["build/cons32-disk", str(image), "mkdir", "/TST"], check=True)
-        subprocess.run(["build/cons32-disk", str(image), "put", "build/kit-probe", "/TST/KITPROBE"], check=True)
-        with Client("build/cons32-mcp", "build/kernel.c32n", "--disk", str(image)) as client:
+        subprocess.run(["build/aevum-disk", str(image), "mkdir", "/TST"], check=True)
+        subprocess.run(["build/aevum-disk", str(image), "put", "build/kit-probe", "/TST/KITPROBE"], check=True)
+        with Client("build/aevum-mcp", "build/kernel.c32n", "--disk", str(image)) as client:
             client.wait_for_prompt()
             result = client.tool("guest.run", path="/TST/KITPROBE", timeoutMs=60000)
         failed, missing = verdicts(result["output"].splitlines(), EXPECTED)

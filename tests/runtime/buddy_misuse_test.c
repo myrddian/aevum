@@ -15,7 +15,7 @@
 
 #define ARENA_PAGES 16u
 
-static Cons32Buddy saved_heap;
+static AevumBuddy saved_heap;
 static char saved_arena[ARENA_PAGES * PAGE];
 
 static void save(const char *first)
@@ -39,14 +39,14 @@ int misuse(void)
 
     heap.bad = &test_bad;
     bad_count = 0;
-    big = cons32_buddy_alloc(&heap, LARGE);
-    cons32_buddy_free(&heap, big);
+    big = aevum_buddy_alloc(&heap, LARGE);
+    aevum_buddy_free(&heap, big);
     save(first);
-    cons32_buddy_free(&heap, big);
+    aevum_buddy_free(&heap, big);
     CHECK(bad_count == 1u && give_count == 1u && heap.large == 0 && unchanged(first));
-    cons32_buddy_free(&heap, (void *)0x12345678u);
-    cons32_buddy_free(&heap, first + 100);
-    CHECK(cons32_buddy_realloc(&heap, first + PAGE, 10) == NULL);
+    aevum_buddy_free(&heap, (void *)0x12345678u);
+    aevum_buddy_free(&heap, first + 100);
+    CHECK(aevum_buddy_realloc(&heap, first + PAGE, 10) == NULL);
     CHECK(bad_count == 4u && used_bytes() == 0 && unchanged(first));
     free(first);
     return 0;
@@ -62,21 +62,21 @@ int misuse_blocks(void)
 
     heap.bad = &test_bad;
     bad_count = 0;
-    a = cons32_buddy_alloc(&heap, 20);
-    b = cons32_buddy_alloc(&heap, 20);
+    a = aevum_buddy_alloc(&heap, 20);
+    b = aevum_buddy_alloc(&heap, 20);
     CHECK(a != NULL && b == a + 32);
     save(first);
-    cons32_buddy_free(&heap, a + 16);
-    CHECK(cons32_buddy_realloc(&heap, b + 16, 100) == NULL);
+    aevum_buddy_free(&heap, a + 16);
+    CHECK(aevum_buddy_realloc(&heap, b + 16, 100) == NULL);
     CHECK(bad_count == 2u && used_bytes() == 64u && unchanged(first));
-    cons32_buddy_free(&heap, a);
+    aevum_buddy_free(&heap, a);
     save(first);
-    cons32_buddy_free(&heap, a);
+    aevum_buddy_free(&heap, a);
     CHECK(bad_count == 3u && used_bytes() == 32u && unchanged(first));
-    cons32_buddy_free(&heap, b);
+    aevum_buddy_free(&heap, b);
     save(first);
-    cons32_buddy_free(&heap, b);
-    cons32_buddy_free(&heap, a);
+    aevum_buddy_free(&heap, b);
+    aevum_buddy_free(&heap, a);
     CHECK(bad_count == 5u && used_bytes() == 0 && unchanged(first));
     free(first);
     return 0;
@@ -100,20 +100,20 @@ int misuse_links(void)
     bad_count = 0;
     heap.free_blocks[0] = (void *)0x10u; /* order 4, which no block is on */
     save(first);
-    CHECK(cons32_buddy_alloc(&heap, 16) == NULL && bad_count == 1u && unchanged(first));
-    CHECK(cons32_buddy_alloc(&heap, 65536u) == NULL && bad_count == 2u && grow_count == 0);
+    CHECK(aevum_buddy_alloc(&heap, 16) == NULL && bad_count == 1u && unchanged(first));
+    CHECK(aevum_buddy_alloc(&heap, 65536u) == NULL && bad_count == 2u && grow_count == 0);
     CHECK(unchanged(first));
     heap.free_blocks[0] = NULL;
-    a = cons32_buddy_alloc(&heap, 20); /* from the 4 KiB root, with free buddies up to it */
+    a = aevum_buddy_alloc(&heap, 20); /* from the 4 KiB root, with free buddies up to it */
     CHECK(a != NULL && heap.free_blocks[12u - 4u] == NULL);
     heap.free_blocks[12u - 4u] = (void *)0x10u;
     save(first);
-    cons32_buddy_free(&heap, a);
+    aevum_buddy_free(&heap, a);
     CHECK(bad_count == 3u && used_bytes() == 32u && unchanged(first));
     heap.free_blocks[12u - 4u] = NULL;
     *(void **)(a + 32) = (void *)0x10u; /* the next of a's free buddy, the head of order 5 */
     save(first);
-    CHECK(cons32_buddy_alloc(&heap, 20) == NULL && bad_count == 4u && unchanged(first));
+    CHECK(aevum_buddy_alloc(&heap, 20) == NULL && bad_count == 4u && unchanged(first));
     free(first);
     return 0;
 }
@@ -129,24 +129,24 @@ int misuse_orders(void)
     heap.bad = &test_bad;
     bad_count = 0;
     grow_fails = 1;
-    a = cons32_buddy_alloc(&heap, 20);
+    a = aevum_buddy_alloc(&heap, 20);
     CHECK(a == first + 15u * PAGE && *entry_of(first, a) == (0x80u | 5u));
     *entry_of(first, a) = 0x80u | 30u;
     save(first);
-    cons32_buddy_free(&heap, a);
-    CHECK(cons32_buddy_realloc(&heap, a, 100) == NULL && bad_count == 2u && unchanged(first));
+    aevum_buddy_free(&heap, a);
+    CHECK(aevum_buddy_realloc(&heap, a, 100) == NULL && bad_count == 2u && unchanged(first));
     *entry_of(first, a) = 0x80u | 3u;
     save(first);
-    cons32_buddy_free(&heap, a);
+    aevum_buddy_free(&heap, a);
     CHECK(bad_count == 3u && unchanged(first));
     *entry_of(first, a) = 0x80u | 5u;
     *entry_of(first, a + 16) = 0x80u | 5u;
     *entry_of(first, a + 2048) = 0x80u | 11u;
     save(first);
-    cons32_buddy_free(&heap, a + 16);
-    cons32_buddy_free(&heap, a + 2048);
+    aevum_buddy_free(&heap, a + 16);
+    aevum_buddy_free(&heap, a + 2048);
     CHECK(bad_count == 5u && used_bytes() == 32u && unchanged(first));
-    cons32_buddy_free(&heap, a);
+    aevum_buddy_free(&heap, a);
     CHECK(bad_count == 5u && used_bytes() == 0);
     free(first);
     return 0;

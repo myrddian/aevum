@@ -7,9 +7,9 @@
 #ifndef COPBLIT_SOLID_H
 #define COPBLIT_SOLID_H
 
-#include <cons32_gfx.h>
+#include <aevum_gfx.h>
 
-const Cons32GfxBand *demo_face_bands(uint32_t frame, uint32_t *count);
+const AevumGfxBand *demo_face_bands(uint32_t frame, uint32_t *count);
 
 #endif
 

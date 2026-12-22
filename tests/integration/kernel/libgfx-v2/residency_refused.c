@@ -19,7 +19,7 @@ int32_t residency_refused(void)
 {
     uint32_t fence = 0x12345678u, seq = *COMMIT_SEQ;
 
-    CHECK(gfx_scene_submit(&fence) == CONS32_DEVICE_NO_SPACE);
+    CHECK(gfx_scene_submit(&fence) == AEVUM_DEVICE_NO_SPACE);
     CHECK(fence == 0x12345678u && *COMMIT_SEQ == seq);
     return 0;
 }
@@ -39,9 +39,9 @@ static int32_t rows_apart(uint32_t count)
  * runs it joins the nearest ones, and it draws them by two frames. */
 static int32_t plans_refused(void)
 {
-    Cons32GfxBackground wide = {CONS32_BG_CTRL(1, 1, 2, 2, 0, 0, 0), 0, 0,
+    AevumGfxBackground wide = {AEVUM_BG_CTRL(1, 1, 2, 2, 0, 0, 0), 0, 0,
                                 {65536, 0, 0, 65536}, 0, 0};
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
     uint32_t started;
 
     OK(gfx_scene_background(0, &wide));
@@ -76,7 +76,7 @@ static int32_t plans_refused(void)
  * and the scene, 78,592 bytes then, would not fit input TRAM. */
 static int32_t joined_over_a_block(void)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
 
     PART(residency_ground(0, 2, 1));
     PART(residency_sprite(0, 8u * 253u, 1, 1));
@@ -94,11 +94,11 @@ static int32_t joined_over_a_block(void)
 
 /* A commit of the owner part and the scene part that the device refuses, which only a fault of
  * the library brings about: here the probe clears VALID in the scene's target behind the
- * driver's back. The submit reports CONS32_DEVICE_IO with both gates disarmed, so neither part
+ * driver's back. The submit reports AEVUM_DEVICE_IO with both gates disarmed, so neither part
  * is carried by a later commit, and the session draws on. */
 static int32_t both_parts_refused(void)
 {
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
     uint32_t fence = 0, refusals = *COMMIT_REFUSALS, valid;
 
     PART(residency_ground(0, 0, 1));
@@ -107,7 +107,7 @@ static int32_t both_parts_refused(void)
     CHECK((valid & 0x80000000u) != 0);
     *TARGET_WORD3 = 0;
     OK(gfx_fill(1, 1, 2, 2, 3));
-    CHECK(gfx_scene_submit(&fence) == CONS32_DEVICE_IO);
+    CHECK(gfx_scene_submit(&fence) == AEVUM_DEVICE_IO);
     CHECK(*COMMIT_REFUSALS == refusals + 1u);
     CHECK(IS_JUMP(*LIST_WORD(0)) && IS_JUMP(*LIST_WORD(512)));
     *TARGET_WORD3 = valid;
@@ -125,9 +125,9 @@ static int32_t both_parts_refused(void)
 static int32_t placement_without_interrupts(void)
 {
     static uint16_t entries[17];
-    Cons32GfxFrame frame;
+    AevumGfxFrame frame;
     uint32_t seq;
-    Cons32DeviceStatus status;
+    AevumDeviceStatus status;
 
     for (uint32_t i = 0; i < 16u; i++) {
         entries[i] = (uint16_t)(i & 3u);
@@ -137,7 +137,7 @@ static int32_t placement_without_interrupts(void)
     __builtin_di();
     status = gfx_map_upload(0, 33, entries + 16, 2);
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
+    CHECK(status == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 1u);
     OK(gfx_map_upload(0, 33, entries + 16, 2));
     CHECK(*COMMIT_SEQ == seq + 1u);
     uint32_t sixteen = *FRAME_COST;
@@ -153,7 +153,7 @@ static int32_t placement_without_interrupts(void)
     __builtin_di();
     status = gfx_map_upload(0, 101, entries, 8);
     __builtin_ei();
-    CHECK(status == CONS32_DEVICE_BUSY && *COMMIT_SEQ == seq + 3u);
+    CHECK(status == AEVUM_DEVICE_BUSY && *COMMIT_SEQ == seq + 3u);
     OK(gfx_map_upload(0, 101, entries, 8));
     CHECK(*COMMIT_SEQ == seq + 3u && *FRAME_COST < sixteen);
     PART(residency_shown(&frame));

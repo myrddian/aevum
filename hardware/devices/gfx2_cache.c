@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <string.h>
 
-_Static_assert(GFX2_CACHE_BYTES <= CONS32_FRAME_BYTES, "tags fit the retired V2 range");
+_Static_assert(GFX2_CACHE_BYTES <= AEVUM_FRAME_BYTES, "tags fit the retired V2 range");
 
 /* Model a coherent read-only cache by its tags. VRAM already holds the exact
  * bytes of every valid line, including split samples. Avoid a duplicate data
@@ -20,12 +20,12 @@ static uint32_t lines(const uint8_t *state, uint32_t space)
            GFX2_CACHE_LINE;
 }
 
-uint32_t cons32_gfx_cache_ways(const uint8_t *state)
+uint32_t aevum_gfx_cache_ways(const uint8_t *state)
 {
     return graphics_is_v2(state) ? 1 + gfx2_word(state, GFX2_CACHE_TWO_WAY) : 0;
 }
 
-uint32_t cons32_gfx_set_cache_ways(uint8_t *state, uint32_t ways)
+uint32_t aevum_gfx_set_cache_ways(uint8_t *state, uint32_t ways)
 {
     if (!graphics_is_v2(state) || (ways != 1 && ways != 2) ||
         gfx2_word(state, GFX2_FRAME_STARTED) != 0 ||
@@ -136,7 +136,7 @@ bool gfx2_cache_valid(const uint8_t *state)
         }
         return true;
     }
-    uint32_t ways = cons32_gfx_cache_ways(state);
+    uint32_t ways = aevum_gfx_cache_ways(state);
     if (ways != 1 && ways != 2) {
         return false;
     }
@@ -164,7 +164,7 @@ void gfx2_cache_invalidate(uint8_t *state, uint32_t first, uint32_t bytes)
     if (!bytes) {
         return;
     }
-    uint32_t ways = cons32_gfx_cache_ways(state);
+    uint32_t ways = aevum_gfx_cache_ways(state);
     uint32_t last = (first + bytes - 1) / GFX2_CACHE_LINE;
     if (graphics_is_compact(state)) {
         compact_invalidate(state, first / GFX2_CACHE_LINE, last);

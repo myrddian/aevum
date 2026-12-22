@@ -4,7 +4,7 @@
 # See LICENSE for the terms governing use, modification, and redistribution.
 
 # Sourced by the GUI tests: MCP sessions on tiled V1 and V2 images, whose /SYS/BOOT.CFG runs /BIN/GUI
-# (docs/superpowers/plans G2). It builds on tests/integration/kernel/session.sh, whose start,
+# (archive/plans G2). It builds on tests/integration/kernel/session.sh, whose start,
 # clocks, call and finish queue and send the requests. The caller sets mcp, kernel, disk_tool,
 # gui_img, scratch and INIT, and sources this file. A caller outside tests/integration/gui, such
 # as tests/gui/bench.sh, sets gui_tests to that directory first.

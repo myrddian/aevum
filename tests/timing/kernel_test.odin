@@ -10,8 +10,8 @@ import "core:encoding/endian"
 import "core:log"
 import "core:testing"
 
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 IMAGE :: #load("../../build/kernel-timing-test.c32n", []byte)
 // The same kernel with timer_arm entered from the other fetch slot (tests/kernel/timing_upper).
@@ -86,7 +86,7 @@ observe_bus :: proc(edge: machine.Bus_Edge) {
 }
 
 step :: proc(system: ^machine.Machine) -> machine.State {
-	before := cpu.cons32_cpu_observe(system.cpu_state, .Instruction)
+	before := cpu.aevum_cpu_observe(system.cpu_state, .Instruction)
 	edge := machine.step_micro(system, 1, observe_bus)
 	if edge.state.phase == .Interrupt_Wait {
 		trace.idle_parked = true

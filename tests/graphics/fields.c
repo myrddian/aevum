@@ -3,12 +3,12 @@
 
 /* Run PPCHECK fields on a compact PP64. Store a radial field in VRAM,
  * then illuminate its horizontal edges in a separate rendering pass. */
-#include <cons32.h>
-#include <cons32_gfxcore.h>
-#include <cons32_pp.h>
+#include <aevum.h>
+#include <aevum_gfxcore.h>
+#include <aevum_pp.h>
 #include <kernel.h>
 
-#define OK(call) do { if ((call) != CONS32_DEVICE_OK) return __LINE__; } while (0)
+#define OK(call) do { if ((call) != AEVUM_DEVICE_OK) return __LINE__; } while (0)
 
 typedef struct {
     CoreView curve, palette, accent;

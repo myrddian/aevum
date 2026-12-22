@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 peripherals v5
+# ÆVUM peripherals v5
 
 Peripherals v5 extends [v4](mmio-v4.md) with two Copper lists, buffered raster pages and a Blitter.
 IRQ PENDING, ENABLE and ACK retain the seven-source mask `7F`. The Blitter is polled.

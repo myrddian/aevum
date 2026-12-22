@@ -7,8 +7,8 @@
 package loop_cache_test
 
 import "core:fmt"
-import "cons32:native"
-import "cons32:simulator/machine"
+import "aevum:native"
+import "aevum:simulator/machine"
 
 LOOP_SLOT :: 0xfffffffc // The first parameter occupies FP - 4.
 LOOP_STEP :: 7

@@ -103,10 +103,10 @@ run_lisp() {
     fi
     if [ "$mode" = native ]; then
         form 'run lisp --repl /LISP/GFX.LSP /LISP/SND.LSP /LISP/CONTROL.LSP /LISP/C.LSP' 'LISP>' 65
-        expect_text 'CONS-32 Lisp native REPL. Type :quit to leave.'
+        expect_text 'AEVUM Lisp native REPL. Type :quit to leave.'
     else
         form 'run lisp --seed' 'LISP>'
-        expect_text 'CONS-32 Lisp bootstrap REPL. Type :quit to leave.'
+        expect_text 'AEVUM Lisp bootstrap REPL. Type :quit to leave.'
     fi
 }
 

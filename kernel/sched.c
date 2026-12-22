@@ -25,7 +25,7 @@
 #define IRQ_TIMER_0 1u
 
 /* __shared marks what the interrupt handler or a switch to another task writes behind the code's
- * back (docs/adr/0035-value-model.md#the-audit): each is read fresh at every use. */
+ * back (archive/adr/0035-value-model.md#the-audit): each is read fresh at every use. */
 static Task *idle_task;
 Task *__shared sched_running; /* the running task, which kernel.h shares so the console reads it */
 static uint32_t depth;
@@ -128,15 +128,15 @@ void sched_start(void)
 {
     __builtin_setivec(sched_interrupt);
     sched_set_period(TIMER_PERIOD_EDGES);
-#if __CONS32_PROFILE__
-    *CONS32_IRQ_ENABLE |=
-        IRQ_TIMER_0 | IRQ_TIMER_1 | CONS32_IRQ_SOUND | CONS32_IRQ_VBLANK | CONS32_IRQ_BLIT;
+#if __AEVUM_PROFILE__
+    *AEVUM_IRQ_ENABLE |=
+        IRQ_TIMER_0 | IRQ_TIMER_1 | AEVUM_IRQ_SOUND | AEVUM_IRQ_VBLANK | AEVUM_IRQ_BLIT;
     sound_probe();
     if (gfx_device_v2) {
-        *CONS32_IRQ_ENABLE |= CONS32_IRQ_FRAME_PUBLISHED; /* kernel v9 §Interrupts */
+        *AEVUM_IRQ_ENABLE |= AEVUM_IRQ_FRAME_PUBLISHED; /* kernel v9 §Interrupts */
     }
 #else
-    *CONS32_IRQ_ENABLE |= IRQ_TIMER_0;
+    *AEVUM_IRQ_ENABLE |= IRQ_TIMER_0;
 #endif
     windows_ready = true;
     kernel_unlock();
@@ -145,7 +145,7 @@ void sched_start(void)
 /* The real kernel keeps TIMER_PERIOD_EDGES. The test kernel shortens it for a stress test. */
 void sched_set_period(uint32_t edges)
 {
-    *CONS32_TIMER_PERIOD(0) = edges;
+    *AEVUM_TIMER_PERIOD(0) = edges;
 }
 
 Task *sched_current(void)
@@ -273,15 +273,15 @@ void sched_preempt(void)
 /* Timer 0: one tick. It ends the running task's slice. */
 static void tick(void)
 {
-    *CONS32_TIMER_EXPIRED(0) = 1;
-    *CONS32_IRQ_ACK = IRQ_TIMER_0;
+    *AEVUM_TIMER_EXPIRED(0) = 1;
+    *AEVUM_IRQ_ACK = IRQ_TIMER_0;
     ticks++;
     info_set(INFO_TICKS, ticks);
     queue_wake(ticks);
     if (workspace_pending()) {
         task_wake_session();
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     if (seq_available()) {
         seq_tick(ticks * MS_PER_TICK);
     }
@@ -292,7 +292,7 @@ static void tick(void)
     if (slice_left != 0) {
         slice_left--; /* a slice that ended in a window stays ended until it is acted on */
     }
-#if !__CONS32_PROFILE__
+#if !__AEVUM_PROFILE__
     if (slice_left == 0) {
         Schedule();
     }
@@ -303,7 +303,7 @@ static void tick(void)
  * ready before making the scheduler decision. The legacy path retains its original order. */
 __interrupt void sched_interrupt(void)
 {
-    uint32_t pending = *CONS32_IRQ_PENDING;
+    uint32_t pending = *AEVUM_IRQ_PENDING;
     uint32_t now;
 
     SPAN_CLOCK(now); /* where this span began (irq_span.c) */
@@ -313,12 +313,12 @@ __interrupt void sched_interrupt(void)
         span_start = now; /* a resume's EI follows a span of a few instructions, however soon */
     }
     span_chain = SPAN_NONE;
-#if __CONS32_PROFILE__
-    pending &= *CONS32_IRQ_ENABLE;
+#if __AEVUM_PROFILE__
+    pending &= *AEVUM_IRQ_ENABLE;
 #endif
     depth++;
     in_interrupt = true;
-    if ((pending & IRQ_DISK_READY) != 0 && (*CONS32_IRQ_ENABLE & IRQ_DISK_READY) != 0) {
+    if ((pending & IRQ_DISK_READY) != 0 && (*AEVUM_IRQ_ENABLE & IRQ_DISK_READY) != 0) {
         disk_interrupt();
     }
     if ((pending & IRQ_INPUT) != 0) {
@@ -327,7 +327,7 @@ __interrupt void sched_interrupt(void)
     if ((pending & IRQ_TIMER_0) != 0) {
         tick();
     }
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
     device_interrupts(pending);
     if (input_paused) {
         input_interrupt_end((pending & IRQ_TIMER_0) != 0);

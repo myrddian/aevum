@@ -28,7 +28,7 @@ static const enum video_word scene_words[COPPER_SCENE_TARGETS] = {
 static const uint8_t *copper_bank(const uint8_t *state, bool display, uint32_t select)
 {
     uint32_t bank = (display ? 2u : 0u) + ((select >> 1) & 1);
-    return state + graphics_layout(state)->copper_bank + bank * CONS32_COPPER_BANK_BYTES;
+    return state + graphics_layout(state)->copper_bank + bank * AEVUM_COPPER_BANK_BYTES;
 }
 
 static uint32_t move_target(uint32_t code)
@@ -63,7 +63,7 @@ VideoCopperScan video_copper_scan(const uint8_t *state, bool display, uint32_t s
 
     const uint8_t *bank = copper_bank(state, display, select);
     bool compact = display && graphics_is_compact(state);
-    uint32_t height = display ? CONS32_HIRES_HEIGHT : CONS32_SCREEN_HEIGHT;
+    uint32_t height = display ? AEVUM_HIRES_HEIGHT : AEVUM_SCREEN_HEIGHT;
     uint32_t last_line = 0;
     uint32_t row_moves = 0;
     for (uint32_t index = 0; index < VIDEO_COPPER_ENTRIES; index++) {
@@ -131,7 +131,7 @@ void video_copper_latch_display(uint8_t *state)
         }
     }
     if (scan.valid || (graphics_is_compact(state) && scan.checked)) {
-        memcpy(state + graphics_layout(state)->copper_palette, state + CONS32_PALETTE_OFFSET,
+        memcpy(state + graphics_layout(state)->copper_palette, state + AEVUM_PALETTE_OFFSET,
                VIDEO_PALETTE_BYTES);
     }
 }

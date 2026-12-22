@@ -6,7 +6,7 @@
 
 #include "gfx2_profile.h"
 
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "gfx2_bank_trace.h"
 #include "graphics_layout.h"
 #include "video_internal.h"
@@ -45,14 +45,14 @@ struct Gfx2Profile {
 };
 
 _Static_assert(GFX2_COMMAND_CAP <= UINT16_MAX, "one nonzero tag per command");
-_Static_assert(sizeof(Record) == CONS32_GFX_PROFILE_WORDS * sizeof(uint32_t), "profile layout");
+_Static_assert(sizeof(Record) == AEVUM_GFX_PROFILE_WORDS * sizeof(uint32_t), "profile layout");
 
 Gfx2PpStats *gfx2_profile_stats(Gfx2Profile *p)
 {
     return &p->stats;
 }
 
-uint32_t cons32_gfx_profile_size(void)
+uint32_t aevum_gfx_profile_size(void)
 {
     return (uint32_t)sizeof(Gfx2Profile);
 }
@@ -71,7 +71,7 @@ void gfx2_profile_refill(Gfx2Profile *p, uint32_t space, uint32_t block, bool se
     gfx2_bank_fill(&p->banks, reads, block, map, setup);
 }
 
-uint32_t cons32_gfx_profile_read(const void *profile, uint32_t back, uint32_t *summary,
+uint32_t aevum_gfx_profile_read(const void *profile, uint32_t back, uint32_t *summary,
                                  uint32_t *words, uint32_t capacity)
 {
     const Gfx2Profile *p = profile;
@@ -79,11 +79,11 @@ uint32_t cons32_gfx_profile_read(const void *profile, uint32_t back, uint32_t *s
         return 0;
     }
     const Frame *f = &p->frames[(p->total - 1 - back) % FRAMES];
-    uint32_t header[CONS32_GFX_PROFILE_HEADER] = {
+    uint32_t header[AEVUM_GFX_PROFILE_HEADER] = {
         p->total, p->kept, f->frame, f->commit, f->blank, f->cost, f->unique, f->count, f->phase};
     memcpy(summary, header, sizeof header);
     for (uint32_t i = 0; i < f->count && i < capacity; i++) {
-        memcpy(words + i * CONS32_GFX_PROFILE_WORDS, &p->events[(f->first + i) % EVENTS],
+        memcpy(words + i * AEVUM_GFX_PROFILE_WORDS, &p->events[(f->first + i) % EVENTS],
                sizeof(Record));
     }
     return f->count;
@@ -108,7 +108,7 @@ enum trace_op {
     TRACE_HINT_MAP
 };
 
-void cons32_gfx_profile_trace(void *profile, uint32_t *words, uint32_t capacity)
+void aevum_gfx_profile_trace(void *profile, uint32_t *words, uint32_t capacity)
 {
     Gfx2Profile *p = profile;
     p->trace = capacity >= 5 ? words : NULL;

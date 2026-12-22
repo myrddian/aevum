@@ -4,17 +4,17 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_TEST_LIBG2_PROBE_H
-#define CONS32_TEST_LIBG2_PROBE_H
+#ifndef AEVUM_TEST_LIBG2_PROBE_H
+#define AEVUM_TEST_LIBG2_PROBE_H
 
-/* The LIBG2 probes see the library through <cons32_g2.h> and the device through the bus at
+/* The LIBG2 probes see the library through <aevum_g2.h> and the device through the bus at
  * addresses written out here, so the checks do not depend on the library's own headers. */
-#include <cons32_g2.h>
+#include <aevum_g2.h>
 #include <stdbool.h>
 
 #include "../libgfx/checkpoint.h"
 
-#define OK(call) CHECK((call) == CONS32_DEVICE_OK)
+#define OK(call) CHECK((call) == AEVUM_DEVICE_OK)
 #define CHECK(value) do { if (!(value)) return __LINE__; } while (0)
 
 #define SYSTEM_V2 0x8u
@@ -37,7 +37,7 @@
 
 /* The library's commit, exported for the probes by build/libg2-core.o only: part 0 is the owner
  * part. */
-Cons32DeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp);
+AevumDeviceStatus g2_commit(uint32_t part, uint32_t flip, uint32_t *stamp);
 
 /* The library's owner part (system/libg2/internal.h), exported for the probes by
  * build/libg2-core.o only, with a transfer laid out as the library's Gfx2Transfer. */
@@ -45,13 +45,13 @@ typedef struct {
     uint32_t op, source, destination, src_xy, dst_xy, size, color, mode, end_xy;
 } ProbeTransfer;
 
-Cons32DeviceStatus g2_slot_wait(bool sleeps);
+AevumDeviceStatus g2_slot_wait(bool sleeps);
 void g2_part_open(void);
 bool g2_part_fits(uint32_t transfers, uint32_t surfaces, uint32_t cost);
 void g2_part_add(const ProbeTransfer *t);
 uint32_t g2_part_surface(uint32_t base, uint32_t width, uint32_t height, uint32_t stride,
                          uint32_t word3);
-Cons32DeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence);
+AevumDeviceStatus g2_part_commit(uint32_t flip, uint32_t *fence);
 /* The probe build's switch (system/libg2/probe/hook.c): from the span-th guarded span on, the
  * span's test fails with CONFLICT; 0 only counts the spans. g2_probe_spans is the count since
  * the switch was set, g2_probe_settling the shared commit span's `settling`. */
@@ -79,11 +79,11 @@ int32_t probe_copper(void);
  * as a fill of surface slot `target` from (0, 0), and list words 0 on as fills of `slots` (at
  * most 3) closed by END. raw_named.c: begin_withdraws and raw_prior. */
 uint32_t probe_vram_of(uint32_t asset);
-Cons32DeviceStatus probe_raw_surface(uint32_t slot, uint32_t base, uint32_t width,
+AevumDeviceStatus probe_raw_surface(uint32_t slot, uint32_t base, uint32_t width,
                                      uint32_t height, uint32_t word3);
-Cons32DeviceStatus probe_raw_fill(uint32_t slot, uint32_t target, uint32_t width,
+AevumDeviceStatus probe_raw_fill(uint32_t slot, uint32_t target, uint32_t width,
                                   uint32_t height, uint32_t color);
-Cons32DeviceStatus probe_raw_list(const uint32_t *slots, uint32_t count);
+AevumDeviceStatus probe_raw_list(const uint32_t *slots, uint32_t count);
 int32_t probe_raw_begin_withdraws(void);
 int32_t probe_raw_prior(void);
 

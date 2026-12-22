@@ -8,17 +8,17 @@ package monitor
 
 import "core:fmt"
 import "core:os"
-import "cons32:microcode"
-import "cons32:native"
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import "aevum:microcode"
+import "aevum:native"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 main :: proc() {
 	options, err := parse_options(os.args[1:])
 	if err != "" {
 		fmt.eprintln(err)
 		if err != "Image path must be non-empty" {
-			fmt.eprintln("Usage: cons32-monitor [--clocks N | --max-clocks N | --vblanks N] [--trace-micro] [--ram-mib N]")
+			fmt.eprintln("Usage: aevum-monitor [--clocks N | --max-clocks N | --vblanks N] [--trace-micro] [--ram-mib N]")
 			fmt.eprintln("       [--sequencer-state] [PROGRAM.c32u | --native PROGRAM.c32n | --restore FILE]")
 			fmt.eprintln("       [--mmu HANDLERS.c32u]  (--native with the protected profile)")
 			fmt.eprintln("       [--rom FILE] [--save FILE] [--disk FILE] [--disk-out FILE | --disk-volatile] [--frame FILE]")
@@ -43,7 +43,7 @@ run_program :: proc(options: Options) -> bool {
 		return false
 	}
 	if !machine.init(&system, ram_bytes = options.ram_bytes, config = config) {
-		fmt.eprintln("Could not initialize the CONS-32 machine")
+		fmt.eprintln("Could not initialize the AEVUM machine")
 		return false
 	}
 	defer machine.destroy(&system)
@@ -139,12 +139,12 @@ load_run :: proc(system: ^machine.Machine, options: Options) -> bool {
 		if !restore_file(system, options.restore) {
 			return false
 		}
-		fmt.printfln("CONS-32 snapshot %s", options.restore)
+		fmt.printfln("AEVUM snapshot %s", options.restore)
 	case options.program != "":
 		if !load_image(system, options.program) {
 			return false
 		}
-		fmt.printfln("CONS-32 microprogram %s", options.program)
+		fmt.printfln("AEVUM microprogram %s", options.program)
 	case options.native_program != "" && options.mmu_handlers != "":
 		if !load_protected(system, options) {
 			return false
@@ -153,9 +153,9 @@ load_run :: proc(system: ^machine.Machine, options: Options) -> bool {
 		if !load_native_file(system, options.native_program) {
 			return false
 		}
-		fmt.printfln("CONS-32 native program %s", options.native_program)
+		fmt.printfln("AEVUM native program %s", options.native_program)
 	case:
-		fmt.println("CONS-32 boot microprogram")
+		fmt.println("AEVUM boot microprogram")
 	}
 	return machine.mount_disk_slots(system, options.disk_slots)
 }
@@ -172,7 +172,7 @@ run_traced :: proc(system: ^machine.Machine, options: Options) -> machine.State 
 		after := result.state
 		remaining -= u32(result.clocks)
 		if is_native && after.native.dispatches != before.native.dispatches {
-			address := u32(cpu.cons32_cpu_observe(system.cpu_state, .IR_Address))
+			address := u32(cpu.aevum_cpu_observe(system.cpu_state, .IR_Address))
 			fmt.printfln("clock %02d  PC %08X  %v", after.clocks, address, native.Opcode(after.native.ir))
 		}
 		if result.retired != 0 && show_micro {
@@ -271,7 +271,7 @@ load_image :: proc(system: ^machine.Machine, path: string) -> bool {
 		return false
 	}
 	if count != microcode.IMAGE_SIZE || string(data[:len(microcode.IMAGE_HEADER)]) != microcode.IMAGE_HEADER {
-		fmt.eprintfln("%s: invalid CONS-32 image size or header", path)
+		fmt.eprintfln("%s: invalid AEVUM image size or header", path)
 		return false
 	}
 	program, parsed := microcode.read_image(data[:count])

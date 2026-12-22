@@ -23,14 +23,14 @@ module list_copy_test;
 	bit [31:0] program_data;
 	wire control_write = control[0] || control[1];
 	wire [2:0] refusal;
-	cons32_single_sequencer dut (.clk(cpu_clk), .reset, .advance(!control[4]),
+	aevum_single_sequencer dut (.clk(cpu_clk), .reset, .advance(!control[4]),
 		.next_edge(32'd0), .urgent(), .timed(),
 		.complete(!manual && (control[2] || ready)), .bus_fault(control[2] || error),
 		.reg_read(probe), .reg_write(program_write || control_write),
 		.regno(program_write || probe ? regno : 5'd9),
 		.data_in(program_write ? program_data : control_write ? (control[1] ? 32'd2 : 32'd1) : rdata),
 		.command(candidate), .address, .write_data, .readback, .refusal);
-	cons32_sdram #(.RAM_BITS(15)) ram (.clk_mem, .power_reset, .cpu_reset(1'b0), .host_hold(1'b0),
+	aevum_sdram #(.RAM_BITS(15)) ram (.clk_mem, .power_reset, .cpu_reset(1'b0), .host_hold(1'b0),
 		.rom_upload(1'b0), .external_age(1'b0), .age(2'd0), .command,
 		.address(manual ? host_address : bus_address), .wdata(manual ? host_data : write_data), .lanes(4'hf),
 		.aux_valid(1'b0), .aux_write(1'b0), .aux_urgent(1'b0), .aux_word('0), .aux_data('0),

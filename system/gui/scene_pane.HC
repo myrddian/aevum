@@ -28,7 +28,7 @@ static Bool SceneUnavailable()
 // tries again.
 static Bool ScenePlace(class Pane *p, class Theme *t)
 {
-    Cons32GfxComposition place;
+    AevumGfxComposition place;
 
     memset(&place, 0, sizeof(place));
     if (p != NULL) {
@@ -41,7 +41,7 @@ static Bool ScenePlace(class Pane *p, class Theme *t)
         place.clip.height = p->h - GUI_CELL_H;
         place.key = t->body;
     }
-    return gfx_scene_compose(&place) == CONS32_DEVICE_OK;
+    return gfx_scene_compose(&place) == AEVUM_DEVICE_OK;
 }
 
 // Draws the pane's title when it changed, its body's raster in the key colour while a full redraw
@@ -105,8 +105,8 @@ static U0 SceneRenew(class GuiState *g)
 // compatibility driver does not show a lessee's scene in a pane.
 static Bool SceneUnavailable()
 {
-    Cons32GfxCaps caps;
-    return gfx_caps(&caps) == CONS32_DEVICE_OK && caps.driver == CONS32_GFX_DRIVER_V2;
+    AevumGfxCaps caps;
+    return gfx_caps(&caps) == AEVUM_DEVICE_OK && caps.driver == AEVUM_GFX_DRIVER_V2;
 }
 #endif
 

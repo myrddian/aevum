@@ -7,7 +7,7 @@
 #include "pair.h"
 
 #include "cancel.h"
-#include "cons32_machine.h"
+#include "aevum_machine.h"
 #include "list_bus.h"
 #include "refresh.h"
 #include "sequencer.h"
@@ -40,7 +40,7 @@ static void schedule(Run *r)
 {
     r->index += r->gap;
     uint64_t ticks = (uint64_t)r->index * SOUND_CLOCK_RATE - r->mix_phase;
-    uint32_t mix = (uint32_t)((ticks + CONS32_SAMPLE_RATE - 1) / CONS32_SAMPLE_RATE);
+    uint32_t mix = (uint32_t)((ticks + AEVUM_SAMPLE_RATE - 1) / AEVUM_SAMPLE_RATE);
     r->start = mix < MIX_LEAD + r->lead ? EDGES : mix - MIX_LEAD - r->lead;
 }
 
@@ -105,7 +105,7 @@ static bool wanted(Run *r, uint64_t reply)
 {
     Cpu *probe = &r->probe;
     probe->exec.irq = r->cpu->exec.irq;
-    cons32_sequencer_edge(probe, reply);
+    aevum_sequencer_edge(probe, reply);
     return probe->bus.command && probe->bus.waited == 0;
 }
 
@@ -154,11 +154,11 @@ static bool advance(Run *r)
     if (space_read(cpu, r->bytes, r->guard, &r->prior) || pending) {
         cpu->list_bus.deny |= BUS_DENY_PREFETCH;
     }
-    r->out->active += cpu->exec.phase != CONS32_INTERRUPT_WAIT || cons32_devices_irq(r->devices);
+    r->out->active += cpu->exec.phase != AEVUM_INTERRUPT_WAIT || aevum_devices_irq(r->devices);
     uint32_t words[8];
-    uint32_t event = cons32_machine_step(cpu, r->ram, r->rom, r->bytes, r->devices, words);
+    uint32_t event = aevum_machine_step(cpu, r->ram, r->rom, r->bytes, r->devices, words);
     cpu->list_bus.deny = 0;
-    if (event == CONS32_IDLE || event == CONS32_TRAPPED || list_active(&cpu->list) ||
+    if (event == AEVUM_IDLE || event == AEVUM_TRAPPED || list_active(&cpu->list) ||
         list_bus_occupied(cpu) || words[5] > 1) {
         fprintf(stderr, "Guest stopped or requires its own list port at edge %u\n", p->now + 1);
         return false;
@@ -174,7 +174,7 @@ static bool advance(Run *r)
         /* A branch can discard an unfinished prefetch and issue a
          * different read on the same edge. Only a retained beat waits. */
         bool retained = cpu->bus.command && cpu->bus.waited != 0;
-        dropped = !corrected && !retained && !(reply & CONS32_BUS_READY);
+        dropped = !corrected && !retained && !(reply & AEVUM_BUS_READY);
         p->port = (Port){dropped ? DROPPED : CPU_BEAT, 0, retained ? 2u : 1u};
     }
     bool issued = cpu->bus.command && cpu->bus.waited == 0;
@@ -194,12 +194,12 @@ static bool advance(Run *r)
 
 /* A fixed guest-clock interval and identical initial guest state per run.
  * Mode 0 is stock, 1 scavenges only and 16 enables the fallback. */
-uint32_t cons32_seqload_run(Cpu *cpu, uint8_t *ram, const uint8_t *rom, uint32_t bytes,
+uint32_t aevum_seqload_run(Cpu *cpu, uint8_t *ram, const uint8_t *rom, uint32_t bytes,
                             uint8_t *devices, uint32_t mode, uint32_t gap, uint32_t lead,
                             uint32_t guard, Result *out)
 {
     if ((gap != 1 && gap != 4) || lead > EARLY ||
-        lead + MIX_LEAD + 2 >= gap * (SOUND_CLOCK_RATE / CONS32_SAMPLE_RATE) ||
+        lead + MIX_LEAD + 2 >= gap * (SOUND_CLOCK_RATE / AEVUM_SAMPLE_RATE) ||
         !cpu->bus_contract_9 || list_active(&cpu->list) || list_bus_occupied(cpu)) {
         return 0;
     }

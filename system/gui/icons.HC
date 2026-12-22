@@ -96,7 +96,7 @@ static I32 IconsUpload(class Theme *t)
             bits[r * ICON_STRIDE + 1] = wide & 0xFF;
         }
         status = ScreenIcon(i, bits);
-        if (status != CONS32_DEVICE_OK) {
+        if (status != AEVUM_DEVICE_OK) {
             return status;
         }
         icon_ready[i] = true;

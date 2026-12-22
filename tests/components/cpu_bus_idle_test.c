@@ -20,9 +20,9 @@ typedef struct {
 
 static Idle idle_counts(const Bench *bench)
 {
-    return (Idle){bench_observe(bench, CONS32_IDLE_EDGES),
-                  bench_observe(bench, CONS32_IDLE_PREFETCH_EDGES),
-                  bench_observe(bench, CONS32_IDLE_EMPTY_EDGES)};
+    return (Idle){bench_observe(bench, AEVUM_IDLE_EDGES),
+                  bench_observe(bench, AEVUM_IDLE_PREFETCH_EDGES),
+                  bench_observe(bench, AEVUM_IDLE_EMPTY_EDGES)};
 }
 
 static void expect_idle(const Bench *bench, uint64_t idle, uint64_t prefetch, uint64_t empty)
@@ -60,8 +60,8 @@ static void mixed_microprogram_counts(void)
     assert(run_edges(&bench, 3) == 3);
     expect_idle(&bench, 2, 0, 2);
     assert(run_edges(&bench, 100) == 7);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 10);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 10);
     expect_idle(&bench, 4, 0, 4);
     assert(run_edges(&bench, 5) == 0);
     expect_idle(&bench, 4, 0, 4);
@@ -83,8 +83,8 @@ static void native_prefetch_counts(void)
     assert(run_edges(&bench, 6) == 6);
     expect_idle(&bench, 6, 1, 5);
     assert(run_edges(&bench, 100) == 4);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 10);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 10);
     expect_idle(&bench, 6, 1, 5);
     bench_free(&bench);
 }
@@ -97,7 +97,7 @@ static void reset_zeroes_counts(void)
     bench_init(&bench, &program);
     run_edges(&bench, 100);
     expect_idle(&bench, 4, 0, 4);
-    cons32_cpu_reset(bench.cpu);
+    aevum_cpu_reset(bench.cpu);
     expect_idle(&bench, 0, 0, 0);
     bench_free(&bench);
 }
@@ -116,10 +116,10 @@ static void observing_changes_nothing(void)
         edges++;
     }
     assert(run_edges(&plain, 100) == edges);
-    for (uint32_t signal = CONS32_MICRO_PC; signal <= CONS32_FAULT_PC; signal++) {
+    for (uint32_t signal = AEVUM_MICRO_PC; signal <= AEVUM_FAULT_PC; signal++) {
         assert(bench_observe(&watched, signal) == bench_observe(&plain, signal));
     }
-    assert(memcmp(watched.ram, plain.ram, CONS32_RAM_BYTES) == 0);
+    assert(memcmp(watched.ram, plain.ram, AEVUM_RAM_BYTES) == 0);
     assert(watched.logged == plain.logged);
     Idle a = idle_counts(&watched);
     Idle b = idle_counts(&plain);
@@ -130,7 +130,7 @@ static void observing_changes_nothing(void)
 
 void test_bus_idle(void)
 {
-    assert(CONS32_IDLE_EDGES == 41 && CONS32_IDLE_EMPTY_EDGES == 43);
+    assert(AEVUM_IDLE_EDGES == 41 && AEVUM_IDLE_EMPTY_EDGES == 43);
     mixed_microprogram_counts();
     native_prefetch_counts();
     reset_zeroes_counts();

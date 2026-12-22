@@ -31,56 +31,56 @@ typedef struct SaveMemory {
 /* The save list's memories (bus memory v3, v4 and v7, peripherals v11). Sprite RAM and the scene
  * palette lie next to each other, as do the four Copper banks. */
 static const SaveMemory memories[HOLD_MEMORIES] = {
-    {(volatile uint32_t *)CONS32_TILE_RAM, 262144u},
-    {(volatile uint32_t *)CONS32_MAP(0), 65536u},   /* both maps */
-    {(volatile uint32_t *)CONS32_SPRITE(0), 9216u}, /* sprite RAM and the scene palette */
-    {CONS32_SCENE_COPPER_BANK(0), 32768u},          /* the scene and display Copper banks */
-    {(volatile uint32_t *)CONS32_BLIT_SCRATCH, 262144u},
-    {CONS32_GLYPH_MAP, 49152u},
-    {(volatile uint32_t *)CONS32_GLYPH_RAM, CONS32_GLYPH_RAM_BYTES},
-    {CONS32_PALETTE, 1024u},                          /* the raster palette */
-    {CONS32_REGION(0, 0), 16u * CONS32_REGION_COUNT}, /* the region table */
+    {(volatile uint32_t *)AEVUM_TILE_RAM, 262144u},
+    {(volatile uint32_t *)AEVUM_MAP(0), 65536u},   /* both maps */
+    {(volatile uint32_t *)AEVUM_SPRITE(0), 9216u}, /* sprite RAM and the scene palette */
+    {AEVUM_SCENE_COPPER_BANK(0), 32768u},          /* the scene and display Copper banks */
+    {(volatile uint32_t *)AEVUM_BLIT_SCRATCH, 262144u},
+    {AEVUM_GLYPH_MAP, 49152u},
+    {(volatile uint32_t *)AEVUM_GLYPH_RAM, AEVUM_GLYPH_RAM_BYTES},
+    {AEVUM_PALETTE, 1024u},                          /* the raster palette */
+    {AEVUM_REGION(0, 0), 16u * AEVUM_REGION_COUNT}, /* the region table */
 };
 
 /* The register words, restored in this order once the memories are back: the scene and
  * presentation registers, the glyph registers, the Blitter's arguments, BLIT_MODE, BLIT_END_XY
  * and BLIT_QUEUE_CONTROL, the Copper selects, then the mode and the raster. */
 static __device uint32_t *const registers[HOLD_REGISTERS] = {
-    CONS32_VIDEO_SCENE_SIZE,
-    CONS32_VIDEO_BACKDROP,
-    CONS32_BG_CONTROL(0),
-    CONS32_BG_SCROLL(0),
-    CONS32_BG_CONTROL(1),
-    CONS32_BG_SCROLL(1),
-    CONS32_BG1_MATRIX,
-    CONS32_BG1_MATRIX + 1,
-    CONS32_BG1_MATRIX + 2,
-    CONS32_BG1_MATRIX + 3,
-    CONS32_BG1_REF_X,
-    CONS32_BG1_REF_Y,
-    CONS32_PRESENT_CONTROL,
-    CONS32_PRESENT_ORIGIN,
-    CONS32_PRESENT_CLIP_ORIGIN,
-    CONS32_PRESENT_CLIP_SIZE,
-    CONS32_PRESENT_KEY,
-    CONS32_GLYPH_CONTROL,
-    CONS32_GLYPH_FONT,
-    CONS32_GLYPH_ORIGIN,
-    CONS32_BLIT_SRC,
-    CONS32_BLIT_DST,
-    CONS32_BLIT_SRC_XY,
-    CONS32_BLIT_DST_XY,
-    CONS32_BLIT_SRC_STRIDE,
-    CONS32_BLIT_DST_STRIDE,
-    CONS32_BLIT_SIZE,
-    CONS32_BLIT_COLOR,
-    CONS32_BLIT_MODE,
-    CONS32_BLIT_END_XY,
-    CONS32_BLIT_QUEUE_CONTROL,
-    CONS32_SCENE_COPPER,
-    CONS32_DISPLAY_COPPER,
-    CONS32_MODE,
-    CONS32_VIDEO_RASTER,
+    AEVUM_VIDEO_SCENE_SIZE,
+    AEVUM_VIDEO_BACKDROP,
+    AEVUM_BG_CONTROL(0),
+    AEVUM_BG_SCROLL(0),
+    AEVUM_BG_CONTROL(1),
+    AEVUM_BG_SCROLL(1),
+    AEVUM_BG1_MATRIX,
+    AEVUM_BG1_MATRIX + 1,
+    AEVUM_BG1_MATRIX + 2,
+    AEVUM_BG1_MATRIX + 3,
+    AEVUM_BG1_REF_X,
+    AEVUM_BG1_REF_Y,
+    AEVUM_PRESENT_CONTROL,
+    AEVUM_PRESENT_ORIGIN,
+    AEVUM_PRESENT_CLIP_ORIGIN,
+    AEVUM_PRESENT_CLIP_SIZE,
+    AEVUM_PRESENT_KEY,
+    AEVUM_GLYPH_CONTROL,
+    AEVUM_GLYPH_FONT,
+    AEVUM_GLYPH_ORIGIN,
+    AEVUM_BLIT_SRC,
+    AEVUM_BLIT_DST,
+    AEVUM_BLIT_SRC_XY,
+    AEVUM_BLIT_DST_XY,
+    AEVUM_BLIT_SRC_STRIDE,
+    AEVUM_BLIT_DST_STRIDE,
+    AEVUM_BLIT_SIZE,
+    AEVUM_BLIT_COLOR,
+    AEVUM_BLIT_MODE,
+    AEVUM_BLIT_END_XY,
+    AEVUM_BLIT_QUEUE_CONTROL,
+    AEVUM_SCENE_COPPER,
+    AEVUM_DISPLAY_COPPER,
+    AEVUM_MODE,
+    AEVUM_VIDEO_RASTER,
 };
 
 static uint32_t pages_of(uint32_t bytes)
@@ -168,9 +168,9 @@ void save_capture_registers(GraphicsHold *h)
     for (uint32_t i = 0; i < HOLD_REGISTERS; i++) {
         h->registers[i] = *registers[i];
     }
-    h->buffer_control = *CONS32_RASTER_BUFFER_CONTROL;
-    h->buffer_status = *CONS32_RASTER_BUFFER_STATUS;
-    h->buffered = (h->buffer_control & CONS32_BUFFER_1024) != 0;
+    h->buffer_control = *AEVUM_RASTER_BUFFER_CONTROL;
+    h->buffer_status = *AEVUM_RASTER_BUFFER_STATUS;
+    h->buffered = (h->buffer_control & AEVUM_BUFFER_1024) != 0;
 }
 
 /* Called with the lock held, after the memories. A flip that was pending at the hold is asked
@@ -182,12 +182,12 @@ void save_restore_registers(const GraphicsHold *h)
     for (uint32_t i = 0; i < HOLD_REGISTERS; i++) {
         *registers[i] = h->registers[i];
     }
-    *CONS32_RASTER_BUFFER_CONTROL = h->buffer_control;
-    if ((pending & CONS32_BUFFER_1024) != 0) {
-        *CONS32_RASTER_FLIP = CONS32_BUFFER_1024;
+    *AEVUM_RASTER_BUFFER_CONTROL = h->buffer_control;
+    if ((pending & AEVUM_BUFFER_1024) != 0) {
+        *AEVUM_RASTER_FLIP = AEVUM_BUFFER_1024;
     }
-    if ((pending & CONS32_BUFFER_640) != 0) {
-        *CONS32_RASTER_FLIP = CONS32_BUFFER_640;
+    if ((pending & AEVUM_BUFFER_640) != 0) {
+        *AEVUM_RASTER_FLIP = AEVUM_BUFFER_640;
     }
 }
 

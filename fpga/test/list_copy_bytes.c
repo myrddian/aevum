@@ -12,7 +12,7 @@ static bool copy_ok(uint32_t from, uint32_t to, uint32_t bytes)
         source[i] = 0x30u + i;
         target[i] = 0xcc;
     }
-    if (gfx_copy_bytes(target + to, source + from, bytes) != CONS32_DEVICE_OK) {
+    if (gfx_copy_bytes(target + to, source + from, bytes) != AEVUM_DEVICE_OK) {
         return false;
     }
     for (uint32_t i = 0; i < sizeof(target_words); i++) {

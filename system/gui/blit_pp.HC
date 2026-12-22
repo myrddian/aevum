@@ -78,7 +78,7 @@ static CoreView BandTarget(CoreView parent, CoreRect area)
         return parent;
     }
     if (part_count >= BAND_VIEWS) {
-        failure = CONS32_DEVICE_NO_SPACE;
+        failure = AEVUM_DEVICE_NO_SPACE;
         return 0;
     }
     class BandView *slot = &parts[part_count++];

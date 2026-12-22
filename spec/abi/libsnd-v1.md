@@ -7,21 +7,21 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBSND guest ABI, version 1
 
-Include `cons32_snd.h` in C or HolyC32 and pass `build/libsnd.o` as an explicit host linker
+Include `aevum_snd.h` in C or HolyC32 and pass `build/libsnd.o` as an explicit host linker
 input. The system disk installs the same object at `/SYS/LIB/LIBSND.O` and the header at
-`/SYS/INCLUDE/cons32_snd.h`. Pass `LIBSND.O` as an explicit guest `LD` input alongside the
+`/SYS/INCLUDE/aevum_snd.h`. Pass `LIBSND.O` as an explicit guest `LD` input alongside the
 normal libc input. See [ELF objects](elf-v1.md#program-and-library-objects) and the
 [C calling convention](c-calling-v1.md).
 
 ## Compact MiSTer board
 
 The [compact V2 profile](../devices/mister-compact-v2.md#sound) limits resident
-sample storage to 4,194,304 bytes (`CONS32_COMPACT_SAMPLE_BYTES`).
+sample storage to 4,194,304 bytes (`AEVUM_COMPACT_SAMPLE_BYTES`).
 `SND_SAMPLE_BYTES` is the older reference maximum.
 The allocator rejects a larger sample and reports NO_SPACE if the current
 free extents cannot hold a request. Handles, positions, music reservations
 and priority selection retain the eight-channel LIBSND ABI. A direct driver
-can use all twelve voices through `cons32_compact.h`.
+can use all twelve voices through `aevum_compact.h`.
 
 On this board LIBSND programs absolute sample points, handles staged MOD
 instrument changes through NEXT and SWAP, and schedules timed work on the
@@ -30,7 +30,7 @@ require a port. Relink library clients with the matching LIBSND object.
 
 ## Calling and ownership
 
-Functions return a signed `Cons32DeviceStatus` and use 32-bit scalar arguments. Records contain
+Functions return a signed `AevumDeviceStatus` and use 32-bit scalar arguments. Records contain
 consecutive unsigned 32-bit words in declaration order and pass by pointer. The input records
 `SndSamplePlay` and `SndVoiceSpec` occupy 36 and 32 bytes. `SndVoiceState`, an output record,
 occupies eight bytes. Records and scalar output pointers are word-aligned. Sample input byte
@@ -41,8 +41,8 @@ returned error leaves output storage untouched.
 Call `snd_init` from the program entry task. The kernel supplies `TaskArgv` to that task. The
 library claims sound through `SoundAcquire`, stops playback and disables filter output before
 starting with an empty allocation directory. Repeating initialization from the owner succeeds.
-With an active session, another task in the loaded program receives `CONS32_DEVICE_BUSY`.
-Without an active session, a spawned sibling receives `CONS32_DEVICE_INVALID` on `snd_init`.
+With an active session, another task in the loaded program receives `AEVUM_DEVICE_BUSY`.
+Without an active session, a spawned sibling receives `AEVUM_DEVICE_INVALID` on `snd_init`.
 An entry task in another program receives the kernel's acquisition result. The four conversion
 functions ending in `_hz` or `_note` can be called independently of sound ownership.
 
@@ -55,12 +55,12 @@ device. A newly loaded program creates its own empty allocation directory. See
 
 The version 5.0 backend issues validated scalar MMIO. Cooperating callers keep register and
 sample RAM access on the library owner. Library initialization, shutdown and ordinary inspection
-leave the hardware's sticky end flags alone. `CONS32_DEVICE_INVALID` covers invalid ranges,
-buffers, handles or inactive sessions. `CONS32_DEVICE_NO_SPACE` covers exhausted sample slots or
-no contiguous extent of the required size. `CONS32_DEVICE_BUSY` covers ownership conflicts,
+leave the hardware's sticky end flags alone. `AEVUM_DEVICE_INVALID` covers invalid ranges,
+buffers, handles or inactive sessions. `AEVUM_DEVICE_NO_SPACE` covers exhausted sample slots or
+no contiguous extent of the required size. `AEVUM_DEVICE_BUSY` covers ownership conflicts,
 protected or exhausted playback lanes and sample allocation or writes while music is reserved.
-`CONS32_DEVICE_CONFLICT` reports a running music lane whose sample width would change in place.
-Use [the shared status definitions](../../compiler/runtime/include/cons32_device.h) for values.
+`AEVUM_DEVICE_CONFLICT` reports a running music lane whose sample width would change in place.
+Use [the shared status definitions](../../compiler/runtime/include/aevum_device.h) for values.
 
 ## Master and filter
 
@@ -151,7 +151,7 @@ stable during a load that uses a relative path.
 
 Call `snd_mod_load_step` until it returns success or a negative status. Each call does up to
 one bounded file read or one private sample upload of at most 32 KiB. On
-`CONS32_DEVICE_PENDING`, call it again when convenient. Only success writes the number of
+`AEVUM_DEVICE_PENDING`, call it again when convenient. Only success writes the number of
 omitted instruments to the output word. A stable malformed file returns `SND_MOD_CORRUPT`
 before any sample writes. A deleted file or a different type, size or stamp returns
 `SND_MOD_SOURCE_CHANGED`. Stable file read errors retain their kernel status.
@@ -229,11 +229,11 @@ A dedicated v5.1 guest task can call `snd_sample_wait(channel)` on a live playba
 created with `SND_SAMPLE_IRQ`. It uses the kernel's `SoundWait` for an end or loop boundary,
 consumes only that channel's bit and reaps completed playback. It can consume an end event
 which arrived just before the wait. The library clears that channel's stale bit at the start
-of each playback. Invalid or already retired handles return `CONS32_DEVICE_INVALID`.
+of each playback. Invalid or already retired handles return `AEVUM_DEVICE_INVALID`.
 
 The profiled sample uploader writes full words in masked batches of at most 32 words using
 `OUTW`, stages unaligned words in RAM and writes the padded tail with a checked scalar
-store. On `CONS32_DEVICE_REFUSED`, the staged extent can contain an accepted prefix, but its
+store. On `AEVUM_DEVICE_REFUSED`, the staged extent can contain an accepted prefix, but its
 logical written count stays at the last successful call. Retry the same chunk or cancel it.
 
 
@@ -305,7 +305,7 @@ the list. If an admitted job fails, service resumes after its committed prefix.
 voice, including any delegated changes. A higher-priority voice steal or
 session shutdown cancels its job before reusing the voice.
 On the profiled backend, waiting for the earliest library deadline can return
-`CONS32_DEVICE_PENDING` on a clip completion or error IRQ before the requested
+`AEVUM_DEVICE_PENDING` on a clip completion or error IRQ before the requested
 edge. Call `snd_update` and query the next deadline after that checkpoint.
 
 The six catalog builders populate caller storage. Each takes a voice patch
@@ -323,7 +323,7 @@ Pitch, pulse width and volume use the units of `SndVoiceSpec`.
 | `snd_clip_tone_noise` | Change a tonal waveform to noise and then release the gate. |
 
 Applications can also write typed events directly for their own score or effect.
-[SID-style examples and comparison](../../docs/research/libsnd-sid-effects.md)
+[SID-style examples and comparison](../../archive/research/libsnd-sid-effects.md)
 
 ## Timed sample clips
 
@@ -362,7 +362,7 @@ the target edge before the mixer runs. Scalar service uses the same write order 
 may span a mixed frame. Admission refusal or unavailable timed batches uses scalar
 service. If an admitted job ends early, LIBSND stops it and resumes scalar service
 after its last committed group. If committed progress cannot be recovered, LIBSND
-stops the clip and reports `CONS32_DEVICE_REFUSED`. On v5.1, `snd_wait` can return
+stops the clip and reports `AEVUM_DEVICE_REFUSED`. On v5.1, `snd_wait` can return
 pending when the delegated sample job ends early, including while waiting for
 another sound event. It reports each terminal notification once and uses one
 millisecond edge checks when an interrupt wait would leave another job or deadline
@@ -381,7 +381,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The [v13 sound claim](kernel-v13.md) covers both the twelve PCM channels and
 the synthesis engine. Factory voices and a running user patch exclude one another.
-All seven calls return `Cons32DeviceStatus`. Pass four-byte-aligned guest buffers.
+All seven calls return `AevumDeviceStatus`. Pass four-byte-aligned guest buffers.
 
 | Call | Behavior |
 | --- | --- |

@@ -9,7 +9,7 @@ package microassembler
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
-import "cons32:microcode"
+import "aevum:microcode"
 
 MAX_SOURCE_BYTES :: 64 * 1024
 MAX_INCLUDE_DEPTH :: 16

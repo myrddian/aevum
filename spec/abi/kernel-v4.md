@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-# CONS-32 kernel ABI v4
+# ÆVUM kernel ABI v4
 
 The [native v6 kernel](packed-native-v6.md) keeps the v4 exports and task context
 introduced with native v5.1. Build `build/kernel.c32n` for the bootable image and
@@ -44,7 +44,7 @@ preceded by `LIT fault_address` and followed by `RET` or `LEAVE; RET` in that sa
 The expected fault address must be an aligned word in the peripheral or graphics window.
 The recovery address must also identify a packed instruction start in the owner program's text.
 A compiled leaf with stack-resident locals, such as any parameter
-([ADR 0034](../../docs/adr/0034-stack-resident-locals.md)), drops them after the access, so its
+([ADR 0034](../../archive/adr/0034-stack-resident-locals.md)), drops them after the access, so its
 registration fails closed with `KERR_INVALID`. A leaf without parameters or locals, or one
 compiled with `--no-stack-locals`, qualifies.
 Registration does not probe the device. Other instructions, including halfword and block
@@ -108,11 +108,11 @@ unlinks its wait and reprograms Timer 1 if the task was the head.
 The call into the RAM arming routine establishes the packed fetch phase before
 the sample. On the far path the ordinary routine accepts the period store 20 edges after the
 sample from the even entry slot (address bit 1 clear) and 21 from the odd slot. A build with
-`--frames` takes 21 and 20 edges respectively. The routine uses `__CONS32_FRAMES__` to reverse
+`--frames` takes 21 and 20 edges respectively. The routine uses `__AEVUM_FRAMES__` to reverse
 the slot correction before the sample in that build. It subtracts 19 or 20 from
 `deadline - sample`, because the accepting edge also decrements the counter. The
 counts were remeasured when the routine's locals moved onto the data stack
-([ADR 0034](../../docs/adr/0034-stack-resident-locals.md)); they were 33 from either
+([ADR 0034](../../archive/adr/0034-stack-resident-locals.md)); they were 33 from either
 slot, and before the compiler's peephole bundle 35 and 37. The near path writes
 period one.
 In either path the IRQ handler checks the two-word time under the lock before

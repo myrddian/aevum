@@ -8,10 +8,10 @@
 
 #include "seq_backend.h"
 
-#include <cons32.h>
+#include <aevum.h>
 #include <stdlib.h>
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #define CLIP_ARM_LEAD 1024u
 #define CLIP_OPEN_LEAD 160000u
 #define WAIT_EDGE 0x20000000u
@@ -42,7 +42,7 @@ static bool can_delegate(const SndQueuedClip *clip)
 
 static void encode_list(uint32_t *words, const SndQueuedClip *clip, uint32_t voice)
 {
-    uint32_t base = (uint32_t)CONS32_VOICE_FREQ(voice);
+    uint32_t base = (uint32_t)AEVUM_VOICE_FREQ(voice);
 
     for (uint32_t i = 0; i < clip->count; i++, words += 2 * CLIP_TIMED_PAIRS) {
         const SndClipWrite *write = &clip->writes[i];

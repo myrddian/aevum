@@ -8,7 +8,7 @@ package machine
 
 import "core:encoding/endian"
 import "core:testing"
-import cpu "cons32:simulator/bindings"
+import cpu "aevum:simulator/bindings"
 
 @(private)
 wait_program :: proc(upper_resume: bool) -> (image: []byte, resume_pc: u32) {
@@ -39,7 +39,7 @@ enter_interrupt_wait :: proc(t: ^testing.T, system: ^Machine, image: []byte) -> 
 	}
 	for _ in 0..<128 {
 		event := clock_edge(system, nil)
-		if cpu.cons32_cpu_observe(system.cpu_state, .Phase) == u64(cpu.Phase.Interrupt_Wait) {
+		if cpu.aevum_cpu_observe(system.cpu_state, .Phase) == u64(cpu.Phase.Interrupt_Wait) {
 			return testing.expect_value(t, event, cpu.Event.Retired)
 		}
 	}
@@ -94,8 +94,8 @@ interrupt_wait_timer_replays_before_and_after_expiry :: proc(t: ^testing.T) {
 	expect_wait_state(t, parked, resume_pc)
 	testing.expect_value(t, resume_pc & 3, 2)
 	devices := &scalar.devices[0]
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, TIMER0_PERIOD, PERIOD, 15), cpu.BUS_READY)
-	testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, TIMER0_PERIOD, PERIOD, 15), cpu.BUS_READY)
+	testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, IRQ_ENABLE, 1, 15), cpu.BUS_READY)
 
 	snapshot := make([]byte, SNAPSHOT_SIZE)
 	defer delete(snapshot)
@@ -149,10 +149,10 @@ interrupt_wait_wakes_on_already_sampled_irq :: proc(t: ^testing.T) {
 		admitted = step_native(&system)
 	}
 	testing.expect_value(t, admitted.state.native.ir, 0x45)
-	cpu.cons32_cpu_set_irq(system.cpu_state, 1)
-	testing.expect_value(t, cpu.cons32_cpu_tick_bus(system.cpu_state, cpu.BUS_READY), cpu.Event.Retired)
+	cpu.aevum_cpu_set_irq(system.cpu_state, 1)
+	testing.expect_value(t, cpu.aevum_cpu_tick_bus(system.cpu_state, cpu.BUS_READY), cpu.Event.Retired)
 	expect_wait_state(t, inspect(&system), resume_pc)
-	testing.expect_value(t, cpu.cons32_cpu_tick_bus(system.cpu_state, 0), cpu.Event.Advanced)
+	testing.expect_value(t, cpu.aevum_cpu_tick_bus(system.cpu_state, 0), cpu.Event.Advanced)
 	woke := inspect(&system)
 	testing.expect_value(t, woke.micro_pc, 6)
 	testing.expect_value(t, woke.clocks, admitted.state.clocks + 2)
@@ -175,19 +175,19 @@ interrupt_wait_vblank_and_host_input_edges :: proc(t: ^testing.T) {
 	snapshot := make([]byte, SNAPSHOT_SIZE)
 	defer delete(snapshot)
 	for mask in ([?]u32{1 << 6, 1 << 2}) {
-		cpu.cons32_devices_reset(&scalar.devices[0], scalar.ram_bytes)
+		cpu.aevum_devices_reset(&scalar.devices[0], scalar.ram_bytes)
 		if !enter_interrupt_wait(t, &scalar, image) {
 			return
 		}
 		devices := &scalar.devices[0]
 		parked := inspect(&scalar)
-		testing.expect_value(t, cpu.cons32_devices_bus(devices, .Write, IRQ_ENABLE, mask, 15), cpu.BUS_READY)
+		testing.expect_value(t, cpu.aevum_devices_bus(devices, .Write, IRQ_ENABLE, mask, 15), cpu.BUS_READY)
 		expiry: u32 = 1
 		if mask == 1 << 6 {
 			// The first blank after reset is edge 266,667.
 			expiry = 266_667 - u32(parked.clocks)
 		} else {
-			testing.expect_value(t, cpu.cons32_input_push(devices, 0x07000061), 1)
+			testing.expect_value(t, cpu.aevum_input_push(devices, 0x07000061), 1)
 		}
 		if !testing.expect(t, save_snapshot(&scalar, snapshot) && restore_snapshot(&batch, snapshot)) {
 			return

@@ -7,7 +7,7 @@
 #include "stack_program.h"
 #include "stack.h"
 
-static const uint64_t READY = CONS32_BUS_READY;
+static const uint64_t READY = AEVUM_BUS_READY;
 
 static void expect_event(const BusEvent *event, uint64_t clock, uint32_t command, uint32_t address,
                          uint32_t data, uint32_t waited, uint64_t response)
@@ -40,25 +40,25 @@ static void load_aliasing_buffer_writes_back(void)
      * is ready on 20. The LOAD latches its own read on 21, waits on 22 and retires on 23.
      */
     assert(run_edges(&bench, 23) == 23);
-    assert(bench_observe(&bench, CONS32_MICRO_PC) == read_tos);
+    assert(bench_observe(&bench, AEVUM_MICRO_PC) == read_tos);
     assert(bench_a(&bench, 5) == 0xAAAA);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 0);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 0);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
     assert(bench.ram[0x3EFFFC] == 0xAA && bench.ram[0x3EFFFD] == 0xAA);
 
     /* The TOS read fills on 24-26 and retires on 27. HALT retires on 28. */
     run_edges(&bench, 100);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 28);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 28);
     assert(bench_a(&bench, 6) == 0xAAAA);
-    assert(bench_observe(&bench, CONS32_TOS) == 0xAAAA);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
+    assert(bench_observe(&bench, AEVUM_TOS) == 0xAAAA);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
     assert(bench.logged == 6);
-    expect_event(&bench.log[0], 19, CONS32_BUS_WRITE, 0x3EFFFC, 0xAAAA, 0, 0);
-    expect_event(&bench.log[1], 20, CONS32_BUS_WRITE, 0x3EFFFC, 0xAAAA, 1, READY);
-    expect_event(&bench.log[2], 22, CONS32_BUS_READ, 0x3EFFFC, 0, 0, 0);
-    expect_event(&bench.log[3], 23, CONS32_BUS_READ, 0x3EFFFC, 0, 1, READY | 0xAAAA);
-    expect_event(&bench.log[4], 25, CONS32_BUS_READ, 0x3EFFFC, 0, 0, 0);
-    expect_event(&bench.log[5], 26, CONS32_BUS_READ, 0x3EFFFC, 0, 1, READY | 0xAAAA);
+    expect_event(&bench.log[0], 19, AEVUM_BUS_WRITE, 0x3EFFFC, 0xAAAA, 0, 0);
+    expect_event(&bench.log[1], 20, AEVUM_BUS_WRITE, 0x3EFFFC, 0xAAAA, 1, READY);
+    expect_event(&bench.log[2], 22, AEVUM_BUS_READ, 0x3EFFFC, 0, 0, 0);
+    expect_event(&bench.log[3], 23, AEVUM_BUS_READ, 0x3EFFFC, 0, 1, READY | 0xAAAA);
+    expect_event(&bench.log[4], 25, AEVUM_BUS_READ, 0x3EFFFC, 0, 0, 0);
+    expect_event(&bench.log[5], 26, AEVUM_BUS_READ, 0x3EFFFC, 0, 1, READY | 0xAAAA);
     bench_free(&bench);
 }
 
@@ -83,22 +83,22 @@ static void aliasing_tos_spills_and_fills_two(void)
      * on 15. The read latches on 16 and retires on 18. ADD: fill depth 1 latched on 19, ready on
      * 21, where the depth 2 fill latches. It is ready on 23 and the ADD retires on 24. HALT on 25.
      */
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 25);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 25);
     assert(bench_a(&bench, 5) == 4);
-    assert(bench_observe(&bench, CONS32_TOS) == 5);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
+    assert(bench_observe(&bench, AEVUM_TOS) == 5);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
     assert(bench.logged == 10);
-    expect_event(&bench.log[0], 12, CONS32_BUS_WRITE, 0x3EFFFC, 1, 0, 0);
-    expect_event(&bench.log[1], 13, CONS32_BUS_WRITE, 0x3EFFFC, 1, 1, READY);
-    expect_event(&bench.log[2], 14, CONS32_BUS_WRITE, 0x3EFFF8, 4, 0, 0);
-    expect_event(&bench.log[3], 15, CONS32_BUS_WRITE, 0x3EFFF8, 4, 1, READY);
-    expect_event(&bench.log[4], 17, CONS32_BUS_READ, 0x3EFFF8, 0, 0, 0);
-    expect_event(&bench.log[5], 18, CONS32_BUS_READ, 0x3EFFF8, 0, 1, READY | 4);
-    expect_event(&bench.log[6], 20, CONS32_BUS_READ, 0x3EFFF8, 0, 0, 0);
-    expect_event(&bench.log[7], 21, CONS32_BUS_READ, 0x3EFFF8, 0, 1, READY | 4);
-    expect_event(&bench.log[8], 22, CONS32_BUS_READ, 0x3EFFFC, 0, 0, 0);
-    expect_event(&bench.log[9], 23, CONS32_BUS_READ, 0x3EFFFC, 0, 1, READY | 1);
+    expect_event(&bench.log[0], 12, AEVUM_BUS_WRITE, 0x3EFFFC, 1, 0, 0);
+    expect_event(&bench.log[1], 13, AEVUM_BUS_WRITE, 0x3EFFFC, 1, 1, READY);
+    expect_event(&bench.log[2], 14, AEVUM_BUS_WRITE, 0x3EFFF8, 4, 0, 0);
+    expect_event(&bench.log[3], 15, AEVUM_BUS_WRITE, 0x3EFFF8, 4, 1, READY);
+    expect_event(&bench.log[4], 17, AEVUM_BUS_READ, 0x3EFFF8, 0, 0, 0);
+    expect_event(&bench.log[5], 18, AEVUM_BUS_READ, 0x3EFFF8, 0, 1, READY | 4);
+    expect_event(&bench.log[6], 20, AEVUM_BUS_READ, 0x3EFFF8, 0, 0, 0);
+    expect_event(&bench.log[7], 21, AEVUM_BUS_READ, 0x3EFFF8, 0, 1, READY | 4);
+    expect_event(&bench.log[8], 22, AEVUM_BUS_READ, 0x3EFFFC, 0, 0, 0);
+    expect_event(&bench.log[9], 23, AEVUM_BUS_READ, 0x3EFFFC, 0, 1, READY | 1);
     bench_free(&bench);
 }
 
@@ -128,20 +128,20 @@ static void store_nos_over_tos_home_completes(void)
     bench_init(&bench, &program);
 
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 23);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 23);
     assert(ram_word(&bench, 0x3EFFF8) == 1);
     assert(ram_word(&bench, 0x3EFFFC) == 1);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFF8);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 2);
-    assert(bench_observe(&bench, CONS32_TOS) == 1);
-    assert(bench_observe(&bench, CONS32_NOS) == 1);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFF8);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 2);
+    assert(bench_observe(&bench, AEVUM_TOS) == 1);
+    assert(bench_observe(&bench, AEVUM_NOS) == 1);
     assert(bench.logged == 10);
-    expect_event(&bench.log[1], 13, CONS32_BUS_WRITE, 0x3EFFFC, 1, 1, READY);
-    expect_event(&bench.log[3], 15, CONS32_BUS_WRITE, 0x3EFFF8, 4, 1, READY);
-    expect_event(&bench.log[5], 17, CONS32_BUS_READ, 0x3EFFF8, 0, 1, READY | 4);
-    expect_event(&bench.log[7], 19, CONS32_BUS_READ, 0x3EFFFC, 0, 1, READY | 1);
-    expect_event(&bench.log[9], 22, CONS32_BUS_WRITE, 0x3EFFF8, 1, 1, READY);
+    expect_event(&bench.log[1], 13, AEVUM_BUS_WRITE, 0x3EFFFC, 1, 1, READY);
+    expect_event(&bench.log[3], 15, AEVUM_BUS_WRITE, 0x3EFFF8, 4, 1, READY);
+    expect_event(&bench.log[5], 17, AEVUM_BUS_READ, 0x3EFFF8, 0, 1, READY | 4);
+    expect_event(&bench.log[7], 19, AEVUM_BUS_READ, 0x3EFFFC, 0, 1, READY | 1);
+    expect_event(&bench.log[9], 22, AEVUM_BUS_WRITE, 0x3EFFF8, 1, 1, READY);
     bench_free(&bench);
 }
 
@@ -164,18 +164,18 @@ static void native_store_at_dsp_completes(void)
     bench_init(&bench, &program);
 
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
-    assert(bench_observe(&bench, CONS32_CLOCKS) == 24);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
+    assert(bench_observe(&bench, AEVUM_CLOCKS) == 24);
     assert(ram_word(&bench, 0x3EFFF8) == 7);
     assert(ram_word(&bench, 0x3EFFFC) == 7);
-    assert(bench_observe(&bench, CONS32_DSP) == STACK_BASE);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 0);
+    assert(bench_observe(&bench, AEVUM_DSP) == STACK_BASE);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 0);
     assert(bench.logged == 10);
-    expect_event(&bench.log[1], 14, CONS32_BUS_WRITE, 0x3EFFFC, 7, 1, READY);
-    expect_event(&bench.log[3], 16, CONS32_BUS_WRITE, 0x3EFFF8, 0x3EFFF8, 1, READY);
-    expect_event(&bench.log[5], 18, CONS32_BUS_READ, 0x3EFFF8, 0, 1, READY | 0x3EFFF8);
-    expect_event(&bench.log[7], 20, CONS32_BUS_READ, 0x3EFFFC, 0, 1, READY | 7);
-    expect_event(&bench.log[9], 23, CONS32_BUS_WRITE, 0x3EFFF8, 7, 1, READY);
+    expect_event(&bench.log[1], 14, AEVUM_BUS_WRITE, 0x3EFFFC, 7, 1, READY);
+    expect_event(&bench.log[3], 16, AEVUM_BUS_WRITE, 0x3EFFF8, 0x3EFFF8, 1, READY);
+    expect_event(&bench.log[5], 18, AEVUM_BUS_READ, 0x3EFFF8, 0, 1, READY | 0x3EFFF8);
+    expect_event(&bench.log[7], 20, AEVUM_BUS_READ, 0x3EFFFC, 0, 1, READY | 7);
+    expect_event(&bench.log[9], 23, AEVUM_BUS_WRITE, 0x3EFFF8, 7, 1, READY);
     bench_free(&bench);
 }
 
@@ -197,11 +197,11 @@ static void own_storeb_merges_into_new_tos(void)
     bench_init(&bench, &program);
 
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
     assert(ram_word(&bench, 0x3EFFFC) == 0x00000001);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
-    assert(bench_observe(&bench, CONS32_TOS) == 0x003EFF01);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
+    assert(bench_observe(&bench, AEVUM_TOS) == 0x003EFF01);
     bench_free(&bench);
 }
 
@@ -222,11 +222,11 @@ static void own_store_push_into_new_tos_home(void)
     bench_init(&bench, &program);
 
     run_edges(&bench, 200);
-    assert(bench_observe(&bench, CONS32_PHASE) == CONS32_HALTED);
+    assert(bench_observe(&bench, AEVUM_PHASE) == AEVUM_HALTED);
     assert(ram_word(&bench, 0x3EFFFC) == 0xFFFFFFFF);
-    assert(bench_observe(&bench, CONS32_DSP) == 0x3EFFFC);
-    assert(bench_observe(&bench, CONS32_BUFFERED) == 1);
-    assert(bench_observe(&bench, CONS32_TOS) == 0xFFFFFFFF);
+    assert(bench_observe(&bench, AEVUM_DSP) == 0x3EFFFC);
+    assert(bench_observe(&bench, AEVUM_BUFFERED) == 1);
+    assert(bench_observe(&bench, AEVUM_TOS) == 0xFFFFFFFF);
     bench_free(&bench);
 }
 
@@ -234,7 +234,7 @@ static void own_store_push_into_new_tos_home(void)
 static void wrapped_write_back_floor(void)
 {
     Cpu cpu = {0};
-    uint32_t count = CONS32_STACK_BUFFER_WORDS;
+    uint32_t count = AEVUM_STACK_BUFFER_WORDS;
     for (uint32_t skew = 0; skew < 4; skew++) {
         cpu.stack.dsp = UINT32_C(0xffffff80) + skew;
         cpu.stack.count = count;

@@ -28,7 +28,7 @@ INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 {"jsonrpc":"2.0","method":"notifications/initialized"}'
 STEP_CLOCKS=50000000
 
-# cons32-mcp on the V2 machine, for the suites that take an MCP binary and know no options.
+# aevum-mcp on the V2 machine, for the suites that take an MCP binary and know no options.
 case $mcp in
     /*) real_mcp=$mcp ;;
     *) real_mcp=$PWD/$mcp ;;

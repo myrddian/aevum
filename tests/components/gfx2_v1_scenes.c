@@ -40,17 +40,17 @@ uint32_t v1_scene_noise(uint32_t value)
  * every layer shows through the ones above it; map entries take every tile, flip and bank. */
 uint8_t *v1_scene_machine(void)
 {
-    uint8_t *v1 = calloc(CONS32_DEVICE_BYTES, 1);
+    uint8_t *v1 = calloc(AEVUM_DEVICE_BYTES, 1);
     assert(v1 != NULL);
-    cons32_devices_reset(v1, CONS32_RAM_BYTES);
-    for (uint32_t i = 0; i < CONS32_MAP_OFFSET - CONS32_TILE_OFFSET; i++) {
+    aevum_devices_reset(v1, AEVUM_RAM_BYTES);
+    for (uint32_t i = 0; i < AEVUM_MAP_OFFSET - AEVUM_TILE_OFFSET; i++) {
         uint32_t noise = v1_scene_noise(i);
         uint32_t low = (noise & 3u) ? (noise >> 8) & 0x0fu : 0;
         uint32_t high = (noise & 12u) ? (noise >> 12) & 0xf0u : 0;
-        v1[CONS32_TILE_OFFSET + i] = (uint8_t)(high | low);
+        v1[AEVUM_TILE_OFFSET + i] = (uint8_t)(high | low);
     }
-    for (uint32_t i = 0; i < CONS32_SPRITE_OFFSET - CONS32_MAP_OFFSET; i++) {
-        v1[CONS32_MAP_OFFSET + i] = (uint8_t)v1_scene_noise(UINT32_C(0x40000) + i);
+    for (uint32_t i = 0; i < AEVUM_SPRITE_OFFSET - AEVUM_MAP_OFFSET; i++) {
+        v1[AEVUM_MAP_OFFSET + i] = (uint8_t)v1_scene_noise(UINT32_C(0x40000) + i);
     }
     return v1;
 }
@@ -148,7 +148,7 @@ void v1_scene_copper(uint8_t *v1)
     uint32_t backdrop = 0;
     scene_affine(v1, BG1_WRAP);
     put_sprites(v1);
-    for (uint32_t y = 0; y < CONS32_SCREEN_HEIGHT; y++) {
+    for (uint32_t y = 0; y < AEVUM_SCREEN_HEIGHT; y++) {
         if (backdrop < 4 && y == backdrop_lines[backdrop]) {
             copper_move(v1, COPPER_SCENE_BANK, entry++, y, COPPER_BACKDROP, 0x30 + backdrop++);
         }
@@ -156,10 +156,10 @@ void v1_scene_copper(uint8_t *v1)
             uint32_t scroll = XY(3 * y, 500 - y);
             copper_move(v1, COPPER_SCENE_BANK, entry++, y, COPPER_BG0_SCROLL, scroll);
         }
-        if (y < CONS32_SCREEN_HEIGHT / 2) {
+        if (y < AEVUM_SCREEN_HEIGHT / 2) {
             continue;
         }
-        uint32_t depth = y - CONS32_SCREEN_HEIGHT / 2;
+        uint32_t depth = y - AEVUM_SCREEN_HEIGHT / 2;
         copper_move(v1, COPPER_SCENE_BANK, entry++, y, COPPER_BG1_PA, 0x18000 - 0x180 * depth);
         copper_move(v1, COPPER_SCENE_BANK, entry++, y, COPPER_BG1_REF_X, 0xFFF00000 + 0x2A00 * y);
         copper_move(v1, COPPER_SCENE_BANK, entry++, y, COPPER_BG1_REF_Y, 0x00700000 - 0x5300 * y);

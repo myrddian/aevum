@@ -8,8 +8,8 @@
 #include "mesh.h"
 #include "v2/copblit_v2.h"
 
-#include <cons32.h>
-#include <cons32_pp.h>
+#include <aevum.h>
+#include <aevum_pp.h>
 #include <kernel.h>
 #include <string.h>
 
@@ -27,8 +27,8 @@
 #define TITLE_ROWS 56
 #define TITLE_WIDTH (2 * LOGO_WIDTH)
 #define BACK 0x80001003u
-#define XY(x, y) CONS32_PACK_XY(x, y)
-#define TRY(call) do { Cons32DeviceStatus s = (call); if (s) { return s; } } while (0)
+#define XY(x, y) AEVUM_PACK_XY(x, y)
+#define TRY(call) do { AevumDeviceStatus s = (call); if (s) { return s; } } while (0)
 
 typedef struct {
     uint32_t bounds[PLANES][HEIGHT * 2];
@@ -41,7 +41,7 @@ static uint32_t logo;
 
 /* Left is exclusive after subtracting one. Its low byte carries the colour.
  * Both differences must be negative, so an empty (0,0) span writes nothing. */
-static Cons32DeviceStatus programs(void)
+static AevumDeviceStatus programs(void)
 {
     PPProgram p = {0};
     pp_begin(&p);
@@ -73,13 +73,13 @@ static Cons32DeviceStatus programs(void)
 
 /* Both views name the raster back page. The rest of each page stays as
  * painted by the stage lists. S0 supplies the row table, S1 the logo. */
-static Cons32DeviceStatus setup(void)
+static AevumDeviceStatus setup(void)
 {
     static const uint32_t object[16] = {TOP * 640 + LEFT, XY(WIDTH, HEIGHT), 640, BACK};
     static const uint32_t title[16] = {
         (LOGO_Y + 2 * TITLE_TOP) * 640 + LOGO_X, XY(TITLE_WIDTH, TITLE_ROWS), 640, BACK
     };
-    Cons32G2List stage;
+    AevumG2List stage;
     uint32_t fence;
 
     TRY(demo2_logo_asset(&logo));
@@ -89,19 +89,19 @@ static Cons32DeviceStatus setup(void)
     demo2_stage_list(&stage, 0);
     for (uint32_t i = 0; i < 2; i++) {
         if (!tables[i]) {
-            TRY(g2_asset_alloc(sizeof(rows), CONS32_G2_ASSET_PAGE, &tables[i]));
+            TRY(g2_asset_alloc(sizeof(rows), AEVUM_G2_ASSET_PAGE, &tables[i]));
         }
-        TRY(g2_submit(&stage, CONS32_G2_FLIP | CONS32_G2_REBUILD, &fence));
+        TRY(g2_submit(&stage, AEVUM_G2_FLIP | AEVUM_G2_REBUILD, &fence));
     }
     TRY(g2_raw_begin());
     TRY(g2_raw_slot(3, object));
     TRY(g2_raw_slot(4, title));
-    TRY(g2_raw_managed(5, logo, 0, LOGO_WIDTH, LOGO_HEIGHT, LOGO_WIDTH, CONS32_G2_INPUT8));
+    TRY(g2_raw_managed(5, logo, 0, LOGO_WIDTH, LOGO_HEIGHT, LOGO_WIDTH, AEVUM_G2_INPUT8));
     return programs();
 }
 
 /* Same signed 24.8 edge walk and half-pixel rounding as LIBGFX bands. */
-static void spans(const Cons32GfxBand *band, uint32_t plane)
+static void spans(const AevumGfxBand *band, uint32_t plane)
 {
     int32_t left = band->left + 127 - (LEFT + 1) * 256;
     int32_t right = band->right + 127 - LEFT * 256;
@@ -116,13 +116,13 @@ static void spans(const Cons32GfxBand *band, uint32_t plane)
 
 /* Clip each triangle's DRAW to its bounding box. Both halves of a
  * triangle share a plane. The body repeats for the two 120-row bands. */
-static uint32_t *face(uint32_t *out, const Cons32GfxBand *bands, uint32_t count, uint32_t plane)
+static uint32_t *face(uint32_t *out, const AevumGfxBand *bands, uint32_t count, uint32_t plane)
 {
     int32_t x0 = WIDTH, x1 = 0;
     int32_t y0 = bands->y - TOP;
     int32_t y1 = y0;
     for (uint32_t i = 0; i < count; i++) {
-        const Cons32GfxBand *b = &bands[i];
+        const AevumGfxBand *b = &bands[i];
         int32_t last = (int32_t)b->height - 1;
         int32_t lo = b->left + (b->left_step < 0 ? b->left_step * last : 0);
         int32_t hi = b->right + (b->right_step > 0 ? b->right_step * last : 0);
@@ -144,7 +144,7 @@ static uint32_t *face(uint32_t *out, const Cons32GfxBand *bands, uint32_t count,
     return out;
 }
 
-static Cons32DeviceStatus picture(uint32_t n)
+static AevumDeviceStatus picture(uint32_t n)
 {
     static const uint32_t title[] = {
         0x23000000,                          /* ENDB object */
@@ -162,13 +162,13 @@ static Cons32DeviceStatus picture(uint32_t n)
     };
     uint32_t *out = list + 7;
     uint32_t count, plane = 0;
-    const Cons32GfxBand *bands = demo_face_bands(n, &count);
+    const AevumGfxBand *bands = demo_face_bands(n, &count);
     memset(&rows, 0, sizeof(rows));
     for (uint32_t i = 0; i < count;) {
         uint32_t start = i;
         do {
             if (plane >= PLANES || bands[i].y < TOP || bands[i].y + bands[i].height > TOP + HEIGHT) {
-                return CONS32_DEVICE_INVALID;
+                return AEVUM_DEVICE_INVALID;
             }
             i++;
         } while (i < count && bands[i].color == bands[start].color);
@@ -182,29 +182,29 @@ static Cons32DeviceStatus picture(uint32_t n)
     uint32_t asset = tables[n & 1u];
     TRY(g2_asset_upload(asset, 0, (const uint8_t *)&rows, sizeof(rows), NULL));
     for (uint32_t i = 0; i < PLANES; i++) {
-        TRY(g2_raw_managed(6 + i, asset, i * sizeof(rows.bounds[0]), 8, HEIGHT, 8, CONS32_G2_INPUT8));
+        TRY(g2_raw_managed(6 + i, asset, i * sizeof(rows.bounds[0]), 8, HEIGHT, 8, AEVUM_G2_INPUT8));
     }
-    TRY(g2_raw_managed(10, asset, sizeof(rows.bounds), 4, TITLE_ROWS, 4, CONS32_G2_INPUT8));
+    TRY(g2_raw_managed(10, asset, sizeof(rows.bounds), 4, TITLE_ROWS, 4, AEVUM_G2_INPUT8));
     TRY(g2_raw_words(0, list, (uint32_t)(out - list) + sizeof(title) / 4));
     uint32_t fence;
-    TRY(g2_raw_commit(CONS32_G2_RAW_FLIP_RASTER, &fence));
-    return g2_frame_wait(fence, CONS32_G2_STARTED, 2000);
+    TRY(g2_raw_commit(AEVUM_G2_RAW_FLIP_RASTER, &fence));
+    return g2_frame_wait(fence, AEVUM_G2_STARTED, 2000);
 }
 
 int demo_solid_v2(bool (*quit)(void))
 {
-    Cons32DeviceStatus status = g2_open(CONS32_G2_640, 0);
-    if (status != CONS32_DEVICE_OK) {
+    AevumDeviceStatus status = g2_open(AEVUM_G2_640, 0);
+    if (status != AEVUM_DEVICE_OK) {
         Print("COPBLIT: graphics device busy\n");
         return 1;
     }
     Print("COPBLIT. Q or Ctrl-C returns to the shell.\n");
     status = setup();
-    for (uint32_t n = 0; status == CONS32_DEVICE_OK && !quit(); n++) {
+    for (uint32_t n = 0; status == AEVUM_DEVICE_OK && !quit(); n++) {
         status = picture(n);
-        if (status == CONS32_DEVICE_LOST) {
+        if (status == AEVUM_DEVICE_LOST) {
             status = g2_restore();
-            if (status == CONS32_DEVICE_OK) {
+            if (status == AEVUM_DEVICE_OK) {
                 status = setup();
             }
         }
@@ -212,7 +212,7 @@ int demo_solid_v2(bool (*quit)(void))
     if (status) {
         Print("COPBLIT: presentation failed %d\n", status);
     }
-    return g2_close() == CONS32_DEVICE_OK && !status ? 0 : 1;
+    return g2_close() == AEVUM_DEVICE_OK && !status ? 0 : 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

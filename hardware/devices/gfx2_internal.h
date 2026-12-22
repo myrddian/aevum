@@ -4,8 +4,8 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_GFX2_INTERNAL_H
-#define CONS32_GFX2_INTERNAL_H
+#ifndef AEVUM_GFX2_INTERNAL_H
+#define AEVUM_GFX2_INTERNAL_H
 
 #include "graphics_layout.h"
 #include "video_list_tick.h"
@@ -161,7 +161,7 @@ enum gfx2_code {
 enum gfx2_role { GFX2_WORKING, GFX2_PRESENTATION, GFX2_ACTIVE, GFX2_PENDING };
 #define GFX2_PRESENTATION_BYTES 24u
 
-/* The space codes of cons32_gfx_read (ABI v22, Inspection). Codes 0-4 are the surface space
+/* The space codes of aevum_gfx_read (ABI v22, Inspection). Codes 0-4 are the surface space
  * codes; each bank set has its list bank at an even code and its descriptor bank after it. The
  * frame timeline names a set by its list-bank code. */
 enum gfx2_read_space {
@@ -180,28 +180,28 @@ enum gfx2_read_space {
 
 static inline uint32_t gfx2_word(const uint8_t *state, uint32_t word)
 {
-    return le_read(state + CONS32_V2_GFX_WORDS_OFFSET + 4 * word);
+    return le_read(state + AEVUM_V2_GFX_WORDS_OFFSET + 4 * word);
 }
 
 static inline void gfx2_word_write(uint8_t *state, uint32_t word, uint32_t value)
 {
-    le_write(state + CONS32_V2_GFX_WORDS_OFFSET + 4 * word, value);
+    le_write(state + AEVUM_V2_GFX_WORDS_OFFSET + 4 * word, value);
 }
 
 static inline uint8_t *gfx2_set(uint8_t *state, enum gfx2_role role)
 {
-    return state + CONS32_V2_BANK_SETS_OFFSET +
-           CONS32_V2_SET_BYTES * (role == GFX2_PENDING ? GFX2_WORKING : role);
+    return state + AEVUM_V2_BANK_SETS_OFFSET +
+           AEVUM_V2_SET_BYTES * (role == GFX2_PENDING ? GFX2_WORKING : role);
 }
 
 static inline const uint8_t *gfx2_set_const(const uint8_t *state, enum gfx2_role role)
 {
-    return state + CONS32_V2_BANK_SETS_OFFSET +
-           CONS32_V2_SET_BYTES * (role == GFX2_PENDING ? GFX2_WORKING : role);
+    return state + AEVUM_V2_BANK_SETS_OFFSET +
+           AEVUM_V2_SET_BYTES * (role == GFX2_PENDING ? GFX2_WORKING : role);
 }
 
 /* Compact reuses the two retired scene palettes for local table snapshots. */
-#define GFX2_REMAP_OFFSET CONS32_V2_SCENE_PALETTE_OFFSET
+#define GFX2_REMAP_OFFSET AEVUM_V2_SCENE_PALETTE_OFFSET
 #define GFX2_STAGED_OFFSET (GFX2_REMAP_OFFSET + 1024u)
 
 enum { GFX2_JOB_RUNNING = 1, GFX2_JOB_COMPLETE, GFX2_JOB_FAILED };
@@ -230,8 +230,8 @@ static inline bool gfx2_scene_size_valid(uint32_t size)
 {
     uint32_t width = size & 0x3ffu;
     uint32_t height = (size >> 16) & 0x1ffu;
-    return (size & ~UINT32_C(0x01ff03ff)) == 0 && width >= 1 && width <= CONS32_SCREEN_WIDTH &&
-           height >= 1 && height <= CONS32_SCREEN_HEIGHT;
+    return (size & ~UINT32_C(0x01ff03ff)) == 0 && width >= 1 && width <= AEVUM_SCREEN_WIDTH &&
+           height >= 1 && height <= AEVUM_SCREEN_HEIGHT;
 }
 
 /* A word of a set's list bank, or of one of its descriptor slots. */
@@ -242,7 +242,7 @@ static inline uint32_t gfx2_list_word(const uint8_t *set, uint32_t index)
 
 static inline uint32_t gfx2_slot_word(const uint8_t *set, uint32_t slot, uint32_t word)
 {
-    return le_read(set + CONS32_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word));
+    return le_read(set + AEVUM_V2_LIST_BYTES + 4 * (GFX2_SLOT_WORDS * slot + word));
 }
 
 /* Reset (gfx2_reset.c). */
@@ -273,7 +273,7 @@ bool gfx2_v1_register_kept(const uint8_t *state, uint32_t offset);
 uint64_t gfx2_graphics_release(uint8_t *state, uint32_t value);
 bool gfx2_register_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
 
-/* The V2 half of cons32_video_peek (gfx2_inspect.c): the register page and the kept V1 offsets. */
+/* The V2 half of aevum_video_peek (gfx2_inspect.c): the register page and the kept V1 offsets. */
 bool gfx2_peek(const uint8_t *state, uint32_t offset, uint32_t *value);
 
 /* The upload registers 340-354, OPEN and ABORT (gfx2_upload.c). */

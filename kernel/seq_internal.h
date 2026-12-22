@@ -4,13 +4,13 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-#ifndef CONS32_KERNEL_SEQ_INTERNAL_H
-#define CONS32_KERNEL_SEQ_INTERNAL_H
+#ifndef AEVUM_KERNEL_SEQ_INTERNAL_H
+#define AEVUM_KERNEL_SEQ_INTERNAL_H
 
 #include "kernel.h"
 #include "seq_abi.h"
 
-#if __CONS32_PROFILE__
+#if __AEVUM_PROFILE__
 #define IRQ_SEQ (1u << 8)
 #define SEQ_CHANNELS 4u
 #define SEQ_BANK(i) ((__device uint32_t *)(0xf005e100u + 0x80u * (i)))

@@ -12,7 +12,7 @@
 // Every result must equal host cc's, every
 // churn must give its value, and enough ticks must arrive during the work.
 //   result: the check hash, or 0xBAD when too few ticks arrived or a churn went wrong
-#include <cons32.h>
+#include <aevum.h>
 
 #include "check.h"
 
@@ -100,8 +100,8 @@ int main(void)
         source[i] = i * 0x01010101u;
     }
     __builtin_setivec(tick);
-    *CONS32_TIMER_PERIOD(0) = 2003;
-    *CONS32_IRQ_ENABLE = 1;
+    *AEVUM_TIMER_PERIOD(0) = 2003;
+    *AEVUM_IRQ_ENABLE = 1;
     __builtin_ei();
     for (i = 0; i < 6u; i++) {
         check(walk_sum(bytes, bytes + 200, 1u + i), walk_want[i]);
@@ -110,8 +110,8 @@ int main(void)
         check(rounds(i, 40u + i), rounds_want[i]);
     }
     __builtin_di();
-    *CONS32_IRQ_ENABLE = 0;
-    *CONS32_TIMER_PERIOD(0) = 0;
+    *AEVUM_IRQ_ENABLE = 0;
+    *AEVUM_TIMER_PERIOD(0) = 0;
     during = ticks;
     if (during < 20 || churn_errors != 0) {
         return 0xBAD;
@@ -127,7 +127,7 @@ void __interrupt tick(void)
     }
     /* Churn can outlast a timer period. Acknowledge its level after doing the work so IRET
      * can make forward progress without changing the interrupt rate or recursion depth. */
-    *CONS32_IRQ_ACK = 1;
+    *AEVUM_IRQ_ACK = 1;
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

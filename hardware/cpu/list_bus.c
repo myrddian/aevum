@@ -67,15 +67,15 @@ static bool normal_request(ListEngine *engine, const ListPcmView *pcm, const uin
 
 static void complete_list(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, uint8_t *devices, bool compact)
 {
-    if ((reply & CONS32_BUS_READY) == 0) {
+    if ((reply & AEVUM_BUS_READY) == 0) {
         if (!compact || cpu->list_bus.waited != UINT32_MAX) {
             cpu->list_bus.waited++;
         }
         return;
     }
     ListRequest request = cpu->list_bus.request;
-    if (request.command == CONS32_BUS_WRITE && request.address < ram_bytes &&
-        (reply & (CONS32_BUS_ERROR | CONS32_BUS_REFUSED)) == 0) {
+    if (request.command == AEVUM_BUS_WRITE && request.address < ram_bytes &&
+        (reply & (AEVUM_BUS_ERROR | AEVUM_BUS_REFUSED)) == 0) {
         stack_snoop_write(cpu, request.address, request.data, request.lanes);
         fetch_snoop_write(cpu, request.address, 4);
     }
@@ -92,7 +92,7 @@ static void complete_list(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, uint8_t 
 
 static bool cpu_terminal(const Cpu *cpu)
 {
-    return cpu->exec.phase == CONS32_HALTED || cpu->exec.phase == CONS32_FAULTED;
+    return cpu->exec.phase == AEVUM_HALTED || cpu->exec.phase == AEVUM_FAULTED;
 }
 
 static void latch_list(Cpu *cpu, ListRequest request)
@@ -122,10 +122,10 @@ static void grant_list(Cpu *cpu, bool can_park, bool presented, const ListReques
  */
 static bool latch_free(const Cpu *cpu, uint64_t reply)
 {
-    return !list_bus_occupied(cpu) && (bus_free(cpu) || (reply & CONS32_BUS_READY));
+    return !list_bus_occupied(cpu) && (bus_free(cpu) || (reply & AEVUM_BUS_READY));
 }
 
-/* cons32_dual_cpu_port chooses one bank only on an unpresented CPU edge.
+/* aevum_dual_cpu_port chooses one bank only on an unpresented CPU edge.
  * A finishing list word releases the CPU immediately, but cannot grant another word. */
 uint32_t compact_list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presented,
                                uint8_t *devices)
@@ -138,7 +138,7 @@ uint32_t compact_list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, boo
         }
     }
     bool forced = refresh_gate(cpu, latch_free(cpu, reply));
-    uint32_t event = cons32_sequencer_edge(cpu, reply);
+    uint32_t event = aevum_sequencer_edge(cpu, reply);
     cpu->list_bus.deny = 0;
     bool available = !presented && bus_free(cpu);
     bool refresh = refresh_settle(cpu, forced, available);
@@ -153,7 +153,7 @@ uint32_t list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presen
 {
     bool from_list = list_bus_occupied(cpu);
     /* No v9 endpoint returns LOCK_WAIT, so a contract-9 CPU request never parks (ruling P6). */
-    bool can_park = !from_list && reply == CONS32_BUS_LOCK_WAIT && !cpu->bus_contract_9;
+    bool can_park = !from_list && reply == AEVUM_BUS_LOCK_WAIT && !cpu->bus_contract_9;
     if (from_list) {
         complete_list(cpu, reply, ram_bytes, devices, false);
         reply = 0;
@@ -172,7 +172,7 @@ uint32_t list_bus_edge(Cpu *cpu, uint64_t reply, uint32_t ram_bytes, bool presen
     if (found) {
         refresh_note_ready(cpu);
     }
-    uint32_t event = cons32_sequencer_edge(cpu, reply);
+    uint32_t event = aevum_sequencer_edge(cpu, reply);
     cpu->list_bus.deny = 0;
     *armed = list_step(&cpu->list);
 

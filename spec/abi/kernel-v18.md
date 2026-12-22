@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Enzo Reyes
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# CONS-32 kernel ABI v18 · Sparse protected processes
+# ÆVUM kernel ABI v18 · Sparse protected processes
 
 This extends [v17](kernel-v17.md) for a single user thread in a 32-bit virtual address
 space. Page size remains 4096 bytes. No export numbers, trap frame fields or device addresses
@@ -48,7 +48,7 @@ pages and empty additional leaf tables, invalidating translations before resumpt
 All other bases are ignored. Exit, kill and unrepaired faults release every private page.
 A reused virtual address has no access to its previous contents.
 
-Link programs with `cons32-ld --libc build/libc.o`. The usual entry initializes the buddy
+Link programs with `aevum-ld --libc build/libc.o`. The usual entry initializes the buddy
 allocator. `ProgramLock` and `ProgramUnlock` balance up to 16 levels within the process
 without masking interrupts. Underflow or overflow ends the caller with -4. No other thread
 can use this heap. `PagesTakeCode` stays privileged.

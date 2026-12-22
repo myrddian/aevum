@@ -5,7 +5,7 @@
  */
 
 /* check_relocations (kernel/elf.c) reduced to its own loop, as reloc-today.s32, with the same
- * stub text_relocation, for cons32cc to compile. COUNT valid entries: offset 4k, info 0x109.
+ * stub text_relocation, for aevumcc to compile. COUNT valid entries: offset 4k, info 0x109.
  * Built with COUNT 20 and 220. */
 #include <stdbool.h>
 #include <stdint.h>
@@ -14,8 +14,8 @@
 #define ELF_REL_WORDS 2u
 #define ELF_SYMBOL_WORDS 4u
 #define ELF_SHN_ABS 0xfff1u
-#define R_CONS32_32 1u
-#define R_CONS32_N32 9u
+#define R_AEVUM_32 1u
+#define R_AEVUM_N32 9u
 #define ELF_TEXT 1u
 #define ELF_DATA 2u
 
@@ -39,7 +39,7 @@ static int32_t check(const Object *object, const uint32_t *r, const uint32_t *sy
     uint32_t previous = 0;
     uint32_t i;
     bool in_text = rel == ELF_REL_TEXT;
-    uint32_t type = in_text ? R_CONS32_N32 : R_CONS32_32;
+    uint32_t type = in_text ? R_AEVUM_N32 : R_AEVUM_32;
     uint32_t length = object->length[in_text ? ELF_TEXT : ELF_DATA];
 
     for (i = 0; i < count; i++, r += ELF_REL_WORDS) {

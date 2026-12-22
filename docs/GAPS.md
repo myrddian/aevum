@@ -16,7 +16,7 @@ The v9 alias and the separate data link decision remain with the owner.
 
 - MMU microcode with resumable user exits, RESUME, SYSCALL, restartable user instructions and
   4 GiB user address checks
-  ([ADR 0073](adr/0073-user-mode-default-and-restartable-instructions.md)).
+  ([ADR 0073](../archive/adr/0073-user-mode-default-and-restartable-instructions.md)).
 - A private pair page and allocation cursor for each protected process, preserved across user exits.
 - A protected address space per program with frames released on exit. It has stack,
   image and heap pages mapped on first touch ([kernel v16](../spec/abi/kernel-v16.md),
@@ -24,17 +24,17 @@ The v9 alias and the separate data link decision remain with the owner.
   [kernel v18](../spec/abi/kernel-v18.md), `kernel/protected/`).
 - Trapped-device (VxD) drivers for the sound page, keyboard and pointer, the file calls, Graphics
   V2, narrow accesses, line and rectangle operations and kernel-mediated sequencer jobs
-  ([ADR 0069](adr/0069-resumable-protected-entry.md), [ADR 0076](adr/0076-driver-requests.md)).
+  ([ADR 0069](../archive/adr/0069-resumable-protected-entry.md), [ADR 0076](../archive/adr/0076-driver-requests.md)).
 - The I/O adapter in the specification, the C model, the emulator (`--disk N=FILE`,
-  `--disk-ro`) and the kernel ([ADR 0074](adr/0074-scsi-style-io-adapter.md),
+  `--disk-ro`) and the kernel ([ADR 0074](../archive/adr/0074-scsi-style-io-adapter.md),
   [peripherals v15](../spec/devices/mmio-v15.md)), and its RTL in both MiSTer cores, where the
   kernel's file system now runs on it too.
 - The default kernel starts the session, shell commands and demos as protected processes.
   A supervisor-only launch flag selects a physical task for designated tests. Threads share
   their program's mappings and have private stacks ([kernel v19](../spec/abi/kernel-v19.md)).
-  [ADR 0073](adr/0073-user-mode-default-and-restartable-instructions.md) includes the
+  [ADR 0073](../archive/adr/0073-user-mode-default-and-restartable-instructions.md) includes the
   acceptance proposal for owner review.
-- The [GUI and demo measurements](research/protected-v2-batching.md) are from the protected default.
+- The [GUI and demo measurements](../archive/research/protected-v2-batching.md) are from the protected default.
 - [Kernel v20](../spec/abi/kernel-v20.md) selects mounted volumes, exposes a target to DiskRead,
   and remounts on UNIT ATTENTION. The full model uses system COPY for multi-block I/O.
   Compact hardware uses the same adapter handshake with the CPU moving each block.

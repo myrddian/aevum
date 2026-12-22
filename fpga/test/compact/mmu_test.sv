@@ -8,7 +8,7 @@ module mmu_test #(parameter integer RAM_BITS=24);
 	wire user_mode, enabled, walk_request;
 	wire [31:0] root, head_pa, tail_pa, data_pa, walk_addr;
 	wire [2:0] head_status, tail_status, data_status;
-	cons32_mmu #(.RAM_BITS(RAM_BITS)) dut(.*);
+	aevum_mmu #(.RAM_BITS(RAM_BITS)) dut(.*);
 	always #5 clk=!clk;
 	task automatic tick;
 		@(posedge clk);

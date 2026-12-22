@@ -16,8 +16,8 @@ import "core:encoding/endian"
 import "core:fmt"
 import "core:os"
 
-import cpu "cons32:simulator/bindings"
-import "cons32:simulator/machine"
+import cpu "aevum:simulator/bindings"
+import "aevum:simulator/machine"
 
 PHASE_WORD :: 0x1100
 RESULT_WORDS :: 0x1110
@@ -32,7 +32,7 @@ booted: u64 // the clock at which the first check starts
 
 main :: proc() {
 	if len(os.args) != 2 {
-		fmt.eprintln("Usage: cons32-loaderbench KERNEL-LOADER-BENCH.c32n")
+		fmt.eprintln("Usage: aevum-loaderbench KERNEL-LOADER-BENCH.c32n")
 		os.exit(2)
 	}
 	image, err := os.read_entire_file(os.args[1], context.allocator)
@@ -69,7 +69,7 @@ run :: proc(system: ^machine.Machine) -> bool {
 	edges: u64
 	for edges < EDGE_LIMIT {
 		ran, retired: u32
-		event := cpu.cons32_machine_run(
+		event := cpu.aevum_machine_run(
 			state, &system.ram[0], &system.rom[0], system.ram_bytes, &system.devices[0], 1, 0,
 			&ran, &retired,
 		)
@@ -77,11 +77,11 @@ run :: proc(system: ^machine.Machine) -> bool {
 		clocks[current] += u64(ran)
 		next := phase_of(system)
 		if current == 0 && next == 1 && booted == 0 {
-			booted = cpu.cons32_cpu_observe(state, .Clocks)
+			booted = cpu.aevum_cpu_observe(state, .Clocks)
 		}
 		current = next
 		if event == .Idle || event == .Trapped {
-			tos := cpu.cons32_cpu_observe(state, .TOS)
+			tos := cpu.aevum_cpu_observe(state, .TOS)
 			if tos != PASSED {
 				fmt.eprintfln("The benchmark stopped with %x", tos)
 				return false
