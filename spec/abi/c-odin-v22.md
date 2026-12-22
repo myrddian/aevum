@@ -7,9 +7,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # C/Odin ABI v22
 
-**Status:** Draft. It is the host-interface side of
-[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) and is written ahead of its
-implementation. Items marked *ruling* were decided by the writer and are listed under
+**Status:** Implemented, and extended by [v23](c-odin-v23.md). It is the host-interface side of
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). Items marked *ruling* were decided by the writer and are listed under
 [Rulings](#rulings).
 
 ABI v22 extends [v21](c-odin-v21.md) with the graphics device selection of

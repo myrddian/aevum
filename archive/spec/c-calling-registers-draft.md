@@ -5,10 +5,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Proposed C and HolyC32 register-preserving calling convention
 
-**Archived experiment.** The compiler uses [v7 caller-owned registers](c-calling-v7.md).
+**Archived experiment.** The compiler uses [v7 caller-owned registers](../../spec/abi/c-calling-v7.md).
 The shared-prefix proposal below is retained for comparison with the
 [short RTL benchmarks](../../fpga/processor/split/fixed.md).
-This document proposes an ABI revision on the [v7 instruction set](../isa/native-v7.md).
+This document proposes an ABI revision on the [v7 instruction set](../../spec/isa/native-v7.md).
 The suggested ABI number is 8. No opcode, microcode or FPGA change is a prerequisite.
 The initial scope is trusted code in one protection domain.
 
@@ -259,7 +259,7 @@ These are deliberate software transfers. Hardware never spills on a push.
   the signature and convention when binding a target. A malformed function
   pointer remains a program error. Native stack observers and context operations
   require an explicit contract or an isolated bridge.
-* Interrupts keep the [v4 entry protocol](../microcode/format-v4.md). Save the
+* Interrupts keep the [v4 entry protocol](../../spec/microcode/format-v4.md). Save the
   actual live file, including all older words, before entering the empty handler.
   Reserve up to 260 bytes on DSP plus four on RSP for entry, in addition to
   handler and nesting requirements. IRET restores the complete file. A switch

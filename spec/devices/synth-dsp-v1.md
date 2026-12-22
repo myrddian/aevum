@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact programmable synthesizer v1
 
-**Status — accepted for the next MiSTer audio revision** under
+**Status — implemented, and extended by [revision 2](synth-dsp-v2.md),** under
 [ADR 0060](../../archive/adr/0060-programmable-synthesis.md). Revision 1 identifies this DSP.
 [Compact build 51](mister-compact-v2.md#sound) and its matching emulator lack these DSP ports and instructions.
 The [revision 2 standalone RTL](synth-dsp-v2.md) implements this payload alongside the extended audio format.

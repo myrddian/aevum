@@ -461,7 +461,7 @@ submit: the last picture stays.
 ## Raw list mode
 
 The list half of Stage 7 Task 12, renamed and otherwise as
-[LIBGFX v3's advanced access](../../spec/abi/libgfx-v3.md#advanced-access) specifies it.
+[LIBGFX v3's advanced access](../../spec/abi/libgfx-v3.md#advanced-access-withdrawn) specifies it.
 
 | Call | Result |
 | --- | --- |

@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v15: the I/O adapter
 
-**Status:** Draft. It specifies the device side of
+**Status:** Implemented, except for the later steps named here. It specifies the device side of
 [ADR 0074](../../archive/adr/0074-scsi-style-io-adapter.md). The C model implements the adapter with
 disk targets 0–9, and the RTL of both MiSTer cores implements it with the ten disk slots of the
 MiSTer menu ([The RTL](#the-rtl)). The data link on target 15 and multi-block transfers through

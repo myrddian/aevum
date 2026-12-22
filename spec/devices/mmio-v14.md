@@ -7,8 +7,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v14: Graphics V2
 
-**Status:** Draft. It specifies the device side of
-[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
+**Status:** Implemented. It specifies the device side of
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). On the only current hardware, the [compact V2 profile](mister-compact-v2.md) narrows it.
 Items marked *ruling* were decided by the writer and are listed under [Rulings](#rulings).
 
 Peripherals v14 replaces the scene engine, the Blitter registers and the buffered rasters of

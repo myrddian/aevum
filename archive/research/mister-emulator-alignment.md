@@ -211,7 +211,7 @@ survive a bad command, when software can edit a bank, and which IRQ fires.
    valid pair. Words 2–4 are inert. Words 6–15 must be zero. Check word
    alignment and bounds on both base fields even when RASTER_VALID is
    clear. Check non-overlap for a valid pair. Reserve 786,432 bytes per
-   page even for 640 × 480. See the [frame checks](../../fpga/graphic/compact/cp_descriptors.svh). Apply the [surface checks](../../fpga/graphic/compact/surface.sv)
+   page even for 640 × 480. See the [frame checks](../../fpga/graphic/compact/cp_descriptors.svh). Apply the surface checks in `surface.sv` (since removed)
    and collect 64 KiB page locks. A metadata refusal happens before START.
 3. STATUS bits 5–4 hold NONE, VALIDATING, PENDING or REFUSED (0–3).
    STOP holds pending work. ONCE sets STOP after launch. Respect upload
@@ -307,7 +307,7 @@ survive a bad command, when software can edit a bank, and which IRQ fires.
   reads. A display packet occupies 16 writes and a reply. An export beat
   uses one write and one reply. Apply DDR busy and read-return delays per
   trace. A 640 × 480 scan reads 2,400 sectors and emits 9,600 packets.
-  [Build 52 trials](compact-v2-ddr-arbitration.md) limit a blitter turn to
+  Build 52 trials limit a blitter turn to
   32 successive writes, prefetch the next indexed sector and use eight
   packet slots. Select the policy by revision.
 

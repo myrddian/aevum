@@ -137,7 +137,7 @@ selection and validity. The 24 reply vectors need 768 data bits. These are
 payload counts. RAM geometry, read multiplexers, forwarding, group state,
 address multipliers and routing determine the fitted cost.
 
-Keep the [vr_pp boundary](../../../fpga/mister/compact-ports.md#L133) at
+Keep the [vr_pp boundary](../../../fpga/mister/compact-ports.md) at
 149 input and 207 output bits. Inputs are clock/reset (2), issue (45), demand
 reply (35) and local reply (67). Outputs are shade status/data (35), demand
 (101) and local request (71). The extra group IDs and PC tags stay inside the

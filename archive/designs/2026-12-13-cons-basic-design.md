@@ -95,7 +95,7 @@ Route cells 9
 After reaching E, each returning call can still read its own `LOCAL here` and mark
 the route with a star. Abandoned cells stay dotted. The drawing procedure uses
 local coordinates in a WHILE loop. Neither procedure changes the starting pair.
-The [walkthrough](../../README.md#try-basic) pauses inside the deepest successful call.
+The [walkthrough](../../docs/guide/basic.md) pauses inside the deepest successful call.
 
 Use suffixes to make the kind of value visible at the point of use.
 
@@ -119,7 +119,7 @@ rules for RENUM. Refuse a rewrite that cannot preserve a destination.
 Run [FLIGHT.BAS](../../examples/basic/FLIGHT.BAS) from the guest shell with
 `/DEMO/FLIGHT.BAS`. Arrows or a controller steer the [ship](../../examples/basic/SHIP.PX).
 Space or A triggers a separate synth voice while the tracker plays. Enter lands.
-Try the [pause and resume exercise](../../README.md#try-basic) to inspect a sprite.
+Try the [pause and resume exercise](../../docs/guide/basic.md) to inspect a sprite.
 
 Start with the sky by itself. Press Space to return to the prompt.
 

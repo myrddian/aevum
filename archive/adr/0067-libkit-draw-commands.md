@@ -16,8 +16,8 @@ lost image) it runs the same list in software into its copy of the window. The r
 pixels on either path. V2 is the only hardware; the older `emulator_1` and `emulator_2` profiles
 no longer exist and take no part in this decision.
 
-Design: [the spec](../superpowers/specs/2026-12-18-libkit-draw-commands-design.md). Plan:
-[the plan](../superpowers/plans/2026-12-18-libkit-draw-commands.md). Protocol:
+Design: [the spec](../designs/2026-12-18-libkit-draw-commands-design.md). Plan:
+[the plan](../plans/2026-12-18-libkit-draw-commands.md). Protocol:
 [libgui-v1](../../spec/abi/libgui-v1.md). Results: the perf log's
 [LIBKIT draw commands](../research/perf-log.md#libkit-draw-commands).
 

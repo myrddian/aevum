@@ -11,6 +11,8 @@ The kernel is written in C ([ADR 0011](../../archive/adr/0011-phase5c-kernel.md#
 
 A builtin name is recognized when it is followed by `(` and no declaration of that name is visible. A visible declaration of the same name wins, as for the [HolyC32 intrinsics](holyc32-v1.md#reserved-words). Arguments are converted to the parameter types as by assignment. No builtin is a constant expression, and none has an address.
 
+The Needs column names the ISA that introduced each instruction. `cons32cc` now compiles only for ISA v7.
+
 | Builtin | Needs | Code |
 | --- | --- | --- |
 | `void __builtin_ei(void)` | | `EI` |

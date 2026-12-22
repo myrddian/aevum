@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Packed native fetch and admission
 
-**Proposed by [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This contract
+**Implemented under [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This contract
 supersedes the native fetch and operand sections of [processor v1](processor-v1.md). It keeps
 the edge, bus arbitration, stack, microsequencer and device contracts except where specified.
 The companion [ISA](../isa/native-v6.md) defines the instruction bytes.

@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 processor v1
 
-This file is normative for CPU v1. It formalizes [ADR 0009](../../archive/adr/0009-cpu-v1.md) and supersedes the [v0 processor](processor.md). The [microword format](../microcode/format-v1.md) defines encodings, ALU operations and the assembler. The [bus contract](../bus/memory-v1.md) and [native ISA](../isa/native-v1.md) are unchanged.
+This file is normative for CPU v1. It formalizes [ADR 0009](../../archive/adr/0009-cpu-v1.md) and supersedes the [v0 processor](../../archive/spec/processor-v0.md). The [microword format](../microcode/format-v1.md) defines encodings, ALU operations and the assembler. The [bus contract](../bus/memory-v1.md) and [native ISA](../isa/native-v1.md) are unchanged.
 
 ## Capacities
 
@@ -92,7 +92,7 @@ RSP and RPOP as M sources read the value before the edge. The micro-return stack
 
 ## Vectors and faults
 
-Micro-addresses 0–7 are entry points. 0 is reset. Vectors 1–4 are the stack conditions above and 5 is a bad native opcode word. 6 is the interrupt entry (ABI v6, see [below](#interrupt-input-abi-v6)). 7 is the `Memory_Error` entry (ABI v7, see [below](#memory-error-vector-abi-v7)). Entering vectors 1–4 suppresses every effect of the offending microword. Vector 5 suppresses nothing, since the dispatch belongs to the next-address step. Entering a vector saves no state and replaces the next micro-address. The vector word executes on the following edge. The native microprogram places a jump or a `TRAP` at each vector, so trap reasons 1–8 remain exactly as in native-v1.
+Micro-addresses 0–7 are entry points. 0 is reset. Vectors 1–4 are the stack conditions above and 5 is a bad native opcode word. 6 is the interrupt entry (ABI v6, see [below](#interrupt-input-abi-v6)). 7 is the `Memory_Error` entry (ABI v7, see [below](#memory_error-vector-abi-v7)). Entering vectors 1–4 suppresses every effect of the offending microword. Vector 5 suppresses nothing, since the dispatch belongs to the next-address step. Entering a vector saves no state and replaces the next micro-address. The vector word executes on the following edge. The native microprogram places a jump or a `TRAP` at each vector, so trap reasons 1–8 remain exactly as in native-v1.
 
 | Vector | Cause |
 | --- | --- |
@@ -123,7 +123,7 @@ A fault, except one raised by the NATIVE dispatch, suppresses the faulting micro
 2. On the retire edge, after all requirements are met: `Dispatch_Overflow`, `Dispatch_Missing`, vector 5, a poisoned NEXT_WORD or NATIVE word, and `Micro_Trap`.
 3. On the first response edge of the microword's own transaction: `Memory_Error`.
 
-A bus ERROR on a stack fill or spill also faults `Memory_Error` on its response edge. An ERROR on a prefetch only poisons its entry. In native mode with `FAULT_VECTOR` set, each `Memory_Error` enters vector 7 instead of `Faulted`, at the same point and with the same suppression (ABI v7, [below](#memory-error-vector-abi-v7)).
+A bus ERROR on a stack fill or spill also faults `Memory_Error` on its response edge. An ERROR on a prefetch only poisons its entry. In native mode with `FAULT_VECTOR` set, each `Memory_Error` enters vector 7 instead of `Faulted`, at the same point and with the same suppression (ABI v7, [below](#memory_error-vector-abi-v7)).
 
 ## Bus unit and timing
 

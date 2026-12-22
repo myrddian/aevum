@@ -11,9 +11,10 @@ This folder is the project's history, kept in git as source material for write-u
 
 | Folder | What it holds |
 | --- | --- |
-| [adr/](adr) | Architecture decision records numbered up to 0068, as written at the time. Many are superseded. |
+| [adr/](adr) | Architecture decision records numbered up to 0077, as written at the time. Many are superseded. The numbers 0035, 0067 and 0069 were used more than once, so [the index](../docs/decisions.md#adr-index) lists each by file name. |
 | [research/](research) | Studies, measurements and the running [performance log](research/perf-log.md). |
 | [plans/](plans) | Dated implementation plans and delivery ledgers written for coding agents. |
+| [spec/](spec) | Specifications that nothing builds on any more. |
 | [designs/](designs) | Dated design documents and mockups that led to those plans. |
 | [mister-builds/](mister-builds) | Per-build MiSTer fit, timing and board reports. |
 

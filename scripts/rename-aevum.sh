@@ -27,9 +27,13 @@ pattern='CONS-32|CONS32|Cons32|cons32|fantasy-os|fantasy-system'
 
 # Markdown gets the display name. Code, guest strings and test expectations get ASCII,
 # because the guest font has no Æ glyph.
-prose='s/CONS-32/ÆVUM/g'
+# Sentences that give the old name as history keep it.
+prose='s/(?<!formerly )(?<!called )CONS-32/ÆVUM/g'
 ascii='s/CONS-32/AEVUM/g'
-idents='s/CONS32/AEVUM/g; s/Cons32/Aevum/g; s/cons32/aevum/g'
+# The marker at the end of a protected kernel image is an on-disk constant of 16 bytes. A shorter
+# one would leave the image an odd length.
+marker='CONS32:MMU:USER1'
+idents='s/CONS32(?!:MMU:USER1)/AEVUM/g; s/Cons32/Aevum/g; s/cons32/aevum/g'
 repo='s{myrddian/fantasy-os}{myrddian/aevum}g; s/fantasy-os/aevum/g; s/fantasy-system/aevum/g'
 
 rename_contents()
@@ -84,9 +88,9 @@ rename_paths()
 rename_contents || exit 1
 rename_paths || exit 1
 
-left=$(git grep -I -c -E 'CONS32|Cons32|cons32' -- . $keep 2>/dev/null | wc -l | tr -d ' ')
+left=$(git grep -I -E 'CONS32|Cons32|cons32' -- . $keep 2>/dev/null | grep -v -F "$marker" | wc -l | tr -d ' ')
 if [ "$dry" -eq 0 ] && [ "$left" -ne 0 ]; then
-    echo "rename-aevum: $left files still name cons32" >&2
+    echo "rename-aevum: $left lines still name cons32" >&2
     exit 1
 fi
 echo "rename-aevum: done"

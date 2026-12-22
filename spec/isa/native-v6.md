@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 native ISA v6
 
-**Proposed by [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This draft defines the
+**Implemented under [ADR 0024](../../archive/adr/0024-packed-native-instructions.md), and extended by [v7](native-v7.md).** This document defines the
 replacement encoding. CPU and validation fixtures are in [native fetch v6](../microarchitecture/native-fetch-v6.md).
 Object, tool and disk changes are in the [packed software contract](../abi/packed-native-v6.md).
 

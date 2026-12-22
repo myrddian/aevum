@@ -72,7 +72,7 @@ run LD -o APP app.o /SYS/LIB/LIBGFX.O /SYS/LIB/LIBSND.O
 ```
 
 The application includes the libraries it uses. The existing ELF relocation and symbol rules
-apply. [ELF linker](elf-v1.md#ld)
+apply. [ELF linker](elf-v1.md#merged-objects)
 
 `make test-device-abi` compiles and links the same sources on the host and under the guest
 kernel, then compares the intermediate and final ELF files byte for byte. C and HolyC32 guest

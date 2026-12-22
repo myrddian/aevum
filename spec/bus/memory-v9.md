@@ -7,8 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Synchronous memory bus v9
 
-**Status:** Draft. It specifies the bus side of [ADR 0038](../../archive/adr/0038-graphics-v2-contract.md)
-and is written ahead of its implementation. Items marked *ruling* were decided by the writer and are
+**Status:** Implemented. It specifies the bus side of [ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). Items marked *ruling* were decided by the writer and are
 listed under [Rulings](#rulings).
 
 Bus memory v9 replaces the address map of [v5](memory-v5.md) to [v8](memory-v8.md) and adds one

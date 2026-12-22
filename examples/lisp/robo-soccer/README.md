@@ -16,7 +16,7 @@ shows both source trees and the latest action chosen by each robot.
 
 ## Build and play
 
-Build and boot the [standard system disk](../../../README.md#start-the-lisp-repl).
+Build and boot the [standard system disk](../../../docs/guide/lisp.md#start-the-lisp-repl).
 At the guest shell, enter `run robolisp`.
 
 The image build compiles the trainer, demo orchestration and their initializers into

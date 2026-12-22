@@ -24,7 +24,7 @@ Tool and file names still carry the `cons32` prefix until a scripted rename land
 | Python 3 | Demo art and music for the system disk, and some integration tests |
 | jq 1.7 or later | The protocol tests that check MCP and monitor JSON |
 
-Choose other toolchains with `CC`, `AR` and `ODIN` on the `make` command line. [README.md](../../README.md#unix-builds) lists the exact reference versions.
+Choose other toolchains with `CC`, `AR` and `ODIN` on the `make` command line. [Building](../guide/building.md#unix-builds) lists the exact reference versions.
 
 **macOS and `PATH`.** Two common setups put a tool ahead of the system one. Homebrew binutils puts GNU `ar` first, and Apple's linker rejects the archives it writes. The `Makefile` handles this already: on Darwin it uses `/usr/bin/ar` unless you set `AR` yourself. An older `jq`, such as jq 1.6 from Anaconda, rejects syntax the protocol tests use, and `make test` then fails in the monitor test for reasons that have nothing to do with your change. Run with the system tools first in that case:
 
@@ -32,7 +32,7 @@ Choose other toolchains with `CC`, `AR` and `ODIN` on the `make` command line. [
 PATH="/usr/bin:$PATH" make test
 ```
 
-**Windows x64.** [Build-Windows.ps1](../../Build-Windows.ps1) runs the whole Windows build from an ordinary x64 PowerShell 7.3 session. It finds the Visual Studio C++ compiler and SDK, fetches Clang, Odin, GNU Make, BusyBox and Python through [scripts/setup-windows.ps1](../../scripts/setup-windows.ps1), builds through [make/windows.mk](../../make/windows.mk), tests the desktop and packs a ZIP with `Start Desktop.cmd`. `-Avx2` builds an AVX2 package and `-TestOnly` retests an existing build. The `--listen` attach socket is not available on Windows. [README.md](../../README.md#windows-x64) has the full option list.
+**Windows x64.** [Build-Windows.ps1](../../Build-Windows.ps1) runs the whole Windows build from an ordinary x64 PowerShell 7.3 session. It finds the Visual Studio C++ compiler and SDK, fetches Clang, Odin, GNU Make, BusyBox and Python through [scripts/setup-windows.ps1](../../scripts/setup-windows.ps1), builds through [make/windows.mk](../../make/windows.mk), tests the desktop and packs a ZIP with `Start Desktop.cmd`. `-Avx2` builds an AVX2 package and `-TestOnly` retests an existing build. The `--listen` attach socket is not available on Windows. [Building](../guide/building.md#windows-x64) has the full option list.
 
 ## Building
 

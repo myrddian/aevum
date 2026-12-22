@@ -26,7 +26,7 @@ FAT v2, and [FAT v1](fat-v1.md) for the parts that v2 keeps, define everything t
 
 ## Geometry
 
-The geometry is data: the boot block records it, and the values in this document are what the formulas below give the 65,536 sectors of the medium ([ADR 0023, amendment](../../archive/adr/0023-32mib-disk.md#amendment-geometry-is-data-not-constants)). Only `format` and `upgrade` choose a geometry. For a medium of T sectors they write:
+The geometry is data: the boot block records it, and the values in this document are what the formulas below give the 65,536 sectors of the medium ([ADR 0023, amendment](../../archive/adr/0023-32mib-disk.md#amendment-geometry-is-data-not-constants-2026-11-28)). Only `format` and `upgrade` choose a geometry. For a medium of T sectors they write:
 
 | Region | Formula | For T = 65,536 |
 | --- | --- | --- |

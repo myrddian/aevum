@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Synthesis DSP instruction set v1
 
-**Status — accepted for the next MiSTer audio revision.** Companion to the [compact synthesizer](../devices/synth-dsp-v1.md) and
+**Status — implemented, and extended by [revision 2](../devices/synth-dsp-v2.md).** Companion to the [compact synthesizer](../devices/synth-dsp-v1.md) and
 [image ABI](../abi/synth-dsp-v1.md). This local ISA does not change the native CPU or its microcode.
 All integer bit indices are zero-based, least significant first. Opcode numbers are hexadecimal.
 

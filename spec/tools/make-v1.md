@@ -50,7 +50,7 @@ Each target is built at most once per run: a target that two others depend on is
 
 A target whose commands succeed without creating its file is not an error. It works as a phony target: it is out of date on every run, so its commands run every time it is needed.
 
-**Stamps.** On CONS-32 a file's stamp is its [FAT v2 change stamp](../disk/fat-v2.md), which every write raises. On the host it is the file's modification time in seconds, truncated to 32 bits, so host tests set distinct times with `touch -t` and never depend on timestamp resolution.
+**Stamps.** On CONS-32 a file's stamp is its [FAT change stamp](../disk/fat-v2.md), which every write raises. On the host it is the file's modification time in seconds, truncated to 32 bits, so host tests set distinct times with `touch -t` and never depend on timestamp resolution.
 
 **Requested target.** A `TARGET` that is not a rule's target but names an existing file is up to date. One that names neither is the error `make: no rule to make 'TARGET'`.
 

@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-> Superseded by [microcode format v1](format-v1.md).
+> Superseded by [microcode format v1](../../spec/microcode/format-v1.md).
 
 # Microinstruction encoding v0
 
@@ -30,9 +30,9 @@ Bits are numbered from least significant zero. A host integer carries the 48-bit
 
 **JUMP.** Operation 0 jumps unconditionally. Operations 1 to 6 test Z, !Z, N, !N, C and !C respectively. A false condition falls through. Operation 7 is reserved. Operation 8 halts. Operation 9 pushes the following microaddress and jumps to the target. Operation 10 pops the return address and jumps to it. Operation 11 faults on Execute with `Micro_Trap`, leaving the micro-PC on the instruction. Its low byte is available in the latched word as a reason code. HALT and RET require a zero target. JUMP leaves flags and scratchpads untouched.
 
-**DISPATCH.** Operation 0 extracts the selected field from M, adds the unsigned field to the table base and loads the target at that index. The sum must fit in eight bits. A missing table entry faults. A successful DISPATCH changes the micro-PC on its fourth edge. It leaves flags and scratchpads untouched. See the [processor design](../microarchitecture/processor.md).
+**DISPATCH.** Operation 0 extracts the selected field from M, adds the unsigned field to the table base and loads the target at that index. The sum must fit in eight bits. A missing table entry faults. A successful DISPATCH changes the micro-PC on its fourth edge. It leaves flags and scratchpads untouched. See the [processor design](processor-v0.md).
 
-**Memory.** ALU class operation 8 is LOAD. A supplies the address and the destination receives the word on READY. The M selector must be zero. Operation 9 is STORE. A supplies the address, M supplies the data and bits 16:13 select the enabled byte lanes. The destination selector must be zero. Both operations preserve flags and require zero target and field bits. See the [bus timing and memory map](../bus/memory-v1.md).
+**Memory.** ALU class operation 8 is LOAD. A supplies the address and the destination receives the word on READY. The M selector must be zero. Operation 9 is STORE. A supplies the address, M supplies the data and bits 16:13 select the enabled byte lanes. The destination selector must be zero. Both operations preserve flags and require zero target and field bits. See the [bus timing and memory map](../../spec/bus/memory-v1.md).
 
 ## Microassembler
 

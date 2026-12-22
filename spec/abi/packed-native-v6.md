@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Packed native software contract
 
-**Proposed by [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This draft defines
+**Implemented under [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This document defines
 the ABI and container changes for [native v6](../isa/native-v6.md).
 
 ## Host ABI and control images

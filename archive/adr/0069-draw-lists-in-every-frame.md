@@ -15,7 +15,7 @@ Under 0067 a draw list reached the GPU only for a window on the DESKTOP frame: `
 boots into the tiled MAIN frame unless `DESKTOP=ON`, and TERM, the LIBKIT terminal, fills a tile
 there. In software its smooth text is thresholded to two colours and each step costs a software
 run and an upload. The owner decided on 2026-12-19 that the GPU path runs in every frame
-([the TERM design](../superpowers/specs/2026-12-19-terminal-app-design.md#the-gpu-path-in-every-frame)).
+([the TERM design](../designs/2026-12-19-terminal-app-design.md#the-gpu-path-in-every-frame)).
 
 ## Decision
 

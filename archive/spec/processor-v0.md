@@ -5,7 +5,7 @@ Distributed without warranty, including implied warranties of merchantability or
 See LICENSE for the terms governing use, modification, and redistribution.
 -->
 
-> Superseded by [processor v1](processor-v1.md).
+> Superseded by [processor v1](../../spec/microarchitecture/processor-v1.md).
 
 # CONS-32 prototype datapath
 
@@ -39,7 +39,7 @@ Control and dispatch entry writes take place between edges in Fetch, Halted or F
 
 ## Guest memory
 
-The [Phase 2 memory map and bus contract](../bus/memory-v1.md) defines the Bus Wait phase, acknowledgement, faults and reset behavior. The nominal 16 MHz target is separate from host wall time.
+The [Phase 2 memory map and bus contract](../../spec/bus/memory-v1.md) defines the Bus Wait phase, acknowledgement, faults and reset behavior. The nominal 16 MHz target is separate from host wall time.
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -18,7 +18,7 @@ The v5 Blitter copies, fills and colour-key copies rectangles of 8-bit pixels ([
 
 Features that exist only because of bitplanes (bit shifts and first or last word masks) are not needed, because our pixels are bytes.
 
-The [Copper](../../spec/devices/mmio-v5.md#copper) has two lists:
+The [Copper](../../spec/devices/mmio-v5.md#copper-lists) has two lists:
 - the **scene list**, latched at SUBMIT, moves scene registers per scene row;
 - the **display list**, latched at vertical blank, moves presentation registers and palette entries per raster row.
 

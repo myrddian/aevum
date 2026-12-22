@@ -146,11 +146,6 @@ The C library is one library object, `build/libc.o` on the host and `/SYS/LIB/LI
 - **Its own start-up.** A program that defines `__cc_libc_init` itself, as ld lets it ([merged objects](#merged-objects)), replaces the library's start-up, so the library's heap is never set up: `malloc`, `calloc` and `realloc` return NULL, `free` does nothing, and no message says why. Such a program must bring its own heap or use none.
 - **Arguments.** The kernel places a program's arguments in a run of their own, apart from the first heap run ([programs](kernel-v2.md#programs)), so the library takes that run whole and `argv` stays intact.
 
-The v5.1 profile can instead link the same libc ABI from `build/libc-v5.1.o` with
-`ld --libc build/libc-v5.1.o ...`. Use this artifact with the v5.1 kernel. This ELF revision
-has no target-profile field. The buddy allocator, initialization hooks, imports and export names
-are identical to the default library.
-
 The profiled `memcpy`, `memmove` and `memset` return their usual destination. Small transfers,
 non-RAM ranges and the task's data-stack area use the existing scalar implementations.
 Ordinary ranges use byte moves for unequal alignment and word transfers with scalar heads and

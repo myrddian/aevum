@@ -35,6 +35,6 @@ Compounding a discount at each exit obscured the cost of a call near the end.
 
 Inlining remains opt-in. On build 75 the v7 compiler alone still produces three
 frame reads and one frame write per bitmap iteration. The independent
-[register-preserving proposal](../../spec/abi/c-calling-registers-draft.md)
+[register-preserving proposal](../spec/c-calling-registers-draft.md)
 addresses that restriction. Its hand-written test results are separate from
 the v7 compiler measurements.

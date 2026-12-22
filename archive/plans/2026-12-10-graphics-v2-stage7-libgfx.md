@@ -393,7 +393,7 @@ kernel's graphics claim taken by `GraphicsAcquire`. `/SYS/LIB/LIBGFX.O` never ex
 - Test: `tests/integration/kernel/libgfx-v2/list.c`
 
 **Interfaces:**
-- Produces: `gfx_asset_alloc`, `gfx_asset_free`, `gfx_asset_address`, `gfx_asset_upload`, `gfx_list_begin`, `gfx_list_words`, `gfx_list_slot`, `gfx_list_commit`, `gfx_list_result`, `gfx_list_stop`, `gfx_list_end`, with the signatures of [LIBGFX v3](../../spec/abi/libgfx-v3.md#advanced-access).
+- Produces: `gfx_asset_alloc`, `gfx_asset_free`, `gfx_asset_address`, `gfx_asset_upload`, `gfx_list_begin`, `gfx_list_words`, `gfx_list_slot`, `gfx_list_commit`, `gfx_list_result`, `gfx_list_stop`, `gfx_list_end`, with the signatures of [LIBGFX v3](../../spec/abi/libgfx-v3.md#advanced-access-withdrawn).
 - List mode gives the program all 1,024 list words and slots 1 to 254. `gfx_list_words` refuses a range past word 1,023, and `gfx_list_slot` refuses slots 0 and 255, with `CONS32_DEVICE_INVALID`. `gfx_list_begin` zeroes the list bank, so an unwritten list is `END`. `gfx_list_commit` writes GFX_CONTROL 0 for `CONS32_GFX_LIST_REPEAT` after the observed PENDING, and 2 otherwise. `gfx_list_end` runs `gfx2_set_init` again and rewrites the programs.
 
 - [ ] Test `advanced_v1`: each of the eleven calls returns `CONS32_DEVICE_FAULT_UNAVAILABLE` on a V1 machine and changes nothing.

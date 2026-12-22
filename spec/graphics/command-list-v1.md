@@ -7,8 +7,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Graphics command-list ISA v1
 
-**Status:** Draft. It specifies the command processor of
-[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
+**Status:** Implemented. It specifies the command processor of
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). On the only current hardware, the [compact V2 profile](../devices/mister-compact-v2.md) narrows it.
 Items marked *ruling* were decided by the writer and are listed under [Rulings](#rulings). Every
 constant marked *provisional* waits for the board measurements that ADR 0038 requires.
 

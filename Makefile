@@ -2779,6 +2779,7 @@ compare-flux compare-duel-gfx compare-duel-v2: build/gfxid/launch build/cons32-g
 
 check:
 	sh scripts/check-structure.sh
+	python3 scripts/check-docs.py
 
 # make test is the per-commit suite: check and every suite under 60 seconds on the owner's Mac.
 # make test-slow holds the rest, and make test-all runs test, test-slow and test-desktop before a
