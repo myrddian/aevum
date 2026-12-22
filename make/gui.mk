@@ -27,10 +27,14 @@ build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(K
 build/libgui-classes.o: system/libgui/classes.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
+build/libgui-exchange.o: system/libgui/exchange.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
+	build/aevumcc --isa=7 -I kernel/include -o $@ $<
+
 build/libgui-wake.o: system/libgui/wake.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/libgui-classes.o build/libgui-wake.o build/aevum-ld
+build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/libgui-classes.o \
+               build/libgui-exchange.o build/libgui-wake.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
 
 # The class registry's files, which the system image puts in /SYS/CLASSES (Makefile).

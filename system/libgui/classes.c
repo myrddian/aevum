@@ -10,16 +10,6 @@
 /* The GUI's class registry. The GUI answers each call from memory. A reply that carries records is
  * written to a shared range the call makes for it and releases again. */
 
-static int32_t exchange(KMessage *msg)
-{
-    int32_t service = PortFind(GUI_SERVICE);
-    if (service < 0) {
-        return service;
-    }
-    int32_t result = MsgSend(service, msg, msg);
-    return result ? result : (int32_t)msg->type;
-}
-
 /* A fresh shared range of bytes, mapped: its address with *range set, or NULL with *error. */
 static void *range_make(KSharedRange *range, uint32_t bytes, int32_t *error)
 {
@@ -53,7 +43,7 @@ int32_t gui_class_list(GuiClassInfo *out, int32_t capacity)
     msg.type = GUI_CLASS_LIST;
     msg.size = sizeof range;
     memcpy(msg.data, &range, sizeof range);
-    result = exchange(&msg);
+    result = libgui_exchange(&msg);
     if (result > (int32_t)GUI_CLASSES_MAX) {
         result = KERR_INVALID;
     } else if (result > 0 && out) {
@@ -88,7 +78,7 @@ int32_t gui_class_find(const char *name, GuiClassInfo *out)
     msg.type = GUI_CLASS_FIND;
     msg.size = sizeof wanted;
     memcpy(msg.data, &wanted, sizeof wanted);
-    result = exchange(&msg);
+    result = libgui_exchange(&msg);
     if (!result) {
         memcpy(out, record, sizeof *out);
     }
@@ -100,7 +90,7 @@ int32_t gui_class_rescan(void)
 {
     KMessage msg = {0};
     msg.type = GUI_CLASS_RESCAN;
-    return exchange(&msg);
+    return libgui_exchange(&msg);
 }
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
