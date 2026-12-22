@@ -10,16 +10,13 @@ static int active_page;
 
 void book_action(int action)
 {
-    if (action == 0 || action == 1) {
-        lesson = (lesson + (action ? 1 : BOOK_END - 1)) % BOOK_END;
+    if (action == ACT_PREVIOUS || action == ACT_NEXT) {
+        lesson = (lesson + (action == ACT_NEXT ? 1 : BOOK_END - 1)) % BOOK_END;
         dirty = true;
         return;
     }
-    if (action == 4) {
-        if (trial) {
-            select_project(false);
-        }
-        change_panel(DRAW);
+    if (action == ACT_LEAVE) {
+        select_project(false);
         return;
     }
     if (trial && lesson != active_page) {
@@ -33,7 +30,7 @@ void book_action(int action)
     if (lesson >= LESSONS) {
         return;
     }
-    if (action == 3) {
+    if (action == ACT_KEEP_EXAMPLE) {
         const char *src = trial ? project->editor.code : example[lesson];
         if (trial) {
             select_project(false);
@@ -57,7 +54,7 @@ void book_action(int action)
         strcpy(project->editor.code, example[lesson]);
     }
     change_panel(EDIT);
-    if (action == 2) {
+    if (action == ACT_TRY) {
         run(false);
     }
 }

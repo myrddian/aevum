@@ -240,25 +240,17 @@ void gallery_open(void)
     }
 }
 
+/* Turn to the page this many pages on, wrapping, and choose its first picture. */
+void gallery_page(int step)
+{
+    int pages = (count + PICTURES_PER_PAGE - 1) / PICTURES_PER_PAGE;
+    choice = (choice / PICTURES_PER_PAGE + pages + step) % pages * PICTURES_PER_PAGE;
+    covers();
+}
+
 void gallery_click(int x, int y)
 {
-    if (y >= 310 && y < 348) {
-        if (x < 80 || x >= 400) {
-            int pages = (count + PICTURES_PER_PAGE - 1) / PICTURES_PER_PAGE;
-            if (pages) {
-                int next = choice / PICTURES_PER_PAGE + (x < 80 ? pages - 1 : 1);
-                choice = next % pages * PICTURES_PER_PAGE;
-                covers();
-            }
-        } else if (x < 192) {
-            fresh_page();
-        } else if (x < 300) {
-            change_panel(DRAW);
-            copy_page();
-        } else {
-            change_panel(DRAW);
-        }
-    } else if (y >= 70 && y < 302) {
+    if (y >= 70 && y < 302) {
         int pos = choice / PICTURES_PER_PAGE * PICTURES_PER_PAGE + x / 160 + (y - 70) / 116 * 3;
         if (pos < count) {
             choice = pos;

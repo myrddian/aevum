@@ -64,6 +64,7 @@ bool debug_key(int scan);
 void debug_click(int x, int y);
 void debug_draw(void);
 bool watch_hidden(void);
+void toggle_watch(void);
 void tick(void);
 void render(uint8_t *page);
 void file_menu(int mode);
@@ -84,9 +85,16 @@ void book_action(int action);
 void pause_sound(bool pause);
 void reset_drawing(void);
 void finish_run(void);
-const int *menu_positions(void);
-void menu_click(int x);
-void toolbar(int index);
+/* Navigation. focus is the ACT_ value of the outlined button, or 0. */
+void focus_move(int step); /* outline the next usable button, wrapping */
+void focus_clear(void);    /* back to the main area, where the screen has one */
+void focus_check(void);    /* drop the outline when its button is no longer usable */
+bool focus_press(void);    /* false when nothing is outlined */
+bool only_buttons(void);   /* a screen without a main area */
+int control_under(int x, int y); /* index in the list, or -1 */
+bool click_control(int x, int y);
+void perform_action(int action); /* the one dispatcher for keys, Tab and mouse */
+void set_speed(int value);
 bool storage(void);
 void resume_work(void);
 void edited(void);
@@ -98,13 +106,14 @@ void copy_page(void);
 void gallery(void);
 void gallery_open(void);
 void gallery_move(int step);
+void gallery_page(int step);
 void gallery_click(int x, int y);
 void gallery_view(uint8_t *screen);
 int picture_count(void);
 extern bool learning, solved;
 void learn(void);
 void coach_check(void);
-void coach_action(int index);
+void coach_action(int action);
 void coach_draw(void);
 bool last_challenge(void);
 void screen_now(Screen *out);

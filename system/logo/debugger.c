@@ -66,9 +66,7 @@ bool debug_key(int scan)
     if (!vm.paused) {
         return false;
     }
-    if (scan == 60) {
-        paper_only = !paper_only;
-    } else if (!paper_only && (scan == 75 || scan == 78 || scan == 80 || scan == 79)) {
+    if (!paper_only && (scan == 75 || scan == 78 || scan == 80 || scan == 79)) {
         turn_page(scan == 75 || scan == 80 ? -1 : 1);
     } else if (!paper_only && (scan == 81 || scan == 82) && world->bindings) {
         int count = world->bindings;
@@ -84,10 +82,6 @@ bool debug_key(int scan)
 
 void debug_click(int x, int y)
 {
-    if (y < 32 && x >= 384) {
-        debug_key(60);
-        return;
-    }
     int row = y - top();
     if (paper_only || row < 0 || row >= 144 || x < DIVIDE) {
         return;
@@ -251,6 +245,11 @@ static void detail(int y)
 bool watch_hidden(void)
 {
     return paper_only;
+}
+
+void toggle_watch(void)
+{
+    paper_only = !paper_only;
 }
 
 void debug_draw(void)

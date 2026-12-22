@@ -140,8 +140,10 @@ static int event_loop(void)
                 break;
             }
             input(e);
+            focus_check();
         }
         tick();
+        focus_check();
         autosave();
         uint32_t now = TimeMs();
         /* A window swap returns before the GUI has copied the image. Leave

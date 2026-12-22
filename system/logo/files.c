@@ -29,6 +29,7 @@ void file_menu(int mode)
     change_panel(mode);
     choice = 0;
     if (mode == FILES) {
+        focus = ACT_SAVE_PROGRAM;
         return;
     }
     strcpy(filename, project->file[0] ? project->file : "MYART");

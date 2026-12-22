@@ -12,7 +12,7 @@ static char keys[128];
 static uint32_t last_tick, last_move;
 static bool submitted;
 Project *project;
-int panel, mx = -1, my = -1, lesson, choice, focus;
+int panel, mx = -1, my = -1, lesson, choice;
 bool inspect, trial;
 int key_count;
 char answer[LINE], notice[64];
@@ -32,14 +32,17 @@ void select_project(bool sample)
     line_open = false;
     vm.error[0] = 0;
     notice[0] = 0;
+    focus = 0;
     change_panel(DRAW);
 }
 
 void change_panel(int next)
 {
+    if (panel != next) {
+        focus = 0;
+    }
     panel = next;
     notice[0] = 0;
-    focus = 0;
     dirty = true;
 }
 

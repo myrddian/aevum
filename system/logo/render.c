@@ -167,19 +167,6 @@ void screen_now(Screen *out)
     out->last = last_challenge();
 }
 
-/* The action of the bar position that Tab has reached, or 0. */
-static int outlined_action(void)
-{
-    static const int own[] = {0,          ACT_FILE, ACT_BOOK, ACT_EDITOR, ACT_HISTORY, ACT_INSPECT,
-                              ACT_RUN,    ACT_STEP, ACT_STOP, ACT_RESET,  ACT_MY_WORK, ACT_LEARN};
-    static const int example_top[] = {ACT_LEAVE, ACT_BOOK, ACT_EDITOR, ACT_KEEP, ACT_INSPECT};
-    static const int learn_top[] = {ACT_LEAVE, ACT_HINT, ACT_RETRY, ACT_EDITOR, ACT_CHALLENGE};
-    if (trial && focus >= 1 && focus <= 5) {
-        return learning ? learn_top[focus - 1] : example_top[focus - 1];
-    }
-    return own[focus];
-}
-
 /* A name in the top bar is yellow while what it opens is showing. */
 static bool showing(int action)
 {
@@ -235,18 +222,17 @@ static void speed_slider(const Control *c)
 }
 
 /* These are one line high, so the key goes beside the name where there is room. */
-static void screen_button(const Control *c, bool chosen)
+static void screen_button(const Control *c)
 {
-    int colour = chosen ? 10 : c->colour;
     int name = (int)strlen(c->name) * 8, both = name + 12 + (int)strlen(c->key) * 8;
-    Box(c->x, c->y, c->w, c->h, colour);
+    Box(c->x, c->y, c->w, c->h, c->colour);
     if (!*c->key || both + 16 > c->w) {
-        centred(c, c->y + 5, c->name, 1, colour);
+        centred(c, c->y + 5, c->name, 1, c->colour);
         return;
     }
     int left = (c->x + (c->w - both) / 2) & ~3;
-    text(left, c->y + 5, c->name, 1, colour);
-    text(left + name + 12, c->y + 5, c->key, 1, colour);
+    text(left, c->y + 5, c->name, 1, c->colour);
+    text(left + name + 12, c->y + 5, c->key, 1, c->colour);
 }
 
 /* No button is red, and white parts the red from the button. The three pixels fit in the blank rows
@@ -279,7 +265,7 @@ void draw_controls(void)
     Screen now;
     Control list[MAX_CONTROLS];
     screen_now(&now);
-    int count = list_controls(&now, list), outlined = outlined_action();
+    int count = list_controls(&now, list);
     char hint[58];
     strcpy(hint, screen_hint(&now));
     if (now.running && !now.paused) {
@@ -294,9 +280,9 @@ void draw_controls(void)
         } else if (c->y == BOTTOM_BAR) {
             bottom_button(c);
         } else {
-            screen_button(c, panel == FILES && i == choice);
+            screen_button(c);
         }
-        if (c->action == outlined) {
+        if (c->action == focus) {
             outline(c);
             strcpy(hint, c->hint);
             strcat(hint, "   Enter: press   Esc: back");

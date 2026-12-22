@@ -6,6 +6,7 @@
 """Check that Logo shows its keys and hints, full screen and in a window."""
 
 from concurrent.futures import ThreadPoolExecutor
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -55,14 +56,18 @@ def hint(app, text):
     shows(app, 0, 400, text, 12, 480)
 
 
-def outlined(app, x, y, w, h, name, key_name):
-    """A red line two pixels wide and a white one inside it, clear of the name and key."""
+def outlined(app, x, y, w, h, name, key_name=None):
+    """A red line two pixels wide and a white one inside it, clear of the name and key. Without a key
+    the button is one row high, with its name in the middle."""
     red, white = app.base + 8, app.base + 7
     for near, colour in ((0, red), (1, red), (2, white)):
         for at in ((x + near, y + h // 2), (x + w - 1 - near, y + h // 2),
                    (x + w // 2, y + near), (x + w // 2, y + h - 1 - near)):
             app.expect(*at, colour)
-    for text, top, rows in ((name, y, (3, 16)), (key_name, y + 16, (0, 13))):
+    labels = ((name, y + 5, (0, 16)),)
+    if key_name is not None:
+        labels = ((name, y, (3, 16)), (key_name, y + 16, (0, 13)))
+    for text, top, rows in labels:
         left = (x + (w - 8 * len(text)) // 2) // 4 * 4
         shows(app, x + 4, top, text, left - x - 4, w - 8, rows=rows)
 
@@ -95,10 +100,10 @@ def shows_keys(app):
 
 
 def shows_outline(app):
-    app.send(events=key(43) * 6)
+    app.send(events=key(43))
     hint(app, "Run draws your program." + PRESS)
     outlined(app, 8, 416, 64, 32, "Run", "F5")
-    app.send(events=key(43) * 5)
+    app.send(events=key(43) * 10)
     hint(app, "Learn gives you a challenge." + PRESS)
     outlined(app, 416, 0, 64, 32, "Learn", "Ctrl+T")
     app.send(events=key(41))
@@ -147,9 +152,9 @@ def shows_panels(app):
     hint(app, "Up, Down: choose   Enter: keep it   Tab: buttons")
     app.send(events=key(41))
     app.click(24, 12)
-    hint(app, "Up, Down: choose   Enter: pick   Tab: buttons")
-    app.expect(116, 100, app.base + 10)  # the first item is chosen
-    app.expect(116, 140, app.base + 7)
+    hint(app, "Save your program to the disk." + PRESS)
+    outlined(app, 112, 94, 256, 26, "Save program")
+    app.expect(112, 140, app.base + 7)  # the second item has no outline
     app.send(events=key(41))
     app.send(events=key(224)[:1] + key(23) + key(224)[1:])
     hint(app, EMPTY_PROMPT)
@@ -173,10 +178,10 @@ def shows_example(app):
     hint(app, "Enter: try it   Arrows: turn   Esc: back   Tab: buttons")
     app.send("\n", clocks=25_000_000)
     hint(app, EMPTY_PROMPT)
-    app.send(events=key(43) * 4)
+    app.send(events=key(43) * 8)
     hint(app, "Keep saves it in your program." + PRESS)
     outlined(app, 244, 0, 124, 32, "Keep", "")
-    app.send(events=key(43) * 6)  # past the last button, back to the prompt
+    app.send(events=key(41))
     hint(app, EMPTY_PROMPT)
     app.send("FOREVER []\n")
     waits(app, 160, 84, "Editor", "F2")  # the pointer still lies over Back
@@ -208,20 +213,6 @@ def window(machine, version):
     return app
 
 
-def check(directory, version, source, start):
-    disk = Path(directory) / (start.__name__ + "-" + version + ".img")
-    shutil.copyfile(source, disk)
-    with boot(disk, version) as machine:
-        app = start(machine, version)
-        shows_keys(app)
-        shows_outline(app)
-        shows_running(app)
-        shows_open_screen(app)
-        shows_panels(app)
-        shows_example(app)
-    print("Logo", version, start.__name__.replace("_", " "), "keys and hints passed")
-
-
 RUNS = (
     ("v1", "build/system-v1.img", full_screen),
     ("v2", "build/system-v2.img", full_screen),
@@ -229,10 +220,31 @@ RUNS = (
     ("v2", "build/default.img", window),
 )
 
+
+def check(directory, tests, version, source, start):
+    """Run these tests one after another in one Logo on a disk of its own."""
+    disk = Path(directory) / "-".join((tests[0].__name__, start.__name__, version + ".img"))
+    shutil.copyfile(source, disk)
+    with boot(disk, version) as machine:
+        app = start(machine, version)
+        for test in tests:
+            test(app)
+        for _ in range(3):  # the disk must be idle at the end, so let the autosave finish
+            machine.step(40_000_000)
+    names = ", ".join(test.__name__.replace("_", " ") for test in tests)
+    print("Logo", version, start.__name__.replace("_", " "), "passed:", names)
+
+
+def run_all(groups):
+    """Run each group of tests in every presentation, all at the same time."""
+    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(os.cpu_count()) as pool:
+        for job in [pool.submit(check, directory, tests, *run) for tests in groups for run in RUNS]:
+            job.result()
+
+
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(len(RUNS)) as pool:
-        for run in [pool.submit(check, directory, *run) for run in RUNS]:
-            run.result()
+    run_all(((shows_keys, shows_outline, shows_running, shows_open_screen, shows_panels,
+              shows_example),))
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
 # SPDX-License-Identifier: GPL-3.0-or-later

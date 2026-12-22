@@ -48,23 +48,21 @@ static void leave(void)
     select_project(false);
 }
 
-void coach_action(int index)
+void coach_action(int action)
 {
-    if (index == 0) {
+    if (action == ACT_LEAVE) {
         leave();
-    } else if (index == 1) {
+    } else if (action == ACT_HINT) {
         change_panel(DRAW);
         hints = (hints + 1) % 3;
         message(hints == 1   ? "Hint shows the code next."
                 : hints == 2 ? "Try typing that line. Hint hides it."
                              : "Hints hidden.");
-    } else if (index == 2) {
+    } else if (action == ACT_RETRY) {
         reset_drawing();
         project->draft[0] = 0;
         project->cursor = 0;
         message("Fresh paper. Up recalls your last command.");
-    } else if (index == 3) {
-        change_panel(panel == EDIT ? DRAW : EDIT);
     } else if (!solved) {
         message("Finish the dotted path first. Try Hint.");
     } else if (++stage == CHALLENGES) {
