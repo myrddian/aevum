@@ -19,6 +19,10 @@ void book_action(int action)
         select_project(false);
         return;
     }
+    if (action == ACT_KEEP) { /* the example on the paper, whichever page the Book shows */
+        lesson = active_page;
+        action = ACT_KEEP_EXAMPLE;
+    }
     if (trial && lesson != active_page) {
         if (project->editor.modified) {
             message("Keep your edited example first, or go Back.");

@@ -7,6 +7,14 @@
 #include "studio.h"
 
 static bool ctrl, shift, dragging;
+/* A button was outlined when Enter went down. The run it would stop may end before the character
+ * arrives, which must not reach the prompt then. */
+static bool enter_taken;
+
+static bool typing_name(void)
+{
+    return panel >= SAVE_AS && panel <= PICTURE;
+}
 
 static void back(void)
 {
@@ -16,9 +24,11 @@ static void back(void)
         focus_move(1);
     } else if (vm.depth) {
         stop_run();
+    } else if (panel == CONFIRM) {
+        perform_action(ACT_CANCEL);
     } else if (panel != DRAW) {
         change_panel(DRAW);
-    } else if (trial) {
+    } else if (trial && !project->draft[0]) {
         perform_action(ACT_LEAVE);
     } else {
         if (project->draft[0]) {
@@ -31,13 +41,11 @@ static void back(void)
     }
 }
 
-/* Enter in the main area. */
+/* Enter in the main area. A question has none, so Enter without a button answers nothing. */
 static void accept(void)
 {
     if (panel == GALLERY) {
         gallery_open();
-    } else if (panel == CONFIRM) {
-        perform_action(ACT_CONFIRM);
     } else if (panel == BOOK) {
         perform_action(ACT_TRY);
     } else if (panel == HISTORY_VIEW) {
@@ -50,7 +58,7 @@ static void accept(void)
         } else {
             run(false);
         }
-    } else {
+    } else if (typing_name()) {
         perform_action(ACT_NAMED);
     }
 }
@@ -165,7 +173,7 @@ static int function_key(int scan)
     case 59:
         return ACT_EDITOR;
     case 60:
-        return learning ? ACT_CHALLENGE : ACT_INSPECT;
+        return learning ? 0 : ACT_INSPECT;
     case 61:
         return learning ? ACT_EDITOR : trial ? ACT_KEEP : ACT_HISTORY;
     case 66:
@@ -185,11 +193,12 @@ static bool outline_key(int scan)
         focus_move(scan == 79 || scan == 81 ? 1 : -1);
         return true;
     }
-    return focus && scan == 40; /* Enter presses the button when its character arrives */
+    return false;
 }
 
 static void prompt_key(int scan)
 {
+    char *next = project->draft + project->cursor;
     if (scan == 74) {
         project->cursor = 0;
     } else if (scan == 77) {
@@ -198,6 +207,9 @@ static void prompt_key(int scan)
         project->scroll++;
     } else if (scan == 78 && project->scroll) {
         project->scroll--;
+    } else if (scan == 76 && *next) {
+        edited();
+        memmove(next, next + 1, strlen(next));
     }
 }
 
@@ -211,7 +223,13 @@ static void key(int scan)
         shortcut(scan);
         return;
     }
-    if (outline_key(scan) || debug_key(scan)) {
+    if (outline_key(scan)) {
+        return;
+    }
+    if (scan >= 74 && scan <= 78) { /* Home, Page Up, Delete, End and Page Down act on the text */
+        focus_clear();
+    }
+    if (debug_key(scan)) {
         return;
     }
     int action = function_key(scan);
@@ -277,13 +295,14 @@ static void name_char(int c)
 static void character(int c)
 {
     bool enter = c == '\r' || c == '\n';
-    if (ctrl || c == 27 || (focus && c == '\t')) {
+    if (ctrl || c == 27 || c == '\t') { /* Tab acts on its key, as not every host types it */
         return;
     }
     if (!vm.depth) {
         notice[0] = 0;
     }
-    if (enter && focus_press()) {
+    if (enter && (focus_press() || enter_taken)) {
+        enter_taken = false;
         return;
     }
     focus_clear();
@@ -295,7 +314,7 @@ static void character(int c)
         accept();
     } else if (panel == DRAW) {
         prompt_char(c);
-    } else if (panel >= SAVE_AS && panel <= PICTURE) {
+    } else if (typing_name()) {
         name_char(c);
     } else {
         letter_key(upper(c));
@@ -308,6 +327,9 @@ void input(uint32_t event)
     bool down = (event & 65536) != 0;
     dirty = true;
     if (kind == 1) {
+        if (scan == 40 || scan == 88) { /* Enter, also on the keypad. Its release forgets it. */
+            enter_taken = down && focus;
+        }
         if (scan == 224 || scan == 228) {
             ctrl = down;
         } else if (scan == 225 || scan == 229) {

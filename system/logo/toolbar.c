@@ -3,6 +3,7 @@
  * Distributed without warranty, including implied warranties of merchantability or fitness for a
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
+
 #include "studio.h"
 
 void set_speed(int value)
@@ -100,11 +101,9 @@ static bool page_action(int action)
         return true;
     case ACT_TRY:
     case ACT_EDIT_EXAMPLE:
-        book_action(action);
-        return true;
-    case ACT_KEEP: /* the example on the paper, or the one in the Book */
+    case ACT_KEEP:
     case ACT_KEEP_EXAMPLE:
-        book_action(ACT_KEEP_EXAMPLE);
+        book_action(action);
         return true;
     case ACT_NEW_PICTURE:
         fresh_page();
@@ -135,13 +134,14 @@ static void file_action(int action)
         file_menu(PICTURE);
         break;
     case ACT_NEW:
-        confirm(CLEAR_ALL);
+        leave_picture(CLEAR_ALL);
         break;
     case ACT_QUIT:
-        confirm(LEAVE);
+        leave_picture(LEAVE);
         break;
     case ACT_CONFIRM:
-        confirm(pending);
+    case ACT_CANCEL:
+        answer_question(action == ACT_CONFIRM);
         break;
     case ACT_NAMED:
         choose_file();
@@ -150,7 +150,6 @@ static void file_action(int action)
         keep_history(true);
         break;
     case ACT_BACK:
-    case ACT_CANCEL:
         change_panel(DRAW);
         break;
     }
@@ -163,7 +162,6 @@ void perform_action(int action)
         file_action(action);
     }
 }
-
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later

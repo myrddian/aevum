@@ -174,8 +174,7 @@ def walks_question(app):
         hint(app, EMPTY_PROMPT)
     app.send(events=ctrl(22))
     app.send("\x08\n", clocks=25_000_000)
-    hint(app, "Tab: choose   Enter: press   Esc: cancel")
-    walk(app, QUESTION)
+    walk(app, QUESTION, enter=None)
     outlined(app, 336, 208, 128, 26, "Replace")
     app.send(events=ESC)
     app.send(events=ctrl(18))
@@ -275,8 +274,11 @@ def editor_tab_does_not_indent(app):
     app.send("0")
     hint(app, "Type your program   F5: run   Esc: buttons")
     app.expect(80, 70, app.base + 11)
-    app.send("\t")  # a Tab for the program
-    app.expect(96, 70, app.base + 11)
+    for events, x in ((key(43), 96),  # a Tab for the program, as the desktop sends it
+                      (TAB, 112),  # from a host that also sends the character
+                      (shifted(key(43)), 112), (shifted(TAB), 112), (TAB[1:2], 112)):
+        app.send(events=events)
+        app.expect(x, 70, app.base + 11)
     press(app, ESC, RUN + PRESS)
     press(app, ESC, EMPTY_PROMPT)
 

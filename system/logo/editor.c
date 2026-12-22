@@ -182,8 +182,6 @@ void edit_char(int c)
         }
         indent[len] = 0;
         replace_text(indent);
-    } else if (c == '\t') {
-        replace_text("  ");
     } else if (c >= 32 && c < 127) {
         char s[2] = {0};
         s[0] = c;
@@ -280,6 +278,11 @@ void edit_key(int scan, bool shift, bool ctrl)
         }
         replace_text("");
         return;
+    } else if (scan == 43 && !shift) {
+        replace_text("  ");
+        return;
+    } else {
+        return; /* a key that only types keeps the selection for its character */
     }
     position_cursor(pos, shift);
 }

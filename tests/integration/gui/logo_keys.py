@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 
 from logo import Logo, boot, key
@@ -171,6 +172,8 @@ def shows_panels(app):
     hint(app, "Enter: draw it   Esc: clear line   Tab: buttons")
     app.send(events=key(41))
     hint(app, EMPTY_PROMPT)
+    app.send(events=key(41))  # the line is clear, so this leaves Learn
+    shows(app, 416, 16, "Ctrl+T", 8, 64)
 
 
 def shows_example(app):
@@ -221,12 +224,21 @@ RUNS = (
 )
 
 
-def check(directory, tests, version, source, start):
+def lose_my_work(disk):
+    """Put a file where Logo keeps My work, so that saving the open picture always fails there."""
+    for args in (("mkdir", "/WORK/LOGO"), ("write", __file__, "/WORK/LOGO/DESK")):
+        subprocess.run(["build/aevum-disk", disk, *args], check=True)
+
+
+def check(directory, tests, version, source, start, my_work=True):
     """Run these tests one after another in one Logo on a disk of its own."""
     disk = Path(directory) / "-".join((tests[0].__name__, start.__name__, version + ".img"))
     shutil.copyfile(source, disk)
+    if not my_work:
+        lose_my_work(disk)
     with boot(disk, version) as machine:
         app = start(machine, version)
+        app.disk = disk
         for test in tests:
             test(app)
         for _ in range(3):  # the disk must be idle at the end, so let the autosave finish
@@ -235,10 +247,12 @@ def check(directory, tests, version, source, start):
     print("Logo", version, start.__name__.replace("_", " "), "passed:", names)
 
 
-def run_all(groups):
-    """Run each group of tests in every presentation, all at the same time."""
+def run_all(groups, unsaved=()):
+    """Run each group of tests in every presentation, all at the same time. The unsaved groups get a
+    disk where My work cannot be saved."""
     with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(os.cpu_count()) as pool:
-        for job in [pool.submit(check, directory, tests, *run) for tests in groups for run in RUNS]:
+        for job in [pool.submit(check, directory, tests, *run, tests not in unsaved)
+                    for tests in (*groups, *unsaved) for run in RUNS]:
             job.result()
 
 

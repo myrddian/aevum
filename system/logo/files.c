@@ -9,7 +9,7 @@
 char filename[41], files[10][41];
 int file_count, pending;
 static bool loading, scheduled;
-static int replacing;
+static int asking, asking_focus; /* where a question was asked, and the outlined button there */
 static char load_buffer[SOURCE + 1];
 
 static bool suffix(const char *s, const char *ext)
@@ -112,6 +112,19 @@ static void load(void)
     message("Opened. Press F5 to run.");
 }
 
+/* Cancel is outlined, so Enter alone changes nothing. A question asked inside a question goes back
+ * to the same screen. */
+static void ask(int action)
+{
+    if (panel != CONFIRM) {
+        asking = panel;
+        asking_focus = focus;
+    }
+    pending = action;
+    change_panel(CONFIRM);
+    focus = ACT_CANCEL;
+}
+
 static void save(bool picture, bool overwrite)
 {
     char path[64];
@@ -128,9 +141,7 @@ static void save(bool picture, bool overwrite)
             return;
         }
         if (picture || !same(filename, project->file)) {
-            replacing = panel;
-            pending = REPLACE;
-            change_panel(CONFIRM);
+            ask(REPLACE);
             return;
         }
     }
@@ -157,15 +168,9 @@ static void save(bool picture, bool overwrite)
     }
 }
 
-void confirm(int action)
+static void carry_out(int action)
 {
-    if (panel != CONFIRM && action != REPLACE && !checkpoint()) {
-        pending = action;
-        change_panel(CONFIRM);
-        return;
-    }
     if (action == REPLACE) {
-        panel = replacing;
         save(panel == PICTURE, true);
     } else if (action == OPEN_NEW) {
         load();
@@ -179,6 +184,25 @@ void confirm(int action)
     }
 }
 
+/* Leave the open picture, after a question if My work cannot keep it. */
+void leave_picture(int action)
+{
+    if (checkpoint()) {
+        carry_out(action);
+    } else {
+        ask(action);
+    }
+}
+
+void answer_question(bool yes)
+{
+    change_panel(asking);
+    focus = asking_focus;
+    if (yes) {
+        carry_out(pending);
+    }
+}
+
 void choose_file(void)
 {
     if (panel == OPEN && !filename[0] && file_count) {
@@ -188,7 +212,7 @@ void choose_file(void)
         return;
     }
     if (panel == OPEN) {
-        confirm(OPEN_NEW);
+        leave_picture(OPEN_NEW);
     } else if (panel == SAVE_AS && !project->editor.code[0] && project->entries) {
         change_panel(HISTORY_VIEW);
         choice = project->entries - 1;
@@ -220,8 +244,12 @@ void scheduled_file(void)
         return;
     }
     scheduled = false;
+    int from = panel;
     change_panel(loading ? OPEN : SAVE_AS);
     choose_file();
+    if (panel == CONFIRM) {
+        asking = from; /* the program asked, not the screen for names */
+    }
 }
 
 void recovery(void)

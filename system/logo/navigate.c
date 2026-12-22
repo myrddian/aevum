@@ -3,6 +3,7 @@
  * Distributed without warranty, including implied warranties of merchantability or fitness for a
  * particular purpose. See LICENSE for the terms governing use, modification, and redistribution.
  */
+
 #include "studio.h"
 
 /* The outline names an action, not a place in the list, so a list that changes under it cannot
@@ -95,7 +96,6 @@ bool click_control(int x, int y)
     }
     return true;
 }
-
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes
 // SPDX-License-Identifier: GPL-3.0-or-later
