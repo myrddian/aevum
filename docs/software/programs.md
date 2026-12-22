@@ -170,13 +170,13 @@ With `TERM=ON` in `BOOT.CFG`, the default on the GUI images, the desktop opens i
 | Kernel | `KernelRelease` |
 | Display | The graphics feature registers for the device's name, and the desktop for the screen's size |
 | Memory | `MemInfo`'s free pages, and the RAM installed from the `RAM_SIZE` register |
-| Disk | `DiskFree`: free space on the system volume |
+| Disk | `DiskFree`: free space on the system volume, whichever directory it was started from |
 | Frame rate | The desktop: the frames in which it showed a change in the last second |
 | Uptime | `TimeMs`, which starts again from zero after 49 days |
 
 The figures are read once a second and only those that changed are drawn. A figure whose source does not answer has no row. The frame rate and the screen's size come from the GUI's [status request](../../spec/abi/libgui-v1.md#protocol), which only counts frames until somebody asks. The window's own clock makes one frame a second, so that is what a quiet desktop reads while it is open.
 
-The GUI keeps one About window ([about_open.HC](../../system/gui/about_open.HC)). Choosing it again raises the open one, also when it is minimised. `about` typed in a shell runs the program directly and can open a second. A tiled frame such as MAIN has no System corner, but `about` in its Run box shows DESKTOP with the window, and F9 goes back. If `/BIN/ABOUT` is missing or opens no window, the bar shows `could not start: /BIN/ABOUT`.
+The GUI keeps one About window ([about_open.HC](../../system/gui/about_open.HC)). Choosing it again raises the open one, also when it is minimised. `about` typed in a shell runs the program directly, in a window of its own that the corner does not raise. A tiled frame such as MAIN has no System corner, but `about` in its Run box shows DESKTOP with the window, and F9 goes back. If `/BIN/ABOUT` is missing, the corner shows `could not start: /BIN/ABOUT` in the bar and the Run box `not found: about`. If it ends without a window, both show the first. With six windows open they show `Close a window first`, and a shell prints that there is no room for another window.
 
 ### EMACS and VI
 

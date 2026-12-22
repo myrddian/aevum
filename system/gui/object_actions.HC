@@ -27,6 +27,8 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
     if (!strcmp(o->kind, "program") && ObjectEqual(o->target, GUI_LOGO)) {
         // Logo keeps one window: a second open focuses it (launcher.HC).
         result = LaunchLogo(g) == COMMAND_FAILED ? KERR_NO_SPACE : 0;
+    } else if (!strcmp(o->kind, "program") && ObjectEqual(o->target, GUI_ABOUT)) {
+        result = AboutOpen(g) == COMMAND_FAILED ? KERR_NO_SPACE : 0; // one window too (about_open.HC)
     } else if (!strcmp(o->kind, "program")) {
         result = TaskRunWith(o->target, NULL, TASK_INTERACTIVE, 0);
     } else if (!strcmp(o->kind, "sprite")) {

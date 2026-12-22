@@ -75,6 +75,17 @@ static void read_memory(char *out)
     }
 }
 
+/* DiskFree answers for the volume of the current directory, which the task takes from its parent, and
+ * 0 both when that volume is full and when it cannot be read. DirChange fails when the system disk
+ * cannot be read, so a 0 after it is a full disk. */
+static void read_disk(char *out)
+{
+    if (DirChange("/") == 0) {
+        add_mebibytes(out, DiskFree() / SECTORS_PER_KIB);
+        add(out, " free");
+    }
+}
+
 /* TimeMs starts at boot and wraps after 49 days. */
 static void read_uptime(char *out)
 {
@@ -128,8 +139,7 @@ void about_figures_read(AboutFigures *out)
     add(out->text[KERNEL], KernelRelease());
     read_desktop(out->text[DISPLAY], out->text[FRAME_RATE]);
     read_memory(out->text[MEMORY]);
-    add_mebibytes(out->text[DISK], DiskFree() / SECTORS_PER_KIB);
-    add(out->text[DISK], " free");
+    read_disk(out->text[DISK]);
     read_uptime(out->text[UPTIME]);
 }
 

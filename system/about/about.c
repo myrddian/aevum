@@ -8,6 +8,7 @@
 #include <kernel.h>
 #include <string.h>
 
+#include "../libgui/protocol.h"
 #include "about.h"
 
 /* ABOUT: a small window naming the system, with its kernel, display, memory, disk, frame rate and
@@ -34,6 +35,7 @@ typedef struct {
     KitObject base;
     KitObject *column;
     KitObject *value[ABOUT_FIGURES]; /* the label of each figure shown, or null */
+    bool incomplete; /* memory ran out while it was built */
     bool closing;
 } AboutView;
 
@@ -86,11 +88,16 @@ static void set_text(KitObject *object, const char *text)
     kit_set(object, KIT_PROP_TEXT, &value);
 }
 
-static KitObject *make(const char *class_name, const char *text)
+/* An object showing text, if any. When memory runs out it is null, which every kit call ignores, and
+ * v->incomplete says so. */
+static KitObject *make(AboutView *v, const char *class_name, const char *text)
 {
-    KitObject *object = kit_create(class_name, 0, 0, 0);
+    KitObject *object = kit_create(class_name, ok_clicked, v, 0);
 
-    set_text(object, text);
+    v->incomplete = v->incomplete || !object;
+    if (text) {
+        set_text(object, text);
+    }
     return object;
 }
 
@@ -98,39 +105,41 @@ static void add_figures(AboutView *v, const AboutFigures *figures)
 {
     for (int32_t i = 0; i < ABOUT_FIGURES; i++) {
         if (figures->text[i][0]) {
-            KitObject *row = kit_create("Stack", 0, 0, 0);
-            v->value[i] = make("Label", figures->text[i]);
-            kit_stack_add(row, make("Label", about_figure_name(i)), NAME_W);
+            KitObject *row = make(v, "Stack", 0);
+            v->value[i] = make(v, "Label", figures->text[i]);
+            kit_stack_add(row, make(v, "Label", about_figure_name(i)), NAME_W);
             kit_stack_add(row, v->value[i], 0);
             kit_stack_add(v->column, row, ROW_H);
         }
     }
 }
 
-/* The window's contents, top to bottom. The empty label above the button takes the height that is
- * left, so the button stays at the foot when the window grows. */
+/* The window's contents, top to bottom, or null when memory runs out: the program then ends, and its
+ * memory with it. The empty label above the button takes the height that is left, so the button stays
+ * at the foot when the window grows. */
 static AboutView *build(const AboutFigures *figures)
 {
     AboutView *v = (AboutView *)kit_create("AboutView", 0, 0, 0);
-    KitObject *foot = kit_create("Stack", 0, 0, 0);
-    KitObject *ok = kit_create("Button", ok_clicked, v, 0);
     KitValue down = {KIT_VALUE_INT, 1, 0, 0};
 
-    v->column = kit_create("Stack", 0, 0, 0);
+    if (!v) {
+        return 0;
+    }
+    KitObject *foot = make(v, "Stack", 0);
+    v->column = make(v, "Stack", 0);
     kit_set(v->column, KIT_PROP_VERTICAL, &down);
-    kit_stack_add(v->column, make("AboutHeading", "AEVUM"), KIT_GLYPH_H * ABOUT_SCALE);
-    kit_stack_add(v->column, make("Label", "A 32-bit workstation that never existed"), KIT_GLYPH_H);
-    kit_stack_add(v->column, kit_create("AboutRule", 0, 0, 0), RULE_H);
+    kit_stack_add(v->column, make(v, "AboutHeading", "AEVUM"), KIT_GLYPH_H * ABOUT_SCALE);
+    kit_stack_add(v->column, make(v, "Label", "A 32-bit workstation that never existed"), KIT_GLYPH_H);
+    kit_stack_add(v->column, make(v, "AboutRule", 0), RULE_H);
     add_figures(v, figures);
-    kit_stack_add(v->column, kit_create("AboutRule", 0, 0, 0), RULE_H);
-    kit_stack_add(v->column, make("Label", "Copyright (c) 2026 Enzo Reyes"), KIT_GLYPH_H);
-    kit_stack_add(v->column, make("Label", "Licensed under GPL-3.0-or-later"), KIT_GLYPH_H);
-    kit_stack_add(v->column, make("Label", ""), 0);
-    set_text(ok, "OK");
-    kit_stack_add(foot, make("Label", ""), 0);
-    kit_stack_add(foot, ok, BUTTON_W);
+    kit_stack_add(v->column, make(v, "AboutRule", 0), RULE_H);
+    kit_stack_add(v->column, make(v, "Label", "Copyright (c) 2026 Enzo Reyes"), KIT_GLYPH_H);
+    kit_stack_add(v->column, make(v, "Label", "Licensed under GPL-3.0-or-later"), KIT_GLYPH_H);
+    kit_stack_add(v->column, make(v, "Label", ""), 0);
+    kit_stack_add(foot, make(v, "Label", ""), 0);
+    kit_stack_add(foot, make(v, "Button", "OK"), BUTTON_W);
     kit_stack_add(v->column, foot, BUTTON_H);
-    return v;
+    return v->incomplete ? 0 : v;
 }
 
 static int32_t height(const AboutFigures *figures)
@@ -158,6 +167,18 @@ static void refresh(KitWindow *kw, AboutView *v, AboutFigures *shown)
     }
 }
 
+/* Says why the window did not open. */
+static void explain(int32_t status)
+{
+    if (PortFind(GUI_SERVICE) < 0) {
+        Print("ABOUT needs the desktop.\n");
+    } else if (status == KERR_NO_SPACE) {
+        Print("ABOUT: no room for another window. Close one first.\n");
+    } else {
+        Print("ABOUT: cannot open its window, error %d.\n", status);
+    }
+}
+
 int main(void)
 {
     AboutFigures shown;
@@ -169,12 +190,16 @@ int main(void)
     kit_register(&about_heading_class);
     kit_register(&about_rule_class);
     about_figures_read(&shown);
-    kw = kit_window_open(TITLE, WIDTH, height(&shown), WIDTH, height(&shown));
-    if (!kw) {
-        Print("ABOUT needs the desktop.\n");
+    v = build(&shown);
+    if (!v) {
+        Print("ABOUT: out of memory.\n");
         return 1;
     }
-    v = build(&shown);
+    kw = kit_window_open(TITLE, WIDTH, height(&shown), WIDTH, height(&shown));
+    if (!kw) {
+        explain(kit_window_open_status());
+        return 1;
+    }
     kit_window_root(kw, (KitObject *)v);
     while (kit_window_step(kw) == 0 && !v->closing) {
         TaskSleep(TURN_MS);

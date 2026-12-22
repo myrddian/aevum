@@ -224,7 +224,7 @@ LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's
 | Concept | Calls |
 | --- | --- |
 | Objects | `kit_create`, `kit_destroy`, `kit_measure`, `kit_place`, `kit_draw`, `kit_event`, `kit_get`, `kit_set`, `kit_notify` |
-| A window that hosts an object tree | `kit_window_open`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
+| A window that hosts an object tree | `kit_window_open`, `kit_window_open_status`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
 | Damage: redraw only what changed | `kit_damage`, `kit_window_damage` |
 | Dialogs and the global menu bar | `kit_dialog_open`, `kit_file_dialog`, `kit_menu_begin`, `kit_menu_item`, `kit_menu_send` |
 | Drawing on a themed canvas | `kit_fill`, `kit_bevel`, `kit_text`, `kit_text_styled`, `kit_icon`, `kit_canvas_pixels`, `kit_theme_load`, `kit_theme_parse` |

@@ -18,6 +18,8 @@
 #define CELL_W 8 /* the desktop's cell, which sizes its windows */
 #define CELL_H 16
 
+static int32_t open_status; /* what kit_window_open last failed with, or 0 */
+
 static KitRect whole(const KitWindow *kw)
 {
     return (KitRect){0, 0, kw->gui.width, kw->gui.height};
@@ -50,16 +52,19 @@ KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_
     KitWindow *kw = malloc(sizeof *kw);
 
     if (!kw) {
+        open_status = KERR_NO_SPACE;
         return NULL;
     }
     memset(kw, 0, sizeof *kw);
     w = w > 0 ? (w + CELL_W - 1) / CELL_W * CELL_W : w;
     h = h > 0 ? (h + CELL_H - 1) / CELL_H * CELL_H : h;
-    if (gui_open_kit(&kw->gui, title, w, h, min_w, min_h) != 0) {
+    open_status = gui_open_kit(&kw->gui, title, w, h, min_w, min_h);
+    if (open_status != 0) {
         free(kw);
         return NULL;
     }
-    if (kit_theme_load(&kw->gui, &kw->theme) != 0) {
+    open_status = kit_theme_load(&kw->gui, &kw->theme);
+    if (open_status != 0) {
         gui_close(&kw->gui);
         free(kw);
         return NULL;
@@ -67,6 +72,11 @@ KitWindow *kit_window_open(const char *title, int32_t w, int32_t h, int32_t min_
     kw->tick = TimeMs();
     kit_window_damage(kw, whole(kw));
     return kw;
+}
+
+int32_t kit_window_open_status(void)
+{
+    return open_status;
 }
 
 void kit_window_resizer(KitWindow *kw, KitResizer resizer)

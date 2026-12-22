@@ -8,8 +8,9 @@ its rows are read back from the raster: the kernel's release as the shell's ver 
 memory, disk, frame rate and uptime that are plausible and follow what the machine does. A second choice
 raises the open window, also when it is minimised or MAIN shows, and never starts a second one. OK,
 Return, Escape and the close box each close it, and it follows a theme change. On disks of their own: no
-/BIN/ABOUT, or one that ends without a window, gives a message in the bar, and with no toolbar atlas the
-window opens the same."""
+/BIN/ABOUT, or one that ends without a window, gives a message in the bar, as six open windows do; with no
+toolbar atlas the window opens the same; a shell in another volume still gets the system disk's figure, and
+a full disk reads 0.0 MiB."""
 
 import re
 import shutil
@@ -21,7 +22,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gui"))
 
 from desk_shell import boot_shell  # noqa: E402
-from compact_bench import CLOCK, DOWN, IMAGE, UP, guest, motion, pixels, send, settle  # noqa: E402
+from lisp_demos import Machine  # noqa: E402
+from compact_bench import CLOCK, DOWN, IMAGE, UP, motion, pixels, send, settle  # noqa: E402
 from menus import (BOTTOM, ENTER, ESCAPE, F9, F10, GEAR_X, GLYPHS, TOP, act, char, click, command, gui_log,  # noqa: E402
                    open_menu, park, tap, text)
 
@@ -111,7 +113,7 @@ def shell_run(m, console, line):
     for _ in range(30):
         settle(m, 1)
         printed = shell_lines(m, console)[before:]
-        if printed and printed[-1] == "/>":
+        if printed and re.fullmatch(r"/\S*>", printed[-1]):
             return printed[:-1]
     raise AssertionError((line, shell_lines(m, console)))
 
@@ -244,6 +246,58 @@ def desktop(m):
         print("PASS", check.__name__)
 
 
+def six_windows(m):
+    """With DESKTOP full, the corner asks for a window to be closed, and a shell says the same."""
+    console = boot_shell(m.tool, lambda: settle(m, 1))
+    for _ in range(5):
+        command(m, "shell")
+        settle(m, 2)
+    click(m, *item(m))
+    note = "Close a window first"
+    assert text(m, NOTE_END - len(note), 0, len(note)) == note, text(m, 80, 0, 43)
+    assert running(m) == 0
+    printed = shell_run(m, console, "about")
+    assert "ABOUT: no room for another window. Close one first." in printed, printed
+    assert running(m) == 0
+
+
+def from_shell(m):
+    """Started in /HOME, a second disk, it still shows the system disk's space. The GUI keeps a window
+    of its own beside it."""
+    console = boot_shell(m.tool, lambda: settle(m, 1))
+    opened(m)
+    system = figures(m)["Disk"]
+    act(m, *tap(ESCAPE), char("\x1b"))
+    closed(m, "Escape before the shell's")
+    shell_run(m, console, "cd /HOME")
+    m.tool("console_send", id=console, text="about\n")
+    settle(m, 4)
+    assert shown(m) and running(m) == 1, shell_lines(m, console)[-3:]
+    assert figures(m)["Disk"] == system, (figures(m), system)
+    click(m, *item(m))
+    settle(m, 2)
+    assert running(m) == 2, running(m)
+
+
+def from_object(m):
+    """A desktop object for the program keeps to the one window too."""
+    for _ in range(2):
+        click(m, 60, 72)
+        click(m, 60, 72)
+        park(m)
+        settle(m, 2)
+        assert shown(m) and running(m) == 1, (running(m), gui_log(m)[-4:])
+        click(m, *MINIMISE)
+        park(m)
+        assert not shown(m)
+
+
+def full_disk(m):
+    """A full disk is an answer, not a missing one."""
+    opened(m)
+    assert figures(m)["Disk"] == "0.0 MiB free", figures(m)
+
+
 def not_started(m):
     """No window comes, and the bar says so. settle would stop at the GUI's own error line."""
     note = "could not start: /BIN/ABOUT"
@@ -259,6 +313,26 @@ def no_atlas(m):
     figures(m)
 
 
+def fill(disk):
+    """Fills disk to within a few clusters: a file of each size that fits, from the largest down. The
+    home directory the GUI makes at its first boot comes first."""
+    disk_tool(disk, "mkdir", "/HOME/USER")
+    disk_tool(disk, "mkdir", "/HOME/USER/BIN")
+    data = disk.with_name("data")
+    for bits in range(24, 8, -1):
+        data.write_bytes(bytes(1 << bits))
+        subprocess.run([BUILD / "aevum-disk", disk, "put", data, f"/FILL{bits}"], capture_output=True)
+
+
+def add_object(disk):
+    """Gives the desktop one object, a program object for ABOUT, in place of those of a first boot."""
+    source = disk.with_name("object")
+    source.write_text("ID=about\nCLASS=program\nNAME=About\nICON=shell\nTARGET=/BIN/ABOUT\n")
+    for path in ("/HOME/USER", "/HOME/USER/BIN", "/HOME/USER/DESKTOP"):
+        disk_tool(disk, "mkdir", path)
+    disk_tool(disk, "put", source, "/HOME/USER/DESKTOP/ABOUT.OBJ")
+
+
 def disk_tool(disk, *args):
     subprocess.run([BUILD / "aevum-disk", disk, *args], check=True)
 
@@ -266,20 +340,34 @@ def disk_tool(disk, *args):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "about.img"
+        home = Path(tmp) / "home.img"
+        home.write_bytes(bytes(Path(IMAGE).stat().st_size))
+        disk_tool(home, "format")
         for name, spoil, check in (
                 ("desktop", [], desktop),
                 ("missing", [("rm", "/BIN/ABOUT")], not_started),
                 ("no_window", [("write", BUILD / "tst" / "args", "/BIN/ABOUT")], not_started),
-                ("no_atlas", [("rm", "/SYS/ICONS/TOOLBAR.ICN")], no_atlas)):
+                ("no_atlas", [("rm", "/SYS/ICONS/TOOLBAR.ICN")], no_atlas),
+                ("six_windows", [], six_windows),
+                ("from_shell", [], from_shell),
+                ("from_object", [], from_object),
+                ("full_disk", [], full_disk)):
             shutil.copyfile(IMAGE, disk)
             for args in spoil:
                 disk_tool(disk, *args)
-            with guest(BUILD, disk) as m:
+            if check == full_disk:
+                fill(disk)
+            elif check == from_object:
+                add_object(disk)
+            extra = ("--disk", f"2={home}") if check == from_shell else ()
+            with Machine(BUILD / "aevum-mcp", BUILD / "kernel.c32n", disk, *extra, "--disk-volatile",
+                         "--graphics", "v2") as m:
                 settle(m, 8)
                 check(m)
             print("PASS", name)
     print("V2 About window passed its figures and their updates, one window at a time, every way to close it,"
-          " a theme change, MAIN, a missing program and a disk with no toolbar atlas")
+          " a theme change, MAIN, a missing program, six windows, a shell in /HOME, a desktop object, a full"
+          " disk and one with no toolbar atlas")
 
 
 if __name__ == "__main__":

@@ -557,15 +557,18 @@ the kernel's release, the display, free memory of the RAM installed, the
 free disk, the desktop's frame rate and the time since boot, reads them
 again once a second and draws only those that changed. A figure whose
 source does not answer has no row. OK, Return, Escape and the close box
-close it. The GUI keeps one: choosing `About AEVUM` while its window is
-open raises and focuses that window, showing it again when it was
+close it. The GUI keeps one: choosing `About AEVUM` while the window it
+started is open raises and focuses that window, showing it again when it was
 minimised, and does nothing while the program is still starting. The
-command `about`, from the Run box, does the same from any frame; a shell
-runs the program itself, as any other, and so can open another. A tiled
+command `about`, from the Run box, does the same from any frame, as does a
+desktop object whose target is `/BIN/ABOUT`. A shell runs the program itself,
+as any other: its window is a separate one, which the corner does not raise. A tiled
 frame has no System corner, and the window opens on DESKTOP as every
 resizable window does, so `about` in MAIN shows DESKTOP and F9 goes back.
-With six windows open the message is `Close a window first`, and when the
-program is missing or ends without a window, `could not start: /BIN/ABOUT`.
+With six windows open the message is `Close a window first`. When the
+program is missing, the corner's message is `could not start: /BIN/ABOUT` and
+the Run box's `not found: about`, as for any command. When it ends without a
+window, both show `could not start: /BIN/ABOUT`.
 
 While a full-screen program has the screen the GUI sees no input. Each turn
 of a loan it forgets both Alt keys and every key whose press the menu took,
@@ -983,7 +986,9 @@ Run `make test-gui-v2-about`, part of `make test-gui`, for the [About window tes
 It opens the window from the System corner and reads its rows from the raster: the release `ver` prints, and
 figures that are plausible and follow a file copy, the pointer's motion and the clock. A second choice must
 raise the one window, also when it is minimised and from MAIN's Run box, and OK, Return, Escape and the close
-box must each close it. A missing `/BIN/ABOUT` must give the message, and the window must open with no toolbar atlas.
+box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give their message, a desktop
+object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
+figure, and the window must open with no toolbar atlas.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told
