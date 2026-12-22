@@ -16,9 +16,9 @@
  * that reach its root. Characters typed on its console drive it: n sends a second tree, e enables
  * the disabled item, c asks the class registry (GUI_CLASSES) for its list, printing on one line
  * CLASS, each name, version, where and PASS or FAIL as kit_create makes that class or not, then
- * CLASSES and the count, and q quits. First it sends malformed trees
- * straight to the desktop, and a registry request in a short range, each of which must be refused
- * with KERR_INVALID. Each placement of its root prints PLACE and the window's width and height
+ * CLASSES and the count, t opens a text pane running SHELL, a window with no menus, and q quits. First it sends malformed trees
+ * straight to the desktop, a registry request in a short range and a status request with a payload,
+ * each of which must be refused with KERR_INVALID. Each placement of its root prints PLACE and the window's width and height
  * (tests/integration/gui/term_tile.py). Started with now it ends at once, with exit after 0.5 s and
  * with late after 30 s, opening no window; now and exit print NOWINDOW and the mode first. Started
  * with smooth it draws "AAAA" white on black in the smooth font at (8, 40), and draws it again every
@@ -216,6 +216,24 @@ static void check_classes(KitWindow *kw)
     Print("%s classes_short %d\n", short_range == KERR_INVALID ? "PASS" : "FAIL", short_range);
 }
 
+/* The desktop's status takes no payload, and answers one that has none. */
+static void check_status(KitWindow *kw)
+{
+    KMessage msg;
+    int32_t refused;
+
+    memset(&msg, 0, sizeof msg);
+    msg.type = GUI_STATUS_GET;
+    msg.size = 4;
+    refused = MsgSend(kit_window_gui(kw)->service, &msg, &msg);
+    refused = refused < 0 ? refused : (int32_t)msg.type;
+    memset(&msg, 0, sizeof msg);
+    msg.type = GUI_STATUS_GET;
+    bool answered = MsgSend(kit_window_gui(kw)->service, &msg, &msg) == 0 && msg.type == 0 &&
+                    msg.size == sizeof(GuiStatus);
+    Print("%s status_payload %d\n", refused == KERR_INVALID && answered ? "PASS" : "FAIL", refused);
+}
+
 int main(int argc, char **argv)
 {
     KitWindow *kw;
@@ -245,6 +263,7 @@ int main(int argc, char **argv)
     if (!bare) {
         check_invalid(kw);
         check_classes(kw);
+        check_status(kw);
         send_tree(kw, 1);
     }
     Print("READY\n");
@@ -264,6 +283,8 @@ int main(int argc, char **argv)
             } else if (c == 'e') {
                 kit_menu_enable(kw, CMD_LOCKED, true);
                 Print("ENABLED\n");
+            } else if (c == 't') {
+                Print("PANE %d\n", gui_console_open(0, "/BIN/SHELL", 0));
             } else if (c == 'q') {
                 running = false;
             }
