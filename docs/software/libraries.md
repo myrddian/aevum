@@ -219,11 +219,11 @@ Widths are multiples of four up to 1024, heights up to 768. The first 16 colours
 
 The widget toolkit. **Status: current, host build only.** No spec of its own: its protocol parts are in [libgui-v1](../../spec/abi/libgui-v1.md#theme-roles-and-toolbar-icons) and its main client is specified in [create-v1](../../spec/tools/create-v1.md). Sits on LIBGUI and on kernel files and shared memory.
 
-LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's first field points to its class table, and every call goes through that table, so a container never needs to know what class it holds. Classes register by name (`kit_register`) and are created by name (`kit_create("Button", …)`). The built-in classes are Button, Label, TextField, List, Tree, ScrollBar, Stack, Split, Tabs, IconBar, Tooltip, StatusLine, Dialog and FileDialog.
+LIBKIT gives desktop programs OS/2 Workplace Shell-style objects. Every object's first field points to its class table, and every call goes through that table, so a container never needs to know what class it holds. Classes register by name (`kit_register`) and are created by name (`kit_create("Button", …)`). The built-in classes are Button, Label, TextField, List, Tree, ScrollBar, Stack, Split, Tabs, IconBar, Tooltip, StatusLine, Dialog and FileDialog. `kit_query` asks an object for an interface by name: unless the class supplies its own `query` entry, `view` is its class table when it measures, places, draws or takes events, and `props` is its class table when it gets or sets properties.
 
 | Concept | Calls |
 | --- | --- |
-| Objects | `kit_create`, `kit_destroy`, `kit_measure`, `kit_place`, `kit_draw`, `kit_event`, `kit_get`, `kit_set`, `kit_notify` |
+| Objects | `kit_create`, `kit_destroy`, `kit_measure`, `kit_place`, `kit_draw`, `kit_event`, `kit_get`, `kit_set`, `kit_notify`, `kit_query` |
 | A window that hosts an object tree | `kit_window_open`, `kit_window_root`, `kit_window_step`, `kit_window_close` |
 | Damage: redraw only what changed | `kit_damage`, `kit_window_damage` |
 | Dialogs and the global menu bar | `kit_dialog_open`, `kit_file_dialog`, `kit_menu_begin`, `kit_menu_item`, `kit_menu_send` |

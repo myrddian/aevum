@@ -30,7 +30,7 @@ static void probe_destroy(KitObject *self)
     destroys++;
 }
 
-static const KitClassTable probe_class = {KIT_OBJECT_V1, "Probe", 64, probe_init, probe_destroy, 0, 0, 0, 0, 0, 0};
+static const KitClassTable probe_class = {KIT_OBJECT_V2, "Probe", 64, probe_init, probe_destroy, 0, 0, 0, 0, 0, 0};
 
 void report(const char *name, bool ok, const char *detail)
 {
@@ -277,6 +277,7 @@ int main(int argc, char **argv)
     }
     check_create_unknown();
     check_register_create();
+    check_query();
     check_fill_clips();
     check_bevel_edges();
     check_text_clips();

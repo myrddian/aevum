@@ -352,7 +352,7 @@ static void view_destroy(KitObject *self)
     kit_destroy(((TermView *)self)->status);
 }
 
-const KitClassTable term_view_class = {KIT_OBJECT_V1, TERM_VIEW_CLASS, sizeof(TermView), view_init, view_destroy, 0,
+const KitClassTable term_view_class = {KIT_OBJECT_V2, TERM_VIEW_CLASS, sizeof(TermView), view_init, view_destroy, 0,
                                        view_place, view_draw, view_event, 0, 0};
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

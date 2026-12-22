@@ -142,7 +142,11 @@ typedef struct {
 
 typedef void (*KitNotify)(KitObject *object, uint32_t what, int32_t command, void *owner);
 
-#define KIT_OBJECT_V1 1
+#define KIT_OBJECT_V2 2
+
+/* Interfaces that kit_query knows by itself. */
+#define KIT_IFACE_VIEW "view"
+#define KIT_IFACE_PROPS "props"
 
 /* Every entry but version, name and size may be null. A missing get or set returns KIT_NO_PROPERTY. */
 typedef struct {
@@ -157,6 +161,8 @@ typedef struct {
     bool (*event)(KitObject *self, const KitEvent *event);
     int32_t (*get)(KitObject *self, uint32_t property, KitValue *out);
     int32_t (*set)(KitObject *self, uint32_t property, const KitValue *value);
+    /* Last entry. Null means that kit_query answers from the table itself. */
+    const void *(*query)(KitObject *self, const char *interface);
 } KitClassTable;
 
 #define KIT_NO_PROPERTY (-1)
@@ -196,6 +202,12 @@ bool kit_event(KitObject *object, const KitEvent *event);
 int32_t kit_get(KitObject *object, uint32_t property, KitValue *out);
 int32_t kit_set(KitObject *object, uint32_t property, const KitValue *value);
 void kit_notify(KitObject *object, uint32_t what);
+
+/* The table of an interface of the object, whose first word is its version, or null. A class's query
+ * gives the whole answer. Without one, KIT_IFACE_VIEW is the class table when it measures, places,
+ * draws or takes events, and KIT_IFACE_PROPS is the class table when it gets or sets properties.
+ * A null object or name gives null. */
+const void *kit_query(KitObject *object, const char *interface);
 
 /* Built-in classes, available to kit_create without kit_register: "Stack", "Split" and "Tabs" (the controls follow). A
  * container owns its children and destroys them with itself. It forwards motion, button and wheel

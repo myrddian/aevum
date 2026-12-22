@@ -68,7 +68,7 @@ static void logger_place(KitObject *self, KitRect area)
     Print("PLACE %d %d\n", area.w, area.h);
 }
 
-static const KitClassTable logger_class = {KIT_OBJECT_V1, "MenuLogger", sizeof(KitObject), 0, 0, 0, logger_place,
+static const KitClassTable logger_class = {KIT_OBJECT_V2, "MenuLogger", sizeof(KitObject), 0, 0, 0, logger_place,
                                            logger_draw, logger_event, 0, 0};
 
 /* Tree 1 has New, Save and Quit in File. Tree 2 has Open and Revert where New and Save were. */

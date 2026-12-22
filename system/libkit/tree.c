@@ -356,6 +356,6 @@ static int32_t tree_set(KitObject *self, uint32_t property, const KitValue *valu
     return 0;
 }
 
-const KitClassTable kit_tree_class = {KIT_OBJECT_V1, "Tree", sizeof(KitTree), tree_init, 0,
+const KitClassTable kit_tree_class = {KIT_OBJECT_V2, "Tree", sizeof(KitTree), tree_init, 0,
                                       tree_measure,  0,      tree_draw,       tree_event, tree_get,
                                       tree_set};

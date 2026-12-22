@@ -45,7 +45,7 @@ static bool counter_event(KitObject *self, const KitEvent *e)
     return false;
 }
 
-static const KitClassTable counter_class = {KIT_OBJECT_V1, "Counter", sizeof(Counter), 0, 0, 0, 0, counter_draw,
+static const KitClassTable counter_class = {KIT_OBJECT_V2, "Counter", sizeof(Counter), 0, 0, 0, 0, counter_draw,
                                             counter_event, 0,         0};
 
 static KitObject *counter(uint32_t role)
@@ -198,7 +198,7 @@ static bool scoped_event(KitObject *self, const KitEvent *e)
     return true;
 }
 
-static const KitClassTable scoped_class = {KIT_OBJECT_V1, "Scoped", sizeof(KitObject), 0, 0, 0, 0, counter_draw,
+static const KitClassTable scoped_class = {KIT_OBJECT_V2, "Scoped", sizeof(KitObject), 0, 0, 0, 0, counter_draw,
                                            scoped_event,  0,        0};
 
 /* An event whose handler damaged what it changed redraws only that: the square takes the new role

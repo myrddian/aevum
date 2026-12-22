@@ -6,7 +6,7 @@
 # LIBKIT: the GUI object toolkit. Its probe draws on an in-memory canvas with no desktop, then runs
 # again as a desktop client for the theme-changed event.
 
-LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_draw kit_event kit_get kit_set \
+LIBKIT_NAMES = kit_register kit_create kit_destroy kit_measure kit_place kit_draw kit_event kit_get kit_set kit_query \
                kit_notify kit_fill kit_bevel kit_text kit_icon kit_canvas_pixels kit_decode kit_theme_load kit_theme_parse kit_text_styled \
                kit_stack_add kit_split_set kit_tabs_add kit_tabs_select kit_tabs_remove \
                kit_iconbar_add kit_iconbar_separator kit_iconbar_enable kit_status_text kit_status_field \
@@ -37,7 +37,7 @@ build/libkit.o: build/libkit-object.o build/libkit-canvas.o build/libkit-event.o
 	build/aevum-ld --library $(addprefix --export ,$(LIBKIT_NAMES)) -o $@ $(filter %.o,$^)
 
 KIT_PROBE_PARTS = containers controls views routing window damage scroll record styled lists dialogs edges resize sizing \
-                  expose
+                  expose query
 KIT_PROBE_OBJS = $(foreach part,$(KIT_PROBE_PARTS),build/kit-probe-$(part).o)
 
 build/kit-probe-%.o: tests/integration/gui/kit_probe_%.c tests/integration/gui/kit_probe.h $(LIBKIT_HEADERS) build/aevumcc

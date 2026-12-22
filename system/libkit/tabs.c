@@ -210,7 +210,7 @@ static int32_t tabs_set(KitObject *self, uint32_t property, const KitValue *valu
     return 0;
 }
 
-const KitClassTable kit_tabs_class = {KIT_OBJECT_V1, "Tabs",       sizeof(KitTabs), 0,        tabs_destroy,
+const KitClassTable kit_tabs_class = {KIT_OBJECT_V2, "Tabs",       sizeof(KitTabs), 0,        tabs_destroy,
                                       tabs_measure,  tabs_place,   tabs_draw,       tabs_event, tabs_get,
                                       tabs_set};
 

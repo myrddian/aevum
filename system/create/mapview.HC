@@ -247,7 +247,7 @@ static Bool MapEvent(KitObject *self, const KitEvent *e)
     return false;
 }
 
-static const KitClassTable map_class = {KIT_OBJECT_V1, "MapView", sizeof(class MapView), &MapInit, NULL,
+static const KitClassTable map_class = {KIT_OBJECT_V2, "MapView", sizeof(class MapView), &MapInit, NULL,
                                         &MapMeasure, &MapPlace, &MapDraw, &MapEvent, NULL, NULL};
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

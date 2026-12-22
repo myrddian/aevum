@@ -201,7 +201,7 @@ static Bool ArtEvent(KitObject *self, const KitEvent *e)
     return used;
 }
 
-static const KitClassTable art_class = {KIT_OBJECT_V1, "ArtView", sizeof(class ArtView), &ArtInit, &ArtDestroy,
+static const KitClassTable art_class = {KIT_OBJECT_V2, "ArtView", sizeof(class ArtView), &ArtInit, &ArtDestroy,
                                         &ArtMeasure, &ArtPlace, &ArtDraw, &ArtEvent, NULL, NULL};
 
 // SPDX-FileCopyrightText: 2026 Enzo Reyes

@@ -308,6 +308,6 @@ int32_t kit_list_add(KitObject *list, const char *text, uint32_t icon)
     return l->count - 1;
 }
 
-const KitClassTable kit_list_class = {KIT_OBJECT_V1, "List",    sizeof(KitList), list_init, list_destroy,
+const KitClassTable kit_list_class = {KIT_OBJECT_V2, "List",    sizeof(KitList), list_init, list_destroy,
                                       list_measure,  list_place, list_draw,      list_event, list_get,
                                       list_set};
