@@ -251,7 +251,7 @@ On the desktop the **Listener** object opens `/BIN/LISP --desktop`, which loads 
 
 ## BASIC
 
-CONS BASIC is the beginner's language: numbered lines, an immediate prompt and simple graphics and sound. `/BIN/BASIC` is a C interpreter ([system/basic](../../system/basic/)) that runs on the caller's console. See [basic-v1](../../spec/lang/basic-v1.md).
+ÆVUM BASIC is the beginner's language: numbered lines, an immediate prompt and simple graphics and sound. `/BIN/BASIC` is a C interpreter ([system/basic](../../system/basic/)) that runs on the caller's console. See [basic-v1](../../spec/lang/basic-v1.md).
 
 ### Example
 
