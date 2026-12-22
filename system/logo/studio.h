@@ -18,7 +18,8 @@
 #define COLUMNS 56
 #define VISIBLE 16
 #define PATH "/WORK/LOGO/"
-enum { OPEN_NEW, LEAVE, CLEAR_ALL, REPLACE };
+#define NO_SPACE "No space to keep this."
+enum { OPEN_NEW, LEAVE, CLEAR_ALL, REPLACE, LEAVE_EXAMPLE };
 
 typedef struct {
     char code[SOURCE + 1], undo[SOURCE + 1], redo[SOURCE + 1];
@@ -72,16 +73,17 @@ void render(uint8_t *page);
 void file_menu(int mode);
 void choose_file(void);
 void leave_picture(int action);
+void ask(int action);
 void answer_question(bool yes);
 void save_as(void);
-void recovery(void);
+void recovery(void); /* save the open project, when it cannot be kept in another way */
 void edit_key(int scan, bool shift, bool ctrl);
 void edit_char(int c);
 int line_start(int row);
 int line_number(int pos);
 void edit_click(int x, int y, bool extend);
 void replace_text(const char *s);
-void keep(const char *s);
+bool keep(const char *s); /* false, with the message NO_SPACE, when the program is full */
 void history(int move);
 void keep_history(bool all);
 void edit_error(int row);
@@ -89,6 +91,8 @@ void book_action(int action);
 /* Practice paper. source is a page of the Book, or LESSONS plus a page of the manual. */
 bool open_example(const char *code, int source); /* false when an edited example must stay */
 void try_example(const char *code);              /* runs the example of the open manual page */
+bool edited_example(void);                       /* it holds a change that is kept nowhere else */
+void leave_example(void);                        /* without a question */
 bool from_manual(void);                          /* the example on the paper is the manual's */
 /* The Book's shelf and the manual. */
 bool shelf_action(int action); /* false when the action belongs to another screen */
@@ -108,6 +112,7 @@ void finish_run(void);
 void focus_move(int step); /* outline the next usable button, wrapping */
 void focus_clear(void);    /* back to the main area, where the screen has one */
 void focus_check(void);    /* drop the outline when its button is no longer usable */
+bool offered(int action);  /* the screen has a button for it */
 bool focus_press(void);    /* false when nothing is outlined */
 bool only_buttons(void);   /* a screen without a main area */
 int control_under(int x, int y); /* index in the list, or -1 */

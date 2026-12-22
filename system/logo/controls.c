@@ -98,6 +98,11 @@ static const Control replace_button = {336, 208, 128, 26, ACT_CONFIRM, 14, "Repl
 static const Control discard_button = {336, 208, 128, 26, ACT_CONFIRM, 14, "Discard", "",
                                        "Discard throws your work away."};
 
+static const Control keep_answer = {176, 208, 128, 26, ACT_KEEP, 11, "Keep", "K",
+                                    "Keep saves it in your program."};
+static const Control discard_change = {336, 208, 128, 26, ACT_CONFIRM, 14, "Discard", "",
+                                       "Discard drops your changes."};
+
 static const Control save_button = {368, 80, 96, 26, ACT_NAMED, 10, "Save", "Enter",
                                     "Save with this name."};
 static const Control open_button = {368, 80, 96, 26, ACT_NAMED, 10, "Open", "Enter",
@@ -198,6 +203,10 @@ static int gallery_buttons(const Screen *s, Control *out)
 static int question_buttons(const Screen *s, Control *out)
 {
     int n = add(out, 0, &cancel_button);
+    if (s->keeping) {
+        n = add(out, n, &keep_answer);
+        return add(out, n, &discard_change);
+    }
     n = add(out, n, &save_as_button);
     return add(out, n, s->replacing ? &replace_button : &discard_button);
 }

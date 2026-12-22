@@ -114,7 +114,7 @@ static void load(void)
 
 /* Cancel is outlined, so Enter alone changes nothing. A question asked inside a question goes back
  * to the same screen. */
-static void ask(int action)
+void ask(int action)
 {
     if (panel != CONFIRM) {
         asking = panel;
@@ -174,6 +174,8 @@ static void carry_out(int action)
         save(panel == PICTURE, true);
     } else if (action == OPEN_NEW) {
         load();
+    } else if (action == LEAVE_EXAMPLE) {
+        leave_example();
     } else if (action == LEAVE && !session) {
         quitting = true;
     } else {
@@ -265,7 +267,6 @@ void scheduled_file(void)
 
 void recovery(void)
 {
-    select_project(false);
     if (!project->editor.modified && !project->unkept && !changed) {
         return;
     }

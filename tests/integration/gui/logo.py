@@ -5,10 +5,14 @@
 
 """Exercise the real Logo interpreter, input, audio, raster and project disk."""
 
+from contextlib import contextmanager
+import fcntl
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 from lisp_demos import Machine
 
@@ -220,10 +224,35 @@ class Logo:
         assert shells() == before, shells()
 
 
+@contextmanager
+def slot():
+    """One of the places that all running Logo suites share, as many as there are cores. A place is
+    a locked file, which the system unlocks when its process ends, however it ends."""
+    folder = Path("build/logo-slots")
+    folder.mkdir(exist_ok=True)
+    files = [open(folder / str(i), "w") for i in range(os.cpu_count())]
+    try:
+        while True:
+            for file in files:
+                try:
+                    fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                yield
+                return
+            time.sleep(0.1)
+    finally:
+        for file in files:
+            file.close()
+
+
+@contextmanager
 def boot(disk, gfx, *args):
     # These historical workspace checks require glyph readback and 1:1 input.
     gfx = "emulator_2" if gfx == "v2" else "emulator_1"
-    return Machine("build/aevum-mcp", "build/kernel.c32n", str(disk), "--graphics", gfx, *args)
+    with slot(), Machine("build/aevum-mcp", "build/kernel.c32n", str(disk), "--graphics", gfx,
+                         *args) as machine:
+        yield machine
 
 
 if __name__ == "__main__":

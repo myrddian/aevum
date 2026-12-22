@@ -36,6 +36,7 @@ typedef struct {
     bool first_page, last_page; /* manual: no page before this one, or none after it */
     bool manual;                /* the example on practice paper came from the manual */
     bool replacing;       /* question: replace a file, rather than discard work */
+    bool keeping;         /* question: leave an example that was changed */
     bool paper_only;      /* debugger: the watch panel is hidden */
     bool last;            /* learn: this is the last challenge */
 } Screen;

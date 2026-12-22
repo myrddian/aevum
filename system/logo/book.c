@@ -19,10 +19,15 @@ static void show_opened(void)
     }
 }
 
+bool edited_example(void)
+{
+    return trial && !learning && project->editor.modified;
+}
+
 /* An example that the child changed is never swapped for another. */
 static bool refuses(int source)
 {
-    if (!trial || source == opened || !project->editor.modified) {
+    if (source == opened || !edited_example()) {
         return false;
     }
     message("Keep your edited example first, or go Back.");
@@ -66,7 +71,7 @@ bool from_manual(void)
 }
 
 /* Back to the child's own paper, or to the page of the manual that the example came from. */
-static void leave_example(void)
+void leave_example(void)
 {
     bool manual = from_manual();
     select_project(false);
@@ -76,16 +81,33 @@ static void leave_example(void)
 }
 
 /* Put the example on the paper into the child's own program, with any changes. */
-static void keep_opened(void)
+static bool keep_opened(void)
 {
     const char *code = project->editor.code;
     select_project(false);
-    if (strlen(code) + strlen(project->editor.code) + 2 > SOURCE) {
+    if (!keep(code)) {
         select_project(true);
-        message("No space to keep this.");
+        message(NO_SPACE);
+        return false;
+    }
+    return true;
+}
+
+/* Keep in the top bar opens the child's program. As the answer to the question about leaving, it
+ * goes where leaving goes. */
+static void keep_from_bar(void)
+{
+    bool asked = panel == CONFIRM, manual = from_manual();
+    show_opened();
+    if (!keep_opened() || !asked) {
         return;
     }
-    keep(code);
+    if (manual) {
+        return_to_manual(opened - LESSONS);
+    } else {
+        change_panel(DRAW);
+    }
+    message("Kept in your program. Press F2 to see it.");
 }
 
 static void keep_page(void)
@@ -117,10 +139,13 @@ void book_action(int action)
     if (action == ACT_PREVIOUS || action == ACT_NEXT) {
         turn_page(action == ACT_NEXT ? 1 : -1);
     } else if (action == ACT_LEAVE) {
-        leave_example();
+        if (edited_example()) {
+            ask(LEAVE_EXAMPLE);
+        } else {
+            leave_example();
+        }
     } else if (action == ACT_KEEP) { /* the example on the paper, whichever page is open */
-        show_opened();
-        keep_opened();
+        keep_from_bar();
     } else if (word_book) {
         return;
     } else if (action == ACT_KEEP_EXAMPLE) {

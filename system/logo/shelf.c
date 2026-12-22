@@ -34,21 +34,30 @@ static void open_list(void)
     reading = false;
 }
 
+/* The first page of a chapter, and for the chapter after the last one the end of the pages. */
+static int first_page(int of)
+{
+    return of < chapters ? manual_chapter_page(manual, of) : pages;
+}
+
 static void open_page(int next)
 {
     if (next < 0 || next >= pages) {
         return;
     }
     page = next;
-    manual_page(manual, page, body, sizeof body, sample, sizeof sample);
+    bool whole = manual_page(manual, page, body, sizeof body, sample, sizeof sample);
     chapter = chapters - 1;
-    while (manual_chapter_page(manual, chapter) > page) {
+    while (first_page(chapter) > page) {
         chapter--;
     }
     change_panel(MANUAL);
     if (!reading) {
         focus = 0;
         reading = true;
+    }
+    if (!whole) {
+        message("This page is too long. Some of it is missing.");
     }
 }
 
@@ -165,8 +174,9 @@ bool shelf_action(int action)
 /* Enter in the main area, and the arrows, which move the choice in the list. */
 void manual_accept(void)
 {
-    if (!reading) {
-        open_page(manual_chapter_page(manual, chapter));
+    if (!reading) { /* the chapter that was read last goes on at its page */
+        int first = first_page(chapter);
+        open_page(page >= first && page < first_page(chapter + 1) ? page : first);
     } else if (*sample) {
         try_example(sample);
     } else {
@@ -214,8 +224,7 @@ void shelf_view(void)
 
 static void page_view(void)
 {
-    int first = manual_chapter_page(manual, chapter);
-    int next = chapter + 1 < chapters ? manual_chapter_page(manual, chapter + 1) : pages;
+    int first = first_page(chapter), next = first_page(chapter + 1);
     digits(400, 38, (page - first + 1) * UNIT, 10, 1);
     text(424, 38, "/", 13, 1);
     digits(440, 38, (next - first) * UNIT, 7, 1);
@@ -234,7 +243,8 @@ static void page_view(void)
     for (const char *s = sample; *s; s++) {
         rows += *s == '\n';
     }
-    box(40, y - 3, 432, 16 * rows + 4, 0);
+    int bottom = y + 16 * rows + 1;
+    box(40, y - 3, 432, (bottom < PAGE_END + 1 ? bottom : PAGE_END + 1) - (y - 3), 0);
     for (const char *s = sample; *s && y < PAGE_END; y += 16) {
         s = copy_line(line, s);
         text(48, y, line, 7, 0);

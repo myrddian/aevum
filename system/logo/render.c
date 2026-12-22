@@ -164,6 +164,7 @@ void screen_now(Screen *out)
     out->reference = word_book;
     shelf_screen(out);
     out->replacing = pending == REPLACE;
+    out->keeping = pending == LEAVE_EXAMPLE;
     out->paper_only = watch_hidden();
     out->last = last_challenge();
 }

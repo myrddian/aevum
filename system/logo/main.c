@@ -187,6 +187,9 @@ int main(void)
     cancel();
     if (status) {
         if (trial) {
+            if (edited_example()) { /* the window is gone, so nobody can answer a question */
+                recovery();
+            }
             select_project(false);
         }
         if (!checkpoint()) {

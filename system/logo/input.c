@@ -272,10 +272,11 @@ static void prompt_char(int c)
 /* A letter that stands for a button, on a screen where nothing is typed. */
 static void letter_key(int c)
 {
-    if (panel == CONFIRM && c == 'S') {
-        perform_action(ACT_SAVE_AS);
-    } else if (panel == CONFIRM && c == 'N') {
-        perform_action(ACT_CANCEL);
+    if (panel == CONFIRM) {
+        int action = c == 'S' ? ACT_SAVE_AS : c == 'K' ? ACT_KEEP : c == 'N' ? ACT_CANCEL : 0;
+        if (offered(action)) {
+            perform_action(action);
+        }
     } else if (panel == HISTORY_VIEW && c == 'A') {
         perform_action(ACT_KEEP_ALL);
     } else if (panel == BOOK && c == 'E') {

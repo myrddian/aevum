@@ -80,6 +80,7 @@ static void every_screen(void)
                     s.reference = (bits >> 6) & 1;
                     s.reading = (bits >> 7) & 1;
                     s.sample = s.reading && ((bits >> 8) & 1);
+                    s.keeping = panel == CONFIRM && ((bits >> 13) & 1);
                     s.replacing = s.paper_only = (bits >> 9) & 1;
                     s.last = (bits >> 10) & 1;
                     s.first_page = (bits >> 11) & 1;
@@ -233,6 +234,11 @@ static void questions(void)
     s.replacing = true;
     PLACED(s, -1, {"Cancel", "Esc", 16, 128}, {"Save as", "S", 176, 128},
            {"Replace", "", 336, 128});
+    s.replacing = false;
+    s.keeping = s.trial = true; /* leaving an example that was changed */
+    PLACED(s, -1, {"Cancel", "Esc", 16, 128}, {"Keep", "K", 176, 128}, {"Discard", "", 336, 128});
+    ACTIONS(s, ACT_CANCEL, ACT_KEEP, ACT_CONFIRM);
+    assert(!strcmp(screen_hint(&s), "Tab: choose   Enter: press   Esc: cancel"));
 }
 
 static void pictures_and_history(void)

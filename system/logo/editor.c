@@ -100,13 +100,13 @@ void replace_text(const char *s)
     edited();
 }
 
-void keep(const char *s)
+bool keep(const char *s)
 {
     Editor *e = &project->editor;
     int end = strlen(e->code);
     if (end + strlen(s) + 2 > SOURCE) {
-        message("No space to keep this.");
-        return;
+        message(NO_SPACE);
+        return false;
     }
     listing[0] = 0;
     if (end && e->code[end - 1] != '\n') {
@@ -117,6 +117,7 @@ void keep(const char *s)
     position_cursor(end, false);
     replace_text(listing);
     change_panel(EDIT);
+    return true;
 }
 
 void edit_error(int row)

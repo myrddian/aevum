@@ -96,11 +96,12 @@ Change a program
 
 First try the program in the box.
 Then press F2 to see it in the Editor.
-Change 90 to 120. Press F5 to draw it again.
+Press the arrows until you are behind the 90.
+Rub out 90 with Backspace. Type 120.
+Press Ctrl+R for clean paper. Press F5 to draw.
 
-Do you like it? Press Tab until Keep has the red line.
-Press Enter. Now it is in your own program.
-Or press Esc until you are back on this page.
+Do you like it? Press Esc. Logo asks if you want
+to keep it. Press K to put it in your own program.
 
     REPEAT 4 [FD 60 RT 90]
 -
@@ -116,22 +117,29 @@ Esc       Go back to your own drawing.
 -
 When Logo asks you something
 
-Logo asks before it writes over a file.
-Logo also asks before it throws your work away.
+You change an example and leave it. Logo asks:
+do you want to keep it?
 
-Cancel always has the red line first.
-So Enter changes nothing.
+You save with a name that is taken. Logo asks
+before it writes over the old one.
+But it does not ask when you save the program
+that is open now.
+
+Logo also asks before you leave a picture
+that it cannot save.
+
+Cancel has the red line first. So Enter changes nothing.
 Press Tab to choose another answer.
 -
 Stop for today
 
 Press Ctrl+Q on your own paper.
-Logo saves your picture and closes.
+Logo saves your picture. Then it closes.
 Next time, your picture is there again.
 
-You can also open File and choose Quit.
-On some computers it says Finish.
-Then Logo shows you My work.
+On some computers Logo is always open.
+There, Ctrl+Q shows you My work. Your picture is saved.
+Now you can turn the computer off.
 
 = 2 Moving the turtle
 Go forward
@@ -389,8 +397,9 @@ This draws a square. A square has 4 sides.
 -
 More shapes
 
-A shape closes when all its turns make 360.
-3 sides: turn 120. 5 sides: turn 72. 6 sides: turn 60.
+Walk all the way around a shape.
+Then you have turned 360 in all.
+A shape with 5 sides has 5 turns. So share 360 by 5.
 
 Logo can work it out for you. / means divide.
 Change both 5s to 8.
@@ -753,7 +762,7 @@ Change each one
 MAP gives each thing to a word
 and makes a list of the answers.
 FILTER keeps the things that get the answer TRUE.
-REDUCE joins them all into one answer.
+REDUCE "SUM adds all the things in a list.
 
     TO DOUBLE :N
       OP :N * 2
@@ -937,7 +946,8 @@ The note numbers
 C 60   D 62   E 64   F 65
 G 67   A 69   B 71   C 72
 
-Each note one step higher is one number more.
+61 is the black key between C and D on a piano.
+There is no black key between E and F.
 Add 12 for the same note, but higher.
 Take away 12 for the same note, but lower.
 
@@ -957,9 +967,9 @@ This draws a stair and plays each step.
 -
 Make a strange sound
 
-TONE takes a real sound number, not a note number.
-A small number is low. A big number is high.
-The second number is how long.
+TONE can play any sound, also between two notes.
+The first number is how high. 100 is low. 2000 is high.
+The second number is how long. 60 is one second.
 
     REPEAT 10 [
       TONE 200 * REPCOUNT 6
@@ -1015,6 +1025,10 @@ Press Backspace to rub out the old name.
 Type a new name and press Enter.
 
 This saves what is in the Editor.
+Is the Editor empty? Then Logo shows you History first.
+Press Enter there to put a line in your program.
+Then press Ctrl+S again.
+
 You can also type a line like this one:
 SAVE "TREE
 -
@@ -1133,7 +1147,7 @@ When the turtle does not draw
 
 Is the pen up? Type PD.
 Is the pen the same colour as the paper?
-Type SETPC 0.
+Type SETBG 7 and then SETPC 0.
 Is the turtle hidden? Type ST.
 Is it far away? Type HOME.
 
@@ -1144,7 +1158,10 @@ How to read this chapter
 
 First comes the word. Some words have a short way too.
 Then you read what it does.
-Many lines end with something you can type.
+
+After Try comes a line for you.
+Type it after the ? on your own paper. Press Enter.
+Some lines draw. Some lines show an answer.
 
 The words come in groups:
 moving, pens, paper, doing, naming, sums, choosing,
@@ -1152,16 +1169,16 @@ lists, talking and sound.
 -
 Moving
 
-FORWARD or FD: walk ahead. FD 50
-BACK or BK: walk backwards. BK 50
-RIGHT or RT: turn right. RT 90
-LEFT or LT: turn left. LT 90
+FORWARD or FD: walk ahead. Try FD 50
+BACK or BK: walk backwards. Try BK 50
+RIGHT or RT: turn right. Try RT 90
+LEFT or LT: turn left. Try LT 90
 HOME: go to the middle and look up.
-SETXY: go to a place. SETXY 50 20
-SETPOS: go to a place in a list. SETPOS [50 20]
-SETX: go across to a place. SETX 50
-SETY: go up or down to a place. SETY 50
-SETHEADING or SETH: look one way. SETH 90
+SETXY: go to a place. Try SETXY 50 20
+SETPOS: go to a place in a list. Try SETPOS [50 20]
+SETX: go across to a place. Try SETX 50
+SETY: go up or down to a place. Try SETY 50
+SETHEADING or SETH: look one way. Try SETH 90
 POS: the place where the turtle is.
 XCOR: how far across it is.
 YCOR: how far up it is.
@@ -1173,9 +1190,9 @@ PENUP or PU: lift the pen.
 PENDOWN or PD: put the pen down.
 PENERASE or PE: rub out where the turtle walks.
 PENDOWN?: TRUE unless the pen is up.
-SETPENCOLOR or SETPC: pick a colour, 0 to 15. SETPC 8
+SETPENCOLOR or SETPC: a colour, 0 to 15. Try SETPC 8
 PENCOLOR: the number of the pen colour.
-SETPENSIZE: make lines thin or fat, 1 to 16.
+SETPENSIZE: thin or fat lines, 1 to 16. Try SETPENSIZE 9
 PENSIZE: how fat the line is.
 SHOWTURTLE or ST: show the turtle.
 HIDETURTLE or HT: hide the turtle.
@@ -1185,134 +1202,145 @@ Paper
 
 CLEARSCREEN or CS: wipe the paper and go home.
 CLEAN: wipe the paper and stay there.
-SETBACKGROUND or SETBG: colour the paper. SETBG 12
+SETBACKGROUND or SETBG: colour the paper. Try SETBG 12
 BACKGROUND: the number of the paper colour.
-LABEL: write on the paper. LABEL [My cat]
+LABEL: write on the paper. Try LABEL [My cat]
 WRAP: walk off one side, come in at the other.
 FENCE: do not let the turtle walk off.
 WINDOW: let the turtle walk out of sight.
 -
 Doing things
 
-REPEAT: do a list many times. REPEAT 4 [FD 50 RT 90]
+REPEAT: do a list many times. Try REPEAT 4 [FD 50 RT 90]
 REPCOUNT: which time it is, inside REPEAT.
-WHILE: do it while it is true. WHILE [YCOR < 90] [FD 9]
-FOREVER: do it until you press Esc. FOREVER [FD 5 RT 7]
-RUN: do what is in a list. RUN [FD 50]
-RUNRESULT: do a list and put its answer in a list.
-APPLY: give inputs to a word. APPLY "SUM [2 3]
-WAIT: wait. 60 is one second. WAIT 60
-STOP: end this word now.
-OUTPUT or OP: end this word and give an answer.
-TO: start a new word. TO BOX
-END: end a new word.
+WHILE: go on while it is true.
+   Try WHILE [YCOR < 90] [FD 9]
+FOREVER: go on until Esc. Try FOREVER [FD 5 RT 7]
+RUN: do what is in a list. Try RUN [FD 50]
+RUNRESULT: do a sum in a list. You get a list back.
+   Try RUNRESULT [2 + 3]
+APPLY: give inputs to a word. Try APPLY "SUM [2 3]
+WAIT: wait. 60 is one second. Try WAIT 60
+STOP: end your own word early.
+OUTPUT or OP: end your own word and give an answer.
+TO: start a new word. Look in chapter 5.
+END: the last line of a new word.
 -
 Naming things
 
-MAKE: put a value in a name. MAKE "AGE 7
-THING: the value in a name, like :AGE. THING "AGE
-LOCAL: keep a name inside this word. LOCAL "N
-LOCALMAKE: LOCAL and MAKE in one. LOCALMAKE "N 5
-NAME?: TRUE when a name has a value. NAME? "AGE
+MAKE: put a value in a name. Try MAKE "AGE 7
+THING: the value in a name, as : does.
+   Try MAKE "AGE 7 THING "AGE
+LOCAL: make a name that only your own word can see.
+LOCALMAKE: do that and put a value in it. See chapter 5.
+NAME?: TRUE when a name has a value. Try NAME? "AGE
 GLOBALS: a list of your names.
 PROCEDURES: a list of the words you made.
 PROCEDURE?: TRUE when Logo knows a word.
-PO: show a word you made. PO "BOX
-TEXT: a word you made, as a list. TEXT "BOX
-SAVE: save your program. SAVE "TREE
-LOAD: open a program. LOAD "TREE
+   Try PROCEDURE? "FD
+PO: show a word you made. See chapter 5.
+TEXT: a word you made, as a list.
+SAVE: save your program. See chapter 11.
+LOAD: open a program you saved. See chapter 11.
 -
 Sums
 
-+: add. 2 + 3
--: take away. 5 - 2
-*: times. 4 * 6
-/: divide. 12 / 3
-SUM: add. SUM 2 3
-DIFFERENCE: take away. DIFFERENCE 5 2
-PRODUCT: times. PRODUCT 4 6
-QUOTIENT: divide. QUOTIENT 12 3
-REMAINDER: what is left over. REMAINDER 17 5
-MODULO: go around like a clock. MODULO 14 12
-POWER: times itself. POWER 2 3 is 2 * 2 * 2
-MINUS: change + to - and - to +. MINUS 5
++: add. Try 2 + 3
+-: take away. Try 5 - 2
+*: times. Try 4 * 6
+/: divide. Try 12 / 3
+SUM: add. Try SUM 2 3
+DIFFERENCE: take away. Try DIFFERENCE 5 2
+PRODUCT: times. Try PRODUCT 4 6
+QUOTIENT: divide. Try QUOTIENT 12 3
+REMAINDER: what is left over. Try REMAINDER 17 5
+MODULO: 14 on a clock with 12 hours is 2.
+   Try MODULO 14 12
+POWER: 2 * 2 * 2 is three 2s. Try POWER 2 3
+MINUS: change + to - and - to +. Try MINUS 5
 -
 More sums
 
-ABS: the number without its minus. ABS -5
-INT: drop the part after the dot. INT 2.7
-ROUND: the nearest whole number. ROUND 2.7
-RANDOM: a surprise number. RANDOM 6 is 0 to 5
-RERANDOM: get the same surprises again. RERANDOM 1
-SQRT: the square root. SQRT 49
-SIN: the sine of an angle. SIN 30
-COS: the cosine of an angle. COS 60
-ARCTAN: the angle with this tangent. ARCTAN 1
-NUMBER?: TRUE for a number. NUMBER? 5
+ABS: the number without its minus. Try ABS -5
+INT: drop the part after the dot. Try INT 2.7
+ROUND: the nearest whole number. Try ROUND 2.7
+RANDOM: a surprise. 6 gives you 0 to 5. Try RANDOM 6
+RERANDOM: get the same surprises again. Try RERANDOM 1
+SQRT: what times itself makes this? Try SQRT 49
+NUMBER?: TRUE for a number. Try NUMBER? 5
+
+You learn these three in a later year at school.
+They are about angles.
+SIN: the sine of an angle. Try SIN 30
+COS: the cosine of an angle. Try COS 60
+ARCTAN: from a slope back to its angle. Try ARCTAN 1
 -
 Choosing
 
-IF: do it when it is true. IF :N > 5 [FD 50]
+IF: do it when it is true. Try IF 7 > 5 [FD 50]
 IFELSE: do the first list or the second.
 TRUE: yes.
 FALSE: no.
-=: the same. :N = 5
-<>: not the same. :N <> 5
-<: less. :N < 5
->: more. :N > 5
-<=: less, or the same. :N <= 5
->=: more, or the same. :N >= 5
-EQUAL?: like =. EQUAL? :N 5
-LESS?: like <. LESS? :N 5
-GREATER?: like >. GREATER? :N 5
+=: the same. Try 7 = 5
+<>: not the same. Try 7 <> 5
+<: less. Try 7 < 5
+>: more. Try 7 > 5
+<=: less, or the same. Try 7 <= 5
+>=: more, or the same. Try 7 >= 5
+EQUAL?: like =. Try EQUAL? 7 5
+LESS?: like <. Try LESS? 7 5
+GREATER?: like >. Try GREATER? 7 5
 -
 Choosing more
 
-AND: TRUE when both are true.
-OR: TRUE when one is true, or both.
-NOT: turn TRUE to FALSE, and FALSE to TRUE.
-WORD?: TRUE for a word. WORD? "CAT
-LIST?: TRUE for a list. LIST? [A B]
-EMPTY?: TRUE when nothing is in it. EMPTY? []
-MEMBER?: TRUE when it is in there. MEMBER? 2 [1 2]
+AND: TRUE when both are true. Try AND (7 > 5) (2 > 3)
+OR: TRUE when one is, or both. Try OR (7 > 5) (2 > 3)
+NOT: turn TRUE to FALSE, and FALSE to TRUE. Try NOT TRUE
+WORD?: TRUE for a word. Try WORD? "CAT
+LIST?: TRUE for a list. Try LIST? [A B]
+EMPTY?: TRUE when nothing is in it. Try EMPTY? []
+MEMBER?: TRUE when it is in there. Try MEMBER? 2 [1 2]
 -
 Words and lists
 
-FIRST: the first one. FIRST [A B C]
-LAST: the last one. LAST [A B C]
-BUTFIRST or BF: all but the first. BF [A B C]
-BUTLAST or BL: all but the last. BL [A B C]
-ITEM: the one with this number. ITEM 2 [A B C]
-COUNT: how many there are. COUNT [A B C]
-REVERSE: turn it around. REVERSE [A B C]
-FPUT: put one in front. FPUT "A [B C]
-LPUT: put one at the end. LPUT "C [A B]
-WORD: join words into one. WORD "SUN "NY
-LIST: make a list of two things. LIST 1 2
-SENTENCE or SE: join into one list. SE "HI [ANN]
+FIRST: the first one. Try FIRST [A B C]
+LAST: the last one. Try LAST [A B C]
+BUTFIRST or BF: all but the first. Try BF [A B C]
+BUTLAST or BL: all but the last. Try BL [A B C]
+ITEM: the one with this number. Try ITEM 2 [A B C]
+COUNT: how many there are. Try COUNT [A B C]
+REVERSE: turn it around. Try REVERSE [A B C]
+FPUT: put one in front. Try FPUT "A [B C]
+LPUT: put one at the end. Try LPUT "C [A B]
+WORD: join words into one. Try WORD "SUN "NY
+LIST: make a list of two things. Try LIST 1 2
+SENTENCE or SE: join into one list. Try SE "HI [ANN]
 -
 A word for each one in a list
 
 FOREACH: give each one to a word.
-MAP: make a list of the answers.
+   Try FOREACH "PRINT [1 2]
+MAP: make a list of the answers. Try MAP "ABS [-1 2]
 FILTER: keep the ones that get TRUE.
-REDUCE: join them all into one. REDUCE "SUM [1 2 3]
+   Try FILTER "NUMBER? [1 CAT 2]
+REDUCE: put them all together with a word.
+   Try REDUCE "SUM [1 2 3]
 -
 Talking and sound
 
-PRINT or PR: show it under the paper. PRINT "HI
-SHOW: like PRINT, but show the [ ] too. SHOW [A B]
+PRINT or PR: show it under the paper. Try PRINT "HI
+SHOW: like PRINT, but show the [ ] too. Try SHOW [A B]
 TYPE: like PRINT, but stay on the same line.
-ASK: ask, and wait for an answer. ASK [Your name?]
+ASK: ask, and wait for an answer. Try ASK [Your name?]
 READWORD: wait for a line. It gives a word.
 READLIST or RL: wait for a line. It gives a list.
 READCHAR: wait for one key.
 KEYP?: TRUE when a key is waiting.
 MOUSEPOS: where the mouse is.
 BUTTON?: TRUE while the mouse button is down.
-NOTE: play a note. NOTE 60 30
-PLAY: play a list of notes. PLAY [[60 30] [64 30]]
-TONE: play a sound by its real number. TONE 440 30
+NOTE: play a note. Try NOTE 60 30
+PLAY: play a list. Try PLAY [[60 30] [64 30]]
+TONE: play any sound, high or low. Try TONE 440 30
 
 = 14 For grown-ups
 What Logo keeps on the disk
@@ -1354,8 +1382,8 @@ Open shows ten programs. Type the name of any other.
 -
 A name in use, or a changed file
 
-Logo saves over the file it opened without asking.
-For any other file it asks first.
+Logo saves over the open program without asking.
+For any other program or picture file it asks first.
 
 Did another program change that file?
 Then Logo wants a new name, so no work is lost.

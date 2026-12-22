@@ -127,8 +127,9 @@ static void files_view(void)
         text(16, 44, "File    /    WORK / LOGO", 11, 1);
     } else if (panel == CONFIRM) {
         text(36, 112,
-             pending == REPLACE ? "Replace the existing file?"
-                                : "Save failed. Leave unsaved work behind?",
+             pending == REPLACE         ? "Replace the existing file?"
+             : pending == LEAVE_EXAMPLE ? "Keep your changed example?"
+                                        : "Save failed. Leave unsaved work behind?",
              10, 1);
     } else {
         text(16, 44,

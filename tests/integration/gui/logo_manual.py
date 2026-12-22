@@ -178,6 +178,17 @@ def finds_its_place_again(app):
     hint(app, EMPTY_PROMPT)
     open_manual(app)
     chapter_list(app, 3)
+    press(app, ENTER, TEXT)  # the chapter that was open goes on at its page
+    page(app, 3, len(BOOK[3][1]) - 1)
+    press(app, ESC, CHAPTERS)
+    app.send(events=UP)
+    press(app, ENTER, SAMPLE)  # another one starts at its first page
+    page(app, 2, 0)
+    press(app, RIGHT, SAMPLE)
+    press(app, ESC, CHAPTERS)
+    app.click(474, 60 + 18 * 2 + 8)
+    page(app, 2, 1)
+    press(app, ESC, CHAPTERS)
     app.send(events=ESC)
     app.send(events=ENTER)
     press(app, RIGHT, SAMPLE)

@@ -101,6 +101,7 @@ void manual_title(const char *text, int chapter, char *title, int size)
 bool manual_page(const char *text, int page, char *body, int size, char *example, int room)
 {
     bool fits = true;
+    int rows = 0;
     body[0] = example[0] = 0;
     if (page < 0) {
         return false;
@@ -114,11 +115,22 @@ bool manual_page(const char *text, int page, char *body, int size, char *example
     }
     for (text = next_line(text); *text && !opens_page(text); text = next_line(text)) {
         const char *end = line_end(text);
-        if (!strncmp(text, "    ", 4)) {
-            fits &= add_line(example, room, text + 4, end);
-        } else if (end > text || !*example) { /* an empty line after the example only parts it */
-            fits &= add_line(body, size, text, end);
+        bool code = !strncmp(text, "    ", 4);
+        if (end == text && *example) {
+            continue; /* an empty line after the example only parts it */
         }
+        if (rows++ == MANUAL_ROWS) {
+            fits = false;
+            break;
+        }
+        if (end - text > MANUAL_COLUMNS) {
+            fits = false;
+            end = text + MANUAL_COLUMNS;
+        }
+        fits &= code ? add_line(example, room, text + 4, end) : add_line(body, size, text, end);
+    }
+    if (!fits) {
+        example[0] = 0;
     }
     return fits;
 }

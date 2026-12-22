@@ -82,7 +82,20 @@ static void drive(void)
     }
 }
 
-static void run_example(int number, const char *code)
+/* A run that never ends by itself, for long enough to meet any error. */
+static void drive_forever(void)
+{
+    for (int i = 0; i < 200; i++) {
+        assert(vm.depth);
+        advance();
+        if (motion.kind) {
+            move_step(15);
+        }
+    }
+    cancel();
+}
+
+static void run_code(int number, const char *code, bool prompt)
 {
     fresh(world, world->space);
     reset_sheet();
@@ -92,15 +105,24 @@ static void run_example(int number, const char *code)
     mouse_x = 60;
     mouse_y = 40;
     button = true;
-    execute(code, false, false);
-    drive();
+    execute(code, prompt, false);
+    if (strncmp(code, "FOREVER", 7)) {
+        drive();
+    } else {
+        drive_forever();
+    }
     if (vm.error[0] || lines > 2) {
         fprintf(stderr, "Page %d: %s, %d lines\n%s", number, vm.error, lines, code);
     }
     assert(!vm.error[0]);
-    assert(changed || sounds || labels || lines);
     longest = time_used > longest ? time_used : longest;
     assert(lines <= 2); /* what fits under the drawing */
+}
+
+static void run_example(int number, const char *code)
+{
+    run_code(number, code, false);
+    assert(changed || sounds || labels || lines);
 }
 
 /* The rules for the file itself: what fits on the screen, and nothing that needs another font. */
@@ -154,12 +176,52 @@ static void parts(void)
     memset(body, '#', sizeof body);
     memset(code, '#', sizeof code);
     assert(!manual_page(sample, 0, body, 4, code, sizeof code));
-    assert(strlen(body) < 4 && body[4] == '#');
+    assert(strlen(body) < 4 && body[4] == '#' && !*code);
     memset(code, '#', sizeof code);
     assert(!manual_page(sample, 0, body, sizeof body, code, 7));
-    assert(!strcmp(code, "FD 1\n") && code[7] == '#');
+    assert(!strcmp(body, "Hello\n\n") && !*code && code[7] == '#');
     assert(!manual_chapters("") && !manual_pages("") && !manual_chapters("No chapters\n-\nhere\n"));
     assert(!manual_page("Before\n= One\nText\n", 1, body, sizeof body, code, sizeof code));
+}
+
+static int count_lines(const char *s)
+{
+    int count = 0;
+    for (; *s; s++) {
+        count += *s == '\n';
+    }
+    return count;
+}
+
+/* A page of so many lines of text and then so many of example, each as wide as asked. */
+static bool made_page(int text, int example, int wide)
+{
+    static char made[SOURCE + 1];
+    char body[MANUAL_TEXT], code[MANUAL_TEXT];
+    strcpy(made, "= One\n");
+    for (int i = 0; i < text + example; i++) {
+        char *end = made + strlen(made);
+        memset(end, 'x', wide);
+        strcpy(end + wide, "\n");
+        if (i >= text) {
+            memset(end, ' ', 4);
+        }
+    }
+    strcat(made, "-\nNext\n");
+    bool fits = manual_page(made, 0, body, sizeof body, code, sizeof code);
+    assert(count_lines(body) + count_lines(code) <= MANUAL_ROWS);
+    assert(!*body || strcspn(body, "\n") <= MANUAL_COLUMNS);
+    assert(fits || !*code); /* nobody tries half a program */
+    assert(manual_page(made, 1, body, sizeof body, code, sizeof code) && !strcmp(body, "Next\n"));
+    return fits;
+}
+
+static void long_pages(void)
+{
+    assert(made_page(16, 0, 56) && made_page(0, 16, 56) && made_page(10, 6, 4));
+    assert(!made_page(17, 0, 1) && !made_page(0, 17, 4) && !made_page(10, 7, 4));
+    assert(!made_page(0, 900, 4) && !made_page(400, 0, 0));
+    assert(!made_page(1, 0, 57) && !made_page(0, 1, 57) && !made_page(1, 1, 300));
 }
 
 /* An example comes last on its page, after an empty line, so it stands apart from the text. */
@@ -186,6 +248,33 @@ static void pages(void)
     }
     assert(examples >= 14);
     printf("%d pages, %d examples, the longest takes %d ms\n", count, examples, longest);
+}
+
+/* "Try" comes before something to type at the prompt, and nothing else in the chapter looks so. */
+static void every_offer(void)
+{
+    int offers = 0, to = manual_chapter_page(manual, WORDS_CHAPTER + 1);
+    for (int i = manual_chapter_page(manual, WORDS_CHAPTER) + 1; i < to; i++) {
+        char body[MANUAL_TEXT], code[MANUAL_TEXT];
+        assert(manual_page(manual, i, body, sizeof body, code, sizeof code) && !*code);
+        for (char *s = body, *end; *s; s = end + 1) {
+            end = strchr(s, '\n');
+            *end = 0;
+            char *offer = strstr(s, " Try ");
+            if (offer) {
+                assert(offer[-1] == '.' || offer[-1] == '?' || offer == s + 2);
+                *offer = 0;
+                run_code(i, offer + 5, true);
+                offers++;
+            }
+            bool code_left = strpbrk(s, "\"") || (strchr(s, '[') && !strstr(s, "[ ]"));
+            if (code_left) {
+                fprintf(stderr, "Page %d looks like something to type: %s\n", i, s);
+            }
+            assert(!code_left);
+        }
+    }
+    assert(offers > 80);
 }
 
 static void every_word(void)
@@ -230,9 +319,11 @@ int main(void)
     sheet = &page;
     fresh(world, &heap);
     parts();
+    long_pages();
     file_fits();
     pages();
     every_word();
+    every_offer();
     puts("Logo manual passed");
     return 0;
 }

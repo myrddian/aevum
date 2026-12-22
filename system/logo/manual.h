@@ -20,8 +20,9 @@ int manual_chapters(const char *text);
 int manual_pages(const char *text);
 int manual_chapter_page(const char *text, int chapter); /* its first page, or -1 */
 void manual_title(const char *text, int chapter, char *title, int size);
-/* Split a page into its text and its example, which is empty when it has none. False when there is
- * no such page, or when a line did not fit and was left out. */
+/* Split a page into its text and its example, which is empty when it has none. Together they have
+ * at most MANUAL_ROWS lines of MANUAL_COLUMNS. False when there is no such page, or when some of it
+ * did not fit. Then what fits of the text is there, and no example. */
 bool manual_page(const char *text, int page, char *body, int size, char *example, int room);
 
 #endif

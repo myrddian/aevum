@@ -8,10 +8,9 @@
 from pathlib import Path
 import subprocess
 
-from logo import key
 from logo_keys import EDITOR, EMPTY_PROMPT, PRESS, code, hint, outlined, prompt, run_all, shows
-from logo_manual import CHAPTERS, F1, SAMPLE, SHELF, open_manual, page
-from logo_walk import (DOWN, DRAFT, ENTER, ESC, F2, F4, F5, F6, LEFT, PAUSED, RIGHT, RUNNING, TAB,
+from logo_manual import CHAPTERS, F1, SAMPLE, SHELF, TEXT, open_manual, page
+from logo_walk import (DOWN, DRAFT, ENTER, ESC, F2, F5, F6, LEFT, PAUSED, RIGHT, RUNNING, TAB,
                        press)
 
 FILE = "/SYS/HELP/LOGOBOOK.TXT"
@@ -95,40 +94,6 @@ def runs_and_steps_an_example(app):
     press(app, ESC, EMPTY_PROMPT)
 
 
-def edited_example_is_kept(app):
-    own_work(app)
-    open_manual(app, 1)
-    app.send(events=ENTER, clocks=25_000_000)
-    hint(app, EMPTY_PROMPT)
-    app.send(events=F2)
-    app.send(events=key(77))
-    code(app, "FD 100")
-    app.send("0")
-    app.send(events=F2)
-    app.send(events=F1)
-    app.send(events=RIGHT)
-    app.send(events=ENTER)
-    app.send(events=ENTER)
-    app.send(events=RIGHT)
-    page(app, 1, 1)
-    app.send(events=ENTER)
-    shows(app, 12, 368, "Keep your edited example first, or go Back.", 0, 400)
-    page(app, 1, 1)
-    app.send(events=F1)
-    app.send(events=ENTER)
-    app.send(events=ENTER)  # nor for an example of the Book
-    shows(app, 12, 368, "Keep your edited example first, or go Back.", 0, 400)
-    app.send("k")
-    shows(app, 12, 368, "Keep your edited example first, or go Back.", 0, 400)
-    app.send(events=F4)
-    hint(app, EDITOR)
-    code(app, "LT 9", "FD 1000")
-    app.send(events=F2)
-    prompt(app, "BK 7")
-    app.expect(270, 192, app.base)
-    shows(app, 416, 0, "Learn", 12, 64)
-
-
 def remove(disk):
     subprocess.run(["build/aevum-disk", disk, "rm", FILE], check=True)
 
@@ -145,6 +110,15 @@ def enlarge(disk):
 
 def spoil(disk):
     replace(disk, b"No chapters here\n")
+
+
+def overfill(disk):
+    """Pages that are too long, too wide and too long by their examples, and then a good one."""
+    text = b"x\n" * 400
+    wide = b"y" * 90 + b"\n"
+    replace(disk, b"= 1 Too much\n" + b"\n-\n".join(
+        (text, wide, b"    \n" * 900, b"Try this\n\n" + b"    FD 9\n" * 30, b"Good\n\n    FD 100"))
+        + b"\n")
 
 
 def still_usable(app, reason):
@@ -171,12 +145,36 @@ def damaged_manual(app):
     still_usable(app, "Cannot read the manual. Check the disk.")
 
 
+def overfilled_manual(app):
+    reason = "This page is too long. Some of it is missing."
+    open_manual(app, 0)
+    for events in (None, RIGHT, RIGHT, RIGHT):
+        if events:
+            app.send(events=events)
+        shows(app, 12, 368, reason, 0, 400)
+        hint(app, TEXT)  # so there is nothing to try
+        shows(app, 164, 321, "", 0, 72)
+        app.expect(4, 330, app.base + 1)  # nothing is painted beside or below the page
+        shows(app, 12, 352, "Hello! Try FD 100 and press Enter.", 0, 320)
+    press(app, RIGHT, SAMPLE)
+    shows(app, 16, 58, "Good", 0, 80)
+    shows(app, 48, 90, "FD 100", 0, 80)
+    app.send(events=ENTER, clocks=25_000_000)
+    hint(app, EMPTY_PROMPT)
+    app.expect(240, 92, app.base + 11)
+    press(app, ESC, SAMPLE)
+    for line in (CHAPTERS, SHELF[0] + PRESS, EMPTY_PROMPT):
+        press(app, ESC, line)
+    app.send("FD 60\n", clocks=25_000_000)
+    app.expect(240, 162, app.base)
+
+
 TESTS = (
     (runs_and_steps_an_example,),
     (tried_example_comes_back,),
-    (edited_example_is_kept,),
 )
-PREPARED = ((remove, (missing_manual,)), (enlarge, (damaged_manual,)), (spoil, (damaged_manual,)))
+PREPARED = ((remove, (missing_manual,)), (enlarge, (damaged_manual,)), (spoil, (damaged_manual,)),
+            (overfill, (overfilled_manual,)))
 
 if __name__ == "__main__":
     run_all(TESTS, PREPARED)

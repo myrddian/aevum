@@ -61,6 +61,17 @@ void focus_check(void)
     }
 }
 
+bool offered(int action)
+{
+    int count = list_now();
+    for (int i = 0; i < count; i++) {
+        if (controls[i].action == action) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool focus_press(void)
 {
     if (!focus) {

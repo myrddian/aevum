@@ -267,15 +267,18 @@ def check(directory, tests, version, source, start, prepare=None):
     print("Logo", version, start.__name__.replace("_", " "), "passed:", names)
 
 
-def run_all(groups, prepared=()):
+def run_all(groups, prepared=(), desktop=()):
     """Run each group of tests in every presentation. A prepared group comes with a function that
-    changes its disk first. Half the cores leave room for the other suites that make runs alongside.
+    changes its disk first, and a desktop group needs the desktop. boot() waits while too many
+    machines run, counting those of the other Logo suites that make runs alongside.
     """
-    workers = max(4, os.cpu_count() // 2)
+    workers = os.cpu_count()
     with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(workers) as pool:
         jobs = [(None, tests) for tests in groups] + list(prepared)
+        runs = [(prepare, tests, run) for prepare, tests in jobs for run in RUNS]
+        runs += [(None, tests, RUNS[3]) for tests in desktop]
         for job in [pool.submit(check, directory, tests, *run, prepare)
-                    for prepare, tests in jobs for run in RUNS]:
+                    for prepare, tests, run in runs]:
             job.result()
 
 

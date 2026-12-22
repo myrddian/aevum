@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-"""Check that help logobook prints the whole manual in the shell, from its first chapter."""
+"""Check that help logobook prints the whole manual in the shell, from its first line to its last."""
 
 from pathlib import Path
 import shutil
@@ -26,7 +26,6 @@ def printed(machine, last):
 
 if __name__ == "__main__":
     want = Path("system/help/LOGOBOOK.TXT").read_text().splitlines()
-    first_chapter = [line for line in want[:want.index("= 2 Moving the turtle")] if line]
     with tempfile.TemporaryDirectory() as directory:
         disk = Path(directory) / "shell.img"
         shutil.copyfile("build/system-v2.img", disk)
@@ -35,9 +34,13 @@ if __name__ == "__main__":
                 m.step(50_000_000)
             m.tool("console_send", id=1, events=[0x07000000 | ord(c) for c in "help logobook\n"])
             seen = printed(m, want[-1])
-    places = [seen.index(line) for line in first_chapter]
-    unique = [place for i, place in enumerate(places) if first_chapter.index(first_chapter[i]) == i]
-    assert unique == sorted(unique), "the first chapter is out of order"
+    for title, end in (("= 1 Finding your way around", "= 2 Moving the turtle"),
+                       ("= 7 Words and lists", "= 8 Making choices")):
+        start = want.index(title)
+        # printed() lists a line once, so leave out those that an earlier chapter also has.
+        chapter = [line for line in want[start:want.index(end)] if line and line not in want[:start]]
+        places = [seen.index(line) for line in dict.fromkeys(chapter)]
+        assert len(places) > 40 and places == sorted(places), (title, "is out of order")
     print("help logobook passed:", len(seen), "different lines")
 
 # SPDX-FileCopyrightText: 2026 Enzo Reyes
