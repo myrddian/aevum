@@ -53,7 +53,7 @@ cmd 'rm /TMP'
 cmd 'ls -1 /'
 cmd 'rm /NOPE'
 cmd 'peek 1000 2'
-cmd 'peek 1000000'
+cmd 'peek 2000000'
 cmd 'poke 7FFFF0 CAFE'
 cmd 'peek 0x7ffff0'
 cmd 'poke 7FFFF1 1'
@@ -116,7 +116,7 @@ expect_lines 16 '/> ls -1 /' '/>' "BIN/" "DEMO/" "HOME/" "LISP/" "MUSIC/" "SRC/"
 expect_lines 17 '/> rm /NOPE' '/>' "error: cannot remove '/NOPE': not found"
 denied="error: physical RAM requires supervisor mode"
 expect_lines 18 '/> peek 1000 2' '/>' "$denied"
-expect_lines 19 '/> peek 1000000' '/>' "error: address 01000000 is outside RAM (00000000 to 00ffffff)"
+expect_lines 19 '/> peek 2000000' '/>' "error: address 02000000 is outside RAM (00000000 to 01ffffff)"
 # The poke target is in the middle of the page pool, between the code at its low end and the
 # heaps at its high end, so no task in this session uses it.
 expect_lines 20 '/> poke 7FFFF0 CAFE' '/>' "$denied"
