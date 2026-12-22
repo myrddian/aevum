@@ -194,9 +194,18 @@ static void centred(const Control *c, int y, const char *s, int ink, int paper)
     text(left & ~3, y, s, ink, paper);
 }
 
-/* Most of the top bar is names on the dark background. Three buttons are filled. */
-static void top_button(const Control *c)
+/* Most of the top bar is names on the dark background. Three buttons are filled. While a program
+ * runs, every button waits in one muted colour. */
+static void top_button(const Control *c, bool waiting)
 {
+    if (c->action == ACT_MY_WORK) {
+        Box(328, 13, 6, 6, save_colour());
+    }
+    if (waiting) {
+        centred(c, c->y, c->name, 13, 1);
+        centred(c, c->y + 16, c->key, 13, 1);
+        return;
+    }
     if (c->action == ACT_LEARN || c->action == ACT_CHALLENGE || c->action == ACT_WATCH) {
         Box(c->x, c->y, c->w, c->h, c->colour);
         centred(c, c->y, c->name, 1, c->colour);
@@ -205,9 +214,6 @@ static void top_button(const Control *c)
     }
     centred(c, c->y, c->name, showing(c->action) ? 10 : c->colour, 1);
     centred(c, c->y + 16, c->key, 6, 1);
-    if (c->action == ACT_MY_WORK) {
-        Box(328, 13, 6, 6, save_colour());
-    }
 }
 
 /* The two dark rows on top keep the hint line's descenders off the button. */
@@ -225,7 +231,7 @@ static void speed_slider(const Control *c)
     text(412, c->y, "Instant", speed == 2 ? 10 : 7, 1);
     Box(348, c->y + 8, 52, 3, 6);
     Box(348 + 22 * speed, c->y + 2, 8, 14, 10);
-    centred(c, c->y + 16, c->key, 6, 1);
+    text(364, c->y + 16, c->key, 6, 1); /* under the line, not the whole control */
 }
 
 /* These are one line high, so the key goes beside the name where there is room. */
@@ -243,10 +249,29 @@ static void screen_button(const Control *c, bool chosen)
     text(left + name + 12, c->y + 5, c->key, 1, colour);
 }
 
+/* No button is red, and white parts the red from the button. The three pixels fit in the blank rows
+ * above the name and below the key. */
 static void outline(const Control *c)
 {
-    Border(c->x, c->y, c->w, c->h, 10);
-    Border(c->x + 1, c->y + 1, c->w - 2, c->h - 2, 1);
+    static const int colours[] = {8, 8, 7};
+    for (int i = 0; i < 3; i++) {
+        Border(c->x + i, c->y + i, c->w - 2 * i, c->h - 2 * i, colours[i]);
+    }
+}
+
+/* The top bar keeps its place during a run. Its buttons are not in the list then, because they
+ * cannot be used, so take them from the same screen at rest. */
+static void waiting_bar(const Screen *now)
+{
+    Screen rest = *now;
+    Control list[MAX_CONTROLS];
+    rest.running = false;
+    int count = list_controls(&rest, list);
+    for (int i = 0; i < count; i++) {
+        if (list[i].y == TOP_BAR) {
+            top_button(&list[i], true);
+        }
+    }
 }
 
 void draw_controls(void)
@@ -257,10 +282,13 @@ void draw_controls(void)
     int count = list_controls(&now, list), outlined = outlined_action();
     char hint[58];
     strcpy(hint, screen_hint(&now));
+    if (now.running && !now.paused) {
+        waiting_bar(&now);
+    }
     for (int i = 0; i < count; i++) {
         const Control *c = &list[i];
         if (c->y == TOP_BAR) {
-            top_button(c);
+            top_button(c, false);
         } else if (c->action == ACT_SPEED) {
             speed_slider(c);
         } else if (c->y == BOTTOM_BAR) {

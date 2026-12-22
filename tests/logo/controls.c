@@ -199,6 +199,11 @@ static void bottom_bar(void)
     PLACED(s, TOP, {"Paper", "F3", 384, 96});
     s.paper_only = true;
     PLACED(s, TOP, {"Watch", "F3", 384, 96});
+    s.trial = s.learning = true; /* Retry does what Reset does */
+    PLACED(s, BOTTOM, {"Run", "F5", 8, 64}, {"Step", "F6", 84, 60}, {"Stop", "Esc", 156, 64},
+           {"Speed", "F8", 300, 180});
+    s.running = s.paused = false;
+    PLACED(s, BOTTOM, {"Run", "F5", 8, 64}, {"Step", "F6", 84, 60}, {"Speed", "F8", 300, 180});
 }
 
 static void questions(void)
@@ -275,10 +280,14 @@ static void shelf_and_manual(void)
            {"Chapters", "", 248, 84}, {"Back", "Esc", 404, 68});
 }
 
-static void prompt_hint(void)
+static void hints(void)
 {
     Screen s = {0};
     assert(!strcmp(screen_hint(&s), "Enter: draw it   Up: last line   Tab: buttons"));
+    s.panel = BOOK;
+    assert(strstr(screen_hint(&s), "Esc: back"));
+    s.reference = true;
+    assert(strstr(screen_hint(&s), "Esc: back"));
 }
 
 int main(void)
@@ -292,7 +301,7 @@ int main(void)
     pictures_and_history();
     book_and_files();
     shelf_and_manual();
-    prompt_hint();
+    hints();
     puts("Logo controls passed");
     return 0;
 }

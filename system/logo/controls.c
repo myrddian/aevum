@@ -239,7 +239,9 @@ static int bottom_bar(const Screen *s, Control *out, int n)
     if (s->running || s->paused) {
         n = add(out, n, &stop_button);
     }
-    n = add(out, n, &reset_button);
+    if (!s->learning) { /* Retry in the top bar does all of this and more */
+        n = add(out, n, &reset_button);
+    }
     return add(out, n, &speed_button);
 }
 
@@ -321,7 +323,7 @@ const char *screen_hint(const Screen *screen)
         return "Type your program   F5: run   Esc: buttons";
     case BOOK:
         return screen->reference ? "Left, Right: turn page   Esc: back   Tab: buttons"
-                                 : "Enter: try it   Left, Right: turn   Tab: buttons";
+                                 : "Enter: try it   Arrows: turn   Esc: back   Tab: buttons";
     case FILES:
         return "Up, Down: choose   Enter: pick   Tab: buttons";
     case OPEN:

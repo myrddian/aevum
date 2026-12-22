@@ -36,16 +36,16 @@ def pixels(app, x, y, width):
     return rows
 
 
-def shows(app, x, y, text, before, width, skip=0, ink=None, tries=20):
-    """Wait until the area, below any skipped rows, holds only this text in one ink on one paper."""
-    want = drawn(text, before, width)[skip:]
+def shows(app, x, y, text, before, width, rows=(0, 16), ink=None, tries=20):
+    """Wait until these rows of the area hold only this text, in one ink on one paper."""
+    want = drawn(text, before, width)[slice(*rows)]
     for _ in range(tries):
-        rows = pixels(app, x, y, width)[skip:]
-        paper = rows[0][0]
-        inks = {pixel for row in rows for pixel in row} - {paper}
+        seen = pixels(app, x, y, width)[slice(*rows)]
+        paper = seen[0][0]
+        inks = {pixel for row in seen for pixel in row} - {paper}
         right_ink = ink is None or inks == {app.base + ink}
         if (len(inks) == bool(text) and right_ink
-                and [[p != paper for p in row] for row in rows] == want):
+                and [[p != paper for p in row] for row in seen] == want):
             return
         app.m.step(5_000_000)
     raise AssertionError((text, x, y, app.m.console()[-3:]))
@@ -53,6 +53,29 @@ def shows(app, x, y, text, before, width, skip=0, ink=None, tries=20):
 
 def hint(app, text):
     shows(app, 0, 400, text, 12, 480)
+
+
+def outlined(app, x, y, w, h, name, key_name):
+    """A red line two pixels wide and a white one inside it, clear of the name and key."""
+    red, white = app.base + 8, app.base + 7
+    for near, colour in ((0, red), (1, red), (2, white)):
+        for at in ((x + near, y + h // 2), (x + w - 1 - near, y + h // 2),
+                   (x + w // 2, y + near), (x + w // 2, y + h - 1 - near)):
+            app.expect(*at, colour)
+    for text, top, rows in ((name, y, (3, 16)), (key_name, y + 16, (0, 13))):
+        left = (x + (w - 8 * len(text)) // 2) // 4 * 4
+        shows(app, x + 4, top, text, left - x - 4, w - 8, rows=rows)
+
+
+def waits(app, x, width, name, key_name):
+    """During a run a top bar button keeps its place, in one muted colour on the dark bar."""
+    for text, y in ((name, 0), (key_name, 16)):
+        if text:
+            left = (x + (width - 8 * len(text)) // 2) // 4 * 4
+            shows(app, left, y, text, 0, 8 * len(text), ink=13)
+        else:
+            shows(app, x, y, "", 0, width)
+    app.expect(x + width - 1, 1, app.base + 1)
 
 
 def shows_keys(app):
@@ -63,6 +86,8 @@ def shows_keys(app):
     shows(app, 232, 432, "Ctrl+R", 4, 60)
     shows(app, 52, 16, "F1", 16, 52)
     shows(app, 336, 16, "Ctrl+G", 8, 80)  # right of the save light
+    shows(app, 416, 16, "Ctrl+T", 8, 64)
+    shows(app, 300, 432, "F8", 64, 180)  # under the slider, x 348 to 399
     app.send("FD 5")
     hint(app, "Enter: draw it   Esc: clear line   Tab: buttons")
     app.send(events=key(41))
@@ -72,8 +97,10 @@ def shows_keys(app):
 def shows_outline(app):
     app.send(events=key(43) * 6)
     hint(app, "Run draws your program." + PRESS)
+    outlined(app, 8, 416, 64, 32, "Run", "F5")
     app.send(events=key(43) * 5)
     hint(app, "Learn gives you a challenge." + PRESS)
+    outlined(app, 416, 0, 64, 32, "Learn", "Ctrl+T")
     app.send(events=key(41))
     hint(app, EMPTY_PROMPT)
 
@@ -81,9 +108,13 @@ def shows_outline(app):
 def shows_running(app):
     app.send("FOREVER []\n")
     hint(app, "F5: pause   F6: one step   Esc: stop")
-    shows(app, 8, 416, "Pause", 12, 64, skip=2)  # the button starts two rows down
+    shows(app, 8, 416, "Pause", 12, 64, rows=(2, 16))  # the button starts two rows down
     shows(app, 156, 432, "Esc", 20, 64)
-    shows(app, 324, 16, "", 0, 92)  # My work waits for the program
+    waits(app, 0, 52, "File", "")
+    waits(app, 104, 68, "Editor", "F2")
+    waits(app, 324, 92, "My work", "Ctrl+G")
+    waits(app, 416, 64, "Learn", "Ctrl+T")
+    app.expect(329, 14, app.base + 10)  # the save light: this run is not saved yet
     app.send(events=key(62))
     # The turtle is high on the paper, so the watch panel is at its lowest here.
     hint(app, "F6: next step   F5: keep going   Esc: stop")
@@ -124,9 +155,34 @@ def shows_panels(app):
     hint(app, EMPTY_PROMPT)
     shows(app, 84, 16, "F1", 28, 76)
     shows(app, 368, 16, "", 0, 112)  # no Next before the challenge is solved
+    shows(app, 232, 432, "", 0, 60)  # Retry does what Reset does
     app.send("FD 60\n", clocks=25_000_000)
     hint(app, "You did it!   Enter: go on   Tab: buttons")
     shows(app, 368, 16, "Enter", 36, 112)
+    app.send("FOREVER []\n")
+    waits(app, 84, 76, "Hint", "F1")
+    waits(app, 160, 84, "Retry", "Ctrl+R")
+    app.send(events=key(41))
+    hint(app, "Enter: draw it   Esc: clear line   Tab: buttons")
+    app.send(events=key(41))
+    hint(app, EMPTY_PROMPT)
+
+
+def shows_example(app):
+    app.send(events=key(58))
+    hint(app, "Enter: try it   Arrows: turn   Esc: back   Tab: buttons")
+    app.send("\n", clocks=25_000_000)
+    hint(app, EMPTY_PROMPT)
+    app.send(events=key(43) * 4)
+    hint(app, "Keep saves it in your program." + PRESS)
+    outlined(app, 244, 0, 124, 32, "Keep", "")
+    app.send(events=key(43) * 6)  # past the last button, back to the prompt
+    hint(app, EMPTY_PROMPT)
+    app.send("FOREVER []\n")
+    waits(app, 160, 84, "Editor", "F2")  # the pointer still lies over Back
+    waits(app, 244, 124, "Keep", "")
+    app.send(events=key(41))
+    hint(app, "Enter: draw it   Esc: clear line   Tab: buttons")
     app.send(events=key(41))
     hint(app, EMPTY_PROMPT)
 
@@ -162,6 +218,7 @@ def check(directory, version, source, start):
         shows_running(app)
         shows_open_screen(app)
         shows_panels(app)
+        shows_example(app)
     print("Logo", version, start.__name__.replace("_", " "), "keys and hints passed")
 
 
