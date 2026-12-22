@@ -15,7 +15,8 @@ build/system-objs/GUI.o build/system-objs/GUI2.o: $(SOFTWARE_FONT) build/font8x1
 LIBGUI_NAMES = gui_open gui_open_kit gui_resize gui_pixels gui_present gui_present_rect gui_present_pair gui_draw \
                gui_poll gui_close \
                gui_receive gui_wake gui_console_open gui_console_focus gui_console_close gui_console_detach \
-               gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear
+               gui_clip_copy gui_clip_list gui_clip_read gui_clip_read_head gui_clip_clear \
+               gui_class_list gui_class_find gui_class_rescan
 
 build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
@@ -23,11 +24,17 @@ build/libgui-client.o: system/libgui/client.c system/libgui/protocol.h $(KERNEL_
 build/libgui-clipboard.o: system/libgui/clipboard.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
+build/libgui-classes.o: system/libgui/classes.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
+	build/aevumcc --isa=7 -I kernel/include -o $@ $<
+
 build/libgui-wake.o: system/libgui/wake.c system/libgui/protocol.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME) build/aevumcc
 	build/aevumcc --isa=7 -I kernel/include -o $@ $<
 
-build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/libgui-wake.o build/aevum-ld
+build/libgui.o: build/libgui-client.o build/libgui-clipboard.o build/libgui-classes.o build/libgui-wake.o build/aevum-ld
 	build/aevum-ld --library $(addprefix --export ,$(LIBGUI_NAMES)) -o $@ $(filter %.o,$^)
+
+# The class registry's files, which the system image puts in /SYS/CLASSES (Makefile).
+GUI_CLASS_FILES = $(sort $(wildcard system/classes/*.CLS))
 
 CREATE_FILES = system/create/world.h system/music/score.h $(KERNEL_HEADERS) $(COMPILER_RUNTIME)
 
@@ -71,6 +78,11 @@ build/wake-probe: tests/integration/gui/wake.c build/libgui.o build/libc.o build
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
 
+build/class-probe: tests/integration/gui/class_probe.c system/libgui/protocol.h build/libgui.o build/libc.o \
+                   build/aevumcc build/aevum-ld
+	build/aevumcc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
+	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
+
 build/clip-probe: tests/integration/gui/clipboard.c build/libgui.o build/libc.o build/aevumcc build/aevum-ld
 	build/aevumcc --isa=7 -I kernel/include -I system/libgui -o $@.o $<
 	build/aevum-ld --libc build/libc.o -o $@ $@.o build/libgui.o
@@ -103,7 +115,6 @@ test-create-diag: tests/integration/gui/diag_test.c system/create/diag.HC
 	build/diag-test
 
 # ClassParse, the GUI's class file parser, runs on the host, over the system's class files too.
-GUI_CLASS_FILES = $(sort $(wildcard system/classes/*.CLS))
 .PHONY: test-class-file
 test: test-class-file
 test-class-file: tests/integration/gui/class_file_test.c system/gui/class_file.HC \
@@ -252,13 +263,21 @@ run-gui-v2-tiled: build/aevum-desktop build/kernel.c32n build/gui-v2.img
 GUI_V2_TESTS = $(addprefix test-gui-v2-,session text_pane layout route cmdline pixels fullscreen themes)
 .PHONY: test-gui-v2 $(GUI_V2_TESTS)
 test-gui-v2: $(GUI_V2_TESTS) test-gui-v2-desktop test-gui-v2-objects test-gui-v2-automation test-gui-demos \
-             test-gui-demo-rates test-gui-v2-menus test-gui-v2-frame test-gui-v2-term-tile test-gui-v2-kit-tall
+             test-gui-demo-rates test-gui-v2-menus test-gui-v2-classes test-gui-v2-frame test-gui-v2-term-tile \
+             test-gui-v2-kit-tall
 
 # The global menu bar on the compact desktop, driven through the menu probe (make/kit.mk).
 .PHONY: test-gui-v2-menus
 test-gui-v2-menus: build/menu-probe build/aevum-mcp build/kernel.c32n build/aevum-disk build/default.img \
                    build/font8x16.bin
 	PYTHONPATH=tests/integration python3 -B tests/integration/gui/menus.py
+
+# The class registry on the compact desktop: /SYS/CLASSES read, asked and read again, through the
+# class probe.
+.PHONY: test-gui-v2-classes
+test-gui-v2-classes: build/class-probe build/menu-probe build/aevum-mcp build/kernel.c32n build/aevum-disk \
+                     build/default.img build/font8x16.bin
+	PYTHONPATH=tests/integration python3 -B tests/integration/gui/classes.py
 
 # The tallest resizable windows on the compact desktop, above its taskbar, with the LIBGUI probe.
 .PHONY: test-gui-v2-kit-tall

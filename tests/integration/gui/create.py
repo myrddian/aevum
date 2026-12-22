@@ -137,7 +137,7 @@ def test(lang):
         shutil.copyfile(IMAGE, src)
         fixtures(folder, src)
         with Machine("build/aevum-mcp", "build/kernel.c32n", src, "--graphics", "v2", "--disk-out", dst) as m:
-            Studio(m).step(8)
+            Studio(m).boot()
             Studio(m).run(lang)
         saved(folder, dst, lang)
         print("CREATE", lang, "passed")
@@ -304,7 +304,7 @@ def studio():
                                                        broken_image(Path(tmp)), "--graphics", "v2",
                                                        "--disk-volatile") as m:
         desk = Desk(m)
-        desk.step(8)
+        desk.boot()
         launch(desk, "create studio")
         studio_layout(desk)
         print("PASS studio_layout")
@@ -328,7 +328,7 @@ def desktop_game():
     returns it to the studio, whose Quit gives the shell back its focus."""
     with Machine("build/aevum-mcp", "build/kernel.c32n", IMAGE, "--graphics", "v2", "--disk-volatile") as m:
         desk = Desk(m)
-        desk.step(8)
+        desk.boot()
         desk.click(60, 388, ticks=3)
         desk.wait(lambda: "CREATE" in desk.tasks() and bar_text(desk, 1, 6) == "Create", "CREATE from its icon")
         consoles = len(m.tool("console_list")["consoles"])

@@ -1991,7 +1991,7 @@ test-railball: build/aevum-mcp-v1 build/kernel.c32n build/shell.img
 
 build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
                   $(TST_PROGRAMS) $(SYSTEM_PROGRAMS) $(GRAPHICS_GUEST_PROGRAMS) build/programs/RAILBALL build/railball/arena.snd \
-                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) build/aevum-disk build/libc.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
+                  system/README.TXT system/BOOT.CFG system/PIXELS.TXT build/programs/GUI build/programs/PIXEL build/programs/MUSIC examples/gui/loop.c build/programs/SPRPLAY build/programs/SWATCHES $(GUI_THEMES) $(GUI_CLASS_FILES) build/aevum-disk build/libc.o build/compat/libgfx.o build/libsnd.o build/test.mod build/programs/CC build/programs/LD build/programs/MAKE \
                   $(SYS_INCLUDE_FILES) $(SYS_HELP_FILES) $(SRC_T_FILES) $(SRC_T_INC_FILES) $(LISP_SEED) $(LISP_COMPILER) \
                   build/lisp-av-demo.lsp $(LISP_MEDIA) $(LISP_CACHE) $(LISP_DEMO_OBJECTS) \
                   $(LISP_DEMO_MODULES) $(LISP_DEMO_SOURCE) $(LISP_EXAMPLES)/demo-index.txt $(ROBO_MAZE)/guide.txt \
@@ -2044,6 +2044,10 @@ build/system-v1.img: Makefile make/logo.mk build/programs/LOGO \
 	build/aevum-disk $@.tmp mkdir /SYS/THEMES
 	for f in $(GUI_THEMES); do \
 		build/aevum-disk $@.tmp put "$$f" "/SYS/THEMES/$$(basename "$$f")" || exit 1; \
+	done
+	build/aevum-disk $@.tmp mkdir /SYS/CLASSES
+	for f in $(GUI_CLASS_FILES); do \
+		build/aevum-disk $@.tmp put "$$f" "/SYS/CLASSES/$$(basename "$$f")" || exit 1; \
 	done
 	build/aevum-disk $@.tmp mkdir /SYS/LIB
 	build/aevum-disk $@.tmp put build/libc.o /SYS/LIB/LIBC.O

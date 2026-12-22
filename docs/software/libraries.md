@@ -202,7 +202,7 @@ The desktop is a program, `/BIN/GUI`. Other programs talk to it through kernel m
 
 ### LIBGUI
 
-Pixel windows, console panes and the clipboard. **Status: current.** Spec: [libgui-v1](../../spec/abi/libgui-v1.md). Sits on the kernel calls `PortFind`, `MsgSend`, `ShmCreate` and `ShmMap`, and on the running GUI.
+Pixel windows, console panes, the clipboard and the class registry. **Status: current.** Spec: [libgui-v1](../../spec/abi/libgui-v1.md). Sits on the kernel calls `PortFind`, `MsgSend`, `ShmCreate` and `ShmMap`, and on the running GUI.
 
 | Concept | Calls |
 | --- | --- |
@@ -211,6 +211,7 @@ Pixel windows, console panes and the clipboard. **Status: current.** Spec: [libg
 | Draw lists: send a window's drawing as commands instead of pixels | `gui_draw` |
 | Events, and waking a window's own wait from another thread | `gui_receive`, `gui_wake` |
 | Console panes: start a program in a GUI text pane | `gui_console_open`, `gui_console_focus`, `gui_console_detach`, `gui_console_close` |
+| The desktop's class registry, read from `/SYS/CLASSES`: every class, one by name, and a rescan | `gui_class_list`, `gui_class_find`, `gui_class_rescan` |
 | Session clipboard with several representations per item | `gui_clip_copy`, `gui_clip_list`, `gui_clip_read`, `gui_clip_read_head`, `gui_clip_clear` |
 
 Widths are multiples of four up to 1024, heights up to 768. The first 16 colours follow the session theme. `gui_draw` copies a list into a 16 KiB buffer it shares with the GUI, made on first use, and sends it as a `GUI_DRAW` request; a longer drawing goes as several lists, all but the last marked to continue. MUSIC, PIXEL and the examples in `examples/gui/` use LIBGUI directly.

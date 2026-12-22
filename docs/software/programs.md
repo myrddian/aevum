@@ -49,6 +49,7 @@ The on-disk structure is drawn in [disk-and-fat.svg](../diagrams/disk-and-fat.sv
 | `/SYS/INCLUDE` | Headers for the on-machine compiler: the C runtime headers, `kernel.h`, `aevum_block.h` and CREATE's `cart.h`. |
 | `/SYS/HELP` | One help page per program, plus `INDEX.TXT` and `DEMOS.TXT` ([sources](../../system/help/)). |
 | `/SYS/THEMES` | GUI themes: `WORK.THM` and `FRIENDLY.THM`. |
+| `/SYS/CLASSES` | The GUI's class registry, one `NAME.CLS` text file a class ([sources](../../system/classes/), [format](../../spec/abi/libgui-v1.md#class-files)). The GUI reads it at start and again on `desktop` in the Run box. |
 | `/SYS/ICONS` | `TOOLBAR.ICN`, LIBKIT's toolbar icons, on the GUI images only. |
 | `/SYS/SOUND` | Synthesizer programs for `dsp`: `TONE.DSP` and `ECHO.DSP`. |
 | `/SYS/PIXELS.TXT` | Programs that the GUI always runs in a pixel pane, one `PATH W H` line each. |
@@ -276,7 +277,7 @@ These items are approved but not built.
 
 - **Lisp as the shell.** The Lisp REPL is meant to become a system shell, SHELL and LISP in one prompt, rather than a separate language prompt. A HolyC32 REPL is planned in the same spirit. Today `/BIN/SHELL` and `/BIN/LISP` are separate programs.
 - **A new file system.** FAT v3 is to be replaced by an ext2-like file system under its own specification.
-- **More desktop classes.** The class registry (`GUI_CLASSES`) lists only LIBKIT's classes, which are linked into each application. Later versions may add classes that the desktop serves from another process.
+- **More desktop classes.** The class registry, the files of `/SYS/CLASSES`, can be listed and searched, but nothing is made from it yet: `kit_create` still makes only the classes linked into the program, and the desktop's own objects do not look there. Classes that the desktop serves from a module or another process are planned ([object server design](../object-server-design.md)).
 
 ## Where it lives
 

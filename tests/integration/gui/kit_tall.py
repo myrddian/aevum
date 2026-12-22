@@ -35,6 +35,10 @@ def task_row(m):
 
 def start(m, mode):
     settle(m, 8)
+    for _ in range(20):
+        if lines(m)[-1:] == ["/>"]:  # a command typed before the shell's prompt is lost
+            break
+        settle(m, 1)
     m.tool("console_send", id=SHELL, text="/BIN/TST/GUIPROBE %s\n" % mode)
     for _ in range(60):
         settle(m, 1)

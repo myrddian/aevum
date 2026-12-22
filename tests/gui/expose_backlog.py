@@ -60,7 +60,7 @@ def main():
         subprocess.run(["build/aevum-disk", str(image), "put", "build/kit-probe", "/WORK/KITPROBE"], check=True)
         with Machine("build/aevum-mcp", "build/kernel.c32n", image, "--graphics", "v2") as m:
             d = Desk(m)
-            d.step(8)
+            d.boot()
             empty = screen(d)
             m.tool("console_send", id=SHELL, text="run /WORK/KITPROBE expose &\n")
             d.wait(lambda: printed(d, "EXPOSE READY"), "the probe's window", ticks=60)

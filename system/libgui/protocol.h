@@ -83,20 +83,6 @@ typedef struct {
     KSharedRange tree;
 } GuiMenuSet;
 
-/* A KSharedRange of exactly GUI_CLASS_MAX GuiClass records, which the desktop fills with the object
- * classes it knows and zeroes after them. The reply's type is the count filled. */
-#define GUI_CLASSES 16u
-#define GUI_CLASS_MAX 32
-#define GUI_CLASS_NAME 16
-#define GUI_CLASS_IN_APP 1u /* the class's code is linked into each application (LIBKIT) */
-
-/* One class: its zero-terminated name, its object table version and where its code runs. */
-typedef struct {
-    char name[GUI_CLASS_NAME];
-    uint32_t version;
-    uint32_t where;
-} GuiClass;
-
 /* A GuiDraw request: run a list of drawlist commands (system/drawlist/drawlist.h) into the window's
  * image. list is a range of the window's command allocation, GUI_DRAW_BYTES made on first use. */
 #define GUI_DRAW 17u
@@ -114,6 +100,15 @@ typedef struct GuiDraw {
     KSharedRange list;
     uint32_t flags;
 } GuiDraw;
+
+/* The class registry. Type 16 was its first request, a fixed list, and is retired. */
+#define GUI_CLASS_LIST 18u   /* KSharedRange of GUI_CLASSES_MAX records. The reply's type is the count */
+#define GUI_CLASS_FIND 19u   /* GuiClassFind. Fills one record. 0 or KERR_NOT_FOUND */
+#define GUI_CLASS_RESCAN 20u /* Empty. Reads the folder again. The reply's type is the count */
+typedef struct GuiClassFind {
+    KSharedRange out; /* exactly one GuiClassInfo */
+    char name[16];
+} GuiClassFind;
 
 typedef struct GuiPatch {
     KSharedRange page;

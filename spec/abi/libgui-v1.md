@@ -729,13 +729,86 @@ caller can retry. Allocation and transport errors propagate.
   inbox depth per frame and continues serving requests while the screen
   is on loan. Its input posts never wait on a client.
 
+## Class registry
+
+The registry describes the desktop's object classes, one text file a class,
+`/SYS/CLASSES/NAME.CLS`, and nothing else. The system image ships a file for
+each of LIBKIT's and the desktop's classes.
+
+### Class files
+
+A file is at most 512 bytes and holds no NUL byte. It holds one `KEY=value` a
+line, in any order. Lines are split at LF and lose a CR and spaces at their
+end. A blank line, or one that starts with `#`, is skipped. No value is empty.
+
+| Key | Value |
+| --- | --- |
+| `CLASS` | Required. 1 to 15 printable ASCII bytes without spaces, commas or `/`. Case sensitive |
+| `VERSION` | Required. A decimal number from 1 to 65535 |
+| `SERVER` | Required. Where the code runs: `app`, `process`, `program` or `desktop` |
+| `NAME`, `ICON` | Up to 31 and 15 bytes: what a person sees, and a theme icon name. Required unless `SERVER=app` |
+| `CODE` | Up to 95 bytes: the absolute path of the module or program. Absent for `SERVER=desktop`, required otherwise. For `app` it lies under `/SYS/` with no `..` component |
+| `RUN` | For `SERVER=program` only: `window`, the default, or `console` |
+| `INTERFACES` | Up to 63 bytes: names of 1 to 15 bytes from `a` to `z` and `0` to `9`, with commas between |
+| `FILES` | Up to 31 bytes: suffixes, each a dot and 1 to 7 letters or digits, with commas between. Kept in upper case |
+
+An unknown key, a repeated key, a bad value or a missing required key makes the
+whole file invalid. The desktop does not check that `CODE` exists.
+
+### Scanning
+
+The desktop reads the folder into memory when it starts, each time `desktop`
+(without `mkdir`) runs in the Run box, and on request 20. No other request reads
+the disk. A scan takes the files whose names end in `.CLS` in either case,
+sorts them by name without regard to case and reads the first 64 of them, valid
+or not. Folders and other files are skipped. A list of the folder that does not
+fit the desktop's 16 KiB buffer counts as over 64, and no file of it is read.
+
+- A file that gives no class logs `GUI class error NAME.CLS:LINE` on console 1.
+  LINE is the first bad line, 0 for a file that could not be read or is over 512
+  bytes, and -1 for a fault of the file as a whole, a NUL byte among them.
+- When two files claim one `CLASS`, both are left out, and so is every further
+  one. Each logs `GUI class error NAME.CLS: duplicate`.
+- When two classes claim one suffix, the first in file name order gets it. The
+  later one loses only that suffix and logs the same `duplicate` line.
+
+After a scan the bar shows at most one message, for the first problem:
+`Bad class file NAME.CLS`, `Over 64 classes` or `No classes in /SYS/CLASSES`. A
+missing or empty folder leaves no classes. The desktop starts and runs whatever
+the folder holds.
+
+### Registry requests
+
+`GuiClassInfo`, in
+[aevum_class.h](../../compiler/runtime/include/aevum_class.h), is 268 bytes: the
+16-byte name, the 32-bit version, server and run, then the 32-byte label,
+16-byte icon, 96-byte code path, 64-byte interfaces and 32-byte suffixes. Every
+string ends in a NUL, and an absent key leaves it empty. `server` is 1 `app`,
+2 `process`, 3 `program` or 4 `desktop`. `run` is 1 `window` or 2 `console` for
+a program and 0 otherwise.
+
+- **Class list** (type 18). The range must be exactly 64 records
+  (`GUI_CLASSES_MAX`). The GUI writes the classes in file name order, zeroes
+  the rest and replies with their number.
+- **Class find** (type 19, `GuiClassFind`). A `KSharedRange` of exactly one
+  record, then a 16-byte zero-terminated name. The GUI fills the record and
+  replies 0, or `KERR_NOT_FOUND` and leaves it.
+- **Class rescan** (type 20). Empty. The GUI scans and replies with the number
+  of classes.
+
+A wrong size, a name without a NUL, or a range whose handle is a window, launch
+record or clipboard item is `KERR_INVALID`. The GUI releases its mapping before
+it replies. LIBGUI's `gui_class_list`, `gui_class_find` and `gui_class_rescan`
+make the range for each call. Type 16, an earlier request for a fixed list of
+class names, is retired: it replies `KERR_INVALID`.
+
 ## Protocol
 
 The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get, clipboard list and theme get also return data. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list and theme get also return data. The class requests return records in a shared range. One-way requests have no effect. Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -755,8 +828,11 @@ other direction as a one-way post with the event word in `type`.
 | 13, open resizable | Event port, fresh shared handle, then 16-bit width, height, least width and least height, then the 32-byte title |
 | 14, replace images | Current handle, fresh shared handle, width, height |
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
-| 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
+| 16, retired | None: the reply is `KERR_INVALID` |
 | 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
+| 18, class list | `KSharedRange` of exactly 64 `GuiClassInfo` records, which the GUI fills ([class registry](#class-registry)) |
+| 19, class find | `KSharedRange` of one `GuiClassInfo` record, then a 16-byte class name |
+| 20, class rescan | Empty |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -795,19 +871,6 @@ the old range and shows image A of the new one in full. The resize event
 word is type 11, `AEVUM_EVENT_SURFACE` in `aevum.h`, unlike the
 [console resize event](kernel-v6.md#console-events) of type 8, which
 counts cells.
-
-Classes (type 16, `GUI_CLASSES`) asks the class registry which object
-classes the desktop knows. The range must be exactly `GUI_CLASS_MAX` (32)
-24-byte `GuiClass` records: a 16-byte zero-terminated name, a 32-bit object
-table version and a 32-bit `where`. A handle that is a window, launch record
-or clipboard item, or any other size, is `KERR_INVALID`. The GUI fills the
-records in registry order, zeroes the rest, releases its mapping and replies
-with the count. This version lists LIBKIT's built-in classes, each at
-version 1 with `where` `GUI_CLASS_IN_APP` (1), meaning its code is linked
-into each application: `Stack`, `Split`, `Tabs`, `Label`, `Button`,
-`IconBar`, `Tooltip`, `ScrollBar`, `StatusLine`, `Tree`, `List`,
-`TextField`, `Dialog` and `FileDialog`. Later versions may add classes the
-desktop serves from another process, with another `where`.
 
 Draw (type 17, `GuiDraw`) runs a list of drawing commands, the format in
 [drawlist.h](../../system/drawlist/drawlist.h), into the window's image. The
@@ -949,6 +1012,12 @@ the System corner's window list, which marks and restores a minimised window in 
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
 System corner's About pane and theme choice.
+
+Run `make test-class-file` for the class file rules on the host, and `make test-gui-v2-classes`, part of
+`make test-gui`, for the [class registry test](../../tests/integration/gui/classes.py). Its
+[probe](../../tests/integration/gui/class_probe.c) lists and finds classes and sends malformed requests,
+while the test breaks and doubles class files, adds files that count only after a rescan or `desktop`,
+fills the folder past 64 and removes it.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

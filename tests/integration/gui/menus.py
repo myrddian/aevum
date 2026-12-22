@@ -405,10 +405,9 @@ def zoom_above_taskbar(m):
 def classes_query(m):
     m.tool("console_send", id=SHELL, text="c")
     wait_for(m, "CLASSES ")
-    # Every name the registry gives is one kit_create makes, version 1, linked into the app.
-    count = [int(line.split()[1]) for line in lines(m) if line.startswith("CLASSES ")][-1]
+    # Each of the 14 classes the registry says run in the program is one kit_create makes, version 1.
     found = [line.split() for line in lines(m) if line.startswith("CLASS ")]
-    assert count > 0 and len(found) == count, (count, lines(m))
+    assert len(found) == 14, lines(m)
     assert all(f[2:] == ["1", "1", "PASS"] for f in found), found
 
 
@@ -693,11 +692,12 @@ def main():
         subprocess.run([BUILD / "aevum-disk", disk, "put", BUILD / "menu-probe", "/BIN/TST/MENUPROBE"], check=True)
         with guest(BUILD, disk) as m:
             settle(m, 8)
+            wait_for(m, "/>")  # MAIN's boot shell reads nothing typed before its prompt
             m.tool("console_send", id=SHELL, text="/BIN/TST/MENUPROBE\n")
             wait_for(m, "READY")
             wait_for(m, "TREE 1 0")
             refused = [line for line in lines(m) if line.startswith(("PASS", "FAIL"))]
-            assert len(refused) == 11 and all(line.startswith("PASS") for line in refused), refused
+            assert len(refused) == 10 and all(line.startswith("PASS") for line in refused), refused
             print("PASS invalid_trees")
             classes_query(m)
             print("PASS classes_query")

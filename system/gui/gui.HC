@@ -85,6 +85,8 @@ static U0 ResetCapture(class GuiState *g);
 #endif
 #include "surface.HC"
 #include "menu_service.HC"
+#include "class_file.HC"
+#include "class_scan.HC"
 #include "registry.HC"
 #include "draw_service.HC"
 #include "launcher.HC"
@@ -192,6 +194,7 @@ static U0 GuiStart(class GuiState *g)
         FrameSwitch(g, DESK_NAME);
     }
 #endif
+    ClassesLoad(g); // last, so that its bar message is the one left
 }
 
 // Draws pane p of the shown frame, all of it for force. Returns whether anything was drawn.

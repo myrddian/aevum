@@ -323,8 +323,9 @@ static I32 ServiceDrain(class GuiState *g)
             } else if (msg.type == GUI_DRAW) {
                 result = DrawRequest(g, &msg);
                 msg.size = 0;
-            } else if (msg.type == GUI_CLASSES) {
-                result = ClassesQuery(g, &msg);
+            } else if (msg.type >= GUI_CLASS_LIST && msg.type <= GUI_CLASS_RESCAN) {
+                result = ClassRequest(g, &msg);
+                msg.size = 0;
             } else if (msg.type == GUI_CONSOLE_FOCUS || msg.type == GUI_CONSOLE_CLOSE) {
                 result = ConsoleControl(g, &msg);
                 msg.size = 0;
