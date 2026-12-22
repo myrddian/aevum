@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Synthesis program image and guest ABI v1
 
-**Status — accepted for the next MiSTer audio revision.** The [device contract](../devices/synth-dsp-v1.md) and [ISA](../isa/synth-dsp-v1.md)
+**Status — implemented, and extended by [revision 2](../devices/synth-dsp-v2.md).** The [device contract](../devices/synth-dsp-v1.md) and [ISA](../isa/synth-dsp-v1.md)
 specify execution. This document defines the required loader and tooling behavior.
 [Kernel v13](kernel-v13.md) and [LIBSND](libsnd-v1.md#programmable-synthesis) implement loading
 and playback on the compact emulator. [Revision 2](../devices/synth-dsp-v2.md) extends this format.

@@ -67,7 +67,7 @@ verilator --binary --timing --assert --top-module board_sync_test -j 2 -Wno-TIME
 verilator --binary --timing --assert --top-module profile_probe -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/profile" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/*.sv "$tests/profile_probe.sv"
 "$work/profile/Vprofile_probe"
-diff -u "$root/docs/research/mister-compact-probes.csv" mister-compact-probes.csv
+diff -u "$root/fpga/test/compact/mister-compact-probes.csv" mister-compact-probes.csv
 echo 'PASS compact graphics register replies match build 51'
 verilator --binary --timing --assert --top-module dispatch_test -j 3 -Wno-fatal -Werror-UNOPTFLAT \
     --Mdir "$work/dispatch" -Igfx -Wno-WIDTH v2_review_pkg.sv gfx/vr_control.sv "$tests/dispatch_test.sv"

@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Packed native fetch and admission
 
-**Proposed by [ADR 0024](../../docs/adr/0024-packed-native-instructions.md).** This contract
+**Implemented under [ADR 0024](../../archive/adr/0024-packed-native-instructions.md).** This contract
 supersedes the native fetch and operand sections of [processor v1](processor-v1.md). It keeps
 the edge, bus arbitration, stack, microsequencer and device contracts except where specified.
 The companion [ISA](../isa/native-v6.md) defines the instruction bytes.
@@ -55,7 +55,7 @@ instruction is at most two aligned words for either value of bit 1 of NPC.
 5. Look up the canonical opcode in the dispatch table. An unset entry is `Dispatch_Missing` and
    faults the CPU as before. The long operand's fetch errors take precedence over this lookup.
    For a stack-depth operand (`PICK` `2D`, `XCH` `49`, `PUT` `4A`) above 62, the far entry
-   `0x200 + opcode` is looked up instead ([ADR 0033](../../docs/adr/0033-stack-exchange.md)),
+   `0x200 + opcode` is looked up instead ([ADR 0033](../../archive/adr/0033-stack-exchange.md)),
    for the short and long forms alike. It is one comparator on the decoded operand.
 6. Admit on this edge. Set canonical IR, IR_ADDRESS, full length and decoded operand together,
    increase NATIVE_COUNT once modulo 2⁶⁴, update NPC and install the dispatch target in the MIR.
@@ -104,7 +104,7 @@ handler for a reserved no-operand byte without changing the CPU decoder. Legacy 
 need reassembly with v6-compatible source.
 
 `SWAP` is one microword, `PASS_L NOS ZERO -> XCHG.1 NATIVE`, the depth-1 exchange of
-[ADR 0033](../../docs/adr/0033-stack-exchange.md). It supersedes the earlier `SWAP_TOP`
+[ADR 0033](../../archive/adr/0033-stack-exchange.md). It supersedes the earlier `SWAP_TOP`
 proposal for M-space destination value 30, which [format v1](../microcode/format-v1.md#stack-depths-adr-0033)
 now assigns to `DEEP` (31 is `XCHG`). It checks depth two before any mutation (vector 1 on
 underflow), uses the existing fill arbitration and next-edge availability until both entries

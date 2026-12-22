@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# SSA lifting shape tests (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 2),
+# SSA lifting shape tests (archive/designs/2026-11-30-compiler-ssa-design.md, step 2),
 # sourced by run.sh. Each file in ssa_shapes/ is compiled to assembly with --ssa-dump and with
 # --ssa-report. Each `// ssa-has: FUNC TEXT` line needs TEXT in the dump of FUNC, each
 # `// ssa-not: FUNC TEXT` line needs it absent, and each `// ssa-refused: FUNC REASON` line needs
@@ -46,7 +46,7 @@ ssa_asm_section() {
 }
 
 # Checks that the --ssa code in ssa.s32 reaches no stack word past the near depth 62 with PICK,
-# PUT or XCH (docs/adr/0034-stack-resident-locals.md): the allocator must use the frame instead.
+# PUT or XCH (archive/adr/0034-stack-resident-locals.md): the allocator must use the frame instead.
 run_ssa_near() {
     far=$(awk '$1 ~ /^(PICK|PUT|XCH)(\.(short|long))?$/ && $2 ~ /^[0-9]+$/ && $2 + 0 > 62' \
         "$scratch/ssa.s32" | head -n 1)

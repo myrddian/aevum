@@ -7,7 +7,7 @@
 #ifndef CONS32_TERM_H
 #define CONS32_TERM_H
 
-/* TERM, the LIBKIT terminal (docs/superpowers/specs/2026-12-19-terminal-app-design.md): it owns a
+/* TERM, the LIBKIT terminal (archive/designs/2026-12-19-terminal-app-design.md): it owns a
  * virtual console (ADR 0027), runs a program on it, draws the console's cells as draw lists and
  * pushes the keys its window gets to the console. Its parts share this header:
  * term.c the program and its menus, view.c the TermView class, history.c its reads of the console

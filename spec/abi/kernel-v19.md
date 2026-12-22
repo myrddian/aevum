@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # CONS-32 kernel ABI v19 · Protected launch and threads
 
-Proposed extension of [v18](kernel-v18.md) and [ADR 0077](../../docs/adr/0077-protected-threads.md).
+Proposed extension of [v18](kernel-v18.md) and [ADR 0077](../../archive/adr/0077-protected-threads.md).
 Existing service numbers and the hardware trap frame stay unchanged.
 
 ## Launch
@@ -73,7 +73,7 @@ Ordinary data and stack pages are never executable.
 
 ## Device requests and shared views
 
-The [driver request ABI](../../docs/adr/0076-driver-requests.md) keeps its five arguments.
+The [driver request ABI](../../archive/adr/0076-driver-requests.md) keeps its five arguments.
 Driver 1 retains operations 0 through 3 and adds the following operations.
 
 | Op | Arguments | Result |

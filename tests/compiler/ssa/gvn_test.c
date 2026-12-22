@@ -8,7 +8,7 @@
 
 #include <stdio.h>
 
-/* Global value numbering and store-to-load forwarding (docs/superpowers/specs/2026-11-30-compiler-
+/* Global value numbering and store-to-load forwarding (archive/designs/2026-11-30-compiler-
  * ssa-design.md, step 3): a tracked load that a dominating one of the same address and memory
  * state makes redundant goes, a tracked store forwards its value to a load of its bytes, and fresh,
  * device, call-clobbered and pointer-clobbered loads all stay. */

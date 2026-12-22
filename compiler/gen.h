@@ -18,7 +18,7 @@
  * - Between statements the function's part of the data stack holds no temporaries.
  * - Every automatic object has a 4-aligned frame slot at a negative offset from FP. After the
  *   function is generated, codegen_stack_locals.c may move word locals that are only read and
- *   written onto the data stack, beneath the temporaries (docs/adr/0034-stack-resident-locals.md).
+ *   written onto the data stack, beneath the temporaries (archive/adr/0034-stack-resident-locals.md).
  */
 
 typedef enum Helper { HELPER_COPY4, HELPER_COPY1, HELPER_ZERO4, HELPER_COUNT } Helper;

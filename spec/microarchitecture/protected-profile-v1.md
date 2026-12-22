@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The C reference model implements the protected profile of the split native CPU, the
 [split CPU MMU](../../fpga/processor/split/mmu.md) with the resumable exits of
-[ADR 0069](../../docs/adr/0069-resumable-protected-entry.md). It runs the `stack-v6-mmu`
+[ADR 0069](../../archive/adr/0069-resumable-protected-entry.md). It runs the `stack-v6-mmu`
 handlers and the guests of `fpga/test/compact/test.sh --mmu`, which `make test-mmu-model`
 runs on the emulator. The RTL (`cons32_mmu.sv`, `cons32_fetch.sv`, `cons32_cpu.sv`) is the
 reference. This page states what the model reproduces and where it differs.

@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Value reuse across joins (docs/adr/0035-value-model.md#3-the-value-state-table), checked by
+// Value reuse across joins (archive/adr/0035-value-model.md#3-the-value-state-table), checked by
 // run_load_reuse.sh like shapes.c: a value available on every path into a join is still held
 // after it, and one that any path lacks, stores to or calls over is loaded again.
 // loads: diamond_both_load 2 3

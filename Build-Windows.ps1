@@ -62,7 +62,7 @@ function Initialize-DesktopCompiler {
             }
         }
     }
-    throw 'No usable x64 MSVC and SDK found. See the Windows build requirements in README.md.'
+    throw 'No usable x64 MSVC and SDK found. See the Windows build requirements in docs/guide/building.md.'
 }
 
 $previous = $env:PATH,$env:LIB,$env:INCLUDE

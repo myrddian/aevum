@@ -56,7 +56,7 @@ Odin microcode reader accepts the profile's context words only when asked to.
 
 ## The I/O adapter
 
-The [peripherals v15](../devices/mmio-v15.md) adapter is the host side of [ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md). Every machine's snapshot moves to [format v21](../snapshots/format-v21.md).
+The [peripherals v15](../devices/mmio-v15.md) adapter is the host side of [ADR 0074](../../archive/adr/0074-scsi-style-io-adapter.md). Every machine's snapshot moves to [format v21](../snapshots/format-v21.md).
 
 The C model still holds no file or transport. It posts a block request for a host medium; the
 host reads or writes its own image and replies between edges.
@@ -90,7 +90,7 @@ uint32_t cons32_adapter_slot(const uint8_t *state, uint32_t target, uint32_t *se
                              uint32_t *flags);
 ```
 
-All four return 0 on a machine without the adapter, the compact MiSTer profile.
+Every machine has the adapter, the compact MiSTer profile included.
 
 - **Mount** gives slot `target`, 0 to 9, a host medium of `sectors` blocks of 512 bytes, read-only
   when `flags` is `CONS32_MEDIUM_READ_ONLY`, and latches a unit attention on it. With `sectors`

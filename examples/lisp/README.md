@@ -10,7 +10,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 `maze-gp.lsp` contains the maze, robot simulator, fitness function, genetic operators,
 and console replay. The source is independent of the desktop font and system disk image.
 
-Build and boot the [standard system disk](../../README.md#start-the-lisp-repl).
+Build and boot the [standard system disk](../../docs/guide/lisp.md#start-the-lisp-repl).
 At the guest shell, enter `run maze` and press a number.
 
 | Key | Native Lisp demo |

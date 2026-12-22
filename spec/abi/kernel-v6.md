@@ -8,9 +8,9 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # CONS-32 kernel ABI v6
 
 Kernel ABI v6 adds the kernel side of the glyph plane and Blitter signalling of
-[ADR 0030](../../docs/adr/0030-glyph-plane.md) and [peripherals v10](../devices/mmio-v10.md) to
+[ADR 0030](../../archive/adr/0030-glyph-plane.md) and [peripherals v10](../devices/mmio-v10.md) to
 the [native v6 kernel](packed-native-v6.md), `build/kernel.c32n`, and the kernel support of the
-GUI session ([ADR 0028](../../docs/adr/0028-gui-session-support.md), with its Amendment 1). It
+GUI session ([ADR 0028](../../archive/adr/0028-gui-session-support.md), with its Amendment 1). It
 otherwise keeps the [kernel v5 ABI](kernel-v5.md): its export shims, the info-block version, the
 task-table format and the virtual consoles are unchanged, and the calls below only add to them.
 The task table gains one state value, 5 held ([the held state](#the-held-state)).
@@ -145,7 +145,7 @@ lender, and the hold's [save list](#the-save-list) includes the glyph map and gl
 | `I32 ConRows(I32 id, U8 *buf, U32 len, ConRowsInfo *info)` | Copies the grid rows of any console written since `info->since` into buf; the grid's size in bytes, or -4 |
 
 `ConRows` lets a reader such as the GUI copy and convert only what changed
-([ADR 0028 Amendment 2](../../docs/adr/0028-gui-session-support.md#amendment-2-2026-12-09-cheaper-text-and-pixel-presents)).
+([ADR 0028 Amendment 2](../../archive/adr/0028-gui-session-support.md#amendment-2-2026-12-09-cheaper-text-and-pixel-presents)).
 `ConRowsInfo` is five u32 words in this order:
 
 | Word | Field | Direction |
@@ -180,7 +180,7 @@ lender, and the hold's [save list](#the-save-list) includes the glyph map and gl
 - **Pixel consoles** have a grid too, and `ConRows` reads it as `ConCells` does.
 
 [`ConCells`](kernel-v5.md#the-console-calls) copies its rows with `MOVEW` too, by the console's
-[block path](../../docs/adr/0028-gui-session-support.md#a5-faster-console-scrolling-in-the-kernel-ruling-r14-of-the-block-operations-plan);
+[block path](../../archive/adr/0028-gui-session-support.md#a5-faster-console-scrolling-in-the-kernel-ruling-r14-of-the-block-operations-plan);
 its results are unchanged.
 
 ## Console events
@@ -253,7 +253,7 @@ The kernel queues two event types of its own on a console, beside the
   [`PagesAlloc`](kernel-v2.md#page-pool)'s scan, as for `ConCreate`. The surface is zeroed in
   steps of 1,024 bytes, each a FILLW with interrupts off, and making and freeing a 1,024 × 768
   console takes about 2.0 million clocks, 0.13 s, with interrupts on between the steps
-  ([perf log](../../docs/research/perf-log.md)). A free serves interrupts after its tasks have
+  ([perf log](../../archive/research/perf-log.md)). A free serves interrupts after its tasks have
   moved and after each run's free ([interrupt windows](#interrupt-windows)), so no span of
   `ConFree`, or of the task end that frees an orphan surface, keeps them off for more than about
   4,500 clocks.
@@ -746,7 +746,7 @@ Each entry, by byte offset within it:
   longer text into requests of 16 and stops at the first that pushed fewer than it asked.
 - **Interrupts.** A tick that services a request pushes up to 4 events with interrupts off, and
   may keep them off for up to about 13,042 clocks (measured with 4 pushes that each wake a
-  reader, [perf log](../../docs/research/perf-log.md)). This happens only while an MCP host is
+  reader, [perf log](../../archive/research/perf-log.md)). This happens only while an MCP host is
   sending, when the host runs the machine in steps and no real-time guarantee holds. It is the
   one exception to the 8,295-clock limit on spans with interrupts off; a tick with no request
   waiting adds one compare and stays inside the limit.

@@ -9,7 +9,7 @@
 #include <string.h>
 
 /*
- * Opening the slot positions (docs/adr/0034-stack-resident-locals.md, "Opening"). The positions
+ * Opening the slot positions (archive/adr/0034-stack-resident-locals.md, "Opening"). The positions
  * above the arguments do not exist until they are opened, bottom-up. Rather than a LIT 0 for each
  * at entry, the entry opens them as it goes: at each point where it has no temporaries, it looks at
  * the stretch of code up to the next such point. When that stretch ends by storing a value to the

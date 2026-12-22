@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Machine snapshot format v16
 
-Format v16 adds the CPU sequencer of [ADR 0032](../../docs/adr/0032-sequencer.md).
+Format v16 adds the CPU sequencer of [ADR 0032](../../archive/adr/0032-sequencer.md).
 R is the installed RAM size in bytes. The header is `43 33 32 53 10 00 00 00`.
 Values are unsigned little-endian words and unused bits and words are zero.
 

@@ -10,7 +10,7 @@ multiply and the 61b audio DSP. It changes the blitter and its compact
 emulator timing model. The game, library API, CP packet and transfer bus
 are unchanged.
 
-**Status** — Builds 63c through 63g missed timing. [Build 64](compact-64.md)
+**Status** — Builds 63c through 63g missed timing. [Build 64](../../archive/mister-builds/compact-64.md)
 closed timing with the packed blitter, wide multiply and a registered
 SDRAM mask. It booted RAILBALL on a physical MiSTer.
 

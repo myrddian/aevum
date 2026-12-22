@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 build pipeline, from source file to running task</title>
+  <desc id="desc">C and HolyC32 sources pass through cons32cc, which writes one ELF object per file. ld merges one program object with library objects and the C library LIBC.O into a relocatable program file on the FAT disk, and make drives cc and ld by comparing change stamps. The kernel's TaskRun checks the file, places its sections, makes a protected process, binds imports to the slots of kernel exports, applies relocations and starts a task in user mode at __cc_entry.
+    The same compiler, linker and make run on the host and on the machine. Lisp, BASIC and Logo run inside interpreter programs that were themselves built by this pipeline, Lisp compiling to native modules at run time.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+  <text x="40" y="56" class="title">ÆVUM 32 build pipeline</text>
+  <text x="42" y="88" class="sub">From a source file to a running task. The same compiler, linker and make run on the host and on the machine.</text>
+
+  <text x="40" y="136" class="tag">COMPILED AHEAD OF TIME · C AND HOLYC32</text>
+
+  <!-- make -->
+  <rect x="340" y="156" width="840" height="100" rx="12" class="out"/>
+  <text x="360" y="190" class="head">make</text>
+  <text x="440" y="190" class="pin">MAKEFILE</text>
+  <text x="360" y="218" class="sub">Rebuilds a target when it is missing or a dependency's change stamp is newer.</text>
+  <text x="360" y="242" class="sub">Runs each command as a task, one at a time, and stops at the first failure.</text>
+  <path d="M470 256 V 296" class="ctl"/>
+  <path d="M1050 256 V 296" class="ctl"/>
+
+  <!-- pipeline row -->
+  <rect x="40" y="300" width="250" height="260" rx="12" class="io"/>
+  <text x="60" y="336" class="head">Sources</text>
+  <text x="60" y="372" class="pin">hello.c</text>
+  <text x="60" y="398" class="pin">util.HC</text>
+  <text x="60" y="424" class="pin">greet.h</text>
+  <text x="60" y="462" class="sub">.HC is HolyC32,</text>
+  <text x="60" y="486" class="sub">anything else is C.</text>
+  <text x="60" y="518" class="sub">Headers: -I dirs,</text>
+  <text x="60" y="542" class="sub">then /SYS/INCLUDE.</text>
+
+  <rect x="340" y="300" width="260" height="260" rx="12" class="cpu"/>
+  <text x="360" y="336" class="head">cons32cc</text>
+  <text x="360" y="372" class="pin">cc FILE</text>
+  <text x="360" y="410" class="sub">Preprocess and parse</text>
+  <text x="360" y="434" class="sub">C99 subset or HolyC32.</text>
+  <text x="360" y="466" class="sub">SSA, stack-resident</text>
+  <text x="360" y="490" class="sub">locals, peephole.</text>
+  <text x="360" y="522" class="sub">Packed native v7 code.</text>
+
+  <rect x="650" y="300" width="220" height="260" rx="12" class="mem"/>
+  <text x="670" y="336" class="head">ELF object</text>
+  <text x="670" y="372" class="pin">hello.o</text>
+  <text x="670" y="410" class="sub">One per source file.</text>
+  <text x="670" y="442" class="sub">ELF32, e_machine</text>
+  <text x="670" y="466" class="sub">0xC032.</text>
+  <text x="670" y="498" class="sub">R_CONS32_32</text>
+  <text x="670" y="522" class="sub">relocations.</text>
+
+  <rect x="920" y="300" width="260" height="260" rx="12" class="cpu"/>
+  <text x="940" y="336" class="head">ld</text>
+  <text x="940" y="372" class="pin">ld -o HELLO *.o</text>
+  <text x="940" y="410" class="sub">One program object,</text>
+  <text x="940" y="434" class="sub">library objects,</text>
+  <text x="940" y="458" class="sub">then the C library.</text>
+  <text x="940" y="490" class="sub">Unresolved names stay</text>
+  <text x="940" y="514" class="sub">as kernel imports.</text>
+
+  <rect x="1230" y="300" width="330" height="260" rx="12" class="mem"/>
+  <text x="1250" y="336" class="head">Program file</text>
+  <text x="1250" y="372" class="pin">/SRC/T/HELLO</text>
+  <text x="1250" y="410" class="sub">A relocatable ELF program</text>
+  <text x="1250" y="434" class="sub">object on the FAT disk.</text>
+  <text x="1250" y="466" class="sub">__cc_entry at .text offset 0.</text>
+  <text x="1250" y="498" class="sub">System programs in /BIN,</text>
+  <text x="1250" y="522" class="sub">demos in /DEMO.</text>
+
+  <path d="M290 430 H 336" class="data"/>
+  <path d="M600 430 H 646" class="data"/>
+  <path d="M870 430 H 916" class="data"/>
+  <path d="M1180 430 H 1226" class="data"/>
+
+  <!-- where the tools run -->
+  <text x="40" y="606" class="tag">WHERE THE TOOLS RUN</text>
+  <rect x="40" y="622" width="390" height="210" rx="12" class="io"/>
+  <text x="60" y="658" class="head">On the host</text>
+  <text x="60" y="692" class="pin">build/cons32cc</text>
+  <text x="60" y="716" class="pin">build/cons32-ld</text>
+  <text x="60" y="740" class="pin">build/cons32-make</text>
+  <text x="60" y="776" class="sub">cons32-disk put copies each</text>
+  <text x="60" y="800" class="sub">program into the disk image.</text>
+
+  <rect x="450" y="622" width="390" height="210" rx="12" class="cpu"/>
+  <text x="470" y="658" class="head">On ÆVUM 32</text>
+  <text x="470" y="692" class="pin">/BIN/CC  /BIN/LD  /BIN/MAKE</text>
+  <text x="470" y="730" class="sub">The same sources, built by this</text>
+  <text x="470" y="754" class="sub">pipeline. Output goes straight</text>
+  <text x="470" y="778" class="sub">to the disk. Libraries come</text>
+  <text x="470" y="802" class="sub">from /SYS/LIB.</text>
+
+  <!-- libraries -->
+  <text x="880" y="606" class="tag">LINKED IN BY LD</text>
+  <rect x="880" y="622" width="300" height="210" rx="12" class="out"/>
+  <text x="900" y="658" class="head">Libraries</text>
+  <text x="900" y="692" class="pin">/SYS/LIB/LIBC.O</text>
+  <text x="900" y="716" class="sub">in every program.</text>
+  <text x="900" y="750" class="pin">LIBGUI.O  LIBGFX.O</text>
+  <text x="900" y="774" class="pin">LIBSND.O  ...</text>
+  <text x="900" y="806" class="sub">named on the ld line.</text>
+  <path d="M1110 622 V 564" class="data"/>
+
+  <!-- TaskRun -->
+  <text x="1230" y="606" class="tag">LOADED BY THE KERNEL</text>
+  <rect x="1230" y="622" width="330" height="210" rx="12" class="snd"/>
+  <text x="1250" y="658" class="head">TaskRun</text>
+  <text x="1250" y="690" class="sub">1  Read and check the ELF.</text>
+  <text x="1250" y="716" class="sub">2  Place them at 00010000.</text>
+  <text x="1250" y="742" class="sub">3  Bind imports to slots.</text>
+  <text x="1250" y="768" class="sub">4  Apply relocations.</text>
+  <text x="1250" y="794" class="sub">5  Enter user mode at __cc_entry,</text>
+  <text x="1250" y="816" class="sub">     which calls main.</text>
+  <path d="M1500 560 V 618" class="signal"/>
+
+  <!-- run-time languages -->
+  <text x="40" y="896" class="tag">COMPILED OR INTERPRETED AT RUN TIME</text>
+  <rect x="40" y="912" width="500" height="220" rx="12" class="gfx"/>
+  <text x="60" y="948" class="head">Lisp</text>
+  <text x="130" y="948" class="pin">/BIN/LISP</text>
+  <text x="60" y="980" class="sub">REPL, FILE.LSP, the desktop Listener, EMACS.</text>
+  <text x="60" y="1010" class="sub">The Lisp compiler turns each DEFUN into native</text>
+  <text x="60" y="1034" class="sub">v7 code in a C32M module, cached in /LISP/RUN.</text>
+  <text x="60" y="1066" class="sub">:save writes the whole world as a band:</text>
+  <text x="60" y="1094" class="pin">/SYS/LISP/WORLD.A  WORLD.B</text>
+
+  <rect x="560" y="912" width="320" height="220" rx="12" class="snd"/>
+  <text x="580" y="948" class="head">BASIC</text>
+  <text x="660" y="948" class="pin">/BIN/BASIC</text>
+  <text x="580" y="980" class="sub">BASIC&gt; prompt or FILE.BAS.</text>
+  <text x="580" y="1010" class="sub">Numbered lines, run by an</text>
+  <text x="580" y="1034" class="sub">interpreter written in C.</text>
+  <text x="580" y="1066" class="sub">Signed 32-bit integers,</text>
+  <text x="580" y="1090" class="sub">up to 256 lines.</text>
+
+  <rect x="900" y="912" width="310" height="220" rx="12" class="mem"/>
+  <text x="920" y="948" class="head">Logo</text>
+  <text x="990" y="948" class="pin">/BIN/LOGO</text>
+  <text x="920" y="980" class="sub">Prompt, editor, lessons</text>
+  <text x="920" y="1004" class="sub">and a step debugger.</text>
+  <text x="920" y="1034" class="sub">Interpreted in C, with</text>
+  <text x="920" y="1058" class="sub">numbers in thousandths.</text>
+  <text x="920" y="1090" class="pin">/WORK/LOGO/*.LGO</text>
+
+  <rect x="1230" y="912" width="330" height="220" rx="12" class="out"/>
+  <text x="1250" y="948" class="head">All three</text>
+  <text x="1250" y="980" class="sub">are C programs built by the</text>
+  <text x="1250" y="1004" class="sub">pipeline above and started</text>
+  <text x="1250" y="1028" class="sub">by TaskRun. Their source</text>
+  <text x="1250" y="1052" class="sub">files are read at run time,</text>
+  <text x="1250" y="1076" class="sub">never passed to cons32cc.</text>
+  <path d="M1395 832 V 908" class="ctl"/>
+
+  <!-- legend -->
+  <path d="M40 1176 H 100" class="data"/>
+  <text x="112" y="1182" class="sub">files produced and consumed</text>
+  <path d="M370 1176 H 430" class="signal"/>
+  <text x="442" y="1182" class="sub">loaded and run</text>
+  <path d="M600 1176 H 660" class="ctl"/>
+  <text x="672" y="1182" class="sub">runs or starts</text>
+</svg>

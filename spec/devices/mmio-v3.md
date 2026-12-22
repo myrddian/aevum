@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v3
 
-Peripherals v3 extends [v2](mmio-v2.md) with the sound device from [ADR 0012](../../docs/adr/0012-sound-system.md) and a sixth interrupt source. The eight v1 audio voices at `F0053000–F005303F` are retired and every access to that range returns bus ERROR. Other v2 devices retain their register and timing contracts.
+Peripherals v3 extends [v2](mmio-v2.md) with the sound device from [ADR 0012](../../archive/adr/0012-sound-system.md) and a sixth interrupt source. The eight v1 audio voices at `F0053000–F005303F` are retired and every access to that range returns bus ERROR. Other v2 devices retain their register and timing contracts.
 
 The bus evaluates the request, then advances the CPU, then ticks the devices. A register or sample RAM write completed on edge e is visible to the sound engine on that edge. All sound registers require aligned full-word accesses. An unassigned offset, write to a read-only register or out-of-range write returns ERROR and changes nothing.
 

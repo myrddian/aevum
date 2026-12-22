@@ -5,7 +5,7 @@
 
 """TERM against a text pane on the V2 desktop: a key's echo, one scrolled line, a whole redraw and a
 flood, in a full-height window of 80 x 42 cells, and an idle desktop's CPU; for TERM also a whole-screen
-selection and Page Up with it shown. A measurement, not a test (docs/research/perf-log.md, "TERM").
+selection and Page Up with it shown. A measurement, not a test (archive/research/perf-log.md, "TERM").
 
 Both runs boot the same image, TERM=ON and a TERM=OFF copy (make/gui.mk), so DESKTOP's boot console
 window is a TERM or a text pane in the same place. The window is moved to the top left and sized to

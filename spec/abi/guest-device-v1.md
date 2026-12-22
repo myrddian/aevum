@@ -10,7 +10,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 The graphics and sound libraries share this ABI for guest C, HolyC32 and typed Lisp calls.
 Each exposes its own functions and resource handles. The common definitions are in
 `<cons32_device.h>`, available from `/SYS/INCLUDE` on the guest.
-[ADR 0020](../../docs/adr/0020-guest-device-libraries.md)
+[ADR 0020](../../archive/adr/0020-guest-device-libraries.md)
 
 ## Calls and storage
 
@@ -72,7 +72,7 @@ run LD -o APP app.o /SYS/LIB/LIBGFX.O /SYS/LIB/LIBSND.O
 ```
 
 The application includes the libraries it uses. The existing ELF relocation and symbol rules
-apply. [ELF linker](elf-v1.md#ld)
+apply. [ELF linker](elf-v1.md#merged-objects)
 
 `make test-device-abi` compiles and links the same sources on the host and under the guest
 kernel, then compares the intermediate and final ELF files byte for byte. C and HolyC32 guest

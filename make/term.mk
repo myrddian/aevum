@@ -3,7 +3,7 @@
 # Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
 # See LICENSE for the terms governing use, modification, and redistribution.
 
-# TERM, the LIBKIT terminal (system/term, docs/superpowers/specs/2026-12-19-terminal-app-design.md): it owns
+# TERM, the LIBKIT terminal (system/term, archive/designs/2026-12-19-terminal-app-design.md): it owns
 # a console, runs a program on it and draws its cells as draw lists. It is /BIN/TERM on system-v2.img.
 
 TERM_PARTS = term view history select ink keys wait

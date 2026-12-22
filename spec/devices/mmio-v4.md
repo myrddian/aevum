@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v4
 
-Peripherals v4 extends [v3](mmio-v3.md) with the graphics device and vertical-blank interrupt defined by [ADR 0013](../../docs/adr/0013-graphics-device.md). [Bus memory v3](../bus/memory-v3.md) defines the addresses, lane rules and timing of graphics memory accesses.
+Peripherals v4 extends [v3](mmio-v3.md) with the graphics device and vertical-blank interrupt defined by [ADR 0013](../../archive/adr/0013-graphics-device.md). [Bus memory v3](../bus/memory-v3.md) defines the addresses, lane rules and timing of graphics memory accesses.
 
 ## Raster modes
 
@@ -183,7 +183,7 @@ The composition `cons32_video_compose` runs in C and is the only path that turns
    - (rx, ry) lies inside the scene rectangle `[OX, OX + s × SCENE_W) × [OY, OY + s × SCENE_H)`, where s is 1 or 2.
 
    The scene pixel is `front[640 × ((ry − OY) / s) + (rx − OX) / s]`, colored through the display scene palette.
-3. In raster 0, draw the text plane on top in MODE 1 or 2 exactly as [peripherals v2](../devices/mmio-v2.md#text-mode) defines. MODE 1 is opaque, so it hides the raster and the scene.
+3. In raster 0, draw the text plane on top in MODE 1 or 2 exactly as [peripherals v2](mmio-v2.md#text-mode) defines. MODE 1 is opaque, so it hides the raster and the scene.
 
 SCENE_W and SCENE_H in step 2 are the scene size **of the front buffer**. They are recorded at publish so that a SCENE_SIZE write for the next scene cannot distort the current one.
 

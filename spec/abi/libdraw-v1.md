@@ -8,8 +8,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBDRAW v1 · Indexed drawing on a CORE frame
 
 **Guest ABI · 13 December 2026.** This specification uses the
-[CORE recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
-under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md).
+[CORE recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md).
 The existing [LIBG2 draw list](libg2-v1.md#the-draw-list) keeps its ABI.
 
 LIBDRAW records 8-bit indexed drawing operations in application order.

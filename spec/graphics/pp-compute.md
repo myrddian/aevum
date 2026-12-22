@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Compact V2 pixel computation
 
-This is the implementation contract for [ADR 0064](../../docs/adr/0064-four-lane-pp-compute.md).
+This is the implementation contract for [ADR 0064](../../archive/adr/0064-four-lane-pp-compute.md).
 It extends the [pixel instruction set](pixel-processor-v1.md) and [command list](command-list-v1.md).
 Read the capability word at F005C370 before emitting extensions. Bit 0 advertises
 extended programs and numerical bands. An absent register means unsupported.
@@ -76,7 +76,7 @@ true-colour raster pages flip. Other numerical targets do not.
 ## True-colour raster
 
 Capability bit 5 advertises the true-colour raster of
-[ADR 0071](../../docs/adr/0071-true-colour-desktop.md). RASTER bit 1 at
+[ADR 0071](../../archive/adr/0071-true-colour-desktop.md). RASTER bit 1 at
 F005C010 selects it. A raster page then holds little-endian XRGB8888 words,
 `0x00RRGGBB`, packed with a stride of four bytes per pixel: 2,560 bytes at
 640 × 480 and 4,096 at 1024 × 768. Each

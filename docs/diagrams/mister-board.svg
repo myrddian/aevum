@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1180" viewBox="0 0 1700 1180" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 on the DE10-Nano: board-level structure</title>
+  <desc id="desc">The Cyclone V SoC holds the ARM hard processor system (HPS) and the FPGA fabric. The HPS runs the MiSTer menu, reads files from the SD card and USB input, and owns the DDR3 controller. In the fabric, the MiSTer framework's hps_io carries downloads, disk blocks for ten image slots and input to the emu wrapper, the sysmem bridge connects graphics to DDR3, and the scaler and audio output drive HDMI and audio. The emu wrapper holds the PLL, the board synchronisers, the input adapters and the ÆVUM 32 machine, whose SDRAM port drives the external SDRAM board.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+      .mid { text-anchor: middle }
+      .edge { text-anchor: end }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .chip { fill: none; stroke: #122c43; stroke-width: 2.4 }
+      .fabric { fill: none; stroke: #728ca2; stroke-width: 2; stroke-dasharray: 10 6 }
+      .wrap { fill: #f8fbff; stroke: #3976b2; stroke-width: 2 }
+      .machine { fill: #fdfeff; stroke: #3976b2; stroke-width: 2.4 }
+      .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text class="title" x="40" y="60">ÆVUM 32 on the DE10-Nano</text>
+  <text class="sub" x="40" y="96">The core sits inside the MiSTer framework. The HPS serves files, disks and input. Graphics memory is DDR3 through the HPS; main RAM is the SDRAM board.</text>
+
+  <!-- Off-chip, left -->
+  <rect class="out" x="40" y="230" width="180" height="90" rx="12"/>
+  <text class="head mid" x="130" y="264">SD card</text>
+  <text class="sub mid" x="130" y="292">core, images, disks</text>
+
+  <rect class="out" x="40" y="370" width="180" height="90" rx="12"/>
+  <text class="head mid" x="130" y="404">USB input</text>
+  <text class="sub mid" x="130" y="432">keys, mouse, pads</text>
+
+  <rect class="mem" x="40" y="930" width="180" height="90" rx="12"/>
+  <text class="head mid" x="130" y="964">DDR3</text>
+  <text class="sub mid" x="130" y="992">1 GiB, on HPS</text>
+
+  <!-- Chip -->
+  <rect class="chip" x="240" y="130" width="1220" height="1000" rx="16"/>
+  <text class="tag" x="258" y="158">CYCLONE V SOC 5CSEBA6U23I7</text>
+
+  <!-- HPS -->
+  <rect class="io" x="260" y="200" width="180" height="830" rx="12"/>
+  <text class="head mid" x="350" y="240">HPS</text>
+  <text class="sub mid" x="350" y="268">dual Cortex-A9</text>
+  <text class="sub mid" x="350" y="292">MiSTer menu</text>
+  <text class="sub mid" x="350" y="316">loads files</text>
+  <text class="sub mid" x="350" y="340">serves disks</text>
+  <rect class="mem" x="275" y="935" width="150" height="80" rx="10"/>
+  <text class="med mid" x="350" y="968">DDR3</text>
+  <text class="sub mid" x="350" y="994">controller</text>
+
+  <path class="data" d="M220 275H256"/>
+  <path class="data" d="M220 415H256"/>
+  <path class="data" d="M273 975H224"/>
+
+  <!-- Fabric -->
+  <rect class="fabric" x="500" y="180" width="945" height="935" rx="14"/>
+  <text class="tag" x="518" y="206">FPGA FABRIC</text>
+
+  <!-- Framework, left -->
+  <rect class="out" x="520" y="230" width="160" height="550" rx="12"/>
+  <text class="head mid" x="600" y="266">hps_io</text>
+  <text class="sub mid" x="600" y="294">HPS_BUS link</text>
+  <text class="sub mid" x="600" y="318">menu string</text>
+  <text class="sub mid" x="600" y="342">OSD status</text>
+  <path class="link" d="M440 300H516"/>
+  <path class="link" d="M520 330H444"/>
+
+  <rect class="out" x="520" y="935" width="160" height="80" rx="12"/>
+  <text class="med mid" x="600" y="968">sysmem</text>
+  <text class="sub mid" x="600" y="994">DDR3 bridge</text>
+  <path class="data" d="M520 975H429"/>
+
+  <!-- emu wrapper -->
+  <rect class="wrap" x="790" y="225" width="360" height="870" rx="14"/>
+  <text class="tag" x="806" y="250">EMU · BOARD WRAPPER</text>
+
+  <rect class="cpu" x="805" y="265" width="160" height="70" rx="10"/>
+  <text class="med mid" x="885" y="294">mem_pll</text>
+  <text class="sub mid" x="885" y="320">five clocks</text>
+  <rect class="io" x="975" y="265" width="160" height="70" rx="10"/>
+  <text class="med mid" x="1055" y="294">board_sync</text>
+  <text class="sub mid" x="1055" y="320">reset, LEDs</text>
+
+  <rect class="io" x="805" y="350" width="330" height="70" rx="10"/>
+  <text class="med mid" x="970" y="379">Input adapters</text>
+  <text class="sub mid" x="970" y="405">keyboard, mouse, four gamepads</text>
+  <path class="data" d="M680 385H801"/>
+  <text class="sub" x="690" y="377">input</text>
+  <path class="data" d="M970 420V438"/>
+
+  <!-- Machine -->
+  <rect class="machine" x="805" y="440" width="330" height="640" rx="12"/>
+  <text class="med mid" x="970" y="470">ÆVUM 32 machine</text>
+  <text class="pin mid" x="970" y="494">cons32_machine</text>
+
+  <rect class="io" x="825" y="515" width="290" height="60" rx="10"/>
+  <text class="med mid" x="970" y="541">Loaders</text>
+  <text class="sub mid" x="970" y="563">microcode, native, ROM</text>
+  <path class="data" d="M680 545H821"/>
+  <text class="sub" x="690" y="537">downloads</text>
+
+  <rect class="cpu" x="825" y="590" width="290" height="100" rx="10"/>
+  <text class="med mid" x="970" y="620">CPU and CSC</text>
+  <text class="sub mid" x="970" y="646">MMU, caches, RAM cache,</text>
+  <text class="sub mid" x="970" y="670">two DMA lists</text>
+
+  <rect class="io" x="825" y="705" width="290" height="60" rx="10"/>
+  <text class="med mid" x="970" y="731">Storage slot</text>
+  <text class="sub mid" x="970" y="753">I/O adapter, ten disks</text>
+  <path class="data" d="M680 722H821"/>
+  <text class="sub" x="690" y="714">blocks</text>
+  <path class="data" d="M825 750H684"/>
+
+  <rect class="snd" x="825" y="780" width="290" height="60" rx="10"/>
+  <text class="med mid" x="970" y="806">Sound slot</text>
+  <text class="sub mid" x="970" y="828">PCM voices and synth</text>
+
+  <rect class="io" x="825" y="855" width="290" height="60" rx="10"/>
+  <text class="med mid" x="970" y="881">System slot</text>
+  <text class="sub mid" x="970" y="903">events, boot console</text>
+
+  <rect class="gfx" x="825" y="930" width="290" height="60" rx="10"/>
+  <text class="med mid" x="970" y="956">Graphics slot</text>
+  <text class="sub mid" x="970" y="978">V2 engine</text>
+  <path class="data" d="M825 975H684"/>
+  <text class="sub" x="690" y="967">VRAM</text>
+
+  <rect class="mem" x="825" y="1005" width="290" height="60" rx="10"/>
+  <text class="med mid" x="970" y="1031">SDRAM port</text>
+  <text class="sub mid" x="970" y="1053">96 MHz controller</text>
+
+  <!-- Framework, right -->
+  <rect class="out" x="1215" y="775" width="210" height="70" rx="12"/>
+  <text class="med mid" x="1320" y="804">audio_out</text>
+  <text class="sub mid" x="1320" y="830">own audio clock</text>
+  <path class="data" d="M1115 810H1211"/>
+  <text class="sub" x="1156" y="802">audio</text>
+
+  <rect class="out" x="1215" y="860" width="210" height="140" rx="12"/>
+  <text class="med mid" x="1320" y="912">HDMI scaler</text>
+  <text class="sub mid" x="1320" y="938">console or frame,</text>
+  <text class="sub mid" x="1320" y="962">switched at blank</text>
+  <path class="data" d="M1115 885H1211"/>
+  <text class="sub" x="1156" y="877">VGA</text>
+  <path class="data" d="M1115 960H1211"/>
+  <text class="sub" x="1156" y="952">FB</text>
+
+  <!-- Legend -->
+  <rect class="out" x="1215" y="230" width="210" height="250" rx="12"/>
+  <text class="tag" x="1233" y="262">LEGEND</text>
+  <rect class="out" x="1233" y="282" width="34" height="24" rx="5"/>
+  <text class="sub" x="1279" y="300">framework</text>
+  <rect class="wrap" x="1233" y="318" width="34" height="24" rx="5"/>
+  <text class="sub" x="1279" y="336">ÆVUM core</text>
+  <path class="link" d="M1233 378H1283"/>
+  <text class="sub" x="1293" y="383">host link</text>
+  <path class="data" d="M1233 418H1283"/>
+  <text class="sub" x="1293" y="423">data</text>
+  <text class="sub" x="1233" y="460">Dashed: FPGA fabric</text>
+
+  <!-- Off-chip, right -->
+  <rect class="snd" x="1500" y="765" width="170" height="90" rx="12"/>
+  <text class="head mid" x="1585" y="800">Audio</text>
+  <text class="sub mid" x="1585" y="828">HDMI and analog</text>
+  <path class="data" d="M1425 810H1496"/>
+
+  <rect class="out" x="1500" y="880" width="170" height="90" rx="12"/>
+  <text class="head mid" x="1585" y="916">HDMI</text>
+  <text class="sub mid" x="1585" y="944">display</text>
+  <path class="data" d="M1425 925H1496"/>
+
+  <rect class="mem" x="1500" y="1000" width="170" height="110" rx="12"/>
+  <text class="head mid" x="1585" y="1034">SDRAM</text>
+  <text class="sub mid" x="1585" y="1062">128 MiB board</text>
+  <text class="sub mid" x="1585" y="1086">2 × AS4C32M16SB</text>
+  <path class="data" d="M1115 1035H1496"/>
+  <text class="sub" x="1240" y="1027">SDRAM bus and clock</text>
+</svg>

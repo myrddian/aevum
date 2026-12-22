@@ -7,7 +7,7 @@
 #include "ssa_lower.h"
 
 /*
- * Block parameters at edges (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 4):
+ * Block parameters at edges (archive/designs/2026-11-30-compiler-ssa-design.md, step 4):
  * each predecessor writes its successors' parameters with one parallel copy. A move whose source
  * already shares its parameter's home (ssa_alloc.c gives a value and the parameter it is passed to
  * one home where it may) costs nothing. The others run one at a time, each one whose home no

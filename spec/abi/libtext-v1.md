@@ -8,8 +8,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # LIBTEXT v1 · Text runs and shared glyph masks
 
 **Guest ABI · 13 December 2026.** This specification uses the
-[CORE recording contract](../../docs/superpowers/specs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
-under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md).
+[CORE recording contract](../../archive/designs/2026-12-13-graphics-core-and-g2-design.md#specialist-recording-contract)
+under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md).
 The [existing LIBG2 text commands](libg2-v1.md#text-commands) keep their ABI.
 
 LIBTEXT turns a sequence of glyph indices into one reusable monochrome

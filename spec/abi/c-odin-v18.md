@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ABI v18 extends [ABI v17](c-odin-v17.md) with Blitter v2, the descriptor queue, the raster regions
 and the display Copper targets of [peripherals v11](../devices/mmio-v11.md)
-([ADR 0031](../../docs/adr/0031-blitter-v2.md)). `cons32_cpu_abi_version()` reports 18, and Odin
+([ADR 0031](../../archive/adr/0031-blitter-v2.md)). `cons32_cpu_abi_version()` reports 18, and Odin
 checks for 18 before allocating CPU storage. Every v17 entry point keeps its signature, and no
 entry point is added or removed.
 

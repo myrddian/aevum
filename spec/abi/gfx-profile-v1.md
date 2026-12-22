@@ -189,7 +189,7 @@ Run `PATH="/usr/bin:$PATH" make bench-banks-v2`. For offline replay alone, run
 bench executable built. Standalone synthetic cases run with `odin test tools/bankbench`.
 The [layout sweep](../../tools/bankbench/layout.odin) emits one row per frame,
 memory and layout. The driver checks the frame and sample counts and the original
-bank-conflict counters against the JSONL. The [measurement](../../docs/research/perf-log.md#pp-tram-banking)
+bank-conflict counters against the JSONL. The [measurement](../../archive/research/perf-log.md#pp-tram-banking)
 defines the timing assumptions and the paired layouts. No throughput threshold applies.
 
 ## Optional PP refill trace v1
@@ -221,7 +221,7 @@ each variant against the host profile for issued words, barrier count and total
 charged fill bytes. In the CSV, `clocks` sums `issued`, `reads`, `latency`,
 `dependency`, `blocked` and `drain`. The `overlap` column counts clocks that
 service a read during a write. It is already included. The [experiment
-notes](../../docs/research/perf-log.md#pp-bank-refill-schedules) define the schedules.
+notes](../../archive/research/perf-log.md#pp-bank-refill-schedules) define the schedules.
 
 ### Offline PP group replay
 
@@ -237,7 +237,7 @@ The decoder checks command boundaries, group lengths and frame markers.
 stages. The columns no longer sum to elapsed time. `isolated` counts groups held
 apart on misses or ROWTAB activity. `batches` counts sets of groups walked together,
 and `launch_wait` counts clocks waiting to reuse a slot or consume a map result.
-The [schedule comparison](../../docs/research/perf-log.md#pp-groups-in-flight)
+The [schedule comparison](../../archive/research/perf-log.md#pp-groups-in-flight)
 holds the captured cache decisions fixed and checks the serial control against the
 split refill replay for each frame and policy.
 

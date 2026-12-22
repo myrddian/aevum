@@ -25,7 +25,7 @@ ODIN_STYLE = -strict-style -vet-tabs -disallow-do
 
 C_HEADERS = $(wildcard hardware/include/*.h hardware/cpu/*.h hardware/memory/*.h hardware/devices/*.h)
 # The CPU and its run loop are archived as one translation unit, build/cpu-unit.o, so the compiler
-# can inline the many small per-edge routines across files (docs/research/emulator-perf-2026-11-29.md).
+# can inline the many small per-edge routines across files (archive/research/emulator-perf-2026-11-29.md).
 # Each file is still compiled on its own, so it keeps standing alone. File-local names and
 # differing macros must not clash across hardware/cpu and hardware/memory.
 CPU_UNIT_SOURCES = $(sort $(wildcard hardware/cpu/*.c hardware/memory/*.c))
@@ -1496,9 +1496,9 @@ $(LOADER_BENCH_OBJECTS):
 $(eval $(call kernel_image,kernel-loader-bench,$(KERNEL_CORE_SOURCES) tests/kernel/loader_bench.c \
                             $(LOADER_BENCH_OBJECTS)))
 
-# Protected programs (ADR 0069, spec/abi/kernel-v16.md) are built only into kernels that ask for
-# them, so the default kernel keeps booting physical on the stock microcode. The test kernel runs
-# the embedded ptest program on stack-v6-mmu (fpga/test/compact/test.sh --mmu).
+# The default kernel includes the protected sources (ADR 0069, spec/abi/kernel-v16.md) and runs
+# programs protected. The test kernel runs the embedded ptest program on stack-v6-mmu
+# (fpga/test/compact/test.sh --mmu).
 KERNEL_PROTECTED_SOURCES = $(wildcard kernel/protected/*.c)
 PTEST_SOURCES = tests/kernel/protected/ptest.c tests/kernel/protected/ptest_graphics.c \
                 tests/kernel/protected/ptest_transfers.c tests/kernel/protected/ptest_raw.HC
@@ -2779,6 +2779,7 @@ compare-flux compare-duel-gfx compare-duel-v2: build/gfxid/launch build/cons32-g
 
 check:
 	sh scripts/check-structure.sh
+	python3 scripts/check-docs.py
 
 # make test is the per-commit suite: check and every suite under 60 seconds on the owner's Mac.
 # make test-slow holds the rest, and make test-all runs test, test-slow and test-desktop before a

@@ -5,8 +5,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # CONS-32 kernel ABI v16 · Protected programs and system calls (ADR 0069, first release)
 
-**First release.** This is stage 3 of [ADR 0069](../../docs/adr/0069-resumable-protected-entry.md),
-step 1 and the start of steps 3 to 5 of the [migration plan](../../docs/research/compact-mmu-software.md).
+**First release.** This is stage 3 of [ADR 0069](../../archive/adr/0069-resumable-protected-entry.md),
+step 1 and the start of steps 3 to 5 of the [migration plan](../../archive/research/compact-mmu-software.md).
 It adds no export and moves none: [kernel v15](kernel-v15.md) and every earlier version are
 unchanged, and the default kernel still boots in physical mode on the stock microcode. A kernel
 built with `KERNEL_PROTECTED_SOURCES` (today only `build/kernel-protected-test.c32n`) can also run

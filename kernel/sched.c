@@ -25,7 +25,7 @@
 #define IRQ_TIMER_0 1u
 
 /* __shared marks what the interrupt handler or a switch to another task writes behind the code's
- * back (docs/adr/0035-value-model.md#the-audit): each is read fresh at every use. */
+ * back (archive/adr/0035-value-model.md#the-audit): each is read fresh at every use. */
 static Task *idle_task;
 Task *__shared sched_running; /* the running task, which kernel.h shares so the console reads it */
 static uint32_t depth;

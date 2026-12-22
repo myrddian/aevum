@@ -16,7 +16,7 @@ shows both source trees and the latest action chosen by each robot.
 
 ## Build and play
 
-Build and boot the [standard system disk](../../../README.md#start-the-lisp-repl).
+Build and boot the [standard system disk](../../../docs/guide/lisp.md#start-the-lisp-repl).
 At the guest shell, enter `run robolisp`.
 
 The image build compiles the trainer, demo orchestration and their initializers into
@@ -92,7 +92,7 @@ pipelined V2 renderers with V1 at kickoff and every tick through full time.
 
 ## Simulation and evolution
 
-The [rules plan](../../../docs/superpowers/plans/2026-11-28-robo-soccer.md)
+The [rules plan](../../../archive/plans/2026-11-28-robo-soccer.md)
 maps the RoboCupJunior Entry 1v1 rules into the demo. Matches use two
 five-second halves at 60 fixed physics ticks per second. Each candidate gets
 paired starts against all three baseline bots. Win, draw, and loss score three,
@@ -124,7 +124,7 @@ To check the compact guest, build `build/cons32-mcp`, `build/kernel.c32n` and
 python3 -B tests/integration/robo_soccer_compact.py build/cons32-mcp build/kernel.c32n build/shell.img
 ```
 
-See the [performance profile](../../../docs/research/robo-soccer-performance.md)
+See the [performance profile](../../../archive/research/robo-soccer-performance.md)
 for measured guest clocks, generated instructions, and CPU and compiler experiments.
 
 <!--

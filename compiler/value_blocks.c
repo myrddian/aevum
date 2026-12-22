@@ -10,7 +10,7 @@
 #include <stdlib.h>
 
 /* Walks the blocks of the function's control-flow graph (ssa.h) in order and gives each its
- * starting state (docs/adr/0035-value-model.md#3-the-value-state-table):
+ * starting state (archive/adr/0035-value-model.md#3-the-value-state-table):
  *
  *   after a conditional branch, with no label   the state of the branch, stack and all
  *   a join or a branch target                   the meet of its predecessors' exit states

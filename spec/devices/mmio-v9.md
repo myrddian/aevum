@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v9
 
-Peripherals v9 extends [v8](mmio-v8.md) with a register that reports the block medium's size ([ADR 0023, amendment](../../docs/adr/0023-32mib-disk.md#amendment-geometry-is-data-not-constants)). Every other device, and every other part of the block medium, keeps its v8 contract.
+Peripherals v9 extends [v8](mmio-v8.md) with a register that reports the block medium's size ([ADR 0023, amendment](../../archive/adr/0023-32mib-disk.md#amendment-geometry-is-data-not-constants-2026-11-28)). Every other device, and every other part of the block medium, keeps its v8 contract.
 
 ## Block medium
 

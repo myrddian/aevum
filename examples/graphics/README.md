@@ -61,7 +61,7 @@ checks that the transfer progresses while it builds its collision map.
 
 The benchmark saw a 27% shorter joint upload and computation window with 64 KiB
 already staged. The preparation cost reversed the gain when charged to the same
-window. For small ordinary uploads, use `gfx_tile_upload`. [Tile benchmark](../../docs/research/sequencer-tile-upload.md)
+window. For small ordinary uploads, use `gfx_tile_upload`. [Tile benchmark](../../archive/research/sequencer-tile-upload.md)
 
 ## Change a room’s palette and display layout together
 
@@ -73,7 +73,7 @@ after terminal completion. The runnable example changes the scene palette and
 presentation origin together and demonstrates cancelling a second armed update.
 
 Use this operation for coordinated frame changes. For a small isolated palette
-edit, `gfx_scene_palette_set` has less setup. [Frame publication benchmark](../../docs/research/sequencer-frame-publication.md)
+edit, `gfx_scene_palette_set` has less setup. [Frame publication benchmark](../../archive/research/sequencer-frame-publication.md)
 
 ## Run the guest example
 

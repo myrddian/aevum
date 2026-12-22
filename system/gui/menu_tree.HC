@@ -13,7 +13,7 @@
 // Windows and a Show item for every frame but DESKTOP. Close
 // Pane stays enabled with nothing focused, when it does nothing, as close does: a menu that followed
 // the focus would be rebuilt, and the bar redrawn, whenever the focus came or went, which cost a
-// minimise a refresh (docs/research/perf-log.md, "Desktop menu items"). The system corner's tree
+// minimise a refresh (archive/research/perf-log.md, "Desktop menu items"). The system corner's tree
 // (syscorner.HC) is the drop-down's pane MENU_SYSTEM.
 
 #define MENU_NEW_SHELL 1
@@ -60,7 +60,7 @@ static U0 MenuItem(class MenuTree *t, U8 *label, I32 command, Bool off)
 // generation, only when it differs, so that an open Desktop menu closes when a frame comes or goes.
 // MenuCheck calls this every frame. Frames are only ever added, never renamed or removed, so an
 // unchanged count means an unchanged menu: rebuilding it every frame cost enough to halve the
-// desktop's console refresh rate (docs/research/perf-log.md, "Desktop menu rebuild").
+// desktop's console refresh rate (archive/research/perf-log.md, "Desktop menu rebuild").
 static U0 MenuDesktopUpdate(class GuiState *g)
 {
     class MenuTree *t = &menu_built;

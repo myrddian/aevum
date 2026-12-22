@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # CONS-32 kernel ABI v15 · Graphics page tracker and device LOST
 
-The kernel implements [ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md)
+The kernel implements [ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md)
 decisions 3 to 5. The compact core relies on the kernel for page exclusion.
 The full reference machine retains independent page checks for comparison.
 

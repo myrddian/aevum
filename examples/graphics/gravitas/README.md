@@ -73,7 +73,7 @@ to try native TEX16 for projection, TEX32 for state and TEX16S for force.
 The guest checks PP capability bit 4 and prints a confirmation when enabled.
 Without that capability it runs the byte baseline. The ordinary demo and
 `bench` keep using byte assembly because the serial gather lost throughput
-in the [RTL comparison](../../../docs/research/machine-review/pp-evolution.md).
+in the [RTL comparison](../../../archive/research/machine-review/pp-evolution.md).
 Both paths keep the repeated gravity loop on single-byte samples.
 
 ## Reading the counters

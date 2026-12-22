@@ -17,7 +17,7 @@ points.
 ## Ownership
 
 CORE owns the working set throughout a managed session. Direct callers
-take exclusive responsibility for it under [ADR 0040](../../docs/adr/0040-graphics-core-and-g2.md#direct-g2-access).
+take exclusive responsibility for it under [ADR 0040](../../archive/adr/0040-graphics-core-and-g2.md#direct-g2-access).
 Enter [raw mode](libg2-v1.md#raw-list-mode) with `g2_open` and
 `g2_raw_begin` before the first write. Never issue direct writes while
 CORE owns the session. Even a valid write can invalidate cached state.
@@ -29,7 +29,7 @@ and publishes a fresh bind frame. A pending desktop handover can return BUSY.
 Within one claim, a managed rebind requires the same graphics epoch
 and a previous managed session. Direct `g2_open` still allows one session
 per claim. After a loan return, normal fresh acquisition rules apply.
-See [ADR 0049](../../docs/adr/0049-managed-graphics-rebind.md).
+See [ADR 0049](../../archive/adr/0049-managed-graphics-rebind.md).
 
 ## Caller contract
 

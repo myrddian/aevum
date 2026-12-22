@@ -11,7 +11,7 @@ The standard SDK and `/SYS/LIB/LIBGFX.O` on the V2 image target V2.
 Use `build/compat/libgfx.o` only for the obsolete `emulator_1` or `emulator_2` profiles. This is the
 only build that binds the V1 driver. Historical plane and scene behavior
 below applies only to emulators exposing those devices.
-See [ADR 0063](../../docs/adr/0063-v2-graphics-sdk.md).
+See [ADR 0063](../../archive/adr/0063-v2-graphics-sdk.md).
 
 The [V2 display](../devices/mister-compact-v2.md) binds only a
 raster pair. It rejects scene, overlay, region and glyph operations and
@@ -22,7 +22,7 @@ boot font. Calling `gfx_font_reload` invalidates cached glyphs. On the obsolete 
 and `emulator_2` profiles, the next use reads writable Font RAM as before.
 
 **Status:** Implemented by Stage 7. This is the library side of
-[ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner).
+[ADR 0038 §7](../../archive/adr/0038-graphics-v2-contract.md#7-software-owner).
 See [Rulings](#rulings) for the implementation decisions.
 
 LIBGFX v3 puts a driver layer under the calls of [LIBGFX v1](libgfx-v1.md) and
@@ -34,7 +34,7 @@ observe a difference, and the new calls. Its companion,
 driver produces.
 
 **The v1 and v2 calls are frozen** (owner, 2026-12-11:
-[ADR 0038 §9](../../docs/adr/0038-graphics-v2-contract.md#9-amendment-the-v1-style-libgfx-calls-are-frozen-owner-2026-12-11)).
+[ADR 0038 §9](../../archive/adr/0038-graphics-v2-contract.md#9-amendment-the-v1-style-libgfx-calls-are-frozen-owner-2026-12-11)).
 They stay on both drivers as a compatibility layer and are not extended. A new graphics feature
 is a call of the V2-native interface, under [New calls](#new-calls). What this page gives for a
 v1 or v2 call under the V2 driver is compatibility for an existing call, [the queue](#the-queue)
@@ -435,7 +435,7 @@ drivers unless it says otherwise, so a program may use them without testing the 
 | `gfx_frame_status(Cons32GfxFrame *out)` | Reports the frame and the last scene |
 | `gfx_scene_submit_next(uint32_t flags, uint32_t *fence)` | Queues a scene after the previous commit starts. V2 buffered owner only |
 
-**`gfx_scene_submit_next`** ([ADR 0039](../../docs/adr/0039-v2-scene-submission.md)).
+**`gfx_scene_submit_next`** ([ADR 0039](../../archive/adr/0039-v2-scene-submission.md)).
 Use 0 for the scene alone or `CONS32_GFX_FLIP` to flip the buffered raster at
 the same publication, even with no new raster drawing. Other flags and a null
 or invalid fence pointer return INVALID. V1, direct, pane and leased scene
@@ -571,7 +571,7 @@ stepped program can call `gfx_wait_frame` once to do this. Recovery can take sev
   It also restores palette entries written through LIBGFX, tile and map uploads, and the last
   submitted owner scene with its scene Copper moves. Later edits stay available to the next
   submit. TRAM residency starts empty.
-- The [restore log](../../docs/superpowers/specs/2026-12-13-libgfx-hold-restore.md) grows in
+- The [restore log](../../archive/designs/2026-12-13-libgfx-hold-restore.md) grows in
   64 KiB pool runs to 2 MiB. Two successive full replacements and flips retire earlier raster
   work. Runs with bitmap uploads stay in order, and drawing into a bitmap prevents further
   retirement. Tile and map copies use up to 320 KiB, with up to another 320 KiB for edits
@@ -602,7 +602,7 @@ on the oracle machine and repeats the cases that fit on the minimum machine.
 Fixtures that access retired addresses directly remain on V1 until the cut-over.
 
 `make bench-libgfx-scenes` reports guest submission and publication times, device frame costs
-and upload rates. See the [measurements](../../docs/research/perf-log.md#stage-7-libgfx-on-both-devices).
+and upload rates. See the [measurements](../../archive/research/perf-log.md#stage-7-libgfx-on-both-devices).
 
 ## Rulings
 

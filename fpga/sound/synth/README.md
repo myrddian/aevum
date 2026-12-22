@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Programmable audio endpoint
 
 [Revision 2 contract](../../../spec/devices/synth-dsp-v2.md) ·
-[Design decision](../../../docs/adr/0061-audio-dsp-v2.md) ·
+[Design decision](../../../archive/adr/0061-audio-dsp-v2.md) ·
 [Test runner](../../test/synth/test.sh)
 
 The compact board now instantiates one synthesis DSP. The factory instrument
@@ -23,7 +23,7 @@ after the twelve-channel scan, then runs the existing filter and master.
 Captured sums survive a delayed scan start. The output is published on the
 following tick. This removes the previous eight-slot mixer walk.
 
-[ADR 0065](../../../docs/adr/0065-factory-scaling.md) gives the factory voices
+[ADR 0065](../../../archive/adr/0065-factory-scaling.md) gives the factory voices
 one shared signed 16-bit by unsigned 8-bit scaler. This isolates the factory
 stereo sums from programmable waveform reads. The earlier standalone results
 below describe the previous shared product.

@@ -9,7 +9,7 @@
 
 #include <stdio.h>
 
-/* The on-chip stack as a register file (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md,
+/* The on-chip stack as a register file (archive/designs/2026-11-30-compiler-ssa-design.md,
  * step 4): a function whose values fit the register budget keeps every one of them on the stack;
  * one whose values do not keeps the most used and sends the rest to the frame; and a value live
  * across a call to a callee deep enough to push it out of the buffer goes to the frame where its

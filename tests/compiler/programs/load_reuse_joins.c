@@ -7,7 +7,7 @@
 // expect: 0xEA984200
 #include "check.h"
 
-/* Joins in the value model (docs/adr/0035-value-model.md#3-the-value-state-table): a value loaded
+/* Joins in the value model (archive/adr/0035-value-model.md#3-the-value-state-table): a value loaded
  * before a join is kept across it only when every path into it has the value and none has
  * stored to it or called anything since. Each function computes a value that a wrong meet would
  * change; the wanted values come from host cc and match a --no-load-reuse build. */

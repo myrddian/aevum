@@ -5,7 +5,7 @@
 set -eu
 tests=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 fpga=$(dirname "$tests")
-contract="$fpga/../docs/adr/0043-copy-only-fpga.md"
+contract="$fpga/../archive/adr/0043-copy-only-fpga.md"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export LC_ALL=C

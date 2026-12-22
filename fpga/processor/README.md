@@ -24,7 +24,7 @@ merged value immediately. A free write edge drains it to the RAM copies.
 Indexed writes use the depth before a push or pop. The stack
 unit also tracks RAM spill and fill boundaries, native return-stack bounds,
 and byte-lane coherence. The bus unit arbitrates the pending transfers with
-explicit memory operations and prefetch. See [ADR 0033](../../docs/adr/0033-stack-exchange.md).
+explicit memory operations and prefetch. See [ADR 0033](../../archive/adr/0033-stack-exchange.md).
 
 ## Connecting the 85-pin interface
 
@@ -89,7 +89,7 @@ and edge events through the terminal clock. Component fixtures exercise bus
 waits and refusals, coherent writes, packed fetch, returns, interrupts and
 faults. Native guests cover near and RAM-backed stack exchange, stack
 underflow and a compiled recursive C function with byte loads and stores.
-See the [test programs and runner](../test/).
+See the [test programs and runner](../test).
 
 ## Four-channel list bus arbitration
 

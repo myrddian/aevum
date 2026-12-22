@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 kernel ABI v5
 
-Kernel ABI v5 adds virtual consoles ([ADR 0027](../../docs/adr/0027-virtual-consoles.md)) to the
+Kernel ABI v5 adds virtual consoles ([ADR 0027](../../archive/adr/0027-virtual-consoles.md)) to the
 [native v6 kernel](packed-native-v6.md), `build/kernel.c32n`, which otherwise keeps the
 [kernel v4 ABI](kernel-v4.md). Existing export
 shims, the info-block version and the task-table format remain stable. A program that runs on one

@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Graphics pixel-processor ISA v1
 
 This document describes the base ISA of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md). For compact PP64,
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). For compact PP64,
 [the compute extension](pp-compute.md) supersedes the base limits with
 16 registers, 256 pairs, two loop levels and capability-selected operations.
 Items marked *ruling* were decided by the writer and are listed under [Rulings](#rulings).
@@ -18,7 +18,7 @@ programmable from this first version. A program is a short straight-line kernel 
 per group of four output pixels. Each program word issues two slots together: a **FETCH** slot
 that samples TRAM, and an **ALU** slot that computes and writes. The fused fetches `TILE` and `SPR`
 reproduce the V1 background and sprite rules of the
-[graphics design](../../docs/superpowers/specs/2026-11-26-graphics-design.md) exactly, so V1 scenes
+[graphics design](../../archive/designs/2026-11-26-graphics-design.md) exactly, so V1 scenes
 come out byte for byte.
 
 The [command-list ISA](command-list-v1.md) selects programs, binds surfaces and uniforms, and

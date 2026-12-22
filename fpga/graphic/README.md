@@ -7,12 +7,12 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Intro to V2 and Architecture
 
-For the implemented MiSTer compact profile, see the [graphics block diagram](../../docs/research/machine-review/compact-graphics.svg),
-[CP, PP, blitter and memory interfaces](../../docs/research/machine-review/compact-graphics.md),
-[CP decode and dispatch](../../docs/research/machine-review/compact-cp.md)
-and [four-lane PP pipeline](../../docs/research/machine-review/compact-pp.md).
+For the implemented MiSTer compact profile, see the [graphics block diagram](../../archive/research/machine-review/compact-graphics.svg),
+[CP, PP, blitter and memory interfaces](../../archive/research/machine-review/compact-graphics.md),
+[CP decode and dispatch](../../archive/research/machine-review/compact-cp.md)
+and [four-lane PP pipeline](../../archive/research/machine-review/compact-pp.md).
 The general V2 design below includes features outside that profile.
-The [four-lane compute proposal](../../docs/adr/0064-four-lane-pp-compute.md)
+The [four-lane compute proposal](../../archive/adr/0064-four-lane-pp-compute.md)
 describes a possible extension to compact V2.
 
 Graphics V2 renders a command list into private video memory. The CPU submits work,
@@ -20,10 +20,10 @@ the command processor (CP) orders it, and one programmable pixel processor (PP) 
 shades four pixels at a time. The display refreshes independently of rendering.
 This is a starting reference for MiSTer RTL. The [compact V2 board](../mister/README.md#compact-v2) selects the single-raster implementation in `compact/`.
 
-Read the [FPGA rules](../AGENTS.md), [machine diagrams](../../docs/research/machine-review/README.md)
-and [V2 block map](../../docs/research/graphics-v2-rtl-map.md). Implement the observable
+Read the [FPGA rules](../AGENTS.md), [machine diagrams](../../archive/research/machine-review/README.md)
+and [V2 block map](../../archive/research/graphics-v2-rtl-map.md). Implement the observable
 contract in [MMIO v14](../../spec/devices/mmio-v14.md) with the timing and dispatch
-overrides in [ADR 0038 §§12–13](../../docs/adr/0038-graphics-v2-contract.md).
+overrides in [ADR 0038 §§12–13](../../archive/adr/0038-graphics-v2-contract.md).
 Use C to check results and ordering. Choose hardware from the available ports, cycles and area.
 
 ## Follow one submission
@@ -101,11 +101,11 @@ drain and publication timestamps in verification or debug logic.
 ## What to try first on Cyclone V
 
 VRAM is at least 16 MiB. DDR3 peak bandwidth says little about first-beat delay.
-The [compact input cache](../../docs/research/compact-v2-input-cache.md)
+The [compact input cache](../../archive/research/compact-v2-input-cache.md)
 shares 64 KiB with explicit scratch. Its 128 lines form 64 two-way sets.
 Each 512-byte line has four independently valid 128-byte DDR sectors.
 The PP groups four byte addresses by sector and waits for any missed sectors. Under
-[ADR 0041](../../docs/adr/0041-managed-tram.md), a managed LOAD is a hint.
+[ADR 0041](../../archive/adr/0041-managed-tram.md), a managed LOAD is a hint.
 Dropping every hint must still yield coherent VRAM samples. An explicit scratch
 LOAD copies bytes that survive later source changes. Budget for simultaneous use
 or bypass managed storage. The simulator's two-way cache grants no extra physical RAM.
@@ -123,12 +123,12 @@ The following are **simulation candidates**, pending fit and timing measurements
 | Refill | One read and one write per slice or bank. Fetch one 128-byte sector, 16 × 64-bit beats. Resume after all requested beats are visible. |
 | One PP array | Rotate groups per word. Compare two groups for a one-cycle read and three for a two-cycle read. Keep one launch path and one four-lane ALU. |
 
-The [group experiment](../../docs/research/perf-log.md#pp-groups-in-flight) reduced
+The [group experiment](../../archive/research/perf-log.md#pp-groups-in-flight) reduced
 two-cycle PP service from 220.37M to 122.45M clocks with three groups. A fourth saved
 0.4% more. The replay knows misses in advance. Real hardware must hold younger work
 safely on a late miss. These figures predict neither FPS nor ALMs.
 
-**First verification slice.** Follow the [masked TEX → KEY → OUT example](../../docs/research/machine-review/pixel-processor.md#trace-before-fitting)
+**First verification slice.** Follow the [masked TEX → KEY → OUT example](../../archive/research/machine-review/pixel-processor.md#trace-before-fitting)
 with a delayed reply. Then hold the last band write across VBlank and confirm that the
 old picture repeats until publication is safe. Check [cache coherence](../../tests/components/gfx2_cache_test.c)
 and [publication](../../tests/components/gfx2_publish_test.c). Before adding ports,

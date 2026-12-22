@@ -37,7 +37,7 @@ quartus_sh -t fpga/test/fit-single-soc.tcl build/compact-ops-final 1 0
 quartus_sh -t fpga/test/fit-single-soc.tcl build/compact-wait-final 1 1
 ```
 
-[Command profile and edge comparisons](../../docs/adr/0043-copy-only-fpga.md#compact-command-extension)
+[Command profile and edge comparisons](../../archive/adr/0043-copy-only-fpga.md#compact-command-extension)
 
 ## Split list dispatcher and word DMA
 
@@ -77,7 +77,7 @@ arbiter, data selection and DMA-write coherence.
 In the COPY fit, the hierarchy report attributes 188.7 placed ALMs to the executor and
 155.0 to the private CPU-port logic, 343.8 together after fractional attribution.
 The whole-design difference includes CPU coherence logic and changes in packing and placement.
-Each fit charges 81 placed ALMs to virtual I/O. The [SoC port contract](../../docs/adr/0043-copy-only-fpga.md#cons32_single_soc)
+Each fit charges 81 placed ALMs to virtual I/O. The [SoC port contract](../../archive/adr/0043-copy-only-fpga.md#cons32_single_soc)
 accounts for all 162 interface bits.
 
 This earlier checkpoint used the COPY/END dispatcher before the command extension.
@@ -101,7 +101,7 @@ map and bus arbitration are identical in these two standalone fits.
 Quartus Lite 23.1std.1 placed 15 fewer ALMs. The executor's additional 32 internal output
 bits connect its existing data register to the write-data selector. The CPU still programs
 the device on the shared bus. The C regressions matched 4,724 COPY edges and 27 MMIO
-transactions. [Port and timing contract](../../docs/adr/0043-copy-only-fpga.md#rtl-interfaces).
+transactions. [Port and timing contract](../../archive/adr/0043-copy-only-fpga.md#rtl-interfaces).
 
 ## Earlier COPY-only checkpoint
 
@@ -123,7 +123,7 @@ Both fits used Quartus Lite 23.1std.1, 5CSEBA6U23I7, seed 1 and a 35 ns clock.
 The COPY trace matched C on 4,724 requester edges across 11 cases. Six refresh commands
 overlapped reads and 34 overlapped writes at 16 MHz guest / 128 MHz SDRAM. The shared-bus
 runner checked 27 C MMIO transactions, free-slot arbitration, stretched transfers, and
-rejection of unsupported opcodes. [COPY-only profile](../../docs/adr/0043-copy-only-fpga.md).
+rejection of unsupported opcodes. [COPY-only profile](../../archive/adr/0043-copy-only-fpga.md).
 
 ## Earlier multi-command channel on the shared MMIO bus
 

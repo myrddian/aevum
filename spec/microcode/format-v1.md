@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # Microinstruction encoding v1
 
-This file is normative for microcode v1. It formalizes [ADR 0009](../../docs/adr/0009-cpu-v1.md) and supersedes [format v0](format-v0.md). Execution semantics are in the [processor v1 specification](../microarchitecture/processor-v1.md).
+This file is normative for microcode v1. It formalizes [ADR 0009](../../archive/adr/0009-cpu-v1.md) and supersedes [format v0](../../archive/spec/microcode-format-v0.md). Execution semantics are in the [processor v1 specification](../microarchitecture/processor-v1.md).
 
 Bits are numbered from least significant zero. A microword is a 64-bit little-endian integer. Every bit is defined. Reserved values decode as `Bad_Instruction`.
 
@@ -54,11 +54,11 @@ M source `IE` reads the interrupt-enable bit as 0 or 1, from the state before th
 
 ## Fault vector and addresses (ABI v7)
 
-M source `FAULT_ADDRESS` reads the fault-address latch, the bus address of the access whose `Memory_Error` last entered vector 7. M source `IR_ADDRESS` reads the address of the opcode the last NATIVE dispatch consumed. Both read the state before the edge like the other M sources and add no decode rule. DEST `FAULT_VECTOR` writes bit 0 of the ALU result to `FAULT_VECTOR` and ignores the other bits, like DEST `IE`, and the trace prints the full ALU result as `FAULT_VECTOR=XXXXXXXX`. With the bit set, a native-mode `Memory_Error` enters vector 7: see the [processor specification](../microarchitecture/processor-v1.md#memory-error-vector-abi-v7). DEST `MRET_CLEAR` ignores the value and empties the micro-return stack at the end of the microword, after any CALL push or RET pop of the same microword, so CALL with it does not return. The trace prints the ALU result as `MRET_CLEAR=XXXXXXXX`. Under the rules of every destination, a microword suppressed by its own fault or by vectors 1–4 or 7 does not clear. The C32U container is unchanged at version 2.
+M source `FAULT_ADDRESS` reads the fault-address latch, the bus address of the access whose `Memory_Error` last entered vector 7. M source `IR_ADDRESS` reads the address of the opcode the last NATIVE dispatch consumed. Both read the state before the edge like the other M sources and add no decode rule. DEST `FAULT_VECTOR` writes bit 0 of the ALU result to `FAULT_VECTOR` and ignores the other bits, like DEST `IE`, and the trace prints the full ALU result as `FAULT_VECTOR=XXXXXXXX`. With the bit set, a native-mode `Memory_Error` enters vector 7: see the [processor specification](../microarchitecture/processor-v1.md#memory_error-vector-abi-v7). DEST `MRET_CLEAR` ignores the value and empties the micro-return stack at the end of the microword, after any CALL push or RET pop of the same microword, so CALL with it does not return. The trace prints the ALU result as `MRET_CLEAR=XXXXXXXX`. Under the rules of every destination, a microword suppressed by its own fault or by vectors 1–4 or 7 does not clear. The C32U container is unchanged at version 2.
 
 ## Stack depths (ADR 0033)
 
-[ADR 0033](../../docs/adr/0033-stack-exchange.md) gives a microword one more data-stack access, at a depth d counted from TOS = 0. A_ADDR 0–62 names d directly. A_ADDR 255 names the decoded operand of the current native instruction, read from the operand latch without consuming it. An operand depth with no valid operand, or above 62, faults `Bad_Instruction` at fault point 1. Admission sends a deeper stack-depth operand to a far dispatch entry instead (see the [processor specification](../microarchitecture/processor-v1.md#data-stack)), so stock handlers never fault this way.
+[ADR 0033](../../archive/adr/0033-stack-exchange.md) gives a microword one more data-stack access, at a depth d counted from TOS = 0. A_ADDR 0–62 names d directly. A_ADDR 255 names the decoded operand of the current native instruction, read from the operand latch without consuming it. An operand depth with no valid operand, or above 62, faults `Bad_Instruction` at fault point 1. Admission sends a deeper stack-depth operand to a far dispatch entry instead (see the [processor specification](../microarchitecture/processor-v1.md#data-stack)), so stock handlers never fault this way.
 
 - **L DEEP** reads the entry at depth d before the edge, like TOS and NOS.
 - **DEST DEEP** writes the ALU result to the entry at depth d.

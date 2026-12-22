@@ -10,7 +10,7 @@
 #include "emit.h"
 
 /*
- * Stack-resident locals (docs/adr/0034-stack-resident-locals.md). After a function is generated,
+ * Stack-resident locals (archive/adr/0034-stack-resident-locals.md). After a function is generated,
  * and before the peephole pass, its word locals that are only read with LDL and written with STL
  * move onto the data stack beneath the expression temporaries, where PICK and PUT reach them.
  * The pass works on the function's own instructions, from its ENTER to the end of the image:

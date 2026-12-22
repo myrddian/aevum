@@ -8,7 +8,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 # Machine snapshot format v15
 
 Format v15 is [v14](format-v14.md) with Blitter v2 and the raster regions of
-[peripherals v11](../devices/mmio-v11.md) ([ADR 0031](../../docs/adr/0031-blitter-v2.md)). The header
+[peripherals v11](../devices/mmio-v11.md) ([ADR 0031](../../archive/adr/0031-blitter-v2.md)). The header
 is `43 33 32 53 0F 00 00 00`. The CPU block keeps the v5 fields and v13 rules. The device payload
 grows by 512 bytes at its end, and the parts before it keep their offsets. Let R be the RAM size in
 bytes.

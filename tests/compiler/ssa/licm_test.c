@@ -8,7 +8,7 @@
 
 #include <stdio.h>
 
-/* Loop-invariant code motion (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 3):
+/* Loop-invariant code motion (archive/designs/2026-11-30-compiler-ssa-design.md, step 3):
  * an invariant tracked load leaves its loop for the preheader, which is made when the header has
  * none; fresh, stored, call-clobbered loads stay, as does everything in a loop with an irreducible
  * block, and a division leaves a loop only from where every entry reaches it. */

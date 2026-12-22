@@ -4,7 +4,7 @@
  * See LICENSE for the terms governing use, modification, and redistribution.
  */
 
-// Stack allocation and lowering (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step
+// Stack allocation and lowering (archive/designs/2026-11-30-compiler-ssa-design.md, step
 // 4), checked by run_ssa.sh, which also refuses a PICK, PUT or XCH past depth 62 in any --ssa code.
 // The arguments stay where the caller pushed them and a frameless function keeps no ENTER. A swap
 // of two loop-carried values at the back edge is one XCH. Thirteen values now fit the

@@ -7,18 +7,18 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # FPGA migration and verification
 
-Start a MiSTer design review with the [whole-machine diagrams and bit widths](research/machine-review/README.md).
+Start a MiSTer design review with the [whole-machine diagrams and bit widths](../archive/research/machine-review/README.md).
 The review distinguishes the compact board baseline from the proposed Graphics V2 path,
 compares existing MiSTer implementations and lists the evidence needed before choosing a circuit.
 
 **CPU address pins are always 32 bits.** Preserve `A[31:0]` from the CPU through arbitration,
 request storage, waits and device selection. `RAM_BITS = 24` sizes a 16 MiB RAM window only.
 Derive a narrower device-local index only after full address decode.
-See the [address alias check](research/machine-review/README.md#cpu-address-lines).
+See the [address alias check](../archive/research/machine-review/README.md#cpu-address-lines).
 
 ## First target
 
-Translate the [CPU v1](../spec/microarchitecture/processor-v1.md) controller and datapath to handwritten SystemVerilog. The controller issues a microword per edge, so the control store needs a synchronous read that returns the next word on the following edge. A 4,096 × 64-bit control store holds 262,144 payload bits before implementation overhead. The dispatch memory is 1,024 entries of 13 bits, enough for a target below 4,096 and the unset sentinel 4,096. The A scratchpad is 256 words, the M scratchpad 16, and the micro-return stack 32 entries. Only the control store is synchronous block RAM ([ADR 0009](adr/0009-cpu-v1.md)). The A and M scratchpads, dispatch memory, micro-return stack and 64-entry data stack buffer are asynchronous LUT or distributed RAM, because the two-stage pipeline reads them on the execute edge. The 2-word prefetch queue is registers. Start with resettable registers for state the reset contract clears so reset does not depend on clearing block RAM at once. Test reset in each phase, entry writes at valid boundaries, fault suppression, stack spill and fill ordering, and prefetch flush on a matching bus write.
+Translate the [CPU v1](../spec/microarchitecture/processor-v1.md) controller and datapath to handwritten SystemVerilog. The controller issues a microword per edge, so the control store needs a synchronous read that returns the next word on the following edge. A 4,096 × 64-bit control store holds 262,144 payload bits before implementation overhead. The dispatch memory is 1,024 entries of 13 bits, enough for a target below 4,096 and the unset sentinel 4,096. The A scratchpad is 256 words, the M scratchpad 16, and the micro-return stack 32 entries. Only the control store is synchronous block RAM ([ADR 0009](../archive/adr/0009-cpu-v1.md)). The A and M scratchpads, dispatch memory, micro-return stack and 64-entry data stack buffer are asynchronous LUT or distributed RAM, because the two-stage pipeline reads them on the execute edge. The 2-word prefetch queue is registers. Start with resettable registers for state the reset contract clears so reset does not depend on clearing block RAM at once. Test reset in each phase, entry writes at valid boundaries, fault suppression, stack spill and fill ordering, and prefetch flush on a matching bus write.
 
 Check inferred memory type, port usage and timing after synthesis. An FPGA board is selected after evaluating available block RAM, external memory and peripheral I/O. The nominal clock rate remains a design target until place and route. [Yosys memory mapping](https://yosyshq.readthedocs.io/projects/yosys/en/latest/using_yosys/synthesis/memory.html)
 
@@ -26,7 +26,7 @@ Check inferred memory type, port usage and timing after synthesis. An FPGA board
 
 The [text plane](../spec/devices/mmio-v2.md#text-mode) is a scanout overlay and adds no CPU work. Text RAM (4,800 bytes for 80 × 30 cells of a character byte and an attribute byte) and font RAM (4,096 bytes for 256 glyphs of 16 rows) are two small block RAMs that the bus writes and the scanout reads. For each pixel the scanout divides the position into a cell (x / 8, y / 16), reads that cell's character and attribute from text RAM, looks up the glyph row in font RAM and selects bit 7 − (x mod 8). A set bit takes the foreground palette entry. A clear bit takes the background entry in text mode 1, or shows the framebuffer pixel in mode 2. The cursor is a rectangle comparison on the same cell coordinates. The two RAMs need a one-cell pipeline ahead of the pixel clock, and the boot font is loaded into font RAM at reset. The emulator draws the same composition in software and the monitor's frame export is the reference for it.
 
-The [interrupt controller](../spec/devices/mmio-v4.md#frame-timing-submission-and-publication) has seven sticky PENDING bits, a 7-bit ENABLE register and an ACK register, which is a handful of flip-flops. The single `IRQ` line, `(PENDING & ENABLE) != 0`, is registered once before the CPU, which matches the emulator's one-edge delay. In the CPU the line is sampled at the NATIVE dispatch boundary and gated by the `IE` bit as [ADR 0010](adr/0010-phase5a-platform-and-compiler.md) describes, so the change to the CPU is one input and one state bit. Phase 5a grows RAM to 16 MiB and the medium to 8 MiB. Those are external memory on any board. The Phase 5a block RAM increase is the text and font RAMs above (8,896 bytes of payload). Compare the registered IRQ level, `IE` and the entry to vector 6 each edge against the C reference.
+The [interrupt controller](../spec/devices/mmio-v4.md#frame-timing-submission-and-publication) has seven sticky PENDING bits, a 7-bit ENABLE register and an ACK register, which is a handful of flip-flops. The single `IRQ` line, `(PENDING & ENABLE) != 0`, is registered once before the CPU, which matches the emulator's one-edge delay. In the CPU the line is sampled at the NATIVE dispatch boundary and gated by the `IE` bit as [ADR 0010](../archive/adr/0010-phase5a-platform-and-compiler.md) describes, so the change to the CPU is one input and one state bit. Phase 5a grows RAM to 16 MiB and the medium to 8 MiB. Those are external memory on any board. The Phase 5a block RAM increase is the text and font RAMs above (8,896 bytes of payload). Compare the registered IRQ level, `IE` and the entry to vector 6 each edge against the C reference.
 
 ## Sound
 
@@ -36,7 +36,7 @@ The synth uses fixed-width phase, LFSR and envelope counters. An integer multipl
 
 ## Graphics
 
-The [DE10-Nano mapping](superpowers/specs/2026-11-26-graphics-design.md#fpga-mapping-de10-nano)
+The [DE10-Nano mapping](../archive/designs/2026-11-26-graphics-design.md#fpga-mapping-de10-nano)
 places both raster framebuffers, both scene buffers, tile RAM and both maps in external memory
 (2,035,712 bytes, about 1.94 MiB). Block RAM holds the working and latched sprite tables (16 KiB),
 the working and display scene palettes and raster palette (3 KiB), two 1,024-entry line buffers with
@@ -63,7 +63,7 @@ on the same row, same-edge writes, palette baseline capture, and pixel identity 
 scanout implementation and `cons32_video_compose`. Add four 8 KiB Copper list banks to the BRAM
 budget. The two private pages per raster and 256 KiB scratch use 2,449,408 additional external
 memory bytes. A page flip publishes only at vertical blank after the Blitter has retired.
-[Copper and Blitter design](superpowers/specs/2026-11-27-copper-blitter-design.md#fpga-mapping-and-timing)
+[Copper and Blitter design](../archive/designs/2026-11-27-copper-blitter-design.md#fpga-mapping-and-timing)
 
 The Blitter charges two 16 MHz edges per 16-bit transfer, with separate command and row overhead.
 The scene engine and Blitter serialize their graphics-memory transfers. During a Blitter window,
@@ -99,7 +99,7 @@ virtual time across about six frame intervals. The host measurements exercise th
 The default MiSTer CPU SoC implements one list with END, MOVE, COPY, SIGNAL, LOOP and JUMP.
 The clock-wait option adds WAIT modes 0 and 5. The CPU decodes the channel MMIO bank
 before downstream arbitration and performs the committed RAM-write snoop inside the SoC.
-[Compact FPGA boundary and register map](adr/0043-copy-only-fpga.md).
+[Compact FPGA boundary and register map](../archive/adr/0043-copy-only-fpga.md).
 
 The full v12 model and legacy four-channel FPGA profile use the following arbitration contract.
 The CPU remains the sole external master. CPU own, stack and prefetch requests share one
@@ -169,11 +169,11 @@ peripheral preambles, same-edge completion and issue, and exact descriptor-half 
 Size outstanding buffers for that window and check FIFO mixed-port behavior, stage fan-out
 and display clock crossing after synthesis and place and route. C component checks establish
 the edge behavior. Port mapping, available media service and board clock closure still
-need hardware evidence. [Sequencer design](superpowers/specs/2026-11-29-sequencer-design.md)
+need hardware evidence. [Sequencer design](../archive/designs/2026-11-29-sequencer-design.md)
 
 ### Edge vectors and list conventions
 
-The [sequencer vector guide](research/sequencer-edge-vectors.md) gives the bus projections,
+The [sequencer vector guide](../archive/research/sequencer-edge-vectors.md) gives the bus projections,
 initial fixture state, phase boundaries and expected audio, display and system-copy results.
 Use it for C-to-RTL comparison on the same guest-edge count. Export both the presented
 request and the newly latched owner when diagnosing divergence. Compare the channel event
@@ -189,7 +189,7 @@ common encoding, which would require a separate compatibility and timing decisio
 
 ## Block-RAM tally
 
-The running tally of on-chip memory ([ADR 0028 Amendment 1 §A8](adr/0028-gui-session-support.md#a8-fpga-budget)), set against the reference board's M10K block RAM: the DE10-Nano's Cyclone V 5CSEBA6 has 553 M10K blocks of 10,240 bits, about 696 KiB. Figures are payload, before parity, pointers and flags. A block holds 1 KiB of payload in its 8-, 16- or 32-bit widths, so payload KiB rounded up is also roughly the block count, and the practical ceiling for byte-wide data is 553 KiB. External memory (RAM, framebuffers, scene buffers, tile RAM, the maps and graphics scratch) is not counted. Every later hardware ADR updates this table.
+The running tally of on-chip memory ([ADR 0028 Amendment 1 §A8](../archive/adr/0028-gui-session-support.md#a8-fpga-budget)), set against the reference board's M10K block RAM: the DE10-Nano's Cyclone V 5CSEBA6 has 553 M10K blocks of 10,240 bits, about 696 KiB. Figures are payload, before parity, pointers and flags. A block holds 1 KiB of payload in its 8-, 16- or 32-bit widths, so payload KiB rounded up is also roughly the block count, and the practical ceiling for byte-wide data is 553 KiB. External memory (RAM, framebuffers, scene buffers, tile RAM, the maps and graphics scratch) is not counted. Every later hardware ADR updates this table.
 
 | Memory | Payload | KiB | Source |
 | --- | ---: | ---: | --- |
@@ -228,7 +228,7 @@ Use expected vectors derived from the specification. Add seeded random streams a
 
 ### Graphics V2 frame timing
 
-[ADR 0038 §12](adr/0038-graphics-v2-contract.md) makes frame duration a measurement on
+[ADR 0038 §12](../archive/adr/0038-graphics-v2-contract.md) makes frame duration a measurement on
 hardware. Reuse the [existing state transitions](../spec/devices/mmio-v14.md#frame-timing-profiles)
 as observation points. For each frame, capture FRAME_STARTED, FRAME_COMMIT and timestamps
 for start, render completion and publication. A commit can run more than once. Record both
@@ -275,7 +275,7 @@ edges for rules common to both profiles. With variable completion, subsequent CP
 can diverge after a different interrupt edge. For an edge-by-edge diagnostic, inject the
 recorded completion events into a test harness. Keep the ordinary simulator deterministic.
 
-Run the [Phase 1 cases](research/perf-log.md#graphics-v2-pixel-processor-profile) that fit
+Run the [Phase 1 cases](../archive/research/perf-log.md#graphics-v2-pixel-processor-profile) that fit
 the board. Record bitstream, clocks, TRAM sizes, workload, memory load and frame ranges.
 Report median, p95 and worst render durations alongside simulated C and blanks consumed.
 Include contention from scanout and other DDR users. Track the ALM, M10K, DSP and timing
@@ -295,7 +295,7 @@ The order of comparisons below follows the build order. Steps 1 to 7 were first 
 7. Replay the [peripheral registers](../spec/devices/mmio-v5.md) at the bus boundary. Compare framebuffer, text-plane and glyph-plane scanout, FIFO ordering, timer expiry edges, the block transfer commit edge, stereo PCM frames and the edge that sets sound IRQ bit 5 and the edge that sets Blitter IRQ bit 7. For graphics, compare scene-buffer contents at publication, Copper latching and RGB, Blitter retirement and operand locks, page flips and the edge that sets vertical blank IRQ bit 6 before adding board-specific scanout and audio interfaces.
 8. Compare the v1 pipeline, now with the interrupt input, vector 6 entry and the ABI v7 vector 7 entry: dispatch and retirement timing against the [bus timing table](../spec/microarchitecture/processor-v1.md#bus-unit-and-timing), stack buffer spill, fill and coherence write-back order, prefetch flush and poison, and the [snapshot v6](../spec/snapshots/format-v6.md) CPU block at every edge of a native program. The native performance checks (2 clocks per simple operation, 6 per `LIT`/`ADD` pair) give end-to-end bounds.
 
-Current status is tracked in the [README](../README.md).
+Current status is on the [MiSTer board page](hardware/mister.md).
 
 <!--
 SPDX-FileCopyrightText: 2026 Enzo Reyes

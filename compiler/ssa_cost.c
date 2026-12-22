@@ -9,7 +9,7 @@
 #include "value_guides.h"
 
 /*
- * Clocks of the machine's instructions, for the SSA back end's cost model (docs/superpowers/specs/
+ * Clocks of the machine's instructions, for the SSA back end's cost model (archive/designs
  * 2026-11-30-compiler-ssa-design.md, step 4). Except for the RAM penalty, each figure
  * says how, so a later ISA version can be measured again the same way.
  */
@@ -32,7 +32,7 @@ static const int cost_stl = GUIDE_STORE;
 static const int cost_drop = 1;
 
 /* ENTER and LEAVE, which a function pays once a call when it keeps a frame: 13 and 9 clocks, the
- * same at either half-word (docs/research/ssa-study-2026-12-01.md, section 6). */
+ * same at either half-word (archive/research/ssa-study-2026-12-01.md, section 6). */
 static const int cost_enter = 13;
 static const int cost_leave = 9;
 
@@ -127,7 +127,7 @@ SsaHome ssa_cost_spill_home(const SsaFunc *f, int value)
  * is made, plus a short LIT to open the slot and a DROP to close it, once; a frame word costs an
  * LDL per use and an STL where it is made. Holding is never refused for being cheap to remake:
  * the slot is what a held value costs, and step 3's measurement found that holding even cheap
- * hoisted values gains (docs/research/perf-log.md). What can outweigh the slot's saving is the
+ * hoisted values gains (archive/research/perf-log.md). What can outweigh the slot's saving is the
  * stack. Reach and register count are hard limits on v7. Each call crossed
  * by the value incurs an explicit save and restore. A slot may also avoid
  * the fixed cost of a frame. Ties go to the frame. */

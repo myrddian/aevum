@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # CONS-32 kernel ABI v20 · Mounted disks
 
 Extends [v19](kernel-v19.md) and implements the disk portion of
-[ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md). Rebuild all callers of DiskRead.
+[ADR 0074](../../archive/adr/0074-scsi-style-io-adapter.md). Rebuild all callers of DiskRead.
 
 ## Disk
 

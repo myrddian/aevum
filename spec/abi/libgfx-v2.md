@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # LIBGFX guest ABI v2
 
-LIBGFX v2 adds the pane backend of [ADR 0028 §2](../../docs/adr/0028-gui-session-support.md#2-pixel-consoles)
+LIBGFX v2 adds the pane backend of [ADR 0028 §2](../../archive/adr/0028-gui-session-support.md#2-pixel-consoles)
 to [LIBGFX v1](libgfx-v1.md). A program whose console is a
 [pixel console](kernel-v6.md#pixel-consoles) draws into that console's surface through the
 ordinary LIBGFX calls, and the GUI shows the surface in a pane. Everything v1 says still holds for
@@ -193,7 +193,7 @@ draw page of a buffered session, as for every drawing call.
   between two from above). A band of 1 × 162, 3,775 edges; of 8 × 91, 3,199; of 320 × 4, 3,660;
   of 1,024 × 1, 3,272. The call's own cost, a 1 × 1 copy, is 1,519, most of it with interrupts
   on. An interrupt that comes during a band is served at its end, adding its handler, up to 3,915
-  clocks measured for the kernel's hold steps (`docs/research/perf-log.md`), so the worst is
+  clocks measured for the kernel's hold steps (`archive/research/perf-log.md`), so the worst is
   about 7,690, under the 8,295-clock limit.
 - **A refusal.** A band whose `MOVER` leaves units outstanding after a device refusal returns
   `CONS32_DEVICE_REFUSED`.

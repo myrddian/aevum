@@ -8,7 +8,7 @@
 
 /* The head controls Timer 1. A blocked task belongs to exactly one wait queue,
  * so its scheduler link is also its alarm link. Hold the scheduler lock throughout. Timer 1's
- * handler takes alarms off, so the list's links are __shared (docs/adr/0035-value-model.md). */
+ * handler takes alarms off, so the list's links are __shared (archive/adr/0035-value-model.md). */
 static Task *__shared alarms;
 
 /* Open deadlines lie less than half of the full counter range apart, including

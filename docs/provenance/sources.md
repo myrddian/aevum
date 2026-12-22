@@ -40,7 +40,7 @@ The Phase 1 C, Odin, demonstration microprogram and tests are independently writ
 
 The FPGA sound port consulted the [C64 SID and Minimig Paula revisions recorded with the RTL](../../fpga/sound/README.md#reference-systems-and-integration-boundary).
 
-Before any source import, record its exact revision and file paths, identify the applicable terms and notices, and check any separately licensed or generated material. See the [project license](../../README.md#license) for the terms covering original CONS-32 material.
+Before any source import, record its exact revision and file paths, identify the applicable terms and notices, and check any separately licensed or generated material. See the [project license](../../README.md#license) for the terms covering original ÆVUM material.
 
 ## CPU cache reference
 

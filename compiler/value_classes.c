@@ -6,7 +6,7 @@
 
 #include "value_state.h"
 
-/* The storage classes and their kill rules (docs/adr/0035-value-model.md#storage-classes).
+/* The storage classes and their kill rules (archive/adr/0035-value-model.md#storage-classes).
  *
  * An address is a symbol plus an offset (LIT of a reference), a frame offset (LEAL), either of
  * those with an integer added or subtracted, or anything else. An address formed from a symbol

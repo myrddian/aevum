@@ -155,7 +155,7 @@ stores, while `gfx_step` keeps its smaller progress quantum.
 ## Glyph plane
 
 The glyph plane of [peripherals v10](../devices/mmio-v10.md) draws a grid of cells over the
-1024 × 768 raster ([ADR 0030](../../docs/adr/0030-glyph-plane.md)). The calls are plain C over
+1024 × 768 raster ([ADR 0030](../../archive/adr/0030-glyph-plane.md)). The calls are plain C over
 its registers, its 128 × 96 map and its 32 KiB of glyph RAM. Each requires an open session in
 `CONS32_GFX_BUFFERED_1024` or `CONS32_GFX_DIRECT_1024` and returns `CONS32_DEVICE_INVALID`
 without a session, in a 640 mode, while the session closes and for any argument outside the
@@ -177,7 +177,7 @@ the next vertical blank.
 **Cells.** `x` is 0 to 127, `y` is 0 to 95 and `x + count` is at most 128, so a run never leaves
 its row. `cells` is an aligned RAM buffer of `count` words; a count of 0 writes nothing. The copy
 uses checked 32-word native moves, the block path of
-[ADR 0029](../../docs/adr/0029-fast-block-operations.md). The library does not inspect the words:
+[ADR 0029](../../archive/adr/0029-fast-block-operations.md). The library does not inspect the words:
 callers keep reserved bits 31:29 zero, as `gfx_glyph_cell` does.
 
 **`gfx_glyph_cell`** packs `glyph & FFF`, `fg & FF` in bits 19:12, `bg & FF` in bits 27:20 and bit
@@ -197,7 +197,7 @@ without closing, the [kernel v6](kernel-v6.md#graphics-task-end) disables the pl
 LIBGFX splits every Blitter copy, keyed copy and fill it issues into bands of whole rows. Each
 band's BLIT_EDGES, `32 + 8 × H + 2 × T` by [peripherals v5](../devices/mmio-v5.md#admission-and-timing),
 is at most 32,768 edges, about 2 ms, which bounds the interrupt delay that a CPU access waiting on
-a Blitter lock can cause ([ADR 0030 §6](../../docs/adr/0030-glyph-plane.md#6-blitter-signalling)).
+a Blitter lock can cause ([ADR 0030 §6](../../archive/adr/0030-glyph-plane.md#6-blitter-signalling)).
 The band height assumes `ceil((1 + W) / 2)` transfers per operand and row, so a full-width copy
 band is 15 rows and a full-width fill band 31 rows. A copy within one surface whose destination
 lies below its source runs its bands from the bottom up, so the result keeps pre-copy values.
@@ -208,7 +208,7 @@ the Blitter is busy, instead of yielding in a loop.
 
 ## Blitter v2
 
-The Blitter v2 calls of [ADR 0031 §7](../../docs/adr/0031-blitter-v2.md#7-software) are plain C
+The Blitter v2 calls of [ADR 0031 §7](../../archive/adr/0031-blitter-v2.md#7-software) are plain C
 over the [peripherals v11](../devices/mmio-v11.md) registers. Each needs an open session that is
 idle, as the drawing calls do, and returns `CONS32_DEVICE_INVALID` for an argument outside the
 ranges below, writing nothing.

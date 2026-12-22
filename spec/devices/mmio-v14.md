@@ -7,8 +7,8 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v14: Graphics V2
 
-**Status:** Draft. It specifies the device side of
-[ADR 0038](../../docs/adr/0038-graphics-v2-contract.md) and is written ahead of its implementation.
+**Status:** Implemented. It specifies the device side of
+[ADR 0038](../../archive/adr/0038-graphics-v2-contract.md). On the only current hardware, the [compact V2 profile](mister-compact-v2.md) narrows it.
 Items marked *ruling* were decided by the writer and are listed under [Rulings](#rulings).
 
 Peripherals v14 replaces the scene engine, the Blitter registers and the buffered rasters of
@@ -29,7 +29,7 @@ The [compact MiSTer V2 profile](mister-compact-v2.md) defines a separately selec
 
 ## Device selection
 
-Until the cut-over in [ADR 0038 §7](../../docs/adr/0038-graphics-v2-contract.md#7-software-owner),
+Until the cut-over in [ADR 0038 §7](../../archive/adr/0038-graphics-v2-contract.md#7-software-owner),
 a machine configuration selects exactly one graphics device:
 
 | Configuration | Bus | Peripherals | Graphics device |
@@ -45,7 +45,7 @@ a machine configuration selects exactly one graphics device:
 
 ## Frame timing profiles
 
-[ADR 0038 §12](../../docs/adr/0038-graphics-v2-contract.md) distinguishes the implemented
+[ADR 0038 §12](../../archive/adr/0038-graphics-v2-contract.md) distinguishes the implemented
 C17 simulator from the completion-driven RTL design. For the RTL design, the following
 rows override the cost fields and timing clauses below. The separate
 [dispatch amendment](#dispatch-and-presentation) replaces the three-copy bank rotation
@@ -74,7 +74,7 @@ Actual hardware timing is collected through the [host debug path](../../docs/fpg
 
 ## Dispatch and presentation
 
-[ADR 0038 §13](../../docs/adr/0038-graphics-v2-contract.md) applies to both timing profiles.
+[ADR 0038 §13](../../archive/adr/0038-graphics-v2-contract.md) applies to both timing profiles.
 The simulator models one renderer, a producer slot and a completed presentation latch.
 
 **Two list slots.** A and B each hold commands and descriptors. At most one executes.
@@ -184,7 +184,7 @@ The machine is *stopped* when STOP is set and the frame state is IDLE.
 
 ### Device LOST (prototype)
 
-A prototype of [ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md) decision 3. After
+A prototype of [ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md) decision 3. After
 a severe fault the device resets its engines and sets LOST, bit 11, which stays set until a
 write of GFX_CONTROL with bit 2, LOST_ACK, set. The strobes are not kept: GFX_CONTROL takes STOP
 and ONCE from the same write. The C model has no severe fault of its own, so it never sets LOST
@@ -212,7 +212,7 @@ A refused access changes nothing. Upload refusals are in the
 
 ### Compact prototype: device LOST
 
-**Prototype ([ADR 0070](../../docs/adr/0070-graphics-checks-in-software.md)).** The compact
+**Prototype ([ADR 0070](../../archive/adr/0070-graphics-checks-in-software.md)).** The compact
 RTL checks nothing before a frame starts. A COMMIT goes straight to PENDING, so commit states 1
 VALIDATING and 3 REFUSED are not produced, and a run-time list error leaves the state NONE.
 There are no upload locks, so DEFERRED reads zero. The display pair is read from slot 0 when

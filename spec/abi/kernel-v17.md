@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # CONS-32 kernel ABI v17 · Stack faults repaired and trapped devices (ADR 0073, ADR 0069)
 
 [Kernel v16](kernel-v16.md) ends a protected task at its first fault. With the restartable
-instructions of [ADR 0073](../../docs/adr/0073-user-mode-default-and-restartable-instructions.md),
+instructions of [ADR 0073](../../archive/adr/0073-user-mode-default-and-restartable-instructions.md),
 every user instruction can be retried at PC once its page is mapped, so v17 repairs one kind of
 fault: the first touch of a stack page. It also gives protected programs their first device,
 the sound page, through a virtual device driver ([trapped devices](#trapped-devices)), and
@@ -36,7 +36,7 @@ which the stack bounds check reports, and a repair that finds no free page.
 No device page is mapped for a protected program, as in v16, so a device access leaves user
 mode as an absent load or store, MMU status `82` or `8A`. Before the stack repair, the kernel
 offers that exit to the driver owning the fault address, in the style of the trap-and-emulate
-drivers of [ADR 0069](../../docs/adr/0069-resumable-protected-entry.md#trapped-devices). The
+drivers of [ADR 0069](../../archive/adr/0069-resumable-protected-entry.md#trapped-devices). The
 kernel reads the instruction at the frame PC through the process's tables. When it is `LOAD`
 with the address on top of the operands, or `STORE` with the address on top and the value
 below, and the driver allows the access, the driver performs it once on the real register.
@@ -93,7 +93,7 @@ pieces of at most 128 bytes. Pointers anywhere else are checked exactly as in v1
 
 ## Graphics
 
-Following [ADR 0076](../../docs/adr/0076-driver-requests.md), a protected program uses Graphics
+Following [ADR 0076](../../archive/adr/0076-driver-requests.md), a protected program uses Graphics
 V2 through the graphics libraries through its device registers and requests.
 
 - **Calls.** `GraphicsAcquire`, `GraphicsOwned`, `GraphicsEpoch`, `GraphicsRestores`,
@@ -116,7 +116,7 @@ V2 through the graphics libraries through its device registers and requests.
 | 0 | `PROBE` | Returns 1 for a protected caller and 0 for a privileged one |
 | 1 | `UPLOAD(src, words)` | With an upload open, pushes `words` words from `src` into the upload window, a page at a time, and returns the count. -4 with no upload open, -14 for a bad `src`, -5 if the window refuses a push, which aborts the upload |
 | 2 | `RESULT(out)` | Writes `COMMIT_RESULT` and `COMMIT_SEQ`, read with interrupts off, to `out[0]` and `out[1]`. Returns 0, or -14 |
-| 3 | `DOWNLOAD(out, words)` | Pops up to `words` (1 to 16,384) words of PP job data into word-aligned `out` as the PP makes them available, and returns how many: fewer once none has arrived for 256 reads, -6 when none did. The kernel reads the port itself; no program drives a DMA bank ([ADR 0075](../../docs/adr/0075-sequencer-jobs-on-compact-dma.md)) |
+| 3 | `DOWNLOAD(out, words)` | Pops up to `words` (1 to 16,384) words of PP job data into word-aligned `out` as the PP makes them available, and returns how many: fewer once none has arrived for 256 reads, -6 when none did. The kernel reads the port itself; no program drives a DMA bank ([ADR 0075](../../archive/adr/0075-sequencer-jobs-on-compact-dma.md)) |
 
 - **Blocks.** A `MOVEW`, `MOVEB`, `FILLW`, `FILLB` or `OUTW` that faults on a page a driver owns is finished in the same
   exit: the kernel performs its remaining units in order, forwards or backwards as the CPU would,
@@ -137,7 +137,7 @@ V2 through the graphics libraries through its device registers and requests.
 
 ## Sequencer jobs
 
-[ADR 0075](../../docs/adr/0075-sequencer-jobs-on-compact-dma.md) keeps the physical DMA
+[ADR 0075](../../archive/adr/0075-sequencer-jobs-on-compact-dma.md) keeps the physical DMA
 banks in the kernel. A direct START store terminates the caller. The doorbell is a checked
 job submission. `SeqOpen` and `SeqPrepareGraphics` copy the configuration, list and descriptors
 from the caller, including the immutable payload for a prepared job. The kernel validates the

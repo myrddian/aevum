@@ -17,7 +17,7 @@ title control does. FRIENDLY's taskbar marks the active task in mint
 and minimised tasks in amber; the gear's window list checks the focused
 window and marks minimised ones with -.
 Live resizing can discard text when the console shrinks.
-Themes: WORK, black and white, and FRIENDLY, the PICO-8 colours. A theme
+Themes: WORK, black and white, and FRIENDLY, bright colours. A theme
 file holds key=value lines and # comments: name, palette (16 RRGGBB
 words), the colour roles and textmap (palette indices), border=line or
 round, labels=upper or as-is, font=large or normal (large: the frame bar
@@ -49,8 +49,8 @@ in the focused console. Shift+Home shows the oldest line. Shift+End or
 typing returns to live output. The program keeps running as you read.
 
 Between them are the shown frame's panes; MAIN starts with one SHELL pane.
-Click LOGO at the top right to open the turtle window or return to it.
-F10 followed by logo and Enter also works when the bar is full.
+Click the Logo icon on the desktop to open the turtle window or return to
+it. F10 followed by logo and Enter does the same.
 Typing goes to the focused pane. F10 focuses the command line (the Run box
 on V2), F11 the next pane, and F12 shows the next frame. A click focuses a
 pane or shows a frame, and dragging the line between two panes resizes

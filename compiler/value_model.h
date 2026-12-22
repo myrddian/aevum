@@ -10,7 +10,7 @@
 #include "stack_locals.h"
 
 /*
- * The value model (docs/adr/0035-value-model.md): what the code generator knows about the values
+ * The value model (archive/adr/0035-value-model.md): what the code generator knows about the values
  * a function computes, where each one is and when it stops being valid, so that a value loaded
  * or computed again is taken from the stack instead. It runs inside the stack-locals pass, on a
  * function whose flow has been proved, before the slots are chosen.
@@ -40,7 +40,7 @@
 /* The most temporaries one function may have: no more slots than that reach the stack. */
 #define VALUE_TEMPS_MAX STACK_LOCALS_MAX
 
-/* The storage classes (docs/adr/0035-value-model.md#storage-classes). */
+/* The storage classes (archive/adr/0035-value-model.md#storage-classes). */
 typedef enum ValueClass {
     VALUE_CONSTANT, /* an immediate: re-pushed rather than held */
     VALUE_ADDRESS,  /* a symbol plus a constant, or a frame address: never stale */

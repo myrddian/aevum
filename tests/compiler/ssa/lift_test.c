@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Lifting stack code into SSA (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 2):
+/* Lifting stack code into SSA (archive/designs/2026-11-30-compiler-ssa-design.md, step 2):
  * operations take their operands from the abstract stack, permutations make no operations, and a
  * join takes the words live across it as block parameters. */
 

@@ -14,7 +14,7 @@
 
 #include <stdarg.h>
 
-/* Stack-resident locals (docs/adr/0034-stack-resident-locals.md): word locals that are only
+/* Stack-resident locals (archive/adr/0034-stack-resident-locals.md): word locals that are only
  * read and written live on the data stack and are reached with PICK and PUT. Each function
  * here covers one shape the pass must keep exact; the wanted values come from host cc. */
 

@@ -22,7 +22,7 @@ No physical boot was attempted.
 | Failing hold or removal endpoints | 0 | 0 |
 | Unexpected device pairs of 155 | 1 | 0 |
 
-The [CPU clock change](../../docs/adr/0055-compact-board-clocks.md)
+The [CPU clock change](../../archive/adr/0055-compact-board-clocks.md)
 keeps all four core clock rates unchanged. Run 43a also includes the
 three CP changes below. The resource delta covers the whole batch.
 

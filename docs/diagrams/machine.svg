@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080" role="img" aria-labelledby="title desc">
+  <title id="title">ÆVUM 32 machine overview</title>
+  <desc id="desc">The microcoded CPU sends every request to the central service controller (CSC), which decodes it and answers from a shared RAM cache, the SDRAM controller or one of four peripheral slots: graphics, the I/O adapter, sound and system devices. The CPU's MMU runs programs in user mode, each in its own address space. Graphics owns its own DDR3 VRAM, and the sound device reads a private sample store through its own SDRAM port. An interrupt controller gathers device events into the CPU's single IRQ line. The MiSTer HPS supplies up to ten disk images and the input, and the board's scaler and audio carry the output.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+      .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+      .head { font-size: 22px; font-weight: bold }
+      .med { font-size: 19px; font-weight: bold }
+      .sub { font-size: 16px; fill: #39546a }
+      .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+      .mid { text-anchor: middle }
+      rect { stroke-width: 1.6 }
+      .cpu { fill: #edf5ff; stroke: #3976b2 }
+      .io { fill: #f3f6fa; stroke: #728ca2 }
+      .gfx { fill: #fff; stroke: #329589 }
+      .snd { fill: #fff7ef; stroke: #b5662a }
+      .mem { fill: #eef8f2; stroke: #3f8f5a }
+      .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+      .csc { fill: #fdfeff; stroke: #3976b2; stroke-width: 2.4 }
+      .link, .data, .signal, .ctl, .bus { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+      .link { stroke: #165ba1; marker-end: url(#b) }
+      .both { marker-start: url(#bb) }
+      .dboth { marker-start: url(#gg) }
+      .bus { stroke: #165ba1 }
+      .data { stroke: #00766b; marker-end: url(#g) }
+      .signal { stroke: #a04210; marker-end: url(#r) }
+      .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+    </style>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#165ba1"/></marker>
+    <marker id="bb" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto"><path d="M12 0L1 6 12 12Z" fill="#165ba1"/></marker>
+    <marker id="g" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#00766b"/></marker>
+    <marker id="gg" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto"><path d="M12 0L1 6 12 12Z" fill="#00766b"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#a04210"/></marker>
+    <marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0L11 6 0 12Z" fill="#546b81"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#fbfcfe"/>
+
+  <text class="title" x="40" y="54">ÆVUM 32 machine overview</text>
+  <text class="sub" x="40" y="86">The MiSTer board build. The C17 reference model implements the same machine with its own 16 MHz bus timing.</text>
+
+  <!-- Row 1: CPU, CSC, SDRAM, interrupt controller -->
+  <rect class="cpu" x="40" y="150" width="330" height="230" rx="14"/>
+  <text class="head" x="58" y="184">CPU · 32 MHz</text>
+  <text class="sub" x="58" y="214">Writable microcode,</text>
+  <text class="sub" x="58" y="240">4,096 × 64-bit microwords</text>
+  <text class="sub" x="58" y="266">Native ISA v7 stack machine</text>
+  <text class="sub" x="58" y="292">64-entry operand register file</text>
+  <text class="sub" x="58" y="318">I and D caches</text>
+  <text class="sub" x="58" y="344">MMU: programs in user mode</text>
+
+  <rect class="csc" x="450" y="150" width="360" height="230" rx="14"/>
+  <text class="head" x="468" y="184">CSC · 32 MHz</text>
+  <text class="sub" x="468" y="214">Central service controller</text>
+  <text class="sub" x="468" y="240">Full address decode</text>
+  <text class="sub" x="468" y="266">8 KiB shared RAM cache</text>
+  <text class="sub" x="468" y="292">Two list (DMA) engines</text>
+  <text class="sub" x="468" y="318">Four peripheral slots</text>
+  <text class="sub" x="468" y="344">The CPU wins every tie</text>
+
+  <rect class="mem" x="890" y="150" width="320" height="230" rx="14"/>
+  <text class="head" x="908" y="184">SDRAM</text>
+  <text class="sub" x="908" y="214">PSX-derived controller · 96 MHz</text>
+  <text class="sub" x="908" y="240">32 MiB main RAM</text>
+  <text class="sub" x="908" y="266">4 MiB sample store</text>
+  <text class="sub" x="908" y="292">128 KiB ROM image</text>
+
+  <rect class="io" x="1270" y="150" width="290" height="230" rx="14"/>
+  <text class="med" x="1288" y="184">Interrupt controller</text>
+  <text class="sub" x="1288" y="214">PENDING, ENABLE, ACK</text>
+  <text class="sub" x="1288" y="240">11 sources, one IRQ line</text>
+  <text class="sub" x="1288" y="266">Taken at instruction</text>
+  <text class="sub" x="1288" y="292">boundaries, vector 6,</text>
+  <text class="sub" x="1288" y="318">or vector 7 in user mode</text>
+
+  <path class="link both" d="M374 265H446"/>
+  <path class="link both" d="M814 265H886"/>
+  <path class="signal" d="M1415 150V116H205V146"/>
+  <text class="tag" x="760" y="108">IRQ</text>
+
+  <!-- CSC to the four slots -->
+  <path class="bus" d="M630 380V425"/>
+  <path class="bus" d="M230 425H1200"/>
+  <path class="link" d="M230 425V466"/>
+  <path class="link" d="M580 425V466"/>
+  <path class="link" d="M800 425V466"/>
+  <path class="link" d="M1200 425V466"/>
+  <text class="sub" x="300" y="416">slot 0 · upload window</text>
+  <text class="sub" x="642" y="404">four peripheral slots</text>
+
+  <!-- Row 2: slots -->
+  <rect class="gfx" x="40" y="470" width="380" height="200" rx="14"/>
+  <text class="head" x="58" y="504">Graphics V2 · 64 MHz</text>
+  <text class="sub" x="58" y="534">Command processor and lists</text>
+  <text class="sub" x="58" y="560">PP64: 4 SIMD lanes, 8 groups</text>
+  <text class="sub" x="58" y="586">Managed TRAM cache, blitter</text>
+  <text class="sub" x="58" y="612">One indexed raster, palette Copper</text>
+
+  <rect class="io" x="450" y="470" width="260" height="200" rx="14"/>
+  <text class="head" x="468" y="504">I/O adapter</text>
+  <text class="sub" x="468" y="534">SCSI-2 style, targets 0–9</text>
+  <text class="sub" x="468" y="560">READ/WRITE(10) of blocks</text>
+  <text class="sub" x="468" y="586">IRQ 3 at each handshake</text>
+  <text class="sub" x="468" y="612">FAT v3 volume per disk</text>
+
+  <rect class="snd" x="740" y="470" width="320" height="200" rx="14"/>
+  <text class="head" x="758" y="504">Sound</text>
+  <text class="sub" x="758" y="534">12 PCM voices · 32 MHz</text>
+  <text class="sub" x="758" y="560">Synth DSP · 64 MHz</text>
+  <text class="sub" x="758" y="586">Filter and stereo mixer</text>
+  <text class="sub" x="758" y="612">44.1 kHz, 16-bit out</text>
+
+  <rect class="io" x="1090" y="470" width="470" height="200" rx="14"/>
+  <text class="head" x="1108" y="504">System devices</text>
+  <text class="sub" x="1108" y="534">Timers 0 and 1 (10 ms scheduling tick)</text>
+  <text class="sub" x="1108" y="560">Input FIFO: keys, characters, pointer</text>
+  <text class="sub" x="1108" y="586">RAM_SIZE and SYSTEM_FEATURES</text>
+  <text class="sub" x="1108" y="612">Startup text console, 80 × 30</text>
+  <text class="sub" x="1108" y="638">64-bit timebase, 16 MHz edges</text>
+
+  <!-- Private sample port and device events -->
+  <path class="data dboth" d="M1000 384V466"/>
+  <text class="sub" x="1012" y="450">PCM port</text>
+  <path class="ctl" d="M1480 470V384"/>
+  <text class="sub" x="1370" y="420">device</text>
+  <text class="sub" x="1370" y="442">events</text>
+
+  <!-- Row 3: memories and the outside world -->
+  <rect class="mem" x="40" y="790" width="185" height="110" rx="12"/>
+  <text class="med" x="58" y="824">DDR3 VRAM</text>
+  <text class="sub" x="58" y="852">16 MiB,</text>
+  <text class="sub" x="58" y="876">graphics only</text>
+
+  <rect class="out" x="235" y="790" width="185" height="110" rx="12"/>
+  <text class="med" x="253" y="824">HDMI out</text>
+  <text class="sub" x="253" y="852">through the</text>
+  <text class="sub" x="253" y="876">MiSTer scaler</text>
+
+  <rect class="out" x="450" y="790" width="260" height="110" rx="12"/>
+  <text class="med" x="468" y="824">Disk images S0–S9</text>
+  <text class="sub" x="468" y="852">SD card files served</text>
+  <text class="sub" x="468" y="876">by the HPS</text>
+
+  <rect class="out" x="740" y="790" width="320" height="110" rx="12"/>
+  <text class="med" x="758" y="824">Audio out</text>
+  <text class="sub" x="758" y="852">board audio and HDMI</text>
+
+  <rect class="out" x="1090" y="790" width="470" height="110" rx="12"/>
+  <text class="med" x="1108" y="824">Keyboard, mouse, joystick</text>
+  <text class="sub" x="1108" y="852">PS/2 and joystick adapters through the HPS</text>
+
+  <path class="data dboth" d="M132 674V786"/>
+  <path class="data" d="M327 670V786"/>
+  <path class="data dboth" d="M580 674V786"/>
+  <path class="data" d="M900 670V786"/>
+  <path class="data" d="M1325 790V674"/>
+
+  <!-- Legend -->
+  <path class="link" d="M40 970H100"/>
+  <text class="sub" x="112" y="976">Bus requests, registered replies</text>
+  <path class="data" d="M420 970H480"/>
+  <text class="sub" x="492" y="976">Data</text>
+  <path class="signal" d="M600 970H660"/>
+  <text class="sub" x="672" y="976">Interrupt line</text>
+  <path class="ctl" d="M840 970H900"/>
+  <text class="sub" x="912" y="976">Interrupt sources</text>
+  <text class="sub" x="40" y="1030">Details: cpu.md, memory-and-bus.md, graphics.md, sound.md, devices.md and mister.md in docs/hardware.</text>
+</svg>

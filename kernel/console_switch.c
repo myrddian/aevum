@@ -110,7 +110,7 @@ static bool leave_text(void)
  * asked for, whose entry waits for the owner's ended jobs to drain, and show_id a console to show
  * next, its bottom rows when show_bottom is set. Each belongs to the owner that was the graphics
  * owner at the key, and is dropped if another task owns the screen by then. A key's handler and
- * the tick write them, so they are __shared (docs/adr/0035-value-model.md#the-audit). */
+ * the tick write them, so they are __shared (archive/adr/0035-value-model.md#the-audit). */
 static __shared int32_t pending;
 static Task *__shared pending_owner;
 static __shared int32_t show_id;

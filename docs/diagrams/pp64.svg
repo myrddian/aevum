@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Copyright (c) 2026 Enzo Reyes.
+Licensed under the GNU General Public License, version 3 or any later version.
+Distributed without warranty, including implied warranties of merchantability or fitness for a particular purpose.
+See LICENSE for the terms governing use, modification, and redistribution.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080" role="img" aria-labelledby="title desc">
+<title id="title">ÆVUM 32 pixel processor PP64</title>
+<desc id="desc">The command processor loads a program of up to 256 FETCH and ALU instruction pairs and issues groups of four pixels. Up to eight groups (twelve as a build option) wait in group contexts, and the issue stage runs one pair per group across four lanes, each with sixteen 32-bit registers and a predicate. FETCH slots go to the sampler, which reads input TRAM and map RAM, while ALU slots can look up tables T0 to T3. Results go in order to the output band banks, and ENDB exports each finished band to VRAM.</desc>
+<defs>
+  <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#165ba1"/></marker>
+  <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#00766b"/></marker>
+  <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#a04210"/></marker>
+  <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#546b81"/></marker>
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; fill: #122c43; font-size: 18px }
+    .title { font-size: 34px; font-weight: bold; letter-spacing: -1px }
+    .head { font-size: 22px; font-weight: bold }
+    .med { font-size: 19px; font-weight: bold }
+    .sub { font-size: 16px; fill: #39546a }
+    .tag { font-size: 14px; font-weight: bold; letter-spacing: 1.6px }
+    .pin { font-size: 15px; font-family: Menlo, monospace; font-weight: bold }
+    .mid { text-anchor: middle }
+    .edge { text-anchor: end }
+    rect { stroke-width: 1.6 }
+    .cpu { fill: #edf5ff; stroke: #3976b2 }
+    .io { fill: #f3f6fa; stroke: #728ca2 }
+    .gfx { fill: #fff; stroke: #329589 }
+    .snd { fill: #fff7ef; stroke: #b5662a }
+    .mem { fill: #eef8f2; stroke: #3f8f5a }
+    .out { fill: #fff; stroke: #708496; stroke-width: 2 }
+    .link, .data, .signal, .ctl { fill: none; stroke-linejoin: round; stroke-width: 2.5 }
+    .link { stroke: #165ba1; marker-end: url(#b) }
+    .data { stroke: #00766b; marker-end: url(#g) }
+    .signal { stroke: #a04210; marker-end: url(#r) }
+    .ctl { stroke: #546b81; stroke-dasharray: 7 5; marker-end: url(#s) }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#fbfcfe"/>
+
+<text x="40" y="56" class="title">ÆVUM 32 · Pixel processor (PP64)</text>
+<text x="40" y="86" class="sub">Four SIMD lanes share one program · graphics clock 64 MHz · vr_pp and cons32_pp</text>
+
+<!-- Legend -->
+<path d="M1000 46 H1046" class="link"/><text x="1058" y="52" class="sub">Instructions and issue</text>
+<path d="M1280 46 H1326" class="data"/><text x="1338" y="52" class="sub">Samples and results</text>
+<path d="M1000 80 H1046" class="ctl"/><text x="1058" y="86" class="sub">Group credit</text>
+
+<!-- Command processor -->
+<rect x="40" y="110" width="280" height="360" rx="12" class="cpu"/>
+<text x="56" y="144" class="head">Command processor</text>
+<text x="56" y="170" class="pin">vr_cp</text>
+<text x="56" y="204" class="med">CONFIG</text>
+<text x="56" y="228" class="sub">program pairs, band format,</text>
+<text x="56" y="250" class="sub">tables T0–T3</text>
+<text x="56" y="286" class="med">ROW</text>
+<text x="56" y="310" class="sub">row y and its uniforms</text>
+<text x="56" y="346" class="med">GROUP</text>
+<text x="56" y="370" class="sub">four pixels x = 4g … 4g + 3,</text>
+<text x="56" y="392" class="sub">with a lane mask</text>
+<text x="56" y="428" class="sub">Holds a credit per group</text>
+<text x="56" y="450" class="sub">until its band write lands</text>
+
+<!-- Program store -->
+<rect x="380" y="110" width="540" height="150" rx="12" class="gfx"/>
+<text x="396" y="144" class="head">Program store · 256 pairs</text>
+<text x="396" y="174" class="sub">Each pair is a FETCH slot and an ALU slot, shared by all lanes</text>
+<text x="396" y="198" class="sub">PROG selects 1 to 256 pairs from descriptor slots 32–255</text>
+<text x="396" y="222" class="sub">Two levels of REPEAT … ENDREP with fixed counts</text>
+<text x="396" y="246" class="sub">No jumps: the expanded length sets the cost</text>
+<path d="M320 185 H376" class="link"/>
+
+<!-- Group contexts -->
+<rect x="380" y="320" width="540" height="150" rx="12" class="gfx"/>
+<text x="396" y="354" class="head">Group contexts</text>
+<text x="904" y="354" class="pin edge">8 or 12</text>
+<text x="396" y="384" class="sub">8 groups in flight by default, 12 as a build option</text>
+<text x="396" y="408" class="sub">Each holds a PC, lane mask, predicate P,</text>
+<text x="396" y="432" class="sub">two loop frames and two sample slots</text>
+<text x="396" y="456" class="sub">Registers start at zero in every group</text>
+<path d="M320 395 H376" class="link"/>
+
+<!-- Issue -->
+<rect x="980" y="110" width="580" height="360" rx="12" class="gfx"/>
+<text x="996" y="144" class="head">Pair issue</text>
+<text x="1544" y="144" class="pin edge">pp_prefetch</text>
+<text x="996" y="180" class="sub">The oldest ready group wins selection</text>
+<text x="996" y="206" class="sub">At most one pair per group is executing</text>
+<text x="996" y="232" class="sub">The sampler and the ALUs can serve different groups</text>
+<text x="996" y="268" class="sub">A LIN or AFF fetch can run one pair ahead</text>
+<text x="996" y="294" class="sub">A REG fetch waits for registers it reads</text>
+<text x="996" y="320" class="sub">Lookahead never crosses REPEAT or ENDREP</text>
+<text x="996" y="356" class="sub">FETCH and ALU write back separately;</text>
+<text x="996" y="380" class="sub">the ALU wins a write to the same register</text>
+<text x="996" y="416" class="sub">ENDREP branches back with P and registers kept</text>
+<text x="996" y="442" class="sub">Groups retire in order</text>
+<path d="M920 185 H976" class="link"/>
+<path d="M920 395 H976" class="link"/>
+
+<!-- Issue to sampler and lanes -->
+<path d="M1000 470 V505 H180 V566" class="link"/>
+<text x="600" y="497" class="pin">FETCH slot</text>
+<path d="M1270 470 V556" class="link"/>
+<text x="1280" y="520" class="pin">ALU slot</text>
+
+<!-- Sampler -->
+<rect x="40" y="570" width="280" height="200" rx="12" class="gfx"/>
+<text x="56" y="604" class="head">Sampler</text>
+<text x="56" y="630" class="pin">pp_sampler</text>
+<text x="56" y="660" class="sub">LIN, AFF or REG coordinates</text>
+<text x="56" y="684" class="sub">TEX, TILE, SPR, DST</text>
+<text x="56" y="708" class="sub">Wide TEX: signed byte,</text>
+<text x="56" y="730" class="sub">halfword or word (bit 4)</text>
+<text x="56" y="752" class="sub">Four bytes per request</text>
+<path d="M320 680 H356" class="data"/>
+
+<!-- Lanes -->
+<rect x="360" y="560" width="1200" height="210" rx="12" class="gfx"/>
+<text x="376" y="592" class="head">Four-lane SIMD array</text>
+<text x="1544" y="592" class="pin edge">pp_alu · pp_registers</text>
+<rect x="376" y="608" width="278" height="146" rx="10" class="io"/>
+<text x="392" y="638" class="med">Lane 0</text>
+<text x="638" y="638" class="pin edge">x = 4g</text>
+<text x="392" y="664" class="sub">R0–R15, 32 bits each</text>
+<text x="392" y="688" class="sub">32-bit ALU and predicate P</text>
+<text x="392" y="712" class="sub">REMAP through T0–T3</text>
+<text x="392" y="736" class="sub">OUT or RESULT</text>
+<rect x="670" y="608" width="278" height="146" rx="10" class="io"/>
+<text x="686" y="638" class="med">Lane 1</text>
+<text x="932" y="638" class="pin edge">x = 4g + 1</text>
+<text x="686" y="664" class="sub">R0–R15, 32 bits each</text>
+<text x="686" y="688" class="sub">32-bit ALU and predicate P</text>
+<text x="686" y="712" class="sub">REMAP through T0–T3</text>
+<text x="686" y="736" class="sub">OUT or RESULT</text>
+<rect x="964" y="608" width="278" height="146" rx="10" class="io"/>
+<text x="980" y="638" class="med">Lane 2</text>
+<text x="1226" y="638" class="pin edge">x = 4g + 2</text>
+<text x="980" y="664" class="sub">R0–R15, 32 bits each</text>
+<text x="980" y="688" class="sub">32-bit ALU and predicate P</text>
+<text x="980" y="712" class="sub">REMAP through T0–T3</text>
+<text x="980" y="736" class="sub">OUT or RESULT</text>
+<rect x="1258" y="608" width="286" height="146" rx="10" class="io"/>
+<text x="1274" y="638" class="med">Lane 3</text>
+<text x="1528" y="638" class="pin edge">x = 4g + 3</text>
+<text x="1274" y="664" class="sub">R0–R15, 32 bits each</text>
+<text x="1274" y="688" class="sub">32-bit ALU and predicate P</text>
+<text x="1274" y="712" class="sub">REMAP through T0–T3</text>
+<text x="1274" y="736" class="sub">OUT or RESULT</text>
+
+<!-- Memories -->
+<rect x="40" y="860" width="440" height="170" rx="12" class="mem"/>
+<text x="56" y="894" class="head">Input TRAM and map RAM</text>
+<text x="56" y="922" class="sub">64 KiB input: explicit scratch and a managed</text>
+<text x="56" y="946" class="sub">two-way cache of VRAM, refilled on a miss</text>
+<text x="56" y="970" class="sub">16 KiB map RAM for TILE map entries</text>
+<text x="56" y="1010" class="pin">vr_scratch · vr_refill</text>
+<path d="M120 770 V856" class="link"/>
+<text x="128" y="820" class="sub">4 addresses</text>
+<path d="M260 856 V774" class="data"/>
+<text x="268" y="820" class="sub">4 bytes</text>
+
+<rect x="540" y="860" width="400" height="170" rx="12" class="mem"/>
+<text x="556" y="894" class="head">Tables T0–T3</text>
+<text x="556" y="922" class="sub">4 × 256 bytes, one copy per lane</text>
+<text x="556" y="946" class="sub">REMAP reads them as functions</text>
+<text x="556" y="970" class="sub">Loaded by RTAB, or VTAB from VRAM</text>
+<text x="556" y="1010" class="pin">vr_pp</text>
+<path d="M740 856 V774" class="data"/>
+<text x="748" y="820" class="sub">table bytes</text>
+
+<rect x="1000" y="860" width="560" height="170" rx="12" class="mem"/>
+<text x="1016" y="894" class="head">Output band banks · 2 × 32 KiB</text>
+<text x="1016" y="922" class="sub">OUT writes an 8-bit index where P is set</text>
+<text x="1016" y="946" class="sub">RESULT writes 8, 16 or 32 bits for a numerical band</text>
+<text x="1016" y="970" class="sub">ENDB exports each finished band to VRAM</text>
+<text x="1016" y="1010" class="pin">risk_bands · pp_writeback</text>
+<path d="M1270 770 V856" class="data"/>
+<text x="1280" y="820" class="sub">1, 2 or 4 words per group, in order</text>
+<path d="M1000 1000 H960 V1060 H20 V290 H36" class="ctl"/>
+<text x="500" y="1050" class="sub">credit returns after the last band write of a group</text>
+</svg>

@@ -9,7 +9,7 @@
 
 #include <stdio.h>
 
-/* Stack allocation and lowering (docs/superpowers/specs/2026-11-30-compiler-ssa-design.md, step 4):
+/* Stack allocation and lowering (archive/designs/2026-11-30-compiler-ssa-design.md, step 4):
  * values whose live ranges do not overlap share a slot, and a swap of two loop-carried values is
  * one XCH. The register budget is budget_test.c's. */
 

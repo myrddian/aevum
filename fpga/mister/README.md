@@ -125,32 +125,32 @@ Load it as Native.uco only on this CPU profile. The bitstream contains the
 hardware. The host supplies the trusted microcode separately. The existing
 kernel remains privileged until it sets up page tables and enters user mode.
 See [control and regression tests](../processor/split/mmu.md#verification).
-[Build 76b](compact-76b.md) exceeded LAB capacity before routing.
-[Build 77](compact-77.md) fits with RAM-based CPU caches. Timing and
+[Build 76b](../../archive/mister-builds/compact-76b.md) exceeded LAB capacity before routing.
+[Build 77](../../archive/mister-builds/compact-77.md) fits with RAM-based CPU caches. Timing and
 device isolation still fail. Keep this build off the board.
-[Build 78c](compact-78.md) removes the supervisor paths and passes hold
+[Build 78c](../../archive/mister-builds/compact-78.md) removes the supervisor paths and passes hold
 timing. Setup and four isolation pairs still fail. Keep 78c off the board.
-[Build 79](compact-79.md) registers microcode memory responses and routes
+[Build 79](../../archive/mister-builds/compact-79.md) registers microcode memory responses and routes
 RET around the ALU. CPU and SDRAM setup checks and four isolation pairs
 still fail. Keep 79 off the board.
-[Build 80](compact-80.md) closes 32 MHz CPU and CSC timing and SDRAM
+[Build 80](../../archive/mister-builds/compact-80.md) closes 32 MHz CPU and CSC timing and SDRAM
 setup. Three SDRAM holds, four graphics setup endpoints, two audio holds
 and four isolation pairs still fail. Keep 80 off the board.
-[Build 81](compact-81.md) registers the PP receive port. Both directions
+[Build 81](../../archive/mister-builds/compact-81.md) registers the PP receive port. Both directions
 pass isolation and the 64 MHz domain meets timing. CPU setup, SDRAM hold
 and four other isolation pairs still fail. Keep 81 off the board.
-[Build 82](compact-82.md) closes CPU setup and SDRAM hold. The dispatch
+[Build 82](../../archive/mister-builds/compact-82.md) closes CPU setup and SDRAM hold. The dispatch
 target RAM is isolated from bus and instruction-cache updates. Graphics
 MMIO setup and four isolation pairs still fail. Keep 82 off the board.
-[Build 85d](compact-85d.md) adds draft PR 102 and isolates graphics startup
+[Build 85d](../../archive/mister-builds/compact-85d.md) adds draft PR 102 and isolates graphics startup
 from saved palette and DDR operations. Seed 4 passes all timing corners.
-Four device isolation pairs still fail. The [board test](compact-85d.md#physical-boot-test)
+Four device isolation pairs still fail. The [board test](../../archive/mister-builds/compact-85d.md#physical-boot-test)
 found shifted SDRAM reads and no boot.
-[Build 86](compact-86.md) trains the first read beat on each SDRAM chip
+[Build 86](../../archive/mister-builds/compact-86.md) trains the first read beat on each SDRAM chip
 before clearing RAM. The [delay sweep](../test/compact/phy-delay.sh)
 covers both early and normal responses.
 
-[Build 71b](compact-71b.md) uses the [32 MHz CPU and CSC](../../docs/adr/0066-compact-csc.md),
+[Build 71b](../../archive/mister-builds/compact-71b.md) uses the [32 MHz CPU and CSC](../../archive/adr/0066-compact-csc.md),
 the [v7 register ABI](../../spec/abi/c-calling-v7.md) and a four-word SDRAM
 read-ahead buffer. Rebuild the disk, kernel and microcode together. The historical
 filename `native-stack-v6.c32u` now carries C32U4. Use C32N7 for the compact loader.
@@ -160,13 +160,13 @@ and [bus.sh](../test/compact/bus.sh).
 
 ### System block diagram
 
-[Open the full-size diagram](../../docs/research/machine-review/compact-v2.svg) for
+[Open the full-size diagram](../../archive/research/machine-review/compact-v2.svg) for
 build 51 (`33b5caff`). It follows the [compact source selection](compact.py),
 [MiSTer wrapper](compact/emu.sv) and [machine interconnect](compact/cons32_machine.sv).
 The outer box encloses the core. The MiSTer scaler and audio interface belong to the
 surrounding FPGA framework. SDRAM and DDR3 are separate external memories.
 
-![Compact V2 CPU, DMA, guest bus, I/O, audio, graphics and memory paths](../../docs/research/machine-review/compact-v2.svg)
+![Compact V2 CPU, DMA, guest bus, I/O, audio, graphics and memory paths](../../archive/research/machine-review/compact-v2.svg)
 
 **Boot and control.** The host loads microcode into the CPU and writes native and ROM
 images through the SDRAM controller. After machine reset, the CPU and both DMA lists
@@ -181,7 +181,7 @@ main RAM [also reaches the CPU](../processor/compact/cons32_dual_soc.sv) for coh
 The [audio mixer](../sound/compact/cons32_audio_endpoint.sv) accesses sample storage
 through a separate port on the [SDRAM controller](../memory/compact/cons32_sdram.sv).
 
-**One graphics frame.** [Follow the graphics block diagram](../../docs/research/machine-review/compact-graphics.md)
+**One graphics frame.** [Follow the graphics block diagram](../../archive/research/machine-review/compact-graphics.md)
 from list submission to the scaler. The [compact profile](../../spec/devices/mister-compact-v2.md)
 has one indexed raster. The CPU has no direct mapping of VRAM.
 
@@ -205,9 +205,9 @@ has one indexed raster. The CPU has no direct mapping of VRAM.
 
 PP64 is the compact V2 reference on DE10-Nano. It keeps one four-lane
 pixel processor, eight groups and 64 KiB of input TRAM. See
-[ADR 0064](../../docs/adr/0064-four-lane-pp-compute.md), the
+[ADR 0064](../../archive/adr/0064-four-lane-pp-compute.md), the
 [guest interface](../../spec/graphics/pp-compute.md) and the
-[fit and board tests](../../docs/research/machine-review/pp-compute-results.md#board-qualification).
+[fit and board tests](../../archive/research/machine-review/pp-compute-results.md#board-qualification).
 
 Use the standard compact build with the default seed and group count.
 Run the following command on the host to build the matching disk, kernel
@@ -235,7 +235,7 @@ run ppcheck compute
 
 ### Board configuration
 
-The [compact PLL](../../docs/adr/0066-compact-csc.md) supplies the
+The [compact PLL](../../archive/adr/0066-compact-csc.md) supplies the
 32 MHz CPU and CSC, 128 MHz memory controller, 64 MHz graphics and synthesis,
 and 25.6 MHz video clocks. SDRAM pins run at 64 MHz.
 The CPU clock is an input to both the machine and the memory controller.
@@ -247,25 +247,25 @@ the placement, timing and verification record.
 records the placement and timing change from 61b.
 [Packed VRAM blits](compact-blitter.md) covers the copy engine, transparent
 lanes, logic operations, overlap handling and the 640 × 384 replay.
-[Build 64](compact-64.md) registers SDRAM masks and records the
+[Build 64](../../archive/mister-builds/compact-64.md) registers SDRAM masks and records the
 timing-closed fit and RAILBALL measurements from a physical board.
-[Build 66](compact-66.md) covers TILE handoff, independent TRAM writes,
+[Build 66](../../archive/mister-builds/compact-66.md) covers TILE handoff, independent TRAM writes,
 the pre-fit path checks and the deferred CPU timing review.
 
-The [47a PP schedule and board fit](../../docs/research/compact-v2-pp-issue.md)
+The [47a PP schedule and board fit](../../archive/research/compact-v2-pp-issue.md)
 overlap instruction reads with launch and retirement. The compact build
 disables physical register retiming to preserve the CP issue boundary.
 
-The [build 46 input cache](../../docs/research/compact-v2-input-cache.md)
+The [build 46 input cache](../../archive/research/compact-v2-input-cache.md)
 uses the 64 KiB input store for managed PP reads and explicit scratch.
 See the frame replay comparison with build 45 for the effect on DDR demand.
 
 [Run 38c placement and timing](compact-fit.md) covers the whole board
-before [SDRAM buffering](../../docs/adr/0051-compact-sdram.md). See the
+before [SDRAM buffering](../../archive/adr/0051-compact-sdram.md). See the
 [40b timing and earlier comparisons](compact-sdram.md) for cache and wait measurements.
-The [input buffer](../../docs/adr/0052-sdram-capture.md) uses a 64 MHz
+The [input buffer](../../archive/adr/0052-sdram-capture.md) uses a 64 MHz
 SDRAM pin clock while retaining the 128 MHz controller. The
-[compact memory sequence](../../docs/adr/0057-sdram-columns.md) issues
+[compact memory sequence](../../archive/adr/0057-sdram-columns.md) issues
 separate commands for the low and high halfwords. The compact
 profile stages its own controller. The original profile keeps its fixed waits.
 
@@ -287,7 +287,7 @@ checking its normalized SHA-256 against the pinned template. It keeps
 all filter modes, the same pixel timing and the upstream notices.
 The source checkout stays unchanged. The [board synchronizers](compact/cons32_board_sync.sv)
 capture short host reset requests and return LED levels at 50 MHz.
-See the [board timing decision](../../docs/adr/0056-mister-wrapper.md).
+See the [board timing decision](../../archive/adr/0056-mister-wrapper.md).
 
 For a cycle comparison with GHDL on PATH, give the test the original
 file from the pinned template. It builds a temporary scaler and uses
@@ -303,7 +303,7 @@ and response registers in Verilator's elaborated XML. It follows logic
 between pins, including the enables on registered transfers. A matching
 list of port names and widths alone cannot pass this check.
 
-The compact build checks [device isolation](../../docs/adr/0053-compact-isolation.md)
+The compact build checks [device isolation](../../archive/adr/0053-compact-isolation.md)
 with [TimeQuest](report-isolation.tcl) after fitting. See
 `output_files/isolation.tsv` for both directions of each device pair.
 `NONE` means no direct timed register path was found. `PATH` reports the
@@ -319,7 +319,7 @@ See the [43a CP fixes and clock results](compact-clocks.md) for the
 routed isolation check and SDRAM reply timing analysis.
 See the [42a and 42b fit and CP interface review](compact-dispatch.md)
 for the endpoint counts and outstanding protocol and timing failures.
-The [graphics pipeline](../../docs/adr/0054-compact-graphics-dispatch.md)
+The [graphics pipeline](../../archive/adr/0054-compact-graphics-dispatch.md)
 adds checks from MMIO to device registers, drain to command walker
 and walker to PP and blitter. The bus test also exercises the issue
 register and parallel input and map TRAM reads.
@@ -409,7 +409,7 @@ use a fresh build directory. The seed changes only the generated
 Quartus project. Keep the same template, RTL, clock constraints and
 fitter effort when comparing seeds. Check the complete board reports
 for each placement. A generated RBF alone does not establish timing.
-See the [PP64 fit results](../../docs/research/machine-review/pp-evolution.md).
+See the [PP64 fit results](../../archive/research/machine-review/pp-evolution.md).
 
 The script exports the pinned framework, supplies the Quartus 17 IP manifest
 under the Quartus 23 selector name in the build directory, and compiles
@@ -447,7 +447,7 @@ Load the native-stack microcode last as a `.uco` file. Loading a native
 image clears the remaining guest RAM. Warm reset preserves the loaded memory.
 
 The OSD has ten image slots, one per target of the I/O adapter
-([peripherals v15](../../spec/devices/mmio-v15.md), [ADR 0074](../../docs/adr/0074-scsi-style-io-adapter.md)):
+([peripherals v15](../../spec/devices/mmio-v15.md), [ADR 0074](../../archive/adr/0074-scsi-style-io-adapter.md)):
 **Boot disk** is `S0`, target 0, and **System disk**, **User disk** and **Disk 3**–**Disk 9** are
 `SC1`–`SC9`, which MiSTer mounts again at the next start. Each takes `.img` or `.vhd`.
 Main_MiSTer mounts `boot0.vhd` from the core folder into `S0` by itself, and sends
@@ -522,7 +522,7 @@ failed the 128 MHz external SDRAM timing check. TimeQuest found paths for all
 408 setup/hold checks. Worst setup/hold slack was −34.648/+1.774 ns for read DQ,
 −17.298/−0.172 ns for write DQ and −30.036/−0.937 ns for address/bank/command.
 The CPU/SDRAM transfer regression passed boardless with four reads and four writes
-overlapping refresh. [Interface and edge checks](../../docs/adr/0043-copy-only-fpga.md).
+overlapping refresh. [Interface and edge checks](../../archive/adr/0043-copy-only-fpga.md).
 
 ## Guest I/O and four-channel sequencer fit
 
@@ -565,7 +565,7 @@ grants one read or write on a free CPU slot. The executor holds one data word be
 read and destination write. Software programs channel zero through the shared bus and polls
 STATUS. The default MiSTer build instantiates the [CPU and COPY SoC](../processor/cons32_single_soc.sv).
 Its downstream port carries one selected transaction. The channel MMIO decode and DMA write snoop are internal.
-[Register map and software contract](../../docs/adr/0043-copy-only-fpga.md).
+[Register map and software contract](../../archive/adr/0043-copy-only-fpga.md).
 
 The [command dispatcher](../io/cons32_single_sequencer.sv) routes an accepted COPY operand to the
 [word DMA](../io/cons32_single_dma.sv). END retires in the dispatcher. The two units share one address adder.
@@ -710,7 +710,7 @@ The working RTL retains all nine base commands and both streaming modes. Softwar
 saved 93 ALMs at the previous boundary and 116 ALMs including removal of 52 virtual inputs.
 The software-admission checkpoint used 1,338.8 sequencer ALMs, including 89.3 ALMs for descriptor storage
 and STREAM validation. COPY receives the aligned addresses and word count from the admitted
-descriptor. See [ADR 0042](../../docs/adr/0042-software-admitted-copy.md).
+descriptor. See [ADR 0042](../../archive/adr/0042-software-admitted-copy.md).
 
 ### Software concurrency
 

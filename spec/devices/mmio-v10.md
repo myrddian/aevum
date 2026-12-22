@@ -7,7 +7,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 # CONS-32 peripherals v10
 
-Peripherals v10 extends [v9](mmio-v9.md) with a glyph plane, a hardware text layer over the 1024 × 768 raster ([ADR 0030](../../docs/adr/0030-glyph-plane.md)). The scanout draws cells from a cell map and glyph RAM, so the CPU never draws glyphs. [Bus memory v7](../bus/memory-v7.md) maps the two memories. It also adds a Blitter completion interrupt and turns the Blitter's operand locks into waits ([Blitter signalling](#blitter-signalling)). Every other device, raster 0 and the [v2 text plane](mmio-v2.md#text-mode) keep their v9 contract. [Peripherals v11](mmio-v11.md) adds the Blitter v2 register page and destination logic modes, which change the Blitter's timing for modes other than replace.
+Peripherals v10 extends [v9](mmio-v9.md) with a glyph plane, a hardware text layer over the 1024 × 768 raster ([ADR 0030](../../archive/adr/0030-glyph-plane.md)). The scanout draws cells from a cell map and glyph RAM, so the CPU never draws glyphs. [Bus memory v7](../bus/memory-v7.md) maps the two memories. It also adds a Blitter completion interrupt and turns the Blitter's operand locks into waits ([Blitter signalling](#blitter-signalling)). Every other device, raster 0 and the [v2 text plane](mmio-v2.md#text-mode) keep their v9 contract. [Peripherals v11](mmio-v11.md) adds the Blitter v2 register page and destination logic modes, which change the Blitter's timing for modes other than replace.
 
 ## Memory
 
@@ -70,7 +70,7 @@ The palette entries are those in force for that row, after any display Copper pa
 
 ## Blitter signalling
 
-This section changes the [v5 Blitter](mmio-v5.md#admission-and-timing) and the [v4 interrupt controller](mmio-v4.md) as [ADR 0030 §6](../../docs/adr/0030-glyph-plane.md#6-blitter-signalling) decides.
+This section changes the [v5 Blitter](mmio-v5.md#admission-and-timing) and the [v4 interrupt controller](mmio-v4.md) as [ADR 0030 §6](../../archive/adr/0030-glyph-plane.md#6-blitter-signalling) decides.
 
 **A completion interrupt.**
 - Interrupt source bit 7, BLIT, is set in the video tick of the edge on which an accepted blit retires: edge `start + BLIT_EDGES − 1`, or the START edge itself for an empty operation. A START that BLIT_STATUS reports as rejected sets nothing.
@@ -93,7 +93,7 @@ For example, a 64 × 64 copy from scratch with stride 64 into a draw page has BL
 
 A write to a sealed draw page that is also the active blit's destination therefore waits for the blit and then meets the seal, unless a vertical blank on the completion edge has serviced the flip. A START or SUBMIT while the Blitter is busy still returns its v5 and v7 result: START reports result 1 in BLIT_STATUS, and SUBMIT is refused with Busy.
 
-**Interrupt latency.** A waiting access is one stalled microword, and the CPU takes interrupts only at native boundaries, so the worst interrupt delay grows by the blit's remaining edges, up to 1,579,040 for a full-page copy, or 2,365,472 in a [v11 logic mode](mmio-v11.md#logic-modes). Software that must bound it splits a blit into bands, as LIBGFX does ([ADR 0030 §6](../../docs/adr/0030-glyph-plane.md#6-blitter-signalling)).
+**Interrupt latency.** A waiting access is one stalled microword, and the CPU takes interrupts only at native boundaries, so the worst interrupt delay grows by the blit's remaining edges, up to 1,579,040 for a full-page copy, or 2,365,472 in a [v11 logic mode](mmio-v11.md#logic-modes). Software that must bound it splits a blit into bands, as LIBGFX does ([ADR 0030 §6](../../archive/adr/0030-glyph-plane.md#6-blitter-signalling)).
 
 ## Reset
 
