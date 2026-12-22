@@ -19,11 +19,16 @@ static I32 ObjectDefault(class GuiState *g, I32 slot)
         ObjectView(g, slot, -1);
         return 0;
     }
+    I32 result;
+    if (!strcmp(o->kind, "program") && ObjectEqual(o->target, GUI_ABOUT)) {
+        // About keeps one window, which it shows even with DESKTOP full (about_open.HC).
+        result = AboutOpen(g);
+        return result == COMMAND_FAILED ? KERR_NO_SPACE : 0;
+    }
     if (stack_size >= DESK_LIMIT || PaneSlot(g) < 0) {
         CmdlineMessage(g, "Close a window first", "");
         return KERR_NO_SPACE;
     }
-    I32 result;
     if (!strcmp(o->kind, "program") && ObjectEqual(o->target, GUI_LOGO)) {
         // Logo keeps one window: a second open focuses it (launcher.HC).
         result = LaunchLogo(g) == COMMAND_FAILED ? KERR_NO_SPACE : 0;

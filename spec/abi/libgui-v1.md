@@ -132,7 +132,7 @@ its tail. While a desktop object is
 dragged, row 0 shows the folder hint there too. The V1 and `emulator_2`
 displays keep rows 45 to 47 and the command line, mouse-documentation and
 who lines as described elsewhere here. The frame rate and free disk the
-who line showed are not measured on V2.
+who line shows there are in the About window on V2 (Global menu bar, below).
 
 V2 moves show the complete window by default. The GUI raises it first,
 copies the last composed rectangle to the idle tiled workspace in VRAM,
@@ -543,15 +543,32 @@ card is open; another press closes it. The card lists each `NAME.THM` in
 after a separator, each of DESKTOP's windows by its title's name in pane
 slot order, with the focused one checked and each minimised one marked
 with `-`, then a separator and `About
-ÆVUM`. The card is built as it opens, so it lists the windows whichever
+AEVUM`. The card is built as it opens, so it lists the windows whichever
 window's menus the bar shows. Choosing a theme switches to it as the
 `theme` command does. Choosing a window raises and focuses it, and shows it
-again when it was minimised. `About AEVUM` opens a small text pane, 400 × 96
-pixels on DESKTOP, titled `About AEVUM`, holding the line the boot log
-prints, `AEVUM kernel` and the kernel's release; it stays until closed.
+again when it was minimised. `About AEVUM` shows the About window, below.
 The corner's card follows the menu rules above except that Left and Right do
 nothing in it and it belongs to no window, so a focus change leaves it open.
 The full Settings notebook is later work.
+
+The About window is `/BIN/ABOUT`, a LIBKIT program titled `About AEVUM`,
+which the GUI starts by a path of its own; no client chooses it. It shows
+the kernel's release, the display, free memory of the RAM installed, the
+free disk, the desktop's frame rate and the time since boot, reads them
+again once a second and draws only those that changed. A figure whose
+source does not answer has no row. OK, Return, Escape and the close box
+close it. The GUI keeps one: choosing `About AEVUM` while the window it
+started is open raises and focuses that window, showing it again when it was
+minimised, and does nothing while the program is still starting. The
+command `about`, from the Run box, does the same from any frame, as does a
+desktop object whose target is `/BIN/ABOUT`. A shell runs the program itself,
+as any other: its window is a separate one, which the corner does not raise. A tiled
+frame has no System corner, and the window opens on DESKTOP as every
+resizable window does, so `about` in MAIN shows DESKTOP and F9 goes back.
+With six windows open the message is `Close a window first`. When the
+program is missing, the corner's message is `could not start: /BIN/ABOUT` and
+the Run box's `not found: about`, as for any command. When it ends without a
+window, both show `could not start: /BIN/ABOUT`.
 
 While a full-screen program has the screen the GUI sees no input. Each turn
 of a loan it forgets both Alt keys and every key whose press the menu took,
@@ -735,7 +752,7 @@ The client and server share [protocol.h](../../system/libgui/protocol.h).
 The GUI owns `gui.v1`. Each pixel client owns `gui.input.NN`, with its two-digit
 decimal task ID. The port handle changes on every creation. A client calls
 the service with a reply token. Replies carry a signed status in `type`. Successful console
-open, clipboard get, clipboard list and theme get also return data. One-way requests have no effect. Input travels in the
+open, clipboard get, clipboard list, theme get and status get also return data. One-way requests have no effect. Input travels in the
 other direction as a one-way post with the event word in `type`.
 
 | Type | Request payload in native 32-bit words |
@@ -757,6 +774,7 @@ other direction as a one-way post with the event word in `type`.
 | 15, menu set | Current handle, then a `KSharedRange` holding the count and the menu records |
 | 16, classes | `KSharedRange` of exactly 32 `GuiClass` records, which the GUI fills |
 | 17, draw | Current handle, writable image offset, `KSharedRange` of the list in the command allocation, flags |
+| 18, status get | Empty |
 
 Clipboard set uses the first count pairs. Data starts at offset zero and
 follows directory order without alignment gaps. The handle must be dedicated
@@ -871,6 +889,19 @@ event can come at any time, and more than once. A full event queue
 does not lose it: the GUI posts it again each turn until it is delivered, and keeps the
 window's lists off the GPU path (running them in its stale copy) until then.
 
+Status get (type 18, `GUI_STATUS_GET`) needs no window. Its reply is a
+`GuiStatus`, three 32-bit words: the frame rate, then the screen's width and
+height in pixels. The frame rate is the number of frames in which the GUI
+composed and showed a change during the last whole second it measured,
+rounded to frames a second. It is 0 on a quiet desktop and while a
+full-screen program has the screen, whose own frames it does not count. A
+client that draws the rate causes frames itself: the About window's clock
+alone makes one a second, and opening the window makes a few. The GUI counts
+its frames whether or not anyone asks, and works the rate out only for a
+request. A request with a payload gets `KERR_INVALID`, and so does any
+request from a GUI without type 18. A later GUI may add words to the reply,
+so a client takes a longer one and reads the words it knows.
+
 A full swap copies only the small control message. The GUI
 still transfers visible pixels from main RAM to the display using its
 existing raster path, updating both buffered display pages. There is no
@@ -948,7 +979,16 @@ the taskbar. It also checks the class registry's list,
 the System corner's window list, which marks and restores a minimised window in FRIENDLY and in WORK, a frame shown from the Desktop menu,
 its New Frame and Close Pane items, that Alt with a letter no title uses reaches the window, that an Alt
 release lost under a full-screen program leaves no Alt held, that the bar has no Logo button, and the
-System corner's About pane and theme choice.
+System corner's theme choice. The probe also opens a text pane, the window without menus, and checks that
+status get refuses a payload.
+
+Run `make test-gui-v2-about`, part of `make test-gui`, for the [About window test](../../tests/integration/gui/about.py).
+It opens the window from the System corner and reads its rows from the raster: the release `ver` prints, and
+figures that are plausible and follow a file copy, the pointer's motion and the clock. A second choice must
+raise the one window, also when it is minimised and from MAIN's Run box, and OK, Return, Escape and the close
+box must each close it. A missing `/BIN/ABOUT` and a full desktop must each give their message, a desktop
+object must keep to the one window, a shell in `/HOME` on a second disk must still get the system disk's
+figure, and the window must open with no toolbar atlas.
 
 Run `make test-gui-v2-kit-tall`, part of `make test-gui`, for the [tall window test](../../tests/integration/gui/kit_tall.py):
 the [LIBGUI probe](../../tests/integration/gui/client.c) opens 1024 × 736 images on the V2 DESKTOP and must be told

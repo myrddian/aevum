@@ -139,6 +139,7 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 | `music`, `pixel`, `create` | The piano roll, the sprite studio and the game studio | [MUSIC.TXT](../../system/help/MUSIC.TXT), [PIXEL.TXT](../../system/help/PIXEL.TXT), [CREATE.TXT](../../system/help/CREATE.TXT) |
 | `gui` | The GUI session program | [GUI.TXT](../../system/help/GUI.TXT) |
 | `term [--classic] [--size WxH] [--type TEXT] [PROGRAM]` | A terminal window on the desktop, running SHELL by default | [TERM.TXT](../../system/help/TERM.TXT) |
+| `about` | The desktop's About window | [ABOUT.TXT](../../system/help/ABOUT.TXT) |
 | `shell` | The console shell | [SHELL.TXT](../../system/help/SHELL.TXT) |
 
 `help demos` prints [DEMOS.TXT](../../system/help/DEMOS.TXT), and `help` alone prints [INDEX.TXT](../../system/help/INDEX.TXT).
@@ -159,6 +160,23 @@ The tools are HolyC32 programs in [system/tools](../../system/tools/), installed
 - **End.** When the program ends, the status line shows `done` and its exit code, and the window stays until you close it.
 
 With `TERM=ON` in `BOOT.CFG`, the default on the GUI images, the desktop opens its console windows in TERM: each frame's first shell, the shell of `split`, the **Shell** object and command-line programs. In a tiled frame TERM fills the pane; on DESKTOP it is a floating window. If `/BIN/TERM` cannot start, a text pane opens instead. Logo, the programs in `/SYS/PIXELS.TXT` and the rescue console keep their own panes.
+
+### ABOUT
+
+`about` is the About window, a small LIBKIT program in [system/about](../../system/about/) ([ABOUT.TXT](../../system/help/ABOUT.TXT)). Choose **About AEVUM** in the System corner, or type `about` in the Run box. OK, Return, Escape and the close box close it.
+
+| Row | Source |
+| --- | --- |
+| Kernel | `KernelRelease` |
+| Display | The graphics feature registers for the device's name, and the desktop for the screen's size |
+| Memory | `MemInfo`'s free pages, and the RAM installed from the `RAM_SIZE` register |
+| Disk | `DiskFree`: free space on the system volume, whichever directory it was started from |
+| Frame rate | The desktop: the frames in which it showed a change in the last second |
+| Uptime | `TimeMs`, which starts again from zero after 49 days |
+
+The figures are read once a second and only those that changed are drawn. A figure whose source does not answer has no row. The frame rate and the screen's size come from the GUI's [status request](../../spec/abi/libgui-v1.md#protocol), which only counts frames until somebody asks. The window's own clock makes one frame a second, so that is what a quiet desktop reads while it is open.
+
+The GUI keeps one About window ([about_open.HC](../../system/gui/about_open.HC)). Choosing it again raises the open one, also when it is minimised. `about` typed in a shell runs the program directly, in a window of its own that the corner does not raise. A tiled frame such as MAIN has no System corner, but `about` in its Run box shows DESKTOP with the window, and F9 goes back. If `/BIN/ABOUT` is missing, the corner shows `could not start: /BIN/ABOUT` in the bar and the Run box `not found: about`. If it ends without a window, both show the first. With six windows open they show `Close a window first`, and a shell prints that there is no room for another window.
 
 ### EMACS and VI
 
@@ -215,7 +233,7 @@ The screen has 48 rows of 8 × 16 cells. Row 0 is the frame bar, or the menu bar
 - **Frames** are named layouts. `MAIN` starts with one SHELL pane and splits into tiles. `DESKTOP` holds up to six overlapping windows. F9 toggles between DESKTOP and a tiled frame, F12 shows the next frame, F11 focuses the next pane and F10 opens the Run box. A session has 16 pane slots in all.
 - **Windows** move by their title and resize by `[#]`. `[_]`, `[+]`, `[=]` and `[X]` minimise, maximise, restore and close. On V2 the whole window image follows the pointer, and a two-tone shadow falls to the right and below. Text windows keep 128 lines of scrollback.
 - **The menu bar.** On DESKTOP in the workstation look (FRIENDLY), row 0 shows the menus of the focused window, which LIBKIT sends as a menu tree. A window without menus shows the desktop's own menu: Run... (F10), New Shell, New Frame, Close Pane, Arrange Windows, and Show for each other frame.
-- **The top-right corner** is the System Settings corner, a gear at the right end of the menu bar. It lists every theme in `/SYS/THEMES`, then DESKTOP's windows, the focused one checked and minimised ones marked `-`, then an About item that prints the kernel version. Choosing a window raises and focuses it ([syscorner.HC](../../system/gui/syscorner.HC)).
+- **The top-right corner** is the System Settings corner, a gear at the right end of the menu bar. It lists every theme in `/SYS/THEMES`, then DESKTOP's windows, the focused one checked and minimised ones marked `-`, then **About AEVUM**, which shows the [About window](#about). Choosing a window raises and focuses it ([syscorner.HC](../../system/gui/syscorner.HC)).
 - **Bar messages.** The desktop's own messages, such as `not found: NAME` or `could not start: /BIN/TERM`, show at the right of the top bar, before the gear, for five seconds. While the Run box is open they show inside it. Only the GUI posts them.
 - **The taskbar** is DESKTOP's last row: a MAIN button, a DESKTOP button, then one button per window. Clicking MAIN shows the MAIN frame. Clicking a window's button focuses it or brings it back from minimised, and minimises it if it already has the focus. FRIENDLY marks the active task in mint and minimised tasks in amber.
 - **Desktop objects** are files in `/HOME/<user>/DESKTOP`. A `.OBJ` descriptor names an `ID`, a `CLASS` (`program`, `console`, `listener`, `folder`, `document`, `sprite` or `shadow`), a `NAME`, an `ICON` and a `TARGET`. A new desktop gets seven: Shell, Files, Pixel, Music, Create, Listener and Logo. Click opens an object and right-click inspects it. A shadow is a link to another object. A Lisp Listener can take over the open action for a class through the `desktop.v1` automation port ([V2 desktop objects](../../spec/abi/libgui-v1.md#v2-desktop-objects)).
@@ -227,7 +245,7 @@ A theme is a text file of `key=value` lines in `/SYS/THEMES`: a 16-colour palett
 
 ### Writing a GUI program
 
-Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link LIBKIT on top for resizable windows that draw with draw lists, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. LIBKIT is built on the host only; CREATE and TERM use it. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
+Link `/SYS/LIB/LIBGUI.O` for a pixel window (`gui_open`, `gui_pixels`, `gui_present`, `gui_poll`, `gui_close`), a text pane running any program (`gui_console_open`), or the clipboard (`gui_clip_*`). Link LIBKIT on top for resizable windows that draw with draw lists, widgets (stack, split, tabs, buttons, icon bars, scroll bars, trees, lists, text fields, dialogs, the file dialog) and menus. LIBKIT is built on the host only; CREATE, TERM and ABOUT use it. `/DEMO/SWATCHES` and [examples/gui](../../examples/gui/) are short examples. The calls are listed in [libraries](libraries.md).
 
 ## Demos and examples
 
