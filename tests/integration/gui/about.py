@@ -280,8 +280,12 @@ def from_shell(m):
 
 
 def from_object(m):
-    """A desktop object for the program keeps to the one window too."""
-    for _ in range(2):
+    """A desktop object for the program keeps to the one window too, also with DESKTOP full."""
+    for full in (False, False, True):
+        if full:
+            for _ in range(4):
+                command(m, "shell")
+                settle(m, 2)
         click(m, 60, 72)
         click(m, 60, 72)
         park(m)

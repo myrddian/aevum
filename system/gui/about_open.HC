@@ -70,8 +70,8 @@ static I32 AboutOpen(class GuiState *g)
     return COMMAND_NO_PANE;
 }
 
-// Each turn while an ABOUT is starting: its window has come, or it ended without one, which the
-// user is told.
+// Each turn while the GUI's ABOUT runs: notes that its window has come, and forgets the task when it
+// ends. The user is told when it ended without a window.
 static U0 AboutCheck(class GuiState *g)
 {
     if (!about_task) {
