@@ -106,8 +106,11 @@ def music(m):
             seen.append(frame)
         if len(seen) == 32:
             break
-    assert heard and heard <= 2 and live and live <= 7, (heard, live)
-    assert len(seen) == 32 and seen[0] <= 6 and seen[16] <= 142, seen
+    # live and seen[0] move with the phase of other tasks' wakes: starting this check 0.1M to 1M
+    # clocks later on unchanged main gave 6 to 10 for each (perf-log.md, "TERM while the display
+    # is lent").
+    assert heard and heard <= 2 and live and live <= 10, (heard, live)
+    assert len(seen) == 32 and seen[0] <= 10 and seen[16] <= 142, seen
     assert max(b - a for a, b in zip(seen, seen[1:])) <= 22, seen
     send(m, motion(349, 126), DOWN, UP)
     settle(m)

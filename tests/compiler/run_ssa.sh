@@ -249,7 +249,7 @@ run_ssa_guard() {
                 -o "$scratch/$mode.s32" 2> "$scratch/$mode.report" ||
             ! "$native" asm "$scratch/$mode.s32" > "$scratch/guard.c32n" ||
             ! "$monitor" --native "$scratch/guard.c32n" --max-clocks 5000000 > "$scratch/guard.out" ||
-            ! grep -q ' SP=00F00000 RP=01000000 .* TOS=0000002A$' "$scratch/guard.out"; then
+            ! grep -q "$default_stacks.* TOS=0000002A\$" "$scratch/guard.out"; then
             fail "SSA guard $mode" "copy or retry result, image, or stack pointers differ"
             return
         fi
