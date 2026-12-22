@@ -69,7 +69,7 @@ registers and nine M10Ks. The blitter accounts for 1,132 required ALMs,
 
 ## Live RAILBALL test
 
-The MiSTer booted the 64c bitstream as `AEVUM_64.rbf` with the matching
+The MiSTer booted the 64c bitstream as `CONS32_64.rbf` with the matching
 kernel, disk and v6 Native.uco. All five installation files including
 the MGL passed SHA-256 verification on the card. The guest reached the
 shell and `RUN RAILBALL` started an attract match. Framebuffer captures

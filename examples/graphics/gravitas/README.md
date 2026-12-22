@@ -17,9 +17,9 @@ Run `make demo-gravitas` to boot directly into the simulator demo or
 also includes `/BIN/PPCHECK`.
 
 For the MiSTer bundle copy the contents of `sd` to the SD card root,
-keeping your existing AEVUM_PP64.rbf if its hash matches. Select
-**AEVUM-GravitasVR** for autoboot. The kernel restarts the session on exit.
-Select **AEVUM-GravitasVR-Shell** to return to the shell after quitting.
+keeping your existing CONS32_PP64.rbf if its hash matches. Select
+**CONS32-GravitasVR** for autoboot. The kernel restarts the session on exit.
+Select **CONS32-GravitasVR-Shell** to return to the shell after quitting.
 
 | Key | Action |
 | --- | --- |
