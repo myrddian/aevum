@@ -9,7 +9,7 @@ See LICENSE for the terms governing use, modification, and redistribution.
 
 ÆVUM, formerly CONS-32, is a 32-bit workstation built as a C17 model, a simulator and an FPGA core. Start with [README.md](README.md).
 
-Write ÆVUM in prose and `AEVUM` in code and guest strings, because the guest font has no Æ glyph. Identifiers, files and tools use `aevum`, `AEVUM_` and `Aevum`. The kernel image marker `CONS32:MMU:USER1` and the `C32x` magic words are on-disk constants and keep their names. To bring in a branch made before the rename, first merge `690eb02e`, the commit before the rename, into it. Then run `sh scripts/rename-aevum.sh`, commit, and merge as usual. Skipping the first merge conflicts in dozens of files.
+Write ÆVUM in prose and `AEVUM` in code and guest strings, because the guest font has no Æ glyph. Identifiers, files and tools use `aevum`, `AEVUM_` and `Aevum`. The kernel image marker `CONS32:MMU:USER1` and the `C32x` magic words are on-disk constants and keep their names. To bring in a branch made before the rename, first run `git fetch origin pull/112/head` and merge `690eb02e`, the commit before the rename, into it. Then run `sh scripts/rename-aevum.sh`, commit, and merge as usual. Skipping the first merge conflicts in dozens of files.
 
 ## Read before changing anything
 
