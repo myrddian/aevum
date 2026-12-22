@@ -6,6 +6,7 @@ LOGO. Do it again to return to your drawing. F11 switches panes.
 
 Type FD 100 and press Enter. Try REPEAT 4 [FD 60 RT 90].
 The line above Run tells which keys work now. Tab goes to the buttons.
+In the Editor Tab indents, and Esc goes to the buttons.
 Up recalls your last command. CS clears the paper and returns home.
 
 F1 Book    F2 Editor    F3 Inspect    F4 History    F5 Run/Pause
@@ -23,8 +24,7 @@ F3 shows the whole drawing. F5 continues. Stop then Back leaves the spiral.
 My work saves your picture and program automatically on the guest disk.
 Yellow means waiting, green means saved, red means the save failed.
 Press Ctrl+G, then use the arrows and Enter to continue a picture.
-Tab goes to New there, for fresh paper.
+Press Tab until New has the red line, for fresh paper.
 Practice in Learn has its own paper. Back returns to your drawing.
-
 History lets you keep a command in the editor.
 Files live in /WORK/LOGO. Use a personal disk to keep them after shutdown.

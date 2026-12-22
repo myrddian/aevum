@@ -99,6 +99,10 @@ A new page, `docs/guide/logo.md`, introduces Logo to readers of the repository a
 ## What changed while building
 
 - File, the Book choices and the questions are made of buttons only, so one is always outlined there and Esc leaves the screen.
+- **Stop** shows only while a program runs or is paused, because at other times there is nothing to stop.
+- During a run Esc always stops the program, even with a button outlined. Otherwise Esc leaves the buttons first.
+- While a program waits for an answer, the hint line shows how to give it.
+- In a question the function keys and Ctrl shortcuts do nothing, except Ctrl+Q, which asks again.
 - The top bar stays drawn in a muted colour during a run instead of disappearing. Learn has no **Reset**, because **Retry** does the same and more.
 - In the word book, F5 and F6 run the child's own program. On a page with an example they run that example.
 - The Book choices have a fourth button, **Back**, for mouse users.
